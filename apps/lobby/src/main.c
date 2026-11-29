@@ -40,6 +40,7 @@
 /* Native Android: SDL polls keyboard/mouse state, so the touch controls are merged in at the read site. */
 #define SDL_GetKeyboardState(n) android_touch_keys()
 #define SDL_GetMouseState(x, y) android_touch_mouse_state((x), (y))
+#define SDL_GL_SwapWindow(w) (android_gl_frame(), SDL_GL_SwapWindow(w))
 #endif
 
 #include "player_model.h"
