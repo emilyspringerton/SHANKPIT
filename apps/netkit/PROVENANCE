@@ -38,7 +38,7 @@
 # sha256  file
 983d64fb472cdbce178db92194bbff609510335920087befacae0c07379a03cf  index.html
 42502988d653e5b4ff39e8fb8490762448e7971967801c4713e951371c18ad5b  netkit.css
-14f49043146795feca77281cbb7a7246f3b3b74fce54f530ab225546248b39b1  nk-host.js
+1e7a147ccec80fefcbf0c860f782c356995e88ec1c6b74caa96fc5492bf9ef1b  nk-host.js
 2bf2a0ee6f7cdd821dcbf8a37911156618ef784e46d504abea751dea31c34c61  netkit.wasm
 9a1a8896cc20819b5a28ad2d4f4f982afce81a9ab24b1bcebfcab21eb228a768  netkit-lite.wasm
 71670ff4ea38a4b15a536bbb69d6ec743cff1109c1c3c66d6b1837e9d6b6051b  nkterm.wasm
@@ -47,9 +47,11 @@
 de9c4c6a7d91195216c56ba7002be6bafaf91dfdb9e205d1f8f8a32e9eebde7a  duck.png
 6326f18fd5fe4c4990cc54e3812880fd54dd149efe08b43a8a0dddf7292b8f98  sprites.png
 dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
-d25bce4182ad1d65c5ce2f9eb7d52142460353915c022ede24595ead1d5fd53e  survival.wasm
+24319340cd676276d49c17f8a68f7eccce148ae0fe272eae2ee4bead5c6feffb  survival.wasm
 # UPDATE 2026-11-28 (mouse + keyboard like an FPS / WoW; PARENA after c5fd534): nk-host.js regenerated (netkitMouse, surv-capture-sync!); wasm files reproduced byte for byte.
 # UPDATE 2026-11-28 (SURVIVAL zones + GFD drawer; PARENA after 45f9a3c): nk-host.js, survival.wasm, index.html, netkit.css updated; netkit.wasm/netkit-lite.wasm reproduced.
 # UPDATE 2026-11-28 (GFD hardware typing): nk-host.js regenerated (gfd-on-keydown); wasm files unchanged.
 # UPDATE 2026-11-29 (GFD bars at the bottom, SUN-X3): index.html / netkit.css edited by hand -- the GFD tab's HP/MP/TP bars moved from the top row
 #   to just above the who-is-here (mob) buttons. Every id unchanged, so nk-host.js and every .wasm are untouched.
+# UPDATE 2026-11-29 (server-authoritative mobs, PARENA 362be1f): nk-host.js and survival.wasm regenerated with scripts/build_netkit_web.sh (LLVM 18.1.8,
+#   node 24.11). netkit.wasm, netkit-lite.wasm, nkterm.wasm and oui.bin reproduced byte for byte; brawlpit.wasm left as WOTAN's copy.

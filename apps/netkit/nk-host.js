@@ -85,6 +85,10 @@ let survCap          = false;
 let survCapOff          = false;
 let survMbtn         = 0;
 let survLive          = false;
+let survMobIds      = {};
+let survPosAt         = 0.0;
+let survAtkSeen         = 0;
+let survMobSeq         = 0;
 let gfd      = null;
 let gfdReady          = false;
 let gfdLines         = 0;
@@ -3602,6 +3606,17 @@ export function survHash(s        )         {
     }
 }
 
+export function survHasP(s        , w        )          {
+    return (s.indexOf(w) >= 0);
+}
+
+export function survBiomeOf(key        )         {
+    {
+        let z      = key.split("|")[1].toString().toLowerCase();
+        return ((z === "") ? 1 : (survHasP(z, ":") ? 13 : ((survHasP(z, "cave") || (survHasP(z, "deeps") || (survHasP(z, "mine") || (survHasP(z, "stacks") || (survHasP(z, "archive") || survHasP(z, "geode")))))) ? 13 : ((survHasP(z, "swamp") || (survHasP(z, "marsh") || survHasP(z, "moor-bog"))) ? 2 : (survHasP(z, "salt") ? 4 : ((survHasP(z, "tidepool") || (survHasP(z, "coast") || (survHasP(z, "docks") || (survHasP(z, "quay") || (survHasP(z, "balance") || survHasP(z, "kuroshio")))))) ? 5 : (survHasP(z, "moor") ? 6 : ((survHasP(z, "tor") || (survHasP(z, "ridge") || (survHasP(z, "perch") || survHasP(z, "wall")))) ? 7 : ((survHasP(z, "terrace") || (survHasP(z, "stair") || survHasP(z, "shrine"))) ? 8 : ((survHasP(z, "handington") || survHasP(z, "town")) ? 11 : (survHasP(z, "hill") ? 3 : ((survHasP(z, "meadow") || survHasP(z, "field")) ? 1 : 255))))))))))));
+    }
+}
+
 export function survDirWord(d        )         {
     return ((d === 1) ? "north" : ((d === 2) ? "south" : ((d === 3) ? "east" : "west")));
 }
@@ -3632,7 +3647,8 @@ export function survZoneSyncBang(t        )       {
                         let side         = (((!(first)) && ((t - survDirAt) < 6000.0)) ? survDir : 0);
                         survRoom = key;
                         survDir = 0;
-                        survX.sp_zone(survHash(key), side, 1);
+                        survX.sp_zone(survHash(key), side, survBiomeOf(key));
+                        survMobsResetBang();
                         survExitAt = -1.0;
                         survChatAddBang("s5", ("" + "Zone: " + gfdWord0("nk_gfd_room_addr")));
                         el("sv-room").title = key;
@@ -3690,6 +3706,7 @@ export function survTick(t        )       {
         survX.sp_pad(0, survLx, survLy, 0.0, 0.0, 0.0, 0.0, 0);
         survRelayBang();
         survZoneSyncBang(t);
+        survMobsRelayBang(t);
         survCaptureSyncBang();
         survX.sp_frame(t);
         survCtx.putImageData(survImg, 0, 0);
@@ -4060,6 +4077,117 @@ export function survInstallBang()       {
     }
 }
 
+export function survTab()         {
+    return survX.sp_svm_tab();
+}
+
+export function survMobsResetBang()       {
+    if ((!((survMem == null)))) {
+        survView().setInt32((survTab() + 8), 0, true);
+    }
+}
+
+export function survOnSvmobsBang(text        )       {
+    {
+        let rest      = text.slice(7);
+        let sp      = rest.indexOf(" ");
+        let body         = ((sp < 0) ? "" : rest.slice((sp + 1)));
+        let ents      = ((body === "") ? [] : body.split(";"));
+        let dv      = survView();
+        let t         = survTab();
+        let n      = Math.min(ents.length, 9);
+        survMobIds = {};
+        {
+            let i         = 0;
+            while (true) {
+                if ((i < n)) {
+                    {
+                        let f      = ents[i].split(",");
+                        let e         = (t + (64 + (i * 96)));
+                        let id      = f[0];
+                        let nm      = f.slice(6).join(" ").slice(0, 31);
+                        let key         = survHash(("" + "mob:" + id));
+                        survMobIds[("" + key)] = id;
+                        dv.setFloat32(e, parseFloat(f[1]), true);
+                        dv.setFloat32((e + 4), parseFloat(f[2]), true);
+                        dv.setInt32((e + 8), parseInt(f[3], 10), true);
+                        dv.setInt32((e + 12), parseInt(f[4], 10), true);
+                        dv.setInt32((e + 16), parseInt(f[5], 10), true);
+                        dv.setInt32((e + 20), key, true);
+                        {
+                            let k         = 0;
+                            while (true) {
+                                if ((k < 32)) {
+                                    dv.setUint8((e + (32 + k)), ((k < nm.length) ? (nm.charCodeAt(k) & 127) : 0));
+                                    k = (k + 1);
+                                    continue;
+                                }
+                                break;
+                            }
+                        }
+                    }
+                    i = (i + 1);
+                    continue;
+                }
+                break;
+            }
+        }
+        dv.setInt32((t + 4), n, true);
+        dv.setInt32((t + 8), 1, true);
+        survMobSeq = (survMobSeq + 1);
+        dv.setInt32(t, survMobSeq, true);
+    }
+}
+
+export function survOnSvposBang(text        )       {
+    {
+        let p      = text.split(" ");
+        let dv      = survView();
+        let t         = survTab();
+        dv.setFloat32((t + 44), parseFloat(p[1]), true);
+        dv.setFloat32((t + 48), parseFloat(p[2]), true);
+        dv.setInt32((t + 40), (dv.getInt32((t + 40), true) + 1), true);
+    }
+}
+
+export function survOnWireBang(text        )       {
+    if (((!((survMem == null))) && (survState === 2))) {
+        if ((text.startsWith("SVMOBS ") === true)) {
+            survOnSvmobsBang(text);
+        } else {
+            survOnSvposBang(text);
+        }
+    }
+}
+
+export function survMobsRelayBang(t        )       {
+    if (survGfdLiveP()) {
+        {
+            let dv      = survView();
+            let tab         = survTab();
+            let gx      = gfd.x;
+            dv.setInt32((tab + 12), gx.nk_gfd_vital(1), true);
+            dv.setInt32((tab + 16), gx.nk_gfd_vital(2), true);
+            if ((((t - survPosAt) > 250.0) && (survX.sv_meadow_p() === 1))) {
+                survPosAt = t;
+                gfdSendTextBang(("" + "svpos " + survX.sp_hero_x().toFixed(1) + " " + survX.sp_hero_z().toFixed(1)));
+            }
+            {
+                let aseq      = dv.getInt32((tab + 32), true);
+                if ((aseq !== survAtkSeen)) {
+                    survAtkSeen = aseq;
+                    {
+                        let id      = survMobIds[("" + dv.getInt32((tab + 36), true))];
+                        if (((typeof id) === "string")) {
+                            gfdCommandBang(("" + "attack " + id));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 export function gfdState()         {
     return ((gfd == null) ? 0 : (gfd.up ? 2 : 1));
 }
@@ -4166,7 +4294,12 @@ export function gfdDrainLogBang()       {
                                         {
                                             let kind      = (ln.charCodeAt(0) - 48);
                                             let style      = x.nk_gfd_kind_style(kind);
-                                            if ((style > 0)) {
+                                            let body      = ln.slice(1);
+                                            let wire          = ((body.startsWith("SVMOBS ") === true) || (body.startsWith("SVPOS ") === true));
+                                            if (wire) {
+                                                survOnWireBang(body);
+                                            }
+                                            if (((style > 0) && (!(wire)))) {
                                                 {
                                                     let d      = doc().createElement("div");
                                                     d.className = ("" + "gl s" + style);
