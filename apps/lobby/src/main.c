@@ -1,4 +1,6 @@
+#ifndef __ANDROID__
 #define SDL_MAIN_HANDLED
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
