@@ -80,6 +80,7 @@ void android_platform_pre_window(void) {
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "0");
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "1");   /* taps click in menus; android_touch.c takes over in a game */
     setenv("LIBGL_ES", "2", 1);
+    setenv("LIBGL_LOGSHADERERROR", "1", 1); /* a failing shader prints its source + error: reaches IDUNA via the crash report */
 }
 
 void android_platform_post_context(SDL_Window *w, int *win_w, int *win_h) {

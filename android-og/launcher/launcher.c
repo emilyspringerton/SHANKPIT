@@ -103,15 +103,19 @@ static void *report_thread(void *arg) {
     const char *kind = arg;
     static const char *ca[] = {"/apex/com.android.conscrypt/cacerts", "/system/etc/security/cacerts", NULL};
     char dev[200]; device_string(dev, sizeof dev);
-    size_t cap = 150000; char *all = malloc(cap); if (!all) return NULL;
+    size_t cap = 92000; char *all = malloc(cap); if (!all) return NULL;
     size_t n = 0;
     if (exists(g_crash)) {
         FILE *f = fopen(g_crash, "r");
         if (f) { n += fread(all + n, 1, 6000, f); fclose(f); }
         n += (size_t)snprintf(all + n, cap - n, "\n--- logcat ---\n");
     } else n += (size_t)snprintf(all + n, cap - n, "(no crash file; previous run ended before the game stabilised)\n--- logcat ---\n");
-    char *lc = slurp_cmd("/system/bin/logcat -d -t 600 2>&1", 100000);
-    if (lc) { snprintf(all + n, cap - n, "%s", lc); free(lc); }
+    char *lc = slurp_cmd("/system/bin/logcat -d -t 2500 2>&1", 600000);
+    if (lc) { /* keep the NEWEST lines: the crash is at the end */
+        size_t room = cap - n - 1, len = strlen(lc); const char *from = lc;
+        if (len > room) { from = lc + (len - room); const char *nl = strchr(from, '\n'); if (nl) from = nl + 1; }
+        snprintf(all + n, cap - n, "%s", from); free(lc);
+    }
     int rc = og_report_upload(IDUNA_HOST, APP, OG_VERSION, kind, dev, all, ca);
     __android_log_print(ANDROID_LOG_INFO, TAG, "crash report upload rc=%d", rc);
     if (rc == 0) unlink(g_crash);
