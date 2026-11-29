@@ -8,9 +8,14 @@ int touch_region_look(void);
 int touch_region_fire(void);
 int touch_region_jump(void);
 int touch_region_crouch(void);
+int touch_region_use(void);      /* 6: the F key */
 int touch_region_at(int x_permille, int y_permille);
 int touch_stick_radius_px(int short_edge_px);
 int touch_stick_axis_permille(int offset_px, int radius_px);
 int touch_axis_key_down(int axis_permille, int positive);
 int touch_look_delta_px(int drag_px, int sens_permille);
+/* the phone's Back key: touch_back_to_world() with a level (BRAWLPIT) in front, else touch_back_escape() */
+int touch_back_to_world(void);
+int touch_back_escape(void);
+int touch_back_action(int level_in_front);
 #endif

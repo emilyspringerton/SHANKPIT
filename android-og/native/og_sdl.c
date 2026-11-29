@@ -182,6 +182,7 @@ static SDL_Scancode scancode_of(int32_t k) {
     case AKEYCODE_SLASH: return SDL_SCANCODE_SLASH;          case AKEYCODE_SEMICOLON: return SDL_SCANCODE_SEMICOLON;
     case AKEYCODE_APOSTROPHE: return SDL_SCANCODE_APOSTROPHE; case AKEYCODE_GRAVE: return SDL_SCANCODE_GRAVE;
     case AKEYCODE_BACKSLASH: return SDL_SCANCODE_BACKSLASH;
+    case AKEYCODE_BACK: return SDL_SCANCODE_AC_BACK;      /* the game's: out of BRAWLPIT, else Escape */
     default: return SDL_SCANCODE_UNKNOWN;
     }
 }

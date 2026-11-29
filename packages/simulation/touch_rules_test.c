@@ -8,6 +8,13 @@ int main(void) {
     CHECK(touch_region_at(880, 780) == touch_region_fire());
     CHECK(touch_region_at(880, 540) == touch_region_jump());
     CHECK(touch_region_at(700, 860) == touch_region_crouch());
+    CHECK(touch_region_at(720, 600) == touch_region_use());     /* the F button */
+    CHECK(touch_region_at(720, 530) == touch_region_use());     /* its top edge */
+    CHECK(touch_region_at(880, 540) == touch_region_jump());    /* JUMP is not swallowed by USE */
+    CHECK(touch_region_at(700, 790) == touch_region_crouch());  /* nor CROUCH's top edge */
+    CHECK(touch_region_at(720, 400) == touch_region_look());    /* above USE is still look */
+    CHECK(touch_back_action(1) == touch_back_to_world());       /* BRAWLPIT in front: Back returns to the world */
+    CHECK(touch_back_action(0) == touch_back_escape());         /* in the world: Back is Escape */
     CHECK(touch_region_at(100, 500) == touch_region_move());
     CHECK(touch_region_at(399, 100) == touch_region_move());
     CHECK(touch_region_at(400, 100) == touch_region_look());

@@ -18848,7 +18848,7 @@ int main(int argc, char* argv[]) {
         } else if(strcmp(argv[i], "--lab") == 0) {
             cli_start_lab = 1; /* straight into the BIG_O LAB level */
         } else if(strcmp(argv[i], "--menu") == 0) {
-            cli_legacy_menu = 1; /* opt out of the straight-into-zombies default: boot to the legacy menu */
+            cli_legacy_menu = 1; /* opt out of the straight-into-CONSTRUCT default: boot to the legacy menu */
         } else if(strcmp(argv[i], "--no-level") == 0) {
             cli_no_level = 1; /* T0: boot without BRAWLPIT in the foreground (Shift+M still loads it) */
         } else if(strcmp(argv[i], "--zombies") == 0) {
@@ -19084,11 +19084,13 @@ int main(int argc, char* argv[]) {
     int running = 1;
     double previous = get_time();
     double accumulator = 0.0;
-    /* No title screen / main menu: with no explicit mode flag, drop straight into ZOMBIES.
-       Esc leaves the match for the legacy menu (see the SDLK_ESCAPE branch in the game keydown). */
+    /* No title screen / main menu: with no explicit mode flag, boot into the CONSTRUCT hub (the empty garage with
+       the BRAWLPIT arcade cabinet; F at the machine plays it). Founder 2026-11-29: the old ZOMBIES default opened on
+       sirens with BRAWLPIT over the top and no way out. The hub holds the boot-time BRAWLPIT load back (world first).
+       Esc leaves for the legacy menu (see the SDLK_ESCAPE branch in the game keydown). */
     if (!cli_legacy_menu && !cli_start_zombies && !cli_start_lab && !cli_start_editmap && !cli_start_construct &&
         !cli_start_survival && !cli_start_city && !cli_start_dungeon && !cli_coop_host &&
-        !cli_coop_find) cli_start_zombies = 1;
+        !cli_coop_find) cli_start_construct = 1;
     if (cli_start_dungeon) {
         app_state = STATE_GAME_LOCAL;
         if (!lobby_start_proc_dungeon(cli_dungeon_zone)) app_state = STATE_LOBBY;

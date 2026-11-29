@@ -1,6 +1,8 @@
 /* android_touch.c -- see android_touch.h. Plumbing around PARENA's touch_rules. */
 #include "android_touch.h"
 #include "../../../packages/simulation/touch_rules.h"
+#include "../../../packages/simulation/level_manager_rules.h"
+#include "level_shell.h"
 #include <SDL2/SDL_opengl.h>
 #include <string.h>
 #include <math.h>
@@ -9,11 +11,20 @@
 
 typedef struct { int active; SDL_FingerID id; float x0, y0, x, y; } Finger;
 static Finger g_stick, g_look;
-static SDL_FingerID g_fire_id, g_jump_id, g_crouch_id;
-static int g_fire, g_jump, g_crouch;
+static SDL_FingerID g_fire_id, g_jump_id, g_crouch_id, g_use_id;
+static int g_fire, g_jump, g_crouch, g_use;
 static Uint8 g_keys[SDL_NUM_SCANCODES];
 
 static int in_game(void) { return SDL_GetRelativeMouseMode() == SDL_TRUE; }
+
+/* a real key press/release, as a keyboard would send it (the USE button is the F key: the arcade cabinet etc.) */
+static void push_key(SDL_Keycode sym, SDL_Scancode sc, int down) {
+    SDL_Event k; SDL_zero(k);
+    k.type = down ? SDL_KEYDOWN : SDL_KEYUP;
+    k.key.state = down ? SDL_PRESSED : SDL_RELEASED;
+    k.key.keysym.sym = sym; k.key.keysym.scancode = sc;
+    SDL_PushEvent(&k);
+}
 
 static void recompute_keys(int w, int h) {
     int r = touch_stick_radius_px(w < h ? w : h);
@@ -33,13 +44,22 @@ static void recompute_keys(int w, int h) {
 
 static void release_all(void) {
     memset(&g_stick, 0, sizeof g_stick); memset(&g_look, 0, sizeof g_look);
-    g_fire = g_jump = g_crouch = 0;
+    g_fire = g_jump = g_crouch = g_use = 0;
     memset(g_keys, 0, sizeof g_keys);
 }
 
 int android_touch_handle(const SDL_Event *e, int w, int h) {
+    /* the phone's Back key (touch_back_action): with BRAWLPIT in front, back to the world; else Escape */
+    if ((e->type == SDL_KEYDOWN || e->type == SDL_KEYUP) && e->key.keysym.sym == SDLK_AC_BACK) {
+        if (e->type == SDL_KEYDOWN && !e->key.repeat) {
+            if (touch_back_action(level_shell_owns_input()) == touch_back_to_world()) level_shell_arcade_command(lm_cmd_suspend());
+            else { push_key(SDLK_ESCAPE, SDL_SCANCODE_ESCAPE, 1); push_key(SDLK_ESCAPE, SDL_SCANCODE_ESCAPE, 0); }
+        }
+        return 1;
+    }
     if (!in_game()) {
-        if (g_stick.active || g_look.active || g_fire || g_jump || g_crouch) release_all();
+        if (g_use) push_key(SDLK_f, SDL_SCANCODE_F, 0);
+        if (g_stick.active || g_look.active || g_fire || g_jump || g_crouch || g_use) release_all();
         return 0;
     }
     /* SDL turns every touch into a mouse event as well; in a game the touch rules own the finger. */
@@ -56,6 +76,7 @@ int android_touch_handle(const SDL_Event *e, int w, int h) {
         case 3: g_fire = 1;   g_fire_id = f->fingerId; break;
         case 4: g_jump = 1;   g_jump_id = f->fingerId; break;
         case 5: g_crouch = 1; g_crouch_id = f->fingerId; break;
+        case 6: if (!g_use) { g_use = 1; g_use_id = f->fingerId; push_key(SDLK_f, SDL_SCANCODE_F, 1); } break;
         default: break;
         }
     } else if (e->type == SDL_FINGERMOTION) {
@@ -75,6 +96,7 @@ int android_touch_handle(const SDL_Event *e, int w, int h) {
         if (g_fire && f->fingerId == g_fire_id) g_fire = 0;
         if (g_jump && f->fingerId == g_jump_id) g_jump = 0;
         if (g_crouch && f->fingerId == g_crouch_id) g_crouch = 0;
+        if (g_use && f->fingerId == g_use_id) { g_use = 0; push_key(SDLK_f, SDL_SCANCODE_F, 0); }
     }
     recompute_keys(w, h);
     return 1;
@@ -113,6 +135,16 @@ void android_touch_draw(int w, int h) {
     disc(0.88f * w, 0.78f * h, 0.11f * w, 0.11f * h, g_fire ? 0.45f : 0.18f);
     disc(0.88f * w, 0.54f * h, 0.09f * w, 0.09f * h, g_jump ? 0.45f : 0.18f);
     disc(0.70f * w, 0.86f * h, 0.08f * w, 0.08f * h, g_crouch ? 0.45f : 0.18f);
+    disc(0.72f * w, 0.60f * h, 0.075f * w, 0.075f * h, g_use ? 0.45f : 0.18f);   /* USE = F */
+    {   /* an "F" on it */
+        float cx = 0.72f * w, cy = 0.60f * h, s = 0.03f * h;
+        glLineWidth(3.0f); glColor4f(1, 1, 1, 0.8f);
+        glBegin(GL_LINES);
+        glVertex2f(cx - s * 0.5f, cy - s); glVertex2f(cx - s * 0.5f, cy + s);
+        glVertex2f(cx - s * 0.5f, cy - s); glVertex2f(cx + s * 0.6f, cy - s);
+        glVertex2f(cx - s * 0.5f, cy);     glVertex2f(cx + s * 0.3f, cy);
+        glEnd();
+    }
     glPopMatrix(); glMatrixMode(GL_PROJECTION); glPopMatrix(); glMatrixMode(GL_MODELVIEW);
     glPopAttrib();
 }

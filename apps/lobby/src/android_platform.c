@@ -79,7 +79,7 @@ void android_platform_pre_window(void) {
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
-    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "0");
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");   /* Back is the game's (touch_back_action), never "quit" */
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "1");   /* taps click in menus; android_touch.c takes over in a game */
     setenv("LIBGL_ES", "2", 1);
     setenv("LIBGL_LOGSHADERERROR", "1", 1); /* a failing shader prints its source + error: reaches IDUNA via the crash report */
