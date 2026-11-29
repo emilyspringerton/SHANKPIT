@@ -44,7 +44,7 @@ foreach(f ${LOBBY_LIST})
     list(APPEND LOBBY_FILES ${SHANKPIT}/${f})
 endforeach()
 
-add_library(main SHARED
+add_library(shankpit_og SHARED
     ${LOBBY_FILES}
     ${SHANKPIT}/apps/lobby/src/editor_widget_stub.c            # NOTES panel needs EDITOR.GAME; not in the APK yet
     ${SHANKPIT}/packages/pellegrino_browser_embed/phone_browser_stub.c
@@ -53,11 +53,25 @@ add_library(main SHARED
     ${SHANKPIT}/apps/lobby/src/android_platform.c
     ${SHANKPIT}/apps/lobby/src/android_glu.c)
 
-target_include_directories(main PRIVATE
+target_include_directories(shankpit_og PRIVATE
     ${SHANKPIT}/packages/common ${SHANKPIT}/packages/simulation ${SHANKPIT}/packages/render
     ${SHANKPIT}/packages/world ${SHANKPIT}/packages/goldenband ${SHANKPIT}/packages/reflux
     ${SHANKPIT}/apps/lobby/src
     ${DEPS}/inc ${DEPS}/gl4es/include)
-target_compile_definitions(main PRIVATE _REENTRANT)
-target_compile_options(main PRIVATE -w -O2 -fno-strict-aliasing)
-target_link_libraries(main PRIVATE SDL2 SDL2_ttf GL m log android)
+target_compile_definitions(shankpit_og PRIVATE _REENTRANT)
+target_compile_options(shankpit_og PRIVATE -w -O2 -fno-strict-aliasing)
+target_link_libraries(shankpit_og PRIVATE SDL2 SDL2_ttf GL m log android)
+
+# --- the launcher: libmain.so is what SDLActivity loads first and calls SDL_main in -----------------------------
+# It owns crash capture + automatic upload to IDUNA and dlopen()s the real game, so a game that cannot even load
+# is still reported. The game is a separate SHARED target, packaged next to it.
+set(ENABLE_PROGRAMS OFF CACHE BOOL "" FORCE)
+set(ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+set(USE_SHARED_MBEDTLS_LIBRARY OFF CACHE BOOL "" FORCE)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+add_subdirectory(${DEPS}/mbedtls mbedtls EXCLUDE_FROM_ALL)
+add_library(main SHARED launcher/launcher.c launcher/report.c)
+target_include_directories(main PRIVATE launcher)
+target_compile_definitions(main PRIVATE OG_VERSION="$ENV{SHANKPIT_ANDROID_VERSION_NAME}")
+target_link_libraries(main PRIVATE mbedtls mbedx509 mbedcrypto log)
+add_dependencies(main shankpit_og)  # built and packaged together; loaded at runtime via dlopen
