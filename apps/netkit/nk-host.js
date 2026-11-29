@@ -89,6 +89,15 @@ let survMobIds      = {};
 let survPosAt         = 0.0;
 let survAtkSeen         = 0;
 let survMobSeq         = 0;
+let svuKitIds      = [];
+let svuBagIds      = [];
+let svuParts      = {};
+let svuReqSeen         = 0;
+let svuQueue      = [];
+let svuRefreshAt         = 0.0;
+let svuJob         = "";
+let svuSrvTgt         = 0;
+let svuNow         = 0.0;
 let gfd      = null;
 let gfdReady          = false;
 let gfdLines         = 0;
@@ -3517,11 +3526,14 @@ export function onSvChatSend(e     )       {
         let t         = ("" + val("sv-chat-input"));
         if ((t.length > 0)) {
             setValBang("sv-chat-input", "");
-            if (survGfdLiveP()) {
-                survNoteDirBang(survDirOf(t));
-                gfdCommandBang(t);
+            if (svuChatBang(t)) {
             } else {
-                survChatAddBang("s8", "Not connected to GoblinFoxDragon. Open the GFD tab, sign in or play as a guest, and tap Play; this log then reaches the whole MUD.");
+                if (survGfdLiveP()) {
+                    survNoteDirBang(survDirOf(t));
+                    gfdCommandBang(t);
+                } else {
+                    survChatAddBang("s8", "Not connected to GoblinFoxDragon. Open the GFD tab, sign in or play as a guest, and tap Play; this log then reaches the whole MUD.");
+                }
             }
         }
     }
@@ -3541,7 +3553,7 @@ export function onSvChatToggle(e     )       {
 }
 
 export function survWantCaptureP()          {
-    return (survRun && ((survState === 2) && (survMouseSeen && ((!(survCapOff)) && ((survX.sp_phase() === 1) && ((survX.sp_third_person() === 0) && (!(arcTypingP()))))))));
+    return (survRun && ((survState === 2) && (survMouseSeen && ((!(survCapOff)) && ((survX.sp_phase() === 1) && ((survX.sp_third_person() === 0) && ((survX.sp_menu_open() === 0) && (!(arcTypingP())))))))));
 }
 
 export function survCaptureSyncBang()       {
@@ -4004,7 +4016,7 @@ export function survCanvasUp(e     )       {
     if ((survState === 2)) {
         if ((e.pointerId === survLookId)) {
             survLookId = -1;
-            if ((survDownTp && (e.type === "pointerup"))) {
+            if (((survDownTp || (survX.sp_menu_open() === 1)) && (e.type === "pointerup"))) {
                 if (((survAbs((e.clientX - survDownX)) + survAbs((e.clientY - survDownY))) < 8.0)) {
                     if ((e.button === 2)) {
                         survX.sp_rclick(survFbX(e), survFbY(e));
@@ -4162,7 +4174,8 @@ export function survOnSvtgtBang(text        )       {
         let dv      = survView();
         let t         = survTab();
         let id      = p[1];
-        dv.setInt32((t + 964), ((id === "-") ? 0 : survHash(("" + "mob:" + id))), true);
+        svuSrvTgt = ((id === "-") ? 0 : survHash(("" + "mob:" + id)));
+        dv.setInt32((t + 964), svuSrvTgt, true);
         dv.setFloat32((t + 968), parseFloat(p[2]), true);
         dv.setInt32((t + 972), parseInt(p[3], 10), true);
         dv.setInt32((t + 960), (dv.getInt32((t + 960), true) + 1), true);
@@ -4182,7 +4195,7 @@ export function survOnSvswingBang(text        )       {
 }
 
 export function survOnWireBang(text        )       {
-    if (((!((survMem == null))) && (survState === 2))) {
+    if ((((!((survMem == null))) && (survState === 2)) && (!(svuOnWireBang(text))))) {
         if ((text.startsWith("SVMOBS ") === true)) {
             survOnSvmobsBang(text);
         } else {
@@ -4211,6 +4224,7 @@ export function survMobsRelayBang(t        )       {
                 survPosAt = t;
                 gfdSendTextBang(("" + "svpos " + survX.sp_hero_x().toFixed(1) + " " + survX.sp_hero_z().toFixed(1)));
             }
+            svuRelayBang(t);
             {
                 let aseq      = dv.getInt32((tab + 32), true);
                 if ((aseq !== survAtkSeen)) {
@@ -4226,6 +4240,620 @@ export function survMobsRelayBang(t        )       {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+export function svuTabAddr()         {
+    return survX.sp_svu_tab();
+}
+
+export function svuGet(key        , dflt     )      {
+    if (haveNativeP()) {
+        return storeJson(key, dflt);
+    } else {
+        {
+            let ls      = win().localStorage;
+            let s      = ((ls == null) ? null : ls.getItem(("" + "nk_" + key)));
+            return ((s == null) ? dflt : JSON.parse(s));
+        }
+    }
+}
+
+export function svuPutBang(key        , v     )       {
+    if (haveNativeP()) {
+        storeJsonBang(key, v);
+    } else {
+        {
+            let ls      = win().localStorage;
+            if ((!((ls == null)))) {
+                ls.setItem(("" + "nk_" + key), JSON.stringify(v));
+            }
+        }
+    }
+}
+
+export function svuCstrBang(addr        , s        , cap        )       {
+    {
+        let dv      = survView();
+        let n      = Math.min(s.length, (cap - 1));
+        {
+            let k         = 0;
+            while (true) {
+                if ((k < n)) {
+                    dv.setUint8((addr + k), (s.charCodeAt(k) & 127));
+                    k = (k + 1);
+                    continue;
+                }
+                break;
+            }
+        }
+        dv.setUint8((addr + n), 0);
+    }
+}
+
+export function svuIBang(off        , v        )       {
+    survView().setInt32((svuTabAddr() + off), v, true);
+}
+
+export function svuIget(off        )         {
+    return survView().getInt32((svuTabAddr() + off), true);
+}
+
+export function svuBumpBang(off        )       {
+    svuIBang(off, (svuIget(off) + 1));
+}
+
+export function svuInt(s     )         {
+    {
+        let v      = parseInt(s, 10);
+        return (isNaN(v) ? 0 : v);
+    }
+}
+
+export function svuSharedMacros()      {
+    return [["Attack", "/attack <t>"], ["Stop", "/stop"], ["WeaponSk", "/ws"], ["Rest", "/stop\n/rest"], ["Check", "/look <t>"]];
+}
+
+export function svuJobMacros(job        )      {
+    return ((job === "WAR") ? [["Pull", "/ja provoke <t>\n/attack <t>"], ["Berserk", "/ja berserk\n/wait 1\n/ja warcry"], ["Tank", "/ja defenders\n/wait 1\n/ja provoke <t>"], ["MStrikes", "/ja mighty_strikes\n/ws"]] : ((job === "WHM") ? [["Cure", "/cast cure"], ["Buffs", "/cast protect\n/wait 3\n/cast shell"], ["Dia", "/cast dia <t>"], ["Benedict", "/ja benediction"]] : ((job === "BLM") ? [["Nuke", "/cast fire <t>"], ["BindNuke", "/cast bind <t>\n/wait 3\n/cast blizzard <t>"], ["Sleep", "/cast sleep <t>"], ["SealFire", "/ja elemental_seal\n/wait 1\n/cast fire2 <t>"]] : ((job === "RDM") ? [["Cure", "/cast cure"], ["DiaBio", "/cast dia <t>\n/wait 3\n/cast bio <t>"], ["Refresh", "/cast refresh"], ["Convert", "/ja convert"]] : ((job === "THF") ? [["SA Open", "/ja sneak_attack\n/attack <t>"], ["Trick", "/ja trick_attack"]] : ((job === "MNK") ? [["Boost", "/ja boost"], ["Chakra", "/ja chakra"]] : ((job === "SMN") ? [["Zagan", "/ja summon_zagan"], ["Beleth", "/ja summon_beleth"]] : ((job === "ASN") ? [["Venom", "/ja venom\n/attack <t>"], ["Siphon", "/ja siphon"]] : ((job === "PLD") ? [["Flash", "/cast flash <t>"], ["Banish", "/cast banish <t>"]] : ((job === "DRK") ? [["Drain", "/cast drain <t>"], ["Aspir", "/cast aspir <t>"]] : ((job === "BRD") ? [["March", "/cast march"], ["Songs", "/cast march\n/wait 4\n/cast minne"]] : ((job === "NIN") ? [["Katon", "/cast katon <t>"], ["Hyoton", "/cast hyoton <t>"]] : []))))))))))));
+}
+
+export function svuMacroKey()         {
+    return ("" + "sv_macros_" + svuJob);
+}
+
+export function svuMacros()      {
+    {
+        let out      = svuSharedMacros().concat(svuJobMacros(svuJob));
+        let mine      = svuGet(svuMacroKey(), {});
+        {
+            let n         = 0;
+            while (true) {
+                if ((n < 20)) {
+                    {
+                        let m      = mine[("" + (n + 1))];
+                        if ((!((m == null)))) {
+                            {
+                                while (true) {
+                                    if ((out.length < (n + 1))) {
+                                        out.push(["-", ""]);
+                                        continue;
+                                    }
+                                    break;
+                                }
+                            }
+                            out[n] = m;
+                        }
+                    }
+                    n = (n + 1);
+                    continue;
+                }
+                break;
+            }
+        }
+        return out.slice(0, 20);
+    }
+}
+
+export function svuWriteMacrosBang()       {
+    {
+        let ms      = svuMacros();
+        let t         = svuTabAddr();
+        {
+            let __dn5      = ms.length;
+            {
+                let i         = 0;
+                while (true) {
+                    if ((i < __dn5)) {
+                        svuCstrBang((t + (14336 + (i * 32))), ("" + ms[i][0]), 24);
+                        i = (i + 1);
+                        continue;
+                    }
+                    break;
+                }
+            }
+        }
+        svuIBang(100, ms.length);
+        svuBumpBang(96);
+    }
+}
+
+export function svuBindKey()         {
+    return ("" + "sv_binds_" + svuJob);
+}
+
+export function svuPackName(a        )         {
+    {
+        let kind      = Math.floor((a / 65536.0));
+        let id      = (a - (kind * 65536));
+        if ((kind === 1)) {
+            return ("" + "weapon:" + id);
+        } else {
+            if ((kind === 2)) {
+                {
+                    let k      = svuKitIds[id];
+                    return (((typeof k) === "string") ? ("" + "kit:" + k) : "");
+                }
+            } else {
+                if ((kind === 3)) {
+                    {
+                        let k      = svuBagIds[id];
+                        return (((typeof k) === "string") ? ("" + "bag:" + k) : "");
+                    }
+                } else {
+                    return ((kind === 4) ? ("" + "macro:" + id) : "");
+                }
+            }
+        }
+    }
+}
+
+export function svuNamePack(s        )         {
+    {
+        let c      = s.indexOf(":");
+        let kind      = s.slice(0, c);
+        let rest      = s.slice((c + 1));
+        if ((kind === "weapon")) {
+            return (65536 + svuInt(rest));
+        } else {
+            if ((kind === "macro")) {
+                return ((4 * 65536) + svuInt(rest));
+            } else {
+                if ((kind === "kit")) {
+                    {
+                        let i      = svuKitIds.indexOf(rest);
+                        return ((i < 0) ? 0 : ((2 * 65536) + i));
+                    }
+                } else {
+                    if ((kind === "bag")) {
+                        {
+                            let i      = svuBagIds.indexOf(rest);
+                            return ((i < 0) ? 0 : ((3 * 65536) + i));
+                        }
+                    } else {
+                        return 0;
+                    }
+                }
+            }
+        }
+    }
+}
+
+export function svuWriteBindsBang()       {
+    {
+        let b      = svuGet(svuBindKey(), {});
+        {
+            let bank         = 0;
+            while (true) {
+                if ((bank < 4)) {
+                    {
+                        let s         = 0;
+                        while (true) {
+                            if ((s < 10)) {
+                                {
+                                    let v      = b[("" + (bank + 1) + "-" + (s + 1))];
+                                    svuIBang((16384 + (4 * ((bank * 10) + s))), (((typeof v) === "string") ? svuNamePack(v) : 0));
+                                }
+                                s = (s + 1);
+                                continue;
+                            }
+                            break;
+                        }
+                    }
+                    bank = (bank + 1);
+                    continue;
+                }
+                break;
+            }
+        }
+        svuBumpBang(104);
+    }
+}
+
+export function svuBindBang(packed        , where        )       {
+    {
+        let bank      = Math.floor((where / 16.0));
+        let slot      = (where - (bank * 16));
+        let name         = svuPackName(packed);
+        let b      = svuGet(svuBindKey(), {});
+        if (((name.length > 0) && ((bank >= 1) && ((bank <= 4) && ((slot >= 1) && (slot <= 10)))))) {
+            b[("" + bank + "-" + slot)] = name;
+            svuPutBang(svuBindKey(), b);
+            svuWriteBindsBang();
+        }
+    }
+}
+
+export function svuApplyKitBang(body        )       {
+    {
+        let ents      = ((body === "") ? [] : body.split(";"));
+        let t         = svuTabAddr();
+        let dv      = survView();
+        let n      = Math.min(ents.length, 96);
+        svuKitIds = [];
+        {
+            let i         = 0;
+            while (true) {
+                if ((i < n)) {
+                    {
+                        let f      = ents[i].split(",");
+                        let e         = (t + (1024 + (i * 64)));
+                        svuKitIds.push(("" + f[0] + ":" + f[1] + ":" + f[6]));
+                        dv.setInt32(e, ((f[0] === "a") ? 1 : 0), true);
+                        dv.setInt32((e + 4), svuInt(f[3]), true);
+                        dv.setInt32((e + 8), svuInt(f[4]), true);
+                        dv.setInt32((e + 12), svuInt(f[5]), true);
+                        dv.setInt32((e + 16), svuInt(f[6]), true);
+                        dv.setInt32((e + 20), svuInt(f[7]), true);
+                        svuCstrBang((e + 24), ("" + f[2]), 40);
+                    }
+                    i = (i + 1);
+                    continue;
+                }
+                break;
+            }
+        }
+        svuIBang(4, n);
+        svuBumpBang(0);
+        svuWriteBindsBang();
+    }
+}
+
+export function svuApplyBagBang(body        )       {
+    {
+        let ents      = ((body === "") ? [] : body.split(";"));
+        let t         = svuTabAddr();
+        let dv      = survView();
+        let n      = Math.min(ents.length, 96);
+        svuBagIds = [];
+        {
+            let i         = 0;
+            while (true) {
+                if ((i < n)) {
+                    {
+                        let f      = ents[i].split(",");
+                        let e         = (t + (8192 + (i * 48)));
+                        svuBagIds.push(("" + f[0]));
+                        dv.setInt32(e, svuInt(f[2]), true);
+                        dv.setInt32((e + 4), svuInt(f[3]), true);
+                        svuCstrBang((e + 8), ("" + f[1]), 40);
+                    }
+                    i = (i + 1);
+                    continue;
+                }
+                break;
+            }
+        }
+        svuIBang(12, n);
+        svuBumpBang(8);
+        svuWriteBindsBang();
+    }
+}
+
+export function svuApplySheetBang(body        )       {
+    {
+        let ls      = body.split("|");
+        let t         = svuTabAddr();
+        let n      = Math.min(ls.length, 16);
+        {
+            let i         = 0;
+            while (true) {
+                if ((i < n)) {
+                    svuCstrBang((t + (12800 + (i * 64))), ("" + ls[i]), 64);
+                    i = (i + 1);
+                    continue;
+                }
+                break;
+            }
+        }
+        svuIBang(20, n);
+        svuBumpBang(16);
+    }
+}
+
+export function svuApplyStatBang(text        )       {
+    {
+        let f      = text.split(" ");
+        let t         = svuTabAddr();
+        let job         = ("" + f[8]);
+        svuIBang(28, svuInt(f[1]));
+        svuIBang(32, svuInt(f[2]));
+        svuIBang(36, svuInt(f[3]));
+        svuIBang(40, svuInt(f[4]));
+        svuIBang(44, svuInt(f[5]));
+        svuIBang(48, svuInt(f[6]));
+        svuIBang(52, svuInt(f[7]));
+        svuCstrBang((t + 56), job, 8);
+        svuCstrBang((t + 64), ("" + f[9]), 8);
+        svuCstrBang((t + 72), f.slice(10).join(" "), 24);
+        svuBumpBang(24);
+        if ((job !== svuJob)) {
+            svuJob = job;
+            svuWriteMacrosBang();
+            svuWriteBindsBang();
+            gfdSendTextBang("svkit");
+        }
+    }
+}
+
+export function svuOnChunkBang(text        )       {
+    {
+        let sp1      = text.indexOf(" ");
+        let tag      = text.slice(0, sp1);
+        let rest      = text.slice((sp1 + 1));
+        let sp2      = rest.indexOf(" ");
+        let head      = ((sp2 < 0) ? rest : rest.slice(0, sp2));
+        let payload         = ((sp2 < 0) ? "" : rest.slice((sp2 + 1)));
+        let sl      = head.indexOf("/");
+        let i         = svuInt(head.slice(0, sl));
+        let n         = svuInt(head.slice((sl + 1)));
+        if ((i === 0)) {
+            svuParts[tag] = [];
+        }
+        {
+            let acc      = svuParts[tag];
+            if ((!((acc == null)))) {
+                acc.push(payload);
+                if (((i + 1) >= n)) {
+                    {
+                        let whole      = acc.join(((tag === "SVSHEET") ? "|" : ";"));
+                        svuParts[tag] = null;
+                        if ((tag === "SVKIT")) {
+                            svuApplyKitBang(whole);
+                        } else {
+                            if ((tag === "SVBAG")) {
+                                svuApplyBagBang(whole);
+                            } else {
+                                svuApplySheetBang(whole);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export function svuOnWireBang(text        )          {
+    if ((text.startsWith("SVSTAT ") === true)) {
+        svuApplyStatBang(text);
+        return true;
+    } else {
+        if (((text.startsWith("SVKIT ") === true) || ((text.startsWith("SVBAG ") === true) || (text.startsWith("SVSHEET ") === true)))) {
+            svuOnChunkBang(text);
+            return true;
+        } else {
+            return false;
+        }
+    }
+}
+
+export function svuWireP(body        )          {
+    return ((body.startsWith("SVSTAT ") === true) || ((body.startsWith("SVKIT ") === true) || ((body.startsWith("SVBAG ") === true) || (body.startsWith("SVSHEET ") === true))));
+}
+
+export function svuTargetId(key        )         {
+    {
+        let id      = survMobIds[("" + key)];
+        return (((typeof id) === "string") ? id : "");
+    }
+}
+
+export function svuLine(raw        , tid        )         {
+    {
+        let l      = raw.trim().replace(new RegExp("^/"), "");
+        return l.split("<t>").join(tid).split("<me>").join("");
+    }
+}
+
+export function svuRunMacroBang(i        , key        )       {
+    {
+        let m      = svuMacros()[i];
+        let tid         = svuTargetId(key);
+        let at         = svuNow;
+        if ((!((m == null)))) {
+            {
+                let lines      = ("" + m[1]).split(new RegExp("[\\n;]"));
+                {
+                    let __dn6      = lines.length;
+                    {
+                        let k         = 0;
+                        while (true) {
+                            if ((k < __dn6)) {
+                                {
+                                    let l      = svuLine(lines[k], tid).trim();
+                                    if ((l.startsWith("wait") === true)) {
+                                        at = (at + (1000.0 * Math.min(30, parseFloat(l.slice(4)))));
+                                    } else {
+                                        if ((l.length > 0)) {
+                                            svuQueue.push({"at": at, "text": l});
+                                        }
+                                    }
+                                }
+                                k = (k + 1);
+                                continue;
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export function svuUseKitBang(i        , key        )       {
+    {
+        let k      = svuKitIds[i];
+        if (((typeof k) === "string")) {
+            {
+                let f      = k.split(":");
+                let verb         = ((f[0] === "a") ? "ja" : "cast");
+                let id      = f[1];
+                let tgt         = svuInt(f[2]);
+                let tid         = svuTargetId(key);
+                if (((tgt <= 1) && ((tid.length > 0) && (key !== svuSrvTgt)))) {
+                    gfdCommandBang(("" + "attack " + tid));
+                }
+                gfdCommandBang(("" + verb + " " + id));
+            }
+        }
+    }
+}
+
+export function svuRequestsBang()       {
+    {
+        let head         = svuIget(108);
+        {
+            while (true) {
+                if ((svuReqSeen < head)) {
+                    {
+                        let e         = (128 + ((svuReqSeen & 7) * 16));
+                        let kind         = svuIget(e);
+                        let arg         = svuIget((e + 4));
+                        let key         = svuIget((e + 8));
+                        let extra         = svuIget((e + 12));
+                        svuReqSeen = (svuReqSeen + 1);
+                        if ((kind === 1)) {
+                            svuUseKitBang(arg, key);
+                            svuRefreshAt = (svuNow + 1500.0);
+                        } else {
+                            if ((kind === 3)) {
+                                {
+                                    let id      = svuBagIds[arg];
+                                    if (((typeof id) === "string")) {
+                                        gfdCommandBang(("" + "use " + id));
+                                        svuRefreshAt = (svuNow + 1500.0);
+                                    }
+                                }
+                            } else {
+                                if ((kind === 4)) {
+                                    svuRunMacroBang(arg, key);
+                                    svuRefreshAt = (svuNow + 2500.0);
+                                } else {
+                                    if ((kind === 5)) {
+                                        gfdSendTextBang("svkit");
+                                    } else {
+                                        if ((kind === 7)) {
+                                            svuBindBang(arg, extra);
+                                        } else {
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        continue;
+                    }
+                }
+                break;
+            }
+        }
+    }
+}
+
+export function svuRelayBang(t        )       {
+    svuNow = t;
+    if ((svuIget(108) > (svuReqSeen + 8))) {
+        svuReqSeen = (svuIget(108) - 8);
+    }
+    svuRequestsBang();
+    {
+        while (true) {
+            if (((svuQueue.length > 0) && (svuQueue[0].at <= t))) {
+                gfdCommandBang(("" + svuQueue.shift().text));
+                continue;
+            }
+            break;
+        }
+    }
+    if (((svuRefreshAt > 0.0) && (t >= svuRefreshAt))) {
+        svuRefreshAt = 0.0;
+        gfdSendTextBang("svkit");
+    }
+}
+
+export function svuChatBang(text        )          {
+    {
+        let t      = text.trim();
+        if ((t.startsWith("/macros") === true)) {
+            {
+                let ms      = svuMacros();
+                {
+                    let __dn7      = ms.length;
+                    {
+                        let i         = 0;
+                        while (true) {
+                            if ((i < __dn7)) {
+                                survChatAddBang("s8", ("" + (i + 1) + ". " + ms[i][0] + ": " + ("" + ms[i][1]).split("\n").join(" ; ")));
+                                i = (i + 1);
+                                continue;
+                            }
+                            break;
+                        }
+                    }
+                }
+                survChatAddBang("s8", "Ctrl + 1-0 runs them; /macro <n> <name> = <line>; <line> makes your own");
+                return true;
+            }
+        } else {
+            if ((t.startsWith("/macro ") === true)) {
+                {
+                    let rest      = t.slice(7).trim();
+                    let sp      = rest.indexOf(" ");
+                    let n         = svuInt(((sp < 0) ? rest : rest.slice(0, sp)));
+                    let dfn         = ((sp < 0) ? "" : rest.slice((sp + 1)).trim());
+                    let eq      = dfn.indexOf("=");
+                    let mine      = svuGet(svuMacroKey(), {});
+                    if (((n < 1) || (n > 20))) {
+                        survChatAddBang("s8", "Usage: /macro <1-20> <name> = <line>; <line>   (/macro <n> alone restores the default)");
+                    } else {
+                        if ((eq < 0)) {
+                            Reflect.deleteProperty(mine, ("" + n));
+                            survChatAddBang("s8", ("" + "Macro " + n + " is the default again."));
+                        } else {
+                            {
+                                let nm      = dfn.slice(0, eq).trim().slice(0, 20);
+                                let body      = dfn.slice((eq + 1)).split(";").join("\n");
+                                mine[("" + n)] = [nm, body];
+                                survChatAddBang("s8", ("" + "Macro " + n + " is " + nm + "."));
+                            }
+                        }
+                    }
+                    svuPutBang(svuMacroKey(), mine);
+                    svuWriteMacrosBang();
+                    return true;
+                }
+            } else {
+                if ((t.startsWith("/bar reset") === true)) {
+                    svuPutBang(svuBindKey(), {});
+                    svuWriteBindsBang();
+                    survChatAddBang("s8", "This job's bars are the defaults again.");
+                    return true;
+                } else {
+                    return false;
                 }
             }
         }
@@ -4327,11 +4955,11 @@ export function gfdDrainLogBang()       {
                 let box      = el("gfd-log");
                 let frag      = doc().createDocumentFragment();
                 {
-                    let __dn5      = lines.length;
+                    let __dn8      = lines.length;
                     {
                         let i         = 0;
                         while (true) {
-                            if ((i < __dn5)) {
+                            if ((i < __dn8)) {
                                 {
                                     let ln      = lines[i];
                                     if ((ln.length > 0)) {
@@ -4339,7 +4967,7 @@ export function gfdDrainLogBang()       {
                                             let kind      = (ln.charCodeAt(0) - 48);
                                             let style      = x.nk_gfd_kind_style(kind);
                                             let body      = ln.slice(1);
-                                            let wire          = (((body.startsWith("SVMOBS ") === true) || (body.startsWith("SVPOS ") === true)) || ((body.startsWith("SVTGT ") === true) || (body.startsWith("SVSWING ") === true)));
+                                            let wire          = (((body.startsWith("SVMOBS ") === true) || (body.startsWith("SVPOS ") === true)) || (((body.startsWith("SVTGT ") === true) || (body.startsWith("SVSWING ") === true)) || svuWireP(body)));
                                             if (wire) {
                                                 survOnWireBang(body);
                                             }
@@ -4427,11 +5055,11 @@ export function gfdPaintBang()       {
             gfdBarBang("sv-mp", x.nk_gfd_bar(1), ("" + "MP " + x.nk_gfd_vital(3) + "/" + x.nk_gfd_vital(4)));
             gfdBarBang("sv-tp", x.nk_gfd_bar(2), ("" + "TP " + x.nk_gfd_vital(5)));
             {
-                let __dn6      = x.nk_gfd_buttons();
+                let __dn9      = x.nk_gfd_buttons();
                 {
                     let i         = 0;
                     while (true) {
-                        if ((i < __dn6)) {
+                        if ((i < __dn9)) {
                             {
                                 let b      = el(("" + "sg-" + (i + 1)));
                                 if ((!((b == null)))) {
@@ -4451,11 +5079,11 @@ export function gfdPaintBang()       {
             gfdBarBang("gfd-mp", x.nk_gfd_bar(1), ("" + "MP " + x.nk_gfd_vital(3) + "/" + x.nk_gfd_vital(4)));
             gfdBarBang("gfd-tp", x.nk_gfd_bar(2), ("" + "TP " + x.nk_gfd_vital(5)));
             {
-                let __dn7      = x.nk_gfd_buttons();
+                let __dn10      = x.nk_gfd_buttons();
                 {
                     let i         = 0;
                     while (true) {
-                        if ((i < __dn7)) {
+                        if ((i < __dn10)) {
                             {
                                 let b      = el(("" + "gb-" + (i + 1)));
                                 if ((!((b == null)))) {
@@ -4893,11 +5521,11 @@ export function garCablesBang()       {
                     g.lineWidth = 4;
                     g.lineCap = "round";
                     {
-                        let __dn8      = scanX.nk_garage_cable_count();
+                        let __dn11      = scanX.nk_garage_cable_count();
                         {
                             let i         = 0;
                             while (true) {
-                                if ((i < __dn8)) {
+                                if ((i < __dn11)) {
                                     garCableBang(g, i, w, h);
                                     i = (i + 1);
                                     continue;
@@ -4918,11 +5546,11 @@ export function garRefreshBang()       {
         garVh = win().innerHeight;
         garBuildBang();
         {
-            let __dn9      = scanX.nk_garage_count();
+            let __dn12      = scanX.nk_garage_count();
             {
                 let i         = 0;
                 while (true) {
-                    if ((i < __dn9)) {
+                    if ((i < __dn12)) {
                         garPlaceBang((i + 1));
                         garLightBang((i + 1));
                         i = (i + 1);

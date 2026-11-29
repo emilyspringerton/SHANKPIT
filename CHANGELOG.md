@@ -1,3 +1,11 @@
+- **feat(netkit): SHANKPHONE SURVIVAL gets its MMO interface, in the game.** nk-host.js and survival.wasm are regenerated from PARENA (see its CHANGELOG), paired with GoblinFoxDragon `svkit`. The new pieces are drawn by the game itself, not the page:
+  - an FFXI-style menu (M or the MENU button);
+  - action bars (1-0 arsenal, Shift job, Ctrl macros, Alt items);
+  - default macros per job, editable with `/macro` in the chat;
+  - unit frames with a COMBAT flag;
+  - the curved white engage line.
+
+  Not played on a device yet. (session: shankpit-og-android)
 - **feat(netkit): SHANKPHONE SURVIVAL auto-attack, RTS / FPS / MMO style.** nk-host.js and survival.wasm come from PARENA (see its CHANGELOG), paired with the GoblinFoxDragon `SVTGT`/`SVSWING` change. Right-click a GFD mob and the hero runs to the weapon's reach and auto-attacks. The server rolls every swing, so damage varies and swings can miss, and each one floats over the mob. Fists show when unarmed, and right-clicking the ground moves the hero and stops the fight. Not played on a device yet. (session: shankpit-og-android)
 - **fix(netkit): SHANKPHONE SURVIVAL no longer chains GFD mobs.** survival.wasm rebuilt from PARENA 527a174. A stray hit on a nearby mob, or two mob puppets clipping each other, used to retarget the server fight, and the server walked the hero from mob to mob. Founder: "its just like chaining mobs without me doing anything". (session: shankpit-og-android)
 - **fix(sim): automated police cruisers are off everywhere for now.** No level spawns the unmanned patrol cruisers, so no siren plays unless someone drives a police car the level placed itself. To bring them back, set `AUTO_POLICE_CRUISERS` to 1 in packages/simulation/local_game.h. The ice cream truck is unchanged outside the garage. Founder: "no switch the cruisers off totally for now". (session: shankpit-og-android)
