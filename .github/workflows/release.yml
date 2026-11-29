@@ -21,6 +21,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # SHANKPIT_OG (native C lobby as an Android app): its own job so a failure here never blocks the main build, and the
+  # release below attaches its APK to the SAME vX.Y.0 release as every other ShankPit artifact.
+  android-og:
+    name: 📱 SHANKPIT_OG APK
+    uses: ./.github/workflows/android-og.yml
+    secrets: inherit
+    permissions:
+      contents: read
+
   build:
     name: 🏗️ Build, Test & Package
     runs-on: ubuntu-latest
@@ -919,8 +928,9 @@ jobs:
   release:
     name: 🚀 Tag & Release
     runs-on: ubuntu-latest
-    needs: [build]
-    if: github.ref == 'refs/heads/master' && github.event_name == 'push'
+    needs: [build, android-og]
+    # android-og is optional: its failure must not lose the release of everything else.
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.ref == 'refs/heads/master' && github.event_name == 'push' }}
     permissions:
       contents: write
 
@@ -935,6 +945,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: ShankPit_Builds_${{ github.run_number }}_${{ github.sha }}
+          path: dist
+
+      - name: Download SHANKPIT_OG APK
+        if: needs.android-og.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: shankpit-og-apk
           path: dist
 
       - name: Compute next minor version
@@ -977,6 +994,11 @@ jobs:
           fi
           if ls dist/ShankPit_Netkit_*.apk >/dev/null 2>&1; then
             files+=(dist/ShankPit_Netkit_*.apk)
+          fi
+          if ls dist/ShankPit_OG_build_*.apk >/dev/null 2>&1; then
+            files+=(dist/ShankPit_OG_build_*.apk)
+          else
+            echo "::warning::SHANKPIT_OG APK was not built this run; the release ships without it."
           fi
           gh release create "$NEXT_VERSION" \
             "${files[@]}" \

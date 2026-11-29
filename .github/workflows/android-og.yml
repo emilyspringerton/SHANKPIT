@@ -1,20 +1,11 @@
 name: SHANKPIT_OG Android
 
-# The native SHANKPIT C client (the lobby) as its own Android app, SHANKPIT_OG. Deliberately a separate workflow
-# and a separate release stream (tags og-v<run>): it shares no step, artifact or release with the WebView app in
-# release.yml, so neither can break the other.
+# The native SHANKPIT C client (the lobby) as its own Android app, SHANKPIT_OG. It is built by this reusable workflow, which
+# release.yml (ShankPit Factory) calls on every push, so the APK ships in the SAME vX.Y.0 release as the other ShankPit
+# artifacts (ShankPit_OG_build_<run>_<sha7>.apk). It never publishes a release itself. Also runnable alone (PRs that touch
+# the Android port, manual dispatch) to build + verify and upload the APK as a run artifact.
 on:
-  push:
-    branches: [ "master" ]
-    paths:
-      - 'android-og/**'
-      - 'apps/lobby/**'
-      - 'packages/**'
-      - 'assets/**'
-      - 'levels/**'
-      - 'maps/**'
-      - 'Makefile'
-      - '.github/workflows/android-og.yml'
+  workflow_call:
   pull_request:
     paths:
       - 'android-og/**'
@@ -22,16 +13,12 @@ on:
       - '.github/workflows/android-og.yml'
   workflow_dispatch:
 
-concurrency:
-  group: shankpit-og-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
     name: Build SHANKPIT_OG APK
     runs-on: ubuntu-latest
     permissions:
-      contents: write   # the release step creates a GitHub Release; PR runs skip it
+      contents: read
     steps:
       - uses: actions/checkout@v4
 
@@ -103,21 +90,10 @@ jobs:
           unzip -l "$APK" | grep -E "lib/arm64-v8a/(libmain|libshankpit_og|libSDL2|libGL)\.so"
           unzip -l "$APK" | grep -E "assets/(asset_manifest\.txt|assets/goldenband)"
           mkdir -p dist
-          cp "$APK" "dist/ShankPit_OG_Android_${{ github.run_number }}.apk"
+          cp "$APK" "dist/ShankPit_OG_build_${{ github.run_number }}_${GITHUB_SHA::7}.apk"
           ls -l dist
 
       - uses: actions/upload-artifact@v4
         with:
           name: shankpit-og-apk
-          path: dist/ShankPit_OG_Android_*.apk
-
-      - name: Release
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          TAG="og-v${{ github.run_number }}"
-          gh release create "$TAG" dist/ShankPit_OG_Android_*.apk \
-            --title "SHANKPIT_OG $TAG" \
-            --notes "Native SHANKPIT C client for Android (SDL2 + gl4es). Sideload APK; signed with the release key when the keystore secrets are set, otherwise a per-run debug key."
+          path: dist/ShankPit_OG_build_*.apk
