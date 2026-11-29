@@ -101,6 +101,9 @@ let svuNow         = 0.0;
 let gfd      = null;
 let gfdReady          = false;
 let gfdLines         = 0;
+let gfdHist      = [];
+let gfdHistI         = 0;
+let gfdHistDraft         = "";
 let garBuilt          = false;
 let garVw         = 1280;
 let garVh         = 800;
@@ -5194,11 +5197,62 @@ export function onGfdHere(e     )       {
     }
 }
 
+export function gfdHistAddBang(t        )       {
+    if (((t.length > 0) && ((gfdHist.length === 0) || (!((gfdHist[(gfdHist.length - 1)] === t)))))) {
+        gfdHist.push(t);
+        if ((gfdHist.length > 50)) {
+            gfdHist.shift();
+        }
+    }
+    gfdHistI = gfdHist.length;
+    gfdHistDraft = "";
+}
+
+export function gfdHistStepBang(dir        )       {
+    {
+        let n      = gfdHist.length;
+        let box      = el("gfd-input");
+        if ((n > 0)) {
+            {
+                let i         = Math.max(0, Math.min(n, (gfdHistI + dir)));
+                if ((!((i === gfdHistI)))) {
+                    if ((gfdHistI === n)) {
+                        gfdHistDraft = ("" + val("gfd-input"));
+                    }
+                    gfdHistI = i;
+                    setValBang("gfd-input", ((i === n) ? gfdHistDraft : gfdHist[i]));
+                    {
+                        let m      = box.value.length;
+                        box.setSelectionRange(m, m);
+                    }
+                }
+            }
+        }
+    }
+}
+
+export function gfdOnInputKey(e     )       {
+    {
+        let k      = e.key;
+        if ((k === "ArrowUp")) {
+            e.preventDefault();
+            gfdHistStepBang(-1);
+        } else {
+            if ((k === "ArrowDown")) {
+                e.preventDefault();
+                gfdHistStepBang(1);
+            } else {
+            }
+        }
+    }
+}
+
 export function onGfdSend(e     )       {
     e.preventDefault();
     {
-        let t      = val("gfd-input");
-        gfdCommandBang(("" + t));
+        let t         = ("" + val("gfd-input"));
+        gfdHistAddBang(t);
+        gfdCommandBang(t);
         setValBang("gfd-input", "");
     }
 }
@@ -5353,15 +5407,21 @@ export function gfdOnKeydown(e     )       {
                     e.preventDefault();
                     box.focus();
                 } else {
-                    if ((k.length === 1)) {
+                    if ((k === "ArrowUp")) {
                         e.preventDefault();
                         box.focus();
-                        setValBang("gfd-input", ("" + val("gfd-input") + k));
-                        {
-                            let n      = box.value.length;
-                            box.setSelectionRange(n, n);
-                        }
+                        gfdHistStepBang(-1);
                     } else {
+                        if ((k.length === 1)) {
+                            e.preventDefault();
+                            box.focus();
+                            setValBang("gfd-input", ("" + val("gfd-input") + k));
+                            {
+                                let n      = box.value.length;
+                                box.setSelectionRange(n, n);
+                            }
+                        } else {
+                        }
                     }
                 }
             }
@@ -5377,6 +5437,7 @@ export function gfdEnterBang()       {
         onBang("gfd-compass", "click", onGfdButton);
         onBang("gfd-here", "click", onGfdHere);
         onBang("gfd-form", "submit", onGfdSend);
+        onBang("gfd-input", "keydown", gfdOnInputKey);
         onBang("btn-gfd-guest", "click", onGfdGuest);
         onBang("btn-gfd-sso", "click", onGfdSso);
         onBang("btn-gfd-resume", "click", onGfdResume);

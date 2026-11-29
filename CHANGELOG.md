@@ -1,3 +1,4 @@
+- **feat(netkit): Up recalls the last command on the SHANKPHONE GFD screen**, like a terminal: Up + Enter repeats a shop sale; Down goes back to the line being typed. nk-host.js regenerated from PARENA (see its CHANGELOG). (session: shankpit-og-android)
 - **feat(netkit): SHANKPHONE SURVIVAL gets its MMO interface, in the game.** nk-host.js and survival.wasm are regenerated from PARENA (see its CHANGELOG), paired with GoblinFoxDragon `svkit`. The new pieces are drawn by the game itself, not the page:
   - an FFXI-style menu (M or the MENU button);
   - action bars (1-0 arsenal, Shift job, Ctrl macros, Alt items);
