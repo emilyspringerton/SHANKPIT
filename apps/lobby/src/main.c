@@ -4287,6 +4287,7 @@ static void lobby_tyler_phase_override(const char *level_name) {
 static int lobby_tyler_load_scene(TylerLocalScene scene, unsigned int now_ms) {
     CustomLevelData lvl;
     if (!level_boxes_load_from_file(tyler_scene_path(scene), &lvl)) return 0;
+    g_level_no_auto_traffic = (scene == TYLER_SCENE_CONSTRUCT);   /* the boot garage is quiet: no cruisers, no siren */
     lobby_apply_story_level(&lvl);
     PlayerState *hero = &local_state.players[0];
     hero->scene_id = SCENE_CUSTOM_LEVEL;
@@ -4422,6 +4423,7 @@ static int lobby_start_lab_mode(void) {
     if (!ok) { SDL_Log("LAB: no LAB level (registry has none and var/lab/lab.json is missing)"); free(lvl); return 0; }
     local_init_match(1, MODE_DEATHMATCH);
     level_boxes_apply_to_physics(lvl);
+    g_level_no_auto_traffic = 0;   /* only the CONSTRUCT garage is quiet */
     scene_load(SCENE_CUSTOM_LEVEL);
     PlayerState *hero = &local_state.players[0];
     hero->scene_id = SCENE_CUSTOM_LEVEL;
@@ -4904,6 +4906,7 @@ static int lobby_start_editmap_mode(void) {
     int replayed = edit_map_load_apply(&g_edit_log, lvl, path);
     local_init_match(1, MODE_DEATHMATCH);
     level_boxes_apply_to_physics(lvl);
+    g_level_no_auto_traffic = 0;   /* only the CONSTRUCT garage is quiet */
     scene_load(SCENE_CUSTOM_LEVEL);
     PlayerState *hero = &local_state.players[0];
     hero->scene_id = SCENE_CUSTOM_LEVEL;
@@ -4925,6 +4928,7 @@ static int lobby_start_zombies_mode(void) {
         return 0;
     }
     level_boxes_apply_to_physics(lvl);
+    g_level_no_auto_traffic = 0;   /* only the CONSTRUCT garage is quiet */
     scene_load(SCENE_CUSTOM_LEVEL);
     PlayerState *hero = &local_state.players[0];
     hero->scene_id = SCENE_CUSTOM_LEVEL;
@@ -4997,6 +5001,7 @@ static int lobby_start_proc_dungeon(const char *zone) {
 
     local_init_match(1, MODE_ZOMBIES);   /* the sandbox that already populates a custom level */
     level_boxes_apply_to_physics(&lvl);
+    g_level_no_auto_traffic = 0;   /* only the CONSTRUCT garage is quiet */
     scene_load(SCENE_CUSTOM_LEVEL);
     hero = &local_state.players[0];
     hero->scene_id = SCENE_CUSTOM_LEVEL;
@@ -5192,6 +5197,7 @@ static void level_select_confirm(void) {
     level_select_open = 0;
     app_state = STATE_GAME_LOCAL;
     local_init_match(1, MODE_DEATHMATCH);
+    g_level_no_auto_traffic = 0;   /* only the CONSTRUCT garage is quiet */
     scene_load(SCENE_CUSTOM_LEVEL);
     // REAL, FOUND, LIVE BUG (2026-09-14, found while live-verifying S459-16's own material
     // rendering): scene_load only updates the GLOBAL local_state.scene_id -- draw_scene's own
@@ -14445,6 +14451,7 @@ static void client_apply_zone_state(const char *zone_id, unsigned int seed) {
     static CustomLevelData lvl;
     proc_dungeon_generate(&lvl, zone_id, seed);
     level_boxes_apply_to_physics(&lvl);
+    g_level_no_auto_traffic = 0;   /* only the CONSTRUCT garage is quiet */
     scene_load(SCENE_CUSTOM_LEVEL);
     if (net_local_pid > 0 && net_local_pid < MAX_CLIENTS)
         local_state.players[net_local_pid].scene_id = SCENE_CUSTOM_LEVEL;

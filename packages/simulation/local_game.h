@@ -381,6 +381,12 @@ PlayerState* get_best_bot() {
     return best;
 }
 
+/* A level that wants no unmanned traffic: no automated police cruisers (whose siren starts the moment they
+   move) and no ice cream truck. The CONSTRUCT garage sets it -- founder: "for shankpit OG can we have the
+   siren not go off when we open the app?" -- because the garage is the boot scene and is meant to be empty.
+   The host sets it before scene_load and every other level clears it. */
+static int g_level_no_auto_traffic = 0;
+
 static inline void scene_load(int scene_id) {
     local_state.scene_id = scene_id;
     phys_set_scene(scene_id);
@@ -498,7 +504,7 @@ static inline void scene_load(int scene_id) {
                 int authored_police = 0;
                 for (int vi = 0; vi < g_custom_level_vehicle_count; vi++)
                     if (g_custom_level_vehicle_kind[vi] == 6) authored_police = 1;
-                if (!authored_police) {
+                if (!authored_police && !g_level_no_auto_traffic) {
                     float px = (g_custom_level_vehicle_count > 0) ? g_custom_level_vehicle_x[0] : 0.0f;
                     float pz = (g_custom_level_vehicle_count > 0) ? g_custom_level_vehicle_z[0] : 0.0f;
                     float py = (g_custom_level_vehicle_count > 0) ? g_custom_level_vehicle_y[0] : 12.0f;
@@ -525,7 +531,7 @@ static inline void scene_load(int scene_id) {
                 int authored_vendor = 0;
                 for (int vi = 0; vi < g_custom_level_vehicle_count; vi++)
                     if (g_custom_level_vehicle_kind[vi] == 7) authored_vendor = 1;
-                if (!authored_vendor && g_custom_level_vehicle_count > 0 && bi < MAX_BUGGIES) {
+                if (!authored_vendor && !g_level_no_auto_traffic && g_custom_level_vehicle_count > 0 && bi < MAX_BUGGIES) {
                     float vx0 = g_custom_level_vehicle_x[0];
                     float vz0 = g_custom_level_vehicle_z[0];
                     float vy0 = g_custom_level_vehicle_y[0];
