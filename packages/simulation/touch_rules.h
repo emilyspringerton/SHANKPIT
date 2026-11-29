@@ -1,0 +1,16 @@
+#ifndef SHANKPIT_TOUCH_RULES_H
+#define SHANKPIT_TOUCH_RULES_H
+/* touch_rules.h -- generated from PARENA/stdlib/shankpit/touch_rules.prn (scripts/gen_touch_rules.sh).
+ * Thumb-on-glass decisions for the native Android lobby; apps/lobby/src/android_touch.c is the plumbing. */
+int touch_region_none(void);
+int touch_region_move(void);
+int touch_region_look(void);
+int touch_region_fire(void);
+int touch_region_jump(void);
+int touch_region_crouch(void);
+int touch_region_at(int x_permille, int y_permille);
+int touch_stick_radius_px(int short_edge_px);
+int touch_stick_axis_permille(int offset_px, int radius_px);
+int touch_axis_key_down(int axis_permille, int positive);
+int touch_look_delta_px(int drag_px, int sens_permille);
+#endif

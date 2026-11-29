@@ -1,0 +1,69 @@
+plugins { id 'com.android.application' }
+
+def vCode = (System.getenv('SHANKPIT_ANDROID_VERSION_CODE') ?: '1') as int
+def vName = System.getenv('SHANKPIT_ANDROID_VERSION_NAME') ?: '0.0.1'
+def shankpitRoot = file('../..')
+
+android {
+    namespace 'industrial.einhorn.shankpit.og'
+    compileSdk 34
+    ndkVersion '26.3.11579264'
+
+    defaultConfig {
+        applicationId 'industrial.einhorn.shankpit.og'
+        minSdk 26
+        targetSdk 34
+        versionCode vCode
+        versionName vName
+        ndk { abiFilters 'arm64-v8a' }
+        externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_static' } }
+    }
+
+    externalNativeBuild { cmake { path file('../CMakeLists.txt'); version '3.22.1' } }
+
+    sourceSets.main {
+        // SDL2's own Android glue (SDLActivity & co) is the only Java in the APK; none of it is ours.
+        java.srcDirs += file('../third_party/SDL2/android-project/app/src/main/java')
+        assets.srcDirs += layout.buildDirectory.dir('generated/shankpit-assets')
+    }
+
+    signingConfigs {
+        release {
+            def ks = System.getenv('SHANKPIT_ANDROID_KEYSTORE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('SHANKPIT_ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('SHANKPIT_ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('SHANKPIT_ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            // no keystore -> debug key: installs by sideload, not a Play upload (same rule as the WebView build)
+            signingConfig System.getenv('SHANKPIT_ANDROID_KEYSTORE') ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    packagingOptions { jniLibs { useLegacyPackaging = true } }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+
+// The lobby opens its data with plain fopen() on relative paths, so the game data ships as APK assets plus a
+// manifest; android_platform.c unpacks it once per build stamp. Only git-tracked files go in (no stray local data).
+tasks.register('generateShankpitAssets') {
+    def outDir = layout.buildDirectory.dir('generated/shankpit-assets').get().asFile
+    outputs.dir(outDir)
+    doLast {
+        delete outDir; outDir.mkdirs()
+        def proc = ['git', 'ls-files', 'assets', 'levels', 'maps', 'var/lab', 'var/maps', 'var/zombie'].execute(null, shankpitRoot)
+        def files = proc.text.readLines().findAll { it }
+        files.each { rel ->
+            def src = new File(shankpitRoot, rel); def dst = new File(outDir, rel)
+            dst.parentFile.mkdirs(); dst.bytes = src.bytes
+        }
+        new File(outDir, 'asset_manifest.txt').text = (["build-${vCode}-${vName}"] + files).join('\n') + '\n'
+        println "shankpit assets: ${files.size()} files"
+    }
+}
+preBuild.dependsOn 'generateShankpitAssets'

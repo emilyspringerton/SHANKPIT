@@ -46,6 +46,13 @@ static int g_extensions_loaded = 0;
 
 int gl_shader_load_extensions(void) {
     int ok = 1;
+#ifdef __ANDROID__
+    /* Android runs the fixed-function renderer through gl4es (GLES2 underneath). Raw shader programs created
+     * behind gl4es's back would fight its own program state, so the optional shader effects (bloom) stay off;
+     * the callers already treat 0 as "not available" and render straight to the backbuffer. */
+    SDL_Log("gl_shader: disabled on Android (gl4es owns the GL state)");
+    return 0;
+#endif
     LOAD(p_glCreateShader, "glCreateShader");
     LOAD(p_glShaderSource, "glShaderSource");
     LOAD(p_glCompileShader, "glCompileShader");

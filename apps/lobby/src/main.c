@@ -32,6 +32,13 @@
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_opengl.h>
 #include <GL/glu.h>
+#ifdef __ANDROID__
+#include "android_touch.h"
+#include "android_platform.h"
+/* Native Android: SDL polls keyboard/mouse state, so the touch controls are merged in at the read site. */
+#define SDL_GetKeyboardState(n) android_touch_keys()
+#define SDL_GetMouseState(x, y) android_touch_mouse_state((x), (y))
+#endif
 
 #include "player_model.h"
 /* Imported character sets (assets/goldenband/clipsets/<name>/) as selectable skins. Included up top
@@ -18899,7 +18906,13 @@ int main(int argc, char* argv[]) {
         }
     }
 
+#ifdef __ANDROID__
+    android_platform_pre_init();   /* assets -> internal storage + chdir, GLES2 context request for gl4es */
+#endif
     SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER);
+#ifdef __ANDROID__
+    android_platform_pre_window();
+#endif
     audio_init();
     /* Basic anti-aliasing (founder real-time: "can you add some basic anti aliasing") -- real
      * hardware MSAA via the GL context's own multisample framebuffer, requested through SDL's GL
@@ -18910,9 +18923,15 @@ int main(int argc, char* argv[]) {
      * own SDL2/GL clients already request) -- cheap on any GPU capable of running this renderer
      * at all, and softens the legacy fixed-function pipeline's own un-antialiased polygon edges
      * without needing a post-process shader pass. */
+#ifndef __ANDROID__
     SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
     SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 4);
-    SDL_Window *win = SDL_CreateWindow("SHANKPIT", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, 720, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
+#endif
+    SDL_Window *win = SDL_CreateWindow("SHANKPIT", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, 720, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE
+#ifdef __ANDROID__
+        | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_ALLOW_HIGHDPI
+#endif
+        );
     /* Real, found-live bug, not a hypothetical: the comment above (and bloom_init's own doc
      * comment, packages/render/bloom.c) both assumed a driver with no real MSAA support would
      * silently grant 0 sample buffers rather than failing SDL_CreateWindow outright -- true for
@@ -18944,6 +18963,10 @@ int main(int argc, char* argv[]) {
         if (SDL_IsGameController(gi)) { g_shank_pad = SDL_GameControllerOpen(gi); if (g_shank_pad) break; }
     }
     SDL_GL_CreateContext(win);
+#ifdef __ANDROID__
+    android_platform_post_context(win, &g_win_w, &g_win_h);   /* gl4es init + real drawable size */
+    recalc_viewport();
+#endif
     /* Real, honest check, not an assumption: only enable GL_MULTISAMPLE if the driver actually
      * granted a multisample framebuffer for the requested attributes above -- some software
      * rasterizers (e.g. Xvfb's own llvmpipe, used by this client's real automated screenshot
@@ -19149,6 +19172,9 @@ int main(int argc, char* argv[]) {
         int lv_text_focus = g_chat_open || g_orb_open ||
                             (g_story_phone.open && (g_story_phone.app == BP_APP_PELLEGRINO || g_story_phone.app == BP_APP_GFD));
         while(SDL_PollEvent(&e)) {
+#ifdef __ANDROID__
+            if (android_touch_handle(&e, g_win_w, g_win_h)) continue;   /* PARENA touch rules own the fingers in a game */
+#endif
             if(e.type == SDL_QUIT) { lobby_level_snapshot(0); running = 0; }
             if(e.type == SDL_CONTROLLERDEVICEADDED && !g_shank_pad) {
                 g_shank_pad = SDL_GameControllerOpen(e.cdevice.which);
@@ -20533,6 +20559,9 @@ int main(int argc, char* argv[]) {
                 level_shell_view lv_draw_view = { g_vp_x, g_vp_y, g_vp_w, g_vp_h, g_win_w, g_win_h };
                 level_shell_draw(&lv_draw_view);
             }
+#ifdef __ANDROID__
+            android_touch_draw(g_win_w, g_win_h);
+#endif
             SDL_GL_SwapWindow(win);
         }
     }

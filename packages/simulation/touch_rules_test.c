@@ -1,0 +1,40 @@
+/* touch_rules_test.c -- hand-derived checks on the PARENA touch rules (host build, no SDL). */
+#include <stdio.h>
+#include "touch_rules.h"
+static int fails;
+#define CHECK(c) do { if (!(c)) { printf("FAIL line %d: %s\n", __LINE__, #c); fails++; } } while (0)
+int main(void) {
+    /* regions: buttons beat the stick/look zones */
+    CHECK(touch_region_at(880, 780) == touch_region_fire());
+    CHECK(touch_region_at(880, 540) == touch_region_jump());
+    CHECK(touch_region_at(700, 860) == touch_region_crouch());
+    CHECK(touch_region_at(100, 500) == touch_region_move());
+    CHECK(touch_region_at(399, 100) == touch_region_move());
+    CHECK(touch_region_at(400, 100) == touch_region_look());
+    CHECK(touch_region_at(600, 300) == touch_region_look());
+    /* stick radius: 14% of the short edge, floored at 48 */
+    CHECK(touch_stick_radius_px(720) == 100);   /* 720*14/100 = 100 */
+    CHECK(touch_stick_radius_px(200) == 48);
+    /* axis: dead zone (<12%), then stretched to full range */
+    CHECK(touch_stick_axis_permille(0, 100) == 0);
+    CHECK(touch_stick_axis_permille(11, 100) == 0);
+    CHECK(touch_stick_axis_permille(12, 100) == 0);        /* 120 raw -> (120-120)*1000/880 */
+    CHECK(touch_stick_axis_permille(100, 100) == 1000);
+    CHECK(touch_stick_axis_permille(500, 100) == 1000);    /* clamped */
+    CHECK(touch_stick_axis_permille(-100, 100) == -1000);
+    CHECK(touch_stick_axis_permille(56, 100) == 500);      /* (560-120)*1000/880 = 500 */
+    CHECK(touch_stick_axis_permille(5, 0) == 0);
+    /* keys */
+    CHECK(touch_axis_key_down(350, 1) == 1);
+    CHECK(touch_axis_key_down(349, 1) == 0);
+    CHECK(touch_axis_key_down(-350, 0) == 1);
+    CHECK(touch_axis_key_down(-349, 0) == 0);
+    CHECK(touch_axis_key_down(900, 0) == 0);
+    /* look */
+    CHECK(touch_look_delta_px(10, 1000) == 10);
+    CHECK(touch_look_delta_px(10, 500) == 5);
+    CHECK(touch_look_delta_px(100000, 1000) == 400);
+    CHECK(touch_look_delta_px(-100000, 1000) == -400);
+    printf(fails ? "touch_rules: %d FAILED\n" : "touch_rules: all passed\n", fails);
+    return fails != 0;
+}

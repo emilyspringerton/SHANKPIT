@@ -881,3 +881,9 @@ regen-roblox-rules:
 .PHONY: mesh-bake
 mesh-bake:
 	$(CC) -std=gnu99 -O2 -Wall -Wextra -Werror -Ipackages/world -o bin/mesh_bake tools/mesh_bake.c -lm
+
+# ---- Native Android (SHANKPIT_OG) touch rules: PARENA mod, host test, no SDL ----
+.PHONY: test-touch-rules
+test-touch-rules:
+	$(CC) -std=c99 -Wall -Wextra -pedantic -Ipackages/world packages/simulation/touch_rules_test.c packages/simulation/touch_rules.c packages/world/parena_runtime.c -o /tmp/touch_rules_test -lm
+	/tmp/touch_rules_test

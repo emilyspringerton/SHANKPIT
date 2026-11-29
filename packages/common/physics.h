@@ -2911,7 +2911,10 @@ static inline const VehiclePad *scene_vehicle_pads(int scene_id, int *out_count)
 }
 
 static inline const Vec2 *voxworld_get_flag_homes(int *out_count) {
-    static const Vec2 homes[2] = { {voxworld_flag_home_red.x, voxworld_flag_home_red.y}, {voxworld_flag_home_blue.x, voxworld_flag_home_blue.y} };
+    /* clang rejects a static initializer built from another const object's members (gcc folds it); fill at call time */
+    static Vec2 homes[2];
+    homes[0].x = voxworld_flag_home_red.x;  homes[0].y = voxworld_flag_home_red.y;
+    homes[1].x = voxworld_flag_home_blue.x; homes[1].y = voxworld_flag_home_blue.y;
     if (out_count) *out_count = 2;
     return homes;
 }
