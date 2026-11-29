@@ -56,3 +56,5 @@ dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
 # UPDATE 2026-11-29 (server-authoritative mobs, PARENA 362be1f): nk-host.js and survival.wasm regenerated with scripts/build_netkit_web.sh (LLVM 18.1.8,
 #   node 24.11). netkit.wasm, netkit-lite.wasm, nkterm.wasm and oui.bin reproduced byte for byte; brawlpit.wasm left as WOTAN's copy.
 # UPDATE 2026-11-29 (PARENA 527a174, no mob chaining): survival.wasm rebuilt with scripts/build_shankpit_survival_wasm.sh. Only the hero's own hit on its target asks GFD to attack.
+# UPDATE 2026-11-29 (PARENA auto-attack): nk-host.js and survival.wasm regenerated with scripts/build_netkit_web.sh (LLVM 18.1.8, node 24.11). netkit.wasm,
+#   netkit-lite.wasm and nkterm.wasm reproduced byte for byte; brawlpit.wasm left as WOTAN's copy. Right-click attack / move orders, SVTGT / SVSWING.

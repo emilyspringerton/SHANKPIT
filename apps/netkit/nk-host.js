@@ -4004,9 +4004,15 @@ export function survCanvasUp(e     )       {
     if ((survState === 2)) {
         if ((e.pointerId === survLookId)) {
             survLookId = -1;
-            if ((survDownTp && ((e.type === "pointerup") && (e.button === 0)))) {
+            if ((survDownTp && (e.type === "pointerup"))) {
                 if (((survAbs((e.clientX - survDownX)) + survAbs((e.clientY - survDownY))) < 8.0)) {
-                    survX.sp_click(survFbX(e), survFbY(e));
+                    if ((e.button === 2)) {
+                        survX.sp_rclick(survFbX(e), survFbY(e));
+                    } else {
+                        if ((e.button === 0)) {
+                            survX.sp_click(survFbX(e), survFbY(e));
+                        }
+                    }
                 }
             }
         }
@@ -4150,12 +4156,45 @@ export function survOnSvposBang(text        )       {
     }
 }
 
+export function survOnSvtgtBang(text        )       {
+    {
+        let p      = text.split(" ");
+        let dv      = survView();
+        let t         = survTab();
+        let id      = p[1];
+        dv.setInt32((t + 964), ((id === "-") ? 0 : survHash(("" + "mob:" + id))), true);
+        dv.setFloat32((t + 968), parseFloat(p[2]), true);
+        dv.setInt32((t + 972), parseInt(p[3], 10), true);
+        dv.setInt32((t + 960), (dv.getInt32((t + 960), true) + 1), true);
+    }
+}
+
+export function survOnSvswingBang(text        )       {
+    {
+        let p      = text.split(" ");
+        let dv      = survView();
+        let t         = survTab();
+        dv.setInt32((t + 980), survHash(("" + "mob:" + p[1])), true);
+        dv.setInt32((t + 984), parseInt(p[2], 10), true);
+        dv.setInt32((t + 988), parseInt(p[3], 10), true);
+        dv.setInt32((t + 976), (dv.getInt32((t + 976), true) + 1), true);
+    }
+}
+
 export function survOnWireBang(text        )       {
     if (((!((survMem == null))) && (survState === 2))) {
         if ((text.startsWith("SVMOBS ") === true)) {
             survOnSvmobsBang(text);
         } else {
-            survOnSvposBang(text);
+            if ((text.startsWith("SVTGT ") === true)) {
+                survOnSvtgtBang(text);
+            } else {
+                if ((text.startsWith("SVSWING ") === true)) {
+                    survOnSvswingBang(text);
+                } else {
+                    survOnSvposBang(text);
+                }
+            }
         }
     }
 }
@@ -4177,9 +4216,14 @@ export function survMobsRelayBang(t        )       {
                 if ((aseq !== survAtkSeen)) {
                     survAtkSeen = aseq;
                     {
-                        let id      = survMobIds[("" + dv.getInt32((tab + 36), true))];
-                        if (((typeof id) === "string")) {
-                            gfdCommandBang(("" + "attack " + id));
+                        let key      = dv.getInt32((tab + 36), true);
+                        let id      = survMobIds[("" + key)];
+                        if ((key === 0)) {
+                            gfdCommandBang("stop");
+                        } else {
+                            if (((typeof id) === "string")) {
+                                gfdCommandBang(("" + "attack " + id));
+                            }
                         }
                     }
                 }
@@ -4295,7 +4339,7 @@ export function gfdDrainLogBang()       {
                                             let kind      = (ln.charCodeAt(0) - 48);
                                             let style      = x.nk_gfd_kind_style(kind);
                                             let body      = ln.slice(1);
-                                            let wire          = ((body.startsWith("SVMOBS ") === true) || (body.startsWith("SVPOS ") === true));
+                                            let wire          = (((body.startsWith("SVMOBS ") === true) || (body.startsWith("SVPOS ") === true)) || ((body.startsWith("SVTGT ") === true) || (body.startsWith("SVSWING ") === true)));
                                             if (wire) {
                                                 survOnWireBang(body);
                                             }
