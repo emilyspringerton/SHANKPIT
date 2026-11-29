@@ -1,4 +1,6 @@
-/* launcher.c -- libmain.so: the first native code SDL's activity runs. Pure C, no Java of ours.
+/* launcher.c -- libmain.so: the first native code the activity runs. Pure C, no Java of ours.
+ * Two entry points, same body (og_run): SDL_main when SDL's SDLActivity hosts us, android_main (native_app_glue under the
+ * framework's NativeActivity, OG_NATIVE build: no Java in the APK at all) otherwise.
  *
  * Why it exists: the game (libshankpit_og.so) is big and can die in ways nobody is watching -- a missing symbol at
  * load, a SIGSEGV in init -- and "tell me what happened" must not need a person with a USB cable. So this tiny shim
@@ -130,7 +132,7 @@ static void report_async(const char *kind) { pthread_t t; if (!pthread_create(&t
 static void *stable_thread(void *arg) { (void)arg; sleep(20); touch(g_stable); return NULL; }
 
 /* ---- 4. hand over to the game -------------------------------------------------------------------------------- */
-int SDL_main(int argc, char **argv) {
+static int og_run(int argc, char **argv) {
     char cmd[128] = ""; int fd = open("/proc/self/cmdline", O_RDONLY);
     if (fd >= 0) { ssize_t r = read(fd, cmd, sizeof cmd - 1); if (r > 0) cmd[r] = 0; close(fd); }
     snprintf(g_dir, sizeof g_dir, "/data/data/%s/files", cmd); mkdir(g_dir, 0700);
@@ -162,3 +164,22 @@ int SDL_main(int argc, char **argv) {
     }
     return game_main(argc, argv);
 }
+
+#ifdef OG_NATIVE
+#include <android_native_app_glue.h>
+extern void OG_AttachApp(struct android_app *app);   /* og_sdl.c: our libSDL2.so */
+void android_main(struct android_app *app) {
+    OG_AttachApp(app);
+    static char arg0[] = "shankpit_og"; char *argv[] = {arg0, NULL};
+    int rc = og_run(1, argv);
+    __android_log_print(ANDROID_LOG_INFO, TAG, "game returned %d", rc);
+    ANativeActivity_finish(app->activity);
+    while (!app->destroyRequested) {   /* native_app_glue: android_main must not return before the activity is torn down */
+        int ev; struct android_poll_source *src;
+        if (ALooper_pollAll(-1, NULL, &ev, (void **)&src) >= 0 && src) src->process(app, src);
+    }
+    exit(rc);   /* the game's statics are not re-entrant: a relaunch must be a fresh process */
+}
+#else
+int SDL_main(int argc, char **argv) { return og_run(argc, argv); }
+#endif

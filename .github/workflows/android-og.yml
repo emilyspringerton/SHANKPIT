@@ -93,7 +93,40 @@ jobs:
           cp "$APK" "dist/ShankPit_OG_build_${{ github.run_number }}_${GITHUB_SHA::7}.apk"
           ls -l dist
 
+      # SUN-S1a: the no-Java build. The framework's NativeActivity + our libSDL2.so (android-og/native/og_sdl.c); the manifest
+      # says hasCode="false". Ships next to the SDLActivity APK until it is proven on a device, then replaces it.
+      - name: Build SHANKPIT_OG no-Java APK (NativeActivity)
+        working-directory: android-og
+        env:
+          SHANKPIT_ANDROID_VERSION_CODE: ${{ github.run_number }}
+          SHANKPIT_ANDROID_VERSION_NAME: og-${{ github.run_number }}-nojava
+          KEYSTORE_B64: ${{ secrets.SHANKPIT_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PW: ${{ secrets.SHANKPIT_ANDROID_KEYSTORE_PASSWORD }}
+          KEYSTORE_ALIAS: ${{ secrets.SHANKPIT_ANDROID_KEY_ALIAS }}
+          KEY_PW: ${{ secrets.SHANKPIT_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_B64:-}" ]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/shankpit-release.keystore"
+            export SHANKPIT_ANDROID_KEYSTORE="$RUNNER_TEMP/shankpit-release.keystore"
+            export SHANKPIT_ANDROID_KEYSTORE_PASSWORD="$KEYSTORE_PW"
+            export SHANKPIT_ANDROID_KEY_ALIAS="$KEYSTORE_ALIAS"
+            export SHANKPIT_ANDROID_KEY_PASSWORD="$KEY_PW"
+          fi
+          gradle --no-daemon -PogNative=true assembleRelease
+
+      - name: Verify the no-Java APK
+        run: |
+          set -euo pipefail
+          APK="$(ls android-og/app/build/outputs/apk/release/*.apk | head -1)"
+          unzip -l "$APK" | grep -E "lib/arm64-v8a/(libmain|libshankpit_og|libSDL2|libGL)\.so"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt2" dump xmltree "$APK" --file AndroidManifest.xml > /tmp/manifest.txt
+          grep -q 'hasCode(0x0101000c)=false' /tmp/manifest.txt
+          grep -q 'android.app.NativeActivity' /tmp/manifest.txt
+          cp "$APK" "dist/ShankPit_OG_NoJava_build_${{ github.run_number }}_${GITHUB_SHA::7}.apk"
+          ls -l dist
+
       - uses: actions/upload-artifact@v4
         with:
           name: shankpit-og-apk
-          path: dist/ShankPit_OG_build_*.apk
+          path: dist/ShankPit_OG_*.apk

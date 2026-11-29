@@ -9,18 +9,29 @@ if(NOT EXISTS ${DEPS}/SDL2/CMakeLists.txt)
 endif()
 
 # --- third party: SDL2 (shared, with its Android glue), SDL2_ttf (FreeType vendored), gl4es -----------------
-set(SDL_STATIC OFF CACHE BOOL "" FORCE)
-set(SDL_SHARED ON CACHE BOOL "" FORCE)
-set(SDL_TEST OFF CACHE BOOL "" FORCE)
-add_subdirectory(${DEPS}/SDL2 SDL2 EXCLUDE_FROM_ALL)
+# OG_NATIVE: no Java at all. The framework's NativeActivity hosts us, and libSDL2.so is our own native/og_sdl.c (the SDL calls the
+# lobby makes, on EGL/AInputQueue/AAudio) instead of real SDL2, whose Android port cannot run without its SDLActivity Java.
+option(OG_NATIVE "NativeActivity + og_sdl (no Java) instead of SDLActivity + SDL2" OFF)
+set(GLUE ${ANDROID_NDK}/sources/android/native_app_glue)
+if(OG_NATIVE)
+    add_library(SDL2 SHARED native/og_sdl.c)
+    target_include_directories(SDL2 PRIVATE ${DEPS}/inc ${GLUE})
+    target_compile_options(SDL2 PRIVATE -O2 -Wall -Wno-unused-parameter)
+    target_link_libraries(SDL2 PRIVATE EGL aaudio android log dl)
+else()
+    set(SDL_STATIC OFF CACHE BOOL "" FORCE)
+    set(SDL_SHARED ON CACHE BOOL "" FORCE)
+    set(SDL_TEST OFF CACHE BOOL "" FORCE)
+    add_subdirectory(${DEPS}/SDL2 SDL2 EXCLUDE_FROM_ALL)
 
-set(SDL2TTF_VENDORED ON CACHE BOOL "" FORCE)
-set(SDL2TTF_HARFBUZZ OFF CACHE BOOL "" FORCE)
-set(SDL2TTF_SAMPLES OFF CACHE BOOL "" FORCE)
-set(SDL2TTF_INSTALL OFF CACHE BOOL "" FORCE)
-set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
-set(SDL2_DIR ${DEPS}/SDL2 CACHE PATH "" FORCE)
-add_subdirectory(${DEPS}/SDL2_ttf SDL2_ttf EXCLUDE_FROM_ALL)
+    set(SDL2TTF_VENDORED ON CACHE BOOL "" FORCE)
+    set(SDL2TTF_HARFBUZZ OFF CACHE BOOL "" FORCE)
+    set(SDL2TTF_SAMPLES OFF CACHE BOOL "" FORCE)
+    set(SDL2TTF_INSTALL OFF CACHE BOOL "" FORCE)
+    set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
+    set(SDL2_DIR ${DEPS}/SDL2 CACHE PATH "" FORCE)
+    add_subdirectory(${DEPS}/SDL2_ttf SDL2_ttf EXCLUDE_FROM_ALL)
+endif()
 
 set(NOX11 ON CACHE BOOL "" FORCE)
 set(USE_ANDROID_LOG ON CACHE BOOL "" FORCE)
@@ -60,7 +71,11 @@ target_include_directories(shankpit_og PRIVATE
     ${DEPS}/inc ${DEPS}/gl4es/include)
 target_compile_definitions(shankpit_og PRIVATE _REENTRANT)
 target_compile_options(shankpit_og PRIVATE -w -O2 -fno-strict-aliasing)
-target_link_libraries(shankpit_og PRIVATE SDL2 SDL2_ttf GL m log android)
+if(OG_NATIVE)
+    target_link_libraries(shankpit_og PRIVATE SDL2 GL m log android)   # the lobby's Android build makes no TTF_ calls
+else()
+    target_link_libraries(shankpit_og PRIVATE SDL2 SDL2_ttf GL m log android)
+endif()
 
 # --- the launcher: libmain.so is what SDLActivity loads first and calls SDL_main in -----------------------------
 # It owns crash capture + automatic upload to IDUNA and dlopen()s the real game, so a game that cannot even load
@@ -74,4 +89,11 @@ add_library(main SHARED launcher/launcher.c launcher/report.c)
 target_include_directories(main PRIVATE launcher)
 target_compile_definitions(main PRIVATE OG_VERSION="$ENV{SHANKPIT_ANDROID_VERSION_NAME}")
 target_link_libraries(main PRIVATE mbedtls mbedx509 mbedcrypto log)
+if(OG_NATIVE)
+    target_sources(main PRIVATE ${GLUE}/android_native_app_glue.c)
+    target_include_directories(main PRIVATE ${GLUE})
+    target_compile_definitions(main PRIVATE OG_NATIVE=1)
+    target_link_libraries(main PRIVATE SDL2 android)
+    target_link_options(main PRIVATE -u ANativeActivity_onCreate)   # the glue's entry point; nothing in our code calls it
+endif()
 add_dependencies(main shankpit_og)  # built and packaged together; loaded at runtime via dlopen

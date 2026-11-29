@@ -995,8 +995,8 @@ jobs:
           if ls dist/ShankPit_Netkit_*.apk >/dev/null 2>&1; then
             files+=(dist/ShankPit_Netkit_*.apk)
           fi
-          if ls dist/ShankPit_OG_build_*.apk >/dev/null 2>&1; then
-            files+=(dist/ShankPit_OG_build_*.apk)
+          if ls dist/ShankPit_OG_*.apk >/dev/null 2>&1; then
+            files+=(dist/ShankPit_OG_*.apk)
           else
             echo "::warning::SHANKPIT_OG APK was not built this run; the release ships without it."
           fi
