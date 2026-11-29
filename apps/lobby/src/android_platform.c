@@ -95,8 +95,10 @@ void android_gl_frame(void) {
     static int n;
     static void *es, *egl;
     if (!es) { es = dlopen("libGLESv2.so", RTLD_NOW); egl = dlopen("libEGL.so", RTLD_NOW); }
-    if (!SDL_GL_GetCurrentContext() && g_gl_win && g_gl_ctx) {
-        __android_log_print(ANDROID_LOG_WARN, "SHANKPIT_OG", "[og-diag] frame %d: no current GL context, re-making current", n);
+    void *(*egl_cur)(void) = egl ? (void *(*)(void))dlsym(egl, "eglGetCurrentContext") : 0;
+    if (egl_cur && !egl_cur() && g_gl_win && g_gl_ctx) { /* SDL still thinks it is current, so go through NULL to force a real eglMakeCurrent */
+        __android_log_print(ANDROID_LOG_WARN, "SHANKPIT_OG", "[og-diag] frame %d: EGL has no current context, re-making current", n);
+        SDL_GL_MakeCurrent(NULL, NULL);
         SDL_GL_MakeCurrent(g_gl_win, g_gl_ctx);
     }
     if (n < 4 || n % 900 == 0) {
@@ -116,6 +118,11 @@ void android_gl_frame(void) {
 void android_platform_post_context(SDL_Window *w, int *win_w, int *win_h) {
     g_gl_win = w; g_gl_ctx = SDL_GL_GetCurrentContext();
     initialize_gl4es();
+    /* ROOT CAUSE of the device black screen (gl4es glx/hardext.c:538): its hardware-extension probe makes a private EGL context
+     * current and then calls eglMakeCurrent(NO_CONTEXT), unbinding OURS. Every later glCreateShader returned 0, so even the flat
+     * colour shaders "failed". SDL still believes its context is current, so go through NULL to force a real re-bind. */
+    SDL_GL_MakeCurrent(NULL, NULL);
+    SDL_GL_MakeCurrent(w, g_gl_ctx);
     int dw = 0, dh = 0;
     SDL_GL_GetDrawableSize(w, &dw, &dh);
     if (dw > 0 && dh > 0) { *win_w = dw; *win_h = dh; }

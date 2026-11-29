@@ -99,6 +99,7 @@ static char *slurp_cmd(const char *cmd, size_t max) {
     char *b = malloc(max + 1); size_t n = b ? fread(b, 1, max, f) : 0; pclose(f);
     if (b) b[n] = 0; return b;
 }
+static volatile int g_up_done;
 static void *report_thread(void *arg) {
     const char *kind = arg;
     static const char *ca[] = {"/apex/com.android.conscrypt/cacerts", "/system/etc/security/cacerts", NULL};
@@ -120,8 +121,10 @@ static void *report_thread(void *arg) {
     __android_log_print(ANDROID_LOG_INFO, TAG, "crash report upload rc=%d", rc);
     if (rc == 0) unlink(g_crash);
     free(all);
+    g_up_done = 1;
     return NULL;
 }
+static void report_wait(int ms) { for (int i = 0; i < ms / 50 && !g_up_done; i++) usleep(50000); }
 static void report_async(const char *kind) { pthread_t t; if (!pthread_create(&t, NULL, report_thread, (void *)kind)) pthread_detach(t); }
 
 static void *stable_thread(void *arg) { (void)arg; sleep(20); touch(g_stable); return NULL; }
@@ -139,7 +142,8 @@ int SDL_main(int argc, char **argv) {
     int unclean = exists(g_crash) || (exists(g_started) && !exists(g_stable));
     unlink(g_started); unlink(g_stable); touch(g_started);
     install_handlers();
-    if (unclean) report_async("crash");
+    /* Upload BEFORE the game starts: a game that dies within a second or two would otherwise take the upload with it. Bounded wait. */
+    if (unclean) { report_async("crash"); report_wait(12000); }
     { pthread_t t; if (!pthread_create(&t, NULL, stable_thread, NULL)) pthread_detach(t); }
 
     void *game = dlopen("libshankpit_og.so", RTLD_NOW | RTLD_LOCAL);
@@ -147,13 +151,13 @@ int SDL_main(int argc, char **argv) {
         static char err[1024]; snprintf(err, sizeof err, "dlopen libshankpit_og.so failed: %s", dlerror());
         __android_log_write(ANDROID_LOG_ERROR, TAG, err);
         FILE *f = fopen(g_crash, "w"); if (f) { fputs(err, f); fclose(f); }
-        report_async("startup_failure"); sleep(8); /* give the upload a moment before the process ends */
+        report_async("startup_failure"); report_wait(12000);
         return 1;
     }
     int (*game_main)(int, char **) = (int (*)(int, char **))dlsym(game, "SDL_main");
     if (!game_main) {
         FILE *f = fopen(g_crash, "w"); if (f) { fputs("libshankpit_og.so has no SDL_main", f); fclose(f); }
-        report_async("startup_failure"); sleep(8);
+        report_async("startup_failure"); report_wait(12000);
         return 1;
     }
     return game_main(argc, argv);
