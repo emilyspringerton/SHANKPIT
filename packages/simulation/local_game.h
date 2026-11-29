@@ -504,7 +504,12 @@ static inline void scene_load(int scene_id) {
                 int authored_police = 0;
                 for (int vi = 0; vi < g_custom_level_vehicle_count; vi++)
                     if (g_custom_level_vehicle_kind[vi] == 6) authored_police = 1;
-                if (!authored_police && !g_level_no_auto_traffic) {
+                /* OFF for now (founder 2026-11-29: "no switch the cruisers off totally for now"): no level gets the
+                   automated cruisers. Flip AUTO_POLICE_CRUISERS to 1 to bring them back. */
+#ifndef AUTO_POLICE_CRUISERS
+#define AUTO_POLICE_CRUISERS 0
+#endif
+                if (AUTO_POLICE_CRUISERS && !authored_police && !g_level_no_auto_traffic) {
                     float px = (g_custom_level_vehicle_count > 0) ? g_custom_level_vehicle_x[0] : 0.0f;
                     float pz = (g_custom_level_vehicle_count > 0) ? g_custom_level_vehicle_z[0] : 0.0f;
                     float py = (g_custom_level_vehicle_count > 0) ? g_custom_level_vehicle_y[0] : 12.0f;
