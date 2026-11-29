@@ -36,8 +36,8 @@
 # UPDATE 2026-11-28 (attack target + touch zoom, PARENA e2a37e4): nk-host.js, netkit.wasm, netkit-lite.wasm, survival.wasm regenerated; index.html / netkit.css edited by hand (Zoom - / Zoom + buttons).
 # UPDATE 2026-11-28 (SURVIVAL IDUNA sign-in, PARENA e2a37e4+): nk-host.js regenerated; index.html / netkit.css edited by hand (the sign-in row in SURVIVAL's chat panel).
 # sha256  file
-729dc1d71f92b0bf136e1f64556d70c7a88ad5a9dc8d672ab6d9be34db7e4463  index.html
-c5f80737e3438a1160d1a28bf368db56fcb4c72e7aa57b82979be41fb1695e17  netkit.css
+983d64fb472cdbce178db92194bbff609510335920087befacae0c07379a03cf  index.html
+42502988d653e5b4ff39e8fb8490762448e7971967801c4713e951371c18ad5b  netkit.css
 14f49043146795feca77281cbb7a7246f3b3b74fce54f530ab225546248b39b1  nk-host.js
 2bf2a0ee6f7cdd821dcbf8a37911156618ef784e46d504abea751dea31c34c61  netkit.wasm
 9a1a8896cc20819b5a28ad2d4f4f982afce81a9ab24b1bcebfcab21eb228a768  netkit-lite.wasm
@@ -51,3 +51,5 @@ d25bce4182ad1d65c5ce2f9eb7d52142460353915c022ede24595ead1d5fd53e  survival.wasm
 # UPDATE 2026-11-28 (mouse + keyboard like an FPS / WoW; PARENA after c5fd534): nk-host.js regenerated (netkitMouse, surv-capture-sync!); wasm files reproduced byte for byte.
 # UPDATE 2026-11-28 (SURVIVAL zones + GFD drawer; PARENA after 45f9a3c): nk-host.js, survival.wasm, index.html, netkit.css updated; netkit.wasm/netkit-lite.wasm reproduced.
 # UPDATE 2026-11-28 (GFD hardware typing): nk-host.js regenerated (gfd-on-keydown); wasm files unchanged.
+# UPDATE 2026-11-29 (GFD bars at the bottom, SUN-X3): index.html / netkit.css edited by hand -- the GFD tab's HP/MP/TP bars moved from the top row
+#   to just above the who-is-here (mob) buttons. Every id unchanged, so nk-host.js and every .wasm are untouched.

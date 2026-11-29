@@ -350,14 +350,15 @@
     <div id="gfd-play" hidden>
       <div id="gfd-top">
         <div class="gfd-title"><b id="gfd-room">GoblinFoxDragon</b><span id="gfd-zone" class="muted"></span></div>
-        <div class="gfd-bars">
-          <div class="gbar hp"><i id="gfd-hp"></i><span id="gfd-hp-t"></span></div>
-          <div class="gbar mp"><i id="gfd-mp"></i><span id="gfd-mp-t"></span></div>
-          <div class="gbar tp"><i id="gfd-tp"></i><span id="gfd-tp-t"></span></div>
-        </div>
         <button id="btn-gfd-leave" class="danger">Leave</button>
       </div>
       <div id="gfd-log" aria-live="polite"></div>
+      <!-- HP/MP/TP sit at the bottom, right above the mob buttons, so health is where the thumbs are (SUN-X3) -->
+      <div class="gfd-bars">
+        <div class="gbar hp"><i id="gfd-hp"></i><span id="gfd-hp-t"></span></div>
+        <div class="gbar mp"><i id="gfd-mp"></i><span id="gfd-mp-t"></span></div>
+        <div class="gbar tp"><i id="gfd-tp"></i><span id="gfd-tp-t"></span></div>
+      </div>
       <div id="gfd-here" role="group" aria-label="Who is here (tap to target)"></div>
       <div id="gfd-controls">
         <div id="gfd-compass" role="group" aria-label="Move">
