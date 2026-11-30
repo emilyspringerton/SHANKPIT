@@ -61,3 +61,6 @@ dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
 # UPDATE 2026-11-29 (PARENA in-game menu / bars / frames / engage arc): nk-host.js and survival.wasm regenerated with scripts/build_netkit_web.sh (LLVM 18.1.8,
 #   node 24.11). netkit.wasm, netkit-lite.wasm and nkterm.wasm reproduced byte for byte; brawlpit.wasm left as WOTAN's copy. index.html untouched (the UI is the wasm's).
 # UPDATE 2026-11-29 (PARENA 77b2eda, GFD command history): nk-host.js regenerated with scripts/build_netkit_web.sh (host only; every .wasm unchanged).
+# UPDATE 2026-11-30 (PARENA fdb188e: the meadow's pond + fishing on bar 1's 0, biome floors/skies applied, seamless zone edges with no-exit walls and the
+#   next zone drawn past the edge): nk-host.js and survival.wasm regenerated with scripts/build_netkit_web.sh. brawlpit.wasm left as WOTAN's copy.
+#   index.html: the SURVIVAL "GFD" button panel is hidden (founder: "no more GFD buttons").

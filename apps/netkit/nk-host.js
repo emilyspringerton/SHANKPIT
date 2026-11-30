@@ -3663,6 +3663,8 @@ export function survZoneSyncBang(t        )       {
                         survRoom = key;
                         survDir = 0;
                         survX.sp_zone(survHash(key), side, survBiomeOf(key));
+                        survNearFromExitsBang();
+                        gfdSendTextBang("svnear");
                         survMobsResetBang();
                         survExitAt = -1.0;
                         survChatAddBang("s5", ("" + "Zone: " + gfdWord0("nk_gfd_room_addr")));
@@ -3685,6 +3687,66 @@ export function survZoneSyncBang(t        )       {
                         survExitAt = -1.0;
                         survX.sp_zone_ack();
                         survChatAddBang("s8", (live ? "You cannot go that way." : "Not connected to GoblinFoxDragon: the edge of this zone is closed."));
+                    }
+                }
+            }
+        }
+    }
+}
+
+export function survNearFromExitsBang()       {
+    {
+        let m      = gfd.x.nk_gfd_exits();
+        {
+            let k         = 0;
+            while (true) {
+                if ((k < 4)) {
+                    survX.sp_zone_near((k + 1), (((m & (1 << k)) !== 0) ? 1 : 2), 0, 0);
+                    k = (k + 1);
+                    continue;
+                }
+                break;
+            }
+        }
+    }
+}
+
+export function survOnSvnearBang(text        )       {
+    if ((!((survX == null)))) {
+        {
+            let parts      = text.slice(7).split(";");
+            {
+                let k         = 0;
+                while (true) {
+                    if ((k < 4)) {
+                        survX.sp_zone_near((k + 1), 2, 0, 0);
+                        k = (k + 1);
+                        continue;
+                    }
+                    break;
+                }
+            }
+            {
+                let __dn4      = parts.length;
+                {
+                    let i         = 0;
+                    while (true) {
+                        if ((i < __dn4)) {
+                            {
+                                let p      = parts[i];
+                                let d         = survDirOf(p.slice(0, 1));
+                                let name      = p.slice(2);
+                                if (((d > 0) && (name.length > 0))) {
+                                    {
+                                        let key         = ("" + name + "|" + name);
+                                        survX.sp_zone_near(d, 1, survHash(key), survBiomeOf(key));
+                                    }
+                                }
+                            }
+                            i = (i + 1);
+                            continue;
+                        }
+                        break;
                     }
                 }
             }
@@ -3769,11 +3831,11 @@ export function survReleaseAllBang()       {
         {
             let ids      = Object.keys(survHeld);
             {
-                let __dn4      = ids.length;
+                let __dn5      = ids.length;
                 {
                     let i         = 0;
                     while (true) {
-                        if ((i < __dn4)) {
+                        if ((i < __dn5)) {
                             survCodeUpBang(survHeld[ids[i]]);
                             i = (i + 1);
                             continue;
@@ -4366,11 +4428,11 @@ export function svuWriteMacrosBang()       {
         let ms      = svuMacros();
         let t         = svuTabAddr();
         {
-            let __dn5      = ms.length;
+            let __dn6      = ms.length;
             {
                 let i         = 0;
                 while (true) {
-                    if ((i < __dn5)) {
+                    if ((i < __dn6)) {
                         svuCstrBang((t + (14336 + (i * 32))), ("" + ms[i][0]), 24);
                         i = (i + 1);
                         continue;
@@ -4641,21 +4703,26 @@ export function svuOnChunkBang(text        )       {
 }
 
 export function svuOnWireBang(text        )          {
-    if ((text.startsWith("SVSTAT ") === true)) {
-        svuApplyStatBang(text);
+    if ((text.startsWith("SVNEAR ") === true)) {
+        survOnSvnearBang(text);
         return true;
     } else {
-        if (((text.startsWith("SVKIT ") === true) || ((text.startsWith("SVBAG ") === true) || (text.startsWith("SVSHEET ") === true)))) {
-            svuOnChunkBang(text);
+        if ((text.startsWith("SVSTAT ") === true)) {
+            svuApplyStatBang(text);
             return true;
         } else {
-            return false;
+            if (((text.startsWith("SVKIT ") === true) || ((text.startsWith("SVBAG ") === true) || (text.startsWith("SVSHEET ") === true)))) {
+                svuOnChunkBang(text);
+                return true;
+            } else {
+                return false;
+            }
         }
     }
 }
 
 export function svuWireP(body        )          {
-    return ((body.startsWith("SVSTAT ") === true) || ((body.startsWith("SVKIT ") === true) || ((body.startsWith("SVBAG ") === true) || (body.startsWith("SVSHEET ") === true))));
+    return (((body.startsWith("SVSTAT ") === true) || (body.startsWith("SVNEAR ") === true)) || ((body.startsWith("SVKIT ") === true) || ((body.startsWith("SVBAG ") === true) || (body.startsWith("SVSHEET ") === true))));
 }
 
 export function svuTargetId(key        )         {
@@ -4681,11 +4748,11 @@ export function svuRunMacroBang(i        , key        )       {
             {
                 let lines      = ("" + m[1]).split(new RegExp("[\\n;]"));
                 {
-                    let __dn6      = lines.length;
+                    let __dn7      = lines.length;
                     {
                         let k         = 0;
                         while (true) {
-                            if ((k < __dn6)) {
+                            if ((k < __dn7)) {
                                 {
                                     let l      = svuLine(lines[k], tid).trim();
                                     if ((l.startsWith("wait") === true)) {
@@ -4763,6 +4830,11 @@ export function svuRequestsBang()       {
                                         if ((kind === 7)) {
                                             svuBindBang(arg, extra);
                                         } else {
+                                            if ((kind === 8)) {
+                                                gfdCommandBang("fish");
+                                                svuRefreshAt = (svuNow + 2500.0);
+                                            } else {
+                                            }
                                         }
                                     }
                                 }
@@ -4805,11 +4877,11 @@ export function svuChatBang(text        )          {
             {
                 let ms      = svuMacros();
                 {
-                    let __dn7      = ms.length;
+                    let __dn8      = ms.length;
                     {
                         let i         = 0;
                         while (true) {
-                            if ((i < __dn7)) {
+                            if ((i < __dn8)) {
                                 survChatAddBang("s8", ("" + (i + 1) + ". " + ms[i][0] + ": " + ("" + ms[i][1]).split("\n").join(" ; ")));
                                 i = (i + 1);
                                 continue;
@@ -4958,11 +5030,11 @@ export function gfdDrainLogBang()       {
                 let box      = el("gfd-log");
                 let frag      = doc().createDocumentFragment();
                 {
-                    let __dn8      = lines.length;
+                    let __dn9      = lines.length;
                     {
                         let i         = 0;
                         while (true) {
-                            if ((i < __dn8)) {
+                            if ((i < __dn9)) {
                                 {
                                     let ln      = lines[i];
                                     if ((ln.length > 0)) {
@@ -5058,11 +5130,11 @@ export function gfdPaintBang()       {
             gfdBarBang("sv-mp", x.nk_gfd_bar(1), ("" + "MP " + x.nk_gfd_vital(3) + "/" + x.nk_gfd_vital(4)));
             gfdBarBang("sv-tp", x.nk_gfd_bar(2), ("" + "TP " + x.nk_gfd_vital(5)));
             {
-                let __dn9      = x.nk_gfd_buttons();
+                let __dn10      = x.nk_gfd_buttons();
                 {
                     let i         = 0;
                     while (true) {
-                        if ((i < __dn9)) {
+                        if ((i < __dn10)) {
                             {
                                 let b      = el(("" + "sg-" + (i + 1)));
                                 if ((!((b == null)))) {
@@ -5082,11 +5154,11 @@ export function gfdPaintBang()       {
             gfdBarBang("gfd-mp", x.nk_gfd_bar(1), ("" + "MP " + x.nk_gfd_vital(3) + "/" + x.nk_gfd_vital(4)));
             gfdBarBang("gfd-tp", x.nk_gfd_bar(2), ("" + "TP " + x.nk_gfd_vital(5)));
             {
-                let __dn10      = x.nk_gfd_buttons();
+                let __dn11      = x.nk_gfd_buttons();
                 {
                     let i         = 0;
                     while (true) {
-                        if ((i < __dn10)) {
+                        if ((i < __dn11)) {
                             {
                                 let b      = el(("" + "gb-" + (i + 1)));
                                 if ((!((b == null)))) {
@@ -5582,11 +5654,11 @@ export function garCablesBang()       {
                     g.lineWidth = 4;
                     g.lineCap = "round";
                     {
-                        let __dn11      = scanX.nk_garage_cable_count();
+                        let __dn12      = scanX.nk_garage_cable_count();
                         {
                             let i         = 0;
                             while (true) {
-                                if ((i < __dn11)) {
+                                if ((i < __dn12)) {
                                     garCableBang(g, i, w, h);
                                     i = (i + 1);
                                     continue;
@@ -5607,11 +5679,11 @@ export function garRefreshBang()       {
         garVh = win().innerHeight;
         garBuildBang();
         {
-            let __dn12      = scanX.nk_garage_count();
+            let __dn13      = scanX.nk_garage_count();
             {
                 let i         = 0;
                 while (true) {
-                    if ((i < __dn12)) {
+                    if ((i < __dn13)) {
                         garPlaceBang((i + 1));
                         garLightBang((i + 1));
                         i = (i + 1);
