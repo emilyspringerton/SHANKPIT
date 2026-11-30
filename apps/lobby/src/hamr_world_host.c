@@ -47,6 +47,8 @@ int hamr_world_seed(const char *s) {
 int hamr_world_available(void) { return 0; }
 int hamr_world_start(void) { return 0; }
 int hamr_world_song_queued(void) { return -1; }
+int hamr_world_songs_sunk(void) { return 0; }
+void hamr_world_set_song_sink(int (*play)(const float *, int, int), void (*stop)(void)) { (void)play; (void)stop; }
 int hamr_world_frame(SDL_Window *win, int *win_w, int *win_h, int *running) {
     (void)win; (void)win_w; (void)win_h; (void)running;
     return 0;
@@ -96,14 +98,24 @@ static Uint32 hw_tap_t;
 int hamr_world_available(void) { return 1; }
 
 /* the bard's songs: the game renders each one into its own memory (PARENA stdlib/shankpit_survival/sv_song.prn, stereo F32) and bumps
- * sp_song_seq(); this queues the new one on an SDL audio device, cutting off the one before (the page does the same with WebAudio,
- * nk_host_survival.prn surv-song-sync!). No audio device: no sound, nothing else changes. */
+ * sp_song_seq(); this hands the new one on, cutting off the one before (the page does the same with WebAudio, nk_host_survival.prn
+ * surv-song-sync!). In the lobby it goes to the lobby's mixer (the sink; Android has one audio device and the lobby holds it), else
+ * to an SDL device of its own. No audio at all: no sound, nothing else changes. */
 static SDL_AudioDeviceID hw_audio;
-static int hw_song_seen, hw_audio_tried;
+static int hw_song_seen, hw_audio_tried, hw_sunk;
+static int (*hw_sink_play)(const float *, int, int);
+static void (*hw_sink_stop)(void);
+void hamr_world_set_song_sink(int (*play)(const float *, int, int), void (*stop)(void)) { hw_sink_play = play; hw_sink_stop = stop; }
+int hamr_world_songs_sunk(void) { return hw_sunk; }
 static void hw_song_sync(void) {
     int seq = sp_song_seq();
     if (seq == hw_song_seen) return;
     hw_song_seen = seq;
+    if (hw_sink_play) {
+        if (hw_sink_play((const float *)(parena_mem + sp_song_addr()), sp_song_frames(), sp_song_rate())) { hw_sunk++; return; }
+        SDL_Log("SURVIVAL: the lobby's mixer has no audio device; the bard's song is silent");
+        return;
+    }
     if (!hw_audio && !hw_audio_tried) {
         hw_audio_tried = 1;
         if (SDL_WasInit(SDL_INIT_AUDIO) || SDL_InitSubSystem(SDL_INIT_AUDIO) == 0) {
@@ -149,6 +161,7 @@ static void hw_leave(void) {
     sp_lock(0);
     SDL_SetRelativeMouseMode(SDL_FALSE);
     if (hw_audio) SDL_ClearQueuedAudio(hw_audio);
+    if (hw_sink_stop) hw_sink_stop();
 }
 
 static void hw_mouse_button(const SDL_MouseButtonEvent *b, int down) {

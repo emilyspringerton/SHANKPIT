@@ -18929,6 +18929,7 @@ int main(int argc, char* argv[]) {
     android_platform_pre_window();
 #endif
     audio_init();
+    hamr_world_set_song_sink(audio_play_music_f32, audio_stop_music);   /* the bard songs share the one audio device */
     /* Basic anti-aliasing (founder real-time: "can you add some basic anti aliasing") -- real
      * hardware MSAA via the GL context's own multisample framebuffer, requested through SDL's GL
      * attributes. These MUST be set before SDL_CreateWindow when SDL_WINDOW_OPENGL is passed --

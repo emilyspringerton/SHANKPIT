@@ -101,4 +101,11 @@ void audio_clip_play(int clip_id, unsigned int seek_ms,
                      float lx, float ly, float lz, float lyaw);
 void audio_clip_stop_all(void);
 
+/* Music: one stereo stream (interleaved L R floats at `rate` Hz), mixed in with everything else; a new one replaces the one
+ * playing. Copied, so the caller's buffer is free at once. Returns 0 if there is no audio device. Hamr World's bard songs
+ * come through here: Android allows one audio device per app, and this mixer already holds it. */
+int  audio_play_music_f32(const float *lr, int frames, int rate);
+void audio_stop_music(void);
+int  audio_music_playing(void);
+
 #endif /* AUDIO_H */

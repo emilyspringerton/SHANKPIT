@@ -25,7 +25,13 @@ int  hamr_world_frame(SDL_Window *win, int *win_w, int *win_h, int *running);
 int  hamr_world_keycode(SDL_Keycode k);
 /* the page's seed hash (nk_host_survival.prn surv-hash), so the offline Meadow is the page's */
 int  hamr_world_seed(const char *s);
-/* the bard's songs go to an SDL audio device (opened on the first one): the bytes still queued, -1 if no device. For the test. */
+/* The bard's songs. In the lobby they go to its own mixer (packages/audio audio_play_music_f32): Android allows one audio
+ * device per app and the lobby holds it. main.c sets that sink after audio_init; with no sink (the standalone test) the host
+ * opens its own SDL device and queues the song there. play gets interleaved stereo floats; it returns 0 if it could not. */
+void hamr_world_set_song_sink(int (*play)(const float *lr, int frames, int rate), void (*stop)(void));
+/* the bytes queued on the host's own device, -1 if it has none (the standalone path). For the test. */
 int  hamr_world_song_queued(void);
+/* songs handed to the sink so far. For the test. */
+int  hamr_world_songs_sunk(void);
 
 #endif

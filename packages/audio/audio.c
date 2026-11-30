@@ -50,6 +50,25 @@ static char           g_clip_path[MAX_CLIPS][CLIP_PATH_LEN];
 static int            g_clip_count;
 static SDL_AudioDeviceID g_dev;
 static SDL_mutex     *g_mutex;
+
+/* ── Music: one stereo F32 stream (Hamr World's bard songs) ───────────────────
+ * Android gives an app ONE audio device (SDL2's Android backend and android-og's og_sdl.c both refuse a second), so
+ * anything else that wants to be heard plays through this mixer rather than opening its own. A new stream replaces the
+ * one playing. The samples are copied, so the caller may overwrite its buffer straight away. */
+static float *g_music;          /* interleaved L R */
+static int    g_music_frames, g_music_cap;
+static double g_music_pos, g_music_step;
+static float  g_music_gain = 0.8f;
+static int    g_music_on;
+static void music_add(float *l, float *r) {
+    if (!g_music_on) return;
+    int i = (int)g_music_pos;
+    if (i + 1 >= g_music_frames) { g_music_on = 0; return; }
+    float f = (float)(g_music_pos - i);
+    *l += (g_music[i * 2] + (g_music[i * 2 + 2] - g_music[i * 2]) * f) * g_music_gain;
+    *r += (g_music[i * 2 + 1] + (g_music[i * 2 + 3] - g_music[i * 2 + 1]) * f) * g_music_gain;
+    g_music_pos += g_music_step;
+}
 static AudioChain     g_chain;        /* NOCK master chain (PARENA DSP), see audio_set_master_chain */
 static int            g_chain_on;
 #define CHAIN_MAX_FRAMES 8192
@@ -307,7 +326,8 @@ static void audio_callback(void *userdata, Uint8 *stream, int len) {
         }
         /* the wind bed goes through the same master chain as everything else, before it is processed */
         for (int i = 0; i < frames; i++) { wind_add(&g_mixf[i * 2], &g_mixf[i * 2 + 1]);
-                                            siren_add(&g_mixf[i * 2], &g_mixf[i * 2 + 1]); }
+                                            siren_add(&g_mixf[i * 2], &g_mixf[i * 2 + 1]);
+                                            music_add(&g_mixf[i * 2], &g_mixf[i * 2 + 1]); }
         audio_chain_process(&g_chain, g_mixf, frames, NUM_CHANNELS);
         for (int i = 0; i < frames * NUM_CHANNELS; i++) out[i] = (int16_t)(fclampf(g_mixf[i], -1.0f, 1.0f) * 32767.0f);
         SDL_UnlockMutex(g_mutex);
@@ -333,6 +353,7 @@ static void audio_callback(void *userdata, Uint8 *stream, int len) {
         siren_add(&wl, &wr);
         icecream_add(&wl, &wr);
         icecream_chime_add(&wl, &wr);
+        music_add(&wl, &wr);
         out[i * 2]     = (int16_t)(fclampf(out[i * 2]     / 32767.0f + wl, -1.0f, 1.0f) * 32767.0f);
         out[i * 2 + 1] = (int16_t)(fclampf(out[i * 2 + 1] / 32767.0f + wr, -1.0f, 1.0f) * 32767.0f);
     }
@@ -803,6 +824,32 @@ void audio_clip_play(int clip_id, unsigned int seek_ms,
     g_voices[slot].active = 1;
     SDL_UnlockMutex(g_mutex);
 }
+
+int audio_play_music_f32(const float *lr, int frames, int rate) {
+    if (!g_mutex || !g_dev || !lr || frames < 2 || rate <= 0) return 0;
+    SDL_LockMutex(g_mutex);
+    if (frames > g_music_cap) {
+        float *b = (float *)realloc(g_music, sizeof(float) * 2 * (size_t)frames);
+        if (!b) { SDL_UnlockMutex(g_mutex); return 0; }
+        g_music = b; g_music_cap = frames;
+    }
+    memcpy(g_music, lr, sizeof(float) * 2 * (size_t)frames);
+    g_music_frames = frames;
+    g_music_pos = 0.0;
+    g_music_step = (double)rate / (double)SAMPLE_RATE;
+    g_music_on = 1;
+    SDL_UnlockMutex(g_mutex);
+    return 1;
+}
+
+void audio_stop_music(void) {
+    if (!g_mutex) return;
+    SDL_LockMutex(g_mutex);
+    g_music_on = 0;
+    SDL_UnlockMutex(g_mutex);
+}
+
+int audio_music_playing(void) { return g_music_on; }
 
 void audio_clip_stop_all(void) {
     if (!g_mutex) return;

@@ -58,6 +58,13 @@ Uint32 SDL_GetTicks(void) {
     return (Uint32)((t.tv_sec - g_t0.tv_sec) * 1000 + (t.tv_nsec - g_t0.tv_nsec) / 1000000);
 }
 Uint64 SDL_GetTicks64(void) { return SDL_GetTicks(); }
+/* Hamr World's frame clock (hamr_world_host.c): nanoseconds since start */
+Uint64 SDL_GetPerformanceCounter(void) {
+    ensure_t0(); struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
+    return (Uint64)(t.tv_sec - g_t0.tv_sec) * 1000000000ull + (Uint64)(t.tv_nsec - g_t0.tv_nsec);
+}
+Uint64 SDL_GetPerformanceFrequency(void) { return 1000000000ull; }
+float SDL_fabsf(float x) { return x < 0.0f ? -x : x; }
 void SDL_Delay(Uint32 ms) { struct timespec t = {ms / 1000, (long)(ms % 1000) * 1000000L}; while (nanosleep(&t, &t) != 0) {} }
 
 static int g_touch_mouse = 1;
@@ -67,6 +74,7 @@ SDL_bool SDL_SetHint(const char *name, const char *value) {
 }
 int SDL_Init(Uint32 f) { (void)f; ensure_t0(); return 0; }
 int SDL_InitSubSystem(Uint32 f) { (void)f; return 0; }
+Uint32 SDL_WasInit(Uint32 f) { return f; }   /* everything this file has is always up */
 
 /* ---- threads, mutexes, atomics --------------------------------------------------------------------------------- */
 struct SDL_Thread { pthread_t t; SDL_ThreadFunction fn; void *data; int status; };
@@ -522,6 +530,11 @@ void SDL_PauseAudioDevice(SDL_AudioDeviceID d, int pause) {
     g_audio_playing = !pause;
     if (pause) AAudioStream_requestPause(g_stream); else AAudioStream_requestStart(g_stream);
 }
+/* SDL's queue mode needs a second device, and Android has one (the lobby's mixer holds it). Hamr World plays its songs through
+ * that mixer (packages/audio audio_play_music_f32) and only queues when it runs on its own; these fail the way SDL does. */
+int SDL_QueueAudio(SDL_AudioDeviceID d, const void *data, Uint32 len) { (void)d; (void)data; (void)len; return SDL_SetError("no audio queue on the no-Java build"); }
+void SDL_ClearQueuedAudio(SDL_AudioDeviceID d) { (void)d; }
+Uint32 SDL_GetQueuedAudioSize(SDL_AudioDeviceID d) { (void)d; return 0; }
 void SDL_CloseAudioDevice(SDL_AudioDeviceID d) { (void)d; if (g_stream) { AAudioStream_close(g_stream); g_stream = NULL; g_audio_playing = 0; } }
 
 /* ---- game controllers: none on this build ------------------------------------------------------------------------- */
