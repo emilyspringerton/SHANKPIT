@@ -4852,6 +4852,39 @@ export function svuOnChunkBang(text        )       {
     }
 }
 
+export function svuApplyStatsBang(text        )       {
+    {
+        let f      = text.split(" ");
+        {
+            let k         = 0;
+            while (true) {
+                if ((k < 7)) {
+                    {
+                        let ab      = ("" + f[(k + 1)]).split(":");
+                        svuIBang((24576 + (k * 4)), svuInt(ab[0]));
+                        svuIBang((24576 + ((k + 7) * 4)), svuInt(ab[1]));
+                    }
+                    k = (k + 1);
+                    continue;
+                }
+                break;
+            }
+        }
+        {
+            let k         = 0;
+            while (true) {
+                if ((k < 12)) {
+                    svuIBang((24576 + ((k + 14) * 4)), svuInt(f[(k + 8)]));
+                    k = (k + 1);
+                    continue;
+                }
+                break;
+            }
+        }
+        svuIBang((24576 + (26 * 4)), 1);
+    }
+}
+
 export function svdApplyBang(text        )       {
     {
         let t      = survX.sp_svd_tab();
@@ -4904,29 +4937,34 @@ export function svuOnWireBang(text        )          {
             svdApplyBang(text);
             return true;
         } else {
-            if ((text.startsWith("SVITEM ") === true)) {
-                {
-                    let sp      = text.indexOf(" ", 7);
-                    if ((sp > 0)) {
-                        svuItemText[text.slice(7, sp)] = text.slice((sp + 1));
-                    }
-                    svuTipKey = "";
-                    return true;
-                }
+            if ((text.startsWith("SVSTATS ") === true)) {
+                svuApplyStatsBang(text);
+                return true;
             } else {
-                if ((text.startsWith("SVPICKED ") === true)) {
-                    svdPickedBang(text);
-                    return true;
+                if ((text.startsWith("SVITEM ") === true)) {
+                    {
+                        let sp      = text.indexOf(" ", 7);
+                        if ((sp > 0)) {
+                            svuItemText[text.slice(7, sp)] = text.slice((sp + 1));
+                        }
+                        svuTipKey = "";
+                        return true;
+                    }
                 } else {
-                    if ((text.startsWith("SVSTAT ") === true)) {
-                        svuApplyStatBang(text);
+                    if ((text.startsWith("SVPICKED ") === true)) {
+                        svdPickedBang(text);
                         return true;
                     } else {
-                        if ((((text.startsWith("SVKIT ") === true) || (text.startsWith("SVGEAR ") === true)) || ((text.startsWith("SVBAG ") === true) || (text.startsWith("SVSHEET ") === true)))) {
-                            svuOnChunkBang(text);
+                        if ((text.startsWith("SVSTAT ") === true)) {
+                            svuApplyStatBang(text);
                             return true;
                         } else {
-                            return false;
+                            if ((((text.startsWith("SVKIT ") === true) || (text.startsWith("SVGEAR ") === true)) || ((text.startsWith("SVBAG ") === true) || (text.startsWith("SVSHEET ") === true)))) {
+                                svuOnChunkBang(text);
+                                return true;
+                            } else {
+                                return false;
+                            }
                         }
                     }
                 }
@@ -4936,7 +4974,7 @@ export function svuOnWireBang(text        )          {
 }
 
 export function svuWireP(body        )          {
-    return ((((body.startsWith("SVSTAT ") === true) || (body.startsWith("SVNEAR ") === true)) || (((body.startsWith("SVDROPS ") === true) || (body.startsWith("SVPICKED ") === true)) || (body.startsWith("SVITEM ") === true))) || (((body.startsWith("SVKIT ") === true) || (body.startsWith("SVGEAR ") === true)) || ((body.startsWith("SVBAG ") === true) || (body.startsWith("SVSHEET ") === true))));
+    return ((((body.startsWith("SVSTAT ") === true) || (body.startsWith("SVNEAR ") === true)) || (((body.startsWith("SVDROPS ") === true) || (body.startsWith("SVPICKED ") === true)) || ((body.startsWith("SVITEM ") === true) || (body.startsWith("SVSTATS ") === true)))) || (((body.startsWith("SVKIT ") === true) || (body.startsWith("SVGEAR ") === true)) || ((body.startsWith("SVBAG ") === true) || (body.startsWith("SVSHEET ") === true))));
 }
 
 export function svuTargetId(key        )         {

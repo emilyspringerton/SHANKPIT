@@ -1,5 +1,6 @@
 ## 2026-11-30
 
+- feat(netkit/survival): **a D&D-style character sheet beside Hamr World's GEAR page**: ability scores with gear bonuses and combat numbers (PARENA c97d1e2, GoblinFoxDragon SVSTATS).
 - feat(netkit/survival): **item tooltips** in Hamr World's ITEMS and GEAR pages: hover a row, or rest the cursor on it, to see what the item is (PARENA a50ce4b, GoblinFoxDragon svitem).
 - feat(netkit/survival): **mob drops are the server's** (PARENA 3159383, GoblinFoxDragon 63708ad). The killer still gets a crystal. A regular mob may leave an extra crystal on the ground, which anyone can pick up by running over it. It goes into their GFD inventory with its provenance and cannot be claimed twice. Only NMs drop guns.
 - feat(netkit/survival): **Hamr World's menu has a SYSTEM page with a Debug logging toggle, off by default.** svpos and the other wire lines stay out of the GFD log and the chat log unless it is on (PARENA 5f91313).
