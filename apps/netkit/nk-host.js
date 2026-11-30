@@ -100,6 +100,7 @@ let survAtkSeen         = 0;
 let survMobSeq         = 0;
 let svuKitIds      = [];
 let svuBagIds      = [];
+let svuGearCmds      = [];
 let svuParts      = {};
 let svuReqSeen         = 0;
 let svuQueue      = [];
@@ -4675,6 +4676,43 @@ export function svuApplyBagBang(body        )       {
     }
 }
 
+export function svuApplyGearBang(body        )       {
+    {
+        let ents      = ((body === "") ? [] : body.split(";"));
+        let t         = svuTabAddr();
+        let dv      = survView();
+        let n      = Math.min(ents.length, 48);
+        svuGearCmds = [];
+        {
+            let i         = 0;
+            while (true) {
+                if ((i < n)) {
+                    {
+                        let f      = ents[i].split(",");
+                        let e         = (t + (20480 + (i * 64)));
+                        let bag          = (f[0] === "b");
+                        let slot         = ("" + f[1]);
+                        let id         = ("" + f[2]);
+                        let empty          = ((!(bag)) && (id === "-"));
+                        svuGearCmds.push((bag ? ("" + "equip " + slot + " " + id) : (empty ? "" : ("" + "unequip " + slot))));
+                        dv.setInt32(e, (bag ? 1 : 0), true);
+                        dv.setInt32((e + 4), svuInt(f[4]), true);
+                        dv.setInt32((e + 8), svuInt(f[5]), true);
+                        dv.setInt32((e + 12), (empty ? 1 : 0), true);
+                        svuCstrBang((e + 16), slot, 8);
+                        svuCstrBang((e + 24), (empty ? "" : ("" + f[3])), 40);
+                    }
+                    i = (i + 1);
+                    continue;
+                }
+                break;
+            }
+        }
+        svuIBang(120, n);
+        svuBumpBang(116);
+    }
+}
+
 export function svuApplySheetBang(body        )       {
     {
         let ls      = body.split("|");
@@ -4749,7 +4787,11 @@ export function svuOnChunkBang(text        )       {
                             if ((tag === "SVBAG")) {
                                 svuApplyBagBang(whole);
                             } else {
-                                svuApplySheetBang(whole);
+                                if ((tag === "SVGEAR")) {
+                                    svuApplyGearBang(whole);
+                                } else {
+                                    svuApplySheetBang(whole);
+                                }
                             }
                         }
                     }
@@ -4768,7 +4810,7 @@ export function svuOnWireBang(text        )          {
             svuApplyStatBang(text);
             return true;
         } else {
-            if (((text.startsWith("SVKIT ") === true) || ((text.startsWith("SVBAG ") === true) || (text.startsWith("SVSHEET ") === true)))) {
+            if ((((text.startsWith("SVKIT ") === true) || (text.startsWith("SVGEAR ") === true)) || ((text.startsWith("SVBAG ") === true) || (text.startsWith("SVSHEET ") === true)))) {
                 svuOnChunkBang(text);
                 return true;
             } else {
@@ -4779,7 +4821,7 @@ export function svuOnWireBang(text        )          {
 }
 
 export function svuWireP(body        )          {
-    return (((body.startsWith("SVSTAT ") === true) || (body.startsWith("SVNEAR ") === true)) || ((body.startsWith("SVKIT ") === true) || ((body.startsWith("SVBAG ") === true) || (body.startsWith("SVSHEET ") === true))));
+    return (((body.startsWith("SVSTAT ") === true) || (body.startsWith("SVNEAR ") === true)) || (((body.startsWith("SVKIT ") === true) || (body.startsWith("SVGEAR ") === true)) || ((body.startsWith("SVBAG ") === true) || (body.startsWith("SVSHEET ") === true))));
 }
 
 export function svuTargetId(key        )         {
@@ -4891,6 +4933,16 @@ export function svuRequestsBang()       {
                                                 gfdCommandBang("fish");
                                                 svuRefreshAt = (svuNow + 2500.0);
                                             } else {
+                                                if ((kind === 9)) {
+                                                    {
+                                                        let c      = svuGearCmds[arg];
+                                                        if ((((typeof c) === "string") && (c.length > 0))) {
+                                                            gfdCommandBang(c);
+                                                            svuRefreshAt = (svuNow + 600.0);
+                                                        }
+                                                    }
+                                                } else {
+                                                }
                                             }
                                         }
                                     }
