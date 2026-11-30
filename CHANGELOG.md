@@ -1,4 +1,5 @@
 ## 2026-11-30
+- Hamr World objects rebuilt: the bard songs now run on PARENA's sound primitives (media/synth.prn on mixforge mixer/sampler). make test-hamr-world: 12 pass.
 - feat(lobby): **Hamr World plays the Bard's songs** (PARENA sv_song.prn). `hamr_world_host.c` queues each song the game renders on an SDL audio device (stereo F32, 22050 Hz; no device = silent). Hamr World objects rebuilt. make test-hamr-world: 12 pass (+1: a song reaches the audio device). The offline Meadow has no bard kit yet, so this is heard once the OG app talks to GFD.
 - Hamr World objects rebuilt from PARENA (experience bar, mob personal space; the offline Meadow is unchanged). make test-hamr-world: 11 pass.
 
