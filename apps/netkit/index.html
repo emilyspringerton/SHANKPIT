@@ -352,14 +352,18 @@
         <div class="gfd-title"><b id="gfd-room">GoblinFoxDragon</b><span id="gfd-zone" class="muted"></span></div>
         <button id="btn-gfd-leave" class="danger">Leave</button>
       </div>
-      <div id="gfd-log" aria-live="polite"></div>
-      <!-- HP/MP/TP sit at the bottom, right above the mob buttons, so health is where the thumbs are (SUN-X3) -->
+      <!-- two panes: the terminal on the left, the mob buttons in a column on the right, the divider drags (2026-11-30) -->
+      <div id="gfd-split">
+        <div id="gfd-log" aria-live="polite"></div>
+        <div id="gfd-split-bar" role="separator" aria-orientation="vertical" aria-label="Drag to resize the panes"></div>
+        <div id="gfd-here" role="group" aria-label="Who is here (tap to target)"></div>
+      </div>
+      <!-- HP/MP/TP sit at the bottom, under the panes, so health is where the thumbs are (SUN-X3) -->
       <div class="gfd-bars">
         <div class="gbar hp"><i id="gfd-hp"></i><span id="gfd-hp-t"></span></div>
         <div class="gbar mp"><i id="gfd-mp"></i><span id="gfd-mp-t"></span></div>
         <div class="gbar tp"><i id="gfd-tp"></i><span id="gfd-tp-t"></span></div>
       </div>
-      <div id="gfd-here" role="group" aria-label="Who is here (tap to target)"></div>
       <div id="gfd-controls">
         <div id="gfd-compass" role="group" aria-label="Move">
           <button data-gb="5" id="gb-5" class="gk-up">Up</button><button data-gb="1" id="gb-1" class="gk-n">N</button><button data-gb="6" id="gb-6" class="gk-dn">Down</button>

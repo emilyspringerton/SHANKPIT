@@ -1,5 +1,6 @@
 ## 2026-11-30
 
+- feat(netkit/gfd): **Hamr MUD: two panes and live mob buttons** (PARENA 5266c1a, GoblinFoxDragon 8b16f18). The GFD screen is a tall terminal on the left and the mob buttons in a column on the right, with a draggable divider. Each button's HP bar moves with every hit, and a dead mob's button is removed (the server's `SVROSTER`).
 - feat(netkit/survival): **the pond, fishing, seamless zones, passive mobs.** New SURVIVAL bundle (PARENA fdb188e). A meadow has a pond and a swamp a bog pool; at the water's edge, bar 1's 0 slot fishes with GoblinFoxDragon's own `fish`. Biome floors and skies now actually show (the meadow is green). Zone edges are seamless: walking off an exit travels; an edge with no exit is a flashing see-through yellow wall; past a quarter of the way to an exit, the next zone's ground, trees and water are drawn beyond the edge (server `svnear`, GoblinFoxDragon a2f1a47). The GFD button panel in SURVIVAL is hidden. Server side (deployed): rabbits, worms, mice, hares and all of Fledgling Field no longer aggro, only fight back (GoblinFoxDragon 7e779b5). Not yet played on a device.
 
 - **feat(netkit): Up recalls the last command on the SHANKPHONE GFD screen**, like a terminal: Up + Enter repeats a shop sale; Down goes back to the line being typed. nk-host.js regenerated from PARENA (see its CHANGELOG). (session: shankpit-og-android)

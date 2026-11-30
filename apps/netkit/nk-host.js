@@ -114,6 +114,7 @@ let gfdLines         = 0;
 let gfdHist      = [];
 let gfdHistI         = 0;
 let gfdHistDraft         = "";
+let gfdSplitDrag          = false;
 let garBuilt          = false;
 let garVw         = 1280;
 let garVh         = 800;
@@ -5093,6 +5094,10 @@ export function gfdFeedU8Bang(bytes     )       {
         }
         gfdDrainLogBang();
         gfdPaintBang();
+        if (((x.nk_gfd_state() === 3) && (!(gfd.roster)))) {
+            gfd.roster = true;
+            gfdSendTextBang("svroster on");
+        }
         if (((x.nk_gfd_state() === 2) && (!(gfd.named)))) {
             gfd.named = true;
             if ((gfd.kind === "tcp")) {
@@ -5325,6 +5330,51 @@ export function gfdPaintHereInBang(boxId        )       {
                 }
                 break;
             }
+        }
+    }
+}
+
+export function gfdSplitSetBang(pct        )         {
+    {
+        let p         = Math.max(25.0, Math.min(85.0, pct));
+        el("gfd-log").style.flexBasis = ("" + p + "%");
+        return p;
+    }
+}
+
+export function gfdSplitAtBang(e     )         {
+    {
+        let r      = el("gfd-split").getBoundingClientRect();
+        return gfdSplitSetBang((((e.clientX - r.left) * 100.0) / Math.max(1.0, r.width)));
+    }
+}
+
+export function onGfdSplitDown(e     )       {
+    e.preventDefault();
+    el("gfd-split-bar").setPointerCapture(e.pointerId);
+    el("gfd-split-bar").classList.add("down");
+    gfdSplitDrag = true;
+}
+
+export function onGfdSplitMove(e     )       {
+    if (gfdSplitDrag) {
+        gfdSplitAtBang(e);
+    }
+}
+
+export function onGfdSplitUp(e     )       {
+    if (gfdSplitDrag) {
+        gfdSplitDrag = false;
+        el("gfd-split-bar").classList.remove("down");
+        storeSetBang("gfd_split", ("" + gfdSplitAtBang(e)));
+    }
+}
+
+export function gfdSplitRestoreBang()       {
+    {
+        let s         = storeGet("gfd_split");
+        if ((!((s === "")))) {
+            gfdSplitSetBang(parseFloat(s));
         }
     }
 }
@@ -5624,6 +5674,11 @@ export function gfdEnterBang()       {
         onBang("btn-gfd-resume", "click", onGfdResume);
         onBang("btn-gfd-signout", "click", onGfdSignout);
         onBang("btn-gfd-leave", "click", onGfdLeave);
+        onBang("gfd-split-bar", "pointerdown", onGfdSplitDown);
+        onBang("gfd-split-bar", "pointermove", onGfdSplitMove);
+        onBang("gfd-split-bar", "pointerup", onGfdSplitUp);
+        onBang("gfd-split-bar", "pointercancel", onGfdSplitUp);
+        gfdSplitRestoreBang();
     }
     gfdRenderConnectBang();
 }

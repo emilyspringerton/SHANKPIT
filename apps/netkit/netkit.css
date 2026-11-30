@@ -170,11 +170,16 @@ main:has(#view-gfd:not([hidden])) { overflow: hidden; padding: 8px 8px calc(8px 
 .gbar i { position: absolute; inset: 0 auto 0 0; width: 0; transition: width .25s; }
 .gbar.hp i { background: #b94a4a; } .gbar.mp i { background: #3d6fb6; } .gbar.tp i { background: #c49a2c; }
 .gbar span { position: relative; font-size: 12px; padding: 0 6px; line-height: 20px; }
-#gfd-log { flex: 1; min-height: 6rem; overflow-y: auto; background: #070a0e; border-radius: 8px; padding: 8px 10px; font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+#gfd-log { flex: 0 0 68%; min-width: 0; min-height: 6rem; overflow-y: auto; background: #070a0e; border-radius: 8px; padding: 8px 10px; font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
 .gl.s2 { color: var(--accent); font-weight: 700; margin-top: 6px; } .gl.s3 { color: #8fb3d9; } .gl.s4 { color: #d7c58c; }
 .gl.s5 { color: var(--good); } .gl.s6 { color: var(--bad); } .gl.s7 { color: var(--muted); font-weight: 700; } .gl.s8 { color: var(--warn); }
 .gl.s9 { color: #6f8a9e; }
-#gfd-here { display: flex; gap: 6px; overflow-x: auto; min-height: 40px; align-items: center; }
+#gfd-split { flex: 1; min-height: 0; display: flex; }  /* the log | divider | the mob buttons */
+#gfd-split-bar { flex: none; width: 14px; cursor: col-resize; touch-action: none; position: relative; }
+#gfd-split-bar::after { content: ""; position: absolute; left: 6px; top: 8px; bottom: 8px; width: 2px; border-radius: 1px; background: rgba(230, 237, 243, .22); }
+#gfd-split-bar:hover::after, #gfd-split-bar.down::after { background: var(--accent); width: 4px; left: 5px; }
+#gfd-here { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; overflow-x: hidden; align-items: stretch; }
+#gfd-here .gc { flex: none; width: 100%; text-align: left; white-space: nowrap; text-overflow: ellipsis; }
 .gc { position: relative; min-height: 38px; padding: 0 10px 4px; flex: 0 0 auto; font-size: 13px; overflow: hidden; }
 .gc i { position: absolute; left: 0; bottom: 0; height: 3px; background: #b94a4a; }
 .gc.on { border-color: var(--bad); box-shadow: 0 0 0 2px var(--bad) inset; } .gc.hid { opacity: .6; font-style: italic; }
