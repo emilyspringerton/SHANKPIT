@@ -53,6 +53,9 @@ let arcHeld      = null;
 let arcListening          = false;
 let survState         = 0;
 let survX      = null;
+let survActx      = null;
+let survSongSeen         = 0;
+let survSongSrc      = null;
 let survMem      = null;
 let survCanvas      = null;
 let survCtx      = null;
@@ -96,6 +99,7 @@ let survMbtn         = 0;
 let survLive          = false;
 let survTipX         = -1;
 let survTipY         = -1;
+let survSongWait         = 0;
 let survMobIds      = {};
 let survPosAt         = 0.0;
 let survAtkSeen         = 0;
@@ -3850,6 +3854,7 @@ export function survTick(t        )       {
         survMobsRelayBang(t);
         survCaptureSyncBang();
         survX.sp_frame(t);
+        survSongSyncBang();
         survCtx.putImageData(survImg, 0, 0);
         survStartLoopBang();
     }
@@ -3859,6 +3864,72 @@ export function survStartLoopBang()       {
     if ((!(survLooping))) {
         survLooping = true;
         win().requestAnimationFrame(survTick);
+    }
+}
+
+export function survAudioWakeBang()       {
+    if (((survActx == null) && (typeof AudioContext !== "undefined"))) {
+        survActx = new AudioContext();
+    }
+    if (((!((survActx == null))) && (survActx.state === "suspended"))) {
+        survActx.resume();
+    }
+}
+
+export function survSongStopBang()       {
+    if ((!((survSongSrc == null)))) {
+        survSongSrc.stop();
+        survSongSrc = null;
+    }
+}
+
+export function survSongSyncBang()       {
+    {
+        let seq      = survX.sp_song_seq();
+        if ((seq !== survSongSeen)) {
+            if (((!((survActx == null))) && (survActx.state === "running"))) {
+                {
+                    let n      = survX.sp_song_frames();
+                    let rate      = survX.sp_song_rate();
+                    let pcm      = new Float32Array(survMem.buffer, survX.sp_song_addr(), (n * 2));
+                    let buf      = survActx.createBuffer(2, n, rate);
+                    let l      = buf.getChannelData(0);
+                    let r      = buf.getChannelData(1);
+                    let src      = survActx.createBufferSource();
+                    let g      = survActx.createGain();
+                    let late         = ((survSongWait * 16.0) / 1000.0);
+                    {
+                        let i         = 0;
+                        while (true) {
+                            if ((i < n)) {
+                                l[i] = pcm[(i * 2)];
+                                r[i] = pcm[((i * 2) + 1)];
+                                i = (i + 1);
+                                continue;
+                            }
+                            break;
+                        }
+                    }
+                    survSongStopBang();
+                    src.buffer = buf;
+                    g.gain.value = 0.8;
+                    src.connect(g);
+                    g.connect(survActx.destination);
+                    src.start(0, late);
+                    survSongSrc = src;
+                    survSongSeen = seq;
+                    survSongWait = 0;
+                }
+            } else {
+                survAudioWakeBang();
+                survSongWait = (survSongWait + 1);
+                if ((survSongWait > 90)) {
+                    console.warn("SURVIVAL: no running AudioContext; the bard's song is skipped");
+                    survSongSeen = seq;
+                    survSongWait = 0;
+                }
+            }
+        }
     }
 }
 
@@ -3880,6 +3951,7 @@ export function survivalLeaveBang()       {
     if (survRun) {
         survRun = false;
         survReleaseAllBang();
+        survSongStopBang();
         if ((!((survX == null)))) {
             survX.sp_lock(0);
         }
@@ -3988,6 +4060,7 @@ export function survPadDown(e     )       {
                 b.setPointerCapture(pid);
                 b.classList.add("down");
                 survHeld[("" + pid)] = code;
+                survAudioWakeBang();
                 survCodeDownBang(code);
             }
         }
@@ -4081,6 +4154,7 @@ export function survFbY(e     )         {
 export function survCanvasDown(e     )       {
     if ((survState === 2)) {
         e.preventDefault();
+        survAudioWakeBang();
         if ((e.pointerType === "mouse")) {
             survMouseSeen = true;
             survCapOff = false;
@@ -4185,6 +4259,7 @@ export function survOnKeydown(e     )       {
             if ((e.keyCode === 27)) {
                 survCapOff = true;
             }
+            survAudioWakeBang();
             survX.sp_key(e.keyCode, 1);
             if (arcGameKeyP(e)) {
                 e.preventDefault();
@@ -4810,7 +4885,9 @@ export function svuApplyStatBang(text        )       {
         svuIBang(52, svuInt(f[7]));
         svuCstrBang((t + 56), job, 8);
         svuCstrBang((t + 64), ("" + f[9]), 8);
-        svuCstrBang((t + 72), f.slice(10).join(" "), 24);
+        svuIBang(256, svuInt(f[10]));
+        svuIBang(260, svuInt(f[11]));
+        svuCstrBang((t + 72), f.slice(12).join(" "), 24);
         svuBumpBang(24);
         if ((job !== svuJob)) {
             svuJob = job;
@@ -4818,6 +4895,36 @@ export function svuApplyStatBang(text        )       {
             svuWriteBindsBang();
             gfdSendTextBang("svkit");
         }
+    }
+}
+
+export function svuApplyBuffsBang(text        )       {
+    {
+        let body      = text.slice(8);
+        let parts      = ((body === "") ? new Array() : body.split(";"));
+        let n         = ((parts.length > 16) ? 16 : parts.length);
+        let t         = svuTabAddr();
+        {
+            let i         = 0;
+            while (true) {
+                if ((i < n)) {
+                    {
+                        let f      = parts[i].split(",");
+                        let e         = (23568 + (i * 28));
+                        svuIBang(e, svuInt(f[0]));
+                        svuIBang((e + 4), svuInt(f[1]));
+                        svuIBang((e + 8), svuInt(f[2]));
+                        svuIBang((e + 12), svuInt(f[3]));
+                        svuCstrBang((t + (e + 16)), ("" + f[4]), 12);
+                    }
+                    i = (i + 1);
+                    continue;
+                }
+                break;
+            }
+        }
+        svuIBang(23556, n);
+        svuBumpBang(23552);
     }
 }
 
@@ -4990,11 +5097,16 @@ export function svuOnWireBang(text        )          {
                                         svuApplyStatBang(text);
                                         return true;
                                     } else {
-                                        if ((((text.startsWith("SVKIT ") === true) || (text.startsWith("SVGEAR ") === true)) || ((text.startsWith("SVBAG ") === true) || (text.startsWith("SVSHEET ") === true)))) {
-                                            svuOnChunkBang(text);
+                                        if ((text.startsWith("SVBUFFS") === true)) {
+                                            svuApplyBuffsBang(text);
                                             return true;
                                         } else {
-                                            return false;
+                                            if ((((text.startsWith("SVKIT ") === true) || (text.startsWith("SVGEAR ") === true)) || ((text.startsWith("SVBAG ") === true) || (text.startsWith("SVSHEET ") === true)))) {
+                                                svuOnChunkBang(text);
+                                                return true;
+                                            } else {
+                                                return false;
+                                            }
                                         }
                                     }
                                 }
@@ -5008,7 +5120,7 @@ export function svuOnWireBang(text        )          {
 }
 
 export function svuWireP(body        )          {
-    return ((((body.startsWith("SVSTAT ") === true) || (body.startsWith("SVNEAR ") === true)) || (((body.startsWith("SVDROPS ") === true) || (body.startsWith("SVPICKED ") === true)) || (((body.startsWith("SVITEM ") === true) || (body.startsWith("SVSTATS ") === true)) || (((body.startsWith("SVSHOP ") === true) || (body.startsWith("SVAH ") === true)) || ((body.startsWith("SVJOBS ") === true) || (body.startsWith("SVAHBOOK ") === true)))))) || (((body.startsWith("SVKIT ") === true) || (body.startsWith("SVGEAR ") === true)) || ((body.startsWith("SVBAG ") === true) || (body.startsWith("SVSHEET ") === true))));
+    return ((((body.startsWith("SVSTAT ") === true) || ((body.startsWith("SVNEAR ") === true) || (body.startsWith("SVBUFFS") === true))) || (((body.startsWith("SVDROPS ") === true) || (body.startsWith("SVPICKED ") === true)) || (((body.startsWith("SVITEM ") === true) || (body.startsWith("SVSTATS ") === true)) || (((body.startsWith("SVSHOP ") === true) || (body.startsWith("SVAH ") === true)) || ((body.startsWith("SVJOBS ") === true) || (body.startsWith("SVAHBOOK ") === true)))))) || (((body.startsWith("SVKIT ") === true) || (body.startsWith("SVGEAR ") === true)) || ((body.startsWith("SVBAG ") === true) || (body.startsWith("SVSHEET ") === true))));
 }
 
 export function svuTargetId(key        )         {

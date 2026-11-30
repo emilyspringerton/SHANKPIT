@@ -38,7 +38,7 @@
 # sha256  file
 983d64fb472cdbce178db92194bbff609510335920087befacae0c07379a03cf  index.html
 42502988d653e5b4ff39e8fb8490762448e7971967801c4713e951371c18ad5b  netkit.css
-1e7a147ccec80fefcbf0c860f782c356995e88ec1c6b74caa96fc5492bf9ef1b  nk-host.js
+6cd64267030a6310cfdea29dd3b96ec460915faeaa1b2b0b5c427c2503d69615  nk-host.js
 2bf2a0ee6f7cdd821dcbf8a37911156618ef784e46d504abea751dea31c34c61  netkit.wasm
 9a1a8896cc20819b5a28ad2d4f4f982afce81a9ab24b1bcebfcab21eb228a768  netkit-lite.wasm
 71670ff4ea38a4b15a536bbb69d6ec743cff1109c1c3c66d6b1837e9d6b6051b  nkterm.wasm
@@ -47,7 +47,7 @@
 de9c4c6a7d91195216c56ba7002be6bafaf91dfdb9e205d1f8f8a32e9eebde7a  duck.png
 6326f18fd5fe4c4990cc54e3812880fd54dd149efe08b43a8a0dddf7292b8f98  sprites.png
 dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
-24319340cd676276d49c17f8a68f7eccce148ae0fe272eae2ee4bead5c6feffb  survival.wasm
+905ba4747c6080ab2af8f06e5a844c4fb5f03a0f2401a1568b7072a6c8957bdf  survival.wasm
 # UPDATE 2026-11-28 (mouse + keyboard like an FPS / WoW; PARENA after c5fd534): nk-host.js regenerated (netkitMouse, surv-capture-sync!); wasm files reproduced byte for byte.
 # UPDATE 2026-11-28 (SURVIVAL zones + GFD drawer; PARENA after 45f9a3c): nk-host.js, survival.wasm, index.html, netkit.css updated; netkit.wasm/netkit-lite.wasm reproduced.
 # UPDATE 2026-11-28 (GFD hardware typing): nk-host.js regenerated (gfd-on-keydown); wasm files unchanged.
@@ -80,3 +80,7 @@ dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
 # UPDATE 2026-11-30 (PARENA 6fadc92: New Handington from Emily's blueprint): survival.wasm regenerated.
 # UPDATE 2026-11-30 (PARENA 8d0d7b6: one fishing rule, the 3 s cast): nk-host.js and survival.wasm regenerated.
 # UPDATE 2026-11-30 (PARENA 2d04538: cast hands at full spread): survival.wasm regenerated.
+# UPDATE 2026-11-30 (PARENA f0437fd: the experience bar, mob personal space, the Bard's songs with real music on PARENA's sound primitives,
+#   third-person casts, the buff bar): nk-host.js and survival.wasm regenerated (build_shankpit_survival_wasm.sh; the host via parena -> ts_strip,
+#   as build_netkit_web.sh does). nk-host.js now plays the bard songs with WebAudio (surv-song-sync!) and parses SVBUFFS. The four commits
+#   since 2d04538 had not been vendored, so none of them had reached the SHANKPHONE.

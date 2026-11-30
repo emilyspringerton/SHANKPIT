@@ -53,6 +53,7 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        s.setMediaPlaybackRequiresUserGesture(false);   // Hamr World's bard songs (WebAudio) play when the game says, not only inside a tap
 
         bridge = new NativeBridge(this, web);
         web.addJavascriptInterface(bridge, "NetkitNative");
