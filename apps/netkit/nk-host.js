@@ -114,6 +114,15 @@ let svuJob         = "";
 let svuSrvTgt         = 0;
 let svuNow         = 0.0;
 let svdIds      = [];
+let svtnOpen         = 0;
+let svtnDismissed         = 0;
+let svtnKind         = 0;
+let svtnBookId         = "";
+let svtnRefreshAt         = 0.0;
+let svtnJobs      = null;
+let svtnShop      = null;
+let svtnAh      = null;
+let svtnBook      = null;
 let gfd      = null;
 let gfdReady          = false;
 let gfdLines         = 0;
@@ -4219,6 +4228,8 @@ export function survInstallBang()       {
         survCanvas.addEventListener("wheel", survCanvasWheel, {"passive": false});
         onBang("sv-chat-form", "submit", onSvChatSend);
         onBang("sv-chat-input", "keydown", onSvChatKey);
+        onBang("sv-town-body", "click", onSvTownClick);
+        onBang("btn-sv-town-x", "click", onSvTownX);
         survChatShowBang((!((storeGet("sv_chat") === "0"))));
         onBang("btn-sv-chat", "click", onSvChatToggle);
         onBang("btn-sv-gfd", "click", onSvGfdToggle);
@@ -4841,7 +4852,15 @@ export function svuOnChunkBang(text        )       {
                                 if ((tag === "SVGEAR")) {
                                     svuApplyGearBang(whole);
                                 } else {
-                                    svuApplySheetBang(whole);
+                                    if ((tag === "SVSHOP")) {
+                                        svtnApplyShopBang(whole);
+                                    } else {
+                                        if ((tag === "SVAH")) {
+                                            svtnApplyAhBang(whole);
+                                        } else {
+                                            svuApplySheetBang(whole);
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -4937,33 +4956,48 @@ export function svuOnWireBang(text        )          {
             svdApplyBang(text);
             return true;
         } else {
-            if ((text.startsWith("SVSTATS ") === true)) {
-                svuApplyStatsBang(text);
+            if (((text.startsWith("SVSHOP ") === true) || (text.startsWith("SVAH ") === true))) {
+                svuOnChunkBang(text);
                 return true;
             } else {
-                if ((text.startsWith("SVITEM ") === true)) {
-                    {
-                        let sp      = text.indexOf(" ", 7);
-                        if ((sp > 0)) {
-                            svuItemText[text.slice(7, sp)] = text.slice((sp + 1));
-                        }
-                        svuTipKey = "";
-                        return true;
-                    }
+                if ((text.startsWith("SVJOBS ") === true)) {
+                    svtnApplyJobsBang(text);
+                    return true;
                 } else {
-                    if ((text.startsWith("SVPICKED ") === true)) {
-                        svdPickedBang(text);
+                    if ((text.startsWith("SVAHBOOK ") === true)) {
+                        svtnApplyBookBang(text);
                         return true;
                     } else {
-                        if ((text.startsWith("SVSTAT ") === true)) {
-                            svuApplyStatBang(text);
+                        if ((text.startsWith("SVSTATS ") === true)) {
+                            svuApplyStatsBang(text);
                             return true;
                         } else {
-                            if ((((text.startsWith("SVKIT ") === true) || (text.startsWith("SVGEAR ") === true)) || ((text.startsWith("SVBAG ") === true) || (text.startsWith("SVSHEET ") === true)))) {
-                                svuOnChunkBang(text);
-                                return true;
+                            if ((text.startsWith("SVITEM ") === true)) {
+                                {
+                                    let sp      = text.indexOf(" ", 7);
+                                    if ((sp > 0)) {
+                                        svuItemText[text.slice(7, sp)] = text.slice((sp + 1));
+                                    }
+                                    svuTipKey = "";
+                                    return true;
+                                }
                             } else {
-                                return false;
+                                if ((text.startsWith("SVPICKED ") === true)) {
+                                    svdPickedBang(text);
+                                    return true;
+                                } else {
+                                    if ((text.startsWith("SVSTAT ") === true)) {
+                                        svuApplyStatBang(text);
+                                        return true;
+                                    } else {
+                                        if ((((text.startsWith("SVKIT ") === true) || (text.startsWith("SVGEAR ") === true)) || ((text.startsWith("SVBAG ") === true) || (text.startsWith("SVSHEET ") === true)))) {
+                                            svuOnChunkBang(text);
+                                            return true;
+                                        } else {
+                                            return false;
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -4974,7 +5008,7 @@ export function svuOnWireBang(text        )          {
 }
 
 export function svuWireP(body        )          {
-    return ((((body.startsWith("SVSTAT ") === true) || (body.startsWith("SVNEAR ") === true)) || (((body.startsWith("SVDROPS ") === true) || (body.startsWith("SVPICKED ") === true)) || ((body.startsWith("SVITEM ") === true) || (body.startsWith("SVSTATS ") === true)))) || (((body.startsWith("SVKIT ") === true) || (body.startsWith("SVGEAR ") === true)) || ((body.startsWith("SVBAG ") === true) || (body.startsWith("SVSHEET ") === true))));
+    return ((((body.startsWith("SVSTAT ") === true) || (body.startsWith("SVNEAR ") === true)) || (((body.startsWith("SVDROPS ") === true) || (body.startsWith("SVPICKED ") === true)) || (((body.startsWith("SVITEM ") === true) || (body.startsWith("SVSTATS ") === true)) || (((body.startsWith("SVSHOP ") === true) || (body.startsWith("SVAH ") === true)) || ((body.startsWith("SVJOBS ") === true) || (body.startsWith("SVAHBOOK ") === true)))))) || (((body.startsWith("SVKIT ") === true) || (body.startsWith("SVGEAR ") === true)) || ((body.startsWith("SVBAG ") === true) || (body.startsWith("SVSHEET ") === true))));
 }
 
 export function svuTargetId(key        )         {
@@ -5184,6 +5218,7 @@ export function svuTipBang()       {
 export function svuRelayBang(t        )       {
     svuNow = t;
     svuTipBang();
+    svtnRelayBang(t);
     svuIBang(124, (gfdDebug ? 1 : 0));
     if ((svuIget(108) > (svuReqSeen + 8))) {
         svuReqSeen = (svuIget(108) - 8);
@@ -5269,6 +5304,442 @@ export function svuChatBang(text        )          {
     }
 }
 
+export function svtnEl(tag        , cls        , text        )      {
+    {
+        let d      = doc().createElement(tag);
+        if ((cls.length > 0)) {
+            d.className = cls;
+        }
+        d.textContent = text;
+        return d;
+    }
+}
+
+export function svtnBtn(label        , key        , val        )      {
+    {
+        let b      = svtnEl("button", "", label);
+        b.setAttribute(("" + "data-" + key), val);
+        b.type = "button";
+        return b;
+    }
+}
+
+export function svtnAddBang(parent     , child     )      {
+    parent.appendChild(child);
+    return child;
+}
+
+export function svtnApplyJobsBang(text        )       {
+    {
+        let f      = text.split(" ");
+        let rows      = [];
+        let es      = ("" + f[2]).split(";");
+        {
+            let __dn9      = es.length;
+            {
+                let i         = 0;
+                while (true) {
+                    if ((i < __dn9)) {
+                        {
+                            let p      = es[i].split(":");
+                            if ((p.length >= 3)) {
+                                rows.push([p[0], svuInt(p[1]), (p[2] === "1")]);
+                            }
+                        }
+                        i = (i + 1);
+                        continue;
+                    }
+                    break;
+                }
+            }
+        }
+        svtnJobs = {"cur": ("" + f[1]), "rows": rows};
+        svtnRenderBang();
+    }
+}
+
+export function svtnApplyShopBang(whole        )       {
+    {
+        let es      = whole.split(";");
+        let rows      = [];
+        {
+            let __dn10      = es.length;
+            {
+                let i         = 0;
+                while (true) {
+                    if ((i < __dn10)) {
+                        {
+                            let e         = ("" + es[i]);
+                            if (((e.length > 0) && (!((e.charAt(0) === "="))))) {
+                                {
+                                    let p      = e.split(",");
+                                    rows.push([p[0], p[1], svuInt(p[2])]);
+                                }
+                            }
+                        }
+                        i = (i + 1);
+                        continue;
+                    }
+                    break;
+                }
+            }
+        }
+        svtnShop = {"name": ("" + es[0]).slice(1), "rows": rows};
+        svtnRenderBang();
+    }
+}
+
+export function svtnApplyAhBang(whole        )       {
+    {
+        let es      = ((whole === "") ? [] : whole.split(";"));
+        let rows      = [];
+        {
+            let __dn11      = es.length;
+            {
+                let i         = 0;
+                while (true) {
+                    if ((i < __dn11)) {
+                        {
+                            let p      = es[i].split(",");
+                            if ((p.length >= 6)) {
+                                rows.push([p[0], p[1], svuInt(p[2]), svuInt(p[3]), svuInt(p[4]), svuInt(p[5])]);
+                            }
+                        }
+                        i = (i + 1);
+                        continue;
+                    }
+                    break;
+                }
+            }
+        }
+        svtnAh = rows;
+        svtnRenderBang();
+    }
+}
+
+export function svtnApplyBookBang(text        )       {
+    {
+        let f      = text.slice(9).split("|");
+        let asks      = [];
+        let trades      = [];
+        let as      = ((("" + f[2]) === "") ? [] : ("" + f[2]).split(","));
+        let ts      = ((("" + f[3]) === "") ? [] : ("" + f[3]).split(","));
+        {
+            let __dn12      = as.length;
+            {
+                let i         = 0;
+                while (true) {
+                    if ((i < __dn12)) {
+                        {
+                            let p      = as[i].split(":");
+                            asks.push([svuInt(p[0]), svuInt(p[1])]);
+                        }
+                        i = (i + 1);
+                        continue;
+                    }
+                    break;
+                }
+            }
+        }
+        {
+            let __dn13      = ts.length;
+            {
+                let i         = 0;
+                while (true) {
+                    if ((i < __dn13)) {
+                        trades.push(svuInt(ts[i]));
+                        i = (i + 1);
+                        continue;
+                    }
+                    break;
+                }
+            }
+        }
+        svtnBook = {"id": ("" + f[0]), "name": ("" + f[1]), "asks": asks, "trades": trades, "cheapest": ((f[4] == null) ? "" : ("" + f[4]))};
+        svtnRenderBang();
+    }
+}
+
+export function svtnFetchBang()       {
+    ((svtnKind === 1) ? gfdSendTextBang("svjobs") : ((svtnKind === 2) ? ((svtnBookId === "") ? gfdSendTextBang("svah") : gfdSendTextBang(("" + "svahbook " + svtnBookId))) : ((svtnKind === 3) ? gfdSendTextBang("svshop") : undefined)));
+}
+
+export function svtnSub()         {
+    return ((svtnKind === 1) ? "Change your job. Each job levels on its own." : ((svtnKind === 2) ? ((svtnBookId === "") ? "The market: tap an item for its order book." : "Order book: the asks, cheapest first.") : ((svtnKind === 3) ? "The town vendor. Tap to buy." : ((svtnKind === 4) ? "Set your Home Point here: you come back here when you are knocked out." : ((svtnKind === 5) ? "The switchback stair down to the Meadow." : "Nothing to do here yet.")))));
+}
+
+export function svtnRenderBang()       {
+    if ((svtnOpen > 0)) {
+        {
+            let body      = el("sv-town-body");
+            setTextBang("sv-town-sub", svtnSub());
+            body.textContent = "";
+            if ((svtnKind === 1)) {
+                if ((svtnJobs == null)) {
+                    svtnAddBang(body, svtnEl("p", "muted", "asking the Guild House..."));
+                } else {
+                    {
+                        let grid      = svtnAddBang(body, svtnEl("div", "tgrid", ""));
+                        let rows      = svtnJobs.rows;
+                        {
+                            let __dn14      = rows.length;
+                            {
+                                let i         = 0;
+                                while (true) {
+                                    if ((i < __dn14)) {
+                                        {
+                                            let r      = rows[i];
+                                            let b      = svtnAddBang(grid, svtnBtn(("" + r[0] + " Lv" + r[1]), "cmd", ("" + "setjob " + r[0])));
+                                            if ((r[0] === svtnJobs.cur)) {
+                                                b.className = "on";
+                                            }
+                                            if ((!(r[2]))) {
+                                                b.disabled = true;
+                                            }
+                                        }
+                                        i = (i + 1);
+                                        continue;
+                                    }
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                if ((svtnKind === 2)) {
+                    if ((svtnBookId === "")) {
+                        if ((svtnAh == null)) {
+                            svtnAddBang(body, svtnEl("p", "muted", "asking the Auction House..."));
+                        } else {
+                            if ((svtnAh.length === 0)) {
+                                svtnAddBang(body, svtnEl("p", "muted", "Nothing is listed. Sell with: ah sell <item> <price>"));
+                            } else {
+                                {
+                                    let t      = svtnAddBang(body, svtnEl("table", "tbook", ""));
+                                    let hd      = svtnAddBang(t, svtnEl("tr", "", ""));
+                                    {
+                                        let k         = 0;
+                                        while (true) {
+                                            if ((k < 4)) {
+                                                svtnAddBang(hd, svtnEl("th", "", ((k === 0) ? "Item" : ((k === 1) ? "Ask" : ((k === 2) ? "Units" : "Last")))));
+                                                k = (k + 1);
+                                                continue;
+                                            }
+                                            break;
+                                        }
+                                    }
+                                    {
+                                        let __dn15      = svtnAh.length;
+                                        {
+                                            let i         = 0;
+                                            while (true) {
+                                                if ((i < __dn15)) {
+                                                    {
+                                                        let r      = svtnAh[i];
+                                                        let tr      = svtnAddBang(t, svtnEl("tr", "pick", ""));
+                                                        tr.setAttribute("data-book", r[0]);
+                                                        svtnAddBang(tr, svtnEl("td", "", ("" + r[1])));
+                                                        svtnAddBang(tr, svtnEl("td", "num", ("" + r[2])));
+                                                        svtnAddBang(tr, svtnEl("td", "num", ("" + r[4])));
+                                                        svtnAddBang(tr, svtnEl("td", "num", ((r[5] > 0) ? ("" + r[5]) : "-")));
+                                                    }
+                                                    i = (i + 1);
+                                                    continue;
+                                                }
+                                                break;
+                                            }
+                                        }
+                                    }
+                                    svtnAddBang(body, svtnEl("p", "muted", "Sell with: ah sell <item> <price> in the chat"));
+                                }
+                            }
+                        }
+                    } else {
+                        if (((svtnBook == null) || (!((svtnBook.id === svtnBookId))))) {
+                            svtnAddBang(body, svtnEl("p", "muted", "asking for the book..."));
+                        } else {
+                            {
+                                let asks      = svtnBook.asks;
+                                let trades      = svtnBook.trades;
+                                svtnAddBang(body, svtnBtn("< Market", "back", "1"));
+                                svtnAddBang(body, svtnEl("h4", "", svtnBook.name));
+                                {
+                                    let t      = svtnAddBang(body, svtnEl("table", "tbook", ""));
+                                    let hd      = svtnAddBang(t, svtnEl("tr", "", ""));
+                                    let cum         = 0.0;
+                                    {
+                                        let k         = 0;
+                                        while (true) {
+                                            if ((k < 3)) {
+                                                svtnAddBang(hd, svtnEl("th", "", ((k === 0) ? "Ask (flow)" : ((k === 1) ? "Units" : "Total"))));
+                                                k = (k + 1);
+                                                continue;
+                                            }
+                                            break;
+                                        }
+                                    }
+                                    if ((asks.length === 0)) {
+                                        {
+                                            let tr      = svtnAddBang(t, svtnEl("tr", "", ""));
+                                            svtnAddBang(tr, svtnEl("td", "muted", "no asks"));
+                                        }
+                                    }
+                                    {
+                                        let __dn16      = asks.length;
+                                        {
+                                            let i         = 0;
+                                            while (true) {
+                                                if ((i < __dn16)) {
+                                                    {
+                                                        let a      = asks[i];
+                                                        let tr      = svtnAddBang(t, svtnEl("tr", ((i === 0) ? "best" : ""), ""));
+                                                        cum = (cum + a[1]);
+                                                        svtnAddBang(tr, svtnEl("td", "num", ("" + a[0])));
+                                                        svtnAddBang(tr, svtnEl("td", "num", ("" + a[1])));
+                                                        svtnAddBang(tr, svtnEl("td", "num", ("" + cum)));
+                                                    }
+                                                    i = (i + 1);
+                                                    continue;
+                                                }
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                                svtnAddBang(body, svtnEl("p", "muted", ((trades.length === 0) ? "No trades yet." : ("" + "Last trades: " + trades.join(", ")))));
+                                if ((svtnBook.cheapest.length > 0)) {
+                                    svtnAddBang(body, svtnBtn(("" + "Buy the cheapest (" + asks[0][0] + " flow)"), "cmd", ("" + "ah buy " + svtnBook.cheapest)));
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    if ((svtnKind === 3)) {
+                        if ((svtnShop == null)) {
+                            svtnAddBang(body, svtnEl("p", "muted", "asking the vendor..."));
+                        } else {
+                            if ((svtnShop.rows.length === 0)) {
+                                svtnAddBang(body, svtnEl("p", "muted", "No vendor is open in this zone."));
+                            } else {
+                                {
+                                    let rows      = svtnShop.rows;
+                                    let grid      = svtnAddBang(body, svtnEl("div", "tlist", ""));
+                                    svtnAddBang(body, svtnEl("p", "muted", ("" + svtnShop.name + "'s wares")));
+                                    {
+                                        let __dn17      = rows.length;
+                                        {
+                                            let i         = 0;
+                                            while (true) {
+                                                if ((i < __dn17)) {
+                                                    {
+                                                        let r      = rows[i];
+                                                        svtnAddBang(grid, svtnBtn(("" + r[1] + "  " + r[2] + " flow"), "cmd", ("" + "shop buy " + r[0])));
+                                                    }
+                                                    i = (i + 1);
+                                                    continue;
+                                                }
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        if ((svtnKind === 4)) {
+                            svtnAddBang(body, svtnBtn("Set my Home Point here", "cmd", "sethome"));
+                        } else {
+                            if ((svtnKind === 5)) {
+                                svtnAddBang(body, svtnBtn("Go down to the Meadow", "cmd", "down"));
+                            } else {
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export function svtnShowBang(here        )       {
+    {
+        let i         = (here - 1);
+        let nm         = cstr(new Uint8Array(survMem.buffer), survX.sp_town_name_addr(i));
+        svtnOpen = here;
+        svtnKind = survX.sp_town_kind(i);
+        svtnBookId = "";
+        setTextBang("sv-town-name", nm);
+        setHiddenBang("sv-town", false);
+        svtnRenderBang();
+        svtnFetchBang();
+    }
+}
+
+export function svtnHideBang()       {
+    svtnOpen = 0;
+    setHiddenBang("sv-town", true);
+}
+
+export function svtnRelayBang(t        )       {
+    {
+        let here      = (survGfdLiveP() ? survX.sp_town_here() : 0);
+        if ((here !== svtnOpen)) {
+            if (((here === 0) || (here === svtnDismissed))) {
+                if ((svtnOpen > 0)) {
+                    svtnHideBang();
+                }
+                if ((here !== svtnDismissed)) {
+                    svtnDismissed = 0;
+                }
+            } else {
+                svtnShowBang(here);
+            }
+        }
+        if ((here === 0)) {
+            svtnDismissed = 0;
+        }
+        if (((svtnRefreshAt > 0.0) && (t >= svtnRefreshAt))) {
+            svtnRefreshAt = 0.0;
+            if ((svtnOpen > 0)) {
+                svtnFetchBang();
+            }
+        }
+    }
+}
+
+export function onSvTownClick(e     )       {
+    {
+        let tg      = e.target;
+        let c      = tg.closest("[data-cmd]");
+        let bk      = tg.closest("[data-book]");
+        let back      = tg.closest("[data-back]");
+        if ((!((c == null)))) {
+            gfdCommandBang(c.getAttribute("data-cmd"));
+            svtnRefreshAt = (svuNow + 700.0);
+        } else {
+            if ((!((bk == null)))) {
+                svtnBookId = bk.getAttribute("data-book");
+                svtnBook = null;
+                svtnRenderBang();
+                svtnFetchBang();
+            } else {
+                if ((!((back == null)))) {
+                    svtnBookId = "";
+                    svtnRenderBang();
+                    svtnFetchBang();
+                } else {
+                }
+            }
+        }
+    }
+}
+
+export function onSvTownX(e     )       {
+    svtnDismissed = svtnOpen;
+    svtnHideBang();
+}
+
 export function gfdDebugSetBang(on         )       {
     gfdDebug = on;
     storeSetBang("gfd_debug", (on ? "1" : "0"));
@@ -5276,7 +5747,7 @@ export function gfdDebugSetBang(on         )       {
 }
 
 export function gfdWireCmdP(text        )          {
-    return new RegExp("\\bsv(pos|near|kit|roster|travel|gear|bag|sheet|stat|mobs|zone|tgt|swing)\\b", "i").test(text);
+    return new RegExp("\\bsv[a-z]+\\b", "i").test(text);
 }
 
 export function gfdDebugLineBang(text        )       {
@@ -5390,11 +5861,11 @@ export function gfdDrainLogBang()       {
                 let box      = el("gfd-log");
                 let frag      = doc().createDocumentFragment();
                 {
-                    let __dn9      = lines.length;
+                    let __dn18      = lines.length;
                     {
                         let i         = 0;
                         while (true) {
-                            if ((i < __dn9)) {
+                            if ((i < __dn18)) {
                                 {
                                     let ln      = lines[i];
                                     if ((ln.length > 0)) {
@@ -5493,11 +5964,11 @@ export function gfdPaintBang()       {
             gfdBarBang("sv-mp", x.nk_gfd_bar(1), ("" + "MP " + x.nk_gfd_vital(3) + "/" + x.nk_gfd_vital(4)));
             gfdBarBang("sv-tp", x.nk_gfd_bar(2), ("" + "TP " + x.nk_gfd_vital(5)));
             {
-                let __dn10      = x.nk_gfd_buttons();
+                let __dn19      = x.nk_gfd_buttons();
                 {
                     let i         = 0;
                     while (true) {
-                        if ((i < __dn10)) {
+                        if ((i < __dn19)) {
                             {
                                 let b      = el(("" + "sg-" + (i + 1)));
                                 if ((!((b == null)))) {
@@ -5517,11 +5988,11 @@ export function gfdPaintBang()       {
             gfdBarBang("gfd-mp", x.nk_gfd_bar(1), ("" + "MP " + x.nk_gfd_vital(3) + "/" + x.nk_gfd_vital(4)));
             gfdBarBang("gfd-tp", x.nk_gfd_bar(2), ("" + "TP " + x.nk_gfd_vital(5)));
             {
-                let __dn11      = x.nk_gfd_buttons();
+                let __dn20      = x.nk_gfd_buttons();
                 {
                     let i         = 0;
                     while (true) {
-                        if ((i < __dn11)) {
+                        if ((i < __dn20)) {
                             {
                                 let b      = el(("" + "gb-" + (i + 1)));
                                 if ((!((b == null)))) {
@@ -6071,11 +6542,11 @@ export function garCablesBang()       {
                     g.lineWidth = 4;
                     g.lineCap = "round";
                     {
-                        let __dn12      = scanX.nk_garage_cable_count();
+                        let __dn21      = scanX.nk_garage_cable_count();
                         {
                             let i         = 0;
                             while (true) {
-                                if ((i < __dn12)) {
+                                if ((i < __dn21)) {
                                     garCableBang(g, i, w, h);
                                     i = (i + 1);
                                     continue;
@@ -6096,11 +6567,11 @@ export function garRefreshBang()       {
         garVh = win().innerHeight;
         garBuildBang();
         {
-            let __dn13      = scanX.nk_garage_count();
+            let __dn22      = scanX.nk_garage_count();
             {
                 let i         = 0;
                 while (true) {
-                    if ((i < __dn13)) {
+                    if ((i < __dn22)) {
                         garPlaceBang((i + 1));
                         garLightBang((i + 1));
                         i = (i + 1);

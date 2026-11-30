@@ -278,6 +278,12 @@
       <canvas id="sv-canvas" width="640" height="360" tabindex="0" aria-label="SHANKPIT SURVIVAL: drag to look"></canvas>
       <p id="survival-msg" class="hint" hidden></p>
       <div id="sv-tip" role="tooltip" hidden></div>
+      <!-- New Handington: the building the hero stands at (nk_host_town.prn) -->
+      <div id="sv-town" role="dialog" aria-labelledby="sv-town-name" hidden>
+        <div class="ttitle"><b id="sv-town-name"></b><button id="btn-sv-town-x" type="button" aria-label="Close">&#215;</button></div>
+        <p id="sv-town-sub" class="muted"></p>
+        <div id="sv-town-body"></div>
+      </div>
       <div id="sv-gfd" hidden>
         <div class="gtitle"><b id="sv-room">GoblinFoxDragon</b><span id="sv-zone" class="muted"></span></div>
         <div class="gbars">

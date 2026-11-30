@@ -141,6 +141,21 @@ main:has(#view-survival:not([hidden])) { overflow: hidden; padding: 8px 8px calc
 #sv-tip { position: absolute; z-index: 5; max-width: min(320px, 60%); padding: 6px 9px; border-radius: 6px; background: rgba(10, 16, 40, .94); border: 1px solid rgba(200, 210, 255, .45); color: var(--ink, #e6edf3); font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; pointer-events: none; white-space: normal; box-shadow: 0 4px 14px rgba(0, 0, 0, .5); }
 #sv-tip[data-side="left"] { transform: translateX(calc(-100% - 8px)); }
 #sv-tip[hidden] { display: none; }
+/* New Handington's building panel: beside the picture's right edge, under the zoom buttons (2026-11-30) */
+#sv-town { position: absolute; z-index: 4; right: calc(8px + var(--safe-r, 0px)); top: 92px; width: min(320px, 48%); max-height: calc(100% - 110px); overflow: auto;
+  display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 8px; background: rgba(22, 32, 70, .92); border: 1px solid rgba(236, 206, 140, .55); touch-action: auto; user-select: none; }
+#sv-town[hidden] { display: none; }
+#sv-town .ttitle { display: flex; align-items: center; justify-content: space-between; gap: 8px; } #sv-town .ttitle b { color: #ecce8c; font-size: 15px; }
+#sv-town .ttitle button { min-height: 28px; padding: 0 10px; }
+#sv-town p { margin: 0; font-size: 12px; } #sv-town h4 { margin: 2px 0; font-size: 13px; color: #ecce8c; }
+#sv-town .tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 4px; }
+#sv-town .tgrid button { min-height: 32px; padding: 0 4px; font-size: 12px; } #sv-town .tgrid button.on { border-color: #ecce8c; box-shadow: 0 0 0 2px #ecce8c inset; }
+#sv-town .tlist { display: flex; flex-direction: column; gap: 4px; } #sv-town .tlist button { text-align: left; min-height: 32px; font-size: 12px; }
+#sv-town button[data-cmd^="ah buy"], #sv-town button[data-cmd="sethome"], #sv-town button[data-cmd="down"] { min-height: 36px; }
+#sv-town .tbook { width: 100%; border-collapse: collapse; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+#sv-town .tbook th { text-align: left; color: var(--muted); font-weight: 400; border-bottom: 1px solid rgba(236, 206, 140, .3); }
+#sv-town .tbook td.num { text-align: right; } #sv-town .tbook tr.pick { cursor: pointer; } #sv-town .tbook tr.pick:hover { background: rgba(90, 110, 190, .35); }
+#sv-town .tbook tr.best td { color: #9ed49e; }
 #sv-link { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; } #sv-link #sv-who { flex: 1; min-width: 8rem; color: var(--muted); }
 #sv-log { flex: 1; min-height: 3rem; overflow-y: auto; text-shadow: 0 1px 1px #000; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
 #sv-chat-form { display: flex; gap: 6px; } #sv-chat-input { flex: 1; min-width: 0; font-size: 16px; padding-block: 4px; }
