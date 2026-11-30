@@ -83,6 +83,7 @@ static int g_drawing_local_third_person = 0;
 
 
 #include "editor_widget_bridge.h"
+#include "hamr_world_host.h" /* SURVIVAL = Hamr World: PARENA's survival game, native (hamr_world_host.c) */
 #include "arcade_cabinet.h" /* ARCADE-0..2 (SECTION 638): the CONSTRUCT hub's arcade cabinet; decisions are PARENA lm-arcade-* */
 #include "level_shell.h" /* T0: BRAWLPIT as a WASM level inside the world (docs/T0_LEVEL_WASM_CONTRACT.md) */
 #include "../../../packages/ui/turtle_text.h"
@@ -972,6 +973,7 @@ static void litbox_upload_lights(const FlashlightSource *fs, int nfs, const Fixt
 #define STATE_LOBBY 0
 #define STATE_GAME_NET 1
 #define STATE_GAME_LOCAL 2
+#define STATE_HAMR_WORLD 3   /* SURVIVAL: Hamr World owns the frame (hamr_world_host.c) */
 #define STATE_LISTEN_SERVER 99
 
 /* S459-36, founder real-time: "please use a new DNS like dont try to make the old records work
@@ -6662,6 +6664,9 @@ static void lobby_start_action(int action) {
                 if (!lobby_start_zombies_mode()) app_state = STATE_LOBBY;
                 break;
             case LOBBY_SURVIVAL:
+                /* founder 2026-11-30: SURVIVAL is Hamr World (PARENA, the SHANKPHONE SURVIVAL pane's game) where this build
+                   has it; the old wave defence on SCENE_CITY stays the fallback (the Windows build, for now) */
+                if (hamr_world_available()) { app_state = hamr_world_start() ? STATE_HAMR_WORLD : STATE_LOBBY; break; }
                 if (!lobby_start_survival_mode()) app_state = STATE_LOBBY;
                 break;
             case LOBBY_SOLO:
@@ -19162,6 +19167,11 @@ int main(int argc, char* argv[]) {
         if (prev_app_state != STATE_LOBBY && app_state == STATE_LOBBY) level_shell_leave_world(); /* T0 */
         prev_app_state = app_state;
         accumulator += frame_time;
+
+        if (app_state == STATE_HAMR_WORLD) {   /* Hamr World polls, steps, draws and swaps its own frame */
+            if (!hamr_world_frame(win, &g_win_w, &g_win_h, &running)) app_state = STATE_LOBBY;
+            continue;
+        }
 
         SDL_Event e;
         {

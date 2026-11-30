@@ -59,3 +59,6 @@ var/deadweight/
 
 # written by the client at first run (a player file, not a build artifact)
 shankpit_macros.cfg
+
+# Hamr World: the prebuilt native game objects ship in the repo (packages/hamr_world/README.md)
+!packages/hamr_world/*.o

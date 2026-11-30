@@ -26,6 +26,9 @@ SERVER_SRC   := apps/server/src/main.c packages/protocol/wow_wire_rules.c packag
 SERVERCTL_SRC:= apps/server/serverctl.c
 # The Collection overlay mod (Self Found on the stream; packages/collection/collection_overlay.h). Client only.
 LOBBY_SRC    += packages/collection/collection_overlay.c packages/collection/collection_overlay_rules.c
+# SURVIVAL = Hamr World (founder 2026-11-30): PARENA's survival game compiled to native code (packages/hamr_world/README.md).
+# The host compiles everywhere; the game object links where one is built for the target (else the old survival mode runs).
+LOBBY_SRC    += apps/lobby/src/hamr_world_host.c
 
 # The Collection overlay, headless: feed -> REFLUX -> model -> stream lines, terminal, APPS page. Rules are PARENA:
 # regenerate with scripts/gen_collection_overlay_rules.sh after editing PARENA/stdlib/shankpit/collection_overlay_rules.prn.
@@ -86,7 +89,7 @@ test-chat-channels:
 # pipeline (2026-09-28..10-01) -- so they now expand these two targets instead:
 #   gcc $(make -s print-server-src) ...        x86_64-w64-mingw32-gcc $(make -s print-lobby-src) ...
 # A new packages/*.c added to LOBBY_SRC/SERVER_SRC above is now picked up by CI automatically.
-.PHONY: print-lobby-src print-server-src test-os-menu test-os-menu-gl check-windows
+.PHONY: test-hamr-world print-lobby-src print-server-src test-os-menu test-os-menu-gl check-windows
 
 # Compile every Windows-client source under mingw-w64 (no link, so no .a/.dll objects needed). Catches
 # compile-only breakage that otherwise waits for a release job -- see the script's own header comment.
@@ -246,9 +249,13 @@ endif
 # ---- CLIENT / LOBBY ----
 lobby: $(LOBBY_BIN)
 
-$(LOBBY_BIN): $(LOBBY_SRC) $(LOBBY_EDITOR_OBJS) $(LOBBY_BROWSER_OBJS) | $(BIN_DIR)
+# Hamr World's object for this machine (x86-64 Linux); none elsewhere -> SURVIVAL keeps the old mode
+HAMR_WORLD_OBJ := $(if $(filter Linux-x86_64,$(shell uname -s)-$(shell uname -m)),packages/hamr_world/hamr_world-x86_64-linux.o)
+HAMR_WORLD_DEF := $(if $(HAMR_WORLD_OBJ),-DHAMR_WORLD_NATIVE)
+
+$(LOBBY_BIN): $(LOBBY_SRC) $(LOBBY_EDITOR_OBJS) $(LOBBY_BROWSER_OBJS) $(HAMR_WORLD_OBJ) | $(BIN_DIR)
 	@echo "🔨 Building Lobby Client..."
-	$(CC) $(CFLAGS) $(INCLUDES) $(LOBBY_SRC) $(LOBBY_EDITOR_OBJS) $(LOBBY_BROWSER_OBJS) -o $@ $(LIBS_GL) -lSDL2_ttf $(PGB_MBED_LIBS)
+	$(CC) $(CFLAGS) $(HAMR_WORLD_DEF) $(INCLUDES) $(LOBBY_SRC) $(LOBBY_EDITOR_OBJS) $(LOBBY_BROWSER_OBJS) $(HAMR_WORLD_OBJ) -o $@ $(LIBS_GL) -lSDL2_ttf $(PGB_MBED_LIBS)
 
 # ---- OS menu through PELLEGRINO (kanban #627) ----
 # Headless (SDL_VIDEODRIVER=dummy): builds the HTML menu, paints it with PELLEGRINO, clicks every tile, checks the
@@ -263,6 +270,13 @@ test-os-menu: | $(BIN_DIR)
 test-os-menu-gl: | $(BIN_DIR)
 	$(CC) -std=gnu99 -O1 -w -Ipackages/pellegrino_embed -Ipackages/world packages/pellegrino_embed/os_menu_embed.c packages/pellegrino_embed/os_menu_gl_test.c packages/world/parena_runtime.c -o $(BIN_DIR)/os_menu_gl_test -lSDL2 -lGL -lm
 	$(BIN_DIR)/os_menu_gl_test
+
+# ---- SURVIVAL = Hamr World (packages/hamr_world/README.md) ----
+# The OG lobby's host for PARENA's native Hamr World, end to end with no display (SDL offscreen + GL): the window shows the
+# game's picture pixel for pixel, a click on PLAY starts a run, W walks, F10 leaves.
+test-hamr-world: | $(BIN_DIR)
+	$(CC) -O2 -Wall -DHAMR_WORLD_NATIVE packages/hamr_world/hamr_world_host_test.c apps/lobby/src/hamr_world_host.c $(HAMR_WORLD_OBJ) -o $(BIN_DIR)/hamr_world_host_test -lSDL2 -lGL -lm
+	SDL_VIDEODRIVER=offscreen $(BIN_DIR)/hamr_world_host_test
 
 # ---- GAME SERVER ----
 server: $(SERVER_BIN)

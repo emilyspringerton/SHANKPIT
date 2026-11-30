@@ -1,0 +1,29 @@
+/* hamr_world_host.h -- Hamr World (PARENA's survival game, the SHANKPHONE SURVIVAL pane) inside the OG C lobby.
+ *
+ * Founder 2026-11-30: "can we actually use PARENA to ship HAMR WORLD to the SHANKPIT OG APP? The main C app? it just replaces
+ * shankpit 'survival' mode which is basically exactly what the wasm survival mode was before we started making it into the GFD GUI".
+ *
+ * The game is PARENA compiled to native code (PARENA scripts/build_hamr_world_native.sh -> packages/hamr_world/hamr_world-<target>.o), the same
+ * source as survival.wasm and bit-for-bit the same pictures (PARENA tests/hamr_world_native_test.sh). This file is the host: the
+ * part nk-host.js plays in the browser -- input in, the 640x360 framebuffer out to GL. Offline for now (a Meadow, local waves),
+ * which is what SURVIVAL was; the GFD link (the SV* wire to Goblin) is the next step.
+ *
+ * Built with HAMR_WORLD_NATIVE defined (the desktop Makefile and android-og/CMakeLists.txt, which link the object for their
+ * target). Without it (the Windows build, until it has an object) hamr_world_available() is 0 and SURVIVAL stays the old mode. */
+#ifndef HAMR_WORLD_HOST_H
+#define HAMR_WORLD_HOST_H
+
+#include <SDL2/SDL.h>
+
+int  hamr_world_available(void);
+/* starts (the first time: sp_init + the offline Meadow) and grabs the mouse; returns 0 if Hamr World is not in this build */
+int  hamr_world_start(void);
+/* one frame: events, the game, the picture, the swap. Returns 0 when the player leaves (Esc on the title, Back, F10) or quits
+ * (*running = 0 on SDL_QUIT). */
+int  hamr_world_frame(SDL_Window *win, int *win_w, int *win_h, int *running);
+/* the SDL key -> the keyCode the game reads (the browser's); 0 for keys it has no use for. Exposed for the test. */
+int  hamr_world_keycode(SDL_Keycode k);
+/* the page's seed hash (nk_host_survival.prn surv-hash), so the offline Meadow is the page's */
+int  hamr_world_seed(const char *s);
+
+#endif

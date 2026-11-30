@@ -1059,9 +1059,23 @@ client-side G-key
 binding itself is pattern-matched against already-compiling sibling code but, like the HUD line above, not
 build-verified against a real SDL2/GL build in this sandbox.
 
-## SURVIVAL (2026-10-02)
+## SURVIVAL is Hamr World (2026-11-30)
 
-The **SURVIVAL** tile (`shank_lobby --survival`) is local wave defence on the built-in **SCENE_CITY**. Wave *n*
+The **SURVIVAL** tile (`shank_lobby --survival`) now starts **Hamr World**, the game in the SHANKPHONE's SURVIVAL pane. It is the
+same PARENA source as `survival.wasm`, compiled to native code (`packages/hamr_world/`, PARENA's LLVM emitter in native mode),
+and it renders bit for bit what the browser renders. The host, `apps/lobby/src/hamr_world_host.c`, handles:
+- keyboard and mouse;
+- touch on Android (left stick, right look, tap to click);
+- leaving: Esc on the title screen, Back or F10.
+
+**Status:** offline (the Meadow, local waves) on the desktop lobby, checked by `make test-hamr-world`: offscreen GL, the
+picture pixel for pixel, play, walk, leave. The Android arm64 object links through `android-og/CMakeLists.txt`, but no APK
+was built or played yet. **Not yet:** the GFD link to Goblin (server mobs, New Handington, chat), sound, Windows. Builds
+without a Hamr World object (Windows) still run the old mode below.
+
+## SURVIVAL, the old mode (2026-10-02; still the Windows build's)
+
+The old **SURVIVAL** was local wave defence on the built-in **SCENE_CITY**. Wave *n*
 is 4+3n always-hunting zombies (at most 5+n on the field), spawned hidden behind buildings near you; clear the
 field and, after a 6 s rest, the next wave starts. The HUD shows the wave and zombies left; there is no
 day/night, citizens or birds (that is the ZOMBIES sandbox). Logic: `witness_ai_survival_tick`

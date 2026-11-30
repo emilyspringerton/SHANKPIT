@@ -64,6 +64,15 @@ add_library(shankpit_og SHARED
     ${SHANKPIT}/apps/lobby/src/android_platform.c
     ${SHANKPIT}/apps/lobby/src/android_glu.c)
 
+# SURVIVAL = Hamr World: PARENA's survival game, native, one prebuilt object per ABI (packages/hamr_world/README.md)
+set(HAMR_WORLD_OBJ ${SHANKPIT}/packages/hamr_world/hamr_world-${CMAKE_ANDROID_ARCH_ABI}.o)
+if(EXISTS ${HAMR_WORLD_OBJ})
+    target_sources(shankpit_og PRIVATE ${HAMR_WORLD_OBJ})
+    target_compile_definitions(shankpit_og PRIVATE HAMR_WORLD_NATIVE)
+else()
+    message(WARNING "no Hamr World object for ${CMAKE_ANDROID_ARCH_ABI}: SURVIVAL stays the old mode")
+endif()
+
 target_include_directories(shankpit_og PRIVATE
     ${SHANKPIT}/packages/common ${SHANKPIT}/packages/simulation ${SHANKPIT}/packages/render
     ${SHANKPIT}/packages/world ${SHANKPIT}/packages/goldenband ${SHANKPIT}/packages/reflux

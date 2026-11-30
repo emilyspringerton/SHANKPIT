@@ -1,5 +1,19 @@
 ## 2026-11-30
 
+- feat(lobby): **SURVIVAL is Hamr World** (founder: "can we actually use PARENA to ship HAMR WORLD to the SHANKPIT OG APP? The main C app? it just replaces shankpit 'survival' mode").
+  - The SURVIVAL tile and `--survival` start PARENA's Hamr World, compiled natively. The objects come from PARENA `scripts/build_hamr_world_native.sh`: `packages/hamr_world/hamr_world-{x86_64-linux,arm64-v8a,armeabi-v7a,x86_64}.o`.
+  - The new host, `apps/lobby/src/hamr_world_host.c`, handles:
+    - keys (as the page's keyCodes);
+    - the mouse (grabbed in first person; orbit and click in third; clicks on menus);
+    - touch (stick, look, tap);
+    - drawing the 640×360 picture letterboxed through GL;
+    - leaving with Esc on the title, Back or F10.
+  - The lobby gets `STATE_HAMR_WORLD`. The Makefile links the x86-64 object, and `android-og/CMakeLists.txt` links each ABI's object. Builds without an object (Windows) keep the old wave defence.
+  - `make test-hamr-world` (11 pass, SDL offscreen + Mesa GL) checks that the window shows the game's picture pixel for pixel, that PLAY starts a run, that W walks, and that Esc stays in while F10 leaves.
+  - `shank_lobby --survival` was run offscreen and stays in Hamr World.
+  - Offline only so far: the GFD link, sound and a Windows object are next.
+  - No APK was built or played on a device yet.
+  - README updated; `packages/hamr_world/README.md` added.
 - fix(netkit/survival): **fishing is the same in Hamr World and the MUD**: a 3 s cast, refused while the line is out, with a skill-up chance per catch (PARENA sv_terrain.prn, GoblinFoxDragon fishing.go).
 - feat(netkit/survival): **New Handington is laid out as Emily's blueprint** (`town-map.jpeg`). It has the diagonal Auction House, the shop district by the Docks and the square around the plaza, plus the gates, the waterfall and the Sewers (PARENA sv_town.prn, GoblinFoxDragon town.wmap).
 - feat(netkit/survival): **New Handington in Hamr World.** The town's buildings stand in the zone, and walking up to one opens its panel: Guild House (change job), Auction House (market and order book), shops, Town Hall (Home Point), and the stairway down to the Meadow (PARENA 5b14703, GoblinFoxDragon svtown.go).
