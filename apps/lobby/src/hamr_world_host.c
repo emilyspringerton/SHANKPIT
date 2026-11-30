@@ -46,6 +46,7 @@ int hamr_world_seed(const char *s) {
 
 int hamr_world_available(void) { return 0; }
 int hamr_world_start(void) { return 0; }
+int hamr_world_song_queued(void) { return -1; }
 int hamr_world_frame(SDL_Window *win, int *win_w, int *win_h, int *running) {
     (void)win; (void)win_w; (void)win_h; (void)running;
     return 0;
@@ -77,6 +78,10 @@ int  sp_fb_addr(void);
 int  sp_fb_w(void);
 int  sp_fb_h(void);
 void sp_zone(int seed, int side, int biome);
+int  sp_song_seq(void);
+int  sp_song_addr(void);
+int  sp_song_frames(void);
+int  sp_song_rate(void);
 
 static int hw_inited, hw_tex_ok;
 static GLuint hw_tex;
@@ -89,6 +94,33 @@ static float hw_stick_x, hw_stick_y, hw_lx, hw_ly, hw_look_x, hw_look_y, hw_tap_
 static Uint32 hw_tap_t;
 
 int hamr_world_available(void) { return 1; }
+
+/* the bard's songs: the game renders each one into its own memory (PARENA stdlib/shankpit_survival/sv_song.prn, stereo F32) and bumps
+ * sp_song_seq(); this queues the new one on an SDL audio device, cutting off the one before (the page does the same with WebAudio,
+ * nk_host_survival.prn surv-song-sync!). No audio device: no sound, nothing else changes. */
+static SDL_AudioDeviceID hw_audio;
+static int hw_song_seen, hw_audio_tried;
+static void hw_song_sync(void) {
+    int seq = sp_song_seq();
+    if (seq == hw_song_seen) return;
+    hw_song_seen = seq;
+    if (!hw_audio && !hw_audio_tried) {
+        hw_audio_tried = 1;
+        if (SDL_WasInit(SDL_INIT_AUDIO) || SDL_InitSubSystem(SDL_INIT_AUDIO) == 0) {
+            SDL_AudioSpec want, got;
+            memset(&want, 0, sizeof want);
+            want.freq = sp_song_rate(); want.format = AUDIO_F32SYS; want.channels = 2; want.samples = 1024;
+            hw_audio = SDL_OpenAudioDevice(NULL, 0, &want, &got, 0);
+        }
+        if (!hw_audio) SDL_Log("SURVIVAL: no audio device (%s); the bard's songs are silent", SDL_GetError());
+    }
+    if (!hw_audio) return;
+    SDL_ClearQueuedAudio(hw_audio);
+    SDL_QueueAudio(hw_audio, parena_mem + sp_song_addr(), (Uint32)sp_song_frames() * 8u);
+    SDL_PauseAudioDevice(hw_audio, 0);
+}
+/* for the test: the bytes queued and whether a device opened */
+int hamr_world_song_queued(void) { return hw_audio ? (int)SDL_GetQueuedAudioSize(hw_audio) : -1; }
 
 int hamr_world_start(void) {
     if (!hw_inited) {
@@ -116,6 +148,7 @@ static void hw_leave(void) {
     for (int b = 0; b < 3; b++) if (hw_btn_down[b]) { sp_button(b, 0); hw_btn_down[b] = 0; }
     sp_lock(0);
     SDL_SetRelativeMouseMode(SDL_FALSE);
+    if (hw_audio) SDL_ClearQueuedAudio(hw_audio);
 }
 
 static void hw_mouse_button(const SDL_MouseButtonEvent *b, int down) {
@@ -265,6 +298,7 @@ int hamr_world_frame(SDL_Window *win, int *win_w, int *win_h, int *running) {
     if (SDL_GetRelativeMouseMode() != grab) SDL_SetRelativeMouseMode(grab);
     sp_pad(0, hw_lx, hw_ly, 0, 0, 0, 0, 0);
     sp_frame((double)SDL_GetPerformanceCounter() * 1000.0 / (double)SDL_GetPerformanceFrequency());
+    hw_song_sync();
     hw_draw(*win_w, *win_h);
     SDL_GL_SwapWindow(win);
     return 1;

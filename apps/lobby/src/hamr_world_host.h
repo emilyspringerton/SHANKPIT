@@ -25,5 +25,7 @@ int  hamr_world_frame(SDL_Window *win, int *win_w, int *win_h, int *running);
 int  hamr_world_keycode(SDL_Keycode k);
 /* the page's seed hash (nk_host_survival.prn surv-hash), so the offline Meadow is the page's */
 int  hamr_world_seed(const char *s);
+/* the bard's songs go to an SDL audio device (opened on the first one): the bytes still queued, -1 if no device. For the test. */
+int  hamr_world_song_queued(void);
 
 #endif

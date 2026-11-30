@@ -4,7 +4,7 @@
  *   make test-hamr-world        (SDL_VIDEODRIVER=offscreen; needs SDL2 + a GL/EGL driver, e.g. Mesa's software one)
  *
  * Checks: the picture on the window is the game's framebuffer, pixel for pixel (1280x720 = 2x the 640x360 picture); a click on
- * PLAY starts the run; holding W walks; Esc in a run stays in the game; F10 leaves; the key map and the Meadow seed match the
+ * PLAY starts the run; holding W walks; a bard song reaches the audio device; Esc in a run stays in the game; F10 leaves; the key map and the Meadow seed match the
  * page's. With an argument, writes the last window picture there as a PPM. */
 #include "../../apps/lobby/src/hamr_world_host.h"
 
@@ -19,6 +19,8 @@ int sp_fb_addr(void);
 int sp_phase(void);
 float sp_hero_x(void);
 float sp_hero_z(void);
+void sp_song_render(int s);
+int  sp_song_frames(void);
 
 static int pass, fail;
 #define CHECK(c, ...) do { if (c) { pass++; printf("PASS: "); } else { fail++; printf("FAIL: "); } printf(__VA_ARGS__); printf("\n"); } while (0)
@@ -62,6 +64,7 @@ int main(int argc, char **argv) {
     CHECK(hamr_world_available(), "Hamr World is linked in (HAMR_WORLD_NATIVE)");
 
     SDL_SetHint(SDL_HINT_VIDEODRIVER, "offscreen");
+    SDL_SetHint(SDL_HINT_AUDIODRIVER, "dummy");
     if (SDL_Init(SDL_INIT_VIDEO) != 0) { printf("FAIL: SDL_Init: %s\n", SDL_GetError()); return 1; }
     win = SDL_CreateWindow("hamr world test", 0, 0, W, H, SDL_WINDOW_OPENGL);
     SDL_GLContext ctx = win ? SDL_GL_CreateContext(win) : NULL;
@@ -81,6 +84,12 @@ int main(int argc, char **argv) {
     float moved = (sp_hero_x() - x0) * (sp_hero_x() - x0) + (sp_hero_z() - z0) * (sp_hero_z() - z0);
     CHECK(moved > 25.0f, "holding W walks (%.1f -> %.1f, %.1f -> %.1f)", x0, sp_hero_x(), z0, sp_hero_z());
     CHECK(picture_matches(px), "the window shows the game's picture, pixel for pixel (in the Meadow)");
+
+    /* the bard's songs: one rendered by the game reaches an audio device (SDL's dummy driver here) on the next frame */
+    sp_song_render(1);
+    frames(1);
+    int q = hamr_world_song_queued();
+    CHECK(q > sp_song_frames() * 4, "a bard song (March, %d frames) is queued on the audio device (%d bytes)", sp_song_frames(), q);
 
     push_key(SDLK_ESCAPE, 1); int stay = frames(3); push_key(SDLK_ESCAPE, 0); frames(2);
     CHECK(stay, "Esc in a run is the game's, not a way out");
