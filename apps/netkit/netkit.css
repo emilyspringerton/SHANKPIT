@@ -137,6 +137,10 @@ main:has(#view-survival:not([hidden])) { overflow: hidden; padding: 8px 8px calc
   background: rgba(7, 10, 14, .62); border: 1px solid rgba(230, 237, 243, .16); border-radius: 8px; padding: 5px; touch-action: auto; user-select: text; -webkit-user-select: text; }
 #sv-chat:focus-within { background: rgba(7, 10, 14, .84); }
 #sv-chat[hidden] { display: none; }
+/* the menu's item tooltip (ITEMS / GEAR): beside the pointer, or left of the menu at the cursor's row (2026-11-30) */
+#sv-tip { position: absolute; z-index: 5; max-width: min(320px, 60%); padding: 6px 9px; border-radius: 6px; background: rgba(10, 16, 40, .94); border: 1px solid rgba(200, 210, 255, .45); color: var(--ink, #e6edf3); font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; pointer-events: none; white-space: normal; box-shadow: 0 4px 14px rgba(0, 0, 0, .5); }
+#sv-tip[data-side="left"] { transform: translateX(calc(-100% - 8px)); }
+#sv-tip[hidden] { display: none; }
 #sv-link { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; } #sv-link #sv-who { flex: 1; min-width: 8rem; color: var(--muted); }
 #sv-log { flex: 1; min-height: 3rem; overflow-y: auto; text-shadow: 0 1px 1px #000; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
 #sv-chat-form { display: flex; gap: 6px; } #sv-chat-input { flex: 1; min-width: 0; font-size: 16px; padding-block: 4px; }

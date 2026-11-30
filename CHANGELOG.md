@@ -1,5 +1,6 @@
 ## 2026-11-30
 
+- feat(netkit/survival): **item tooltips** in Hamr World's ITEMS and GEAR pages: hover a row, or rest the cursor on it, to see what the item is (PARENA a50ce4b, GoblinFoxDragon svitem).
 - feat(netkit/survival): **mob drops are the server's** (PARENA 3159383, GoblinFoxDragon 63708ad). The killer still gets a crystal. A regular mob may leave an extra crystal on the ground, which anyone can pick up by running over it. It goes into their GFD inventory with its provenance and cannot be claimed twice. Only NMs drop guns.
 - feat(netkit/survival): **Hamr World's menu has a SYSTEM page with a Debug logging toggle, off by default.** svpos and the other wire lines stay out of the GFD log and the chat log unless it is on (PARENA 5f91313).
 - feat(netkit/survival): **Hamr World: Enter opens the menu, only the arrows drive it (WASD keeps walking), an always-on chat pane, `/` to chat, and slash commands** (PARENA 6eee76e and 890cd4a, GoblinFoxDragon f6351a1).

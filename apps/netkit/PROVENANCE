@@ -72,3 +72,4 @@ dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
 #   netkit.css / index.html by hand: #sv-chat docked on the picture's left, the input's placeholder.
 # UPDATE 2026-11-30 (PARENA 5f91313: the SYSTEM page, debug logging off by default): nk-host.js and survival.wasm regenerated; netkit.css by hand (.gl.dbg).
 # UPDATE 2026-11-30 (PARENA 3159383: the server's ground drops, sv_drops.prn): nk-host.js and survival.wasm regenerated; the other .wasm reproduced byte for byte.
+# UPDATE 2026-11-30 (PARENA a50ce4b: item tooltips): nk-host.js and survival.wasm regenerated; index.html / netkit.css by hand (#sv-tip).

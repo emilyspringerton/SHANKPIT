@@ -94,6 +94,8 @@ let survCap          = false;
 let survCapOff          = false;
 let survMbtn         = 0;
 let survLive          = false;
+let survTipX         = -1;
+let survTipY         = -1;
 let survMobIds      = {};
 let survPosAt         = 0.0;
 let survAtkSeen         = 0;
@@ -101,6 +103,9 @@ let survMobSeq         = 0;
 let svuKitIds      = [];
 let svuBagIds      = [];
 let svuGearCmds      = [];
+let svuGearIds      = [];
+let svuItemText      = {};
+let svuTipKey         = "";
 let svuParts      = {};
 let svuReqSeen         = 0;
 let svuQueue      = [];
@@ -4109,9 +4114,16 @@ export function survCanvasMove(e     )       {
                 survX.sp_mouse(dx, dy);
             }
         } else {
+            survTipX = survFbX(e);
+            survTipY = survFbY(e);
             survX.sp_pointer(survFbX(e), survFbY(e));
         }
     }
+}
+
+export function survCanvasLeave(e     )       {
+    survTipX = -1;
+    survTipY = -1;
 }
 
 export function survAbs(v        )         {
@@ -4200,6 +4212,7 @@ export function survInstallBang()       {
         }
         survCanvas.addEventListener("pointerdown", survCanvasDown);
         survCanvas.addEventListener("pointermove", survCanvasMove);
+        survCanvas.addEventListener("pointerleave", survCanvasLeave);
         survCanvas.addEventListener("pointerup", survCanvasUp);
         survCanvas.addEventListener("pointercancel", survCanvasUp);
         survCanvas.addEventListener("contextmenu", arcNoMenu);
@@ -4719,6 +4732,7 @@ export function svuApplyGearBang(body        )       {
         let dv      = survView();
         let n      = Math.min(ents.length, 48);
         svuGearCmds = [];
+        svuGearIds = [];
         {
             let i         = 0;
             while (true) {
@@ -4731,6 +4745,7 @@ export function svuApplyGearBang(body        )       {
                         let id         = ("" + f[2]);
                         let empty          = ((!(bag)) && (id === "-"));
                         svuGearCmds.push((bag ? ("" + "equip " + slot + " " + id) : (empty ? "" : ("" + "unequip " + slot))));
+                        svuGearIds.push((empty ? "" : id));
                         dv.setInt32(e, (bag ? 1 : 0), true);
                         dv.setInt32((e + 4), svuInt(f[4]), true);
                         dv.setInt32((e + 8), svuInt(f[5]), true);
@@ -4889,19 +4904,30 @@ export function svuOnWireBang(text        )          {
             svdApplyBang(text);
             return true;
         } else {
-            if ((text.startsWith("SVPICKED ") === true)) {
-                svdPickedBang(text);
-                return true;
+            if ((text.startsWith("SVITEM ") === true)) {
+                {
+                    let sp      = text.indexOf(" ", 7);
+                    if ((sp > 0)) {
+                        svuItemText[text.slice(7, sp)] = text.slice((sp + 1));
+                    }
+                    svuTipKey = "";
+                    return true;
+                }
             } else {
-                if ((text.startsWith("SVSTAT ") === true)) {
-                    svuApplyStatBang(text);
+                if ((text.startsWith("SVPICKED ") === true)) {
+                    svdPickedBang(text);
                     return true;
                 } else {
-                    if ((((text.startsWith("SVKIT ") === true) || (text.startsWith("SVGEAR ") === true)) || ((text.startsWith("SVBAG ") === true) || (text.startsWith("SVSHEET ") === true)))) {
-                        svuOnChunkBang(text);
+                    if ((text.startsWith("SVSTAT ") === true)) {
+                        svuApplyStatBang(text);
                         return true;
                     } else {
-                        return false;
+                        if ((((text.startsWith("SVKIT ") === true) || (text.startsWith("SVGEAR ") === true)) || ((text.startsWith("SVBAG ") === true) || (text.startsWith("SVSHEET ") === true)))) {
+                            svuOnChunkBang(text);
+                            return true;
+                        } else {
+                            return false;
+                        }
                     }
                 }
             }
@@ -4910,7 +4936,7 @@ export function svuOnWireBang(text        )          {
 }
 
 export function svuWireP(body        )          {
-    return ((((body.startsWith("SVSTAT ") === true) || (body.startsWith("SVNEAR ") === true)) || ((body.startsWith("SVDROPS ") === true) || (body.startsWith("SVPICKED ") === true))) || (((body.startsWith("SVKIT ") === true) || (body.startsWith("SVGEAR ") === true)) || ((body.startsWith("SVBAG ") === true) || (body.startsWith("SVSHEET ") === true))));
+    return ((((body.startsWith("SVSTAT ") === true) || (body.startsWith("SVNEAR ") === true)) || (((body.startsWith("SVDROPS ") === true) || (body.startsWith("SVPICKED ") === true)) || (body.startsWith("SVITEM ") === true))) || (((body.startsWith("SVKIT ") === true) || (body.startsWith("SVGEAR ") === true)) || ((body.startsWith("SVBAG ") === true) || (body.startsWith("SVSHEET ") === true))));
 }
 
 export function svuTargetId(key        )         {
@@ -5062,8 +5088,64 @@ export function svuRequestsBang()       {
     }
 }
 
+export function svuTipHideBang()       {
+    if ((!((svuTipKey === "")))) {
+        svuTipKey = "";
+        setHiddenBang("sv-tip", true);
+    }
+}
+
+export function svuTipBang()       {
+    {
+        let hover      = ((survTipX >= 0) ? survX.sp_menu_item_at(survTipX, survTipY) : -1);
+        let k      = ((hover >= 0) ? hover : survX.sp_menu_item_at(-1, -1));
+        if ((k < 0)) {
+            svuTipHideBang();
+        } else {
+            {
+                let sc         = Math.floor((k / 256));
+                let row      = (k - (sc * 256));
+                let id         = ("" + ((sc === 4) ? svuBagIds[row] : svuGearIds[row]));
+                if (((id === "") || (id === "undefined"))) {
+                    svuTipHideBang();
+                } else {
+                    {
+                        let have      = svuItemText[id];
+                        let text         = (((typeof have) === "string") ? ((have === "") ? "..." : have) : "...");
+                        let key         = ("" + id + "|" + ((hover >= 0) ? ("" + survTipX + "," + survTipY) : ("" + "row" + row)) + "|" + text);
+                        if ((!(((typeof have) === "string")))) {
+                            svuItemText[id] = "";
+                            gfdSendTextBang(("" + "svitem " + id));
+                        }
+                        if ((!((key === svuTipKey)))) {
+                            {
+                                let tip      = el("sv-tip");
+                                let cr      = survCanvas.getBoundingClientRect();
+                                let sr      = el("sv-stage").getBoundingClientRect();
+                                let sx      = (cr.width / survX.sp_fb_w());
+                                let sy      = (cr.height / survX.sp_fb_h());
+                                let fx         = ((hover >= 0) ? (survTipX + 10) : survX.sp_menu_x());
+                                let fy         = ((hover >= 0) ? (survTipY + 12) : survX.sp_menu_row_y(row));
+                                let left      = ((cr.left - sr.left) + (fx * sx));
+                                let top      = ((cr.top - sr.top) + (fy * sy));
+                                svuTipKey = key;
+                                tip.textContent = text;
+                                setHiddenBang("sv-tip", false);
+                                tip.dataset["side"] = ((hover >= 0) ? "right" : "left");
+                                tip.style.left = ("" + left + "px");
+                                tip.style.top = ("" + top + "px");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 export function svuRelayBang(t        )       {
     svuNow = t;
+    svuTipBang();
     svuIBang(124, (gfdDebug ? 1 : 0));
     if ((svuIget(108) > (svuReqSeen + 8))) {
         svuReqSeen = (svuIget(108) - 8);
