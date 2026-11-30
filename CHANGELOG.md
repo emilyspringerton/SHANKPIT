@@ -1,4 +1,5 @@
 ## 2026-11-30
+- Hamr World objects rebuilt from PARENA (experience bar, mob personal space; the offline Meadow is unchanged). make test-hamr-world: 11 pass.
 
 - feat(lobby): **SURVIVAL is Hamr World** (founder: "can we actually use PARENA to ship HAMR WORLD to the SHANKPIT OG APP? The main C app? it just replaces shankpit 'survival' mode").
   - The SURVIVAL tile and `--survival` start PARENA's Hamr World, compiled natively. The objects come from PARENA `scripts/build_hamr_world_native.sh`: `packages/hamr_world/hamr_world-{x86_64-linux,arm64-v8a,armeabi-v7a,x86_64}.o`.
