@@ -108,6 +108,7 @@ let svuRefreshAt         = 0.0;
 let svuJob         = "";
 let svuSrvTgt         = 0;
 let svuNow         = 0.0;
+let svdIds      = [];
 let gfd      = null;
 let gfdReady          = false;
 let gfdLines         = 0;
@@ -4836,27 +4837,80 @@ export function svuOnChunkBang(text        )       {
     }
 }
 
+export function svdApplyBang(text        )       {
+    {
+        let t      = survX.sp_svd_tab();
+        let dv      = survView();
+        let sp      = text.indexOf(" ", 8);
+        let body         = ((sp < 0) ? "" : text.slice((sp + 1)));
+        let es      = ((body === "") ? [] : body.split(";"));
+        let n         = Math.min(48, es.length);
+        svdIds = [];
+        {
+            let i         = 0;
+            while (true) {
+                if ((i < n)) {
+                    {
+                        let f      = es[i].split(",");
+                        let e      = (t + (64 + (i * 32)));
+                        svdIds.push(("" + f[0]));
+                        dv.setInt32(e, svuInt(f[1]), true);
+                        dv.setInt32((e + 4), svuInt(f[4]), true);
+                        dv.setFloat32((e + 8), parseFloat(f[2]), true);
+                        dv.setFloat32((e + 12), parseFloat(f[3]), true);
+                        dv.setInt32((e + 16), 0, true);
+                    }
+                    i = (i + 1);
+                    continue;
+                }
+                break;
+            }
+        }
+        dv.setInt32((t + 4), n, true);
+        dv.setInt32(t, (dv.getInt32(t, true) + 1), true);
+    }
+}
+
+export function svdPickedBang(text        )       {
+    {
+        let f      = text.split(" ");
+        if ((svuInt(f[2]) === 2)) {
+            survX.sp_take_gun(svuInt(f[3]));
+        }
+    }
+}
+
 export function svuOnWireBang(text        )          {
     if ((text.startsWith("SVNEAR ") === true)) {
         survOnSvnearBang(text);
         return true;
     } else {
-        if ((text.startsWith("SVSTAT ") === true)) {
-            svuApplyStatBang(text);
+        if ((text.startsWith("SVDROPS ") === true)) {
+            svdApplyBang(text);
             return true;
         } else {
-            if ((((text.startsWith("SVKIT ") === true) || (text.startsWith("SVGEAR ") === true)) || ((text.startsWith("SVBAG ") === true) || (text.startsWith("SVSHEET ") === true)))) {
-                svuOnChunkBang(text);
+            if ((text.startsWith("SVPICKED ") === true)) {
+                svdPickedBang(text);
                 return true;
             } else {
-                return false;
+                if ((text.startsWith("SVSTAT ") === true)) {
+                    svuApplyStatBang(text);
+                    return true;
+                } else {
+                    if ((((text.startsWith("SVKIT ") === true) || (text.startsWith("SVGEAR ") === true)) || ((text.startsWith("SVBAG ") === true) || (text.startsWith("SVSHEET ") === true)))) {
+                        svuOnChunkBang(text);
+                        return true;
+                    } else {
+                        return false;
+                    }
+                }
             }
         }
     }
 }
 
 export function svuWireP(body        )          {
-    return (((body.startsWith("SVSTAT ") === true) || (body.startsWith("SVNEAR ") === true)) || (((body.startsWith("SVKIT ") === true) || (body.startsWith("SVGEAR ") === true)) || ((body.startsWith("SVBAG ") === true) || (body.startsWith("SVSHEET ") === true))));
+    return ((((body.startsWith("SVSTAT ") === true) || (body.startsWith("SVNEAR ") === true)) || ((body.startsWith("SVDROPS ") === true) || (body.startsWith("SVPICKED ") === true))) || (((body.startsWith("SVKIT ") === true) || (body.startsWith("SVGEAR ") === true)) || ((body.startsWith("SVBAG ") === true) || (body.startsWith("SVSHEET ") === true))));
 }
 
 export function svuTargetId(key        )         {
@@ -4973,15 +5027,24 @@ export function svuRequestsBang()       {
                                                         gfdDebugSetBang((!(gfdDebug)));
                                                     }
                                                 } else {
-                                                    if ((kind === 9)) {
+                                                    if ((kind === 11)) {
                                                         {
-                                                            let c      = svuGearCmds[arg];
-                                                            if ((((typeof c) === "string") && (c.length > 0))) {
-                                                                gfdCommandBang(c);
-                                                                svuRefreshAt = (svuNow + 600.0);
+                                                            let id      = svdIds[arg];
+                                                            if (((typeof id) === "string")) {
+                                                                gfdSendTextBang(("" + "svpickup " + id));
                                                             }
                                                         }
                                                     } else {
+                                                        if ((kind === 9)) {
+                                                            {
+                                                                let c      = svuGearCmds[arg];
+                                                                if ((((typeof c) === "string") && (c.length > 0))) {
+                                                                    gfdCommandBang(c);
+                                                                    svuRefreshAt = (svuNow + 600.0);
+                                                                }
+                                                            }
+                                                        } else {
+                                                        }
                                                     }
                                                 }
                                             }
