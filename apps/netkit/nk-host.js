@@ -114,6 +114,7 @@ let gfdLines         = 0;
 let gfdHist      = [];
 let gfdHistI         = 0;
 let gfdHistDraft         = "";
+let gfdDebug          = false;
 let gfdSplitDrag          = false;
 let garBuilt          = false;
 let garVw         = 1280;
@@ -4967,15 +4968,21 @@ export function svuRequestsBang()       {
                                                 gfdCommandBang("fish");
                                                 svuRefreshAt = (svuNow + 2500.0);
                                             } else {
-                                                if ((kind === 9)) {
-                                                    {
-                                                        let c      = svuGearCmds[arg];
-                                                        if ((((typeof c) === "string") && (c.length > 0))) {
-                                                            gfdCommandBang(c);
-                                                            svuRefreshAt = (svuNow + 600.0);
-                                                        }
+                                                if ((kind === 10)) {
+                                                    if ((arg === 0)) {
+                                                        gfdDebugSetBang((!(gfdDebug)));
                                                     }
                                                 } else {
+                                                    if ((kind === 9)) {
+                                                        {
+                                                            let c      = svuGearCmds[arg];
+                                                            if ((((typeof c) === "string") && (c.length > 0))) {
+                                                                gfdCommandBang(c);
+                                                                svuRefreshAt = (svuNow + 600.0);
+                                                            }
+                                                        }
+                                                    } else {
+                                                    }
                                                 }
                                             }
                                         }
@@ -4994,6 +5001,7 @@ export function svuRequestsBang()       {
 
 export function svuRelayBang(t        )       {
     svuNow = t;
+    svuIBang(124, (gfdDebug ? 1 : 0));
     if ((svuIget(108) > (svuReqSeen + 8))) {
         svuReqSeen = (svuIget(108) - 8);
     }
@@ -5075,6 +5083,28 @@ export function svuChatBang(text        )          {
                 }
             }
         }
+    }
+}
+
+export function gfdDebugSetBang(on         )       {
+    gfdDebug = on;
+    storeSetBang("gfd_debug", (on ? "1" : "0"));
+    survChatAddBang("s8", ("" + "Debug logging is " + (on ? "on." : "off.")));
+}
+
+export function gfdWireCmdP(text        )          {
+    return new RegExp("\\bsv(pos|near|kit|roster|travel|gear|bag|sheet|stat|mobs|zone|tgt|swing)\\b", "i").test(text);
+}
+
+export function gfdDebugLineBang(text        )       {
+    {
+        let d      = doc().createElement("div");
+        let box      = el("gfd-log");
+        d.className = "gl dbg";
+        d.textContent = text;
+        survChatAddBang("dbg", text);
+        box.appendChild(d);
+        gfdLines = (gfdLines + 1);
     }
 }
 
@@ -5193,7 +5223,10 @@ export function gfdDrainLogBang()       {
                                             if (wire) {
                                                 survOnWireBang(body);
                                             }
-                                            if (((style > 0) && (!(wire)))) {
+                                            if ((gfdDebug && (wire || (body.startsWith("SVROSTER ") === true)))) {
+                                                gfdDebugLineBang(body);
+                                            }
+                                            if (((style > 0) && ((!(wire)) && (gfdDebug || (!(gfdWireCmdP(body))))))) {
                                                 {
                                                     let d      = doc().createElement("div");
                                                     d.className = ("" + "gl s" + style);
@@ -5416,6 +5449,9 @@ export function gfdSendTextBang(text        )       {
     if (((!((gfd == null))) && gfd.up)) {
         {
             let b      = new TextEncoder().encode(("" + text + "\r\n"));
+            if ((gfdDebug && gfdWireCmdP(text))) {
+                gfdDebugLineBang(("" + ">> " + text));
+            }
             if ((gfd.kind === "ws")) {
                 gfd.ws.send(b);
             } else {
@@ -5524,6 +5560,7 @@ export function onGfdSend(e     )       {
 export function gfdNewSessionBang(kind        , name        )      {
     {
         let x      = exportsOf(instantiate(modLite));
+        gfdDebug = (storeGet("gfd_debug") === "1");
         x.nk_gfd_reset();
         gfd = {"x": x, "u8": u8Of(x), "kind": kind, "id": newIdBang(), "up": false, "named": false, "name": name, "ws": null};
         gfdLines = 0;
