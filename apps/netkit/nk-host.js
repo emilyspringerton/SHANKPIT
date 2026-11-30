@@ -80,6 +80,15 @@ let survRoom         = "";
 let survDir         = 0;
 let survDirAt         = 0.0;
 let survExitAt         = -1.0;
+let survSvEpoch         = 0;
+let survSrvZone         = -1;
+let survArrPending          = false;
+let survArrX         = 0.0;
+let survArrZ         = 0.0;
+let survArrAt         = 0.0;
+let survZoneFresh          = false;
+let survZoneBuiltAt         = 0.0;
+let survRunsSeen         = -1;
 let survMouseSeen          = false;
 let survCap          = false;
 let survCapOff          = false;
@@ -3663,6 +3672,13 @@ export function survZoneSyncBang(t        )       {
                         survRoom = key;
                         survDir = 0;
                         survX.sp_zone(survHash(key), side, survBiomeOf(key));
+                        if (survArrPending) {
+                            survX.sp_zone_pos(survArrX, survArrZ);
+                            survArrPending = false;
+                        } else {
+                            survZoneFresh = true;
+                            survZoneBuiltAt = t;
+                        }
                         survNearFromExitsBang();
                         gfdSendTextBang("svnear");
                         survMobsResetBang();
@@ -3672,6 +3688,10 @@ export function survZoneSyncBang(t        )       {
                     }
                 }
             }
+        }
+        if ((survArrPending && ((t - survArrAt) > 2500.0))) {
+            survX.sp_zone_pos(survArrX, survArrZ);
+            survArrPending = false;
         }
         {
             let d      = survX.sp_zone_exit();
@@ -4175,10 +4195,14 @@ export function survOnSvmobsBang(text        )       {
         let rest      = text.slice(7);
         let sp      = rest.indexOf(" ");
         let body         = ((sp < 0) ? "" : rest.slice((sp + 1)));
+        let mz      = parseInt(((sp < 0) ? rest : rest.slice(0, sp)), 10);
         let ents      = ((body === "") ? [] : body.split(";"));
         let dv      = survView();
         let t         = survTab();
         let n      = Math.min(ents.length, 9);
+        if ((!(isNaN(mz)))) {
+            survSrvZone = mz;
+        }
         survMobIds = {};
         {
             let i         = 0;
@@ -4259,18 +4283,44 @@ export function survOnSvswingBang(text        )       {
     }
 }
 
+export function survOnSvzoneBang(text        )       {
+    {
+        let p      = text.split(" ");
+        let zone      = parseInt(p[2], 10);
+        let x      = parseFloat(p[3]);
+        let z      = parseFloat(p[4]);
+        survSvEpoch = parseInt(p[1], 10);
+        survExitAt = -1.0;
+        if (((zone === survSrvZone) || (survZoneFresh && ((performance.now() - survZoneBuiltAt) < 3000.0)))) {
+            survX.sp_zone_pos(x, z);
+            survZoneFresh = false;
+            survArrPending = false;
+        } else {
+            survArrX = x;
+            survArrZ = z;
+            survArrPending = true;
+            survArrAt = performance.now();
+        }
+        survSrvZone = zone;
+    }
+}
+
 export function survOnWireBang(text        )       {
     if ((((!((survMem == null))) && (survState === 2)) && (!(svuOnWireBang(text))))) {
-        if ((text.startsWith("SVMOBS ") === true)) {
-            survOnSvmobsBang(text);
+        if ((text.startsWith("SVZONE ") === true)) {
+            survOnSvzoneBang(text);
         } else {
-            if ((text.startsWith("SVTGT ") === true)) {
-                survOnSvtgtBang(text);
+            if ((text.startsWith("SVMOBS ") === true)) {
+                survOnSvmobsBang(text);
             } else {
-                if ((text.startsWith("SVSWING ") === true)) {
-                    survOnSvswingBang(text);
+                if ((text.startsWith("SVTGT ") === true)) {
+                    survOnSvtgtBang(text);
                 } else {
-                    survOnSvposBang(text);
+                    if ((text.startsWith("SVSWING ") === true)) {
+                        survOnSvswingBang(text);
+                    } else {
+                        survOnSvposBang(text);
+                    }
                 }
             }
         }
@@ -4287,7 +4337,14 @@ export function survMobsRelayBang(t        )       {
             dv.setInt32((tab + 16), gx.nk_gfd_vital(2), true);
             if ((((t - survPosAt) > 250.0) && (survX.sv_meadow_p() === 1))) {
                 survPosAt = t;
-                gfdSendTextBang(("" + "svpos " + survX.sp_hero_x().toFixed(1) + " " + survX.sp_hero_z().toFixed(1)));
+                gfdSendTextBang(("" + "svpos " + survX.sp_hero_x().toFixed(1) + " " + survX.sp_hero_z().toFixed(1) + " " + survSvEpoch));
+            }
+            {
+                let runs      = dv.getInt32((135168 + (614 * 4)), true);
+                if (((survRunsSeen >= 0) && ((runs !== survRunsSeen) && (gx.nk_gfd_vital(1) <= 0)))) {
+                    gfdCommandBang("home");
+                }
+                survRunsSeen = runs;
             }
             svuRelayBang(t);
             {
@@ -5042,7 +5099,7 @@ export function gfdDrainLogBang()       {
                                             let kind      = (ln.charCodeAt(0) - 48);
                                             let style      = x.nk_gfd_kind_style(kind);
                                             let body      = ln.slice(1);
-                                            let wire          = (((body.startsWith("SVMOBS ") === true) || (body.startsWith("SVPOS ") === true)) || (((body.startsWith("SVTGT ") === true) || (body.startsWith("SVSWING ") === true)) || svuWireP(body)));
+                                            let wire          = ((((body.startsWith("SVMOBS ") === true) || (body.startsWith("SVPOS ") === true)) || (body.startsWith("SVZONE ") === true)) || (((body.startsWith("SVTGT ") === true) || (body.startsWith("SVSWING ") === true)) || svuWireP(body)));
                                             if (wire) {
                                                 survOnWireBang(body);
                                             }
