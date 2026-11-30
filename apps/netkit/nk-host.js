@@ -5118,7 +5118,7 @@ export function svuRequestsBang()       {
                                         } else {
                                             if ((kind === 8)) {
                                                 gfdCommandBang("fish");
-                                                svuRefreshAt = (svuNow + 2500.0);
+                                                svuRefreshAt = (svuNow + 3500.0);
                                             } else {
                                                 if ((kind === 10)) {
                                                     if ((arg === 0)) {

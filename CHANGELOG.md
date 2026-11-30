@@ -1,5 +1,6 @@
 ## 2026-11-30
 
+- fix(netkit/survival): **fishing is the same in Hamr World and the MUD**: a 3 s cast, refused while the line is out, with a skill-up chance per catch (PARENA sv_terrain.prn, GoblinFoxDragon fishing.go).
 - feat(netkit/survival): **New Handington is laid out as Emily's blueprint** (`town-map.jpeg`). It has the diagonal Auction House, the shop district by the Docks and the square around the plaza, plus the gates, the waterfall and the Sewers (PARENA sv_town.prn, GoblinFoxDragon town.wmap).
 - feat(netkit/survival): **New Handington in Hamr World.** The town's buildings stand in the zone, and walking up to one opens its panel: Guild House (change job), Auction House (market and order book), shops, Town Hall (Home Point), and the stairway down to the Meadow (PARENA 5b14703, GoblinFoxDragon svtown.go).
 - feat(netkit/survival): **cast animation**: a spell or ability switches to the two-hand first-person view for about a second, with an FFXI-style pose and particles per school (black, white, song, ability) (PARENA 87276d4).
