@@ -1,5 +1,6 @@
 ## 2026-11-30
 
+- feat(netkit/survival): **cast animation**: a spell or ability switches to the two-hand first-person view for about a second, with an FFXI-style pose and particles per school (black, white, song, ability) (PARENA 87276d4).
 - feat(netkit/survival): **Hamr World has a minimap**: the whole zone, its exits, the pond, the mobs, ground drops and you (PARENA 2b5aad4).
 - feat(netkit/survival): **a D&D-style character sheet beside Hamr World's GEAR page**: ability scores with gear bonuses and combat numbers (PARENA c97d1e2, GoblinFoxDragon SVSTATS).
 - feat(netkit/survival): **item tooltips** in Hamr World's ITEMS and GEAR pages: hover a row, or rest the cursor on it, to see what the item is (PARENA a50ce4b, GoblinFoxDragon svitem).
