@@ -3432,6 +3432,7 @@ export function survLinkPaintBang()       {
         let signed          = (!((gfdSso() == null)));
         let live          = survGfdLiveP();
         setTextBang("sv-who", (live ? ("" + "Connected to GoblinFoxDragon" + ((gfdSsoPlayer() === "") ? "" : ("" + " as player " + gfdSsoPlayer()))) : ((!((gfd == null))) ? "Connecting to GoblinFoxDragon..." : (signed ? "Signed in with IDUNA. Not connected." : "Not signed in. SURVIVAL is offline."))));
+        setHiddenBang("sv-link", live);
         setHiddenBang("btn-sv-sso", (signed || live));
         setHiddenBang("btn-sv-connect", ((!(signed)) || (live || (!((gfd == null))))));
     }
@@ -3538,13 +3539,20 @@ export function onSvChatSend(e     )       {
     e.preventDefault();
     {
         let t         = ("" + val("sv-chat-input"));
-        if ((t.length > 0)) {
-            setValBang("sv-chat-input", "");
+        setValBang("sv-chat-input", "");
+        el("sv-chat-input").blur();
+        if ((t.trim().length > 0)) {
             if (svuChatBang(t)) {
             } else {
                 if (survGfdLiveP()) {
-                    survNoteDirBang(survDirOf(t));
-                    gfdCommandBang(t);
+                    {
+                        let line      = svuLine(t, svuTargetId(svuSrvTgt)).trim();
+                        if ((line.length > 0)) {
+                            survNoteDirBang(survDirOf(line));
+                            gfdEchoBang(t);
+                            gfdSendTextBang(line);
+                        }
+                    }
                 } else {
                     survChatAddBang("s8", "Not connected to GoblinFoxDragon. Open the GFD tab, sign in or play as a guest, and tap Play; this log then reaches the whole MUD.");
                 }
@@ -3553,17 +3561,35 @@ export function onSvChatSend(e     )       {
     }
 }
 
-export function onSvChatToggle(e     )       {
-    {
-        let box      = el("sv-chat");
-        let open      = box.hidden;
-        setHiddenBang("sv-chat", (!(open)));
-        el("btn-sv-chat").setAttribute("aria-expanded", (open ? "true" : "false"));
-        survLinkPaintBang();
-        if (open) {
-            el("sv-chat-input").focus();
-        }
+export function onSvChatKey(e     )       {
+    if ((e.key === "Escape")) {
+        e.preventDefault();
+        setValBang("sv-chat-input", "");
+        el("sv-chat-input").blur();
     }
+}
+
+export function survSlashBang()       {
+    if (el("sv-chat").hidden) {
+        survChatShowBang(true);
+    }
+    {
+        let box      = el("sv-chat-input");
+        setValBang("sv-chat-input", "/");
+        box.focus();
+        box.setSelectionRange(1, 1);
+    }
+}
+
+export function survChatShowBang(open         )       {
+    setHiddenBang("sv-chat", (!(open)));
+    el("btn-sv-chat").setAttribute("aria-expanded", (open ? "true" : "false"));
+    storeSetBang("sv_chat", (open ? "1" : "0"));
+    survLinkPaintBang();
+}
+
+export function onSvChatToggle(e     )       {
+    survChatShowBang(el("sv-chat").hidden);
 }
 
 export function survWantCaptureP()          {
@@ -4129,12 +4155,17 @@ export function survCanvasUp(e     )       {
 
 export function survOnKeydown(e     )       {
     if ((survRun && ((survState === 2) && (!(arcTypingP()))))) {
-        if ((e.keyCode === 27)) {
-            survCapOff = true;
-        }
-        survX.sp_key(e.keyCode, 1);
-        if (arcGameKeyP(e)) {
+        if (((e.key === "/") && (!((e.ctrlKey || (e.metaKey || e.altKey)))))) {
             e.preventDefault();
+            survSlashBang();
+        } else {
+            if ((e.keyCode === 27)) {
+                survCapOff = true;
+            }
+            survX.sp_key(e.keyCode, 1);
+            if (arcGameKeyP(e)) {
+                e.preventDefault();
+            }
         }
     }
 }
@@ -4172,6 +4203,8 @@ export function survInstallBang()       {
         survCanvas.addEventListener("contextmenu", arcNoMenu);
         survCanvas.addEventListener("wheel", survCanvasWheel, {"passive": false});
         onBang("sv-chat-form", "submit", onSvChatSend);
+        onBang("sv-chat-input", "keydown", onSvChatKey);
+        survChatShowBang((!((storeGet("sv_chat") === "0"))));
         onBang("btn-sv-chat", "click", onSvChatToggle);
         onBang("btn-sv-gfd", "click", onSvGfdToggle);
         onBang("sv-actions", "click", onSvGfdBtn);
@@ -4834,7 +4867,7 @@ export function svuTargetId(key        )         {
 
 export function svuLine(raw        , tid        )         {
     {
-        let l      = raw.trim().replace(new RegExp("^/"), "");
+        let l      = raw.trim().replace(new RegExp("^/(?!p(?:\\s|$))"), "");
         return l.split("<t>").join(tid).split("<me>").join("");
     }
 }
@@ -5395,7 +5428,7 @@ export function gfdSendTextBang(text        )       {
 export function gfdCommandBang(text        )       {
     if ((text.length > 0)) {
         gfdEchoBang(text);
-        gfdSendTextBang(text);
+        gfdSendTextBang(text.replace(new RegExp("^\\s*/(?!p(?:\\s|$))(?=\\S)"), ""));
     }
 }
 

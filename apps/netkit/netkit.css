@@ -130,11 +130,17 @@ main:has(#view-survival:not([hidden])) { overflow: hidden; padding: 8px 8px calc
 #sv-canvas { width: min(100cqw, calc(100cqh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; image-rendering: pixelated; touch-action: none; outline: none; }
 
 #survival-msg { position: absolute; margin: 0; padding: 0 16px; }
-#sv-chat { position: absolute; z-index: 3; left: 8px; right: 8px; top: 34px; max-height: 46%; display: flex; flex-direction: column; gap: 6px; background: rgba(7, 10, 14, .86); border: 1px solid rgba(230, 237, 243, .2); border-radius: 8px; padding: 6px; touch-action: auto; user-select: text; -webkit-user-select: text; }
+/* the chat pane: docked on the picture's left, between the unit frame and the HEALTH card, clear of the stick (2026-11-30) */
+#sv-chat { --cw: min(100cqw, calc(100cqh * 16 / 9)); --ch: calc(var(--cw) * 9 / 16); --top: calc((100cqh - var(--ch)) / 2 + var(--ch) * .34);
+  position: absolute; z-index: 3; left: calc((100cqw - var(--cw)) / 2 + 6px); top: var(--top); width: min(440px, calc(var(--cw) * .42));
+  height: max(7.5rem, min(calc(var(--ch) * .36), calc(100cqh - 156px - var(--top)))); display: flex; flex-direction: column; gap: 4px;
+  background: rgba(7, 10, 14, .62); border: 1px solid rgba(230, 237, 243, .16); border-radius: 8px; padding: 5px; touch-action: auto; user-select: text; -webkit-user-select: text; }
+#sv-chat:focus-within { background: rgba(7, 10, 14, .84); }
 #sv-chat[hidden] { display: none; }
 #sv-link { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; } #sv-link #sv-who { flex: 1; min-width: 8rem; color: var(--muted); }
-#sv-log { flex: 1; min-height: 4.5rem; overflow-y: auto; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
-#sv-chat-form { display: flex; gap: 6px; } #sv-chat-input { flex: 1; min-width: 0; font-size: 16px; }
+#sv-log { flex: 1; min-height: 3rem; overflow-y: auto; text-shadow: 0 1px 1px #000; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+#sv-chat-form { display: flex; gap: 6px; } #sv-chat-input { flex: 1; min-width: 0; font-size: 16px; padding-block: 4px; }
+#sv-chat-form button { padding-block: 4px; }
 #sv-stick { position: absolute; left: calc(16px + var(--safe-l)); bottom: 16px; width: 132px; height: 132px; border-radius: 50%; background: rgba(230, 237, 243, .10); border: 2px solid rgba(230, 237, 243, .28); display: flex; align-items: center; justify-content: center; touch-action: none; }
 #sv-knob { width: 56px; height: 56px; border-radius: 50%; background: rgba(230, 237, 243, .45); pointer-events: none; }
 #sv-zoom { position: absolute; right: calc(12px + var(--safe-r)); top: 40px; display: flex; gap: 6px; touch-action: none; z-index: 2; }

@@ -67,3 +67,6 @@ dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
 # UPDATE 2026-11-30 (PARENA 5266c1a, Hamr MUD two panes + SVROSTER): nk-host.js, netkit.wasm and netkit-lite.wasm regenerated with
 #   scripts/build_netkit_web.sh (LLVM 18.1.3, node 24.11); survival.wasm and nkterm.wasm reproduced byte for byte; brawlpit.wasm left as WOTAN's copy.
 #   index.html / netkit.css edited by hand: #gfd-split (the log | a draggable divider | the mob buttons as a column).
+# UPDATE 2026-11-30 (PARENA 890cd4a: Enter opens the menu, arrows drive it, WASD moves; the chat pane, / to chat, slash commands): nk-host.js and
+#   survival.wasm regenerated with scripts/build_netkit_web.sh; the other .wasm reproduced byte for byte; brawlpit.wasm left as WOTAN's copy.
+#   netkit.css / index.html by hand: #sv-chat docked on the picture's left, the input's placeholder.
