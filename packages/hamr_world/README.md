@@ -50,5 +50,7 @@ defence.
   - a run on a real Android device: the arm64 object links into the APK through `android-og/CMakeLists.txt`, but no APK was
     built or played here.
 
-Provenance: PARENA e905c3d (`scripts/build_hamr_world_native.sh`, LLVM 18), 2026-12-01: adds Kikoryu's zone music (`sv_music.prn`,
+Provenance: PARENA 8f62b93 (`scripts/build_hamr_world_native.sh`, LLVM 18.1.3), 2026-12-01: the Druid (GoblinFoxDragon's 24th job), with its
+buff icons and Nature Magic casts. `tests/hamr_world_native_test.sh` 8 pass (native == wasm); `make test-hamr-world` 19 pass.
+Before that: PARENA e905c3d (`scripts/build_hamr_world_native.sh`, LLVM 18), 2026-12-01: adds Kikoryu's zone music (`sv_music.prn`,
 streamed by `hamr_world_host.c` `hw_music_sync` to the lobby mixer's new stream, `audio_stream_*`, or the host's own SDL device).

@@ -93,3 +93,7 @@ dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
 #   with only the game's picture (netkit.css body.hwlive: the canvas fills the window, so a 1280x720 window is the framebuffer at 2x) and
 #   presses Play by itself; NetkitNative.mouseCapture is only called when the shell has it (a shell from before it threw on every look).
 # UPDATE 2026-12-01 (PARENA 8a8dea9): nk-host.js regenerated; in stream mode (#live) a run that ends starts again after 6 s on YOU DIED.
+# UPDATE 2026-12-01 (the Druid, PARENA 8f62b93 + GoblinFoxDragon 4f240f6): nk-host.js (DRU default macros) and survival.wasm (Druid buff icons,
+#   Nature Magic cast schools) regenerated with scripts/build_netkit_web.sh (LLVM 18.1.3, node 24.11; BRAWLPIT_ART_DIR pointed at this directory
+#   since WOTAN was not checked out). netkit.wasm, netkit-lite.wasm, nkterm.wasm and oui.bin reproduced byte for byte; nk-host.js differs from
+#   the previous one only by the DRU macro line. verify-web-bundle.mjs: 24 ok.
