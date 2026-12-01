@@ -124,6 +124,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # the check-*-rules targets regenerate their C from PARENA and diff it against the committed copy, so they need PARENA
+          # where a dev box has it (../PARENA; the scripts build its compiler). Never checked out before: every one of them failed
+          # ("No such file or directory", or "stale" from an empty regen). Cloned beside the workspace for this step only, so no
+          # later step regenerates anything and the CONSTRUCT walk never sees it.
+          git clone -q --depth 1 https://github.com/emilyspringerton/PARENA ../PARENA
+          trap 'rm -rf ../PARENA' EXIT
           make test-buggy-wall
           make test-hammer
           make test-held-model
