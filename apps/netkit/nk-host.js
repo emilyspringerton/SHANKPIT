@@ -107,6 +107,7 @@ let survMobIds      = {};
 let survPosAt         = 0.0;
 let survAtkSeen         = 0;
 let survMobSeq         = 0;
+let survPeerSeq         = 0;
 let svuKitIds      = [];
 let svuBagIds      = [];
 let svuGearCmds      = [];
@@ -4487,6 +4488,67 @@ export function survOnSvmobsBang(text        )       {
     }
 }
 
+export function survOnSvpeersBang(text        )       {
+    {
+        let rest      = text.slice(8);
+        let sp      = rest.indexOf(" ");
+        let body         = ((sp < 0) ? "" : rest.slice((sp + 1)));
+        let ents      = ((body === "") ? [] : body.split(";"));
+        let dv      = survView();
+        let t      = survX.sp_svp_tab();
+        let n      = Math.min(ents.length, 12);
+        {
+            let i         = 0;
+            while (true) {
+                if ((i < n)) {
+                    {
+                        let f      = ents[i].split(",");
+                        let e      = (t + (64 + (i * 64)));
+                        let nm      = ("" + f[0]).slice(0, 31);
+                        let job      = ("" + f[3]).slice(0, 3);
+                        let tg         = ("" + f[7]);
+                        dv.setFloat32(e, parseFloat(f[1]), true);
+                        dv.setFloat32((e + 4), parseFloat(f[2]), true);
+                        dv.setInt32((e + 8), parseInt(f[4], 10), true);
+                        dv.setInt32((e + 12), parseInt(f[5], 10), true);
+                        dv.setInt32((e + 16), parseInt(f[6], 10), true);
+                        dv.setInt32((e + 20), survHash(("" + "peer:" + nm)), true);
+                        dv.setInt32((e + 24), (((tg === "-") || (tg === "undefined")) ? 0 : survHash(("" + "mob:" + tg))), true);
+                        {
+                            let k         = 0;
+                            while (true) {
+                                if ((k < 4)) {
+                                    dv.setUint8((e + (28 + k)), ((k < job.length) ? (job.charCodeAt(k) & 127) : 0));
+                                    k = (k + 1);
+                                    continue;
+                                }
+                                break;
+                            }
+                        }
+                        {
+                            let k         = 0;
+                            while (true) {
+                                if ((k < 32)) {
+                                    dv.setUint8((e + (32 + k)), ((k < nm.length) ? (nm.charCodeAt(k) & 127) : 0));
+                                    k = (k + 1);
+                                    continue;
+                                }
+                                break;
+                            }
+                        }
+                    }
+                    i = (i + 1);
+                    continue;
+                }
+                break;
+            }
+        }
+        dv.setInt32((t + 4), n, true);
+        survPeerSeq = (survPeerSeq + 1);
+        dv.setInt32(t, survPeerSeq, true);
+    }
+}
+
 export function survOnSvposBang(text        )       {
     {
         let p      = text.split(" ");
@@ -4551,16 +4613,20 @@ export function survOnWireBang(text        )       {
         if ((text.startsWith("SVZONE ") === true)) {
             survOnSvzoneBang(text);
         } else {
-            if ((text.startsWith("SVMOBS ") === true)) {
-                survOnSvmobsBang(text);
+            if ((text.startsWith("SVPEERS ") === true)) {
+                survOnSvpeersBang(text);
             } else {
-                if ((text.startsWith("SVTGT ") === true)) {
-                    survOnSvtgtBang(text);
+                if ((text.startsWith("SVMOBS ") === true)) {
+                    survOnSvmobsBang(text);
                 } else {
-                    if ((text.startsWith("SVSWING ") === true)) {
-                        survOnSvswingBang(text);
+                    if ((text.startsWith("SVTGT ") === true)) {
+                        survOnSvtgtBang(text);
                     } else {
-                        survOnSvposBang(text);
+                        if ((text.startsWith("SVSWING ") === true)) {
+                            survOnSvswingBang(text);
+                        } else {
+                            survOnSvposBang(text);
+                        }
                     }
                 }
             }
@@ -6105,7 +6171,7 @@ export function gfdDrainLogBang()       {
                                             let kind      = (ln.charCodeAt(0) - 48);
                                             let style      = x.nk_gfd_kind_style(kind);
                                             let body      = ln.slice(1);
-                                            let wire          = ((((body.startsWith("SVMOBS ") === true) || (body.startsWith("SVPOS ") === true)) || (body.startsWith("SVZONE ") === true)) || (((body.startsWith("SVTGT ") === true) || (body.startsWith("SVSWING ") === true)) || svuWireP(body)));
+                                            let wire          = (((((body.startsWith("SVMOBS ") === true) || (body.startsWith("SVPEERS ") === true)) || (body.startsWith("SVPOS ") === true)) || (body.startsWith("SVZONE ") === true)) || (((body.startsWith("SVTGT ") === true) || (body.startsWith("SVSWING ") === true)) || svuWireP(body)));
                                             if (wire) {
                                                 survOnWireBang(body);
                                             }
