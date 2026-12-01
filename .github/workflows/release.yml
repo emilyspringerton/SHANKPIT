@@ -740,7 +740,14 @@ jobs:
           if [ -z "${SHANKPIT_ANDROID_BACKEND:-}" ]; then
             echo "::notice::No SHANKPIT_MATCHMAKING_URL set; the APK ships in offline bot-demo mode."
           fi
-          gradle -p android assembleRelease --no-daemon --stacktrace
+          # Retried: a Gradle dependency/distribution download that times out (~130 s) fails the step, and with
+          # continue-on-error the release then ships without this APK and the run still shows green (v0.346.0 lost both).
+          for attempt in 1 2 3; do
+            if gradle -p android assembleRelease --no-daemon --stacktrace; then break; fi
+            [ "$attempt" = 3 ] && exit 1
+            echo "::warning::Gradle failed (attempt $attempt of 3); retrying in 20 s."
+            sleep 20
+          done
           ls -l android/app/build/outputs/apk/release/
 
       # ---- Android app #2: SHANKPIT Netkit (scan / SSH / view-only VNC) --------------------------------------------------
@@ -775,7 +782,14 @@ jobs:
           else
             echo "::notice::SHANKPIT_ANDROID_KEYSTORE_BASE64 is unset; Netkit is signed with the debug key (sideload only)."
           fi
-          gradle -p android-netkit :shell:test :app:assembleRelease --no-daemon --stacktrace
+          # Retried: a Gradle dependency/distribution download that times out (~130 s) fails the step, and with
+          # continue-on-error the release then ships without this APK and the run still shows green (v0.346.0 lost both).
+          for attempt in 1 2 3; do
+            if gradle -p android-netkit :shell:test :app:assembleRelease --no-daemon --stacktrace; then break; fi
+            [ "$attempt" = 3 ] && exit 1
+            echo "::warning::Gradle failed (attempt $attempt of 3); retrying in 20 s."
+            sleep 20
+          done
           ls -l android-netkit/app/build/outputs/apk/release/
 
       - name: Bundle Artifacts
@@ -892,7 +906,7 @@ jobs:
             cp "$APK" "ShankPit_Android_${BUILD}.apk"
             ls -l "ShankPit_Android_${BUILD}.apk"
           else
-            echo "::warning::Android APK was not built this run; this release ships the desktop artifacts without one."
+            echo "::error::Android APK was not built this run; this release ships the desktop artifacts without one."
           fi
 
           # Android APK #2 (SHANKPIT Netkit), same BUILD stamp.
@@ -901,7 +915,7 @@ jobs:
             cp "$NKAPK" "ShankPit_Netkit_${BUILD}.apk"
             ls -l "ShankPit_Netkit_${BUILD}.apk"
           else
-            echo "::warning::Netkit APK was not built this run."
+            echo "::error::Netkit APK was not built this run."
           fi
 
       - name: Upload Artifacts
