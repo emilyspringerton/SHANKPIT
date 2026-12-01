@@ -56,6 +56,8 @@ let survX      = null;
 let survActx      = null;
 let survSongSeen         = 0;
 let survSongSrc      = null;
+let survMusGain      = null;
+let survMusNext         = 0.0;
 let survMem      = null;
 let survCanvas      = null;
 let survCtx      = null;
@@ -3857,6 +3859,7 @@ export function survTick(t        )       {
         survCaptureSyncBang();
         survX.sp_frame(t);
         survSongSyncBang();
+        survMusicSyncBang();
         survCtx.putImageData(survImg, 0, 0);
         survStartLoopBang();
     }
@@ -3935,6 +3938,71 @@ export function survSongSyncBang()       {
     }
 }
 
+export function survActxNow()         {
+    return survActx.currentTime;
+}
+
+export function survMusicBlockBang()       {
+    {
+        let n      = survX.sp_music_render(survX.sp_music_max());
+        let pcm      = new Float32Array(survMem.buffer, survX.sp_music_addr(), (n * 2));
+        let buf      = survActx.createBuffer(2, n, survX.sp_music_rate());
+        let l      = buf.getChannelData(0);
+        let r      = buf.getChannelData(1);
+        let src      = survActx.createBufferSource();
+        {
+            let i         = 0;
+            while (true) {
+                if ((i < n)) {
+                    l[i] = pcm[(i * 2)];
+                    r[i] = pcm[((i * 2) + 1)];
+                    i = (i + 1);
+                    continue;
+                }
+                break;
+            }
+        }
+        src.buffer = buf;
+        src.connect(survMusGain);
+        src.start(survMusNext);
+        survMusNext = (survMusNext + (n / survX.sp_music_rate()));
+    }
+}
+
+export function survMusicSyncBang()       {
+    if (((!((survActx == null))) && (survActx.state === "running"))) {
+        if ((survMusGain == null)) {
+            survMusGain = survActx.createGain();
+            survMusGain.gain.value = 0.8;
+            survMusGain.connect(survActx.destination);
+        }
+        if ((survMusNext < (survActxNow() + 0.03))) {
+            survMusNext = (survActxNow() + 0.1);
+        }
+        {
+            let k         = 0;
+            while (true) {
+                if ((k < 4)) {
+                    if ((survMusNext < (survActxNow() + 0.6))) {
+                        survMusicBlockBang();
+                    }
+                    k = (k + 1);
+                    continue;
+                }
+                break;
+            }
+        }
+    }
+}
+
+export function survMusicStopBang()       {
+    if ((!((survMusGain == null)))) {
+        survMusGain.disconnect();
+        survMusGain = null;
+        survMusNext = 0.0;
+    }
+}
+
 export function survivalEnterBang()       {
     survRun = true;
     if (((gfd == null) && (!((gfdSso() == null))))) {
@@ -3954,6 +4022,7 @@ export function survivalLeaveBang()       {
         survRun = false;
         survReleaseAllBang();
         survSongStopBang();
+        survMusicStopBang();
         if ((!((survX == null)))) {
             survX.sp_lock(0);
         }

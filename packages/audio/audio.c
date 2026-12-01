@@ -69,6 +69,23 @@ static void music_add(float *l, float *r) {
     *r += (g_music[i * 2 + 1] + (g_music[i * 2 + 3] - g_music[i * 2 + 1]) * f) * g_music_gain;
     g_music_pos += g_music_step;
 }
+/* ── The stream: a ring of stereo F32 the caller keeps topped up (Hamr World's zone music) ───────────────────────────────
+ * Unlike the music above (one finished buffer), this is fed in blocks while it plays: audio_stream_push_f32 appends, the mixer
+ * reads at the stream's rate, and audio_stream_room says how many frames fit. Running dry is silence until more arrives. */
+#define STREAM_CAP 32768        /* frames: 1.5 s at 22050 */
+static float  g_stream[STREAM_CAP * 2];
+static long   g_stream_w;       /* frames written, ever */
+static double g_stream_pos, g_stream_step = 1.0;   /* frames read, ever (fractional when resampling) */
+static float  g_stream_gain = 0.8f;
+static void stream_add(float *l, float *r) {
+    long i = (long)g_stream_pos;
+    if (i + 1 >= g_stream_w) return;
+    float f = (float)(g_stream_pos - (double)i);
+    int a = (int)(i % STREAM_CAP), b = (int)((i + 1) % STREAM_CAP);
+    *l += (g_stream[a * 2] + (g_stream[b * 2] - g_stream[a * 2]) * f) * g_stream_gain;
+    *r += (g_stream[a * 2 + 1] + (g_stream[b * 2 + 1] - g_stream[a * 2 + 1]) * f) * g_stream_gain;
+    g_stream_pos += g_stream_step;
+}
 static AudioChain     g_chain;        /* NOCK master chain (PARENA DSP), see audio_set_master_chain */
 static int            g_chain_on;
 #define CHAIN_MAX_FRAMES 8192
@@ -327,7 +344,8 @@ static void audio_callback(void *userdata, Uint8 *stream, int len) {
         /* the wind bed goes through the same master chain as everything else, before it is processed */
         for (int i = 0; i < frames; i++) { wind_add(&g_mixf[i * 2], &g_mixf[i * 2 + 1]);
                                             siren_add(&g_mixf[i * 2], &g_mixf[i * 2 + 1]);
-                                            music_add(&g_mixf[i * 2], &g_mixf[i * 2 + 1]); }
+                                            music_add(&g_mixf[i * 2], &g_mixf[i * 2 + 1]);
+                                            stream_add(&g_mixf[i * 2], &g_mixf[i * 2 + 1]); }
         audio_chain_process(&g_chain, g_mixf, frames, NUM_CHANNELS);
         for (int i = 0; i < frames * NUM_CHANNELS; i++) out[i] = (int16_t)(fclampf(g_mixf[i], -1.0f, 1.0f) * 32767.0f);
         SDL_UnlockMutex(g_mutex);
@@ -354,6 +372,7 @@ static void audio_callback(void *userdata, Uint8 *stream, int len) {
         icecream_add(&wl, &wr);
         icecream_chime_add(&wl, &wr);
         music_add(&wl, &wr);
+        stream_add(&wl, &wr);
         out[i * 2]     = (int16_t)(fclampf(out[i * 2]     / 32767.0f + wl, -1.0f, 1.0f) * 32767.0f);
         out[i * 2 + 1] = (int16_t)(fclampf(out[i * 2 + 1] / 32767.0f + wr, -1.0f, 1.0f) * 32767.0f);
     }
@@ -850,6 +869,38 @@ void audio_stop_music(void) {
 }
 
 int audio_music_playing(void) { return g_music_on; }
+
+int audio_stream_queued(void) {
+    if (!g_mutex || !g_dev) return -1;
+    SDL_LockMutex(g_mutex);
+    long queued = g_stream_w - (long)g_stream_pos;
+    SDL_UnlockMutex(g_mutex);
+    return queued < 0 ? 0 : (int)queued;
+}
+
+int audio_stream_push_f32(const float *lr, int frames, int rate) {
+    if (!g_mutex || !g_dev || !lr || frames <= 0 || rate <= 0) return 0;
+    SDL_LockMutex(g_mutex);
+    if ((long)g_stream_pos >= g_stream_w) { g_stream_pos = (double)g_stream_w; }   /* ran dry: start from here */
+    long queued = g_stream_w - (long)g_stream_pos;
+    if (frames > STREAM_CAP - 2 - queued) frames = (int)(STREAM_CAP - 2 - queued);
+    for (int k = 0; k < frames; k++) {
+        int a = (int)((g_stream_w + k) % STREAM_CAP);
+        g_stream[a * 2] = lr[k * 2];
+        g_stream[a * 2 + 1] = lr[k * 2 + 1];
+    }
+    g_stream_w += frames;
+    g_stream_step = (double)rate / (double)SAMPLE_RATE;
+    SDL_UnlockMutex(g_mutex);
+    return frames;
+}
+
+void audio_stream_stop(void) {
+    if (!g_mutex) return;
+    SDL_LockMutex(g_mutex);
+    g_stream_pos = (double)g_stream_w;
+    SDL_UnlockMutex(g_mutex);
+}
 
 void audio_clip_stop_all(void) {
     if (!g_mutex) return;

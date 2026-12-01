@@ -50,4 +50,5 @@ defence.
   - a run on a real Android device: the arm64 object links into the APK through `android-og/CMakeLists.txt`, but no APK was
     built or played here.
 
-Provenance: PARENA df877f3 (`scripts/build_hamr_world_native.sh`, LLVM 18), 2026-11-30.
+Provenance: PARENA e905c3d (`scripts/build_hamr_world_native.sh`, LLVM 18), 2026-12-01: adds Kikoryu's zone music (`sv_music.prn`,
+streamed by `hamr_world_host.c` `hw_music_sync` to the lobby mixer's new stream, `audio_stream_*`, or the host's own SDL device).

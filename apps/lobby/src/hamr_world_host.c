@@ -49,6 +49,8 @@ int hamr_world_start(void) { return 0; }
 int hamr_world_song_queued(void) { return -1; }
 int hamr_world_songs_sunk(void) { return 0; }
 void hamr_world_set_song_sink(int (*play)(const float *, int, int), void (*stop)(void)) { (void)play; (void)stop; }
+void hamr_world_set_music_sink(int (*push)(const float *, int, int), int (*queued)(void), void (*stop)(void)) { (void)push; (void)queued; (void)stop; }
+long hamr_world_music_frames(void) { return 0; }
 int hamr_world_frame(SDL_Window *win, int *win_w, int *win_h, int *running) {
     (void)win; (void)win_w; (void)win_h; (void)running;
     return 0;
@@ -84,6 +86,9 @@ int  sp_song_seq(void);
 int  sp_song_addr(void);
 int  sp_song_frames(void);
 int  sp_song_rate(void);
+int  sp_music_render(int frames);
+int  sp_music_addr(void);
+int  sp_music_rate(void);
 
 static int hw_inited, hw_tex_ok;
 static GLuint hw_tex;
@@ -100,13 +105,25 @@ int hamr_world_available(void) { return 1; }
 /* the bard's songs: the game renders each one into its own memory (PARENA stdlib/shankpit_survival/sv_song.prn, stereo F32) and bumps
  * sp_song_seq(); this hands the new one on, cutting off the one before (the page does the same with WebAudio, nk_host_survival.prn
  * surv-song-sync!). In the lobby it goes to the lobby's mixer (the sink; Android has one audio device and the lobby holds it), else
- * to an SDL device of its own. No audio at all: no sound, nothing else changes. */
+ * to an SDL device of its own (mixed into the zone music there, hw_music_sync). No audio at all: no sound, nothing else changes. */
 static SDL_AudioDeviceID hw_audio;
 static int hw_song_seen, hw_audio_tried, hw_sunk;
 static int (*hw_sink_play)(const float *, int, int);
 static void (*hw_sink_stop)(void);
 void hamr_world_set_song_sink(int (*play)(const float *, int, int), void (*stop)(void)) { hw_sink_play = play; hw_sink_stop = stop; }
 int hamr_world_songs_sunk(void) { return hw_sunk; }
+static int hw_song_off, hw_song_left;       /* standalone: the song still to mix into the music, from frame hw_song_off */
+static void hw_open_audio(void) {
+    if (hw_audio || hw_audio_tried) return;
+    hw_audio_tried = 1;
+    if (SDL_WasInit(SDL_INIT_AUDIO) || SDL_InitSubSystem(SDL_INIT_AUDIO) == 0) {
+        SDL_AudioSpec want, got;
+        memset(&want, 0, sizeof want);
+        want.freq = sp_song_rate(); want.format = AUDIO_F32SYS; want.channels = 2; want.samples = 1024;
+        hw_audio = SDL_OpenAudioDevice(NULL, 0, &want, &got, 0);
+    }
+    if (!hw_audio) SDL_Log("SURVIVAL: no audio device (%s); no music, no bard songs", SDL_GetError());
+}
 static void hw_song_sync(void) {
     int seq = sp_song_seq();
     if (seq == hw_song_seen) return;
@@ -116,20 +133,47 @@ static void hw_song_sync(void) {
         SDL_Log("SURVIVAL: the lobby's mixer has no audio device; the bard's song is silent");
         return;
     }
-    if (!hw_audio && !hw_audio_tried) {
-        hw_audio_tried = 1;
-        if (SDL_WasInit(SDL_INIT_AUDIO) || SDL_InitSubSystem(SDL_INIT_AUDIO) == 0) {
-            SDL_AudioSpec want, got;
-            memset(&want, 0, sizeof want);
-            want.freq = sp_song_rate(); want.format = AUDIO_F32SYS; want.channels = 2; want.samples = 1024;
-            hw_audio = SDL_OpenAudioDevice(NULL, 0, &want, &got, 0);
-        }
-        if (!hw_audio) SDL_Log("SURVIVAL: no audio device (%s); the bard's songs are silent", SDL_GetError());
-    }
+    hw_open_audio();
     if (!hw_audio) return;
-    SDL_ClearQueuedAudio(hw_audio);
-    SDL_QueueAudio(hw_audio, parena_mem + sp_song_addr(), (Uint32)sp_song_frames() * 8u);
-    SDL_PauseAudioDevice(hw_audio, 0);
+    /* the host's own device carries the music too: the song is mixed into the music's next blocks (hw_music_sync) */
+    hw_song_off = 0;
+    hw_song_left = sp_song_frames();
+}
+/* the zone music: kept ~0.12 s ahead (blocks of 1024 frames), to the lobby mixer's stream or the host's own device */
+#define HW_MUS_BLOCK 1024
+#define HW_MUS_AHEAD 2700
+static int (*hw_mus_push)(const float *, int, int);
+static int (*hw_mus_queued)(void);
+static void (*hw_mus_stop)(void);
+static long hw_mus_frames;
+static float hw_mus_buf[HW_MUS_BLOCK * 2];
+void hamr_world_set_music_sink(int (*push)(const float *, int, int), int (*queued)(void), void (*stop)(void)) {
+    hw_mus_push = push; hw_mus_queued = queued; hw_mus_stop = stop;
+}
+long hamr_world_music_frames(void) { return hw_mus_frames; }
+static int hw_music_queued(void) {
+    if (hw_mus_push) return hw_mus_queued ? hw_mus_queued() : -1;
+    return hw_audio ? (int)(SDL_GetQueuedAudioSize(hw_audio) / 8u) : -1;
+}
+static void hw_music_sync(void) {
+    if (!hw_mus_push) hw_open_audio();
+    for (int k = 0; k < 4; k++) {
+        int q = hw_music_queued();
+        if (q < 0 || q >= HW_MUS_AHEAD) return;
+        int n = sp_music_render(HW_MUS_BLOCK);
+        memcpy(hw_mus_buf, parena_mem + sp_music_addr(), (size_t)n * 8u);
+        if (hw_mus_push) {
+            if (hw_mus_push(hw_mus_buf, n, sp_music_rate()) <= 0) return;
+        } else {
+            const float *song = (const float *)(parena_mem + sp_song_addr());
+            int m = hw_song_left < n ? hw_song_left : n;
+            for (int i = 0; i < m * 2; i++) hw_mus_buf[i] += song[hw_song_off * 2 + i] * 0.8f;
+            hw_song_off += m; hw_song_left -= m;
+            SDL_QueueAudio(hw_audio, hw_mus_buf, (Uint32)n * 8u);
+            SDL_PauseAudioDevice(hw_audio, 0);
+        }
+        hw_mus_frames += n;
+    }
 }
 /* for the test: the bytes queued and whether a device opened */
 int hamr_world_song_queued(void) { return hw_audio ? (int)SDL_GetQueuedAudioSize(hw_audio) : -1; }
@@ -161,7 +205,9 @@ static void hw_leave(void) {
     sp_lock(0);
     SDL_SetRelativeMouseMode(SDL_FALSE);
     if (hw_audio) SDL_ClearQueuedAudio(hw_audio);
+    hw_song_left = 0;
     if (hw_sink_stop) hw_sink_stop();
+    if (hw_mus_stop) hw_mus_stop();
 }
 
 static void hw_mouse_button(const SDL_MouseButtonEvent *b, int down) {
@@ -312,6 +358,7 @@ int hamr_world_frame(SDL_Window *win, int *win_w, int *win_h, int *running) {
     sp_pad(0, hw_lx, hw_ly, 0, 0, 0, 0, 0);
     sp_frame((double)SDL_GetPerformanceCounter() * 1000.0 / (double)SDL_GetPerformanceFrequency());
     hw_song_sync();
+    hw_music_sync();
     hw_draw(*win_w, *win_h);
     SDL_GL_SwapWindow(win);
     return 1;

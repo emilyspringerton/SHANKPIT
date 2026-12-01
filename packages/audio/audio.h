@@ -108,4 +108,11 @@ int  audio_play_music_f32(const float *lr, int frames, int rate);
 void audio_stop_music(void);
 int  audio_music_playing(void);
 
+/* The stream: stereo F32 blocks the caller keeps feeding while it plays (Hamr World's zone music), mixed with everything else.
+ * push copies up to `frames` (returns how many fit, 0 = no device; 1.5 s fit); queued = frames not yet played (-1 = no device);
+ * stop drops what is queued. */
+int  audio_stream_push_f32(const float *lr, int frames, int rate);
+int  audio_stream_queued(void);
+void audio_stream_stop(void);
+
 #endif /* AUDIO_H */

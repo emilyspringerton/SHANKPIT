@@ -4,7 +4,7 @@
  *   make test-hamr-world        (SDL_VIDEODRIVER=offscreen; needs SDL2 + a GL/EGL driver, e.g. Mesa's software one)
  *
  * Checks: the picture on the window is the game's framebuffer, pixel for pixel (1280x720 = 2x the 640x360 picture); a click on
- * PLAY starts the run; holding W walks; a bard song reaches the audio device; Esc in a run stays in the game; F10 leaves; the key map and the Meadow seed match the
+ * PLAY starts the run; holding W walks; a bard song reaches the audio device; the zone music streams (own device or the lobby mixer's stream); Esc in a run stays in the game; F10 leaves; the key map and the Meadow seed match the
  * page's. With an argument, writes the last window picture there as a PPM. */
 #include "../../apps/lobby/src/hamr_world_host.h"
 
@@ -26,6 +26,15 @@ static int pass, fail;
 static int sink_frames, sink_rate, stopped; static float sink_first;
 static int fake_sink(const float *lr, int frames, int rate) { sink_frames = frames; sink_rate = rate; sink_first = lr[0]; return 1; }
 static void fake_stop(void) { stopped++; }
+/* the lobby mixer's stream, faked: it takes everything and plays nothing until the test says */
+static long mus_pushed; static int mus_rate, mus_stops, mus_queued; static double mus_energy;
+static int fake_push(const float *lr, int frames, int rate) {
+    mus_pushed += frames; mus_rate = rate; mus_queued += frames;
+    for (int i = 0; i < frames * 2; i++) mus_energy += (double)lr[i] * lr[i];
+    return frames;
+}
+static int fake_queued(void) { return mus_queued; }
+static void fake_mus_stop(void) { mus_stops++; }
 int sp_song_addr(void);
 #define CHECK(c, ...) do { if (c) { pass++; printf("PASS: "); } else { fail++; printf("FAIL: "); } printf(__VA_ARGS__); printf("\n"); } while (0)
 
@@ -93,7 +102,20 @@ int main(int argc, char **argv) {
     sp_song_render(1);
     frames(1);
     int q = hamr_world_song_queued();
-    CHECK(q > sp_song_frames() * 4, "standalone: a bard song (March, %d frames) is queued on its own audio device (%d bytes)", sp_song_frames(), q);
+    long mf = hamr_world_music_frames();
+    CHECK(q > 0 && mf > 0, "standalone: the zone music streams to the host's own audio device (%ld frames so far, %d bytes queued)", mf, q);
+    frames(10);
+    CHECK(hamr_world_music_frames() > mf, "...and keeps streaming, with the bard song (March, %d frames) mixed into it", sp_song_frames());
+    /* in the lobby: the music goes to the lobby mixer's stream (Android has one audio device, and the lobby holds it) */
+    hamr_world_set_music_sink(fake_push, fake_queued, fake_mus_stop);
+    frames(1);
+    CHECK(mus_pushed > 0 && mus_pushed <= 4096 && mus_rate == 22050 && mus_energy > 0.0,
+          "with the lobby mixer as the sink, the music goes to its stream (%ld frames at %d Hz, not silent)", mus_pushed, mus_rate);
+    long before = mus_pushed;
+    frames(5);
+    CHECK(mus_pushed == before, "it stops feeding once ~0.12 s is queued (%ld frames, the fake plays nothing)", mus_pushed);
+    mus_queued = 0; frames(1);
+    CHECK(mus_pushed > before, "and tops it up as it plays (%ld frames)", mus_pushed);
     /* in the lobby: the song goes to the lobby's mixer instead (Android has one audio device, and the lobby holds it) */
     hamr_world_set_song_sink(fake_sink, fake_stop);
     sp_song_render(5);
@@ -106,6 +128,7 @@ int main(int argc, char **argv) {
     push_key(SDLK_F10, 1);
     CHECK(!frames(3) && running, "F10 leaves Hamr World (back to the lobby), without quitting");
     CHECK(stopped >= 1, "and leaving stops the song in the lobby's mixer");
+    CHECK(mus_stops >= 1, "and the zone music");
 
     if (argc > 1) {
         FILE *f = fopen(argv[1], "wb");

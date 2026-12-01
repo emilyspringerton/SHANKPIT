@@ -33,5 +33,12 @@ void hamr_world_set_song_sink(int (*play)(const float *lr, int frames, int rate)
 int  hamr_world_song_queued(void);
 /* songs handed to the sink so far. For the test. */
 int  hamr_world_songs_sunk(void);
+/* The zone music (PARENA sv_music.prn: the title plays Kikoryu, the zone picks the rest), streamed while the game runs. In the lobby it
+ * goes to the lobby mixer's stream (packages/audio audio_stream_*); with no sink the host's own SDL device gets it, with the bard's
+ * song mixed in, since one queue cannot hold two sounds. push copies stereo floats and returns the frames taken; queued is the
+ * frames not yet played (-1 = no device). */
+void hamr_world_set_music_sink(int (*push)(const float *lr, int frames, int rate), int (*queued)(void), void (*stop)(void));
+/* music frames handed on so far (to the sink or the host's own device). For the test. */
+long hamr_world_music_frames(void);
 
 #endif
