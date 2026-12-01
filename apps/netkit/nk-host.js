@@ -101,6 +101,7 @@ let survMbtn         = 0;
 let survLive          = false;
 let survTipX         = -1;
 let survTipY         = -1;
+let survLiveIdle         = 0;
 let survSongWait         = 0;
 let survMobIds      = {};
 let survPosAt         = 0.0;
@@ -3413,6 +3414,7 @@ export function survOnInstance(result     )       {
     }
     if (liveModeP()) {
         setTimeout(survLivePlayBang, 400);
+        setInterval(survLiveWatchBang, 1000);
     }
 }
 
@@ -3421,6 +3423,20 @@ export function survLivePlayBang()       {
     survX.sp_button(0, 1);
     survX.sp_button(0, 0);
     survX.sp_lock(1);
+}
+
+export function survLiveWatchBang()       {
+    if ((survX.sp_phase() === 1)) {
+        survLiveIdle = 0;
+    } else {
+        survLiveIdle = (survLiveIdle + 1);
+        if ((survLiveIdle >= 6)) {
+            survLiveIdle = 0;
+            survX.sp_key(13, 1);
+            survX.sp_key(13, 0);
+            survX.sp_lock(1);
+        }
+    }
 }
 
 export function survMb()         {
