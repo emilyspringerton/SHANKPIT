@@ -97,3 +97,5 @@ dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
 #   Nature Magic cast schools) regenerated with scripts/build_netkit_web.sh (LLVM 18.1.3, node 24.11; BRAWLPIT_ART_DIR pointed at this directory
 #   since WOTAN was not checked out). netkit.wasm, netkit-lite.wasm, nkterm.wasm and oui.bin reproduced byte for byte; nk-host.js differs from
 #   the previous one only by the DRU macro line. verify-web-bundle.mjs: 24 ok.
+# UPDATE 2026-12-01 (the Druid's Attune, PARENA 9137303 + GoblinFoxDragon f9bed34): nk-host.js (a bare `ja attune` names the tree at hand) and survival.wasm
+#   (sp_tree_near, the hero drawn as the attuned tree in Tree Form) regenerated with scripts/build_netkit_web.sh. verify-web-bundle.mjs ok.

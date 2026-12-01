@@ -4605,6 +4605,21 @@ export function survMobsRelayBang(t        )       {
     }
 }
 
+export function survTreeName(k        )         {
+    return ((k === 1) ? "pine" : ((k === 2) ? "oak" : ((k === 3) ? "birch" : "")));
+}
+
+export function survAttuneCmd(text        )         {
+    if ((survRun && ((!((survX == null))) && new RegExp("^\\s*/?ja\\s+attune\\s*$", "i").test(text)))) {
+        {
+            let k      = survX.sp_tree_near();
+            return ((k > 0) ? ("" + text.trim() + " " + survTreeName(k)) : text);
+        }
+    } else {
+        return text;
+    }
+}
+
 export function svuTabAddr()         {
     return survX.sp_svu_tab();
 }
@@ -6328,10 +6343,13 @@ export function gfdSendTextBang(text        )       {
     }
 }
 
-export function gfdCommandBang(text        )       {
-    if ((text.length > 0)) {
-        gfdEchoBang(text);
-        gfdSendTextBang(text.replace(new RegExp("^\\s*/(?!p(?:\\s|$))(?=\\S)"), ""));
+export function gfdCommandBang(raw        )       {
+    {
+        let text         = survAttuneCmd(raw);
+        if ((text.length > 0)) {
+            gfdEchoBang(text);
+            gfdSendTextBang(text.replace(new RegExp("^\\s*/(?!p(?:\\s|$))(?=\\S)"), ""));
+        }
     }
 }
 
