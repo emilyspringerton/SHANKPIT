@@ -147,6 +147,17 @@ final class NativeBridge implements Sink {
         }
     };
 
+    /** The DJ tab keeps the tablet awake while it is up, so a set doesn't stop when the screen would have gone dark. */
+    @JavascriptInterface public void keepScreenOn(final int on) {
+        activity.runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (destroyed) return;
+                if (on != 0) activity.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else activity.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            }
+        });
+    }
+
     @JavascriptInterface public void mouseCapture(final int on) {
         activity.runOnUiThread(new Runnable() {
             @Override public void run() {

@@ -84,3 +84,6 @@ dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
 #   third-person casts, the buff bar): nk-host.js and survival.wasm regenerated (build_shankpit_survival_wasm.sh; the host via parena -> ts_strip,
 #   as build_netkit_web.sh does). nk-host.js now plays the bard songs with WebAudio (surv-song-sync!) and parses SVBUFFS. The four commits
 #   since 2d04538 had not been vendored, so none of them had reached the SHANKPHONE.
+# UPDATE 2026-12-01 (PARENA f4ec9f8: the DJ tab, nk_host_dj.prn): nk-host.js regenerated (parena -> ts_strip, as build_netkit_web.sh does);
+#   index.html and netkit.css gained the DJ tab and view by hand. The frame loads the live MIXFORGE booth (mixforge.okemily.com);
+#   MainActivity lets exactly that origin through for the frame (frame-src in the CSP, shouldInterceptRequest passes it to the network).

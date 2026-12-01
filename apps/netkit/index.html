@@ -25,6 +25,7 @@
   <button id="tab-arcade" data-tab="arcade">Arcade</button>
   <button id="tab-survival" data-tab="survival">Survival</button>
   <button id="tab-gfd" data-tab="gfd">GFD</button>
+  <button id="tab-dj" data-tab="dj">DJ</button>
 </nav>
 
 <div id="banner" class="banner" hidden role="alert">
@@ -331,6 +332,16 @@
         <button data-sv="6" class="pb pb-fire">Fire</button>
       </div>
     </div>
+  </section>
+
+  <!-- ======================= DJ (the live MIXFORGE booth; nk_host_dj.prn) ======================= -->
+  <section id="view-dj" hidden>
+    <div id="dj-bar">
+      <span><b>MIXFORGE</b> <span class="muted">Take a seat, then press Go on air. To hear it on a computer, open
+        mixforge.okemily.com and join the same room.</span></span>
+      <button id="btn-dj-reload" title="Reload the booth (drops your seat and anything on air)">Reload</button>
+    </div>
+    <iframe id="dj-frame" title="MIXFORGE DJ booth" allow="autoplay; fullscreen" referrerpolicy="no-referrer"></iframe>
   </section>
 
   <!-- ======================= GoblinFoxDragon (the MUD with a GUI; nk_gfd.prn decides, nk_host_gfd.prn paints) ======================= -->

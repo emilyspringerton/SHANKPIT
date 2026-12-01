@@ -26,11 +26,18 @@ import java.util.Locale;
 /**
  * SHANKPIT Netkit's only Activity: a WebView that runs the page from the APK's own assets (index.html + nk-host.js + three .wasm files,
  * all generated from PARENA) with NetkitNative as its window to the network. Same virtual-origin pattern as the shankpit-460 app next
- * door, so fetch() and WebAssembly.compile() behave exactly as in a browser. Nothing else is ever loaded: other origins are blocked.
+ * door, so fetch() and WebAssembly.compile() behave exactly as in a browser. Nothing else is ever loaded: other origins are blocked,
+ * with one exception: the DJ tab's frame, the live MIXFORGE booth at DJ_ORIGIN (PARENA stdlib/netkit/host/nk_host_dj.prn).
  */
 public class MainActivity extends Activity {
     private static final String TAG = "netkit";
     private static final String ORIGIN = "https://netkit.local";
+    /** The one outside origin: the DJ tab's iframe (MIXFORGE on the game box). Only inside a frame, only over https. */
+    private static final String DJ_ORIGIN = "https://mixforge.okemily.com";
+
+    static boolean isDj(Uri url) {
+        return url != null && DJ_ORIGIN.equals(url.getScheme() + "://" + url.getHost()) && url.getPort() == -1;
+    }
 
     private WebView web;
     private NativeBridge bridge;
@@ -47,7 +54,7 @@ public class MainActivity extends Activity {
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(false);
+        s.setDomStorageEnabled(true);   // the DJ booth (MIXFORGE) keeps its sign-in in sessionStorage; the netkit page itself uses the shell's store
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setSupportZoom(false);
@@ -120,12 +127,14 @@ public class MainActivity extends Activity {
     private static final class BundleClient extends WebViewClient {
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-            return true;      // the page never navigates; a link to anywhere else is ignored
+            // the page never navigates; a link to anywhere else is ignored. The DJ frame may move around its own origin.
+            return !(!request.isForMainFrame() && isDj(request.getUrl()));
         }
 
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             Uri url = request.getUrl();
+            if (isDj(url)) return null;    // the DJ frame and its own files and sockets: the network, as in a browser
             if (url == null || !ORIGIN.equals(url.getScheme() + "://" + url.getHost())) return status(403, "Forbidden");
             String path = url.getPath();
             if (path == null || path.isEmpty() || "/".equals(path)) path = "/index.html";
@@ -137,7 +146,7 @@ public class MainActivity extends Activity {
                 HashMap<String, String> headers = new HashMap<>();
                 headers.put("Cache-Control", "no-store");
                 headers.put("Content-Security-Policy",
-                        "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://wotan.okemily.com; base-uri 'none'; form-action 'none'");
+                        "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' wss://wotan.okemily.com; frame-src " + DJ_ORIGIN + "; base-uri 'none'; form-action 'none'");
                 return new WebResourceResponse(type, type.startsWith("text/") ? "utf-8" : null, 200, "OK", headers, in);
             } catch (IOException e) {
                 Log.w(TAG, "missing asset: " + path);

@@ -138,6 +138,8 @@ let gfdSplitDrag          = false;
 let garBuilt          = false;
 let garVw         = 1280;
 let garVh         = 800;
+let djUrl         = "https://mixforge.okemily.com/multiplayer.html";
+let djLoaded          = false;
 let connProto         = "ssh";
 let sameProto         = "";
 let sameHost         = "";
@@ -6712,7 +6714,7 @@ export function onResize(e     )       {
 }
 
 export function viewName(i        )         {
-    return ["garage", "devices", "ssh", "vnc", "arcade", "survival", "gfd"][i];
+    return ["garage", "devices", "ssh", "vnc", "arcade", "survival", "gfd", "dj"][i];
 }
 
 export function garageActBang(id        )       {
@@ -6749,6 +6751,32 @@ export function onGarageClick(e     )       {
     }
 }
 
+export function djAwakeBang(on         )       {
+    if ((haveNativeP() && (!(((typeof nat.keepScreenOn) === "undefined"))))) {
+        nat.keepScreenOn((on ? 1 : 0));
+    }
+}
+
+export function djLoadBang()       {
+    el("dj-frame").src = djUrl;
+    djLoaded = true;
+}
+
+export function djEnterBang()       {
+    if ((!(djLoaded))) {
+        djLoadBang();
+    }
+    djAwakeBang(true);
+}
+
+export function djLeaveBang()       {
+    djAwakeBang(false);
+}
+
+export function onDjReload(e     )       {
+    djLoadBang();
+}
+
 export function showViewBang(name        )       {
     setHiddenBang("view-garage", (name !== "garage"));
     setHiddenBang("view-devices", (name !== "devices"));
@@ -6757,6 +6785,7 @@ export function showViewBang(name        )       {
     setHiddenBang("view-arcade", (name !== "arcade"));
     setHiddenBang("view-survival", (name !== "survival"));
     setHiddenBang("view-gfd", (name !== "gfd"));
+    setHiddenBang("view-dj", (name !== "dj"));
     setHiddenBang("view-files", (name !== "files"));
     setHiddenBang("view-drive", (name !== "drive"));
     {
@@ -6774,7 +6803,7 @@ export function showViewBang(name        )       {
     {
         let i         = 0;
         while (true) {
-            if ((i < 7)) {
+            if ((i < 8)) {
                 {
                     let n         = viewName(i);
                     let b      = el(("" + "tab-" + n));
@@ -6803,6 +6832,11 @@ export function showViewBang(name        )       {
     }
     if ((name === "gfd")) {
         gfdEnterBang();
+    }
+    if ((name === "dj")) {
+        djEnterBang();
+    } else {
+        djLeaveBang();
     }
     if ((name === "garage")) {
         garRefreshBang();
@@ -7162,6 +7196,7 @@ export function wireUiBang()       {
     onBang("garage-floor", "click", onGarageClick);
     onBang("btn-arcade-exit", "click", onArcadeExit);
     onBang("btn-survival-exit", "click", onSurvivalExit);
+    onBang("btn-dj-reload", "click", onDjReload);
     onBang("sv-pad", "pointerdown", survPadDown);
     onBang("sv-pad", "pointerup", survPadUp);
     onBang("sv-pad", "pointercancel", survPadUp);

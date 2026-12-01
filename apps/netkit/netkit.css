@@ -180,6 +180,12 @@ main:has(#view-survival:not([hidden])) { overflow: hidden; padding: 8px 8px calc
   #sv-pad { grid-template-columns: repeat(2, 64px); bottom: 64px; } #sv-pad .pb { min-height: 40px; } #sv-pad .pb-fire { min-height: 60px; }
 }
 /* ---- GoblinFoxDragon: the MUD with a GUI (room + vitals on top, the log, who is here, a compass and actions, a command line) ---- */
+/* DJ: the MIXFORGE booth fills the view; the frame is the live page (nk_host_dj.prn) */
+#view-dj { height: 100%; display: flex; flex-direction: column; gap: 6px; max-width: none; }
+main:has(#view-dj:not([hidden])) { overflow: hidden; padding: 6px 6px calc(6px + var(--safe-b)); }
+#dj-bar { display: flex; align-items: center; gap: 8px; justify-content: space-between; font-size: 13px; }
+#dj-bar button { flex: none; min-height: 34px; padding: 0 12px; }
+#dj-frame { flex: 1; width: 100%; min-height: 0; border: 1px solid var(--line); border-radius: 8px; background: #0b0b10; }
 #view-gfd { height: 100%; display: flex; flex-direction: column; max-width: none; }
 main:has(#view-gfd:not([hidden])) { overflow: hidden; padding: 8px 8px calc(8px + var(--safe-b)); }
 #gfd-connect { overflow: auto; }
