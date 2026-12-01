@@ -3759,6 +3759,7 @@ export function survZoneSyncBang(t        )       {
                         survRoom = key;
                         survDir = 0;
                         survX.sp_zone(survHash(key), side, survBiomeOf(key));
+                        survZoneNameBang(gfdWord0("nk_gfd_room_addr"));
                         if (survArrPending) {
                             survX.sp_zone_pos(survArrX, survArrZ);
                             survArrPending = false;
@@ -4546,6 +4547,25 @@ export function survOnSvpeersBang(text        )       {
         dv.setInt32((t + 4), n, true);
         survPeerSeq = (survPeerSeq + 1);
         dv.setInt32(t, survPeerSeq, true);
+    }
+}
+
+export function survZoneNameBang(name        )       {
+    {
+        let dv      = survView();
+        let a      = survX.sp_zone_name_addr();
+        let nm      = ("" + name).trim().slice(0, 31);
+        {
+            let k         = 0;
+            while (true) {
+                if ((k < 32)) {
+                    dv.setUint8((a + k), ((k < nm.length) ? (nm.charCodeAt(k) & 127) : 0));
+                    k = (k + 1);
+                    continue;
+                }
+                break;
+            }
+        }
     }
 }
 
