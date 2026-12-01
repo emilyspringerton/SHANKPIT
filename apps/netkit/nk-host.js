@@ -138,6 +138,8 @@ let gfdHistI         = 0;
 let gfdHistDraft         = "";
 let gfdDebug          = false;
 let gfdSplitDrag          = false;
+let liveChatSent         = 0;
+let liveChatDropped         = 0;
 let garBuilt          = false;
 let garVw         = 1280;
 let garVh         = 800;
@@ -3415,6 +3417,7 @@ export function survOnInstance(result     )       {
     if (liveModeP()) {
         setTimeout(survLivePlayBang, 400);
         setInterval(survLiveWatchBang, 1000);
+        gfdLiveConnectBang();
     }
 }
 
@@ -6045,7 +6048,7 @@ export function gfdFeedU8Bang(bytes     )       {
         }
         if (((x.nk_gfd_state() === 2) && (!(gfd.named)))) {
             gfd.named = true;
-            if ((gfd.kind === "tcp")) {
+            if ((!((gfd.kind === "ws")))) {
                 gfdSendTextBang(gfd.name);
             } else {
                 el("gfd-input").placeholder = "choose your permanent character name";
@@ -6334,7 +6337,7 @@ export function gfdSendTextBang(text        )       {
             if ((gfdDebug && gfdWireCmdP(text))) {
                 gfdDebugLineBang(("" + ">> " + text));
             }
-            if ((gfd.kind === "ws")) {
+            if ((!((gfd.kind === "tcp")))) {
                 gfd.ws.send(b);
             } else {
                 tcpWriteBang(gfd.id, btoa(String.fromCharCode.apply(null, b)));
@@ -6565,7 +6568,7 @@ export function gfdEndedBang(why        )       {
         if ((gfd.kind === "tcp")) {
             tcpCloseBang(gfd.id);
         }
-        if (((gfd.kind === "ws") && (!((gfd.ws == null))))) {
+        if (((!((gfd.kind === "tcp"))) && (!((gfd.ws == null))))) {
             gfd.ws.close();
         }
     }
@@ -6577,6 +6580,79 @@ export function gfdEndedBang(why        )       {
 
 export function onGfdLeave(e     )       {
     gfdEndedBang("You left the world.");
+}
+
+export function liveRelayUrl()         {
+    {
+        let loc      = win().location;
+        return ("" + ((loc.protocol === "https:") ? "wss://" : "ws://") + loc.host + "/relay");
+    }
+}
+
+export function gfdLiveConnectBang()       {
+    if ((gfd == null)) {
+        {
+            let g      = gfdNewSessionBang("relay", "");
+            let ws      = new WebSocket(liveRelayUrl());
+            ws.binaryType = "arraybuffer";
+            ws.onmessage = gfdRelayMessage;
+            ws.onclose = gfdRelayClose;
+            g.ws = ws;
+        }
+    }
+}
+
+export function gfdRelayMineP(e     )          {
+    return ((!((gfd == null))) && (e.target === gfd.ws));
+}
+
+export function gfdRelayMessage(e     )       {
+    if (gfdRelayMineP(e)) {
+        {
+            let d      = e.data;
+            if (((typeof d) === "string")) {
+                gfdRelayEventBang(JSON.parse(d));
+            } else {
+                gfdFeedU8Bang(new Uint8Array(d));
+            }
+        }
+    }
+}
+
+export function gfdRelayEventBang(ev     )       {
+    {
+        let t      = ev.t;
+        if (((t === "relay") && (ev.m === "mud-open"))) {
+            gfd.name = ("" + ev.hero);
+            gfd.up = true;
+            gfdPaintBang();
+        } else {
+            ((t === "chat") ? liveChatBang(("" + ev.u), ("" + ev.m)) : undefined);
+        }
+    }
+}
+
+export function liveChatBang(user        , text        )       {
+    {
+        let t      = text.trim();
+        if (((t.length === 0) || (t.startsWith("!") === true))) {
+        } else {
+            if ((!((gfd.x.nk_gfd_state() === 3)))) {
+                liveChatDropped = (liveChatDropped + 1);
+            } else {
+                liveChatSent = (liveChatSent + 1);
+                survChatAddBang("s8", ("" + user + ": " + t));
+                gfdCommandBang(t);
+            }
+        }
+    }
+}
+
+export function gfdRelayClose(e     )       {
+    if (gfdRelayMineP(e)) {
+        gfdEndedBang("The relay closed the hero's session.");
+        setTimeout(gfdLiveConnectBang, 5000);
+    }
 }
 
 export function gfdTypingOkP()          {
