@@ -3411,6 +3411,16 @@ export function survOnInstance(result     )       {
         survX.sp_lock(1);
         survStartLoopBang();
     }
+    if (liveModeP()) {
+        setTimeout(survLivePlayBang, 400);
+    }
+}
+
+export function survLivePlayBang()       {
+    survX.sp_pointer(320, 204);
+    survX.sp_button(0, 1);
+    survX.sp_button(0, 0);
+    survX.sp_lock(1);
 }
 
 export function survMb()         {
@@ -3620,8 +3630,12 @@ export function survWantCaptureP()          {
     return (survRun && ((survState === 2) && (survMouseSeen && ((!(survCapOff)) && ((survX.sp_phase() === 1) && ((survX.sp_third_person() === 0) && ((survX.sp_menu_open() === 0) && (!(arcTypingP())))))))));
 }
 
+export function survCanCaptureP()          {
+    return (haveNativeP() && ((typeof nat.mouseCapture) === "function"));
+}
+
 export function survCaptureSyncBang()       {
-    if (haveNativeP()) {
+    if (survCanCaptureP()) {
         {
             let want          = survWantCaptureP();
             if ((want !== survCap)) {
@@ -4058,7 +4072,7 @@ export function survReleaseAllBang()       {
             survLy = 0.0;
             survKnobBang(0.0, 0.0);
             survLookId = -1;
-            if ((survCap && haveNativeP())) {
+            if ((survCap && survCanCaptureP())) {
                 nat.mouseCapture(0);
             }
             survCap = false;
@@ -7332,6 +7346,13 @@ export function wireUiBang()       {
     doc().addEventListener("paste", onPasteEvent);
 }
 
+export function liveModeP()          {
+    {
+        let loc      = win().location;
+        return (((typeof loc) === "object") && (loc.hash === "#live"));
+    }
+}
+
 export function onModules(mods     )       {
     modFull = mods[0];
     modLite = mods[1];
@@ -7349,6 +7370,10 @@ export function onModules(mods     )       {
     renderSavedBang();
     renderDevicesBang();
     showViewBang("garage");
+    if (liveModeP()) {
+        doc().body.classList.add("hwlive");
+        showViewBang("survival");
+    }
     ready = true;
     statusBang(netLabel(pickCidr(localInfo())));
     fetch("oui.bin").then(fetchBytes).then(loadOuiBang).catch(ouiMissing);

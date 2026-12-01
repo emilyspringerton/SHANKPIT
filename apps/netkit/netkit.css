@@ -264,3 +264,9 @@ main:has(#view-gfd:not([hidden])) { overflow: hidden; padding: 8px 8px calc(8px 
 #sv-compass button { min-height: 40px; padding: 0; font-weight: 700; }
 #sv-actions { flex: 1; min-width: 150px; display: grid; grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 4px; align-content: start; }
 #sv-actions button { min-height: 36px; padding: 0 4px; font-size: 13px; }
+
+/* Hammer World Live (index.html#live, PARENA ops/hammer_world_live): only the game's picture, filling the window -- a 1280x720 window
+   shows the 640x360 framebuffer at exactly 2x for the stream's capture */
+body.hwlive { background: #000; overflow: hidden; }
+body.hwlive > *:not(main), body.hwlive #view-survival > *:not(#sv-stage), body.hwlive #sv-stage > *:not(#sv-canvas) { display: none !important; }
+body.hwlive #sv-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; aspect-ratio: auto; z-index: 10; cursor: none; }

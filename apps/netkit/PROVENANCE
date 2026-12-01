@@ -37,8 +37,8 @@
 # UPDATE 2026-11-28 (SURVIVAL IDUNA sign-in, PARENA e2a37e4+): nk-host.js regenerated; index.html / netkit.css edited by hand (the sign-in row in SURVIVAL's chat panel).
 # sha256  file
 983d64fb472cdbce178db92194bbff609510335920087befacae0c07379a03cf  index.html
-42502988d653e5b4ff39e8fb8490762448e7971967801c4713e951371c18ad5b  netkit.css
-6cd64267030a6310cfdea29dd3b96ec460915faeaa1b2b0b5c427c2503d69615  nk-host.js
+69cb07f342b92c3050795e1292e10542d99b7f3cdaa80d17ef4b0ee9cb267ffb  netkit.css
+02c0af5804831cc8abec768356232c7999e3727ba0b77ec02ac1a7af1e038743  nk-host.js
 2bf2a0ee6f7cdd821dcbf8a37911156618ef784e46d504abea751dea31c34c61  netkit.wasm
 9a1a8896cc20819b5a28ad2d4f4f982afce81a9ab24b1bcebfcab21eb228a768  netkit-lite.wasm
 71670ff4ea38a4b15a536bbb69d6ec743cff1109c1c3c66d6b1837e9d6b6051b  nkterm.wasm
@@ -89,3 +89,6 @@ dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
 #   MainActivity lets exactly that origin through for the frame (frame-src in the CSP, shouldInterceptRequest passes it to the network).
 # UPDATE 2026-12-01 (Kikoryu's zone music, PARENA e905c3d: sv_music.prn): survival.wasm regenerated (scripts/build_shankpit_survival_wasm.sh) and
 #   nk-host.js regenerated (surv-music-sync! queues the music's 4096-frame blocks on WebAudio's clock; leaving SURVIVAL stops it).
+# UPDATE 2026-12-01 (Hammer World Live step 1, and the netkit CI fixes): nk-host.js regenerated. index.html#live opens straight into SURVIVAL
+#   with only the game's picture (netkit.css body.hwlive: the canvas fills the window, so a 1280x720 window is the framebuffer at 2x) and
+#   presses Play by itself; NetkitNative.mouseCapture is only called when the shell has it (a shell from before it threw on every look).
