@@ -95,8 +95,11 @@ WEAPON_MAX_AMMO = {WPN_KNIFE: 0, WPN_MAGNUM: 8, WPN_AR: 30, WPN_SHOTGUN: 8, WPN_
 # --- ctypes wire structures, self-verifying (same real convention BRAWLPIT's own rl_env_packet.py
 # established) ---
 
+# _layout_ = "ms": Python 3.14 refuses _pack_ under the default gcc-sysv layout (ValueError); the size asserts below pin the wire
+# layout either way, and older Pythons ignore the attribute
 class NetHeader(ctypes.LittleEndianStructure):
     _pack_ = 1
+    _layout_ = "ms"
     _fields_ = [
         ("type", ctypes.c_uint8),
         ("client_id", ctypes.c_uint8),
@@ -111,6 +114,7 @@ assert ctypes.sizeof(NetHeader) == 12, ctypes.sizeof(NetHeader)
 
 class UserCmd(ctypes.LittleEndianStructure):
     _pack_ = 1
+    _layout_ = "ms"
     _fields_ = [
         ("sequence", ctypes.c_uint32),
         ("timestamp", ctypes.c_uint32),
@@ -127,7 +131,6 @@ assert ctypes.sizeof(UserCmd) == 36, ctypes.sizeof(UserCmd)
 
 
 class NetPlayer(ctypes.LittleEndianStructure):
-    _pack_ = 0
     _fields_ = [
         ("id", ctypes.c_uint8),
         ("scene_id", ctypes.c_uint8),
