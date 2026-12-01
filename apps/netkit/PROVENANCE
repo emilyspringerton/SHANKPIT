@@ -102,3 +102,5 @@ dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
 # UPDATE 2026-12-01 (Hammer World Live step 4, PARENA 6453374): nk-host.js regenerated (scripts/build_netkit_web.sh). In stream mode
 #   (#live) the page opens the shared hero's MUD session through the box's relay (same-origin /relay) and sends Twitch chat to it as
 #   commands; elsewhere nothing changes. verify-web-bundle.mjs: 24 ok.
+# UPDATE 2026-12-01 (PARENA dab5e20, Hammer World Live game audio): nk-host.js regenerated; it differs from the previous build by one call
+#   (stream mode wakes the page's WebAudio on load). Everything else in this directory unchanged.

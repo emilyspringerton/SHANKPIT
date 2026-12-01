@@ -3415,6 +3415,7 @@ export function survOnInstance(result     )       {
         survStartLoopBang();
     }
     if (liveModeP()) {
+        survAudioWakeBang();
         setTimeout(survLivePlayBang, 400);
         setInterval(survLiveWatchBang, 1000);
         gfdLiveConnectBang();
