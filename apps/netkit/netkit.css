@@ -268,5 +268,11 @@ main:has(#view-gfd:not([hidden])) { overflow: hidden; padding: 8px 8px calc(8px 
 /* Hammer World Live (index.html#live, PARENA ops/hammer_world_live): only the game's picture, filling the window -- a 1280x720 window
    shows the 640x360 framebuffer at exactly 2x for the stream's capture */
 body.hwlive { background: #000; overflow: hidden; }
-body.hwlive > *:not(main), body.hwlive #view-survival > *:not(#sv-stage), body.hwlive #sv-stage > *:not(#sv-canvas) { display: none !important; }
+body.hwlive > *:not(main), body.hwlive #view-survival > *:not(#sv-stage), body.hwlive #sv-stage > *:not(#sv-canvas):not(#sv-chat) { display: none !important; }
 body.hwlive #sv-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; aspect-ratio: auto; z-index: 10; cursor: none; }
+/* the stream's chat pane (founder 2026-12-01: "wheres my chat pane on the actual game?"): the MUD log, read-only, always shown, on the
+   picture's left between the unit frame and the HEALTH card; chat's commands and the MUD's answers scroll by in it */
+body.hwlive #sv-chat, body.hwlive #sv-chat[hidden] { display: flex !important; position: fixed; z-index: 11; left: 20px; top: 198px; bottom: 126px; width: 400px; height: auto;
+  background: rgba(7, 10, 14, .55); pointer-events: none; }
+body.hwlive #sv-link, body.hwlive #sv-chat-form { display: none !important; }
+body.hwlive #sv-log { overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; font-size: 14px; line-height: 1.35; }

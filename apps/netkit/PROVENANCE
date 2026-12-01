@@ -106,3 +106,4 @@ dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
 #   (stream mode wakes the page's WebAudio on load). Everything else in this directory unchanged.
 # UPDATE 2026-12-01 (PARENA 474addf, the top-down view): survival.wasm regenerated (scripts/build_shankpit_survival_wasm.sh, LLVM 18.1.3). Not byte-reproducible:
 #   that build differs run to run from byte ~452 900 (PARENA CHANGELOG); all 13 survival test files pass on this file (412 checks).
+# UPDATE 2026-12-01 (the music's DJ, PARENA 5a10ce5): survival.wasm regenerated: the zone music is mixed live on a 1/f walk (layers in and out, breakdowns, drops, fills, the DJ filter, the lead's moves). netkit.css: on the stream (index.html#live) the game's chat pane shows, read-only, on the picture's left.
