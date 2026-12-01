@@ -100,9 +100,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          make test-brick
-          python3 -m pip install --quiet numpy
-          make brick-e2e
+          {
+            make test-brick
+            python3 -m pip install --quiet numpy
+            make brick-e2e
+          } 2>&1 | tee brick-test.log
+
+      # annotations are readable without a login (the raw log is not), so a red run says what failed
+      - name: Surface brick failures as annotations
+        if: failure()
+        shell: bash
+        run: |
+          [ -f brick-test.log ] || exit 0
+          grep -nE 'error|Error|FAIL|Traceback|ERROR|AddressSanitizer|runtime error|No such file|\*\*\*' brick-test.log | head -15 | while IFS= read -r l; do echo "::error::${l:0:300}"; done
+          tail -8 brick-test.log | while IFS= read -r l; do echo "::warning::tail: ${l:0:300}"; done
 
       # 2026-10-02 sprint, all headless (plain gcc, ASan/UBSan, no SDL/GL/ffmpeg): the buggy collides with
       # walls, rides on box tops, spawns on author tiles and takes its handling from a PARENA mod; the hammer

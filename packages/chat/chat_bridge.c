@@ -359,7 +359,7 @@ ChatBridgeNet *chat_bridge_net_start(void) {
     n->secret[strcspn(n->secret, "\r\n")] = '\0';
     const char *tmp = getenv("TMPDIR");
     snprintf(n->dir, sizeof(n->dir), "%s/shankpit-bridge-%d", (tmp && *tmp && safe_chars(tmp, "/._-")) ? tmp : "/tmp", (int)getpid());
-    if (mkdir(n->dir, 0700) != 0 && access(n->dir, W_OK) != 0) { free(n); fprintf(stderr, "[CHAT_BRIDGE] can't make %s: bridge off\n", n->dir); return NULL; }
+    if (mkdir(n->dir, 0700) != 0 && access(n->dir, W_OK) != 0) { fprintf(stderr, "[CHAT_BRIDGE] can't make %s: bridge off\n", n->dir); free(n); return NULL; }
     pthread_mutex_init(&n->mu, NULL);
     pthread_t th;
     if (pthread_create(&th, NULL, bridge_worker, n) != 0) { free(n); return NULL; }
