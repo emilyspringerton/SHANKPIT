@@ -333,9 +333,11 @@ jobs:
           set -euo pipefail
           test -f apps/server/serverctl.c
 
+          # gnu99, as release.yml: under strict c99 glibc hides POSIX kill(), an error on GCC 14+ (ubuntu-latest). This step
+          # failed on every tests.yml run since 2026-11-30 while the release workflow's copy passed.
           gcc apps/server/serverctl.c \
             -o shankpit_worldctl \
-            -std=c99 \
+            -std=gnu99 \
             -O2 \
             -lncurses
 
