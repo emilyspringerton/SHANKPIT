@@ -76,6 +76,7 @@ let survMenuDown          = false;
 let survDownX         = 0.0;
 let survDownY         = 0.0;
 let survDownTp          = false;
+let survChord          = false;
 let survRmb          = false;
 let survFromSso          = false;
 let survLinkCode         = -1;
@@ -4144,6 +4145,7 @@ export function survReleaseAllBang()       {
             survLookId = -1;
             if ((!((survX == null)))) {
                 survX.sp_cam_hold(0);
+                survX.sp_cam_run(0);
             }
             if ((survCap && survCanCaptureP())) {
                 nat.mouseCapture(0);
@@ -4329,6 +4331,7 @@ export function survCanvasDown(e     )       {
                     survDownX = e.clientX;
                     survDownY = e.clientY;
                     survDownTp = (survX.sp_third_person() === 1);
+                    survChord = false;
                     survX.sp_cam_hold(1);
                     survCanvas.setPointerCapture(survLookId);
                 }
@@ -4346,6 +4349,9 @@ export function survCanvasMove(e     )       {
         if ((e.pointerType === "mouse")) {
             survMouseSeen = true;
         }
+        if (((e.pointerId === survLookId) && (e.pointerType === "mouse"))) {
+            survChordBang(((e.buttons & 3) === 3));
+        }
         if ((e.pointerId === survLookId)) {
             {
                 let per      = (scanX.nk_survival_look_per_100px() / 15.0);
@@ -4361,6 +4367,13 @@ export function survCanvasMove(e     )       {
             survX.sp_pointer(survFbX(e), survFbY(e));
         }
     }
+}
+
+export function survChordBang(on         )       {
+    if (on) {
+        survChord = true;
+    }
+    survX.sp_cam_run((on ? 1 : 0));
 }
 
 export function survCanvasLeave(e     )       {
@@ -4386,7 +4399,8 @@ export function survCanvasUp(e     )       {
         if ((e.pointerId === survLookId)) {
             survLookId = -1;
             survX.sp_cam_hold(0);
-            if (((survDownTp || (survX.sp_menu_open() === 1)) && (e.type === "pointerup"))) {
+            survX.sp_cam_run(0);
+            if ((((survDownTp || (survX.sp_menu_open() === 1)) && (e.type === "pointerup")) && (!(survChord)))) {
                 if (((survAbs((e.clientX - survDownX)) + survAbs((e.clientY - survDownY))) < 8.0)) {
                     if ((e.button === 2)) {
                         survX.sp_rclick(survFbX(e), survFbY(e));
