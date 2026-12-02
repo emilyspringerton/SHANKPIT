@@ -333,6 +333,50 @@ export function newIdBang()         {
     return nextId;
 }
 
+export function wotanModeP()          {
+    {
+        let b      = doc().body;
+        return ((!((b == null))) && (b.dataset.site === "wotan"));
+    }
+}
+
+export function wotanLsGet(key        )         {
+    {
+        let ls      = win().localStorage;
+        if ((ls == null)) {
+            return "";
+        } else {
+            {
+                let v      = ls.getItem(key);
+                return ((v == null) ? "" : v);
+            }
+        }
+    }
+}
+
+export function wotanSso()      {
+    {
+        let t         = wotanLsGet("wotan_iduna_token");
+        let p         = wotanLsGet("wotan_iduna_player_id");
+        return (((t === "") || (p === "")) ? null : {"token": t, "player": p});
+    }
+}
+
+export function wotanSsoOpenBang()          {
+    if ((typeof buildSsoURL !== "undefined")) {
+        win().location.href = buildSsoURL();
+        return true;
+    } else {
+        return false;
+    }
+}
+
+export function wotanSsoForgetBang()       {
+    if ((typeof clearIdunaSession !== "undefined")) {
+        clearIdunaSession();
+    }
+}
+
 export function storeGet(key        )         {
     return (haveNativeP() ? nat.storeGet(key) : "");
 }
@@ -3421,6 +3465,9 @@ export function survOnInstance(result     )       {
         setInterval(survLiveWatchBang, 1000);
         gfdLiveConnectBang();
     }
+    if ((wotanModeP() && ((!((gfdSso() == null))) && (gfd == null)))) {
+        onGfdResume(null);
+    }
 }
 
 export function survLivePlayBang()       {
@@ -3507,7 +3554,7 @@ export function onSvSso(e     )       {
         survChatAddBang("s8", "IDUNA's sign-in page is open in your browser. Come back here when it is done.");
         nat.ssoOpen();
     } else {
-        survChatAddBang("s8", "Sign-in needs the SHANKPHONE app.");
+        (wotanSsoOpenBang() ? survChatAddBang("s8", "Off to IDUNA's sign-in page...") : survChatAddBang("s8", "Sign-in needs the SHANKPHONE app."));
     }
 }
 
@@ -6085,7 +6132,7 @@ export function gfdState()         {
 }
 
 export function gfdSso()      {
-    return storeJson("gfd_sso", null);
+    return (haveNativeP() ? storeJson("gfd_sso", null) : (wotanModeP() ? wotanSso() : null));
 }
 
 export function gfdSsoPlayer()         {
@@ -6598,6 +6645,8 @@ export function gfdWsClose(e     )       {
         if ((e.code === 4401)) {
             if (haveNativeP()) {
                 nat.ssoForget();
+            } else {
+                wotanSsoForgetBang();
             }
             gfdEndedBang("Your IDUNA sign-in was refused or has expired. Sign in again.");
         } else {
@@ -6628,13 +6677,17 @@ export function onGfdSso(e     )       {
         setTextBang("gfd-note", "IDUNA's sign-in page is open in your browser. Come back here when it is done.");
         nat.ssoOpen();
     } else {
-        setTextBang("gfd-note", "Sign-in needs the SHANKPHONE app.");
+        if ((!(wotanSsoOpenBang()))) {
+            setTextBang("gfd-note", "Sign-in needs the SHANKPHONE app.");
+        }
     }
 }
 
 export function onGfdSignout(e     )       {
     if (haveNativeP()) {
         nat.ssoForget();
+    } else {
+        wotanSsoForgetBang();
     }
     gfdRenderConnectBang();
 }
@@ -7569,6 +7622,9 @@ export function onModules(mods     )       {
     showViewBang("garage");
     if (liveModeP()) {
         doc().body.classList.add("hwlive");
+        showViewBang("survival");
+    }
+    if (wotanModeP()) {
         showViewBang("survival");
     }
     ready = true;
