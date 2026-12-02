@@ -141,6 +141,10 @@ let gfdHistI         = 0;
 let gfdHistDraft         = "";
 let gfdDebug          = false;
 let gfdSplitDrag          = false;
+let gfdAuto          = false;
+let gfdRetryN         = 0;
+let gfdRetryT         = 0;
+let gfdRetryWired          = false;
 let liveChatSent         = 0;
 let liveChatDropped         = 0;
 let garBuilt          = false;
@@ -6707,9 +6711,51 @@ export function gfdWsMessage(e     )       {
     }
 }
 
+export function gfdRetryCancelBang()       {
+    if ((gfdRetryT !== 0)) {
+        clearTimeout(gfdRetryT);
+        gfdRetryT = 0;
+    }
+}
+
+export function gfdRetryNow()       {
+    gfdRetryT = 0;
+    if ((gfdAuto && ((gfd == null) && (!((gfdSso() == null)))))) {
+        survChatAddBang("s8", "Reconnecting to the world...");
+        onGfdResume(null);
+    }
+}
+
+export function gfdRetryLaterBang()       {
+    {
+        let secs         = ((gfdRetryN >= 5) ? 30 : (1 << gfdRetryN));
+        gfdRetryCancelBang();
+        gfdRetryN = (gfdRetryN + 1);
+        survChatAddBang("s6", ("" + "Lost the world. Reconnecting in " + secs + " s (offline until then)."));
+        gfdRetryT = setTimeout(gfdRetryNow, (secs * 1000));
+    }
+}
+
+export function gfdRetryPoke(e     )       {
+    if ((gfdAuto && ((gfd == null) && (!(doc().hidden))))) {
+        gfdRetryCancelBang();
+        gfdRetryNow();
+    }
+}
+
+export function gfdRetryWireBang()       {
+    if ((!(gfdRetryWired))) {
+        gfdRetryWired = true;
+        doc().addEventListener("visibilitychange", gfdRetryPoke);
+        win().addEventListener("online", gfdRetryPoke);
+        win().addEventListener("pageshow", gfdRetryPoke);
+    }
+}
+
 export function gfdWsClose(e     )       {
-    if ((!((gfd == null)))) {
+    if (((!((gfd == null))) && ((e.target == null) || (e.target === gfd.ws)))) {
         if ((e.code === 4401)) {
+            gfdAuto = false;
             if (haveNativeP()) {
                 nat.ssoForget();
             } else {
@@ -6717,7 +6763,16 @@ export function gfdWsClose(e     )       {
             }
             gfdEndedBang("Your IDUNA sign-in was refused or has expired. Sign in again.");
         } else {
-            gfdEndedBang("The MUD closed the connection.");
+            {
+                let wasUp      = gfd.up;
+                gfdEndedBang("The MUD closed the connection.");
+                if (wasUp) {
+                    gfdRetryN = 0;
+                }
+                if (gfdAuto) {
+                    gfdRetryLaterBang();
+                }
+            }
         }
     }
 }
@@ -6729,6 +6784,9 @@ export function onGfdResume(e     )       {
             {
                 let g      = gfdNewSessionBang("ws", "");
                 let ws      = new WebSocket("wss://wotan.okemily.com/GFD/ws");
+                gfdAuto = true;
+                gfdRetryCancelBang();
+                gfdRetryWireBang();
                 ws.binaryType = "arraybuffer";
                 ws.onopen = gfdWsOpen;
                 ws.onmessage = gfdWsMessage;
@@ -6751,6 +6809,8 @@ export function onGfdSso(e     )       {
 }
 
 export function onGfdSignout(e     )       {
+    gfdAuto = false;
+    gfdRetryCancelBang();
     if (haveNativeP()) {
         nat.ssoForget();
     } else {
@@ -6786,6 +6846,8 @@ export function gfdEndedBang(why        )       {
 }
 
 export function onGfdLeave(e     )       {
+    gfdAuto = false;
+    gfdRetryCancelBang();
     gfdEndedBang("You left the world.");
 }
 
