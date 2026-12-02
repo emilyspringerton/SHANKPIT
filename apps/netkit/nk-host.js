@@ -3452,6 +3452,7 @@ export function survOnInstance(result     )       {
     survX.sp_init();
     survImg = new ImageData(new Uint8ClampedArray(survMem.buffer, survX.sp_fb_addr(), ((survX.sp_fb_w() * survX.sp_fb_h()) * 4)), survX.sp_fb_w(), survX.sp_fb_h());
     survInstallBang();
+    survX.sp_cam_follow(svuGet("cam_follow", 0));
     survX.sp_zone(survHash("meadow"), 0, 1);
     survState = 2;
     survSayBang("");
@@ -4141,6 +4142,9 @@ export function survReleaseAllBang()       {
             survLy = 0.0;
             survKnobBang(0.0, 0.0);
             survLookId = -1;
+            if ((!((survX == null)))) {
+                survX.sp_cam_hold(0);
+            }
             if ((survCap && survCanCaptureP())) {
                 nat.mouseCapture(0);
             }
@@ -4325,6 +4329,7 @@ export function survCanvasDown(e     )       {
                     survDownX = e.clientX;
                     survDownY = e.clientY;
                     survDownTp = (survX.sp_third_person() === 1);
+                    survX.sp_cam_hold(1);
                     survCanvas.setPointerCapture(survLookId);
                 }
             }
@@ -4380,6 +4385,7 @@ export function survCanvasUp(e     )       {
     if ((survState === 2)) {
         if ((e.pointerId === survLookId)) {
             survLookId = -1;
+            survX.sp_cam_hold(0);
             if (((survDownTp || (survX.sp_menu_open() === 1)) && (e.type === "pointerup"))) {
                 if (((survAbs((e.clientX - survDownX)) + survAbs((e.clientY - survDownY))) < 8.0)) {
                     if ((e.button === 2)) {
@@ -5488,6 +5494,10 @@ export function svuRequestsBang()       {
                                                 if ((kind === 10)) {
                                                     if ((arg === 0)) {
                                                         gfdDebugSetBang((!(gfdDebug)));
+                                                    } else {
+                                                        if ((arg === 1)) {
+                                                            svuPutBang("cam_follow", survX.sp_cam_follow_get());
+                                                        }
                                                     }
                                                 } else {
                                                     if ((kind === 11)) {

@@ -110,3 +110,4 @@ dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
 # UPDATE 2026-12-01 (the other heroes + MAGIC menu, PARENA f6036bf / c6171fe): survival.wasm and nk-host.js regenerated: SVPEERS (GoblinFoxDragon eb3e712) draws the other players in the zone with nameplates; the menu's MAGIC page lists only the spells the job casts at its level.
 # UPDATE 2026-12-01 (PARENA d0d8944): survival.wasm and nk-host.js regenerated: in a live GFD zone no wood panel, no guns (knife and sniper only), the arrival banner names the zone, bar 1 = the job's macros 1-9.
 # UPDATE 2026-12-02 (PARENA 7c385dc): nk-host.js regenerated (Hamr World on WOTAN: data-site="wotan" pages sign in with the WOTAN IDUNA session); the .wasm files unchanged.
+# UPDATE 2026-12-02 (PARENA 9f6a991): survival.wasm + nk-host.js rebuilt (the WoW camera: drag holds it, SYSTEM > Camera follow).
