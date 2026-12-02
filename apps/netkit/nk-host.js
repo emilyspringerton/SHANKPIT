@@ -104,6 +104,7 @@ let survTipX         = -1;
 let survTipY         = -1;
 let survLiveIdle         = 0;
 let survSongWait         = 0;
+let survSfxSeen         = 0;
 let survMobIds      = {};
 let survPosAt         = 0.0;
 let survAtkSeen         = 0;
@@ -3944,6 +3945,7 @@ export function survTick(t        )       {
         survCaptureSyncBang();
         survX.sp_frame(t);
         survSongSyncBang();
+        survSfxSyncBang();
         survMusicSyncBang();
         survCtx.putImageData(survImg, 0, 0);
         survStartLoopBang();
@@ -4017,6 +4019,47 @@ export function survSongSyncBang()       {
                     console.warn("SURVIVAL: no running AudioContext; the bard's song is skipped");
                     survSongSeen = seq;
                     survSongWait = 0;
+                }
+            }
+        }
+    }
+}
+
+export function survSfxSyncBang()       {
+    {
+        let seq      = survX.sp_sfx_seq();
+        if ((seq !== survSfxSeen)) {
+            survSfxSeen = seq;
+            if (((!((survActx == null))) && (survActx.state === "running"))) {
+                {
+                    let n      = survX.sp_sfx_frames();
+                    if ((n > 0)) {
+                        {
+                            let pcm      = new Float32Array(survMem.buffer, survX.sp_sfx_addr(), (n * 2));
+                            let buf      = survActx.createBuffer(2, n, survX.sp_sfx_rate());
+                            let l      = buf.getChannelData(0);
+                            let r      = buf.getChannelData(1);
+                            let src      = survActx.createBufferSource();
+                            let g      = survActx.createGain();
+                            {
+                                let i         = 0;
+                                while (true) {
+                                    if ((i < n)) {
+                                        l[i] = pcm[(i * 2)];
+                                        r[i] = pcm[((i * 2) + 1)];
+                                        i = (i + 1);
+                                        continue;
+                                    }
+                                    break;
+                                }
+                            }
+                            src.buffer = buf;
+                            g.gain.value = 0.7;
+                            src.connect(g);
+                            g.connect(survActx.destination);
+                            src.start(0);
+                        }
+                    }
                 }
             }
         }
