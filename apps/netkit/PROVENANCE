@@ -118,3 +118,4 @@ dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
 # UPDATE 2026-12-03 (PARENA 080fc80): survival.wasm + nk-host.js rebuilt (A/D restored; left drag camera, right drag steers).
 # UPDATE 2026-12-03 (PARENA 67cf871): survival.wasm rebuilt (zoom in to first person; click to move at any distance); nk-host.js unchanged.
 # UPDATE 2026-12-03 (PARENA 8dabb1c): survival.wasm rebuilt (Q/E turn, A/D strafe).
+# UPDATE 2026-12-03 (PARENA 90474d8 / 143c8a2): survival.wasm rebuilt (job abilities get their own start sound; Refresh's own cast animation and low-key synth cues); nk-host.js unchanged.

@@ -1,3 +1,6 @@
+## 2026-12-03
+- fix(netkit): **Refresh's cast animation actually reaches the page** (PARENA 143c8a2, 90474d8): the animation and its low-key synth cues landed in PARENA, but the committed `survival.wasm` predated them, so the browser ran the old cast code. `survival.wasm` rebuilt from the current mods; `tests/shankpit_survival_refresh_test.mjs` 21/21, `verify-web-bundle.mjs` clean. `nk-host.js` unchanged.
+
 ## 2026-12-01
 - feat(netkit): **Hamr World drops zombie mode's leftovers in live GFD zones** (PARENA d0d8944): no WOOD panel, no guns (the server's melee/ranged auto-attack only, and GoblinFoxDragon eac9541 stopped NM gun drops), the arrival banner says ENTERING and the zone's name instead of SURVIVE WAVE 1, and keys 1-9 run the job's macros (0 is Fish). `survival.wasm` and `nk-host.js` regenerated.
 - feat(netkit): **other players are visible in Hamr World** (PARENA f6036bf, GoblinFoxDragon eb3e712): `survival.wasm` and `nk-host.js` regenerated; the page reads the server's `SVPEERS` and the game draws each hero in the zone with a nameplate, walking, fighting, casting. The MAGIC menu lists only the spells the job casts at its level (PARENA c6171fe).
