@@ -4193,6 +4193,7 @@ export function survReleaseAllBang()       {
             if ((!((survX == null)))) {
                 survX.sp_cam_hold(0);
                 survX.sp_cam_run(0);
+                survX.sp_cam_steer(0);
             }
             if ((survCap && survCanCaptureP())) {
                 nat.mouseCapture(0);
@@ -4380,6 +4381,7 @@ export function survCanvasDown(e     )       {
                     survDownTp = (survX.sp_third_person() === 1);
                     survChord = false;
                     survX.sp_cam_hold(1);
+                    survX.sp_cam_steer(((e.button === 2) ? 1 : 0));
                     survCanvas.setPointerCapture(survLookId);
                 }
             }
@@ -4447,6 +4449,7 @@ export function survCanvasUp(e     )       {
             survLookId = -1;
             survX.sp_cam_hold(0);
             survX.sp_cam_run(0);
+            survX.sp_cam_steer(0);
             if ((((survDownTp || (survX.sp_menu_open() === 1)) && (e.type === "pointerup")) && (!(survChord)))) {
                 if (((survAbs((e.clientX - survDownX)) + survAbs((e.clientY - survDownY))) < 8.0)) {
                     if ((e.button === 2)) {

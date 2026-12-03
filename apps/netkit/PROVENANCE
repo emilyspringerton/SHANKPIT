@@ -115,3 +115,4 @@ dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
 # UPDATE 2026-12-02 (PARENA 91e9a06): survival.wasm rebuilt (A / D turns swing the camera with the hero: Q + W + D circle-strafes); nk-host.js unchanged.
 # UPDATE 2026-12-02 (PARENA f456c22): survival.wasm + nk-host.js rebuilt (spells land on their targets with synth sounds; third-person casts drawn big enough to see).
 # UPDATE 2026-12-02 (PARENA 817406a): survival.wasm + nk-host.js rebuilt (camera tilts down to the ground, status effects, auto-reconnect).
+# UPDATE 2026-12-03 (PARENA 080fc80): survival.wasm + nk-host.js rebuilt (A/D restored; left drag camera, right drag steers).
