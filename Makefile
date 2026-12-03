@@ -526,6 +526,13 @@ test-vehicle-call: | $(BIN_DIR)
 	$(CC) -g -O1 -fsanitize=address,undefined -Wall $(INCLUDES) packages/simulation/vehicle_call_test.c $(filter-out apps/server/src/main.c,$(SERVER_SRC)) -o $(BIN_DIR)/vehicle_call_test $(LIBS_M)
 	./$(BIN_DIR)/vehicle_call_test
 
+# VS0's deterministic, headless, step-able Hamr World scenario (packages/simulation/actor_scenario.h).
+# No SDL, no window, no renderer, no hardware input -- the same physics/combat rules the server runs.
+.PHONY: test-actor-scenario
+test-actor-scenario: | $(BIN_DIR)
+	$(CC) -g -O1 -fsanitize=address,undefined -Wall $(INCLUDES) packages/simulation/actor_scenario_test.c packages/simulation/actor_scenario.c $(filter-out apps/server/src/main.c,$(SERVER_SRC)) -o $(BIN_DIR)/actor_scenario_test $(LIBS_M)
+	./$(BIN_DIR)/actor_scenario_test
+
 # MATERIAL DRAW PATH (packages/render/material_draw.h): which pass a level material's shader selects,
 # and the PARENA reflection strengths the mirror path depends on
 .PHONY: test-material-draw
