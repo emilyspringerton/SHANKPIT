@@ -38,7 +38,7 @@
 # sha256  file
 983d64fb472cdbce178db92194bbff609510335920087befacae0c07379a03cf  index.html
 69cb07f342b92c3050795e1292e10542d99b7f3cdaa80d17ef4b0ee9cb267ffb  netkit.css
-ec737ac805e5a91b6f14e570f6099d3d88a22146d4e19cb9f0979535159b234f  nk-host.js
+83ba291b6dbfab77de4bbf1376a5d82d5f04d083978274f1d22a33b6766be70e  nk-host.js
 2bf2a0ee6f7cdd821dcbf8a37911156618ef784e46d504abea751dea31c34c61  netkit.wasm
 9a1a8896cc20819b5a28ad2d4f4f982afce81a9ab24b1bcebfcab21eb228a768  netkit-lite.wasm
 71670ff4ea38a4b15a536bbb69d6ec743cff1109c1c3c66d6b1837e9d6b6051b  nkterm.wasm
@@ -47,7 +47,7 @@ ec737ac805e5a91b6f14e570f6099d3d88a22146d4e19cb9f0979535159b234f  nk-host.js
 de9c4c6a7d91195216c56ba7002be6bafaf91dfdb9e205d1f8f8a32e9eebde7a  duck.png
 6326f18fd5fe4c4990cc54e3812880fd54dd149efe08b43a8a0dddf7292b8f98  sprites.png
 dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
-905ba4747c6080ab2af8f06e5a844c4fb5f03a0f2401a1568b7072a6c8957bdf  survival.wasm
+a5071aec1ec403825ae4eda9dbf3341bdd9d5b06df0140914c64b8ab9ff15de2  survival.wasm
 # UPDATE 2026-11-28 (mouse + keyboard like an FPS / WoW; PARENA after c5fd534): nk-host.js regenerated (netkitMouse, surv-capture-sync!); wasm files reproduced byte for byte.
 # UPDATE 2026-11-28 (SURVIVAL zones + GFD drawer; PARENA after 45f9a3c): nk-host.js, survival.wasm, index.html, netkit.css updated; netkit.wasm/netkit-lite.wasm reproduced.
 # UPDATE 2026-11-28 (GFD hardware typing): nk-host.js regenerated (gfd-on-keydown); wasm files unchanged.
@@ -119,3 +119,10 @@ dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
 # UPDATE 2026-12-03 (PARENA 67cf871): survival.wasm rebuilt (zoom in to first person; click to move at any distance); nk-host.js unchanged.
 # UPDATE 2026-12-03 (PARENA 8dabb1c): survival.wasm rebuilt (Q/E turn, A/D strafe).
 # UPDATE 2026-12-03 (PARENA 90474d8 / 143c8a2): survival.wasm rebuilt (job abilities get their own start sound; Refresh's own cast animation and low-key synth cues); nk-host.js unchanged.
+# UPDATE 2026-12-03 (PARENA 13d336c + GoblinFoxDragon f35f04d, Hamr World's atmosphere): survival.wasm + nk-host.js rebuilt.
+#   GoblinFoxDragon owns the weather (SVWEATHER: its four phases and each zone's elemental sky) and the page writes it, with the
+#   wall clock, into survival.wasm's mailbox; stdlib/shankpit_survival/sv_sky.prn grades the biome sky, pulls the distance fog in
+#   by sky_rules' visibility, and draws flat haze, deterministic rain, night and a bolt. All 17 survival suites pass (476 checks,
+#   including the new shankpit_survival_sky_test.mjs); tests/hamr_world_native_test.sh 8 pass (native == wasm);
+#   android-netkit/tools/verify-web-bundle.mjs ok. netkit.wasm, netkit-lite.wasm, nkterm.wasm, brawlpit.wasm, oui.bin and both
+#   PNGs reproduced byte for byte.

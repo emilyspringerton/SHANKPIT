@@ -103,6 +103,7 @@ let survLive          = false;
 let survTipX         = -1;
 let survTipY         = -1;
 let survLiveIdle         = 0;
+let survAtmo         = 656640;
 let survSongWait         = 0;
 let survSfxSeen         = 0;
 let survMobIds      = {};
@@ -3622,6 +3623,7 @@ export function survRelayBang()       {
         let b         = survMb();
         let live          = survGfdLiveP();
         dv.setInt32((b + 64), (live ? 1 : 0), true);
+        dv.setInt32((survAtmo + 16), Math.floor((Date.now() / 1000.0)), true);
         survBadgeBang(live);
         {
             let code         = ((live ? 2 : ((gfd == null) ? 0 : 1)) + ((gfdSso() == null) ? 0 : 3));
@@ -4751,6 +4753,17 @@ export function survOnSvzoneBang(text        )       {
     }
 }
 
+export function survOnSvweatherBang(text        )       {
+    {
+        let p      = text.split(" ");
+        let dv      = survView();
+        dv.setInt32((survAtmo + 4), parseInt(p[1], 10), true);
+        dv.setInt32((survAtmo + 8), parseInt(p[3], 10), true);
+        dv.setInt32((survAtmo + 12), parseInt(p[4], 10), true);
+        dv.setInt32(survAtmo, (dv.getInt32(survAtmo, true) + 1), true);
+    }
+}
+
 export function survOnWireBang(text        )       {
     if ((((!((survMem == null))) && (survState === 2)) && (!(svuOnWireBang(text))))) {
         if ((text.startsWith("SVZONE ") === true)) {
@@ -4768,7 +4781,11 @@ export function survOnWireBang(text        )       {
                         if ((text.startsWith("SVSWING ") === true)) {
                             survOnSvswingBang(text);
                         } else {
-                            survOnSvposBang(text);
+                            if ((text.startsWith("SVWEATHER ") === true)) {
+                                survOnSvweatherBang(text);
+                            } else {
+                                survOnSvposBang(text);
+                            }
                         }
                     }
                 }
@@ -5449,7 +5466,7 @@ export function svuOnWireBang(text        )          {
 }
 
 export function svuWireP(body        )          {
-    return ((((body.startsWith("SVSTAT ") === true) || ((body.startsWith("SVNEAR ") === true) || (body.startsWith("SVBUFFS") === true))) || (((body.startsWith("SVDROPS ") === true) || (body.startsWith("SVPICKED ") === true)) || (((body.startsWith("SVITEM ") === true) || (body.startsWith("SVSTATS ") === true)) || (((body.startsWith("SVSHOP ") === true) || (body.startsWith("SVAH ") === true)) || ((body.startsWith("SVJOBS ") === true) || (body.startsWith("SVAHBOOK ") === true)))))) || (((body.startsWith("SVKIT ") === true) || (body.startsWith("SVGEAR ") === true)) || ((body.startsWith("SVBAG ") === true) || (body.startsWith("SVSHEET ") === true))));
+    return (((((body.startsWith("SVSTAT ") === true) || ((body.startsWith("SVNEAR ") === true) || (body.startsWith("SVBUFFS") === true))) || (body.startsWith("SVWEATHER ") === true)) || (((body.startsWith("SVDROPS ") === true) || (body.startsWith("SVPICKED ") === true)) || (((body.startsWith("SVITEM ") === true) || (body.startsWith("SVSTATS ") === true)) || (((body.startsWith("SVSHOP ") === true) || (body.startsWith("SVAH ") === true)) || ((body.startsWith("SVJOBS ") === true) || (body.startsWith("SVAHBOOK ") === true)))))) || (((body.startsWith("SVKIT ") === true) || (body.startsWith("SVGEAR ") === true)) || ((body.startsWith("SVBAG ") === true) || (body.startsWith("SVSHEET ") === true))));
 }
 
 export function svuTargetId(key        )         {
