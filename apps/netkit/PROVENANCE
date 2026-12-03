@@ -117,3 +117,4 @@ dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
 # UPDATE 2026-12-02 (PARENA 817406a): survival.wasm + nk-host.js rebuilt (camera tilts down to the ground, status effects, auto-reconnect).
 # UPDATE 2026-12-03 (PARENA 080fc80): survival.wasm + nk-host.js rebuilt (A/D restored; left drag camera, right drag steers).
 # UPDATE 2026-12-03 (PARENA 67cf871): survival.wasm rebuilt (zoom in to first person; click to move at any distance); nk-host.js unchanged.
+# UPDATE 2026-12-03 (PARENA 8dabb1c): survival.wasm rebuilt (Q/E turn, A/D strafe).
