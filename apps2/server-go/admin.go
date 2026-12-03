@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"dragonsnshit/server/system"
 )
 
 // AdminServer exposes read-only observability and light admin operations over HTTP.
@@ -19,12 +21,17 @@ import (
 //	GET  /healthz              — 200 OK {"status":"up","uptime":"...","players":N}
 //	GET  /admin/status         — full server state snapshot
 //	GET  /admin/players        — list connected players
+//	GET  /admin/actors         — the live GFD actor view this server polls
 //	POST /admin/kick?id=N      — disconnect player N (auth required)
 type AdminServer struct {
 	mu         *sync.Mutex
 	clients    *map[string]clientInfo
 	startTime  time.Time
 	adminToken string // empty = no auth required
+
+	// actorFeed is the optional live GoblinFoxDragon actor view this server
+	// polls (-gfd-actors). Nil when the transport is off.
+	actorFeed *system.GFDActorFeed
 }
 
 type playerInfo struct {
@@ -40,13 +47,13 @@ type playerInfo struct {
 }
 
 type statusResponse struct {
-	Status    string       `json:"status"`
-	Uptime    string       `json:"uptime"`
-	UptimeSec int          `json:"uptime_sec"`
-	Players   int          `json:"players"`
-	Scenes    map[int]int  `json:"scenes"` // sceneID → player count
-	ServerAt  string       `json:"server_at"`
-	AdminAt   string       `json:"admin_at"`
+	Status    string      `json:"status"`
+	Uptime    string      `json:"uptime"`
+	UptimeSec int         `json:"uptime_sec"`
+	Players   int         `json:"players"`
+	Scenes    map[int]int `json:"scenes"` // sceneID → player count
+	ServerAt  string      `json:"server_at"`
+	AdminAt   string      `json:"admin_at"`
 }
 
 func newAdminServer(mu *sync.Mutex, clients *map[string]clientInfo, token string) *AdminServer {
@@ -64,6 +71,7 @@ func (a *AdminServer) start(port int) {
 	mux.HandleFunc("/admin/status", a.handleStatus)
 	mux.HandleFunc("/admin/players", a.handlePlayers)
 	mux.HandleFunc("/admin/kick", a.handleKick)
+	mux.HandleFunc("/admin/actors", a.handleActors)
 
 	addr := fmt.Sprintf(":%d", port)
 	log.Printf("[admin] HTTP server on %s", addr)
@@ -135,6 +143,28 @@ func (a *AdminServer) handlePlayers(w http.ResponseWriter, _ *http.Request) {
 	players, _ := a.snapshot()
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(players)
+}
+
+// handleActors reports the live GoblinFoxDragon actor view this server polls:
+// the zone it reads, when the last poll succeeded, and every actor GFD reported.
+func (a *AdminServer) handleActors(w http.ResponseWriter, _ *http.Request) {
+	if a.actorFeed == nil {
+		http.Error(w, `{"error":"the GFD actor transport is off (start with -gfd-actors)"}`, http.StatusNotFound)
+		return
+	}
+	actors, at, err := a.actorFeed.Actors()
+	resp := map[string]interface{}{
+		"zone":   a.actorFeed.Zone,
+		"actors": actors,
+	}
+	if !at.IsZero() {
+		resp["fetched_at"] = at.UTC().Format(time.RFC3339Nano)
+	}
+	if err != nil {
+		resp["error"] = err.Error()
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(resp)
 }
 
 func (a *AdminServer) handleKick(w http.ResponseWriter, r *http.Request) {

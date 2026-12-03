@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/binary"
 	"flag"
 	"fmt"
@@ -31,8 +32,8 @@ type gameEntityHit struct {
 	clientID uint8
 }
 
-func (h gameEntityHit) Position() system.Vec3        { return h.pos }
-func (h gameEntityHit) Entity() player.LivingEntity  { return nopEntity{} }
+func (h gameEntityHit) Position() system.Vec3       { return h.pos }
+func (h gameEntityHit) Entity() player.LivingEntity { return nopEntity{} }
 
 // nopEntity satisfies player.LivingEntity; actual damage routing is handled
 // by the caller after HandleShankFire returns hitEntity=true.
@@ -87,9 +88,9 @@ type shankPlayer struct {
 	rw        player.RaycastWorld
 }
 
-func (p *shankPlayer) Position() system.Vec3        { return p.pos }
-func (p *shankPlayer) EyeHeight() float64           { return p.eyeHeight }
-func (p *shankPlayer) World() player.RaycastWorld   { return p.rw }
+func (p *shankPlayer) Position() system.Vec3      { return p.pos }
+func (p *shankPlayer) EyeHeight() float64         { return p.eyeHeight }
+func (p *shankPlayer) World() player.RaycastWorld { return p.rw }
 func (p *shankPlayer) SendSound(name string, pos system.Vec3) {
 	fmt.Printf("[sound] %s at %.2f %.2f %.2f\n", name, pos.X, pos.Y, pos.Z)
 }
@@ -107,9 +108,9 @@ type chunkCoord struct {
 }
 
 const (
-	ctfMinPlayers = 2           // start a CTF match when this many players are queued
-	dmWarmupScene = 3           // SCENE_DUST_COMPOUND: where players warm up while searching
-	ctfScene      = 1           // SCENE_STADIUM: where CTF matches take place
+	ctfMinPlayers = 2 // start a CTF match when this many players are queued
+	dmWarmupScene = 3 // SCENE_DUST_COMPOUND: where players warm up while searching
+	ctfScene      = 1 // SCENE_STADIUM: where CTF matches take place
 )
 
 type clientInfo struct {
@@ -176,11 +177,13 @@ func (m *matchmaker) pollForMatch() []string {
 
 func main() {
 	dragonflyURL := flag.String("dragonfly-url", "", "GoblinFoxDragon world API URL (e.g. http://localhost:7070); enables DragonflyBackend")
-	adminPort    := flag.Int("admin-port", 6970, "HTTP admin API port (0 = disabled)")
-	adminToken   := flag.String("admin-token", "", "Bearer token for write endpoints (empty = no auth)")
-	idunaURL     := flag.String("iduna-url", "", "IDUNA base URL for JWT validation + stat reporting (e.g. http://localhost:8080); optional")
-	serverToken  := flag.String("server-token", "", "IDUNA agent JWT for stat-report calls (SHANKPIT_SERVER_TOKEN env fallback)")
-	idleTimeout  := flag.Duration("idle-timeout", 60*time.Second, "remove client after this long with no packets")
+	gfdActors := flag.String("gfd-actors", "", "GoblinFoxDragon /actors base URL (e.g. http://127.0.0.1:7171); polls a live GFD zone's actor view")
+	gfdActorZone := flag.Int("gfd-actor-zone", 0, "GFD zone whose actors -gfd-actors polls")
+	adminPort := flag.Int("admin-port", 6970, "HTTP admin API port (0 = disabled)")
+	adminToken := flag.String("admin-token", "", "Bearer token for write endpoints (empty = no auth)")
+	idunaURL := flag.String("iduna-url", "", "IDUNA base URL for JWT validation + stat reporting (e.g. http://localhost:8080); optional")
+	serverToken := flag.String("server-token", "", "IDUNA agent JWT for stat-report calls (SHANKPIT_SERVER_TOKEN env fallback)")
+	idleTimeout := flag.Duration("idle-timeout", 60*time.Second, "remove client after this long with no packets")
 	seasonConfig := flag.String("season-config", "", "path to current-season.json; uses built-in Season1 when empty")
 	flag.Parse()
 
@@ -234,8 +237,16 @@ func main() {
 		backend = &system.StaticBackend{}
 	}
 
+	var actorFeed *system.GFDActorFeed
+	if *gfdActors != "" {
+		actorFeed = system.NewGFDActorFeed(*gfdActors, *gfdActorZone, 250*time.Millisecond)
+		go actorFeed.Run(context.Background())
+		fmt.Printf("GFD actors: polling zone %d at %s\n", *gfdActorZone, *gfdActors)
+	}
+
 	if *adminPort > 0 {
 		admin := newAdminServer(&mu, &clients, *adminToken)
+		admin.actorFeed = actorFeed
 		go admin.start(*adminPort)
 	}
 
@@ -438,7 +449,8 @@ func main() {
 
 // sendWelcome sends a 13-byte welcome packet.
 // Layout mirrors the C NetHeader (12 bytes with padding) + 1 game_mode byte:
-//   [0]=type [1]=clientID [2:4]=seq [4:8]=timestamp [8]=entity_count [9]=scene_id [10:12]=pad [12]=game_mode
+//
+//	[0]=type [1]=clientID [2:4]=seq [4:8]=timestamp [8]=entity_count [9]=scene_id [10:12]=pad [12]=game_mode
 func sendWelcome(conn *net.UDPConn, remote *net.UDPAddr, id uint8, sceneID int, gameMode uint8) {
 	payload := make([]byte, 13)
 	payload[0] = common.PacketWelcome

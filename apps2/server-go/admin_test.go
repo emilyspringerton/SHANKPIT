@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -109,5 +110,50 @@ func TestAdminPlayers_list(t *testing.T) {
 	json.NewDecoder(rec.Body).Decode(&players)
 	if len(players) != 1 || players[0].ID != 5 || players[0].SceneID != 2 {
 		t.Errorf("unexpected players: %+v", players)
+	}
+}
+
+func TestAdminActors_OffWithoutTheTransport(t *testing.T) {
+	a, _, _ := makeTestAdmin("")
+	rec := httptest.NewRecorder()
+	a.handleActors(rec, httptest.NewRequest("GET", "/admin/actors", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 while the transport is off, got %d", rec.Code)
+	}
+}
+
+func TestAdminActors_ReportsTheLiveGFDView(t *testing.T) {
+	const body = "SVACTORS 3 0/1 mob%3Aworm-1,mob,worm,worm,10,0,-2,40,50,idle,,observe+attack\n"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("zone") != "3" {
+			http.Error(w, "unknown zone", http.StatusNotFound)
+			return
+		}
+		w.Write([]byte(body))
+	}))
+	defer srv.Close()
+
+	feed := system.NewGFDActorFeed(srv.URL, 3, 0)
+	if err := feed.Poll(context.Background()); err != nil {
+		t.Fatalf("feed poll: %v", err)
+	}
+	a, _, _ := makeTestAdmin("")
+	a.actorFeed = feed
+
+	rec := httptest.NewRecorder()
+	a.handleActors(rec, httptest.NewRequest("GET", "/admin/actors", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	var resp struct {
+		Zone   int               `json:"zone"`
+		Actors []system.GFDActor `json:"actors"`
+		Error  string            `json:"error"`
+	}
+	if err := json.NewDecoder(rec.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if resp.Error != "" || resp.Zone != 3 || len(resp.Actors) != 1 || resp.Actors[0].ID != "mob:worm-1" {
+		t.Fatalf("response = %+v", resp)
 	}
 }
