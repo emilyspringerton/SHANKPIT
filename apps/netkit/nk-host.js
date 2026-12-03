@@ -110,6 +110,7 @@ let survPosAt         = 0.0;
 let survAtkSeen         = 0;
 let survMobSeq         = 0;
 let survPeerSeq         = 0;
+let survPeerNames      = {};
 let svuKitIds      = [];
 let svuBagIds      = [];
 let svuGearCmds      = [];
@@ -4615,6 +4616,7 @@ export function survOnSvpeersBang(text        )       {
         let dv      = survView();
         let t      = survX.sp_svp_tab();
         let n      = Math.min(ents.length, 12);
+        survPeerNames = {};
         {
             let i         = 0;
             while (true) {
@@ -4625,12 +4627,16 @@ export function survOnSvpeersBang(text        )       {
                         let nm      = ("" + f[0]).slice(0, 31);
                         let job      = ("" + f[3]).slice(0, 3);
                         let tg         = ("" + f[7]);
+                        let key         = survHash(("" + "peer:" + nm));
+                        if ((nm.length > 0)) {
+                            survPeerNames[("" + key)] = nm;
+                        }
                         dv.setFloat32(e, parseFloat(f[1]), true);
                         dv.setFloat32((e + 4), parseFloat(f[2]), true);
                         dv.setInt32((e + 8), parseInt(f[4], 10), true);
                         dv.setInt32((e + 12), parseInt(f[5], 10), true);
                         dv.setInt32((e + 16), parseInt(f[6], 10), true);
-                        dv.setInt32((e + 20), survHash(("" + "peer:" + nm)), true);
+                        dv.setInt32((e + 20), key, true);
                         dv.setInt32((e + 24), (((tg === "-") || (tg === "undefined")) ? 0 : survHash(("" + "mob:" + tg))), true);
                         {
                             let k         = 0;
@@ -5453,6 +5459,20 @@ export function svuTargetId(key        )         {
     }
 }
 
+export function svuTargetName(key        )         {
+    {
+        let nm      = survPeerNames[("" + key)];
+        return (((typeof nm) === "string") ? nm : "");
+    }
+}
+
+export function svuTargetLabel(key        )         {
+    {
+        let id         = svuTargetId(key);
+        return ((id.length > 0) ? id : svuTargetName(key));
+    }
+}
+
 export function svuLine(raw        , tid        )         {
     {
         let l      = raw.trim().replace(new RegExp("^/(?!p(?:\\s|$))"), "");
@@ -5463,7 +5483,7 @@ export function svuLine(raw        , tid        )         {
 export function svuRunMacroBang(i        , key        )       {
     {
         let m      = svuMacros()[i];
-        let tid         = svuTargetId(key);
+        let tid         = svuTargetLabel(key);
         let at         = svuNow;
         if ((!((m == null)))) {
             {
@@ -5506,10 +5526,15 @@ export function svuUseKitBang(i        , key        )       {
                 let id      = f[1];
                 let tgt         = svuInt(f[2]);
                 let tid         = svuTargetId(key);
+                let pnm         = svuTargetName(key);
                 if (((tgt <= 1) && ((tid.length > 0) && (key !== svuSrvTgt)))) {
                     gfdCommandBang(("" + "attack " + tid));
                 }
-                gfdCommandBang(("" + verb + " " + id));
+                if (((tgt === 3) && (pnm.length > 0))) {
+                    gfdCommandBang(("" + verb + " " + id + " " + pnm));
+                } else {
+                    gfdCommandBang(("" + verb + " " + id));
+                }
             }
         }
     }

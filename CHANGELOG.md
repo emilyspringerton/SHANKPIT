@@ -1,4 +1,5 @@
 ## 2026-12-03
+- feat(netkit): **other players are Tab targetable in Hamr World** (PARENA 198ee7b): `survival.wasm` and `nk-host.js` regenerated. Tab's ring covers the drawn peers (KO'd skipped) as well as the mobs; the selection rides REFLUX to the interface, so a Cure, Protect, Refresh, bard song or druid heal from the kit on another hero is sent by name (`cast refresh Zzzvvi`) and the server resolves it in the zone -- the GUI can cast on other characters as chat does. `verify-web-bundle.mjs` clean; PARENA target test 9/9, all 16 survival suites 475.
 - fix(netkit): **Refresh's cast animation actually reaches the page** (PARENA 143c8a2, 90474d8): the animation and its low-key synth cues landed in PARENA, but the committed `survival.wasm` predated them, so the browser ran the old cast code. `survival.wasm` rebuilt from the current mods; `tests/shankpit_survival_refresh_test.mjs` 21/21, `verify-web-bundle.mjs` clean. `nk-host.js` unchanged.
 
 ## 2026-12-01
