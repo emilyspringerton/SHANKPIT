@@ -17,6 +17,7 @@
 extern uint8_t parena_mem[];
 int sp_fb_addr(void);
 int sp_phase(void);
+int sp_menu_open(void);
 float sp_hero_x(void);
 float sp_hero_z(void);
 void sp_song_render(int s);
@@ -70,6 +71,8 @@ static int picture_matches(uint8_t *px) {
     return bad == 0;
 }
 
+
+
 int main(int argc, char **argv) {
     CHECK(hamr_world_keycode(SDLK_w) == 87 && hamr_world_keycode(SDLK_RETURN) == 13 && hamr_world_keycode(SDLK_UP) == 38 &&
           hamr_world_keycode(SDLK_SLASH) == 191 && hamr_world_keycode(SDLK_5) == 53, "SDL keys map to the page's keyCodes");
@@ -88,6 +91,11 @@ int main(int argc, char **argv) {
     CHECK(hamr_world_start(), "starts");
     CHECK(frames(5) && sp_phase() == 0, "the title screen is up (phase %d)", sp_phase());
     CHECK(picture_matches(px), "the window shows the game's picture, pixel for pixel (title)");
+
+    push_key(SDLK_m, 1); frames(1); push_key(SDLK_m, 0); frames(1);
+    CHECK(sp_menu_open() == 1, "M opens the survival menu");
+    push_key(SDLK_ESCAPE, 1); int menu_stay = frames(2); push_key(SDLK_ESCAPE, 0); frames(1);
+    CHECK(menu_stay && sp_menu_open() == 0, "Esc closes the menu and keeps Hamr World running");
 
     push_click(640, 408, 1); frames(1); push_click(640, 408, 0);   /* PLAY: the picture's (320, 204) */
     frames(60);
