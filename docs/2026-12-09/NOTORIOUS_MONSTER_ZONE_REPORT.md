@@ -4,34 +4,37 @@
 **Scope:** Hamr World (`wotan.okemily.com/GFD/hamr/`) fighting GoblinFoxDragon's notorious monsters in
 Meadow, Swampville, Caves and Hills. Why the Swampville NMs cannot be attacked, why one of them reads as
 the wrong name, and why the Bone Knight in Caves is always standing there.
-**Status:** diagnosis only — **no code changed**. Every claim has a file:line, and §10 has the commands to
-re-check it.
+**Status:** diagnosis + **partial fix** — causes 1 and 2 are fixed in `GoblinFoxDragon` `3e3ad27`
+(2026-12-09); cause 3 is still open and needs a design call. See §14 for what landed, what was run, and
+what's next. Every claim below still has a file:line, and §12 has the commands to re-check it.
 
 ---
 
 ## 1. TL;DR
 
-There are **three separate server bugs** in the NM spawn path, plus one client consequence:
+There are **three separate server bugs** in the NM spawn path, plus one client consequence.
+**1 and 2 are fixed as of 2026-12-09 (§14); 3 is not.**
 
-1. **NMs are spawned with `SceneID: 0`.** `nmMobFor()` never sets a scene or a position, and
+1. **NMs are spawned with `SceneID: 0`.** *Fixed (§14).* `nmMobFor()` never sets a scene or a position, and
    `Registry.Spawn()` does not default it. Every NM in zones 1/2/3 therefore carries `SceneID 0`.
    `ReadyToSwing()` refuses any mob whose `SceneID` differs from the player's zone
    (`server/mob/mob.go:576-578`), and the SURVIVAL loop deliberately swallows that specific error
    (`apps2/mud/main.go:2012-2013`). **No swing ever lands, and the client is told nothing.**
    The Meadow's King Worm is the one starter NM that works — because zone 0 *is* the zero value.
 
-2. **NMs are spawned at the origin (0,0), not next to their placeholder.** `nmMobFor()` leaves `Pos` and
+2. **NMs are spawned at the origin (0,0), not next to their placeholder.** *Fixed (§14).* `nmMobFor()` leaves `Pos` and
    `HomePos` zero. Caves' own spawn point is `(0,4,0)` (`server/zone/zone.go:76`), so the Bone Knight
    stands on the exact spot the room puts you. In Swampville, `nm-marsh-leech` (Lady Sanguine) and the
    data-driven `nm-slime-king` (Blorp the Slime King) both stand on the same point.
 
-3. **NMs are put in the ordinary 60-second corpse queue.** `resolveKill()` queues every non-HNM for a
+3. **NMs are put in the ordinary 60-second corpse queue.** *Still open — the next thing to do (§14).* `resolveKill()` queues every non-HNM for a
    `respawnDelay = 60s` revive at `HomePos` (`apps2/mud/main.go:1461-1468`, `:2174-2196`). That shadows
    their real 75/90-minute `RespawnMinutes` timer, whose own `Spawn()` call then fails silently because
-   the mob is already registered. So even if you kill one, it is back at (0,0) in a minute — hence
-   "always there".
+   the mob is already registered. So even if you kill one, it is back in a minute — at (0,0) as this
+   was diagnosed, and since §14 at its own home, but still in a minute — hence "always there".
 
-**The wrong name** is the two NMs standing on top of each other. The client picks a click target with
+**The wrong name** is the two NMs standing on top of each other — gone with cause 2, nothing in the
+naming code needed to change (§14). The paragraph below is the pre-fix behavior. The client picks a click target with
 `svc-zombie-at` (`PARENA/stdlib/shankpit_survival/sv_camera.prn:234-245`), which keeps the first puppet
 in slot order on a tie. Both project to the same pixel, so clicking the one you see can target the other
 one; the server then logs `You go after <id> (<Name>)` for the mob you did *not* click
@@ -437,11 +440,12 @@ nine will still be invisible until the client is rebuilt from current PARENA.
 
 ---
 
-## 10. What a fix looks like (not applied)
+## 10. What a fix looks like
 
-Smallest correct change, in order:
+Smallest correct change, in order. **A is applied (§14); B and C are not.**
 
-**A. Give every NM its zone and its own place.**
+**A. Give every NM its zone and its own place.** ✅ *applied 2026-12-09 — see §14 for what the code
+does now; the sketch below is what it was derived from.*
 
 - Pass the zone into `nmMobFor(zoneID, nmID)` and set `SceneID: zoneID`.
 - Set `Pos`/`HomePos` from the placeholder (or from the `NMRule` when it grows a position field). For
@@ -453,7 +457,7 @@ Smallest correct change, in order:
 - `nmMobFor` currently cannot see the zone at all (it only takes an id), so this is a signature change at
   both call sites (`:2398`, `:2407`).
 
-**B. Keep NMs out of the 60-second queue.**
+**B. Keep NMs out of the 60-second queue.** ⬜ *not applied — blocked on the design question below.*
 
 - In `resolveKill`, skip `nm-` as well as `hnm-`, or set the queue's `respawnAt` from
   `nmSpawn.RespawnMinutes`. The NM scheduler then has to use `Revive` (or check `Get` first and
@@ -462,7 +466,8 @@ Smallest correct change, in order:
   If the intent is "NMs repop on a fixed timer", delete the scheduler branch. Right now both exist and
   the 60-second one wins.
 
-**C. Fix the click tie only if NMs can still share a point.**
+**C. Fix the click tie only if NMs can still share a point.** ⬜ *not needed after A (mobs can now only
+share a point if two placeholders do).*
 
 Once A lands, the stack is gone and the click tie no longer matters. If two mobs can legitimately
 overlap later, `svc-zombie-at` should prefer the nearer projected depth or the mob under the cursor's
@@ -474,10 +479,14 @@ template and respawn bookkeeping.
 
 ---
 
-## 11. Tests that should exist (and do not)
+## 11. Tests that should exist
 
 `apps2/mud/svmobs_test.go` covers a dead NM being left out of `SVMOBS` (the `nm-gob` fixture in
-`TestSVPos_ArrivalSendsTheZoneMobsInSurvivalUnits`) and the reach/attack path for a normal worm. It never spawns a **live** NM. Add:
+`TestSVPos_ArrivalSendsTheZoneMobsInSurvivalUnits`) and the reach/attack path for a normal worm. It never spawned a **live** NM.
+
+**Added 2026-12-09:** tests 1 and 2 below, plus `TestNM_EveryStarterNMHasAZoneAndARealSpot` and
+`TestNM_SwampvilleNMsDoNotStack` (§14). **Tests 3 and 4 are still missing**, because they cover cause 3,
+which is unfixed.
 
 1. `TestNM_SpawnedInItsZoneCanBeHit`
    - build a Caves registry, `Spawn(nmMobFor(2, "nm-bone-knight"))`
@@ -558,3 +567,84 @@ click picker's first-slot tie-break makes one of them target the other and print
 Finally, the ordinary 60-second corpse queue revives starter NMs at that same origin, so even a killed
 one is back within a minute and the designed 75/90-minute timer never runs. Fix the template (zone +
 position), keep NMs out of the generic corpse queue, and the names fix themselves.
+
+---
+
+## 14. What was done (2026-12-09), and what's next
+
+Causes 1 and 2 are fixed. Cause 3 is untouched on purpose: it is the one part of §10 that needs a
+decision rather than a patch.
+
+**Commit:** `GoblinFoxDragon` `3e3ad27` — *"fix(mud): starter NMs spawn in their own zone, next to
+their placeholder"* (pushed to `master`). Not deployed; the live MUD still runs `917dac5` until
+someone restarts it.
+
+### The change
+
+`apps2/mud/main.go`:
+
+- `nmMobFor(zoneID int, nmID string)` now stamps `SceneID` from the zone it is being spawned into.
+  The per-NM stat block moved verbatim into a new `nmMobTemplate(nmID)`, which deliberately stays
+  zone-less. Two call sites updated: the window-open path (`tickAll`, the `gw.nmSpawns` loop) and
+  the respawn scheduler (`gw.nmSched.Tick`).
+- `nmPlace(m, reg, zoneID, placeholderID)` sets `Pos` **and** `HomePos` to the same resolved spot,
+  via `nmAnchorPos`:
+  1. the placeholder's own `HomePos` plus `(+3, Y, +3)` — the same step `mob.ApplyVariant` uses to
+     put a variant beside its base kind. A dead mob stays in the registry with its `HomePos`
+     intact, so a placeholder the player already killed still lends a home;
+  2. otherwise the NM's fixed spot in `nmFixedAnchors`. Only `nm-ancient-wolf` needs one (it is
+     window-only, no placeholder): `{X: 4, Y: 11, Z: -46}`, just past the north perimeter wolf of
+     `server/mob/hills.go`'s own 42u wolf ring — the "Hills far north" spot `nm.HillsNMs` documents;
+  3. otherwise a ring 12u out from the zone's own arrival point (`zone.DefaultZones`).
+  It cannot return `(0,0)`, so the "standing on the arrival point" symptom cannot come back through
+  this path.
+- `nmPlaceholderOf(zoneID, nmID)` looks the definition back up for the scheduler path, so a re-popped
+  NM is placed exactly like a window-spawned one. (That path still fails on the duplicate id — cause 3
+  — so this only matters once B lands.)
+
+Because `HomePos` is real now, the ordinary corpse-queue revive at `d.m.HomePos` (`main.go:2183-2189`)
+revives NMs at their own ground too, not at the origin.
+
+### The wrong-name symptom
+
+Fixed as a consequence, as §7 predicted: Swampville's two NMs now stand by their own placeholders
+instead of on the same pixel — Lady Sanguine beside `leech-swamp-0` at `(23,1,3)` (inner ring, r≈20)
+and Blorp beside whichever slime the registration loop took first, `(35,1,3)` for `slime-swamp-0`
+(outer ring, r≈32), 12u apart — so the click picker's first-slot tie-break has nothing to tie. No
+change to `svc-zombie-at`, `svMobsLine`, `Label()` or the client.
+
+### Tests added (`apps2/mud/svmobs_test.go`)
+
+| Test | What it pins |
+|---|---|
+| `TestNM_SpawnedInItsZoneCanBeHit` | a Caves player standing on the Bone Knight gets a swing (`ReadyToSwing` returns its id); the same mob is still `ErrOutOfRange` from Swampville, so this is a real zone and not a bypassed gate. Also asserts the *raw template* is unreachable — i.e. the pre-fix world |
+| `TestNM_SpawnedNextToItsPlaceholder` | `SceneID == zone`, `Pos != (0,0)`, `HomePos == Pos`, and the NM is within 10u of its placeholder |
+| `TestNM_EveryStarterNMHasAZoneAndARealSpot` | every one of the seven starter NMs, with **no** placeholder alive, still gets its zone and a non-origin spot (the fallbacks) |
+| `TestNM_SwampvilleNMsDoNotStack` | Lady Sanguine and Blorp land on different positions |
+
+### Verification actually run
+
+- `go vet ./apps2/mud/` — clean.
+- `go build ./...` — clean.
+- `go test ./apps2/mud/` — whole package passes, including the four new tests.
+- `gofmt -l` on the two touched files — clean. (`svkit.go` and `svzone_test.go` were already
+  unformatted before this change and were left alone.)
+
+**Not verified:** the live game. This box still has no browser and no IDUNA SSO token for
+`wss://wotan.okemily.com/GFD/ws`, and nothing was deployed, so the end-to-end check in §12 is still
+one action for a signed-in player after a restart.
+
+### Next steps, in order
+
+1. **Decide the NM respawn model** — the only blocker left. Either (a) NMs come back on their designed
+   75/90-minute timer after the placeholder window, or (b) they repop on a fixed timer. Then apply
+   §10-B: skip `nm-` in `resolveKill`'s corpse queue, and have the scheduler `Revive` (or `Get`-then-
+   `Revive`) instead of `Spawn`, exactly as `hnmSpawn` already does. Add §11 tests 3 and 4 with it.
+2. **Deploy and watch one NM.** Restart the MUD on `3e3ad27`, then walk into Caves: the Bone Knight
+   should be by `skeleton-caves-0` at `(13,4,-39)`, not under the room spawn, and a click should
+   produce a real swing. Same in Swampville — the two NMs should visibly be in different places.
+3. **Close the client skew (§9).** Rebuild `nk-host.js` from current `PARENA` and redeploy the
+   Hamr bundle so `SVACTORS` is understood. Independent of NMs, but it is what makes a dead NM's
+   corpse and any NM past the nearest nine visible once they're killable.
+4. **Then the click tie (§10-C), only if needed.** After step 2, mobs can only overlap when two
+   placeholders do; if that ever happens, prefer the nearer projected depth instead of the first slot.
