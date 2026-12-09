@@ -275,9 +275,15 @@ Ordered by "smallest change that removes the lie", each with its cost:
 
 1. **Make the filename honest (one line).** Build to `.../GFD/hamr/survival.wasm` directly, or `cp` it to that
    name, and drop the dead `rm -rf "$site/shankpit"`. Then *also* assert it:
-   `cmp "$RUNNER_TEMP/shankpit/shankpit-survival.wasm" "$site/GFD/hamr/survival.wasm"`.
+   `cmp "$RUNNER_TEMP/shankpit/survival.wasm" "$site/GFD/hamr/survival.wasm"`.
    Cost: trivial. This alone unblocks Hamr World — **but see hazard 1 in §6: it silently pairs a 12-06 wasm with a
    12-03 host.** Ship the host in the same change or you trade one bug for a worse one.
+
+   > **Applied 2026-12-09.** Hazard 1 turned out not to bite here, and it was checked rather than assumed: the fresh
+   > module exports 2546 names vs the committed 2504 — a strict superset, 42 added (`sva_*`, the SVACTORS view) and
+   > **none removed** — and no PARENA commit after `10b65db` touched `stdlib/netkit/host/`, so the 12-03 host still
+   > matches the 12-06 wasm. Re-check this before shipping any future PARENA change that edits the host or drops an
+   > export. Fixes 2–5 below are still open.
 2. **Build the host too.** `PARENA/stdlib/netkit/host/nk_host_survival.prn` → TS → `nk-host.js` is the missing half.
    PARENA already does this in `build_netkit_web.sh`; the decision is whether WOTAN calls that script (gets all
    seven artifacts from one place, one source of truth) or shells out to the narrow host build. **Calling
