@@ -47,7 +47,7 @@
 de9c4c6a7d91195216c56ba7002be6bafaf91dfdb9e205d1f8f8a32e9eebde7a  duck.png
 6326f18fd5fe4c4990cc54e3812880fd54dd149efe08b43a8a0dddf7292b8f98  sprites.png
 dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
-5341f8741c5b77f8ff9df2cf2eba14fc2b511b2d9cafa24fae56500e0db0794d  survival.wasm
+24e8ecd4e1abefe52a9899fc669fc80bfdfeb30800101159f473904418e2a8f3  survival.wasm
 # UPDATE 2026-11-28 (mouse + keyboard like an FPS / WoW; PARENA after c5fd534): nk-host.js regenerated (netkitMouse, surv-capture-sync!); wasm files reproduced byte for byte.
 # UPDATE 2026-11-28 (SURVIVAL zones + GFD drawer; PARENA after 45f9a3c): nk-host.js, survival.wasm, index.html, netkit.css updated; netkit.wasm/netkit-lite.wasm reproduced.
 # UPDATE 2026-11-28 (GFD hardware typing): nk-host.js regenerated (gfd-on-keydown); wasm files unchanged.
@@ -134,3 +134,9 @@ dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
 #   assembler (survActor*) that the vendored copy had been missing since the peers work -- source and this bundle had drifted. netkit.wasm,
 #   netkit-lite.wasm, nkterm.wasm and oui.bin reproduced byte for byte; brawlpit.wasm left as WOTAN's copy (a local rebuild differs).
 #   verify-web-bundle.mjs ok (survival.wasm 627272 bytes, 0 imports, 8 MB fixed; 214 page exports all present).
+# UPDATE 2026-12-10 (PARENA, the crafting window's menu entry point): survival.wasm rebuilt (scripts/build_shankpit_survival_wasm.sh,
+#   LLVM 18, node 22.23) -- nk-host.js is unchanged, since no host file changed. The FFXI menu's last row is now CRAFT: it closes the
+#   menu and opens the crafting window the same way K does, so the window is reachable from the menu a hero actually uses. sv_camera.prn
+#   now runs svcr-cmd! before svu-cmd!, or the menu's Enter would have opened the window and crafted its first recipe on one press.
+#   verify-web-bundle.mjs ok (survival.wasm 627570 bytes, 0 imports, 8 MB fixed; 214 page exports all present). WOTAN/GFD/hamr has the
+#   same survival.wasm.
