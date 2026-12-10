@@ -38,7 +38,7 @@
 # sha256  file
 983d64fb472cdbce178db92194bbff609510335920087befacae0c07379a03cf  index.html
 69cb07f342b92c3050795e1292e10542d99b7f3cdaa80d17ef4b0ee9cb267ffb  netkit.css
-83ba291b6dbfab77de4bbf1376a5d82d5f04d083978274f1d22a33b6766be70e  nk-host.js
+005dc6939dd6ad6e46db2a599aba27d4c1c18947414fded8cf4a916d860f47c1  nk-host.js
 2bf2a0ee6f7cdd821dcbf8a37911156618ef784e46d504abea751dea31c34c61  netkit.wasm
 9a1a8896cc20819b5a28ad2d4f4f982afce81a9ab24b1bcebfcab21eb228a768  netkit-lite.wasm
 71670ff4ea38a4b15a536bbb69d6ec743cff1109c1c3c66d6b1837e9d6b6051b  nkterm.wasm
@@ -47,7 +47,7 @@
 de9c4c6a7d91195216c56ba7002be6bafaf91dfdb9e205d1f8f8a32e9eebde7a  duck.png
 6326f18fd5fe4c4990cc54e3812880fd54dd149efe08b43a8a0dddf7292b8f98  sprites.png
 dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
-a5071aec1ec403825ae4eda9dbf3341bdd9d5b06df0140914c64b8ab9ff15de2  survival.wasm
+5341f8741c5b77f8ff9df2cf2eba14fc2b511b2d9cafa24fae56500e0db0794d  survival.wasm
 # UPDATE 2026-11-28 (mouse + keyboard like an FPS / WoW; PARENA after c5fd534): nk-host.js regenerated (netkitMouse, surv-capture-sync!); wasm files reproduced byte for byte.
 # UPDATE 2026-11-28 (SURVIVAL zones + GFD drawer; PARENA after 45f9a3c): nk-host.js, survival.wasm, index.html, netkit.css updated; netkit.wasm/netkit-lite.wasm reproduced.
 # UPDATE 2026-11-28 (GFD hardware typing): nk-host.js regenerated (gfd-on-keydown); wasm files unchanged.
@@ -126,3 +126,11 @@ a5071aec1ec403825ae4eda9dbf3341bdd9d5b06df0140914c64b8ab9ff15de2  survival.wasm
 #   including the new shankpit_survival_sky_test.mjs); tests/hamr_world_native_test.sh 8 pass (native == wasm);
 #   android-netkit/tools/verify-web-bundle.mjs ok. netkit.wasm, netkit-lite.wasm, nkterm.wasm, brawlpit.wasm, oui.bin and both
 #   PNGs reproduced byte for byte.
+# UPDATE 2026-12-10 (PARENA c4feffa + GoblinFoxDragon a3469d9, the crafting window): nk-host.js and survival.wasm regenerated with
+#   scripts/build_netkit_web.sh (LLVM 18, node 22.23). survival.wasm gains stdlib/shankpit_survival/sv_craft.prn: K opens the server-priced
+#   list of what the hero can make, arrows scroll, Enter (or Right / pad A) crafts the selected recipe, and two stacked tooltips show the
+#   reagents above and the output with its kind, HQ flags and stats below. nk-host.js gains the SVCRAFT assembler (svc-*: chunks -> the
+#   192-byte table at sv-base + 114688, the current and previous id arrays, kinds 12/13 in the request ring). It also picks up the SVACTORS
+#   assembler (survActor*) that the vendored copy had been missing since the peers work -- source and this bundle had drifted. netkit.wasm,
+#   netkit-lite.wasm, nkterm.wasm and oui.bin reproduced byte for byte; brawlpit.wasm left as WOTAN's copy (a local rebuild differs).
+#   verify-web-bundle.mjs ok (survival.wasm 627272 bytes, 0 imports, 8 MB fixed; 214 page exports all present).
