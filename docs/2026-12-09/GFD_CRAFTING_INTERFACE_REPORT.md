@@ -1,7 +1,7 @@
 # A crafting interface for Hamr World: server-priced recipes, a fixed `SVCRAFT` table, and two tooltips
 
 **Date:** 2026-12-09
-**Scope:** implementation/diagnosis report and engineering specification. **No game code was changed for this report.**
+**Scope:** implementation/diagnosis report and engineering specification. Written 2026-12-09; **built 2026-12-10** — §0 records what shipped and the three places where the source contradicted this plan.
 **Repos read:** `PARENA` (Hamr World / `stdlib/shankpit_survival/`), `GoblinFoxDragon` (`apps2/mud/`, `server/craft/`), `SHANKPIT` (reports only).
 **Question:** the founder wants a super-basic crafting window: a scrollable list of the items the hero can make from the crystals and materials actually in the bag, the number of attempts affordable, Enter to craft, and (v2) two stacked tooltips to the right — reagents above, the output item and its stats below. Google supplied a server-authoritative plan built around a fixed-stride `SVCRAFT` table in `parena_mem`. Which parts of that plan fit this codebase, what is wrong with its table, and what exactly has to be built?
 
@@ -21,6 +21,30 @@ The recommended build is therefore:
 - v2 draws both tooltips in the wasm from strings that were already packed in v1, so v2 needs no server or wire change.
 
 The rest of this report gives the evidence, the exact layouts, the code sketches, the edge cases, and a phased order.
+
+---
+
+## 0. Implementation status (2026-12-10)
+
+**Phases 0, 1 and 2 are built. Phase 3 is not started.** The split survived; three details in this report did not.
+
+| Half | File | What is in it |
+| --- | --- | --- |
+| server | `GoblinFoxDragon/apps2/mud/svcraft.go` | `craftCost`, `maxCraftable`, `craftRows` (guild, crystal element, result kind, flags, reagent text, stat text), the `SVCRAFT` chunk encoder, and the `svcraft open / off / refresh` command in `main.go`'s command switch. `cmdCraft` sets `p.svCraftForce` at the end of its loop so a craft refreshes the window |
+| server wiring | `apps2/mud/main.go`, `svmobs.go` | player state `svCraftOpen / Force / Last / Sig`; `case "svcraft"` after `case "svitem"`; `svSendCraft` inside `svBroadcastMobs`; the state is cleared when the hero arrives in a zone, and the page host clears the table on `SVZONE` |
+| wasm | `PARENA/stdlib/shankpit_survival/sv_craft.prn` | table readers, the list, the two tooltips, `K` (key 75) to open and close, arrows, Enter / Right / pad A to craft, Esc / Backspace to close, selection kept by recipe ID, `sp_svcr_*` exports |
+| host | `PARENA/stdlib/netkit/host/nk_host_svui.prn` | chunk assembler and the 192-byte table writer, `svc-ids` / `svc-ids-prev` and their sequences, `svc-id-for`, request kinds 12 (craft) and 13 (open/off) |
+| tests | `apps2/mud/svcraft_test.go`, `PARENA/tests/shankpit_survival_craft_test.mjs` | 13 Go tests (counts, packing, the whole book's name / reagent / stat / line budget); 37 wasm checks (assembly, drawing, clamp, ID-stable selection, the craft request, both tooltips) |
+
+What the build corrected:
+
+1. **State words are G 788–793, not 723 / 725–729.** `723` is `g-svk-col` (`sv_cast.prn:24`); the cast alone runs 720–723 plus 748, the song 730–736, the camera 742–747, the town 724. The free run starts above the sky's last word, `g-svsky-pow` 787, still inside the 1024-word G region: `g-svcr-wait` 788, `-open` 789, `-sel` 790, `-top` 791, `-flash-t` 792, `-rseq` 793 (§1.6 is corrected below).
+2. **A tooltip line is 28 characters, not 32.** 220 px of box draws 28 glyphs at 7 px, while the 72-byte reagent field can hold more than the box can draw. The server packs every line to `svCraftLineChars = 28`, joins a fourth and later reagent onto the third line as `A x1, B x1`, and when 71 bytes still overflow it drops a whole line and ends the last with ` ...` rather than cutting a name (§4.4, §6.2).
+3. **Enter must not also open the menu.** The sketch had Enter craft *and* fall through to `svu-cmd!`; `svu-cmd!` now returns early while the window is up, and `M` closes the window instead of opening the menu behind it.
+
+Two layout numbers moved for the same reason: the output box is 52 px tall (48 fit one stat line, not two), and the tooltip column clamps to `96..194`, so its last box ends at 308, four pixels above the action bars at 312.
+
+**Not verified here:** the panel and both tooltips were laid out from the known HUD rectangles and were never seen on screen (no browser on the build host); the host assembler has no automated test because the host `.prn` files have no harness — it was compile-checked and reviewed only; the native Hamr World host (`hamr_world_host.c`) has no `SVCRAFT` assembler, so the window stays empty there. Phase 3 is untouched: no mouse wheel, no guild filter, no Shift+Enter for a count, still 64 rows.
 
 ---
 
@@ -138,15 +162,15 @@ The obvious `700..719` block is already the menu’s:
 - `stdlib/shankpit_survival/sv_cast.prn:21-25` — `g-svk-t` 720 through `g-svk-fx` 748.
 - `stdlib/shankpit_survival/sv_town.prn:49` — `g-svtn-here` 724.
 
-`723` and `725..729` are unused by the current survival module set. Crafting should use those, not `700..703`:
+`723` is **not** free: it is `g-svk-col` (`sv_cast.prn:24`), and 720–723 plus 748 are the cast's, 730–736 the song's, 742–747 the camera's, 724 the town's. The free run starts above the sky's last word, `g-svsky-pow` 787 (`sv_sky.prn:68`), still inside the 1024-word G region. Crafting uses 788–793 (as built, §0):
 
 ```text
-g-svcr-wait     723   ticks since the window opened with no snapshot
-g-svcr-open     725   1 = the crafting window is up
-g-svcr-sel      726   selected absolute row
-g-svcr-top      727   first visible row
-g-svcr-flash-t  728   ticks of the "CRAFTING..." line
-g-svcr-rseq     729   table sequence already applied
+g-svcr-wait     788   ticks since the window opened with no snapshot
+g-svcr-open     789   1 = the crafting window is up
+g-svcr-sel      790   selected absolute row
+g-svcr-top      791   first visible row
+g-svcr-flash-t  792   ticks of the "CRAFTING..." line
+g-svcr-rseq     793   table sequence already applied
 ```
 
 This deliberately uses a `svcr-` prefix. `svc-` is already the camera (`sv_camera.prn` `svc-cmd!`, `svc-tp?`, etc.); naming the craft module `svc-*` would collide.
@@ -591,7 +615,7 @@ Format decisions:
 - `Name xN` is the requirement. It is shorter than `Name have/need` and answers the founder’s actual question (“what do I need?”).
 - The crystal is a line, not a separate header. That keeps the client from needing a crystal-name table; `crystal_elem` is only the color.
 - One line per reagent makes wrapping on the client trivial and makes truncation visible as a missing line rather than a cut word.
-- The server should wrap a line that would exceed the table budget. With 72 bytes and the longest display name around 29, a 29-char name plus ` x99` is 33 bytes; two such lines plus a newline fit in 68. If a future recipe exceeds 71 bytes, the server should shorten with `...` and log it; silently cutting mid-UTF-8 would be worse (the current content is ASCII).
+- The server must pack to the **box**, not to the field. 72 bytes can hold a line the 220 px tooltip cannot draw, so every line is clipped to `svCraftLineChars = 28` (`svCraftClip` appends `...`, §0). That is what makes `Copper Ingot x99` (16) or `Shell Steel Cutlass x12` (23) fit, and what makes a 29-character name plus a count not fit — the affordable count already has its own place in the tooltip header (§6.2), so a name can be a line by itself. A fourth reagent joins the third as `A x1, B x1`; if 71 bytes still overflow, drop a whole line and end the last with ` ...`; silently cutting mid-UTF-8 would be worse (the current content is ASCII).
 
 ### 4.5 Output stats
 
@@ -1117,7 +1141,9 @@ if lines == 0:
 
 The crystal line is inside `reagents`, so the client does not need a crystal-name table. `crystal_elem` only colors the header. The server packs `Name xN`; v2.1 can change that to `Name have/need` without a layout change, because the field is just text.
 
-If `reagents` has more than three lines, the server must fold it into three lines or the client must draw a final `...`. With 72 bytes and one reagent per line, three lines cover all current recipes except a few with four ingredients. For a four-ingredient recipe, the server can join the last two as `A x1, B x1` on one line. That is a server formatting decision; the table has room.
+If `reagents` has more than three lines, the server must fold it into three lines or the client must draw a final `...`. With 72 bytes and one reagent per line, three lines cover all current recipes except a few with four ingredients. For a four-ingredient recipe, the server joins the last two as `A x1, B x1` on one line (as built, §0); if the field still overflows it drops a line and marks the last with ` ...`. The client reads each line with a 28-character cap, so nothing can spill out of the 220 px box.
+
+The `xN` in the header is the selected row's affordable attempts (`max_count`), not the reagent quantity — the reagent quantities stay on their own lines.
 
 ### 6.3 Bottom box: output
 
@@ -1287,7 +1313,7 @@ There is no existing standalone host test harness for `nk_host_svui.prn`, but th
 
 ## 8. Phased plan
 
-### Phase 0 — server preview (no UI)
+### Phase 0 — server preview (no UI) — **done 2026-12-10**
 
 - add `craftCost`, `maxCraftable`, `craftRows`;
 - add `svcraft open/off` state and `svSendCraft`;
@@ -1296,7 +1322,7 @@ There is no existing standalone host test harness for `nk_host_svui.prn`, but th
 
 **Done when:** a Go test can print a `SVCRAFT` line whose rows and counts match a hand-computed inventory.
 
-### Phase 1 — v1 window
+### Phase 1 — v1 window — **done 2026-12-10**
 
 - add `sv_craft.prn` to `MODULES`;
 - add table accessors, G words, open/close/input, scroll/clamp, selection-by-ID, request ring;
@@ -1306,7 +1332,7 @@ There is no existing standalone host test harness for `nk_host_svui.prn`, but th
 
 **Done when:** in a live zone, `K` opens a list that matches the server, Enter crafts the selected recipe, and the list updates after the craft.
 
-### Phase 2 — v2 tooltips
+### Phase 2 — v2 tooltips — **done 2026-12-10**
 
 - add `svcr-tip!` and the two boxes;
 - add the line reader and clipping;
@@ -1315,7 +1341,7 @@ There is no existing standalone host test harness for `nk_host_svui.prn`, but th
 
 **Done when:** both boxes show the selected recipe’s reagents and output stats, and the layout stays inside the safe area at the top and bottom of the list.
 
-### Phase 3 — polish (only if wanted)
+### Phase 3 — polish (only if wanted) — **not started**
 
 - success-chance hint (requires a new packed byte or a second server field);
 - filter by guild or “only affordable”;
@@ -1357,7 +1383,7 @@ None of Phase 3 is required for the founder’s request.
 - `SVACTORS` is at `sv-base + 98304`, 64-byte header, 128 × 96-byte entries, ends at `110656` (`sv_actors.prn:15-26`).
 - `sv-base = 524288` (`sv_mod.prn:24`).
 - The region at `114688` is free; the next known table is at `135168` (`nk_host_survival.prn:1085`).
-- G words 700–717 are the menu, 720–722 are the cast, 724 is town; 723 and 725–729 are unused by the current modules.
+- G words 700–717 are the menu, 720–723 and 748 the cast, 730–736 the song, 742–747 the camera, 724 the town; the last word below the craft block is `g-svsky-pow` 787, so 788–793 are the first free words of that run.
 - The wasm cannot call the host directly; `svu-req!` is the request ring, and `svu-requests!` is the drain (`sv_ui.prn:120-125`, `nk_host_svui.prn:416-441`).
 - The existing item tooltip is host-DOM, positioned with `sp_menu_x` / `sp_menu_row_y` (`nk_host_svui.prn:444-479`).
 - The draw primitives (`panel`, `fill-rect-a`, `draw-text-at`, `text-width-at`) exist and are used throughout `sv_ui.prn`.
@@ -1370,6 +1396,13 @@ None of Phase 3 is required for the founder’s request.
 - The host’s actual module concatenation order was not built; the `svc-ids` visibility note in §9 is a real build-time check.
 - The `SVCRAFT` chunk limit of ~860 bytes is a calculation, not a throughput measurement. The existing `SVACTORS` 900-byte limit is verified.
 - No live GFD session, no IDUNA token, no browser, and no `burrow`/`parena` binary were available. No crafting window was opened, no recipe was crafted, and no tooltip was rendered for this report.
+
+### Verified after the build (2026-12-10)
+
+- `go vet ./apps2/mud` is clean and the 13 tests in `apps2/mud/svcraft_test.go` pass; one of them walks all 265 recipes and asserts every ID fits 31 bytes, every reagent field 71, every stat field 47 and every drawn line 28 characters.
+- `scripts/build_shankpit_survival_wasm.sh` produces a wasm with 0 imports on the fixed 8 MB memory, and all 19 `shankpit_survival_*` suites pass, including the new `tests/shankpit_survival_craft_test.mjs` (37 checks).
+- The host bundle (`stdlib/netkit/host/MODULES` concatenated, TypeScript stripped) compiles and passes `node --check`.
+- Still not seen on screen and not played by a person: the panel, the tooltip column and the flash line were measured, not viewed.
 - The success/failure rates quoted as examples are from `synth.go` constants, not from a live combat/crafting log.
 
 ---
@@ -1391,4 +1424,4 @@ That gives the founder the requested window without a second recipe table, witho
 
 ---
 
-*Report generated 2026-12-09. No game code was modified.*
+*Report generated 2026-12-09. Built 2026-12-10: §0 lists the files, the tests and the three corrections.*
