@@ -33,6 +33,7 @@ The rest of this report gives the evidence, the exact layouts, the code sketches
 | server | `GoblinFoxDragon/apps2/mud/svcraft.go` | `craftCost`, `maxCraftable`, `craftRows` (guild, crystal element, result kind, flags, reagent text, stat text), the `SVCRAFT` chunk encoder, and the `svcraft open / off / refresh` command in `main.go`'s command switch. `cmdCraft` sets `p.svCraftForce` at the end of its loop so a craft refreshes the window |
 | server wiring | `apps2/mud/main.go`, `svmobs.go` | player state `svCraftOpen / Force / Last / Sig`; `case "svcraft"` after `case "svitem"`; `svSendCraft` inside `svBroadcastMobs`; the state is cleared when the hero arrives in a zone, and the page host clears the table on `SVZONE` |
 | wasm | `PARENA/stdlib/shankpit_survival/sv_craft.prn` | table readers, the list, the two tooltips, `K` (key 75) to open and close, arrows, Enter / Right / pad A to craft, Esc / Backspace to close, selection kept by recipe ID, `sp_svcr_*` exports |
+| wasm entry point | `PARENA/stdlib/shankpit_survival/sv_ui.prn` | the FFXI menu's last row, **Craft** (after SYSTEM), closes the menu and opens the same window, so the hero who only knows the menu finds it. It is not a page: `svu-choose!` takes it before the page mapping (§0.1) |
 | host | `PARENA/stdlib/netkit/host/nk_host_svui.prn` | chunk assembler and the 192-byte table writer, `svc-ids` / `svc-ids-prev` and their sequences, `svc-id-for`, request kinds 12 (craft) and 13 (open/off) |
 | tests | `apps2/mud/svcraft_test.go`, `PARENA/tests/shankpit_survival_craft_test.mjs` | 13 Go tests (counts, packing, the whole book's name / reagent / stat / line budget); 37 wasm checks (assembly, drawing, clamp, ID-stable selection, the craft request, both tooltips) |
 
@@ -40,9 +41,20 @@ What the build corrected:
 
 1. **State words are G 788–793, not 723 / 725–729.** `723` is `g-svk-col` (`sv_cast.prn:24`); the cast alone runs 720–723 plus 748, the song 730–736, the camera 742–747, the town 724. The free run starts above the sky's last word, `g-svsky-pow` 787, still inside the 1024-word G region: `g-svcr-wait` 788, `-open` 789, `-sel` 790, `-top` 791, `-flash-t` 792, `-rseq` 793 (§1.6 is corrected below).
 2. **A tooltip line is 28 characters, not 32.** 220 px of box draws 28 glyphs at 7 px, while the 72-byte reagent field can hold more than the box can draw. The server packs every line to `svCraftLineChars = 28`, joins a fourth and later reagent onto the third line as `A x1, B x1`, and when 71 bytes still overflow it drops a whole line and ends the last with ` ...` rather than cutting a name (§4.4, §6.2).
-3. **Enter must not also open the menu.** The sketch had Enter craft *and* fall through to `svu-cmd!`; `svu-cmd!` now returns early while the window is up, and `M` closes the window instead of opening the menu behind it.
+3. **Enter must not also open the menu.** The sketch had Enter craft *and* fall through to `svu-cmd!`; `svu-cmd!` now returns early while the window is up, and `M` closes the window instead of opening the menu behind it. (The same rule, from the other side, is what the menu's own Craft row needed — see §0.1.)
 
 Two layout numbers moved for the same reason: the output box is 52 px tall (48 fit one stat line, not two), and the tooltip column clamps to `96..194`, so its last box ends at 308, four pixels above the action bars at 312.
+
+### 0.1 The menu entry point (2026-12-10, after the first build)
+
+`K` was the only way in, and nothing in the interface said so. The FFXI menu now has a **Craft** row as its last row (the main page is 8 rows, `svu-craft-row` 7). Choosing it — Enter, Right, pad A or a tap — closes the menu (`svcr-open!` already does) and opens the window, which asks the host for a snapshot exactly as `K` does.
+
+Two consequences had to be handled:
+
+1. **The Enter that opens the window is not also Enter-craft.** The window reads its own open flag at the top of its key handler, so it only takes keys on the tick *after* it opened. That required `svcr-cmd!` to run **before** `svu-cmd!` in `sv_camera.prn`'s `mod-cmd!` (was: after), otherwise the menu had already opened the window by the time the craft handler read the flag — and the first recipe would have been crafted on the same press.
+2. **The row is last on purpose.** The main page maps row *i* to page *i + 1*; a page row for crafting would have shifted MACROS / GEAR / SYSTEM and every `g-svu-screen` constant with them. A last row that opens its own window is one branch in `svu-choose!`.
+
+`PARENA/tests/shankpit_survival_craft_test.mjs` now drives the menu route too (Up from Status wraps to Craft, Enter opens, no craft request on that press, the next Enter crafts), 45 checks. The test also sets the UI table's stat sequence, without which `svu-live?` is false and the menu is inert — the old 37 checks had been passing with the menu disabled.
 
 **Not verified here:** the panel and both tooltips were laid out from the known HUD rectangles and were never seen on screen (no browser on the build host); the host assembler has no automated test because the host `.prn` files have no harness — it was compile-checked and reviewed only; the native Hamr World host (`hamr_world_host.c`) has no `SVCRAFT` assembler, so the window stays empty there. Phase 3 is untouched: no mouse wheel, no guild filter, no Shift+Enter for a count, still 64 rows.
 
