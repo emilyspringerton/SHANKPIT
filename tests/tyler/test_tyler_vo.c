@@ -32,6 +32,7 @@ int g_shankpit_is_server = 0;
 #include "../../packages/audio/audio_wav.h"
 
 
+#ifdef TYLER_VH01_VOICE_GENERATED  /* T2-only helpers: unused (and -Wunused-function) without the generated voice tables */
 /* ---- compact SHA-256 (FIPS 180-4), just enough to verify assets/tyler_vo/MANIFEST.sha256 ---- */
 typedef struct { uint32_t h[8]; uint8_t buf[64]; uint64_t len; size_t fill; } Sha256;
 static const uint32_t K256[64] = {
@@ -80,6 +81,7 @@ static int wav_read(const char *path, WavInfo *w) {
     w->samples = (long)(w->bytes[40] | w->bytes[41] << 8 | w->bytes[42] << 16 | (uint32_t)w->bytes[43] << 24) / 2;
     return 1;
 }
+#endif /* TYLER_VH01_VOICE_GENERATED */
 
 static int g_fail = 0, g_pass = 0;
 #define CHECK(c, ...) do { if (!(c)) { printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); g_fail++; } else { g_pass++; } } while (0)
@@ -230,6 +232,8 @@ static void test_t6c_walks_toward_marker(void) {
 }
 
 
+/* T1/T2/T4 need the build-time generated voice tables; main() only calls them when those exist. */
+#ifdef TYLER_VH01_VOICE_GENERATED
 /* T2: the committed assets, the generated lines table and the coordinator's real timeline agree. */
 static void test_t2_assets_and_timeline(void) {
     /* manifest: sha256 + bytes + duration of every committed clip */
@@ -406,6 +410,7 @@ static void test_t4_driver_edge_cases(void) {
     n = tyler_voice_driver_step(&d, &lv, c, 4, &sa);
     CHECK(n == 1 && c[0].line_index == 2, "T4 ...and the line it could not emit is still emitted next step (not lost)");
 }
+#endif /* TYLER_VH01_VOICE_GENERATED */
 
 /* T7: each scene the lobby plays (E03 "Don't Check", FB01 flashback) runs its own coordinator from
  * its level JSON to exit, with every beat firing once in order. Same local setup as
