@@ -146,3 +146,8 @@ dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
 #   (price x qty) and Cancel on each of your orders; netkit.css edited by hand for it. survival.wasm carries PARENA b09edf2 (the crafting
 #   window moved right, out from under the chat log). netkit.wasm, netkit-lite.wasm, nkterm.wasm and oui.bin rebuilt byte for byte.
 #   verify-web-bundle.mjs PASS. WOTAN/GFD/hamr was not on this box and still has the older copy.
+# UPDATE 2026-12-12 (PARENA 8f4ebd5, the crafting window crafts): survival.wasm rebuilt (scripts/build_shankpit_survival_wasm.sh, LLVM 18;
+#   627152 bytes, sha256 9e4127815e1c29131fd8c84fdc2abd9f4d0ebeae0af256b9b19dc32c1f412280). Enter in the crafting window used to send the
+#   craft only within 120 ticks of the last SVCRAFT snapshot, and the server sends one only when the list changes, so after two seconds
+#   it did nothing; now it crafts. nk-host.js is unchanged. WOTAN/GFD/hamr gets this survival.wasm plus this nk-host.js and netkit.css
+#   (it was still on the 2026-12-10 copy, so the window there had not moved out from under the chat log either).
