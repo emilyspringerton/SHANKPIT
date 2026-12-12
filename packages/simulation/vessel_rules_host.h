@@ -38,6 +38,16 @@ int vessel_disconnect_throttle_decay_permille(void);
 int vessel_mount_reach_mm(void);
 int vessel_dismount_clearance_mm(void);
 int vessel_deck_max(void);
+int vessel_scene_sea_state(int scene);
+int vessel_moored_count(int scene);
+int vessel_moored_x_mm(int scene, int i);
+int vessel_moored_z_mm(int scene, int i);
+int vessel_moored_yaw_cdeg(int scene, int i);
+int vessel_beached_grip_permille(int a);
+int vessel_anchor_rode_mm(int a);
+int vessel_anchor_spring_n_per_m(int a);
+int vessel_anchor_damp_ns_per_m(int a);
+int vessel_anchor_drop_speed_cm_s(int a);
 
 static const VesselRules g_vessel_rules_parena = {
     vessel_archetype_count, vessel_mass_kg, vessel_hull_height_mm, vessel_beam_mm, vessel_length_mm, vessel_hull_hp,
@@ -47,6 +57,9 @@ static const VesselRules g_vessel_rules_parena = {
     vessel_planing_scale_permille, vessel_max_pitch_cdeg, vessel_max_roll_cdeg, vessel_angular_damp_permille,
     vessel_capsize_hold_ticks, vessel_capsize_recover_ticks, vessel_substep_threshold_cm_s,
     vessel_disconnect_throttle_decay_permille, vessel_mount_reach_mm, vessel_dismount_clearance_mm, vessel_deck_max,
+    vessel_scene_sea_state, vessel_moored_count, vessel_moored_x_mm, vessel_moored_z_mm, vessel_moored_yaw_cdeg,
+    vessel_beached_grip_permille, vessel_anchor_rode_mm, vessel_anchor_spring_n_per_m, vessel_anchor_damp_ns_per_m,
+    vessel_anchor_drop_speed_cm_s,
 };
 
 /* Returns 0, or -1 if the PARENA table asks for more hulls or probes than the host holds (the defaults then stay). */

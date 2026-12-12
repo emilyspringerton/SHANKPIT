@@ -34,6 +34,16 @@ int vessel_disconnect_throttle_decay_permille();
 int vessel_mount_reach_mm();
 int vessel_dismount_clearance_mm();
 int vessel_deck_max();
+int vessel_scene_sea_state(int);
+int vessel_moored_count(int);
+int vessel_moored_x_mm(int, int);
+int vessel_moored_z_mm(int, int);
+int vessel_moored_yaw_cdeg(int, int);
+int vessel_beached_grip_permille(int);
+int vessel_anchor_rode_mm(int);
+int vessel_anchor_spring_n_per_m(int);
+int vessel_anchor_damp_ns_per_m(int);
+int vessel_anchor_drop_speed_cm_s(int);
 
 int vessel_archetype_count(void) {
     return 1;
@@ -165,5 +175,53 @@ int vessel_dismount_clearance_mm(void) {
 
 int vessel_deck_max(void) {
     return 4;
+}
+
+int vessel_scene_sea_state(int scene __attribute__((unused))) {
+    if ((scene == 6)) {
+    return 1;
+    } else {
+    return -1;
+    }
+}
+
+int vessel_moored_count(int scene __attribute__((unused))) {
+    if ((scene == 6)) {
+    return 3;
+    } else {
+    return 0;
+    }
+}
+
+int vessel_moored_x_mm(int scene __attribute__((unused)), int i __attribute__((unused))) {
+    return (-735000 + (i * -14000));
+}
+
+int vessel_moored_z_mm(int scene __attribute__((unused)), int i __attribute__((unused))) {
+    return (-395000 + (i * 9000));
+}
+
+int vessel_moored_yaw_cdeg(int scene __attribute__((unused)), int i __attribute__((unused))) {
+    return -11800;
+}
+
+int vessel_beached_grip_permille(int a __attribute__((unused))) {
+    return 3000;
+}
+
+int vessel_anchor_rode_mm(int a __attribute__((unused))) {
+    return 3000;
+}
+
+int vessel_anchor_spring_n_per_m(int a __attribute__((unused))) {
+    return 2000;
+}
+
+int vessel_anchor_damp_ns_per_m(int a __attribute__((unused))) {
+    return 1600;
+}
+
+int vessel_anchor_drop_speed_cm_s(int a __attribute__((unused))) {
+    return 30;
 }
 

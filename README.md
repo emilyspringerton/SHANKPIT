@@ -940,6 +940,28 @@ knife, and the AR's grenade still fires on it. Honest limit: verified headless o
 no muzzle flash, no audio in this sandbox, so the *feel* of the spray is unproven, and net clients
 still see it only as the shooter's `is_shooting` animation.
 
+## Boats: skiffs on Poo Poo Island's sea (2026-12-12, SP-ARCH-VES-001 steps 1-3)
+
+- **What exists.** A boat physics slice and the server half. `packages/simulation/vessel.h` floats a probe hull on
+  `ocean.h`'s wave field: buoyancy pushed along the wave normal at each probe (so a beam sea rolls her), drag along and
+  across the hull, thrust, a rudder that needs flow (a stopped skiff cannot pivot), quaternion attitude clamped to
+  pitch/roll limits, a recoverable capsize, beaching (she grounds in the shallows and backs off; she cannot motor across
+  land), and an anchor. The numbers are a PARENA mod (`PARENA/stdlib/shankpit/vessel_rules.prn` ->
+  `packages/simulation/vessel_rules.c`, `make regen-vessel-rules`), including which scenes have a sea: **Poo Poo
+  Island**, whose terrain already fell to -22 m offshore, now has one at y = 0 (a swell), and the server moors three
+  skiffs off its marina at boot. They ride the island's snapshot as a fourth section of `PACKET_SNAPSHOT`
+  (`NetVessel`, 48 bytes); older clients stop reading before it.
+- **Numbers (from the tests).** A skiff floats at a 0.38 m draft, tops out at 4.5 m/s on full throttle (water drag, not
+  the 11 m/s clamp), planes 16 cm higher at speed, turns a 9 m circle in 14 s and closes it within 2 cm, and on her
+  anchor stays within her 3 m rode through 20 minutes of swell (unanchored, the swell carries one ~37 m an hour).
+- **Tests.** `make test-vessel` (129 checks, ASan+UBSan, `-ffp-contract=off`, includes bitwise determinism over 1000
+  ticks of tempest); `make test-vessel-wire` (the real `bin/shank_server` and a UDP client that walks the portals
+  Stadium -> garage -> island and reads the moored skiffs off the wire); `make check-vessel-rules`. All in CI.
+- **Not yet (honest limits).** Nobody can board or steer one: boarding, the helm and passengers (`vessel_interact.h`,
+  build step 4), and the client half -- reading the section, prediction, a hull model, the water surface, real menu
+  controls to board/helm/leave (steps 5-6) -- are next. Boats do not persist across a server restart (the founder wants
+  that, after hull ownership is scoped). Nothing draws water yet, so players still walk on the seabed.
+
 ## Vehicle controls: buggy chase camera + PARENA helicopter flight model (2026-10-02)
 
 - **Buggy is warthog-style.** The camera is a true orbit around the buggy (mouse / right stick swing it, pitch is

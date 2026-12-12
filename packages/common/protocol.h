@@ -1101,6 +1101,7 @@ typedef struct {
 #define VESSEL_FLAG_GROUNDED 2      /* keel on the bottom: half thrust, no planing (set by the host's terrain query) */
 #define VESSEL_FLAG_CAPSIZED 4      /* roll held at the limit: helm dead, throttle to zero, deck unwalkable */
 #define VESSEL_FLAG_HELMED   8      /* someone has the wheel */
+#define VESSEL_FLAG_ANCHORED 16     /* on her anchor at `anchor` (dropped at rest when unmanned, weighed by a helm) */
 
 typedef struct {
     unsigned char id;               /* pool slot */
@@ -1122,6 +1123,7 @@ typedef struct {
     float flow_cm_s;                /* forward flow, cm/s, written by the tick */
     float yaw_deg, pitch_deg, roll_deg; /* memos of q, written ONLY by vessel_tick_one */
     int   health;
+    float anchor[2];                /* world x/z the anchor holds; read only while VESSEL_FLAG_ANCHORED */
 } VesselState;
 
 /* NetVessel -- one hull in PACKET_SNAPSHOT's fourth count-prefixed section (after buggies). Quantized: mm, centi-

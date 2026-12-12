@@ -38,6 +38,7 @@
 #include <stddef.h>
 #include "../../../packages/simulation/shield_packs.h"
 #include "../../../packages/simulation/buggy_rules_host.h"
+#include "../../../packages/simulation/vessel_rules_host.h"  /* boats (SP-ARCH-VES-001): PARENA rules, vessel.h host */
 #include "../../../packages/simulation/horse_rules_host.h"
 #include "../../../packages/simulation/horse_goals_host.h"  /* what a loose horse decides (PARENA) */
 #include "../../../packages/simulation/horse_poop_host.h"   /* what comes out the other end (PARENA) */
@@ -172,6 +173,7 @@ typedef struct {
     // clock throttled, not tick-count throttled, so it behaves identically regardless of how fast
     // ticks are actually advancing.
     unsigned int last_status_ms;
+    unsigned int vessels_tx;        /* vessel rows sent since the last summary: "is it on the wire" (spec 4.3) */
     unsigned int first_snapshot_logged[MAX_CLIENTS];
     unsigned int connect_ms[MAX_CLIENTS];
     unsigned int first_usercmd_pkt_seen[MAX_CLIENTS];
@@ -250,6 +252,33 @@ static double now_seconds(void) {
     return (double)get_server_time() / 1000.0;
 }
 
+/* The sea's clock: the snapshot header's own millisecond timestamp, wrapped to an hour, in seconds. The wave field
+ * takes time as a float, and CLOCK_MONOTONIC is machine uptime -- after a few days a float of it moves in 60 ms
+ * steps and the sea would visibly stutter. A client derives the identical value from head.timestamp. The cost is
+ * one small discontinuity in the wave phase an hour. */
+static double vessel_ocean_time_s(unsigned int now_ms) { return (double)(now_ms % 3600000u) / 1000.0; }
+
+/* The seabed for vessel.h: the scene's terrain where it has one, otherwise bottomless. vessel_tick_scene's caller has
+ * already pointed the physics at the hull's scene, so g_scene_terrain answers for it. */
+static float server_vessel_ground(int scene_id, float x, float z) {
+    (void)scene_id;
+    if (g_scene_terrain.active && g_scene_terrain.heights) return terrain_sample_height(&g_scene_terrain, x, z);
+    return -1.0e9f;
+}
+
+/* Every scene with water and at least one hull: point the physics at it, then tick its hulls in slot order. */
+static void server_vessel_tick(unsigned int now_ms) {
+    unsigned char ticked[256] = {0};
+    for (int i = 0; i < MAX_VESSELS; i++) {
+        const VesselState *v = &g_vessels[i];
+        if (!v->active || ticked[v->scene_id]) continue;
+        ticked[v->scene_id] = 1;
+        if (vessel_scene_sea(v->scene_id) < 0) continue;
+        phys_set_scene(v->scene_id);
+        vessel_tick_scene(v->scene_id, SHANKPIT_NET_FIXED_DT, vessel_ocean_time_s(now_ms));
+    }
+}
+
 static int net_should_log_every(unsigned int *last_ms, unsigned int interval_ms, unsigned int now_ms) {
     if (now_ms - *last_ms < interval_ms) return 0;
     *last_ms = now_ms;
@@ -275,9 +304,11 @@ static void net_server_emit_summary(unsigned int now_ms) {
     for (int i = 1; i < MAX_CLIENTS; i++) {
         if (slots[i].active && slots[i].welcomed) clients++;
     }
-    NET_SUMMARY_LOG("SERVER clients=%d connects=%u welcomes=%u snapshots_tx=%u avg_ents=%u usercmd_pkts=%u usercmds_applied=%u stale_cmds=%u malformed=%u",
+    NET_SUMMARY_LOG("SERVER clients=%d connects=%u welcomes=%u snapshots_tx=%u avg_ents=%u usercmd_pkts=%u usercmds_applied=%u stale_cmds=%u malformed=%u vessels_tx=%u",
                     clients, g_net_diag.connects, g_net_diag.welcomes, g_net_diag.snapshots_tx, avg_ents,
-                    g_net_diag.usercmd_pkts, g_net_diag.usercmds_applied, g_net_diag.stale_cmds, g_net_diag.malformed);
+                    g_net_diag.usercmd_pkts, g_net_diag.usercmds_applied, g_net_diag.stale_cmds, g_net_diag.malformed,
+                    g_net_diag.vessels_tx);
+    g_net_diag.vessels_tx = 0;
     g_net_diag.connects = 0;
     g_net_diag.welcomes = 0;
     g_net_diag.snapshots_tx = 0;
@@ -1926,7 +1957,8 @@ void server_broadcast() {
     char buffer[sizeof(NetHeader) + 1 +
                 MAX_CLIENTS * sizeof(NetPlayer) + 1 +
                 MAX_HELICOPTERS * sizeof(NetHelicopter) + 1 +
-                MAX_BUGGIES * sizeof(NetBuggy) + 1];
+                MAX_BUGGIES * sizeof(NetBuggy) + 1 +
+                MAX_VESSELS * sizeof(NetVessel) + 1];
     for (int i = 1; i < MAX_CLIENTS; i++) {
         if (!slots[i].active || !slots[i].welcomed) continue;
         int recipient_scene = local_state.players[i].scene_id;
@@ -2057,6 +2089,21 @@ void server_broadcast() {
             buggy_count++;
         }
         buffer[buggy_count_offset] = buggy_count;
+
+        /* Vessels (SP-ARCH-VES-001 4.3): a fourth count-prefixed section. Clients that predate it stop reading after
+         * the buggies (every section is guarded by `cursor < len`), so this is invisible to them. */
+        int vessel_count_offset = cursor; cursor += 1;
+        unsigned char vessel_count = 0;
+        for (int vi = 0; vi < MAX_VESSELS; vi++) {
+            const VesselState *v = &g_vessels[vi];
+            if (!v->active || v->scene_id != recipient_scene) continue;
+            NetVessel nv;
+            net_vessel_pack(v, &nv);
+            memcpy(buffer + cursor, &nv, sizeof(NetVessel)); cursor += (int)sizeof(NetVessel);
+            vessel_count++;
+        }
+        buffer[vessel_count_offset] = vessel_count;
+        g_net_diag.vessels_tx += vessel_count;
 #if HELI_NET_DEBUG
         printf("[VEH SNAPSHOT][TX] client=%d scene=%d heli_count=%u buggy_count=%u players=%u\n", i, recipient_scene, heli_count, buggy_count, count);
 #endif
@@ -2551,6 +2598,14 @@ int main(int argc, char *argv[]) {
     eu_rules_install(); /* PARENA EMPIRE unit archetypes, the human baseline, order priorities */
     heli_rules_install(); /* PARENA helicopter flight model (#542) */
     rocket_car_rules_install(); /* PARENA rocket car (Bedrock Racers port) */
+    if (vessel_rules_install() != 0) printf("[VESSEL] PARENA table refused (too many hulls/probes); built-in skiff used\n");
+    vessel_pool_reset();
+    vessel_set_ground(server_vessel_ground);
+    {   /* V0: skiffs moored off each sea's marina at boot; boats do not persist across a restart yet */
+        int moored = 0;
+        for (int sc = 0; sc < 16; sc++) moored += vessel_moor_scene(sc);
+        printf("[VESSEL] %d skiff(s) moored\n", moored);
+    }
     /* Card #479: clients default to the baked-in levels; the shared game server keeps resolving the admin-
        flagged QUEUE default live (a NOCK flag change must still take effect at the next round), falling back
        to the baked copy when IDUNA is unreachable. SHANKPIT_BAKED_LEVELS=1 makes it use baked levels only. */
@@ -2938,6 +2993,7 @@ int main(int argc, char *argv[]) {
            on a local match and not in the town everybody actually plays in. The wire test found it
            the first time a pile was expected over a socket. */
         horse_tick_all(get_server_time());
+        server_vessel_tick(get_server_time()); /* boats on whichever scenes have a sea (vessel.h) */
 
         if ((local_state.game_mode == MODE_DEATHMATCH || local_state.game_mode == MODE_TDM) && server_scene_is_dm_map(g_server_match_scene)) {
             int top_frags = 0;

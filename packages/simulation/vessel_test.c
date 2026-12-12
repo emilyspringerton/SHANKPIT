@@ -9,7 +9,11 @@
  *      speed (planing lift reaches the probes); a stopped hull with full rudder does not pivot;
  *   4  two identical hulls given identical inputs for 1000 ticks of tempest are bit-for-bit identical (memcmp), at
  *      both substep branches, and stay finite and inside their attitude limits.
- * Tests 3 (turning circle) and 5 (boarding) arrive with the server and vessel_interact.h (build steps 3-4).
+ *   3  under constant throttle and rudder she settles into a CIRCLE: the radius holds within 10%, and one full turn
+ *      brings her back within 2 m of where it started (a spiral would mean the rudder is not proportional to flow);
+ *   +  a keel driven onto a rising bottom grounds, stops, and does not climb the beach; half thrust astern backs her
+ *      off; a scene's moorings float level, and a scene with no sea is not simulated.
+ * Test 5 (boarding) arrives with vessel_interact.h (build step 4).
  *
  * make test-vessel
  */
@@ -80,6 +84,18 @@ static void test_structure(void) {
     CHECK(p->disconnect_throttle_decay_permille() >= 500);  /* full throttle reaches 0 within 2 s of the helm leaving */
     CHECK(p->mount_reach_mm() == d->mount_reach_mm()); CHECK(p->dismount_clearance_mm() == d->dismount_clearance_mm());
     CHECK(p->deck_max() == d->deck_max());
+    int scenes_ok = 1;
+    for (int sc = 0; sc < 16; sc++) {
+        scenes_ok &= p->scene_sea_state(sc) == d->scene_sea_state(sc) && p->moored_count(sc) == d->moored_count(sc);
+        for (int i = 0; i < p->moored_count(sc); i++)
+            scenes_ok &= p->moored_x_mm(sc, i) == d->moored_x_mm(sc, i) && p->moored_z_mm(sc, i) == d->moored_z_mm(sc, i)
+                      && p->moored_yaw_cdeg(sc, i) == d->moored_yaw_cdeg(sc, i);
+    }
+    CHECK(scenes_ok);
+    CHECK(p->scene_sea_state(SCENE_POO_POO_ISLAND) >= 0 && p->scene_sea_state(SCENE_CITY) == -1);
+    CHECK(p->beached_grip_permille(0) == d->beached_grip_permille(0));
+    CHECK(p->anchor_rode_mm(0) == d->anchor_rode_mm(0) && p->anchor_spring_n_per_m(0) == d->anchor_spring_n_per_m(0));
+    CHECK(p->anchor_damp_ns_per_m(0) == d->anchor_damp_ns_per_m(0) && p->anchor_drop_speed_cm_s(0) == d->anchor_drop_speed_cm_s(0));
 
     /* install refuses a table that would read past the probe array, and keeps the old one */
     CHECK(vessel_rules_install() == 0);
@@ -277,11 +293,126 @@ static void test_determinism(void) {
     determinism(OCEAN_SEA_TEMPEST, 0, &sub);         /* adrift in a tempest: the waves alone move her */
 }
 
+/* ---- 3: a circle under constant rudder + throttle ------------------------------------------------------------- */
+static void test_turning_circle(void) {
+    vessel_rules_install();
+    vessel_set_ground(0);
+    vessel_pool_reset();
+    int i = vessel_spawn(VESSEL_ARCH_SKIFF, 0, 0.0f, 0.0f, 0.0f, 0.0f, OCEAN_SEA_CALM);
+    VesselState *v = &g_vessels[i];
+    int t = run(v, 0, 900);
+    v->helm_player_id = 0; v->throttle_cmd = 0.8f; v->rudder_cmd = 0.5f;
+    t = run(v, t, 600);                                  /* up to speed and into the turn */
+    float x0 = v->pos[0], z0 = v->pos[2], prev = v->yaw_deg, turned = 0.0f;
+    float rmin = 1e9f, rmax = 0.0f, closest_after_half = 1e9f;
+    int ticks = 0;
+    while (turned < 360.0f && ticks < 1800) {
+        t = run(v, t, 1);
+        ticks++;
+        float d = v->yaw_deg - prev;
+        if (d > 180.0f) d -= 360.0f;
+        if (d < -180.0f) d += 360.0f;
+        turned += d;
+        prev = v->yaw_deg;
+        if (ticks % 30 == 0) {
+            float r = speed_of(v) / fabsf(v->angvel[1]);
+            if (r < rmin) rmin = r;
+            if (r > rmax) rmax = r;
+        }
+        if (turned > 180.0f) {
+            float dx = v->pos[0] - x0, dz = v->pos[2] - z0, dist = sqrtf(dx * dx + dz * dz);
+            if (dist < closest_after_half) closest_after_half = dist;
+        }
+    }
+    printf("  turning circle: 360 deg in %d ticks (%.1f s), radius %.2f..%.2f m at %.2f m/s, closes within %.2f m\n",
+           ticks, ticks * DT, rmin, rmax, speed_of(v), closest_after_half);
+    CHECK(turned >= 360.0f);                               /* to starboard: +rudder turns the bow toward +X */
+    CHECK(rmax <= rmin * 1.2f);                            /* within +-10% of the middle */
+    CHECK(closest_after_half < 2.0f);                      /* a circle, not a spiral */
+    CHECK(finite_state(v));
+}
+
+/* ---- the bottom, moorings, scenes without water ------------------------------------------------------------------ */
+static float beach(int scene, float x, float z) { (void)scene; (void)x; return z < 30.0f ? -10.0f : -10.0f + (z - 30.0f) * 0.25f; }
+
+static void test_beaching_and_moorings(void) {
+    vessel_rules_install();
+    vessel_set_ground(beach);                              /* 10 m deep, then a 1:4 beach rising from z = 30 */
+    vessel_pool_reset();
+    int i = vessel_spawn(VESSEL_ARCH_SKIFF, 0, 0.0f, 0.0f, 0.0f, 0.0f, OCEAN_SEA_CALM);
+    VesselState *v = &g_vessels[i];
+    int t = run(v, 0, 300);
+    CHECK(!(v->flags & VESSEL_FLAG_GROUNDED));             /* floating in deep water touches nothing */
+    v->helm_player_id = 0; v->throttle_cmd = 1.0f;
+    int grounded_at = -1;
+    for (int k = 0; k < 1500; k++) { t = run(v, t, 1); if (grounded_at < 0 && (v->flags & VESSEL_FLAG_GROUNDED)) grounded_at = k; }
+    printf("  beaching: grounded after %d ticks at z %.2f, y %.2f, speed %.3f m/s\n", grounded_at, v->pos[2], v->pos[1], speed_of(v));
+    CHECK(grounded_at > 0);
+    CHECK(v->flags & VESSEL_FLAG_GROUNDED);
+    CHECK(v->pos[2] < 80.0f);                              /* she does not drive up the beach (the ground is 2.5 m up by z = 80) */
+    CHECK(speed_of(v) < 1.0f);
+    v->throttle_cmd = -1.0f;                               /* astern, at half thrust while aground */
+    t = run(v, t, 900);
+    printf("  beaching: astern for 14 s -> z %.2f, %s\n", v->pos[2], (v->flags & VESSEL_FLAG_GROUNDED) ? "still aground" : "afloat");
+    CHECK(!(v->flags & VESSEL_FLAG_GROUNDED));
+    vessel_set_ground(0);
+
+    /* moorings: the island's skiffs float level where the rules put them; the city has no sea */
+    vessel_pool_reset();
+    CHECK(vessel_moor_scene(SCENE_CITY) == 0);
+    int n = vessel_moor_scene(SCENE_POO_POO_ISLAND);
+    CHECK(n == vessel_moored_count(SCENE_POO_POO_ISLAND) && n > 0);
+    for (int k = 0; k < 600; k++) vessel_tick_scene(SCENE_POO_POO_ISLAND, DT, (double)k * DT);
+    int level = 1, apart = 1;
+    for (int a = 0; a < n; a++) {
+        level &= fabsf(g_vessels[a].pitch_deg) < 10.0f && fabsf(g_vessels[a].roll_deg) < 10.0f && g_vessels[a].pos[1] > -1.0f && g_vessels[a].pos[1] < 1.0f;
+        level &= fabsf(g_vessels[a].yaw_deg - (float)vessel_moored_yaw_cdeg(SCENE_POO_POO_ISLAND, a) / 100.0f) < 5.0f;
+        for (int b = a + 1; b < n; b++) {
+            float dx = g_vessels[a].pos[0] - g_vessels[b].pos[0], dz = g_vessels[a].pos[2] - g_vessels[b].pos[2];
+            apart &= sqrtf(dx * dx + dz * dz) > 8.0f;
+        }
+    }
+    CHECK(level);
+    CHECK(apart);
+    CHECK(g_vessels[0].sea == vessel_scene_sea_state(SCENE_POO_POO_ISLAND));
+    /* the anchor: unattended for twenty minutes of swell, a moored skiff stays on her rode (unanchored, the swell
+     * carries one ~37 m an hour) */
+    for (int k = 600; k < 75000; k++) vessel_tick_scene(SCENE_POO_POO_ISLAND, DT, (double)k * DT);
+    float worst = 0.0f;
+    for (int a2 = 0; a2 < n; a2++) {
+        float dx = g_vessels[a2].pos[0] - g_vessels[a2].anchor[0], dz = g_vessels[a2].pos[2] - g_vessels[a2].anchor[1];
+        float d = sqrtf(dx * dx + dz * dz);
+        if (d > worst) worst = d;
+        CHECK(g_vessels[a2].flags & VESSEL_FLAG_ANCHORED);
+    }
+    printf("  anchor: after 20 min of swell the farthest skiff is %.2f m from her anchor (rode %.1f m)\n", worst,
+           (float)vessel_anchor_rode_mm(0) / 1000.0f);
+    CHECK(worst < (float)vessel_anchor_rode_mm(0) / 1000.0f + 0.5f);
+    /* a helm weighs it and can motor away; left alone and at rest, she drops it where she lies */
+    VesselState *m = &g_vessels[0];
+    m->helm_player_id = 0; m->throttle_cmd = 1.0f;
+    for (int k = 0; k < 625; k++) vessel_tick_scene(SCENE_POO_POO_ISLAND, DT, (double)(75000 + k) * DT);
+    float gone = sqrtf((m->pos[0] - m->anchor[0]) * (m->pos[0] - m->anchor[0]) + (m->pos[2] - m->anchor[1]) * (m->pos[2] - m->anchor[1]));
+    CHECK(!(m->flags & VESSEL_FLAG_ANCHORED) && gone > 20.0f);
+    m->helm_player_id = -1;
+    for (int k = 0; k < 1500; k++) vessel_tick_scene(SCENE_POO_POO_ISLAND, DT, (double)(76000 + k) * DT);
+    float here = sqrtf((m->pos[0] - m->anchor[0]) * (m->pos[0] - m->anchor[0]) + (m->pos[2] - m->anchor[1]) * (m->pos[2] - m->anchor[1]));
+    printf("  anchor: weighed, motored %.1f m off, abandoned -> anchored again %.2f m from where she dropped it\n", gone, here);
+    CHECK((m->flags & VESSEL_FLAG_ANCHORED) && here < 3.5f);
+
+    int c = vessel_spawn(VESSEL_ARCH_SKIFF, SCENE_CITY, 5.0f, 3.0f, 5.0f, 0.0f, 0);
+    VesselState before = g_vessels[c];
+    vessel_tick_scene(SCENE_CITY, DT, 0.0);
+    CHECK(memcmp(&before, &g_vessels[c], sizeof before) == 0);   /* no sea there: not simulated, not moved */
+}
+
 int main(void) {
     test_structure();
     test_draft();
     test_planing();
+    test_turning_circle();
     test_determinism();
+    test_beaching_and_moorings();
     printf("vessel: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;
 }

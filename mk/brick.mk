@@ -165,6 +165,12 @@ endif
 regen-vessel-rules:
 	./scripts/gen_vessel_rules.sh
 
+# The committed vessel_rules.c must be exactly what PARENA emits today (CI; needs ../PARENA or PARENA_DIR).
+.PHONY: check-vessel-rules
+check-vessel-rules:
+	./scripts/gen_vessel_rules.sh /tmp/vessel_rules.regen.c
+	cmp /tmp/vessel_rules.regen.c packages/simulation/vessel_rules.c
+
 .PHONY: test-vessel
 test-vessel: $(VESSEL_RULES_C) $(OCEAN_RULES_C)
 	gcc -std=gnu99 -Wall -Wextra -Werror -g -fsanitize=address,undefined -ffp-contract=off \
@@ -172,6 +178,25 @@ test-vessel: $(VESSEL_RULES_C) $(OCEAN_RULES_C)
 		packages/simulation/vessel_test.c packages/simulation/vessel_rules.c packages/simulation/ocean.c \
 		-o /tmp/shankpit_vessel_test -lm
 	/tmp/shankpit_vessel_test
+
+# test-vessel-wire -- the boats through the REAL bin/shank_server and a real UDP socket (apps/tests/vessel_wire_client.c):
+# walk to the garage's island portal, travel, and read the moored skiffs out of PACKET_SNAPSHOT's vessel section.
+VESSEL_WIRE_PORT ?= 6980
+VESSEL_WIRE_CLIENT := $(BIN_DIR)/vessel_wire_client
+
+$(VESSEL_WIRE_CLIENT): apps/tests/vessel_wire_client.c packages/common/protocol.h | $(BIN_DIR)
+	$(CC) -O1 -Wall -Wextra -Werror $(INCLUDES) $< -o $@ -lm
+
+.PHONY: test-vessel-wire
+test-vessel-wire: server $(VESSEL_WIRE_CLIENT)
+	@echo "vessel wire test: real bin/shank_server + real UDP client on port $(VESSEL_WIRE_PORT)"
+	@set -e; \
+	SHANKPIT_BAKED_LEVELS=1 ./$(SERVER_BIN) --port $(VESSEL_WIRE_PORT) > /tmp/vessel_wire_server.log 2>&1 & \
+	SRV=$$!; \
+	trap 'kill $$SRV 2>/dev/null || true' EXIT; \
+	sleep 1; \
+	./$(VESSEL_WIRE_CLIENT) 127.0.0.1 $(VESSEL_WIRE_PORT); \
+	kill $$SRV 2>/dev/null || true
 
 # ---- the NOOBTOPIA three-way merge (MONOREPO/docs/THREE_WAY_MERGE.md) --------------------------------
 # Decisions are PARENA's, once (stdlib/noobtopia/*.prn), emitted to C here and to Luau in NOOBTOPIA. The WORDS are

@@ -60,6 +60,16 @@ typedef struct {
     int (*mount_reach_mm)(void);
     int (*dismount_clearance_mm)(void);
     int (*deck_max)(void);
+    int (*scene_sea_state)(int scene);       /* -1 = no water in that scene */
+    int (*moored_count)(int scene);
+    int (*moored_x_mm)(int scene, int i);
+    int (*moored_z_mm)(int scene, int i);
+    int (*moored_yaw_cdeg)(int scene, int i);
+    int (*beached_grip_permille)(int a);
+    int (*anchor_rode_mm)(int a);
+    int (*anchor_spring_n_per_m)(int a);
+    int (*anchor_damp_ns_per_m)(int a);
+    int (*anchor_drop_speed_cm_s)(int a);
 } VesselRules;
 
 /* Built-in defaults: the PARENA skiff, value for value. vessel_test.c checks the installed rules agree. */
@@ -92,12 +102,24 @@ static int vd_decay(void) { return 600; }
 static int vd_reach(void) { return 5000; }
 static int vd_clearance(void) { return 600; }
 static int vd_deck_max(void) { return 4; }
+static int vd_sea(int scene) { return scene == 6 ? 1 : -1; }
+static int vd_moored(int scene) { return scene == 6 ? 3 : 0; }
+static int vd_moored_x(int scene, int i) { (void)scene; return -735000 + i * -14000; }
+static int vd_moored_z(int scene, int i) { (void)scene; return -395000 + i * 9000; }
+static int vd_moored_yaw(int scene, int i) { (void)scene; (void)i; return -11800; }
+static int vd_beached(int a) { (void)a; return 3000; }
+static int vd_rode(int a) { (void)a; return 3000; }
+static int vd_anchor_k(int a) { (void)a; return 2000; }
+static int vd_anchor_c(int a) { (void)a; return 1600; }
+static int vd_anchor_drop(int a) { (void)a; return 30; }
 
 static const VesselRules g_vessel_rules_default = {
     vd_count, vd_mass, vd_hull_h, vd_beam, vd_len, vd_hp, vd_probes, vd_probe_fwd, vd_probe_right, vd_probe_area,
     vd_max_speed, vd_thrust, vd_rudder_torque, vd_rudder_auth, vd_keel_grip, vd_throttle_rate, vd_rudder_rate,
     vd_rudder_centre, vd_planing, vd_max_pitch, vd_max_roll, vd_ang_damp, vd_capsize_hold, vd_capsize_recover,
     vd_substep, vd_decay, vd_reach, vd_clearance, vd_deck_max,
+    vd_sea, vd_moored, vd_moored_x, vd_moored_z, vd_moored_yaw, vd_beached,
+    vd_rode, vd_anchor_k, vd_anchor_c, vd_anchor_drop,
 };
 static const VesselRules *g_vessel_rules = &g_vessel_rules_default;
 
@@ -110,7 +132,8 @@ typedef struct {
 typedef struct {
     float mass_kg, hull_h, beam_m, len_m;
     float inertia;          /* mass x (len^2 + beam^2) / 12, floor 1: one scalar, the ocean.h shape */
-    float max_speed_mps, thrust_n, rudder_torque_nm, keel_grip, planing_scale, ang_damp;
+    float max_speed_mps, thrust_n, rudder_torque_nm, keel_grip, planing_scale, ang_damp, beached_grip;
+    float anchor_rode_m, anchor_k, anchor_c, anchor_drop_mps;
     float max_pitch_deg, max_roll_deg;
     int   hp, capsize_hold, capsize_recover, substep_cm_s;
     int   probe_count;
@@ -142,6 +165,11 @@ static inline int vessel_arch_build(void) {
         A->keel_grip = (float)r->keel_grip_permille(a) / 1000.0f;
         A->planing_scale = (float)r->planing_scale_permille(a) / 1000.0f;
         A->ang_damp = (float)r->angular_damp_permille(a) / 1000.0f;
+        A->beached_grip = (float)r->beached_grip_permille(a) / 1000.0f;
+        A->anchor_rode_m = (float)r->anchor_rode_mm(a) / 1000.0f;
+        A->anchor_k = (float)r->anchor_spring_n_per_m(a);
+        A->anchor_c = (float)r->anchor_damp_ns_per_m(a);
+        A->anchor_drop_mps = (float)r->anchor_drop_speed_cm_s(a) / 100.0f;
         A->max_pitch_deg = (float)r->max_pitch_cdeg(a) / 100.0f;
         A->max_roll_deg = (float)r->max_roll_cdeg(a) / 100.0f;
         A->hp = r->hull_hp(a);
@@ -176,6 +204,15 @@ static inline const VesselArchetype *vessel_archetype(int a) {
     if (a < 0 || a >= g_vessel_arch_count) return 0;
     return &g_vessel_arch[a];
 }
+
+/* ---- the bottom ------------------------------------------------------------------------------------------------
+ * The host says where the seabed is (terrain height, world metres, at x/z in a scene); NULL = bottomless, which is
+ * what a headless test gets unless it installs one. A keel below it sets VESSEL_FLAG_GROUNDED: the hull is lifted
+ * out of the ground, keeps no downward speed, loses horizontal speed at vessel-beached-grip, and gets half thrust
+ * and no planing -- a beached boat can be wiggled off, not driven up the beach. */
+typedef float (*VesselGroundFn)(int scene_id, float x, float z);
+static VesselGroundFn g_vessel_ground = 0;
+static inline void vessel_set_ground(VesselGroundFn fn) { g_vessel_ground = fn; }
 
 /* ---- the pool -------------------------------------------------------------------------------------------------- */
 static VesselState g_vessels[MAX_VESSELS];
@@ -314,9 +351,20 @@ static inline int vessel_step(VesselState *v, const VesselArchetype *A, float dt
     int capsized = (v->flags & VESSEL_FLAG_CAPSIZED) != 0;
     int wet = W.lift_n > 0.0f;
 
-    if (wet && !capsized) {                                         /* 7: thrust (half with the keel aground) */
-        float thrust = A->thrust_n * v->throttle * ((v->flags & VESSEL_FLAG_GROUNDED) ? 0.5f : 1.0f);
-        F[0] += b[2][0] * thrust; F[1] += b[2][1] * thrust; F[2] += b[2][2] * thrust;
+    /* 7: thrust. Half with the keel aground. Run up DRY, a hull can still be wiggled off -- but only toward deeper
+     * ground (the thrust's horizontal direction against the bottom's slope), so a beached skiff backs into the water
+     * and never motors across land. */
+    int aground = (v->flags & VESSEL_FLAG_GROUNDED) != 0;
+    if ((wet || aground) && !capsized) {
+        float thrust = A->thrust_n * v->throttle * (aground ? 0.5f : 1.0f);
+        int push = 1;
+        if (!wet && g_vessel_ground) {
+            const float e = 0.5f;
+            float gx = g_vessel_ground(v->scene_id, v->pos[0] + e, v->pos[2]) - g_vessel_ground(v->scene_id, v->pos[0] - e, v->pos[2]);
+            float gz = g_vessel_ground(v->scene_id, v->pos[0], v->pos[2] + e) - g_vessel_ground(v->scene_id, v->pos[0], v->pos[2] - e);
+            push = (b[2][0] * thrust) * -gx + (b[2][2] * thrust) * -gz > 0.0f;   /* downhill = toward the water */
+        }
+        if (push) { F[0] += b[2][0] * thrust; F[1] += b[2][1] * thrust; F[2] += b[2][2] * thrust; }
     }
     if (wet && !capsized) {                                         /* 8: rudder, proportional to flow (body yaw) */
         int auth = g_vessel_rules->rudder_authority_permille((int)__builtin_fabsf(v->flow_cm_s));
@@ -324,6 +372,16 @@ static inline int vessel_step(VesselState *v, const VesselArchetype *A, float dt
         T[0] += b[1][0] * tau; T[1] += b[1][1] * tau; T[2] += b[1][2] * tau;
     }
     F[1] -= A->mass_kg * OCEAN_GRAVITY_MPS2;                        /* 9: gravity */
+    if (v->flags & VESSEL_FLAG_ANCHORED) {                          /* the rode: free inside it, spring + damper past it */
+        float dx = v->pos[0] - v->anchor[0], dz = v->pos[2] - v->anchor[1];
+        float d = __builtin_sqrtf(dx * dx + dz * dz);
+        if (d > A->anchor_rode_m) {
+            float ux = dx / d, uz = dz / d;
+            float out = v->vel[0] * ux + v->vel[2] * uz;            /* speed away from the anchor */
+            float pull = A->anchor_k * (d - A->anchor_rode_m) + (out > 0.0f ? A->anchor_c * out : 0.0f);
+            F[0] -= ux * pull; F[2] -= uz * pull;
+        }
+    }
 
     /* 10: semi-implicit Euler */
     for (int k = 0; k < 3; k++) v->vel[k] += F[k] / A->mass_kg * dt;
@@ -345,6 +403,24 @@ static inline int vessel_step(VesselState *v, const VesselArchetype *A, float dt
     {
         float top = ocean_height_m(v->pos[0], v->pos[2], (float)t, v->sea) + VESSEL_ALT_CLAMP_M;
         if (v->pos[1] > top) { v->pos[1] = top; if (v->vel[1] > 0.0f) v->vel[1] = 0.0f; }
+    }
+    if (g_vessel_ground) {                                          /* the bottom (see vessel_set_ground) */
+        float pen = 0.0f;
+        for (int i = 0; i < A->probe_count; i++) {
+            float local[3] = {A->probe[i].right, -A->hull_h * 0.5f, A->probe[i].fwd}, w[3];
+            vessel_local_to_world(v, local, w);
+            float d = g_vessel_ground(v->scene_id, w[0], w[2]) - w[1];
+            if (d > pen) pen = d;
+        }
+        if (pen > 0.0f) {
+            v->flags |= VESSEL_FLAG_GROUNDED;
+            v->pos[1] += pen;
+            if (v->vel[1] < 0.0f) v->vel[1] = 0.0f;
+            float k = vessel_clampf(A->beached_grip * dt, 0.0f, 1.0f);
+            v->vel[0] -= v->vel[0] * k; v->vel[2] -= v->vel[2] * k;
+        } else {
+            v->flags &= (unsigned char)~VESSEL_FLAG_GROUNDED;
+        }
     }
 
     /* angular: torque into the hull frame, one scalar inertia, damping, then q += 0.5 q (x) w dt */
@@ -421,6 +497,15 @@ static inline void vessel_tick_one(VesselState *v, const VesselArchetype *A, flo
     v->throttle = vessel_clampf(vessel_slew(v->throttle, thr_cmd, thr_rate, dt), -1.0f, 1.0f);
     v->rudder = vessel_clampf(vessel_slew(v->rudder, rud_cmd, rud_rate, dt), -1.0f, 1.0f);
 
+    /* the anchor: a helm weighs it; an unmanned hull that has come to rest drops it where she lies */
+    if (v->helm_player_id >= 0) {
+        v->flags &= (unsigned char)~VESSEL_FLAG_ANCHORED;
+    } else if (!(v->flags & VESSEL_FLAG_ANCHORED) && v->throttle == 0.0f &&
+               v->vel[0] * v->vel[0] + v->vel[2] * v->vel[2] < A->anchor_drop_mps * A->anchor_drop_mps) {
+        v->flags |= VESSEL_FLAG_ANCHORED;
+        v->anchor[0] = v->pos[0]; v->anchor[1] = v->pos[2];
+    }
+
     /* 2.4: two half-steps in a storm or above the archetype's flow threshold -- from STATE, so both sides agree */
     int sub = (v->sea >= OCEAN_SEA_STORM || __builtin_fabsf(v->flow_cm_s) > (float)A->substep_cm_s) ? 2 : 1;
     float h = dt / (float)sub;
@@ -433,12 +518,38 @@ static inline void vessel_tick_one(VesselState *v, const VesselArchetype *A, flo
     else v->flags |= VESSEL_FLAG_HELMED;
 }
 
-/* Every active hull, in slot order (the order is part of the determinism contract). */
-static inline void vessel_tick_all(float dt, double ocean_t_s) {
+/* The sea a scene has, from the rules: OCEAN_SEA_*, or -1 for none. */
+static inline int vessel_scene_sea(int scene_id) { return g_vessel_rules->scene_sea_state(scene_id); }
+
+/* Every active hull in scene_id, in slot order (the order is part of the determinism contract). The host calls it
+ * once per scene with water, after pointing its terrain at that scene (so the ground callback answers for it). A hull
+ * in a scene with no water is not simulated: it stays where it is. */
+static inline void vessel_tick_scene(int scene_id, float dt, double ocean_t_s) {
+    int sea = vessel_scene_sea(scene_id);
+    if (sea < 0) return;
     for (int i = 0; i < MAX_VESSELS; i++) {
         VesselState *v = &g_vessels[i];
-        if (v->active) vessel_tick_one(v, vessel_archetype(v->archetype), dt, ocean_t_s);
+        if (!v->active || v->scene_id != scene_id) continue;
+        v->sea = (unsigned char)sea;
+        vessel_tick_one(v, vessel_archetype(v->archetype), dt, ocean_t_s);
     }
+}
+
+/* Moor a scene's skiffs where the rules say, floating at the waterline. Returns how many were placed. */
+static inline int vessel_moor_scene(int scene_id) {
+    int sea = vessel_scene_sea(scene_id), placed = 0;
+    if (sea < 0) return 0;
+    for (int i = 0; i < g_vessel_rules->moored_count(scene_id); i++) {
+        float x = (float)g_vessel_rules->moored_x_mm(scene_id, i) / 1000.0f;
+        float z = (float)g_vessel_rules->moored_z_mm(scene_id, i) / 1000.0f;
+        float yaw = (float)g_vessel_rules->moored_yaw_cdeg(scene_id, i) / 100.0f;
+        int slot = vessel_spawn(VESSEL_ARCH_SKIFF, scene_id, x, 0.0f, z, yaw, sea);
+        if (slot < 0) continue;
+        g_vessels[slot].flags |= VESSEL_FLAG_ANCHORED;          /* moored = on her anchor at the mooring */
+        g_vessels[slot].anchor[0] = x; g_vessels[slot].anchor[1] = z;
+        placed++;
+    }
+    return placed;
 }
 
 #endif /* SHANKPIT_VESSEL_H */
