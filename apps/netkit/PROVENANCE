@@ -140,3 +140,9 @@ dd5d3cb819720b092de844b18fa59c84389b94e4d18615e031a8c313664036d4  kit/setup.bat
 #   now runs svcr-cmd! before svu-cmd!, or the menu's Enter would have opened the window and crafted its first recipe on one press.
 #   verify-web-bundle.mjs ok (survival.wasm 627570 bytes, 0 imports, 8 MB fixed; 214 page exports all present). WOTAN/GFD/hamr has the
 #   same survival.wasm.
+# UPDATE 2026-12-12 (PARENA d1afe1f, the Auction House panel's order book + GoblinFoxDragon f7531ce): nk-host.js and survival.wasm regenerated
+#   (scripts/build_netkit_web.sh; LLVM 18, node 24.11 -- ts_strip.mjs needs node >= 22.13 for stripTypeScriptTypes). The Hamr World
+#   Auction House panel now shows both sides of the book (buy orders and listings), has Market / Yours tabs, Sell and Buy-order forms
+#   (price x qty) and Cancel on each of your orders; netkit.css edited by hand for it. survival.wasm carries PARENA b09edf2 (the crafting
+#   window moved right, out from under the chat log). netkit.wasm, netkit-lite.wasm, nkterm.wasm and oui.bin rebuilt byte for byte.
+#   verify-web-bundle.mjs PASS. WOTAN/GFD/hamr was not on this box and still has the older copy.

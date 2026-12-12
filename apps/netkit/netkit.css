@@ -156,6 +156,16 @@ main:has(#view-survival:not([hidden])) { overflow: hidden; padding: 8px 8px calc
 #sv-town .tbook th { text-align: left; color: var(--muted); font-weight: 400; border-bottom: 1px solid rgba(236, 206, 140, .3); }
 #sv-town .tbook td.num { text-align: right; } #sv-town .tbook tr.pick { cursor: pointer; } #sv-town .tbook tr.pick:hover { background: rgba(90, 110, 190, .35); }
 #sv-town .tbook tr.best td { color: #9ed49e; }
+/* the Auction House (2026-12-12): Market / Yours tabs, both sides of the book, price x qty forms, Cancel in the rows */
+#sv-town .ttabs { display: flex; gap: 4px; } #sv-town .ttabs button { flex: 1; min-height: 30px; font-size: 13px; }
+#sv-town .ttabs button.on { border-color: #ecce8c; box-shadow: 0 0 0 2px #ecce8c inset; }
+#sv-town button[data-back] { align-self: flex-start; min-height: 26px; padding: 0 10px; font-size: 12px; }
+#sv-town .tbook td.bid, #sv-town .tbook tr.best td.bid { color: #8fc1ff; } #sv-town .tbook td.ask, #sv-town .tbook tr.best td.ask { color: #f0b37e; }
+#sv-town .tbook td button { min-height: 24px; padding: 0 8px; font-size: 11px; }
+#sv-town .tform { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; padding-top: 2px; border-top: 1px solid rgba(236, 206, 140, .2); }
+#sv-town .tform .tlabel { flex: 1 0 100%; font-size: 12px; color: #ecce8c; }
+#sv-town .tform input { width: 76px; min-height: 28px; padding: 0 6px; font-size: 13px; box-sizing: border-box; }
+#sv-town .tform button { min-height: 30px; padding: 0 14px; font-size: 13px; }
 #sv-link { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; } #sv-link #sv-who { flex: 1; min-width: 8rem; color: var(--muted); }
 #sv-log { flex: 1; min-height: 3rem; overflow-y: auto; text-shadow: 0 1px 1px #000; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
 #sv-chat-form { display: flex; gap: 6px; } #sv-chat-input { flex: 1; min-width: 0; font-size: 16px; padding-block: 4px; }
