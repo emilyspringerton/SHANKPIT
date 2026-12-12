@@ -30,8 +30,12 @@ type wall struct {
 }
 
 type wallJSON struct {
-	X, Y, Z    float64 `json:"x"`
-	SX, SY, SZ float64 `json:"sx"`
+	X  float64 `json:"x"`
+	Y  float64 `json:"y"`
+	Z  float64 `json:"z"`
+	SX float64 `json:"sx"`
+	SY float64 `json:"sy"`
+	SZ float64 `json:"sz"`
 }
 
 type levelExportJSON struct {

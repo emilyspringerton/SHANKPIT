@@ -222,5 +222,5 @@ func decodePacketSnapshot(buf []byte, n int) ([]decodedPlayer, bool) {
 }
 
 func i16(buf []byte, off int) int16 {
-	return int16(int8(buf[off+1])<<8) | int16(int8(buf[off]))
+	return int16(binary.LittleEndian.Uint16(buf[off:]))
 }
