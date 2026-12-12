@@ -237,6 +237,17 @@
 #define NET_CHAT_NAME 24   /* 23 characters + NUL: chan-name-max */
 #define NET_CHAT_TEXT 201  /* 200 characters + NUL: chan-msg-max */
 
+/* PACKET_VESSEL_INPUT -- client -> server, one datagram per helm input or boarding request (SP-ARCH-VES-001 §4.1,
+ * docs/2026-12-09/SP-ARCH-VES-001_VESSEL_SPEC.md). Fire-and-forget like PACKET_HORSE_INTERACT: a lost datagram is
+ * an input that did not happen, and the next snapshot shows the hull where it really is. `kind` is
+ * VESSEL_INPUT_*; throttle/rudder/trim are read only for AXES and are -100..100. The server applies AXES only from
+ * the hull's own helm (vessel_interact.h), so this is the one place a remote peer can touch a boat. */
+#define PACKET_VESSEL_INPUT 28
+#define VESSEL_INPUT_AXES     0
+#define VESSEL_INPUT_MOUNT    1
+#define VESSEL_INPUT_DISMOUNT 2
+#define VESSEL_INPUT_HELM     3
+
 #define NET_EMPIRE_MAX_NODES 16 /* must match EU_MAX_NODES (empire_units.h) */
 #define NET_EMPIRE_MAX_CELLS 32 /* must match EU_MAX_CLAIM_CELLS (empire_units.h) */
 #define NET_ZONE_ID_MAX 32
@@ -570,6 +581,18 @@ typedef struct {
     unsigned char goal;    /* HORSE_GOAL_* for SET_GOAL; 0 otherwise */
     unsigned char pad;
 } NetHorseInteract;
+
+/* NetVesselInput -- see PACKET_VESSEL_INPUT. 20 bytes (NetHeader is 12 once aligned); asserted in vessel_test.c. */
+typedef struct {
+    NetHeader hdr;
+    unsigned char vessel_id;     /* pool slot, 0..MAX_VESSELS-1 */
+    unsigned char kind;          /* VESSEL_INPUT_* */
+    signed char   throttle;      /* -100..100 -> -1.00..1.00 */
+    signed char   rudder;        /* -100..100 */
+    signed char   trim;          /* -100..100 */
+    unsigned char buttons;       /* bit0 dismount; bits 1-7 reserved and ignored */
+    unsigned short client_tick;  /* the client's input counter: the server only uses it to drop stale input */
+} NetVesselInput;
 
 /* NetChat -- see PACKET_CHAT's own doc comment above. Every string is NUL-terminated by the receiver before use
  * (never trusted to be), and `from` on a client -> server packet is ignored: the server fills it from the name
@@ -1063,6 +1086,124 @@ typedef struct {
     int ice_cream;
     int song;
 } BuggyState;
+
+/* ---- VESSEL (SP-ARCH-VES-001) ---------------------------------------------------------------------------------
+ * A boat on the archipelago's water. Decisions in PARENA (stdlib/shankpit/vessel_rules.prn -> vessel_rules.c),
+ * integration in packages/simulation/vessel.h, the water in ocean.h. VesselState is POD and self-contained so it can
+ * be memcpy'd and memcmp'd (the determinism test does exactly that).
+ * Frame: world Y is up. Hull-local x = right, y = up, z = forward; q rotates hull-local into world, so the identity
+ * quaternion points the bow along world +Z. */
+#define MAX_VESSELS 24
+#define NET_VESSEL_MAX_ENTRIES 24   /* must equal MAX_VESSELS (asserted in vessel_test.c) */
+#define VEH_VESSEL 7                /* next free VEH_* after VEH_AIRPLANE */
+
+#define VESSEL_FLAG_ACTIVE   1
+#define VESSEL_FLAG_GROUNDED 2      /* keel on the bottom: half thrust, no planing (set by the host's terrain query) */
+#define VESSEL_FLAG_CAPSIZED 4      /* roll held at the limit: helm dead, throttle to zero, deck unwalkable */
+#define VESSEL_FLAG_HELMED   8      /* someone has the wheel */
+
+typedef struct {
+    unsigned char id;               /* pool slot */
+    unsigned char scene_id;
+    unsigned char active;
+    unsigned char archetype;        /* VESSEL_ARCH_* -- indexes the PARENA archetype table */
+    unsigned char flags;            /* VESSEL_FLAG_* */
+    unsigned char sea;              /* OCEAN_SEA_*, the sea this hull floats in (the host sets it from the scene) */
+    unsigned short capsize_ticks;   /* ticks held at the roll limit; while capsized, ticks spent upright */
+    int   helm_player_id;           /* -1 = unmanned; the ONLY authority over the hull */
+    float pos[3];                   /* world metres, centre of mass */
+    float vel[3];                   /* world metres/second */
+    float q[4];                     /* unit quaternion x,y,z,w -- CANONICAL attitude, hull-local -> world */
+    float angvel[3];                /* hull frame, radians/second */
+    float throttle;                 /* -1..1, slewed toward throttle_cmd */
+    float rudder;                   /* -1..1, slewed toward rudder_cmd */
+    float trim;                     /* -1..1 */
+    float throttle_cmd, rudder_cmd; /* the helm's last input (vessel_interact applies AXES here) */
+    float flow_cm_s;                /* forward flow, cm/s, written by the tick */
+    float yaw_deg, pitch_deg, roll_deg; /* memos of q, written ONLY by vessel_tick_one */
+    int   health;
+} VesselState;
+
+/* NetVessel -- one hull in PACKET_SNAPSHOT's fourth count-prefixed section (after buggies). Quantized: mm, centi-
+ * degrees, cm/s, centi-rad/s. 48 bytes, asserted. Pack/unpack through the helpers below, both directions. */
+typedef struct {
+    unsigned char id, scene_id, archetype, flags;
+    signed char helm_player, sea, throttle, rudder;
+    int  x, y, z;
+    unsigned short yaw;
+    short pitch, roll;
+    short vx, vy, vz;
+    short wx, wy, wz;
+    unsigned short speed, health;
+    unsigned char pad[6];
+} NetVessel;
+
+static inline int net_vessel_clamp_i(long v, long lo, long hi) { return (int)(v < lo ? lo : v > hi ? hi : v); }
+static inline long net_vessel_round(float f) { return (long)(f < 0.0f ? f - 0.5f : f + 0.5f); }
+static inline int   net_vessel_m_to_mm(float m)    { return net_vessel_clamp_i(net_vessel_round(m * 1000.0f), -2147483647L, 2147483647L); }
+static inline float net_vessel_mm_to_m(int mm)     { return (float)mm / 1000.0f; }
+static inline int   net_vessel_cdeg_to_i(float deg) { return net_vessel_clamp_i(net_vessel_round(deg * 100.0f), -32767, 32767); }
+static inline float net_vessel_i_to_cdeg(int cdeg) { return (float)cdeg / 100.0f; }
+static inline unsigned short net_vessel_yaw_to_u(float deg) {
+    long c = net_vessel_round(deg * 100.0f) % 36000L;
+    if (c < 0) c += 36000L;
+    return (unsigned short)c;
+}
+static inline short net_vessel_centi(float v) { return (short)net_vessel_clamp_i(net_vessel_round(v * 100.0f), -32767, 32767); }
+
+static inline void net_vessel_pack(const VesselState *v, NetVessel *out) {
+    unsigned i;
+    for (i = 0; i < sizeof *out; i++) ((unsigned char *)out)[i] = 0;
+    out->id = v->id; out->scene_id = v->scene_id; out->archetype = v->archetype; out->flags = v->flags;
+    out->helm_player = (signed char)(v->helm_player_id < 0 ? -1 : v->helm_player_id);
+    out->sea = (signed char)v->sea;
+    out->throttle = (signed char)net_vessel_clamp_i(net_vessel_round(v->throttle * 100.0f), -100, 100);
+    out->rudder = (signed char)net_vessel_clamp_i(net_vessel_round(v->rudder * 100.0f), -100, 100);
+    out->x = net_vessel_m_to_mm(v->pos[0]); out->y = net_vessel_m_to_mm(v->pos[1]); out->z = net_vessel_m_to_mm(v->pos[2]);
+    out->yaw = net_vessel_yaw_to_u(v->yaw_deg);
+    out->pitch = (short)net_vessel_cdeg_to_i(v->pitch_deg); out->roll = (short)net_vessel_cdeg_to_i(v->roll_deg);
+    out->vx = net_vessel_centi(v->vel[0]); out->vy = net_vessel_centi(v->vel[1]); out->vz = net_vessel_centi(v->vel[2]);
+    out->wx = net_vessel_centi(v->angvel[0]); out->wy = net_vessel_centi(v->angvel[1]); out->wz = net_vessel_centi(v->angvel[2]);
+    {
+        float sp2 = v->vel[0] * v->vel[0] + v->vel[1] * v->vel[1] + v->vel[2] * v->vel[2];
+        out->speed = (unsigned short)net_vessel_clamp_i(net_vessel_round(__builtin_sqrtf(sp2) * 100.0f), 0, 65535);
+    }
+    out->health = (unsigned short)net_vessel_clamp_i(v->health, 0, 65535);
+}
+
+/* Hull attitude from the three memo angles (degrees): q = yaw about world +Y, then pitch (nose up +), then roll
+ * (starboard up +). The ONE definition both vessel.h's attitude clamp and the wire's unpack use. */
+static inline void vessel_q_from_ypr(float yaw_deg, float pitch_deg, float roll_deg, float q[4]) {
+    const float k = 3.14159265358979f / 360.0f;            /* degrees -> half-angle radians */
+    float cy = __builtin_cosf(yaw_deg * k), sy = __builtin_sinf(yaw_deg * k);
+    float cp = __builtin_cosf(-pitch_deg * k), sp = __builtin_sinf(-pitch_deg * k);   /* nose up = -X rotation */
+    float cr = __builtin_cosf(roll_deg * k), sr = __builtin_sinf(roll_deg * k);
+    /* qy (0,sy,0,cy) * qx (sp,0,0,cp) */
+    float ax = cy * sp, ay = sy * cp, az = -sy * sp, aw = cy * cp;
+    /* * qz (0,0,sr,cr) */
+    q[0] = ax * cr + ay * sr;
+    q[1] = ay * cr - ax * sr;
+    q[2] = aw * sr + az * cr;
+    q[3] = aw * cr - az * sr;
+}
+
+/* net_vessel_unpack -- the client's half: everything the wire carries, back into a VesselState. Fields the wire does
+ * not carry (commands, capsize_ticks, trim) are left as they were, so a predicted hull keeps its own. */
+static inline void net_vessel_unpack(const NetVessel *in, VesselState *v) {
+    v->id = in->id; v->scene_id = in->scene_id; v->archetype = in->archetype; v->flags = in->flags;
+    v->active = (unsigned char)((in->flags & VESSEL_FLAG_ACTIVE) ? 1 : 0);
+    v->helm_player_id = in->helm_player < 0 ? -1 : in->helm_player;
+    v->sea = (unsigned char)(in->sea < 0 ? 0 : in->sea);
+    v->throttle = (float)in->throttle / 100.0f; v->rudder = (float)in->rudder / 100.0f;
+    v->pos[0] = net_vessel_mm_to_m(in->x); v->pos[1] = net_vessel_mm_to_m(in->y); v->pos[2] = net_vessel_mm_to_m(in->z);
+    v->yaw_deg = (float)in->yaw / 100.0f;
+    if (v->yaw_deg > 180.0f) v->yaw_deg -= 360.0f;
+    v->pitch_deg = net_vessel_i_to_cdeg(in->pitch); v->roll_deg = net_vessel_i_to_cdeg(in->roll);
+    v->vel[0] = (float)in->vx / 100.0f; v->vel[1] = (float)in->vy / 100.0f; v->vel[2] = (float)in->vz / 100.0f;
+    v->angvel[0] = (float)in->wx / 100.0f; v->angvel[1] = (float)in->wy / 100.0f; v->angvel[2] = (float)in->wz / 100.0f;
+    v->health = in->health;
+    vessel_q_from_ypr(v->yaw_deg, v->pitch_deg, v->roll_deg, v->q);
+}
 
 /* A QUADCOPTER (packages/simulation/drone_flight.h). Two airframes share this state: DRONE_KIND_RECON
  * (a stable 2.5 kg camera) and DRONE_KIND_FLY (a 45 g micro). The flight model lives in the header's

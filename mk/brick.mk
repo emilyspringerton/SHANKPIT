@@ -150,6 +150,29 @@ test-ocean: $(OCEAN_RULES_C)
 		-o /tmp/shankpit_ocean_test -lm
 	/tmp/shankpit_ocean_test
 
+# ---- VESSEL (docs/2026-12-09/SP-ARCH-VES-001_VESSEL_SPEC.md) -------------------------------------------
+# A boat on ocean.h's water. Decisions are PARENA's (stdlib/shankpit/vessel_rules.prn -> vessel_rules.c, COMMITTED,
+# same reason as ocean.c above); vessel.h transforms and integrates. -ffp-contract=off is the determinism contract
+# (spec 2.5): a fused multiply-add on one machine and not another is a desync, and the test memcmps two hulls.
+VESSEL_RULES_PRN ?= ../PARENA/stdlib/shankpit/vessel_rules.prn
+VESSEL_RULES_C   ?= packages/simulation/vessel_rules.c
+ifneq ($(wildcard $(VESSEL_RULES_PRN)),)
+$(VESSEL_RULES_C): $(VESSEL_RULES_PRN)
+	./scripts/gen_vessel_rules.sh
+endif
+
+.PHONY: regen-vessel-rules
+regen-vessel-rules:
+	./scripts/gen_vessel_rules.sh
+
+.PHONY: test-vessel
+test-vessel: $(VESSEL_RULES_C) $(OCEAN_RULES_C)
+	gcc -std=gnu99 -Wall -Wextra -Werror -g -fsanitize=address,undefined -ffp-contract=off \
+		-Ipackages/simulation -Ipackages/world -Ipackages/common \
+		packages/simulation/vessel_test.c packages/simulation/vessel_rules.c packages/simulation/ocean.c \
+		-o /tmp/shankpit_vessel_test -lm
+	/tmp/shankpit_vessel_test
+
 # ---- the NOOBTOPIA three-way merge (MONOREPO/docs/THREE_WAY_MERGE.md) --------------------------------
 # Decisions are PARENA's, once (stdlib/noobtopia/*.prn), emitted to C here and to Luau in NOOBTOPIA. The WORDS are
 # NOOBTOPIA's data file, generated into ambient_lines.inc. Neither side keeps a copy.
