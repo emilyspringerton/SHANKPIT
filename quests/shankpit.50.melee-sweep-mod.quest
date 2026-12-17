@@ -1,0 +1,17 @@
+id: shankpit.50.melee-sweep-mod
+title: Melee mod 3: the blade sweeps, and bounces off walls
+world: shankpit
+kind: feature
+order: 50
+author: claude
+requires: shankpit.40.melee-block-mod
+event: 3272
+wired: no
+hint: PARENA mod melee.sweep: hits are traced along the blade's arc each tick; walls stop it.
+---
+melee.sweep replaces the instant cone with the blade's real path: each tick the arc between the last and
+current blade angle is tested, the tip hits harder than the hilt, and a sweep that meets level geometry
+(trace_map_boxes) bounces and ends the swing. That also stops today's katana slashing through walls: nothing
+in katana_try_slash checks geometry.
+
+Done when a swing that hits a wall dispatches REFLUX 3272 MELEE_BOUNCED (a = attacker, b = dir).

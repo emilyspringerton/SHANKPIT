@@ -1,0 +1,16 @@
+id: shankpit.70.melee-chamber-mod
+title: Melee mod 5: chambering
+world: shankpit
+kind: feature
+order: 70
+author: claude
+requires: shankpit.60.melee-interrupt-mod
+event: 3274
+wired: no
+hint: PARENA mod melee.chamber: swing into an incoming swing, same direction, tight timing: block and counter.
+---
+melee.chamber: releasing your own swing in the same direction as an incoming one, inside a short window,
+blocks it and turns it into your counter in one move. The skill ceiling of the system; the window is a number
+in the mod.
+
+Done when a chamber dispatches REFLUX 3274 MELEE_CHAMBERED (a = defender, b = attacker, c = dir).

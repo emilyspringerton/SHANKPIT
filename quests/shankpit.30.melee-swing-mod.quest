@@ -1,0 +1,27 @@
+id: shankpit.30.melee-swing-mod
+title: Melee mod 1: wind-up and directional swings
+world: shankpit
+kind: feature
+order: 30
+author: claude
+event: 3270
+wired: no
+hint: PARENA mod melee.swing: hold to wind up, release to swing; mouse or swipe picks the direction.
+---
+Asked 2026-12-17: "how can we improve sword fighting? can we make it like mount and blade? we currently have the
+katana" ... "as PARENA mods".
+
+Today the katana slash is an instant 88-degree cone, 2.75 units, 40 damage the moment you click
+(katana_try_slash in packages/common/physics.h). No wind-up, no direction, nothing to read or answer.
+
+The melee system is a set of PARENA mods under PARENA/stdlib/melee/, one per mechanic, each with its own
+manifest so it can be hot-swapped (bigo.60) and forked (platform.60). Combat is server-authoritative, and the
+server doesn't host wasm today, so each mod's rules are written once in PARENA and built twice, the way TRAPX's
+rules already are: generated C for the server's authority, wasm for the client's prediction and hot-swap.
+
+This first mod, melee.swing: a per-player melee state (idle, wind-up, release, recovery), four directions
+(0 overhead, 1 thrust, 2 left, 3 right) chosen by mouse movement on desktop and swipe direction on touch, sent
+as two bits in the input packet. Wind-up, release and recovery lengths are numbers in the mod. The katana's
+dash stays as it is.
+
+Done when a released swing dispatches REFLUX 3270 MELEE_SWING (a = attacker, b = dir, c = wind-up ms held).

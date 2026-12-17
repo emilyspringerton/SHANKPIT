@@ -1,0 +1,16 @@
+id: shankpit.40.melee-block-mod
+title: Melee mod 2: directional blocking, with auto-block
+world: shankpit
+kind: feature
+order: 40
+author: claude
+requires: shankpit.30.melee-swing-mod
+event: 3271
+wired: no
+hint: PARENA mod melee.block: hold block facing the incoming swing's direction to stop it.
+---
+melee.block: holding block stops only a swing coming from the direction you're blocking. Pressing block
+during your own wind-up cancels it (a feint). An auto-block setting picks the direction for you, as Mount &
+Blade offers new players; it suits touch screens. Zombie lunges arrive as swings too, so they can be blocked.
+
+Done when a blocked swing dispatches REFLUX 3271 MELEE_BLOCKED (a = defender, b = attacker, c = dir).

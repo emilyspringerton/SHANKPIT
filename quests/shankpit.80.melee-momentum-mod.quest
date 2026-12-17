@@ -1,0 +1,17 @@
+id: shankpit.80.melee-momentum-mod
+title: Melee mod 6: speed adds damage, and mounted strikes
+world: shankpit
+kind: feature
+order: 80
+author: claude
+requires: shankpit.50.melee-sweep-mod
+event: 3275
+wired: no
+hint: PARENA mod melee.momentum: the closing speed between blade and target scales the hit.
+---
+melee.momentum: damage scales with the closing speed between attacker and target, so a running strike hits
+harder and a swing from horseback hardest. Horses already exist (horse_rules.prn), so mounted strikes come with
+this.
+
+Done when a hit carrying a speed bonus dispatches REFLUX 3275 MELEE_SPEED_HIT (a = attacker, b = target,
+c = bonus percent).
