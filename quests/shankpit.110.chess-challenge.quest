@@ -1,0 +1,17 @@
+id: shankpit.110.chess-challenge
+title: Chess mod 3: challenge anyone to a game
+world: shankpit
+kind: feature
+order: 110
+author: claude
+requires: shankpit.100.chess-board-mod
+event: 3281
+wired: no
+hint: Chess as a challenge game: challenge a citizen or player, they accept, the game opens and is played out.
+---
+Chess joins the friendly-challenge system (shankpit.10, shankpit.20): challenge any actor, and if they accept,
+chess opens in the app (its wasm client) while the world keeps going. Resign and offer-draw included. The
+result goes back to the world (REFLUX 3262 CHALLENGE_SETTLED) so a citizen remembers who beat them.
+
+Done when a game ends and dispatches REFLUX 3281 CHESS_GAME_OVER (a = winner, -1 for a draw; b = loser;
+c = 0 mate, 1 resign, 2 time, 3 draw).

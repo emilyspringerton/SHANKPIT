@@ -334,6 +334,11 @@ static inline int reflux_action_is_chat(int action_type) {
 #define REFLUX_ACTION_MELEE_STAGGERED 3273     /* RESERVED: a = staggered id, b = attacker id (their swing was cancelled) */
 #define REFLUX_ACTION_MELEE_CHAMBERED 3274     /* RESERVED: a = defender id, b = attacker id, c = dir */
 #define REFLUX_ACTION_MELEE_SPEED_HIT 3275     /* RESERVED: a = attacker id, b = target id, c = speed bonus percent */
+/* chess as PARENA mods (PARENA/stdlib/chess, quests shankpit.90-130, wotan.20) */
+#define REFLUX_ACTION_CHESS_MOVE 3280          /* RESERVED: a = player id, b = from square (0-63), c = to square (0-63) */
+#define REFLUX_ACTION_CHESS_GAME_OVER 3281     /* RESERVED: a = winner id (-1 draw), b = loser id, c = how: 0 mate, 1 resign, 2 time, 3 draw */
+#define REFLUX_ACTION_CHESS_CITIZEN_GAME 3282  /* RESERVED: a = white citizen id, b = black citizen id, c = result: 1 white, 0 draw, -1 black */
+#define REFLUX_ACTION_CHESS_RATED 3283         /* RESERVED: a = player id, b = new rating, c = change */
 #define REFLUX_ACTION_DEVQUEST_LAST 3299
 
 static inline int reflux_action_is_devquest(int action_type) {

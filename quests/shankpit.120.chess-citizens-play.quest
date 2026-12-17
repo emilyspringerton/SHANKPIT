@@ -1,0 +1,18 @@
+id: shankpit.120.chess-citizens-play
+title: Chess mod 4: citizens play chess, each in their own style
+world: shankpit
+kind: feature
+order: 120
+author: claude
+requires: shankpit.90.chess-rules-mod
+event: 3282
+wired: no
+hint: PARENA mod chess.bot: a deterministic engine whose strength and style come from each citizen.
+---
+chess.bot: an integer-only, deterministic search (alpha-beta with a material and position evaluation) whose
+depth and style come from the citizen playing: a reckless citizen trades early, a careful one holds. Citizens
+play each other on their own, the way they already run a DEADWEIGHT ladder (packages/simulation/dw_ladder.c),
+and the same bot answers when a player challenges them.
+
+Done when two citizens finish a game between themselves and it dispatches REFLUX 3282 CHESS_CITIZEN_GAME
+(a = white citizen, b = black citizen, c = 1 white won, 0 draw, -1 black won).

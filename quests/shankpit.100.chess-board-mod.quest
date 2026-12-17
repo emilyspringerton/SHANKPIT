@@ -1,0 +1,18 @@
+id: shankpit.100.chess-board-mod
+title: Chess mod 2: a board you can play in the world
+world: shankpit
+kind: feature
+order: 100
+author: claude
+requires: shankpit.90.chess-rules-mod
+event: 3280
+wired: no
+hint: PARENA mod chess.board: a real board in the world; look and click, or tap, to move.
+---
+chess.board: a chessboard as a prop in the world (a table in a loft, a park bench) and on the phone/tablet.
+Desktop: look at a piece and click, then the square. Touch: tap, tap. Only legal moves are accepted (asked of
+chess.rules); illegal ones are shown, not sent. The board is a normal level prop, so designers can place one
+anywhere (levels are never story-mode only).
+
+Done when a move made on the board dispatches REFLUX 3280 CHESS_MOVE (a = player, b = from square, c = to
+square; squares 0-63, a1 = 0).

@@ -1,0 +1,19 @@
+id: shankpit.130.chess-online-clock
+title: Chess mod 5: online games with a clock
+world: shankpit
+kind: feature
+order: 130
+author: claude
+requires: shankpit.110.chess-challenge
+event: 3281
+event_a: -1
+wired: no
+hint: PARENA mod chess.clock: server-authoritative player-vs-player games with time controls.
+---
+chess.clock: two players on the online server play with a server-kept clock (blitz, rapid, with increment). The
+server is the authority on every move and every second, so lag can't steal time and nobody can move twice.
+Losing on time ends the game as c = 2 in CHESS_GAME_OVER.
+
+Done when a clocked player-vs-player game ends in a draw by agreement or rule, dispatching REFLUX 3281
+CHESS_GAME_OVER with a = -1. (Draw chosen as the proof because it exercises the whole online flow from both
+sides.)
