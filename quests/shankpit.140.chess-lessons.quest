@@ -1,0 +1,22 @@
+id: shankpit.140.chess-lessons
+title: Chess mod 6: lessons, taught in the world
+world: shankpit
+kind: feature
+order: 140
+author: claude
+requires: shankpit.100.chess-board-mod
+event: 3284
+wired: no
+hint: PARENA mod chess.lessons: short interactive lessons at a board, from how pieces move to basic mates.
+---
+Asked 2026-12-17: "add some advanced quests for adding chess lessons or tutorials".
+
+chess.lessons: a lesson is a file, like a quest is: a position, the text to show, and the moves the player is
+expected to make, with a hint for each wrong one. A citizen who plays chess well (shankpit.120) can be the
+teacher at a board in the world. A starting track:
+    1. how each piece moves      2. check and getting out of it      3. castling, en passant, promotion
+    4. mate with king and queen  5. mate with king and rook          6. forks, pins and skewers
+Lessons are content, not code, so anyone can write one and the mod picks it up (hot-swap, like quests).
+
+Done when a finished lesson dispatches REFLUX 3284 CHESS_LESSON_DONE (a = player, b = lesson index,
+c = mistakes made).

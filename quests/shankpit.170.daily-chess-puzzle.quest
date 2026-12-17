@@ -1,0 +1,21 @@
+id: shankpit.170.daily-chess-puzzle
+title: Chess mod 9: the daily puzzle
+world: shankpit
+kind: feature
+order: 170
+author: claude
+requires: shankpit.160.chess-puzzle-game
+event: 3286
+wired: no
+hint: One puzzle a day, the same for everyone; streaks on IDUNA and a shareable result, Wordle-style.
+---
+Asked 2026-12-17: "daily chess puzzle game quest".
+
+chess.daily: one puzzle per real-world day, the same for every player, picked from the verified pack by the
+day number on BIG_O's real-time-anchored clock (no server lottery, so every client agrees). One try a day;
+your streak lives on your IDUNA account. Finishing gives a short spoiler-free result to share (attempts used,
+time, streak), the way Wordle's grid works. The same daily puzzle shows on WOTAN's site through the same wasm
+client, so web and app players solve the same one.
+
+Done when today's puzzle is solved and REFLUX 3286 CHESS_DAILY_SOLVED fires (a = player, b = day number,
+c = streak in days).

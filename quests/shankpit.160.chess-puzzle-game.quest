@@ -1,0 +1,18 @@
+id: shankpit.160.chess-puzzle-game
+title: Chess mod 8: the puzzle mini-game
+world: shankpit
+kind: feature
+order: 160
+author: claude
+requires: shankpit.150.chess-puzzle-pack
+event: 3285
+wired: no
+hint: PARENA mod chess.puzzles: find the best move; the opponent answers; keep going to the end of the line.
+---
+chess.puzzles: a position appears with "White to move" (or Black). Find the best move; the board plays the
+opponent's reply; keep going until the line ends. A wrong move costs an attempt and shows the right idea
+afterwards. Themed runs (forks, mate in 2, endgames) and a timed rush mode where puzzles get harder until you
+miss three. Playable on the tablet anywhere in the world, so you can solve one on a stakeout.
+
+Done when a solved puzzle dispatches REFLUX 3285 CHESS_PUZZLE_SOLVED (a = player, b = puzzle id,
+c = attempts used).
