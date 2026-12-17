@@ -1,0 +1,17 @@
+id: wotan.20.chess-rated
+title: Rated chess on WOTAN
+world: wotan
+kind: feature
+order: 20
+author: claude
+event: 3283
+wired: no
+hint: Chess on WOTAN's site with ratings on the player's IDUNA account.
+---
+The chess wasm client on WOTAN's web page, the same client the SHANKPIT app opens (native and web stay one
+codebase). Games between players are rated on their IDUNA account, Elo-style, starting at 1500 like the
+other WOTAN ladders, with the rating shown on the profile and a leaderboard. Citizens from SHANKPIT can sit in
+as opponents.
+
+Done when a rated game updates a rating and dispatches REFLUX 3283 CHESS_RATED (a = player, b = new rating,
+c = change).

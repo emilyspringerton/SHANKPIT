@@ -1,0 +1,25 @@
+id: shankpit.90.chess-rules-mod
+title: Chess mod 1: the rules, in PARENA
+world: shankpit
+kind: feature
+order: 90
+author: claude
+check: make -s test-chess-perft
+hint: PARENA mod chess.rules: every legal move, proven by perft. Fails until the mod and its test exist.
+---
+Asked 2026-12-17: "add more dev quests for adding chess to the shankpit engine via parena mods".
+
+No chess exists in SHANKPIT, PARENA or WOTAN today. Chess is a set of PARENA mods under PARENA/stdlib/chess/,
+one per piece of the job, each hot-swappable and forkable like BRAWLPIT. Rules are written once in PARENA and
+built twice: generated C for the server's authority, wasm for the client.
+
+This first mod, chess.rules: board state, legal move generation (castling, en passant, promotion), check,
+checkmate, stalemate, the fifty-move rule, threefold repetition, and FEN in and out. Integer-only and
+deterministic, no RNG.
+
+It completes by proof, not by event: add a `test-chess-perft` make target that counts leaf nodes from
+standard positions and compares them to the published perft numbers. At minimum:
+    start position     depth 1: 20   depth 2: 400   depth 3: 8902   depth 4: 197281
+    "Kiwipete"         depth 1: 48   depth 2: 2039  depth 3: 97862
+      FEN r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1
+The quest is done the moment `make -s test-chess-perft` exits 0.
