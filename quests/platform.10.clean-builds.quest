@@ -1,0 +1,14 @@
+id: platform.10.clean-builds
+title: Clean builds on a fresh box
+world: platform
+kind: feature
+order: 10
+author: claude
+check: make -j8 server lobby bin/devquest
+hint: The client and server must build on a clean Ubuntu box with no sudo and no sibling checkouts.
+---
+Asked 2026-12-17: "fix the builds but make it nice for developers first."
+
+Done when `make -j8 server lobby bin/devquest` passes from a fresh clone after BIG_O/scripts/dev setup.
+Found and fixed on the way: the lobby picked Ubuntu's mbedTLS, which lacks memory_buffer_alloc, and never
+linked; and every build recompiled ~180 files in one gcc call (now incremental objects under bin/obj).

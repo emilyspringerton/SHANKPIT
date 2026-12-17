@@ -100,6 +100,7 @@ static int g_drawing_local_third_person = 0;
 #include "../../../packages/common/net_sim.h"
 #include "../../../packages/simulation/cutscene.h"
 #include "../../../packages/simulation/typing_lesson.h"
+#include "../../../packages/devquest/devquest.h"   /* DEVQUEST quest log */
 #include "../../../packages/simulation/stats_apply.h" /* a GFD job -> live health + weapon cooldown */
 #include "../../../packages/simulation/groove_host.h" /* groove combat: knife dance-fighting, E beat sync, synced AR, ranks */
 #include "../../../packages/simulation/local_game.h"
@@ -12335,6 +12336,8 @@ static int orb_key(SDL_Keycode k) {
     if (k == SDLK_F7) { edu_compile_slot(es->active_slot); }
     else if (k == SDLK_F8) {
         int solved = edu_trial_step(es->active_slot);
+        /* DEVQUEST: a script ran in the Orb (quest bigo.40). b = 1 when the slot compiled. */
+        reflux_host_dispatch(REFLUX_ACTION_ORB_RAN, es->active_slot, edu_slot_compiled(es->active_slot) ? 1 : 0, 0);
         if (solved && !g_orb_trial_done) {
             g_orb_trial_done = 1;
             es->world.trial_complete = 1;
@@ -14655,6 +14658,346 @@ static void draw_survival_hud(void) {
 // "! NOTICED (<compass>) <intensity>%"-style readout BIG_O/NORTHSTAR.md §35 specs, adapted to the
 // LOUD zombie-event channel these modes actually have -- see awareness_compass.h's own doc comment
 // on why this isn't a literal re-creation of that Decorum-keyed feature.
+/* ---- AUTOPILOT: drive the client from a script, for agents and CI (2026-12-17) ----------------------------------
+ * SHANKPIT_AUTOPILOT="1500:key:shift+m;2500:key:j;3200:shot:/tmp/journal.png;3500:quit"
+ * Steps are ms-since-boot:action[:arg], run in order:
+ *   key:NAME      press and release a key (SDL key names: j, return, f8, `, up ... prefix shift+ / ctrl+ / alt+)
+ *   down:NAME / up:NAME   hold or release a key
+ *   text:STRING   type text (SDL_TEXTINPUT), e.g. into the Orb
+ *   shot:PATH     save the frame about to be presented as a PNG
+ *   log:STRING    print a marker line to stdout ("[AUTOPILOT] ...") so logs can be lined up with shots
+ *   quit          exit cleanly
+ * Every step is echoed on stdout. Nothing here runs unless the variable is set. With xvfb-run this is a complete
+ * headless loop: boot, act, look, quit -- BIG_O/scripts/dev shot wraps it. */
+#define AP_MAX 64
+typedef struct { unsigned at; char act[8]; char arg[200]; } ApStep;
+static ApStep g_ap[AP_MAX];
+static int g_ap_n = 0, g_ap_i = 0;
+static unsigned g_ap_t0 = 0;
+static SDL_Keycode g_ap_release_key = 0;
+static Uint16 g_ap_release_mod = 0;
+static unsigned g_ap_release_at = 0;
+
+static void autopilot_init(void) {
+    const char *env = getenv("SHANKPIT_AUTOPILOT");
+    if (!env || !*env) return;
+    char buf[4096];
+    snprintf(buf, sizeof buf, "%s", env);
+    for (char *tok = strtok(buf, ";"); tok && g_ap_n < AP_MAX; tok = strtok(NULL, ";")) {
+        ApStep *st = &g_ap[g_ap_n];
+        char *c1 = strchr(tok, ':');
+        if (!c1) continue;
+        *c1 = 0;
+        st->at = (unsigned)strtoul(tok, NULL, 10);
+        char *c2 = strchr(c1 + 1, ':');
+        if (c2) { *c2 = 0; snprintf(st->arg, sizeof st->arg, "%s", c2 + 1); }
+        snprintf(st->act, sizeof st->act, "%s", c1 + 1);
+        g_ap_n++;
+    }
+    g_ap_t0 = SDL_GetTicks();
+    printf("[AUTOPILOT] %d step(s)\n", g_ap_n);
+}
+
+static int ap_parse_key(const char *name, SDL_Keycode *k, Uint16 *mod) {
+    *mod = KMOD_NONE;
+    for (;;) {
+        if (!strncmp(name, "shift+", 6)) { *mod |= KMOD_LSHIFT; name += 6; }
+        else if (!strncmp(name, "ctrl+", 5)) { *mod |= KMOD_LCTRL; name += 5; }
+        else if (!strncmp(name, "alt+", 4)) { *mod |= KMOD_LALT; name += 4; }
+        else break;
+    }
+    *k = SDL_GetKeyFromName(name);
+    return *k != SDLK_UNKNOWN;
+}
+
+static void ap_push_key(SDL_Keycode k, Uint16 mod, int down) {
+    SDL_Event ev;
+    memset(&ev, 0, sizeof ev);
+    ev.type = down ? SDL_KEYDOWN : SDL_KEYUP;
+    ev.key.state = down ? SDL_PRESSED : SDL_RELEASED;
+    ev.key.keysym.sym = k;
+    ev.key.keysym.scancode = SDL_GetScancodeFromKey(k);
+    ev.key.keysym.mod = mod;
+    ev.key.windowID = g_win ? SDL_GetWindowID(g_win) : 0;
+    SDL_SetModState((SDL_Keymod)(down ? mod : KMOD_NONE));
+    SDL_PushEvent(&ev);
+}
+
+/* PNG with stored (uncompressed) deflate blocks: no zlib needed, every viewer reads it */
+static unsigned long ap_crc(unsigned long c, const unsigned char *b, size_t n) {
+    static unsigned long t[256]; static int init = 0;
+    if (!init) { for (unsigned long i = 0; i < 256; i++) { unsigned long v = i; for (int k = 0; k < 8; k++) v = v & 1 ? 0xedb88320UL ^ (v >> 1) : v >> 1; t[i] = v; } init = 1; }
+    c ^= 0xffffffffUL;
+    for (size_t i = 0; i < n; i++) c = t[(c ^ b[i]) & 0xff] ^ (c >> 8);
+    return c ^ 0xffffffffUL;
+}
+static void ap_be32(unsigned char *p, unsigned long v) { p[0] = (unsigned char)(v >> 24); p[1] = (unsigned char)(v >> 16); p[2] = (unsigned char)(v >> 8); p[3] = (unsigned char)v; }
+static void ap_chunk(FILE *f, const char *type, const unsigned char *data, size_t n) {
+    unsigned char hdr[8];
+    ap_be32(hdr, (unsigned long)n); memcpy(hdr + 4, type, 4);
+    fwrite(hdr, 1, 8, f);
+    if (n) fwrite(data, 1, n, f);
+    unsigned long c = ap_crc(0, (const unsigned char *)type, 4);
+    c = ap_crc(c, data, n);
+    unsigned char cb[4]; ap_be32(cb, c); fwrite(cb, 1, 4, f);
+}
+static int ap_save_png(const char *path, int w, int h) {
+    size_t row = (size_t)w * 3, raw_n = (row + 1) * (size_t)h;
+    unsigned char *px = malloc(row * (size_t)h), *raw = malloc(raw_n);
+    size_t nblocks = (raw_n + 65534) / 65535, z_n = 2 + raw_n + nblocks * 5 + 4;
+    unsigned char *z = malloc(z_n);
+    FILE *f = fopen(path, "wb");
+    if (!px || !raw || !z || !f) { free(px); free(raw); free(z); if (f) fclose(f); return 0; }
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, px);
+    for (int y = 0; y < h; y++) { raw[(size_t)y * (row + 1)] = 0; memcpy(raw + (size_t)y * (row + 1) + 1, px + (size_t)(h - 1 - y) * row, row); }
+    size_t o = 0, left = raw_n, at = 0;
+    unsigned long a = 1, b = 0;
+    z[o++] = 0x78; z[o++] = 0x01;
+    while (left) {
+        size_t n = left > 65535 ? 65535 : left;
+        z[o++] = left == n ? 1 : 0;
+        z[o++] = (unsigned char)(n & 0xff); z[o++] = (unsigned char)(n >> 8);
+        z[o++] = (unsigned char)(~n & 0xff); z[o++] = (unsigned char)((~n >> 8) & 0xff);
+        memcpy(z + o, raw + at, n);
+        for (size_t i = 0; i < n; i++) { a = (a + raw[at + i]) % 65521; b = (b + a) % 65521; }
+        o += n; at += n; left -= n;
+    }
+    ap_be32(z + o, (b << 16) | a); o += 4;
+    static const unsigned char sig[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
+    unsigned char ihdr[13];
+    ap_be32(ihdr, (unsigned long)w); ap_be32(ihdr + 4, (unsigned long)h);
+    ihdr[8] = 8; ihdr[9] = 2; ihdr[10] = ihdr[11] = ihdr[12] = 0;
+    fwrite(sig, 1, 8, f);
+    ap_chunk(f, "IHDR", ihdr, 13);
+    ap_chunk(f, "IDAT", z, o);
+    ap_chunk(f, "IEND", NULL, 0);
+    fclose(f);
+    free(px); free(raw); free(z);
+    return 1;
+}
+
+/* called once per frame just before the swap; returns 0 when a quit step ran */
+static int autopilot_frame(void) {
+    if (!g_ap_n) return 1;
+    unsigned t = SDL_GetTicks() - g_ap_t0;
+    if (g_ap_release_key && t >= g_ap_release_at) { ap_push_key(g_ap_release_key, g_ap_release_mod, 0); g_ap_release_key = 0; }
+    while (g_ap_i < g_ap_n && t >= g_ap[g_ap_i].at) {
+        ApStep *st = &g_ap[g_ap_i++];
+        SDL_Keycode k; Uint16 mod;
+        printf("[AUTOPILOT] t=%u %s %s\n", t, st->act, st->arg);
+        if (!strcmp(st->act, "key") && ap_parse_key(st->arg, &k, &mod)) {
+            ap_push_key(k, mod, 1);
+            g_ap_release_key = k; g_ap_release_mod = mod; g_ap_release_at = t + 60;
+        } else if (!strcmp(st->act, "down") && ap_parse_key(st->arg, &k, &mod)) ap_push_key(k, mod, 1);
+        else if (!strcmp(st->act, "up") && ap_parse_key(st->arg, &k, &mod)) ap_push_key(k, mod, 0);
+        else if (!strcmp(st->act, "text")) {
+            SDL_Event ev; memset(&ev, 0, sizeof ev);
+            ev.type = SDL_TEXTINPUT;
+            snprintf(ev.text.text, sizeof ev.text.text, "%s", st->arg);
+            SDL_PushEvent(&ev);
+        } else if (!strcmp(st->act, "shot")) {
+            int w = 1280, h = 720;
+            if (g_win) SDL_GL_GetDrawableSize(g_win, &w, &h);
+            printf("[AUTOPILOT] %s %s (%dx%d)\n", ap_save_png(st->arg, w, h) ? "saved" : "FAILED to save", st->arg, w, h);
+        } else if (!strcmp(st->act, "log")) printf("[AUTOPILOT] %s\n", st->arg);
+        else if (!strcmp(st->act, "quit")) { fflush(stdout); return 0; }
+        else printf("[AUTOPILOT] unknown step '%s'\n", st->act);
+        fflush(stdout);
+    }
+    return 1;
+}
+
+/* ---- DEVQUEST: the quest log that teaches the engine (packages/devquest/devquest.h, the quests folder) ----------
+ * A tracker in the top-right shows the current quest; J opens the journal (every quest, its status and its doc
+ * text); a toast confirms a completion. Quests complete themselves from REFLUX, so this file only DRAWS them --
+ * the deciding is packages/devquest/devquest.c, shared with the bin/devquest CLI. Quests live in ./quests
+ * (DEVQUEST_DIR overrides) and progress in ./var/devquest/completions.jsonl (DEVQUEST_RECORD). */
+static DevQuestLog g_dq;
+static int g_dq_ready = 0, g_dq_open = 0, g_dq_sel = 0, g_dq_scroll = 0;
+
+static void dq_lobby_init(void) {
+    const char *dir = getenv("DEVQUEST_DIR"), *rec = getenv("DEVQUEST_RECORD");
+    const char *player = getenv("DEVQUEST_PLAYER");
+    if (!player || !*player) player = getenv("SHANKPIT_CHAT_NAME");
+    if (!player || !*player) player = getenv("USER");
+    if (!player || !*player) player = getenv("USERNAME");
+    int n = dq_init(&g_dq, (dir && *dir) ? dir : "quests", (rec && *rec) ? rec : "var/devquest/completions.jsonl",
+                    player, 1, SDL_GetTicks());
+    const char *model = getenv("DEVQUEST_MODEL");
+    dq_set_identity(&g_dq, (model && *model) ? "agent" : "human", model, "");
+    g_dq_ready = 1;
+    printf("[DEVQUEST] %d quest(s) from %s for %s -- J opens the quest log\n", n, g_dq.dir, g_dq.player);
+}
+
+static void dq_lobby_tick(void) {
+    if (!g_dq_ready) return;
+    int before = g_dq.session_completed;
+    dq_tick(&g_dq, SDL_GetTicks());
+    if (g_dq.session_completed != before) printf("[DEVQUEST] %s\n", g_dq.toast);
+}
+
+static void dq_set_open(int open) {
+    if (open == g_dq_open) return;
+    g_dq_open = open;
+    if (open) { int c = dq_current(&g_dq); g_dq_sel = c >= 0 ? c : 0; g_dq_scroll = 0; }
+    reflux_host_dispatch(REFLUX_ACTION_QUEST_LOG_OPENED, open, 0, 0);
+}
+
+/* 1 = consumed. J toggles; while open the journal owns UP/DOWN/PGUP/PGDN/ESC and swallows the rest. */
+static int dq_lobby_key(SDL_Keycode k) {
+    if (!g_dq_ready || g_dq.n == 0) return 0;
+    if (!g_dq_open) {
+        if (k != SDLK_j) return 0;
+        dq_set_open(1);
+        return 1;
+    }
+    if (k == SDLK_j || k == SDLK_ESCAPE) dq_set_open(0);
+    else if (k == SDLK_UP || k == SDLK_w) { if (g_dq_sel > 0) g_dq_sel--; g_dq_scroll = 0; }
+    else if (k == SDLK_DOWN || k == SDLK_s) { if (g_dq_sel + 1 < g_dq.n) g_dq_sel++; g_dq_scroll = 0; }
+    else if (k == SDLK_PAGEDOWN || k == SDLK_d) g_dq_scroll += 8;
+    else if (k == SDLK_PAGEUP || k == SDLK_a) { g_dq_scroll -= 8; if (g_dq_scroll < 0) g_dq_scroll = 0; }
+    return 1;
+}
+
+static void dq_status_color(DqStatus st) {
+    switch (st) {
+    case DQ_DONE: glColor3f(0.45f, 0.85f, 0.45f); break;
+    case DQ_ACTIVE: glColor3f(1.0f, 0.85f, 0.35f); break;
+    case DQ_UNWIRED: glColor3f(0.55f, 0.75f, 1.0f); break;
+    default: glColor3f(0.45f, 0.45f, 0.5f); break;
+    }
+}
+
+/* draw `text` word-wrapped to `cols` characters per line from (x, y) downward; returns the next y.
+ * skip: lines to skip from the top (scrolling), max_lines: stop after this many drawn lines. */
+/* Quest files are hard-wrapped at ~115 columns. Join a paragraph's lines into one so the journal can wrap it to its
+ * own width; a line that starts with a space (code, tables, step lists) and blank lines keep their own layout. */
+static void dq_reflow(const char *in, char *out, size_t n) {
+    size_t o = 0;
+    for (const char *p = in ? in : ""; *p && o + 1 < n; p++) {
+        if (*p == '\n' && p[1] && p[1] != '\n' && p[1] != ' ' && p > in && p[-1] != '\n') {
+            const char *ls = p; /* start of the line being ended */
+            while (ls > in && ls[-1] != '\n') ls--;
+            if (*ls != ' ') { out[o++] = ' '; continue; }
+        }
+        out[o++] = *p;
+    }
+    out[o] = 0;
+}
+
+static float dq_draw_wrapped(const char *text_in, float x, float y, float size, int cols, int skip, int max_lines) {
+    static char flowed[8192];
+    char line[256];
+    int drawn = 0, seen = 0;
+    dq_reflow(text_in, flowed, sizeof flowed);
+    const char *p = flowed;
+    while (*p && drawn < max_lines) {
+        const char *nl = strchr(p, '\n');
+        int len = nl ? (int)(nl - p) : (int)strlen(p);
+        do { /* one source line, wrapped */
+            int take = len;
+            if (take > cols) {
+                take = cols;
+                for (int i = cols; i > cols / 2; i--) if (p[i] == ' ') { take = i; break; }
+            }
+            if (take > (int)sizeof line - 1) take = (int)sizeof line - 1;
+            memcpy(line, p, (size_t)take);
+            line[take] = 0;
+            if (seen++ >= skip) { draw_string(line, x, y, size); y -= size * 9.0f; drawn++; }
+            p += take; len -= take;
+            while (len > 0 && *p == ' ') { p++; len--; }
+        } while (len > 0 && drawn < max_lines);
+        if (nl) p = nl + 1;
+        if (!nl && !*p) break;
+        if (len == 0 && !nl) break;
+    }
+    return y;
+}
+
+static void draw_devquest_hud(void) {
+    if (!g_dq_ready || g_dq.n == 0) return;
+    unsigned now = SDL_GetTicks();
+    glViewport(g_vp_x, g_vp_y, g_vp_w, g_vp_h);   /* the level shell may have left its own */
+    glDisable(GL_TEXTURE_2D);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_DEPTH_TEST);
+    glMatrixMode(GL_PROJECTION); glPushMatrix(); glLoadIdentity(); gluOrtho2D(0, 1280, 0, 720);
+    glMatrixMode(GL_MODELVIEW); glPushMatrix(); glLoadIdentity();
+    glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+    if (g_dq_open) {
+        glColor4f(0.03f, 0.03f, 0.05f, 0.92f);
+        glRectf(60.0f, 40.0f, 1220.0f, 690.0f);
+        glDisable(GL_BLEND);
+        glColor3f(0.95f, 0.95f, 0.95f);
+        draw_string("QUEST LOG", 80, 675, 3);
+        char sum[96];
+        snprintf(sum, sizeof sum, "%d DONE  %d OPEN  %d UNWIRED   UP/DOWN PICK  A/D SCROLL  J CLOSE",
+                 dq_count(&g_dq, DQ_DONE), dq_count(&g_dq, DQ_ACTIVE), dq_count(&g_dq, DQ_UNWIRED));
+        glColor3f(0.6f, 0.6f, 0.65f);
+        draw_string(sum, 330, 670, 2);
+        /* left: the list, scrolled so the selection stays visible */
+        int rows = 30, first = g_dq_sel - rows + 1 > 0 ? g_dq_sel - rows + 1 : 0;
+        float y = 640;
+        for (int i = first; i < g_dq.n && i < first + rows; i++) {
+            const DevQuest *q = &g_dq.q[i];
+            char t[40];
+            snprintf(t, sizeof t, "%c %.33s", q->status == DQ_DONE ? '+' : q->status == DQ_LOCKED ? '-' : '*', q->title);
+            if (i == g_dq_sel) { glEnable(GL_BLEND); glColor4f(1, 1, 1, 0.10f); glRectf(74, y - 16, 520, y + 4); glDisable(GL_BLEND); }
+            dq_status_color(q->status);
+            draw_string(t, 80, y, 2);
+            y -= 19;
+        }
+        /* right: the selected quest */
+        if (g_dq_sel >= 0 && g_dq_sel < g_dq.n) {
+            const DevQuest *q = &g_dq.q[g_dq_sel];
+            glColor3f(1, 1, 1);
+            dq_draw_wrapped(q->title, 540, 640, 3, 36, 0, 2);
+            char meta[200];
+            snprintf(meta, sizeof meta, "%s  %s  %s  %d PTS", q->world, q->kind, dq_status_name(q->status), q->points);
+            dq_status_color(q->status);
+            draw_string(meta, 540, 590, 2);
+            glColor3f(0.65f, 0.65f, 0.7f);
+            if (q->event) snprintf(meta, sizeof meta, "COMPLETES ON REFLUX %d%s", q->event, q->wired ? "" : " (NOT WIRED YET)");
+            else snprintf(meta, sizeof meta, "COMPLETES WHEN: %.60s", q->check);
+            draw_string(meta, 540, 570, 2);
+            if (q->status == DQ_LOCKED) { snprintf(meta, sizeof meta, "LOCKED: FINISH %.50s", q->requires); draw_string(meta, 540, 550, 2); }
+            glColor3f(0.88f, 0.88f, 0.85f);
+            dq_draw_wrapped(q->body, 540, 525, 2, 54, g_dq_scroll, 25);
+        }
+    } else {
+        int c = dq_current(&g_dq);
+        if (c >= 0) {
+            const DevQuest *q = &g_dq.q[c];
+            glColor4f(0.04f, 0.04f, 0.06f, 0.70f);
+            glRectf(828.0f, 548.0f, 1272.0f, 660.0f);
+            glDisable(GL_BLEND);
+            dq_status_color(q->status);
+            draw_string(q->status == DQ_UNWIRED ? "OPEN FEATURE QUEST   J LOG" : "QUEST   J LOG", 838, 650, 2);
+            glColor3f(1, 1, 1);
+            char t[40];
+            snprintf(t, sizeof t, "%.35s", q->title);
+            draw_string(t, 838, 630, 2);
+            glColor3f(0.75f, 0.75f, 0.78f);
+            dq_draw_wrapped(q->hint, 838, 608, 2, 35, 0, 4);
+        } else glDisable(GL_BLEND);
+    }
+    if (g_dq.toast[0] && now < g_dq.toast_until_ms) {
+        float w = (float)strlen(g_dq.toast) * 18.0f + 30.0f;
+        glEnable(GL_BLEND);
+        glColor4f(0.05f, 0.20f, 0.08f, 0.85f);
+        glRectf(640.0f - w / 2, 250.0f, 640.0f + w / 2, 286.0f);
+        glDisable(GL_BLEND);
+        glColor3f(0.6f, 1.0f, 0.6f);
+        draw_string(g_dq.toast, 640.0f - w / 2 + 15.0f, 277, 3);
+    }
+    glMatrixMode(GL_MODELVIEW); glPopMatrix();
+    glMatrixMode(GL_PROJECTION); glPopMatrix();
+    glMatrixMode(GL_MODELVIEW);
+    glEnable(GL_DEPTH_TEST);
+}
+
 static void draw_zombies_awareness_hud(void) {
     if (local_state.game_mode != MODE_ZOMBIES && local_state.game_mode != MODE_SURVIVAL) return;
     int compass, intensity, action_type;
@@ -19156,6 +19499,8 @@ int main(int argc, char* argv[]) {
     int prev_app_state = STATE_LOBBY;
     float input_fwd = 0.0f, input_str = 0.0f;
     int input_jump = 0, input_crouch = 0, input_shoot = 0, input_reload = 0, input_use = 0, input_ability = 0, input_secondary = 0, input_bike = 0, input_pheromone = 0;
+    dq_lobby_init();   /* DEVQUEST */
+    autopilot_init();  /* SHANKPIT_AUTOPILOT */
     while(running) {
         double now = get_time();
         double frame_time = now - previous;
@@ -19167,6 +19512,7 @@ int main(int argc, char* argv[]) {
             accumulator = 0.0;
         }
         if (prev_app_state != STATE_LOBBY && app_state == STATE_LOBBY) level_shell_leave_world(); /* T0 */
+        dq_lobby_tick();   /* DEVQUEST: REFLUX -> quest completions, and the quests/ rescan */
         prev_app_state = app_state;
         accumulator += frame_time;
 
@@ -19513,6 +19859,10 @@ int main(int argc, char* argv[]) {
                     for (const char *c = e.text.text; *c; c++) phone_browser_text(*c);
                     continue;
                 }
+                /* DEVQUEST journal: J opens it, and while open it owns the keyboard */
+                if (e.type == SDL_KEYDOWN && !g_orb_open && !g_chat_open && !g_paused && !g_story_phone.open &&
+                    !g_edit_active && !e.key.repeat && dq_lobby_key(e.key.keysym.sym)) continue;
+                if (g_dq_open && (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP || e.type == SDL_TEXTINPUT)) continue;
                 if (g_orb_open && e.type == SDL_KEYDOWN) { orb_key(e.key.keysym.sym); continue; }
                 /* Kit gadget keys: ` - = and C (packages/common/kit.h). Checked BEFORE the orb so a
                    gadget bound to ` wins; the orb still opens whenever that slot is empty. F is not
@@ -20058,6 +20408,7 @@ int main(int argc, char* argv[]) {
 
              glColor3f(0.4f, 0.6f, 0.7f);
              draw_string("DOUBLE CLICK TO SELECT MODE", LOBBY_LAYOUT.footer_x, LOBBY_LAYOUT.footer_y, 3.5f);
+             if (!autopilot_frame()) running = 0;
              SDL_GL_SwapWindow(win);
         }
         else {
@@ -20583,9 +20934,11 @@ int main(int argc, char* argv[]) {
                 level_shell_view lv_draw_view = { g_vp_x, g_vp_y, g_vp_w, g_vp_h, g_win_w, g_win_h };
                 level_shell_draw(&lv_draw_view);
             }
+            draw_devquest_hud();   /* DEVQUEST: over every layer, BRAWLPIT included -- the first quest is putting it away */
 #ifdef __ANDROID__
             android_touch_draw(g_win_w, g_win_h);
 #endif
+            if (!autopilot_frame()) running = 0;
             SDL_GL_SwapWindow(win);
         }
     }

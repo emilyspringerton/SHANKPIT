@@ -1,0 +1,17 @@
+id: platform.60.fork-a-mod
+title: Fork a mod from inside the app
+world: platform
+kind: feature
+order: 60
+author: claude
+event: 3241
+wired: no
+hint: Pick a mod (Bedrock Racers, BRAWLPIT ...), fork it, wire it up, see it hot-swap -- without leaving the game.
+---
+Asked 2026-12-17: "there is bedrock racers mod right now its basically a driving mod but we dont have a way to
+have the player wire it up or fork a mod".
+
+Today: BRAWLPIT (a PARENA -> WASM level) already hot-swaps when its source changes (bigo.60). Bedrock Racers is
+compiled into the client (br_stadium*), so it cannot be forked at all yet. Needed: a mod list in the app, a fork
+command that copies a mod's source + manifest under a new id, and the level shell loading the fork. Dispatch
+REFLUX 3241 MOD_FORKED (a = player) when it works.

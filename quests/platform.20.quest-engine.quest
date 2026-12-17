@@ -1,0 +1,15 @@
+id: platform.20.quest-engine
+title: Quests that teach the engine
+world: platform
+kind: feature
+order: 20
+author: claude
+check: make test-devquest
+hint: Quest files, REFLUX-proven completion, the journal, publish-by-saving, a completion record.
+---
+Asked 2026-12-17: "there should be quests for learning basic stuff inside the engine ... docs in the app via
+quests", "publish quests for fixing bugs or adding features", "the whole thing can be a tutorial system for our
+multiverse".
+
+packages/devquest/ is the engine (no SDL, shared by every game), quests/ holds the files, J opens the journal.
+Done when the engine's own test passes.

@@ -1,0 +1,15 @@
+id: platform.50.dev-server-on-boot
+title: The app spins up a development server
+world: platform
+kind: feature
+order: 50
+author: claude
+event: 3240
+wired: no
+hint: Starting the app in dev mode should start (and say it is starting) a local development server.
+---
+Asked 2026-12-17: "when you first start the app it should tell you its spinning up a development server ...
+and it should actually spin up the development server".
+
+Done when the client, started with --dev, launches bin/shank_server on localhost, shows its progress, and
+dispatches REFLUX 3240 DEV_SERVER_READY once the server answers.

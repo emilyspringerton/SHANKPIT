@@ -1,0 +1,21 @@
+id: bigo.20.open-the-journal
+title: Open your quest log
+world: bigo
+kind: learn
+order: 20
+requires: bigo.10.put-the-arcade-away
+author: engine
+event: 3203
+event_a: 1
+hint: Press J to open the quest log. Every quest's docs live in there.
+---
+This is the quest log. Each quest teaches one real thing about the engine, and none of them can be checked off by
+hand: the game watches for the thing to actually happen.
+
+How a quest knows you did it:
+  The engine has one event bus, REFLUX (packages/reflux/reflux_runtime.h). Doors, zombies, horses, the Orb and
+  the level shell all dispatch numbered actions into it. A quest file names the action that completes it:
+      event: 3203        <- REFLUX_ACTION_QUEST_LOG_OPENED, fired when you press J
+  Quests live in SHANKPIT/quests/*.quest. Open this one in your editor; it is plain text.
+
+Keys: J opens and closes this log, UP/DOWN pick a quest.

@@ -1,0 +1,21 @@
+id: bigo.30.wake-a-zombie
+title: Wake a zombie
+world: bigo
+kind: learn
+order: 30
+requires: bigo.10.put-the-arcade-away
+author: engine
+event: 105
+hint: Find a zombie and get its mood up to HUNTING (they spawn more as the day goes on).
+---
+Zombies think in packages/simulation/witness_ai.c. Each one has a mood (zombie_values.c) that climbs from idle to
+HUNTING and FRENZIED. When it reaches HUNTING the brain dispatches REFLUX 105 ZOMBIE_MOOD_ESCALATED, which is
+what completes this quest, and what the AWARENESS compass in the bottom-left reads.
+
+Read while you play:
+  packages/simulation/zombie_values.c    hunger, aggression, decay (the numbers)
+  packages/simulation/witness_ai.c       who it chases and when it attacks
+  packages/simulation/zombie_brain.c     the OG horde neural net (how it moves)
+
+Known bug you will see: hunger DROPS as soon as a zombie senses you, so they rarely get angry. There is a bug
+quest for that (bigo.110).

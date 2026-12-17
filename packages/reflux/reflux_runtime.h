@@ -301,6 +301,28 @@ static inline int reflux_action_is_chat(int action_type) {
     return action_type >= REFLUX_ACTION_CHAT_FIRST && action_type <= REFLUX_ACTION_CHAT_LAST;
 }
 
+/* 3200-3299: DEVQUEST, the in-engine quest log that teaches the engine (packages/devquest/devquest.h, 2026-12-17).
+ * The quest engine dispatches 3200-3203 itself; quests complete on ANY action type, these included. 3210+ are
+ * engine moments that exist only so a quest can be completed by them (dispatched at the real moment, documented
+ * at the dispatch site). An id below that is RESERVED has no dispatcher yet: the quest that waits on it is a
+ * feature quest, and wiring the dispatcher is how you finish it. */
+#define REFLUX_ACTION_DEVQUEST_FIRST 3200
+#define REFLUX_ACTION_QUEST_STARTED 3200      /* a = quest index, b/c unused */
+#define REFLUX_ACTION_QUEST_COMPLETED 3201    /* a = quest index, b = elapsed seconds since it started, c unused */
+#define REFLUX_ACTION_QUEST_PUBLISHED 3202    /* a = quest index: a quest file appeared that was not there at boot */
+#define REFLUX_ACTION_QUEST_LOG_OPENED 3203   /* a = 1 opened, 0 closed (the J journal) */
+#define REFLUX_ACTION_ORB_RAN 3210            /* a = Orb slot, b = 1 the script compiled and ran, 0 it did not */
+#define REFLUX_ACTION_ZOMBIE_HEARD_NOISE 3220 /* RESERVED: a = zombie player_id, b = noise source player_id, c = loudness */
+#define REFLUX_ACTION_GFD_LOGGED_IN 3230      /* RESERVED: a = player_id, b = GFD scene_id */
+#define REFLUX_ACTION_BOOK_WRITTEN 3231       /* RESERVED: a = player_id, b = page count */
+#define REFLUX_ACTION_DEV_SERVER_READY 3240   /* RESERVED: a = UDP port the --dev server answered on, b = its pid */
+#define REFLUX_ACTION_MOD_FORKED 3241         /* RESERVED: a = player_id, b = new mod index */
+#define REFLUX_ACTION_DEVQUEST_LAST 3299
+
+static inline int reflux_action_is_devquest(int action_type) {
+    return action_type >= REFLUX_ACTION_DEVQUEST_FIRST && action_type <= REFLUX_ACTION_DEVQUEST_LAST;
+}
+
 #define REFLUX_LOG_CAPACITY 256
 
 typedef struct {

@@ -1,0 +1,14 @@
+id: platform.30.leaderboard-contract
+title: A quest and leaderboard API any agent can use
+world: platform
+kind: feature
+order: 30
+author: claude
+requires: platform.20.quest-engine
+check: test -f docs/DEVQUEST_API.md && ./bin/devquest board --json >/dev/null && ./bin/devquest list --json >/dev/null
+hint: A versioned contract so humans and other agents (DeepSeek etc.) can take quests and earn points.
+---
+Asked 2026-12-17: "formalize the api contract for giving the quests and the leaderboard so if others want to
+participate in dev they can be rewarded via the leaderboards".
+
+docs/DEVQUEST_API.md is the contract (quest file v1, completion record v1, the CLI, the planned HTTP API).

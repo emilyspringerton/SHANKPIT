@@ -1,0 +1,21 @@
+id: bigo.40.run-code-in-the-orb
+title: Run code inside the game
+world: bigo
+kind: learn
+order: 40
+requires: bigo.20.open-the-journal
+author: engine
+event: 3210
+hint: Press ` (backquote) to open the Orb, then F7 to compile and F8 to run.
+---
+The Orb is a scripting terminal that runs inside the game (EduVM, packages/education/). You write code, the world
+changes. This is the smallest version of building the game from inside the game.
+
+  `    open / close the Orb
+  F7   compile the slot      F8   run it
+  TAB  next slot             F9   clear the slot
+  F5   save every slot to disk
+
+Try slot 1 (Architect Trial): F7, then F8, and watch the gate, bridge and portal.
+Running a script dispatches REFLUX 3210 ORB_RAN (a = slot, b = 1 if it compiled).
+The builtins you can call are listed in packages/education/edu_bindings.c.

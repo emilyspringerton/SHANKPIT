@@ -1,0 +1,15 @@
+id: gfd.10.log-into-gfd
+title: Log into GoblinFoxDragon
+world: gfd
+kind: feature
+order: 10
+author: engine
+event: 3230
+wired: no
+hint: Sign in to GFD on your IDUNA account from inside the game. Nothing dispatches this yet.
+---
+GoblinFoxDragon opens on a tablet your character pulls out in the world. Logging in should load your GFD
+character from IDUNA and dispatch REFLUX 3230 GFD_LOGGED_IN (a = player, b = GFD scene_id).
+
+Today the phone's GFD app (BP_APP_GFD) is a chat terminal only. Wiring the real login, and this dispatch, is the
+quest. See the Steam release doc: "The in-world GFD client: replace the old one".

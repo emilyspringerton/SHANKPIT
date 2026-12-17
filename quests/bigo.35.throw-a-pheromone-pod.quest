@@ -1,0 +1,20 @@
+id: bigo.35.throw-a-pheromone-pod
+title: Command a zombie with a pheromone pod
+world: bigo
+kind: learn
+order: 35
+requires: bigo.30.wake-a-zombie
+author: engine
+event: 110
+hint: Press G to throw a pheromone canister. Zombies near where it lands go to it.
+---
+The pheromone pod is BIG_O's command tool, and it is the pattern every zombie behaviour in this engine follows:
+
+  input       G (KB_PHEROMONE, packages/simulation/keybind_host.h) sets BTN_PHEROMONE on your command
+  sim         witness_ai_try_throw_pheromone() in packages/simulation/witness_ai.c throws a real canister
+  brain       witness_ai_pheromone_step() agitates every zombie near where it lands and steers them to it
+  event       REFLUX 110 PHEROMONE_THROWN, which completes this quest
+  rules       the radius and timing are PARENA rules (zombies_pheromone_rules.c, generated -- do not edit)
+  HUD         draw_pheromone_hud() in apps/lobby/src/main.c ("G PHEROMONE READY")
+
+Read witness_ai_pheromone_step before Tutorial 1: you will copy its shape.

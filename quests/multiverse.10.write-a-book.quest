@@ -1,0 +1,14 @@
+id: multiverse.10.write-a-book
+title: Write a book
+world: multiverse
+kind: feature
+order: 10
+author: engine
+event: 3231
+wired: no
+hint: Write a book inside the game and put it on a shelf. Nothing dispatches this yet.
+---
+Players should be able to write a book in-world (the in-game editor is the pen), save it, and leave it where
+others can read it. Finishing one dispatches REFLUX 3231 BOOK_WRITTEN (a = player, b = pages).
+
+Not built yet: no book item, no shelf. This quest is open for whoever builds it.

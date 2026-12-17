@@ -1,0 +1,17 @@
+id: bigo.110.bug-hunger-drains-on-sight
+title: Bug - zombies lose their appetite when they see you
+world: bigo
+kind: bug
+order: 110
+author: engine
+check: make test-quest-zombie-hunger
+hint: Hunger falls whenever a zombie has a target in range, so it never gets angry. Make the test pass.
+---
+In packages/simulation/zombie_values.c hunger rises 0.02/s only while a zombie has NO target and falls 0.05/s
+whenever it has one. "Has a target" just means a player is in sensing range. So the moment a zombie notices you
+its hunger drains to zero, it never reaches the 0.4 that makes it agitated, and it never starts hunting.
+
+Seeing food should make a zombie hungrier. Only feeding should lower hunger.
+
+The test packages/simulation/zombie_hunger_quest_test.c fails today. Fix zombie_values.c (and its PARENA rules if
+you change a number) until `make test-quest-zombie-hunger` passes, then run `bin/devquest check`.

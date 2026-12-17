@@ -1,0 +1,18 @@
+id: bigo.10.put-the-arcade-away
+title: Put the arcade away
+world: bigo
+kind: learn
+order: 10
+author: engine
+event: 1002
+hint: BRAWLPIT runs in front of the world. Shift+M puts it away; the zombie sandbox keeps running underneath.
+---
+The game is layers. The zombie sandbox (BIG_O's world) is always running; other games open in front of it.
+BRAWLPIT boots in front by default. It is a WASM module compiled from PARENA, hosted by apps/lobby/src/level_shell.c.
+
+  Shift+M   toggle BRAWLPIT in front of / behind the world   (REFLUX 1001 LEVEL_SHOWN / 1002 LEVEL_HIDDEN)
+  Shift+X   close it                                           (REFLUX 1003 LEVEL_CLOSED)
+
+Boot straight into the world with: bin/shank_lobby --zombies --no-level
+
+This is the same pattern GoblinFoxDragon will use as the tablet layer.

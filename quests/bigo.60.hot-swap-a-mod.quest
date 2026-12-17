@@ -1,0 +1,23 @@
+id: bigo.60.hot-swap-a-mod
+title: Change a mod while it is running
+world: bigo
+kind: learn
+order: 60
+requires: bigo.10.put-the-arcade-away
+author: engine
+event: 1005
+hint: Edit BRAWLPIT's PARENA source and save; the running game rebuilds the WASM module and swaps it in.
+---
+BRAWLPIT is a mod: PARENA source (PARENA/stdlib/brawlpit/*.prn) compiled to a WASM module and hosted by the
+level shell. While the game runs, the shell watches every source file in PARENA/stdlib/brawlpit/level.manifest.
+Save one and it rebuilds in a background thread and hot-swaps the module (REFLUX 1005 LEVEL_SWAPPED).
+
+Needs the LLVM 18 toolchain at ~/.local/opt/llvm-toolchain (scripts/dev setup installs it) and the PARENA
+checkout next to SHANKPIT.
+
+  1. Run the game:  BIG_O/scripts/dev run
+  2. Open PARENA/stdlib/brawlpit/bp_title.prn (or any file in the manifest) and change a colour or a string.
+  3. Save. Watch the terminal for the rebuild, then Shift+M to see your change.
+
+Forking a mod: copy its folder and manifest, change the id, point the shell at your manifest (PARENA_DIR / the
+manifest path in level_shell.c). A one-command `devquest fork` is an open platform quest.

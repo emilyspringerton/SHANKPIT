@@ -1,0 +1,14 @@
+id: platform.40.agent-autopilot
+title: Let an agent drive the game headless
+world: platform
+kind: feature
+order: 40
+author: claude
+check: test -x bin/shank_lobby && grep -q SHANKPIT_AUTOPILOT apps/lobby/src/main.c
+hint: SHANKPIT_AUTOPILOT presses keys and saves PNG screenshots from inside the client.
+---
+Asked 2026-12-17: "any time you can add tools for making development via agentic engineering add those tools
+first to increase our feedback loop speed".
+
+SHANKPIT_AUTOPILOT="1500:key:shift+m;2500:key:j;3200:shot:/tmp/a.png;3500:quit" under xvfb-run is a complete
+boot / act / look / quit loop. BIG_O/scripts/dev shot wraps it.

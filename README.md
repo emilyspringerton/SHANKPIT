@@ -69,6 +69,30 @@ display) check it; `SHANKPIT_OS_MENU=classic` selects the old grid. Regenerate t
 isolation; the whole lobby has not been built/run with it on the dev box yet, and the skin/level/spray overlays,
 title and the small corner buttons are still hand-drawn GL.
 
+## Quest log that teaches the engine: DEVQUEST (2026-12-17)
+
+Press **J** in the game for the quest log. Each quest teaches one real thing (layers, zombie brains, the Orb,
+mods), or is an open bug or feature. Nobody ticks a quest off by hand: it completes when the engine dispatches
+its REFLUX event, or when its `check:` command passes. A tracker top-right shows the current quest.
+
+- Quests are plain files in `quests/` (format: `quests/README.md`). The running game rescans the folder every
+  2 s, so **publishing a quest is saving a file** (`bin/devquest new <id>`).
+- Every completion is appended to `var/devquest/completions.jsonl` (player, human or agent and model, points,
+  time taken). `bin/devquest board` is the leaderboard.
+- `bin/devquest list|next|show|new|check|board` (all with `--json`) is the contract for humans and agents:
+  [`docs/DEVQUEST_API.md`](docs/DEVQUEST_API.md). The HTTP half on IDUNA is specified there, not built.
+- Bug and feature quests ship a test that fails today: `make test-quest-zombie-hunger` (zombies lose their
+  appetite when they see you), `make test-quest-zombies-hear` (Tutorial 1, walkthrough in
+  `BIG_O/docs/tutorials/01_ZOMBIES_HEAR_GUNSHOTS.md`).
+- Engine: `packages/devquest/` (no SDL, shared by every game), `make test-devquest`.
+
+**Autopilot for agents and CI.** `SHANKPIT_AUTOPILOT="1500:key:shift+m;2500:key:j;3200:shot:/tmp/a.png;3500:quit"`
+presses keys, types text and saves PNG screenshots from inside the client, so under `xvfb-run` an agent can boot
+the game, act, look and quit with no human. Verified: the first two quests complete themselves this way.
+
+Limits: quests run in the client's local sim (`--zombies`); a networked server does not track quests yet, so
+`event` completions are self-reported (see the Trust section of the API doc).
+
 ## Boot behaviour (2026-10-16, 2026-11-08)
 `./bin/shank_lobby` has no title screen or main menu: it drops straight into a ZOMBIES game -- with **BRAWLPIT in
 front of it** since 2026-11-08 (next section; `--no-level` boots the world alone). Esc goes to the legacy menu (in the

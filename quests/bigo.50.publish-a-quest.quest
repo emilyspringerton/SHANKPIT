@@ -1,0 +1,19 @@
+id: bigo.50.publish-a-quest
+title: Publish a quest
+world: bigo
+kind: learn
+order: 50
+requires: bigo.20.open-the-journal
+author: engine
+event: 3202
+hint: Write a new .quest file (bin/devquest new <id>) while the game is running. It appears in J within 2 seconds.
+---
+Quests are how this engine is documented, taught and planned. Anyone can publish one: a lesson, a bug, a feature.
+
+  bin/devquest new bigo.900.my-first-quest --title "My first quest" --event 105
+
+That writes quests/bigo.900.my-first-quest.quest. The running game rescans quests/ every 2 seconds and dispatches
+REFLUX 3202 QUEST_PUBLISHED when a new one appears, which completes this quest.
+
+A quest completes on a REFLUX event (event: N) or on a passing command (check: make some-test). Bug quests should
+ship a test that fails today and passes once the bug is fixed. Format: quests/README.md.

@@ -1,0 +1,14 @@
+id: platform.70.live-instance
+title: Run this on the live server
+world: platform
+kind: feature
+order: 70
+author: claude
+wired: no
+hint: Deploy the zombie sandbox + quests to the live box, with IDUNA login and the leaderboard.
+---
+Asked 2026-12-17: "we need to get an instance of this up on the live server".
+
+Blocked on access: this box has no route to the live host (ssh to okemily.com timed out) and IDUNA is offline
+since the GCP shutdown. Needs: the host, an SSH user this box's key is authorized for, and the IDUNA agent
+credentials / whitelist entry for the server.

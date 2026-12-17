@@ -1,0 +1,24 @@
+id: bigo.100.zombies-hear-gunshots
+title: Tutorial 1 - zombies hear gunshots
+world: bigo
+kind: feature
+order: 100
+requires: bigo.35.throw-a-pheromone-pod
+author: engine
+event: 3220
+wired: no
+check: make test-quest-zombies-hear
+hint: Shooting makes no sound to a zombie yet. Walkthrough: BIG_O/docs/tutorials/01_ZOMBIES_HEAR_GUNSHOTS.md
+---
+Right now a zombie only reacts to what it sees. Fire a gun behind one and it keeps shambling. Your job: any
+player who is shooting is heard by every zombie within hearing range, seen or not. Hearing agitates the zombie,
+and the brain dispatches REFLUX 3220 ZOMBIE_HEARD_NOISE (a = zombie, b = shooter, c = distance).
+
+The walkthrough has every step, with the code:
+  BIG_O/docs/tutorials/01_ZOMBIES_HEAR_GUNSHOTS.md
+
+Two ways this quest completes, both proven:
+  - `bin/devquest check` runs `make test-quest-zombies-hear`; it fails today and passes once you are done
+  - or shoot near a zombie in the game: the engine dispatches 3220 and the quest completes itself
+
+About 30 lines across packages/simulation/witness_ai.h and witness_ai.c.
