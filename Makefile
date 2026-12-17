@@ -199,7 +199,7 @@ PGB_DEFS    := -DPARENA_WITH_TLS -DPARENA_TLS_STATIC_HEAP -DPARENA_TLS_HEAP_STAT
 PGB_OBJ_DIR := $(BIN_DIR)/pgb
 # A box without PELLEGRINO has no mbedtls TREE to compile, but the system package provides the same
 # three libraries -- without this the lobby dies on ~40 undefined hex/tls/x509 symbols that are nobody's bug.
-PGB_MBED_LIBS := $(if $(wildcard $(PGB_MBEDTLS)/library/*.c),,$(shell pkg-config --libs mbedtls mbedx509 mbedcrypto 2>/dev/null))
+PGB_MBED_LIBS = $(if $(wildcard $(PGB_MBEDTLS)/library/*.c),,$(if $(PGB_SYS_MBED_OK),$(shell pkg-config --libs mbedtls mbedx509 mbedcrypto 2>/dev/null)))
 PGB_MBED_OBJS = $(patsubst %.c,$(PGB_OBJ_DIR)/mbed_%.o,$(notdir $(wildcard $(PGB_MBEDTLS)/library/*.c)))
 PGB_OBJS     = $(PGB_OBJ_DIR)/phone_browser_embed.o $(PGB_OBJ_DIR)/monocypher.o $(PGB_MBED_OBJS)
 
@@ -239,7 +239,12 @@ $(BIN_DIR)/editor_widget_stub.o: apps/lobby/src/editor_widget_stub.c | $(BIN_DIR
 
 # Same choice for the in-phone browser: its mbedTLS comes from either ../PELLEGRINO's own fetch or a
 # system package, and neither being present used to fail the compile of PGB_OBJS outright.
-PGB_HAVE_MBED := $(if $(wildcard $(PGB_MBEDTLS)/library/hmac.c),1,$(shell pkg-config --exists mbedtls && echo 1))
+# The system package is only good enough if it was built with MBEDTLS_MEMORY_BUFFER_ALLOC_C: the browser's
+# static TLS heap (PARENA_TLS_STATIC_HEAP) calls mbedtls_memory_buffer_alloc_init, and Debian/Ubuntu's
+# libmbedtls-dev leaves it out. Choosing it anyway linked ~6 undefined symbols and the lobby never got built
+# on a clean Ubuntu box (2026-12-17). So probe the symbol with a real link, and fall back to the stub.
+PGB_SYS_MBED_OK := $(shell printf 'void mbedtls_memory_buffer_alloc_init(unsigned char*,unsigned long);int main(void){mbedtls_memory_buffer_alloc_init(0,0);return 0;}' | $(CC) -x c - -o /dev/null $$(pkg-config --libs mbedcrypto 2>/dev/null) >/dev/null 2>&1 && echo 1)
+PGB_HAVE_MBED := $(if $(wildcard $(PGB_MBEDTLS)/library/hmac.c),1,$(PGB_SYS_MBED_OK))
 ifeq ($(PGB_HAVE_MBED),)
 LOBBY_BROWSER_OBJS := packages/pellegrino_browser_embed/phone_browser_stub.c
 else
@@ -253,9 +258,30 @@ lobby: $(LOBBY_BIN)
 HAMR_WORLD_OBJ := $(if $(filter Linux-x86_64,$(shell uname -s)-$(shell uname -m)),packages/hamr_world/hamr_world-x86_64-linux.o)
 HAMR_WORLD_DEF := $(if $(HAMR_WORLD_OBJ),-DHAMR_WORLD_NATIVE)
 
-$(LOBBY_BIN): $(LOBBY_SRC) $(LOBBY_EDITOR_OBJS) $(LOBBY_BROWSER_OBJS) $(HAMR_WORLD_OBJ) | $(BIN_DIR)
-	@echo "🔨 Building Lobby Client..."
-	$(CC) $(CFLAGS) $(HAMR_WORLD_DEF) $(INCLUDES) $(LOBBY_SRC) $(LOBBY_EDITOR_OBJS) $(LOBBY_BROWSER_OBJS) $(HAMR_WORLD_OBJ) -o $@ $(LIBS_GL) -lSDL2_ttf $(PGB_MBED_LIBS)
+# ---- Incremental builds (2026-12-17) ----
+# The client and server used to be ONE gcc call over ~180 files: every edit, even to one zombie rule, recompiled
+# everything (~2 min for the lobby, ~45 s for the server). Now each .c compiles to its own object under bin/obj/
+# with gcc's own dependency files (-MMD -MP), so an edit rebuilds only what it touches and `make -j` uses every
+# core. The flags are the exact ones the single call used, so the binaries are the same program. Lobby and server
+# objects live apart because their flags differ (the lobby adds HAMR_WORLD_NATIVE). CI's mingw/gcc lines still
+# read the source lists through print-lobby-src / print-server-src, unchanged.
+OBJ_DIR      := $(BIN_DIR)/obj
+LOBBY_OBJS   := $(patsubst %.c,$(OBJ_DIR)/lobby/%.o,$(LOBBY_SRC))
+SERVER_OBJS  := $(patsubst %.c,$(OBJ_DIR)/server/%.o,$(SERVER_SRC))
+
+$(OBJ_DIR)/lobby/%.o: %.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(HAMR_WORLD_DEF) $(INCLUDES) -MMD -MP -c $< -o $@
+
+$(OBJ_DIR)/server/%.o: %.c
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(INCLUDES) -MMD -MP -c $< -o $@
+
+-include $(LOBBY_OBJS:.o=.d) $(SERVER_OBJS:.o=.d)
+
+$(LOBBY_BIN): $(LOBBY_OBJS) $(LOBBY_EDITOR_OBJS) $(LOBBY_BROWSER_OBJS) $(HAMR_WORLD_OBJ) | $(BIN_DIR)
+	@echo "🔨 Linking Lobby Client..."
+	$(CC) $(CFLAGS) $(HAMR_WORLD_DEF) $(INCLUDES) $(LOBBY_OBJS) $(LOBBY_EDITOR_OBJS) $(LOBBY_BROWSER_OBJS) $(HAMR_WORLD_OBJ) -o $@ $(LIBS_GL) -lSDL2_ttf $(PGB_MBED_LIBS)
 
 # ---- OS menu through PELLEGRINO (kanban #627) ----
 # Headless (SDL_VIDEODRIVER=dummy): builds the HTML menu, paints it with PELLEGRINO, clicks every tile, checks the
@@ -281,9 +307,9 @@ test-hamr-world: | $(BIN_DIR)
 # ---- GAME SERVER ----
 server: $(SERVER_BIN)
 
-$(SERVER_BIN): $(SERVER_SRC) | $(BIN_DIR)
-	@echo "🔨 Building Game Server..."
-	$(CC) $(CFLAGS) $(INCLUDES) $(SERVER_SRC) -o $@ $(LIBS_M) -pthread
+$(SERVER_BIN): $(SERVER_OBJS) | $(BIN_DIR)
+	@echo "🔨 Linking Game Server..."
+	$(CC) $(CFLAGS) $(INCLUDES) $(SERVER_OBJS) -o $@ $(LIBS_M) -pthread
 
 # ---- RIGID BODY PHYSICS (GOLDEN BAND grb, vendored in packages/goldenband) ----
 # Founder real-time 2026-09-27: "upgrade shankpit ... to formal rigid body physics".
