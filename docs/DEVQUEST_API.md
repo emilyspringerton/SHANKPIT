@@ -35,7 +35,7 @@ ignored), a line containing only `---`, then the body: the doc text the game sho
 |---|---|---|
 | `id` | yes | unique, stable. Convention: `<world>.<order>.<slug>` |
 | `title` | | shown in the journal and tracker (defaults to `id`) |
-| `world` | | which game: `bigo`, `shankpit`, `gfd`, `parena`, `platform`, `multiverse` (default `multiverse`) |
+| `world` | | which game: `bigo`, `shankpit`, `gfd`, `wotan`, `parena`, `platform`, `multiverse` (default `multiverse`) |
 | `kind` | | `learn`, `bug`, `feature`, `story` (default `learn`) |
 | `order` | | sort key inside a world |
 | `requires` | | id of a quest that must be done first; until then this one is `locked` |

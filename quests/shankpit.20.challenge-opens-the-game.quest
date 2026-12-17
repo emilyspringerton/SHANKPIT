@@ -1,0 +1,21 @@
+id: shankpit.20.challenge-opens-the-game
+title: An accepted challenge opens the game right in the app
+world: shankpit
+kind: feature
+order: 20
+author: claude
+requires: shankpit.10.challenge-an-actor
+event: 3261
+wired: no
+hint: Accepting launches that game's wasm client inside SHANKPIT, then you are back where you stood.
+---
+When a challenge is accepted, the game's own wasm client runs inside the app: no browser, no second program.
+The world keeps going underneath, the same way BRAWLPIT runs in front of it today (level_shell, Shift+M).
+
+The pieces exist: packages/wasm_host runs wasm modules in the lobby (wasm3; the LAB terminal already runs
+apps/netkit/nkterm.wasm this way), and WOTAN's games ship as wasm clients (BRAWLPIT, DEADWEIGHT, GFD's
+terminal). Native and web stay one codebase: the web version is a build of the same client.
+
+Done when the game's wasm client is up in the app and REFLUX 3261 CHALLENGE_GAME_OPENED fires (a = player,
+b = game id). When the game ends, 3262 CHALLENGE_SETTLED (a = winner, b = loser, c = game id) reports the
+result back to the world, so citizens remember who beat them.

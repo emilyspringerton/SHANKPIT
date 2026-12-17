@@ -1,0 +1,25 @@
+id: wotan.10.no-limit-holdem-for-flow
+title: No Limit Texas Hold'em for Flow, on WOTAN
+world: wotan
+kind: feature
+order: 10
+author: claude
+event: 3263
+wired: no
+hint: Add NL Hold'em to WOTAN's games, played for Flow. Nothing dispatches this yet.
+---
+Asked 2026-12-17: "we want to add No Limit Texas Holdem via flow to the offering on wotan".
+
+A No Limit Texas Hold'em table on WOTAN where the chips are Flow, the currency players earn in game and spend
+on hats in the WOTAN store. Same shape as WOTAN's other games:
+    - rules engine in PARENA first (dealing, betting rounds, all-in and side pots, showdown, hand ranking);
+      no poker code exists in SHANKPIT, PARENA or WOTAN today
+    - a wasm client for WOTAN's web page, the same client launchable in the SHANKPIT app as a challenge game
+      (shankpit.20), so a citizen can sit down at your table
+    - buy-in and payout through IDUNA's Flow balance, one ledger, server-authoritative
+
+Keep Flow earned-only for this. If Flow can ever be bought for money or cashed out, a poker table that pays in
+Flow becomes real-money gambling, with its own laws and Steam's rules on it.
+
+Done when a settled hand dispatches REFLUX 3263 HOLDEM_HAND_SETTLED (a = player, b = Flow won, negative when
+lost, c = table id).
