@@ -29,6 +29,7 @@
     #include <netdb.h>
     #include <errno.h>
     #include <sys/stat.h>
+    #include <signal.h> /* --dev: stop the development server we started */
 #endif
 
 #include <SDL2/SDL.h>
@@ -14808,6 +14809,121 @@ static int autopilot_frame(void) {
     return 1;
 }
 
+/* ---- --dev: the app spins up its own development server (quest platform.50, 2026-12-17) -----------------------
+ * `shank_lobby --zombies --dev` starts bin/shank_server --zombies on UDP 6971 (BIGO_DEV_PORT overrides) beside this
+ * executable, says so on screen while it starts, and dispatches REFLUX_ACTION_DEV_SERVER_READY once the port is
+ * taken. Readiness is "something now owns the UDP port": the server binds it as its first act. A server that was
+ * already running is reused, not doubled. The child is ours to stop: it is killed when the client exits.
+ * Output: var/dev/server.log. Other clients and agents join with --host <ip> --port 6971. */
+static int g_dev_mode = 0, g_dev_state = 0; /* 0 off, 1 starting, 2 ready, 3 failed, 4 unsupported */
+static int g_dev_port = 6971;
+static long g_dev_pid = 0;
+static unsigned g_dev_started_ms = 0, g_dev_next_probe_ms = 0, g_dev_ready_ms = 0;
+
+static int dev_port_taken(int port) {
+#ifdef _WIN32
+    (void)port; return 0;
+#else
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0) return 0;
+    struct sockaddr_in a; memset(&a, 0, sizeof a);
+    a.sin_family = AF_INET; a.sin_port = htons((unsigned short)port); a.sin_addr.s_addr = htonl(INADDR_ANY);
+    int taken = bind(fd, (struct sockaddr *)&a, sizeof a) != 0;
+    close(fd);
+    return taken;
+#endif
+}
+
+#ifndef _WIN32
+static void dev_server_stop(void) {
+    if (g_dev_pid > 0) { kill((pid_t)g_dev_pid, SIGTERM); g_dev_pid = 0; }
+}
+#endif
+
+static void dev_server_start(void) {
+    const char *pe = getenv("BIGO_DEV_PORT");
+    if (pe && atoi(pe) > 0) g_dev_port = atoi(pe);
+    g_dev_started_ms = SDL_GetTicks();
+#ifdef _WIN32
+    g_dev_state = 4;
+    printf("[DEV] --dev cannot start a server on Windows yet: run shank_server --zombies --port %d yourself\n", g_dev_port);
+#else
+    if (dev_port_taken(g_dev_port)) {
+        g_dev_state = 2; g_dev_ready_ms = g_dev_started_ms;
+        printf("[DEV] a server already owns UDP %d -- reusing it\n", g_dev_port);
+        reflux_host_dispatch(REFLUX_ACTION_DEV_SERVER_READY, g_dev_port, 0, 0);
+        return;
+    }
+    char self[1024], server[1100], port[16];
+    ssize_t n = readlink("/proc/self/exe", self, sizeof self - 1);
+    if (n <= 0) { g_dev_state = 3; return; }
+    self[n] = 0;
+    char *slash = strrchr(self, '/');
+    if (slash) *slash = 0;
+    snprintf(server, sizeof server, "%s/shank_server", self);
+    snprintf(port, sizeof port, "%d", g_dev_port);
+    mkdir("var", 0755); mkdir("var/dev", 0755);
+    printf("[DEV] spinning up the development server: %s --zombies --port %d (log var/dev/server.log)\n", server, g_dev_port);
+    fflush(stdout);
+    pid_t pid = fork();
+    if (pid == 0) {
+        FILE *lf = freopen("var/dev/server.log", "w", stdout);
+        (void)lf;
+        dup2(fileno(stdout), fileno(stderr));
+        signal(SIGCHLD, SIG_DFL);
+        execl(server, "shank_server", "--zombies", "--port", port, (char *)NULL);
+        fprintf(stderr, "[DEV] could not exec %s\n", server);
+        _exit(127);
+    }
+    if (pid < 0) { g_dev_state = 3; return; }
+    g_dev_pid = (long)pid;
+    g_dev_state = 1;
+    atexit(dev_server_stop);
+#endif
+}
+
+static void dev_server_tick(void) {
+    if (g_dev_state != 1) return;
+    unsigned now = SDL_GetTicks();
+    if (now < g_dev_next_probe_ms) return;
+    g_dev_next_probe_ms = now + 200;
+    if (dev_port_taken(g_dev_port)) {
+        g_dev_state = 2; g_dev_ready_ms = now;
+        printf("[DEV] development server ready on UDP %d (pid %ld) after %u ms\n", g_dev_port, g_dev_pid, now - g_dev_started_ms);
+        reflux_host_dispatch(REFLUX_ACTION_DEV_SERVER_READY, g_dev_port, (int)g_dev_pid, 0);
+    } else if (now - g_dev_started_ms > 20000u) {
+        g_dev_state = 3;
+        printf("[DEV] development server did not come up in 20 s -- see var/dev/server.log\n");
+    }
+}
+
+static void draw_dev_server_banner(void) {
+    if (!g_dev_mode || g_dev_state == 0) return;
+    unsigned now = SDL_GetTicks();
+    if (g_dev_state == 2 && now - g_dev_ready_ms > 8000u) return; /* ready: say so for a while, then get out of the way */
+    char line[160];
+    float r = 1.0f, g = 0.85f, b = 0.35f;
+    if (g_dev_state == 1) snprintf(line, sizeof line, "SPINNING UP DEVELOPMENT SERVER ON UDP %d%.*s", g_dev_port, (int)((now / 400) % 4), "...");
+    else if (g_dev_state == 2) { snprintf(line, sizeof line, "DEV SERVER READY  127.0.0.1:%d  OTHERS JOIN WITH --host <ip> --port %d", g_dev_port, g_dev_port); r = 0.55f; g = 1.0f; b = 0.55f; }
+    else if (g_dev_state == 3) { snprintf(line, sizeof line, "DEV SERVER FAILED TO START -- SEE var/dev/server.log"); r = 1.0f; g = 0.45f; b = 0.45f; }
+    else snprintf(line, sizeof line, "--dev: START shank_server --zombies --port %d YOURSELF ON WINDOWS", g_dev_port);
+    glViewport(g_vp_x, g_vp_y, g_vp_w, g_vp_h);
+    glDisable(GL_TEXTURE_2D); glDisable(GL_LIGHTING); glDisable(GL_DEPTH_TEST);
+    glMatrixMode(GL_PROJECTION); glPushMatrix(); glLoadIdentity(); gluOrtho2D(0, 1280, 0, 720);
+    glMatrixMode(GL_MODELVIEW); glPushMatrix(); glLoadIdentity();
+    glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    float w = (float)strlen(line) * 12.0f + 24.0f;
+    glColor4f(0.03f, 0.03f, 0.05f, 0.85f);
+    glRectf(640.0f - w / 2, 92.0f, 640.0f + w / 2, 118.0f);
+    glDisable(GL_BLEND);
+    glColor3f(r, g, b);
+    draw_string(line, 640.0f - w / 2 + 12.0f, 112, 2);
+    glMatrixMode(GL_MODELVIEW); glPopMatrix();
+    glMatrixMode(GL_PROJECTION); glPopMatrix();
+    glMatrixMode(GL_MODELVIEW);
+    glEnable(GL_DEPTH_TEST);
+}
+
 /* ---- DEVQUEST: the quest log that teaches the engine (packages/devquest/devquest.h, the quests folder) ----------
  * A tracker in the top-right shows the current quest; J opens the journal (every quest, its status and its doc
  * text); a toast confirms a completion. Quests complete themselves from REFLUX, so this file only DRAWS them --
@@ -19204,6 +19320,8 @@ int main(int argc, char* argv[]) {
             cli_start_lab = 1; /* straight into the BIG_O LAB level */
         } else if(strcmp(argv[i], "--menu") == 0) {
             cli_legacy_menu = 1; /* opt out of the straight-into-CONSTRUCT default: boot to the legacy menu */
+        } else if(strcmp(argv[i], "--dev") == 0) {
+            g_dev_mode = 1; /* spin up a local development server (dev_server_start) */
         } else if(strcmp(argv[i], "--no-level") == 0) {
             cli_no_level = 1; /* T0: boot without BRAWLPIT in the foreground (Shift+M still loads it) */
         } else if(strcmp(argv[i], "--zombies") == 0) {
@@ -19501,6 +19619,7 @@ int main(int argc, char* argv[]) {
     int input_jump = 0, input_crouch = 0, input_shoot = 0, input_reload = 0, input_use = 0, input_ability = 0, input_secondary = 0, input_bike = 0, input_pheromone = 0;
     dq_lobby_init();   /* DEVQUEST */
     autopilot_init();  /* SHANKPIT_AUTOPILOT */
+    if (g_dev_mode) dev_server_start();   /* --dev */
     while(running) {
         double now = get_time();
         double frame_time = now - previous;
@@ -19512,6 +19631,7 @@ int main(int argc, char* argv[]) {
             accumulator = 0.0;
         }
         if (prev_app_state != STATE_LOBBY && app_state == STATE_LOBBY) level_shell_leave_world(); /* T0 */
+        dev_server_tick();  /* --dev: is the development server up yet */
         dq_lobby_tick();   /* DEVQUEST: REFLUX -> quest completions, and the quests/ rescan */
         prev_app_state = app_state;
         accumulator += frame_time;
@@ -20935,6 +21055,7 @@ int main(int argc, char* argv[]) {
                 level_shell_draw(&lv_draw_view);
             }
             draw_devquest_hud();   /* DEVQUEST: over every layer, BRAWLPIT included -- the first quest is putting it away */
+            draw_dev_server_banner(); /* --dev */
 #ifdef __ANDROID__
             android_touch_draw(g_win_w, g_win_h);
 #endif

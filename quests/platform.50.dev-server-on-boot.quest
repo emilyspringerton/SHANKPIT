@@ -5,11 +5,12 @@ kind: feature
 order: 50
 author: claude
 event: 3240
-wired: no
 hint: Starting the app in dev mode should start (and say it is starting) a local development server.
 ---
 Asked 2026-12-17: "when you first start the app it should tell you its spinning up a development server ...
 and it should actually spin up the development server".
 
-Done when the client, started with --dev, launches bin/shank_server on localhost, shows its progress, and
-dispatches REFLUX 3240 DEV_SERVER_READY once the server answers.
+Built: `bin/shank_lobby --zombies --dev` (what BIG_O/scripts/dev run uses) starts bin/shank_server --zombies on
+UDP 6971 beside the executable, shows SPINNING UP / READY on screen, dispatches REFLUX 3240 DEV_SERVER_READY when
+the port is taken, reuses a server that is already up, and stops its own server on exit. Log: var/dev/server.log.
+Not yet: Windows (says so on screen), and the client itself still plays the local sim rather than joining it.

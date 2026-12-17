@@ -90,6 +90,12 @@ its REFLUX event, or when its `check:` command passes. A tracker top-right shows
 presses keys, types text and saves PNG screenshots from inside the client, so under `xvfb-run` an agent can boot
 the game, act, look and quit with no human. Verified: the first two quests complete themselves this way.
 
+**`--dev`: the app spins up its own development server.** `bin/shank_lobby --zombies --dev` starts
+`bin/shank_server --zombies` on UDP 6971 (`BIGO_DEV_PORT`), shows it starting and ready on screen, dispatches
+`DEV_SERVER_READY` (3240), reuses a server already on the port, and stops its own on exit (`var/dev/server.log`).
+Others join with `--host <ip> --port 6971`. Verified headless: ready in ~0.7 s. Linux/macOS only so far; the client
+itself keeps playing the local sim.
+
 Limits: quests run in the client's local sim (`--zombies`); a networked server does not track quests yet, so
 `event` completions are self-reported (see the Trust section of the API doc).
 

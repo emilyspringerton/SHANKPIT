@@ -62,3 +62,5 @@ shankpit_macros.cfg
 
 # Hamr World: the prebuilt native game objects ship in the repo (packages/hamr_world/README.md)
 !packages/hamr_world/*.o
+var/devquest/
+var/dev/
