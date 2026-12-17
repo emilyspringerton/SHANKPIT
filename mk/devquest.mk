@@ -23,7 +23,7 @@ test-quest-zombie-hunger: | $(BIN_DIR)
 # Quest bigo.100 (Tutorial 1, a FEATURE quest): fails until zombies hear gunshots.
 # Walkthrough: BIG_O/docs/tutorials/01_ZOMBIES_HEAR_GUNSHOTS.md
 .PHONY: test-quest-zombies-hear
-test-quest-zombies-hear: | $(BIN_DIR)
-	$(CC) -g -O1 -Wall $(INCLUDES) packages/simulation/zombies_hear_quest_test.c $(WAI_TEST_SRC) \
+test-quest-zombies-hear: $(WAI_ASAN_OBJS) | $(BIN_DIR)
+	$(CC) $(WAI_ASAN_FLAGS) packages/simulation/zombies_hear_quest_test.c $(WAI_ASAN_OBJS) \
 	  -o $(BIN_DIR)/zombies_hear_quest_test $(LIBS_M)
 	./$(BIN_DIR)/zombies_hear_quest_test

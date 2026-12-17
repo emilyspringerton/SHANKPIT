@@ -536,8 +536,17 @@ test-audio-chain:
 -include mk/*.mk
 
 WAI_TEST_SRC := packages/simulation/witness_ai.c packages/simulation/zombie_brain.c packages/simulation/zombie_brain_rules.c packages/simulation/witness_sim.c packages/simulation/witness_rules.c packages/simulation/npc_archetype.c packages/simulation/zombie_values.c packages/simulation/avian_values.c packages/simulation/ai_brain_rules.c packages/simulation/giant_bug_values.c packages/simulation/giant_bug_brain.c packages/simulation/zombies_pheromone_rules.c packages/simulation/day_night_clock.c packages/simulation/world_rules.c packages/simulation/humanness.c packages/simulation/zombie_taxonomy.c packages/simulation/bioslurry.c packages/simulation/citizen_actor.c packages/simulation/citizen_actor_rules.c packages/simulation/citizen_life.c packages/simulation/citizen_avatar.c packages/simulation/citizen_avatar_rules.c packages/simulation/dw_engine.c packages/simulation/dw_match.c packages/simulation/dw_ladder.c packages/simulation/dw_stage.c packages/simulation/dw_stage_rules.c packages/simulation/dw_net.c packages/simulation/dw_rules.c packages/simulation/dw_citizen_rules.c packages/simulation/dw_rating.c packages/reflux/reflux_runtime.c packages/reflux/reflux_mod.c
-test-witness-ai-zombies: | $(BIN_DIR)
-	$(CC) -g -O1 -fsanitize=address,undefined -Wall $(INCLUDES) packages/simulation/witness_ai_zombies_test.c $(WAI_TEST_SRC) -o $(BIN_DIR)/witness_ai_zombies_test $(LIBS_M)
+# The ~30 sources compile once to bin/obj/wai_asan/ (same flags as before, plus gcc dependency files), so a re-run
+# after a one-file edit recompiles that file and relinks: ~60 s -> a few seconds. The quest tests reuse them.
+WAI_ASAN_FLAGS := -g -O1 -fsanitize=address,undefined -Wall $(INCLUDES)
+WAI_ASAN_OBJS  := $(patsubst %.c,$(OBJ_DIR)/wai_asan/%.o,$(WAI_TEST_SRC))
+$(OBJ_DIR)/wai_asan/%.o: %.c
+	@mkdir -p $(@D)
+	$(CC) $(WAI_ASAN_FLAGS) -MMD -MP -c $< -o $@
+-include $(WAI_ASAN_OBJS:.o=.d)
+
+test-witness-ai-zombies: $(WAI_ASAN_OBJS) | $(BIN_DIR)
+	$(CC) $(WAI_ASAN_FLAGS) packages/simulation/witness_ai_zombies_test.c $(WAI_ASAN_OBJS) -o $(BIN_DIR)/witness_ai_zombies_test $(LIBS_M)
 	./$(BIN_DIR)/witness_ai_zombies_test
 
 # The player's KIT (packages/common/kit.h): 14 bind slots (1-9, 0, `, -, =, C), three prefab kits,
