@@ -1,0 +1,21 @@
+id: bigo.160.citizens-men-regulators
+title: Citizens, The Men and Regulators are three different things
+world: bigo
+kind: feature
+order: 160
+author: claude
+event: 3293
+wired: no
+hint: Citizens live and flee; The Men answer calls and foam zombies; Regulators hunt you at max heat.
+---
+The human side of BIG_O has three actor types that should never be confused:
+    citizens     go about their day, gossip, notice you (witnesses), flee zombies, can be bitten
+    The Men      the blue-collar cleanup crew: arrive in uniform when called, foam away frenzied zombies,
+                 sometimes get eaten by them; never carryable in the wheelbarrow
+    Regulators   silent and lethal, sent at maximum heat; acid and foam; faster than The Men
+Today the client draws citizens (several variants) and The Men (their own tint), but Regulators exist only on
+BIG_O's server and are never sent to clients, so nobody sees them. And The Men are only called for player heat,
+not for a zombie frenzy (Steam release doc: "Too many frenzied zombies brings The Men").
+
+Done when The Men are called in by a zombie frenzy and arrive, dispatching REFLUX 3293 THE_MEN_ARRIVED
+(a = crew id, b = 1 frenzy).

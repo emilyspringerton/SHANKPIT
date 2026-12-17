@@ -1,0 +1,17 @@
+id: bigo.150.zombie-classes-sound-different
+title: Hear which zombie is coming
+world: bigo
+kind: feature
+order: 150
+author: claude
+requires: bigo.130.zombie-classes-look-different
+event: 3292
+wired: no
+hint: A call per class and state: idle, spotted you, attacking. Runners shriek, brutes bellow.
+---
+Sound tells a player what is around the corner before they see it. Each class gets its own calls for idle,
+spotted and attacking, positioned in 3D: a shambler's moan, a runner's shriek, a brute's bellow, an alpha's
+call that other zombies answer. Gunshots already draw zombies (bigo.100); this is the other direction.
+
+Done when a class-specific call plays and dispatches REFLUX 3292 ZOMBIE_CALL (a = zombie, b = ZCLASS_*,
+c = 0 idle, 1 spotted, 2 attack).

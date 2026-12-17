@@ -1,0 +1,28 @@
+id: bigo.130.zombie-classes-look-different
+title: Tell a zombie's class at a glance
+world: bigo
+kind: feature
+order: 130
+author: claude
+event: 3290
+wired: no
+hint: Send class and level to the client and draw each class differently: size, build, gait, colour.
+---
+Asked 2026-12-17: "we need dev quests for making the different actor types in big o (shankpit zombies)
+differentiated".
+
+Five zombie classes exist in the simulation (packages/simulation/zombie_taxonomy.h), but only there: the client
+never receives a zombie's class, and every zombie is drawn with the same zombie tint (g_skel_npc_evil_tint 2
+in apps/lobby/src/main.c). A player can't tell a SHAMBLER from an ALPHA until it's too late, and can't pick
+which body is worth harvesting.
+
+Needed: class and level on the wire, and a look per class a player reads from across the street.
+    SHAMBLER  hunched, dragging, grey-green, slow gait
+    WALKER    upright, steady, the stock look
+    RUNNER    lean, leaning forward, quick jerky gait
+    BRUTE     half again as wide, heavy stride, darker
+    ALPHA     taller, eyes that glow at night, others keep near it
+Level shows subtly (scars, size within the class), never as a floating number.
+
+Done when the client dispatches REFLUX 3290 ACTOR_IDENTIFIED the first time it draws each actor kind and zombie
+class in a session (a = player, b = actor kind, c = ZCLASS_*).
