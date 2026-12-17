@@ -327,6 +327,13 @@ static inline int reflux_action_is_chat(int action_type) {
 #define REFLUX_ACTION_CHALLENGE_GAME_OPENED 3261 /* RESERVED: a = player_id, b = game id; the game's wasm client is running in the app */
 #define REFLUX_ACTION_CHALLENGE_SETTLED 3262   /* RESERVED: a = winner id, b = loser id, c = game id */
 #define REFLUX_ACTION_HOLDEM_HAND_SETTLED 3263 /* RESERVED: a = player_id, b = Flow won (negative = lost), c = table id */
+/* Mount & Blade-style melee as PARENA mods (PARENA/stdlib/melee, quests shankpit.30-80). dir: 0 overhead, 1 thrust, 2 left, 3 right */
+#define REFLUX_ACTION_MELEE_SWING 3270         /* RESERVED: a = attacker id, b = dir, c = wind-up ms held */
+#define REFLUX_ACTION_MELEE_BLOCKED 3271       /* RESERVED: a = defender id, b = attacker id, c = dir */
+#define REFLUX_ACTION_MELEE_BOUNCED 3272       /* RESERVED: a = attacker id, b = dir (the swing hit a wall and bounced) */
+#define REFLUX_ACTION_MELEE_STAGGERED 3273     /* RESERVED: a = staggered id, b = attacker id (their swing was cancelled) */
+#define REFLUX_ACTION_MELEE_CHAMBERED 3274     /* RESERVED: a = defender id, b = attacker id, c = dir */
+#define REFLUX_ACTION_MELEE_SPEED_HIT 3275     /* RESERVED: a = attacker id, b = target id, c = speed bonus percent */
 #define REFLUX_ACTION_DEVQUEST_LAST 3299
 
 static inline int reflux_action_is_devquest(int action_type) {

@@ -1,0 +1,16 @@
+id: shankpit.60.melee-interrupt-mod
+title: Melee mod 4: getting hit interrupts your swing
+world: shankpit
+kind: feature
+order: 60
+author: claude
+requires: shankpit.50.melee-sweep-mod
+event: 3273
+wired: no
+hint: PARENA mod melee.interrupt: a landed hit staggers the target and cancels their swing.
+---
+melee.interrupt: a hit that lands staggers the target and cancels any swing they were winding up or releasing,
+so whoever lands first wins the exchange. Stagger length is a number in the mod; heavy weapons can opt out
+later.
+
+Done when a cancelled swing dispatches REFLUX 3273 MELEE_STAGGERED (a = staggered, b = attacker).
