@@ -315,8 +315,13 @@ static inline int reflux_action_is_chat(int action_type) {
 #define REFLUX_ACTION_ZOMBIE_HEARD_NOISE 3220 /* RESERVED: a = zombie player_id, b = noise source player_id, c = loudness */
 #define REFLUX_ACTION_GFD_LOGGED_IN 3230      /* RESERVED: a = player_id, b = GFD scene_id */
 #define REFLUX_ACTION_BOOK_WRITTEN 3231       /* RESERVED: a = player_id, b = page count */
-#define REFLUX_ACTION_DEV_SERVER_READY 3240   /* RESERVED: a = UDP port the --dev server answered on, b = its pid */
+#define REFLUX_ACTION_DEV_SERVER_READY 3240   /* a = UDP port the --dev server answered on, b = its pid (shank_lobby --dev) */
 #define REFLUX_ACTION_MOD_FORKED 3241         /* RESERVED: a = player_id, b = new mod index */
+/* the LAB terminal (packages/labterm): a sandbox shell inside the game, and a second server to test against */
+#define REFLUX_ACTION_LAB_TERMINAL_OPENED 3250 /* a = 1 the first time this session, 0 after; b = shell pid */
+#define REFLUX_ACTION_LAB_SERVER_UP 3251       /* a = UDP port that came up (the sandbox server, 6972 by default) */
+#define REFLUX_ACTION_LAB_SERVER_DOWN 3252     /* a = UDP port that went away */
+#define REFLUX_ACTION_LAB_JOINED 3253          /* this client joined a server with --join: a = port, b = my client id */
 #define REFLUX_ACTION_DEVQUEST_LAST 3299
 
 static inline int reflux_action_is_devquest(int action_type) {

@@ -64,3 +64,4 @@ shankpit_macros.cfg
 !packages/hamr_world/*.o
 var/devquest/
 var/dev/
+var/labbox/

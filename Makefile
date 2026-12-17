@@ -28,6 +28,8 @@ SERVERCTL_SRC:= apps/server/serverctl.c
 LOBBY_SRC    += packages/collection/collection_overlay.c packages/collection/collection_overlay_rules.c
 # DEVQUEST: the quest log that teaches the engine (packages/devquest/devquest.h, mk/devquest.mk). Client half here.
 LOBBY_SRC    += packages/devquest/devquest.c
+# The LAB terminal: a PTY shell drawn by PARENA's nk_term (packages/labterm/labterm.h, mk/labterm.mk).
+LOBBY_SRC    += packages/labterm/labterm.c
 # SURVIVAL = Hamr World (founder 2026-11-30): PARENA's survival game compiled to native code (packages/hamr_world/README.md).
 # The host compiles everywhere; the game object links where one is built for the target (else the old survival mode runs).
 LOBBY_SRC    += apps/lobby/src/hamr_world_host.c

@@ -1,0 +1,183 @@
+#!/bin/sh
+# tools/labbox/labbox -- your sandbox in the LAB: a private copy of SHANKPIT to break, and a real second server to test it on.
+#
+# The LAB terminal (the CONSOLE station, or Ctrl+Shift+T, in shank_lobby) runs `labbox shell`. Inside it this is the `lab` command.
+#
+#   lab shell            open a shell in your sandbox (made on first use)
+#   lab new              make the sandbox: a git worktree of this SHANKPIT at var/labbox/<you>/SHANKPIT, seeded with the
+#                        current build so the first `make` is incremental
+#   lab serve [port]     boot YOUR build's server (bin/shank_server --zombies) on UDP 6972: a real second server
+#   lab stop             stop it
+#   lab join             a second game client, joined to your server (needs a display)
+#   lab probe            a headless client joins your server and must get a WELCOME back: exit 0 = it works
+#   lab status [--json]  the sandbox, its commit and changed files, and whether your server is up
+#   lab reset --yes      throw the sandbox away and make a fresh one (your uncommitted changes are lost)
+#
+# Who you are: $DEVQUEST_PLAYER, else $USER. Port: $LAB_PORT (6972). Plain POSIX sh on purpose (runs under dash and
+# NetBSD's /bin/sh alike). Not a security boundary: the sandbox is a separate checkout, separate ports and a separate
+# server process, running as you -- see docs/LAB_TERMINAL.md.
+set -u
+
+die() { printf 'lab: %s\n' "$*" >&2; exit 1; }
+
+here=$(cd "$(dirname "$0")" && pwd)
+# the MAIN checkout, also when this copy of the script lives inside a sandbox worktree
+common=$(git -C "$here" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || die "not inside a SHANKPIT git checkout"
+MAIN=${LAB_MAIN:-$(dirname "$common")}
+PLAYER=$(printf '%s' "${DEVQUEST_PLAYER:-${USER:-player}}" | tr -c 'A-Za-z0-9_.-' '_')
+BOX=$MAIN/var/labbox/$PLAYER
+TREE=$BOX/SHANKPIT
+PORT=${LAB_PORT:-6972}
+
+port_up() {   # is something bound to UDP $1?
+    if command -v ss >/dev/null 2>&1; then
+        [ -n "$(ss -Hlun "( sport = :$1 )" 2>/dev/null)" ]
+    else
+        netstat -an 2>/dev/null | grep -i udp | grep -Eq "[.:]$1[[:space:]]"
+    fi
+}
+
+server_pid() { [ -f "$BOX/server.pid" ] && p=$(cat "$BOX/server.pid") && kill -0 "$p" 2>/dev/null && echo "$p"; }
+
+cmd_new() {
+    if [ -d "$TREE" ]; then echo "sandbox already at $TREE"; return 0; fi
+    mkdir -p "$BOX" || die "cannot make $BOX"
+    git -C "$MAIN" worktree add --detach "$TREE" HEAD >/dev/null 2>&1 || die "git worktree add failed"
+    # the Makefile reads sibling repos as ../PARENA etc.: give the sandbox the same neighbours
+    for sib in PARENA EDITOR.GAME BIG_O WOTAN; do
+        [ -e "$MAIN/../$sib" ] && [ ! -e "$BOX/$sib" ] && ln -s "$(cd "$MAIN/.." && pwd)/$sib" "$BOX/$sib"
+    done
+    # seed the build: the same commit's objects make the first `make` in the sandbox seconds, not minutes. Only when the
+    # main checkout has no uncommitted changes, or its objects would describe code the sandbox does not have.
+    if [ -d "$MAIN/bin" ] && [ -z "$(git -C "$MAIN" status --porcelain --untracked-files=no)" ]; then
+        cp -R "$MAIN/bin" "$TREE/bin" 2>/dev/null
+        find "$TREE/bin" -type f -exec touch {} + 2>/dev/null   # newer than the freshly checked-out sources
+        seeded="seeded with the main build"
+    else
+        seeded="cold: the first make builds everything (main checkout has uncommitted changes)"
+    fi
+    echo "sandbox: $TREE"
+    echo "         $(git -C "$TREE" rev-parse --short HEAD), $seeded"
+}
+
+cmd_status() {
+    json=0; [ "${1:-}" = "--json" ] && json=1
+    exists=0; commit=""; changed=0
+    if [ -d "$TREE" ]; then
+        exists=1
+        commit=$(git -C "$TREE" rev-parse --short HEAD 2>/dev/null)
+        changed=$(git -C "$TREE" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+    fi
+    pid=$(server_pid || true); up=0; port_up "$PORT" && up=1
+    built=0; [ -x "$TREE/bin/shank_server" ] && built=1
+    if [ "$json" = 1 ]; then
+        printf '{"schema":1,"player":"%s","sandbox":"%s","exists":%s,"commit":"%s","changed_files":%s,"server_built":%s,"port":%s,"server_up":%s,"server_pid":%s}\n' \
+            "$PLAYER" "$TREE" "$exists" "$commit" "$changed" "$built" "$PORT" "$up" "${pid:-0}"
+    else
+        [ "$exists" = 1 ] || { echo "no sandbox yet (lab new)"; return 0; }
+        echo "sandbox  $TREE"
+        echo "commit   $commit, $changed changed file(s)"
+        echo "server   $( [ "$built" = 1 ] && echo built || echo 'not built (make server)' ), UDP $PORT $( [ "$up" = 1 ] && echo "UP${pid:+ (pid $pid)}" || echo down )"
+    fi
+}
+
+cmd_serve() {
+    [ -n "${1:-}" ] && PORT=$1
+    [ -d "$TREE" ] || cmd_new
+    [ -x "$TREE/bin/shank_server" ] || die "your server is not built yet: cd $TREE && make server"
+    if port_up "$PORT"; then
+        p=$(server_pid || true)
+        [ -n "$p" ] && { echo "your server is already up on UDP $PORT (pid $p)"; return 0; }
+        die "something else already owns UDP $PORT (LAB_PORT=... lab serve picks another port)"
+    fi
+    ( cd "$TREE" && nohup ./bin/shank_server --zombies --port "$PORT" > "$BOX/server.log" 2>&1 & echo $! > "$BOX/server.pid" )
+    i=0
+    while [ $i -lt 50 ]; do port_up "$PORT" && break; sleep 0.1; i=$((i + 1)); done
+    if port_up "$PORT"; then
+        echo "your server is UP on UDP $PORT (pid $(cat "$BOX/server.pid")), built from $(git -C "$TREE" rev-parse --short HEAD) + $(git -C "$TREE" status --porcelain | wc -l | tr -d ' ') change(s)"
+        echo "log: $BOX/server.log    test it: lab probe    play on it: lab join"
+    else
+        die "the server did not come up; tail $BOX/server.log"
+    fi
+}
+
+cmd_stop() {
+    p=$(server_pid || true)
+    [ -n "$p" ] || { echo "your server is not running"; return 0; }
+    kill "$p" 2>/dev/null
+    i=0; while [ $i -lt 30 ] && kill -0 "$p" 2>/dev/null; do sleep 0.1; i=$((i + 1)); done
+    kill -0 "$p" 2>/dev/null && kill -9 "$p" 2>/dev/null
+    rm -f "$BOX/server.pid"
+    echo "stopped your server (pid $p)"
+}
+
+client_bin() { if [ -x "$TREE/bin/shank_lobby" ]; then echo "$TREE/bin/shank_lobby"; else echo "$MAIN/bin/shank_lobby"; fi; }
+
+cmd_join() {
+    port_up "$PORT" || die "nothing on UDP $PORT -- lab serve first"
+    [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] || die "no display here; lab probe joins headless"
+    c=$(client_bin)
+    ( cd "$(dirname "$(dirname "$c")")" && nohup "$c" --join --host 127.0.0.1 --port "$PORT" --no-level > "$BOX/join.log" 2>&1 & )
+    echo "a second client is joining 127.0.0.1:$PORT ($c); log: $BOX/join.log"
+}
+
+cmd_probe() {
+    port_up "$PORT" || die "nothing on UDP $PORT -- lab serve first"
+    command -v xvfb-run >/dev/null 2>&1 || die "lab probe needs xvfb-run (sudo apt-get install -y xvfb)"
+    c=$(client_bin)
+    ( cd "$(dirname "$(dirname "$c")")" && SHANKPIT_AUTOPILOT="${LAB_PROBE_MS:-6000}:quit" timeout 60 \
+        xvfb-run -a -s "-screen 0 1280x720x24" "$c" --join --host 127.0.0.1 --port "$PORT" --no-level > "$BOX/probe.log" 2>&1 )
+    line=$(grep -m1 '\[LAB\] joined' "$BOX/probe.log")
+    if [ -n "$line" ]; then echo "PASS: $line"; return 0; fi
+    echo "FAIL: no WELCOME from 127.0.0.1:$PORT within ${LAB_PROBE_MS:-6000} ms; log: $BOX/probe.log"
+    return 1
+}
+
+cmd_reset() {
+    [ "${1:-}" = "--yes" ] || die "this deletes $TREE and any uncommitted change in it: lab reset --yes"
+    cmd_stop >/dev/null
+    git -C "$MAIN" worktree remove --force "$TREE" 2>/dev/null || rm -rf "$TREE"
+    git -C "$MAIN" worktree prune
+    cmd_new
+}
+
+cmd_shell() {
+    [ -d "$TREE" ] || cmd_new
+    mkdir -p "$BOX/bin"
+    ln -sf "$MAIN/tools/labbox/labbox" "$BOX/bin/lab"
+    cat > "$BOX/shrc" <<'RC'
+PS1='lab:${PWD##*/}$ '
+quests() { [ -x bin/devquest ] || make -s bin/devquest; ./bin/devquest "$@"; }
+RC
+    export LAB_MAIN="$MAIN" LAB_BOX="$BOX" LAB_TREE="$TREE" LAB_PORT="$PORT" DEVQUEST_PLAYER="$PLAYER"
+    export DEVQUEST_RECORD="$MAIN/var/devquest/completions.jsonl"   # quests done in the sandbox count on your board
+    export ENV="$BOX/shrc" PATH="$BOX/bin:$PATH" EDITOR="${EDITOR:-vim}" TERM="${TERM:-xterm}"
+    mkdir -p "$MAIN/var/devquest"
+    cat <<MOTD
+BIG_O LAB -- sandbox for $PLAYER
+  your own SHANKPIT: $TREE  ($(git -C "$TREE" rev-parse --short HEAD), $(git -C "$TREE" status --porcelain | wc -l | tr -d ' ') changed)
+
+  vim FILE         edit                   make server     build your server
+  lab serve        boot it: UDP $PORT, a real second server next to the dev server
+  lab probe        a headless client must get a WELCOME from it (exit 0 = pass)
+  lab join         play on it              lab status / lab stop
+  quests next      what to do              quests check    prove it (counts on the board)
+
+  Ctrl+] (or Ctrl+Shift+T) leaves the terminal. The shell keeps running.
+MOTD
+    cd "$TREE" || die "cannot enter $TREE"
+    exec /bin/sh -i
+}
+
+case "${1:-shell}" in
+    shell)  shift 2>/dev/null; cmd_shell ;;
+    new)    cmd_new ;;
+    serve)  shift; cmd_serve "$@" ;;
+    stop)   cmd_stop ;;
+    join)   cmd_join ;;
+    probe)  cmd_probe ;;
+    status) shift; cmd_status "$@" ;;
+    reset)  shift; cmd_reset "$@" ;;
+    -h|--help|help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) die "unknown command '$1' (lab help)" ;;
+esac

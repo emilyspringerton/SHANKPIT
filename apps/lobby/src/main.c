@@ -101,7 +101,8 @@ static int g_drawing_local_third_person = 0;
 #include "../../../packages/common/net_sim.h"
 #include "../../../packages/simulation/cutscene.h"
 #include "../../../packages/simulation/typing_lesson.h"
-#include "../../../packages/devquest/devquest.h"   /* DEVQUEST quest log */
+#include "../../../packages/devquest/devquest.h"
+#include "../../../packages/labterm/labterm.h"   /* the LAB terminal: a PTY shell drawn by PARENA's nk_term */   /* DEVQUEST quest log */
 #include "../../../packages/simulation/stats_apply.h" /* a GFD job -> live health + weapon cooldown */
 #include "../../../packages/simulation/groove_host.h" /* groove combat: knife dance-fighting, E beat sync, synced AR, ranks */
 #include "../../../packages/simulation/local_game.h"
@@ -992,6 +993,9 @@ static void litbox_upload_lights(const FlashlightSource *fs, int nfs, const Fixt
  * `ss -ulnp` showing shank_server bound on 0.0.0.0:6969, not loopback-only). `--host` still
  * overrides this for local dev/testing. */
 char SERVER_HOST[64] = "shankpit.okemily.com";
+/* --join: connect to --host/--port at boot (MODE_ZOMBIES; the server coerces it to whatever it runs). The LAB's
+   `lab join` / `lab probe` use it to put a second client on the sandbox server. */
+static int g_cli_join = 0, g_join_announced = 0;
 int SERVER_PORT = 6969;
 static struct in_addr g_resolved_server_addr;
 static int g_server_addr_cached = 0;
@@ -12423,6 +12427,7 @@ static void draw_orb_overlay(void) {
 }
 
 /* ---- LAB stations (SECTION 592 / card #508) ---- */
+static void lab_term_set_open(int open);   /* the LAB terminal (defined with it, further down): the CONSOLE opens it */
 static const char *const LAB_STATION_LABELS[7] = { "SPLICE BENCH", "CENTRIFUGE", "PCR THERMOCYCLER", "CLONE VAT", "SAMPLE FRIDGE", "CONSOLE", "WAR TERMINAL" };
 static const float LAB_STATION_RGB[7][3] = { {0.2f,0.9f,0.5f}, {0.9f,0.3f,0.25f}, {0.9f,0.8f,0.2f}, {0.2f,0.8f,0.9f}, {0.85f,0.88f,0.9f}, {0.3f,0.6f,0.95f}, {0.95f,0.15f,0.1f} };
 
@@ -12444,6 +12449,11 @@ static int lab_nearest_station(void) {
 static void lab_interact(unsigned int now_ms) {
     int i = lab_nearest_station();
     if (i < 0) return;
+    if (g_lab_st[i].kind == LABST_CONSOLE) {   /* the CONSOLE is a real computer now: your sandbox shell */
+        printf("[LAB] CONSOLE -> terminal\n");
+        lab_term_set_open(1);
+        return;
+    }
     LabStationResult r;
     lab_station_use(&g_story_phone, g_lab_st[i].kind, &r);
     snprintf(g_lab_msg, sizeof g_lab_msg, "%s", r.msg);
@@ -12478,7 +12488,7 @@ static void draw_lab_hud(unsigned int now_ms) {
     if (!g_lab_active) return;
     int i = lab_nearest_station();
     if (i >= 0 && !g_story_phone.open && !g_orb_open) {
-        char b[96]; snprintf(b, sizeof b, "[E] %s", LAB_STATION_LABELS[g_lab_st[i].kind]);
+        char b[96]; snprintf(b, sizeof b, "[E] %s", g_lab_st[i].kind == LABST_CONSOLE ? "TERMINAL (YOUR SANDBOX)" : LAB_STATION_LABELS[g_lab_st[i].kind]);
         const float *c = LAB_STATION_RGB[g_lab_st[i].kind];
         glColor3f(c[0], c[1], c[2]);
         draw_string(b, 470.0f, 330.0f, 3.6f);
@@ -14924,6 +14934,208 @@ static void draw_dev_server_banner(void) {
     glEnable(GL_DEPTH_TEST);
 }
 
+/* ---- the LAB terminal (founder real-time 2026-12-17: "give affordances in the lab for the user to complete the tasks in
+ * a sandbox and they can boot a real second server to test against ... a terminal with vim and make") --------------------
+ * The CONSOLE station in the LAB (E), or Ctrl+Shift+T anywhere, opens a real shell: tools/labbox/labbox shell, i.e. your
+ * own git worktree of SHANKPIT under var/labbox/<you>/, where vim, make, `lab serve` (a second server on UDP 6972) and
+ * `quests` work. The terminal is PARENA's nk_term (apps/netkit/nkterm.wasm) in wasm3; packages/labterm moves the bytes.
+ * Ctrl+] (telnet's escape) or Ctrl+Shift+T leaves; the shell keeps running and is there when you come back.
+ * For agents: the visible screen is mirrored to var/labterm/screen.txt (4 Hz, only when it changed), so a script that
+ * types with SHANKPIT_AUTOPILOT text:/key: steps can read the answer back. */
+static LabTerm g_lt;
+static int g_lt_running = 0, g_lt_open = 0, g_lt_opened_once = 0;
+static GLuint g_lt_tex = 0;
+static char g_lt_msg[256] = "";
+static int g_lt_port = 6972, g_lt_port_up = -1;
+static unsigned g_lt_next_probe_ms = 0, g_lt_next_dump_ms = 0;
+static int g_lt_dump_dirty = 0;
+
+static uint8_t *lt_slurp(const char *path, size_t *n) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END); long len = ftell(f); fseek(f, 0, SEEK_SET);
+    uint8_t *b = len > 0 ? (uint8_t *)malloc((size_t)len) : NULL;
+    if (b && fread(b, 1, (size_t)len, f) != (size_t)len) { free(b); b = NULL; }
+    fclose(f);
+    *n = b ? (size_t)len : 0;
+    return b;
+}
+
+static int lab_term_start(void) {
+#ifdef _WIN32
+    snprintf(g_lt_msg, sizeof g_lt_msg, "THE LAB TERMINAL NEEDS A PTY: LINUX AND MACOS ONLY FOR NOW");
+    return 0;
+#else
+    const char *pe = getenv("LAB_PORT");
+    if (pe && atoi(pe) > 0) g_lt_port = atoi(pe);
+    size_t wl = 0;
+    uint8_t *wasm = lt_slurp("apps/netkit/nkterm.wasm", &wl);
+    char labbox[PATH_MAX];
+    if (!wasm) { snprintf(g_lt_msg, sizeof g_lt_msg, "NO apps/netkit/nkterm.wasm HERE: RUN THE GAME FROM THE SHANKPIT FOLDER"); return 0; }
+    if (!realpath("tools/labbox/labbox", labbox)) {
+        free(wasm);
+        snprintf(g_lt_msg, sizeof g_lt_msg, "NO tools/labbox/labbox HERE: RUN THE GAME FROM THE SHANKPIT FOLDER");
+        return 0;
+    }
+    setenv("TERM", "xterm", 1);     /* what nk_term speaks */
+    char sh[] = "/bin/sh", cmd[] = "shell";
+    char *argv[] = { sh, labbox, cmd, NULL };
+    int rc = lt_open(&g_lt, wasm, wl, argv, NULL, NULL);
+    free(wasm);                      /* wh_instantiate copied it */
+    if (rc != 0) { snprintf(g_lt_msg, sizeof g_lt_msg, "%s", g_lt.err); printf("[LAB] terminal failed: %s\n", g_lt.err); return 0; }
+    g_lt_running = 1;
+    g_lt_msg[0] = 0;
+    printf("[LAB] terminal: shell pid %ld on a %dx%d PTY (PARENA nk_term)\n", g_lt.pid, LT_COLS, LT_ROWS);
+    return 1;
+#endif
+}
+
+static void lab_term_set_open(int open) {
+    if (open == g_lt_open) return;
+    if (open && !g_lt_running) lab_term_start();
+    g_lt_open = open;
+    if (open) {
+        SDL_StartTextInput();
+        SDL_SetRelativeMouseMode(SDL_FALSE);
+        reflux_host_dispatch(REFLUX_ACTION_LAB_TERMINAL_OPENED, g_lt_opened_once ? 0 : 1, (int)g_lt.pid, 0);
+        g_lt_opened_once = 1;
+    } else {
+        SDL_StopTextInput();
+        if (app_state == STATE_GAME_LOCAL || app_state == STATE_GAME_NET) SDL_SetRelativeMouseMode(SDL_TRUE);
+    }
+}
+
+/* every event goes here first; 1 = the terminal took it */
+static int lab_term_event(const SDL_Event *e) {
+    if (e->type == SDL_KEYDOWN) {
+        SDL_Keycode k = e->key.keysym.sym;
+        Uint16 m = e->key.keysym.mod;
+        int ctrl = (m & KMOD_CTRL) != 0, alt = (m & KMOD_ALT) != 0, shift = (m & KMOD_SHIFT) != 0;
+        if (k == SDLK_t && ctrl && shift) { lab_term_set_open(!g_lt_open); return 1; }
+        if (!g_lt_open) return 0;
+        if (k == SDLK_RIGHTBRACKET && ctrl) { lab_term_set_open(0); return 1; }
+        if (!g_lt_running) { if (k == SDLK_RETURN || k == SDLK_KP_ENTER) lab_term_start(); return 1; }
+        int mods = (ctrl ? LT_MOD_CTRL : 0) | (alt ? LT_MOD_ALT : 0) | (shift ? LT_MOD_SHIFT : 0), code = 0;
+        switch (k) {
+            case SDLK_RETURN: case SDLK_KP_ENTER: code = LT_KEY_ENTER; break;
+            case SDLK_BACKSPACE: code = LT_KEY_BACKSPACE; break;
+            case SDLK_TAB: code = LT_KEY_TAB; break;
+            case SDLK_ESCAPE: code = LT_KEY_ESC; break;
+            case SDLK_UP: code = LT_KEY_UP; break;
+            case SDLK_DOWN: code = LT_KEY_DOWN; break;
+            case SDLK_LEFT: code = LT_KEY_LEFT; break;
+            case SDLK_RIGHT: code = LT_KEY_RIGHT; break;
+            case SDLK_HOME: code = LT_KEY_HOME; break;
+            case SDLK_END: code = LT_KEY_END; break;
+            case SDLK_PAGEUP: code = LT_KEY_PGUP; break;
+            case SDLK_PAGEDOWN: code = LT_KEY_PGDN; break;
+            case SDLK_DELETE: code = LT_KEY_DELETE; break;
+            case SDLK_INSERT: code = LT_KEY_INSERT; break;
+            default:
+                if (k >= SDLK_F1 && k <= SDLK_F12) code = LT_KEY_F1 + (int)(k - SDLK_F1);
+                else if ((ctrl || alt) && k >= 32 && k < 127) code = (int)k;   /* Ctrl+C, Alt+x: no TEXTINPUT comes for these */
+        }
+        if (code) lt_key(&g_lt, code, mods);
+        return 1;
+    }
+    if (!g_lt_open) return 0;
+    if (e->type == SDL_TEXTINPUT) {
+        if (g_lt_running && !(SDL_GetModState() & (KMOD_CTRL | KMOD_ALT))) lt_text(&g_lt, e->text.text);
+        return 1;
+    }
+    if (e->type == SDL_MOUSEWHEEL) { if (g_lt_running) lt_scroll(&g_lt, e->wheel.y * 3); return 1; }
+    if (e->type == SDL_KEYUP || e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP || e->type == SDL_MOUSEMOTION) return 1;
+    return 0;
+}
+
+static void lab_term_tick(void) {
+    unsigned now = SDL_GetTicks();
+    if ((g_lt_running || g_lab_active) && now >= g_lt_next_probe_ms) {   /* is the sandbox server up? */
+        g_lt_next_probe_ms = now + 1000;
+        int up = dev_port_taken(g_lt_port);
+        if (up != g_lt_port_up) {
+            if (g_lt_port_up >= 0 || up) {
+                printf("[LAB] sandbox server on UDP %d is %s\n", g_lt_port, up ? "UP" : "DOWN");
+                reflux_host_dispatch(up ? REFLUX_ACTION_LAB_SERVER_UP : REFLUX_ACTION_LAB_SERVER_DOWN, g_lt_port, 0, 0);
+            }
+            g_lt_port_up = up;
+        }
+    }
+    if (!g_lt_running) return;
+    if (lt_pump(&g_lt) > 0) g_lt_dump_dirty = 1;
+    if (g_lt.exited) {
+        printf("[LAB] the shell exited (%d)\n", g_lt.exit_status);
+        snprintf(g_lt_msg, sizeof g_lt_msg, "THE SHELL EXITED (%d). ENTER STARTS A NEW ONE, CTRL+] LEAVES", g_lt.exit_status);
+        lt_close(&g_lt);
+        g_lt_running = 0;
+        return;
+    }
+#ifndef _WIN32
+    if (g_lt_dump_dirty && now >= g_lt_next_dump_ms) {
+        static char screen[LT_ROWS * (LT_COLS + 2) + 64];
+        g_lt_next_dump_ms = now + 250;
+        g_lt_dump_dirty = 0;
+        mkdir("var", 0755); mkdir("var/labterm", 0755);
+        FILE *f = fopen("var/labterm/screen.txt.tmp", "w");
+        if (f) {
+            fwrite(screen, 1, lt_screen_text(&g_lt, screen, sizeof screen), f);
+            fclose(f);
+            rename("var/labterm/screen.txt.tmp", "var/labterm/screen.txt");
+        }
+    }
+#endif
+}
+
+static void draw_lab_term(void) {
+    if (!g_lt_open) return;
+    glViewport(g_vp_x, g_vp_y, g_vp_w, g_vp_h);
+    glDisable(GL_LIGHTING); glDisable(GL_DEPTH_TEST);
+    glMatrixMode(GL_PROJECTION); glPushMatrix(); glLoadIdentity(); gluOrtho2D(0, 1280, 0, 720);
+    glMatrixMode(GL_MODELVIEW); glPushMatrix(); glLoadIdentity();
+    glDisable(GL_TEXTURE_2D);
+    glColor3f(0.02f, 0.02f, 0.03f);
+    glRectf(128.0f, 2.0f, 1152.0f, 718.0f);
+    glColor3f(0.25f, 0.55f, 0.95f);                    /* the CONSOLE station's blue */
+    glRectf(128.0f, 694.0f, 1152.0f, 718.0f);
+    char title[200];
+    snprintf(title, sizeof title, "LAB TERMINAL   DEV :6971 %s   YOUR SERVER :%d %s   CTRL+] LEAVES",
+             dev_port_taken(6971) ? "UP" : "--", g_lt_port, g_lt_port_up > 0 ? "UP" : "--");
+    glColor3f(1.0f, 1.0f, 1.0f);
+    draw_string(title, 140.0f, 712.0f, 2.0f);
+    if (g_lt_running) {
+        const uint8_t *fb = lt_render(&g_lt);
+        if (!g_lt_tex) {
+            glGenTextures(1, &g_lt_tex);
+            glBindTexture(GL_TEXTURE_2D, g_lt_tex);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, LT_FB_W, LT_FB_H, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+            if (!fb) { g_lt_dump_dirty = 1; }
+        }
+        glBindTexture(GL_TEXTURE_2D, g_lt_tex);
+        if (fb) glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, LT_FB_W, LT_FB_H, GL_RGBA, GL_UNSIGNED_BYTE, fb);
+        glEnable(GL_TEXTURE_2D);
+        glColor3f(1.0f, 1.0f, 1.0f);
+        glBegin(GL_QUADS);                             /* 800x544 at 1.25x; framebuffer row 0 is the top */
+        glTexCoord2f(0, 1); glVertex2f(140.0f, 10.0f);
+        glTexCoord2f(1, 1); glVertex2f(1140.0f, 10.0f);
+        glTexCoord2f(1, 0); glVertex2f(1140.0f, 690.0f);
+        glTexCoord2f(0, 0); glVertex2f(140.0f, 690.0f);
+        glEnd();
+        glDisable(GL_TEXTURE_2D);
+        glBindTexture(GL_TEXTURE_2D, 0);
+    } else {
+        glColor3f(1.0f, 0.55f, 0.45f);
+        draw_string(g_lt_msg[0] ? g_lt_msg : "STARTING...", 160.0f, 400.0f, 2.5f);
+    }
+    glMatrixMode(GL_MODELVIEW); glPopMatrix();
+    glMatrixMode(GL_PROJECTION); glPopMatrix();
+    glMatrixMode(GL_MODELVIEW);
+    glEnable(GL_DEPTH_TEST);
+}
+
 /* ---- DEVQUEST: the quest log that teaches the engine (packages/devquest/devquest.h, the quests folder) ----------
  * A tracker in the top-right shows the current quest; J opens the journal (every quest, its status and its doc
  * text); a toast confirms a completion. Quests complete themselves from REFLUX, so this file only DRAWS them --
@@ -15042,7 +15254,9 @@ static void draw_devquest_hud(void) {
     glMatrixMode(GL_MODELVIEW); glPushMatrix(); glLoadIdentity();
     glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-    if (g_dq_open) {
+    if (g_lt_open) {
+        /* the LAB terminal covers the screen: only the toast below is drawn */
+    } else if (g_dq_open) {
         glColor4f(0.03f, 0.03f, 0.05f, 0.92f);
         glRectf(60.0f, 40.0f, 1220.0f, 690.0f);
         glDisable(GL_BLEND);
@@ -18840,6 +19054,12 @@ void net_tick() {
                 local_state.game_mode = (unsigned char)buffer[sizeof(NetHeader)];
             }
             printf("✅ JOINED SERVER AS CLIENT ID: %d (welcome received)\n", my_client_id);
+            if (g_cli_join && !g_join_announced) {   /* the line `lab probe` looks for */
+                g_join_announced = 1;
+                printf("[LAB] joined %s:%d as client %d\n", SERVER_HOST, SERVER_PORT, my_client_id);
+                fflush(stdout);
+                reflux_host_dispatch(REFLUX_ACTION_LAB_JOINED, SERVER_PORT, my_client_id, 0);
+            }
         } else if (head->type == PACKET_VOXEL_DATA) {
             net_apply_voxel_packet(buffer, len);
         } else if (head->type == PACKET_SCENE_CHANGE) {
@@ -19320,6 +19540,8 @@ int main(int argc, char* argv[]) {
             cli_start_lab = 1; /* straight into the BIG_O LAB level */
         } else if(strcmp(argv[i], "--menu") == 0) {
             cli_legacy_menu = 1; /* opt out of the straight-into-CONSTRUCT default: boot to the legacy menu */
+        } else if(strcmp(argv[i], "--join") == 0) {
+            g_cli_join = 1; /* connect to --host/--port at boot */
         } else if(strcmp(argv[i], "--dev") == 0) {
             g_dev_mode = 1; /* spin up a local development server (dev_server_start) */
         } else if(strcmp(argv[i], "--no-level") == 0) {
@@ -19595,6 +19817,13 @@ int main(int argc, char* argv[]) {
             app_state = STATE_LOBBY;
         }
     }
+    if (g_cli_join) {
+        printf("[LAB] --join: connecting to %s:%d\n", SERVER_HOST, SERVER_PORT);
+        app_state = STATE_GAME_NET;
+        reset_client_render_state_for_net();
+        net_requested_mode = MODE_ZOMBIES;
+        net_connect();
+    }
     /* T0, founder real-time 2026-11-08: "Boot the SHANKPIT world plus BRAWLPIT as WASM, BRAWLPIT in the foreground."
      * The level loads on the first game frame; --no-level boots the world alone (Shift+M loads it). */
     level_shell_init(!cli_no_level, SDL_GetTicks());
@@ -19632,6 +19861,7 @@ int main(int argc, char* argv[]) {
         }
         if (prev_app_state != STATE_LOBBY && app_state == STATE_LOBBY) level_shell_leave_world(); /* T0 */
         dev_server_tick();  /* --dev: is the development server up yet */
+        lab_term_tick();    /* the LAB terminal: shell output -> PARENA terminal; sandbox server up/down */
         dq_lobby_tick();   /* DEVQUEST: REFLUX -> quest completions, and the quests/ rescan */
         prev_app_state = app_state;
         accumulator += frame_time;
@@ -19666,6 +19896,7 @@ int main(int argc, char* argv[]) {
             if (android_touch_handle(&e, g_win_w, g_win_h)) continue;   /* PARENA touch rules own the fingers in a game */
 #endif
             if(e.type == SDL_QUIT) { lobby_level_snapshot(0); running = 0; }
+            if (lab_term_event(&e)) continue;   /* the LAB terminal: Ctrl+Shift+T, and while it is open it owns the keyboard */
             if(e.type == SDL_CONTROLLERDEVICEADDED && !g_shank_pad) {
                 g_shank_pad = SDL_GameControllerOpen(e.cdevice.which);
             }
@@ -21054,6 +21285,7 @@ int main(int argc, char* argv[]) {
                 level_shell_view lv_draw_view = { g_vp_x, g_vp_y, g_vp_w, g_vp_h, g_win_w, g_win_h };
                 level_shell_draw(&lv_draw_view);
             }
+            draw_lab_term();       /* the LAB terminal, when open */
             draw_devquest_hud();   /* DEVQUEST: over every layer, BRAWLPIT included -- the first quest is putting it away */
             draw_dev_server_banner(); /* --dev */
 #ifdef __ANDROID__
