@@ -342,6 +342,12 @@ static inline int reflux_action_is_chat(int action_type) {
 #define REFLUX_ACTION_CHESS_LESSON_DONE 3284   /* RESERVED: a = player id, b = lesson index, c = mistakes made */
 #define REFLUX_ACTION_CHESS_PUZZLE_SOLVED 3285 /* RESERVED: a = player id, b = puzzle id, c = attempts used */
 #define REFLUX_ACTION_CHESS_DAILY_SOLVED 3286  /* RESERVED: a = player id, b = day number, c = streak in days */
+/* BIG_O actors told apart (quests bigo.120-170). actor kind: 0 citizen, 1 The Men, 2 Regulator, 3 zombie, 4 giant bug, 5 bird, 6 horse */
+#define REFLUX_ACTION_ACTOR_IDENTIFIED 3290    /* RESERVED: a = player id, b = actor kind, c = zombie class (ZCLASS_*) or -1 */
+#define REFLUX_ACTION_ZOMBIE_PACK_FORMED 3291  /* RESERVED: a = ALPHA zombie id, b = pack size */
+#define REFLUX_ACTION_ZOMBIE_CALL 3292         /* RESERVED: a = zombie id, b = ZCLASS_*, c = call kind (0 idle, 1 spotted, 2 attack) */
+#define REFLUX_ACTION_THE_MEN_ARRIVED 3293     /* RESERVED: a = crew id, b = why: 0 heat, 1 zombie frenzy, 2 cleanup */
+#define REFLUX_ACTION_CODEX_ENTRY 3294         /* RESERVED: a = player id, b = codex entry index */
 #define REFLUX_ACTION_DEVQUEST_LAST 3299
 
 static inline int reflux_action_is_devquest(int action_type) {

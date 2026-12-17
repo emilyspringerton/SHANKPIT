@@ -1,0 +1,22 @@
+id: bigo.140.zombie-classes-behave-different
+title: Each zombie class behaves like itself
+world: bigo
+kind: feature
+order: 140
+author: claude
+requires: bigo.130.zombie-classes-look-different
+event: 3291
+wired: no
+hint: Shamblers wander, runners flank, brutes charge and break things, alphas lead packs.
+---
+Today the classes differ in numbers only (health, damage, pace, sense radius); the decisions are the same
+brain for all of them. Each class gets its own behaviour, as rules in PARENA (zombie_brain_rules.prn):
+    SHAMBLER  wanders, slow to notice, easy to lure
+    WALKER    steady pursuit once it has your scent
+    RUNNER    sprints in bursts, circles to flank, gives up sooner
+    BRUTE     charges in a straight line, knocks players back, breaks barricades and doors
+    ALPHA     leads: nearby zombies follow it and share what it senses (the SCENT trait it drops)
+Fixes from the Steam release doc apply first: target the nearest player, not slot 0; hunger rises on sight.
+
+Done when an ALPHA gathers followers and dispatches REFLUX 3291 ZOMBIE_PACK_FORMED (a = the ALPHA, b = pack
+size).

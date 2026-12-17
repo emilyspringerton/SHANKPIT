@@ -1,0 +1,25 @@
+id: bigo.120.bug-no-zombies-by-day
+title: Bug: by day you never see a zombie
+world: bigo
+kind: bug
+order: 120
+author: claude
+check: make -s test-quest-day-zombies
+hint: Day spawns 2 zombies 72-130 units away behind buildings, and culls surplus past 70. Nobody sees them.
+---
+Reported 2026-12-17: "currently there are citizens walking around in the day there are not zombies wandering
+around during the day as far as i can tell".
+
+Why (packages/simulation/witness_ai.c, witness_ai_zombies_tick): by day the population target is 2 zombies and
+8 citizens. Zombies spawn 72 to 130 units from player 0, preferring spots hidden behind buildings, and any
+surplus beyond 70 units is culled. Two zombies, far away and out of sight, is effectively none. Also, the
+target and the ring are measured from player slot 0 only, so other players on the server get no zombies near
+them at all.
+
+The BIG_O loop needs zombies in daylight: fewer and slower than at night (shamblers and walkers, per the
+taxonomy's day weights), but in the streets with the citizens, getting hungrier as the day goes on (Steam
+release doc: "Hunger ramps through the day").
+
+Completes by proof: add `test-quest-day-zombies`, which runs the zombie sandbox through a day phase with a
+player standing in the street and passes when at least one zombie comes within 40 units, in line of sight,
+within the first real minute of the day, for every connected player, not only slot 0.

@@ -1,0 +1,17 @@
+id: bigo.170.actor-codex
+title: The codex: learn what's out there
+world: bigo
+kind: learn
+order: 170
+author: claude
+requires: bigo.130.zombie-classes-look-different
+event: 3294
+wired: no
+hint: A phone app that fills in the first time you meet each actor: what it is, what it drops, how to deal with it.
+---
+A codex app on the phone. Its entries unlock the first time you see each actor kind and zombie class (the same
+moment ACTOR_IDENTIFIED fires): citizens, The Men, Regulators, each zombie class, giant bugs, birds, horses.
+Each entry says what it is, how it behaves, what it drops (a BRUTE yields ARMOR DNA, a RUNNER SPEED, an ALPHA
+SCENT, from zombie_taxonomy.h), and how to handle it. Teaching the differences is half of making them matter.
+
+Done when a codex entry unlocks and dispatches REFLUX 3294 CODEX_ENTRY (a = player, b = entry index).
