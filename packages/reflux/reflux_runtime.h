@@ -322,6 +322,11 @@ static inline int reflux_action_is_chat(int action_type) {
 #define REFLUX_ACTION_LAB_SERVER_UP 3251       /* a = UDP port that came up (the sandbox server, 6972 by default) */
 #define REFLUX_ACTION_LAB_SERVER_DOWN 3252     /* a = UDP port that went away */
 #define REFLUX_ACTION_LAB_JOINED 3253          /* this client joined a server with --join: a = port, b = my client id */
+/* friendly challenges in the online world, and NL Hold'em for Flow (quests shankpit.10/20, wotan.10) */
+#define REFLUX_ACTION_CHALLENGE_ACCEPTED 3260  /* RESERVED: a = challenger player_id, b = challenged actor/player id, c = game id */
+#define REFLUX_ACTION_CHALLENGE_GAME_OPENED 3261 /* RESERVED: a = player_id, b = game id; the game's wasm client is running in the app */
+#define REFLUX_ACTION_CHALLENGE_SETTLED 3262   /* RESERVED: a = winner id, b = loser id, c = game id */
+#define REFLUX_ACTION_HOLDEM_HAND_SETTLED 3263 /* RESERVED: a = player_id, b = Flow won (negative = lost), c = table id */
 #define REFLUX_ACTION_DEVQUEST_LAST 3299
 
 static inline int reflux_action_is_devquest(int action_type) {

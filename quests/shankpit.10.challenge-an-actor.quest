@@ -1,0 +1,20 @@
+id: shankpit.10.challenge-an-actor
+title: Challenge an actor, and have them say yes
+world: shankpit
+kind: feature
+order: 10
+author: claude
+event: 3260
+wired: no
+hint: Walk up to anyone in the online world, challenge them to a game, get an accept. Nothing dispatches this yet.
+---
+Asked 2026-12-17: "friendly challenges via the shankpit online world where you challenge an actor and if they
+accept it launches the wasm client right in the app".
+
+Any actor can be challenged: a citizen, a GFD actor, another player. The actor decides. Citizens already
+challenge each other and the player to DEADWEIGHT (packages/simulation/dw_ladder.c, dw_play.c, the phone's
+challenge screen), so the accept/decline logic exists for citizens; this generalizes it to every actor and to
+more than one game, and makes it work on the online server, not only in local story play.
+
+Done when an accepted challenge dispatches REFLUX 3260 CHALLENGE_ACCEPTED (a = challenger, b = the challenged
+actor or player, c = game id). Declines stay silent. Next: shankpit.20, the game opening in the app.
