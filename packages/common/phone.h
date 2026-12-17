@@ -154,9 +154,13 @@ static const char *const BP_PHASE_NAMES[4] = { "DAWN", "DAY", "DUSK", "NIGHT" };
 static const char *const BP_WEATHER_NAMES[4] = { "CLEAR", "OVERCAST", "RAIN", "STORM" };
 #define BP_MSG_THORNE_BRIEF 6   /* client message table id: Dr. Thorne's A1M1 reprimand; unlocks him in Contacts */
 
-static const char *const BP_APP_NAMES[BP_APP_COUNT] = {
-    "MESSAGES", "CONTACTS", "MAP", "CAMERA", "NOTES", "LAB", "CARGO", "SKILLS", "LOADOUT", "WARDROBE", "STATUS", "ORB", "GFD", "IDUNA", "ARPANET", "TECHTREE", "MISSION", "PELLEGRINO", "KITS", "KIT MAP", "KIT BUILD", "EMPIRE"
+/* Sized by its initializer, not by BP_APP_COUNT, so a new app without a name here fails to compile
+   instead of leaving a NULL that draw_string() dereferences on the home grid (it did: BP_APP_DEADWEIGHT
+   shipped with no name and opening the phone with P crashed SHANKPIT_OG, SIGSEGV in draw_string). */
+static const char *const BP_APP_NAMES[] = {
+    "MESSAGES", "CONTACTS", "MAP", "CAMERA", "NOTES", "LAB", "CARGO", "SKILLS", "LOADOUT", "WARDROBE", "STATUS", "ORB", "GFD", "IDUNA", "ARPANET", "TECHTREE", "MISSION", "PELLEGRINO", "KITS", "KIT MAP", "KIT BUILD", "EMPIRE", "DEADWEIGHT"
 };
+typedef char bp_app_names_match_enum[(sizeof(BP_APP_NAMES) / sizeof(BP_APP_NAMES[0]) == BP_APP_COUNT) ? 1 : -1];
 
 static const char *const BP_MISSION_ROW_NAMES[BP_MISSION_ROWS] = {
     "GO: MAINTENANCE HALL", "TAKE LAB SMOCK", "ENTER SECTOR-2", "SHOULDER-SURF PIN", "SUPERVISOR BREAK",
