@@ -11,6 +11,8 @@ int main(void) {
     Phone p; phone_init(&p);
     CHECK(!p.open); CHECK(phone_input(&p, BP_SELECT, 9).kind == BP_FX_NONE);   /* closed phone ignores input */
     phone_toggle(&p); CHECK(p.open && p.app == -1);
+    /* every app has a home-grid name (a NULL here crashed the client in draw_string) */
+    for (int a = 0; a < BP_APP_COUNT; a++) CHECK(BP_APP_NAMES[a] != NULL && BP_APP_NAMES[a][0] != '\0');
     /* home grid navigation + every app reachable */
     for (int a = 0; a < BP_APP_COUNT; a++) { go(&p, a); CHECK(p.app == a); phone_input(&p, BP_BACK, 0); CHECK(p.app == -1); }
     phone_input(&p, BP_BACK, 0); CHECK(!p.open);
