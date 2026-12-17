@@ -1,0 +1,20 @@
+id: shankpit.150.chess-puzzle-pack
+title: Chess mod 7: a verified puzzle pack
+world: shankpit
+kind: feature
+order: 150
+author: claude
+requires: shankpit.90.chess-rules-mod
+check: make -s test-chess-puzzles
+hint: Ship a puzzle pack that the rules mod proves: every solution legal, every puzzle has one answer.
+---
+The puzzle games (shankpit.160, .170) need puzzles, and a puzzle with two right answers, or an illegal one,
+ruins the game. The pack is data (position + solution line + theme + difficulty), checked by chess.rules.
+
+Source: write our own, or import from the Lichess puzzle database, which Lichess publishes as public domain
+(CC0); confirm the licence on database.lichess.org before importing.
+
+Completes by proof: a `test-chess-puzzles` make target that loads every puzzle and checks each move of the
+solution is legal and, at the player's turns, the only winning move (verified by chess.bot search, or a mate
+proof for mate-in-N). Done when `make -s test-chess-puzzles` exits 0 on a pack of at least 365 puzzles,
+one per day for a year.

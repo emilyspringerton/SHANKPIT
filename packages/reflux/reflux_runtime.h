@@ -339,6 +339,9 @@ static inline int reflux_action_is_chat(int action_type) {
 #define REFLUX_ACTION_CHESS_GAME_OVER 3281     /* RESERVED: a = winner id (-1 draw), b = loser id, c = how: 0 mate, 1 resign, 2 time, 3 draw */
 #define REFLUX_ACTION_CHESS_CITIZEN_GAME 3282  /* RESERVED: a = white citizen id, b = black citizen id, c = result: 1 white, 0 draw, -1 black */
 #define REFLUX_ACTION_CHESS_RATED 3283         /* RESERVED: a = player id, b = new rating, c = change */
+#define REFLUX_ACTION_CHESS_LESSON_DONE 3284   /* RESERVED: a = player id, b = lesson index, c = mistakes made */
+#define REFLUX_ACTION_CHESS_PUZZLE_SOLVED 3285 /* RESERVED: a = player id, b = puzzle id, c = attempts used */
+#define REFLUX_ACTION_CHESS_DAILY_SOLVED 3286  /* RESERVED: a = player id, b = day number, c = streak in days */
 #define REFLUX_ACTION_DEVQUEST_LAST 3299
 
 static inline int reflux_action_is_devquest(int action_type) {
