@@ -164,6 +164,7 @@ static int g_text_on, g_rel_mouse;
 static int g_mx, g_my; static Uint32 g_mbuttons;
 const Uint8 *SDL_GetKeyboardState(int *n) { if (n) *n = SDL_NUM_SCANCODES; return g_keys; }
 SDL_Keymod SDL_GetModState(void) { return g_mod; }
+void SDL_SetModState(SDL_Keymod m) { g_mod = m; }
 Uint32 SDL_GetMouseState(int *x, int *y) { if (x) *x = g_mx; if (y) *y = g_my; return g_mbuttons; }
 int SDL_SetRelativeMouseMode(SDL_bool on) { g_rel_mouse = on ? 1 : 0; return 0; }
 SDL_bool SDL_GetRelativeMouseMode(void) { return g_rel_mouse ? SDL_TRUE : SDL_FALSE; }
@@ -221,11 +222,54 @@ static char ascii_of(SDL_Scancode s, int shift) {
     default: return 0;
     }
 }
+/* Keycode <-> scancode <-> name, for the lobby's autopilot (ap_parse_key/ap_push_key), which builds synthetic key
+   events. Keycodes follow real SDL: a key with a character is that character ('a', '1', ' ', '\r'), anything else is
+   SDL_SCANCODE_TO_KEYCODE(scancode) -- the same form this file's own key events already carry for every key. */
+static SDL_Keycode key_of_scancode(SDL_Scancode s) {
+    char c = ascii_of(s, 0);
+    if (c) return (SDL_Keycode)c;
+    switch (s) {
+    case SDL_SCANCODE_RETURN: return SDLK_RETURN;   case SDL_SCANCODE_ESCAPE: return SDLK_ESCAPE;
+    case SDL_SCANCODE_TAB: return SDLK_TAB;         case SDL_SCANCODE_BACKSPACE: return SDLK_BACKSPACE;
+    case SDL_SCANCODE_DELETE: return SDLK_DELETE;   case SDL_SCANCODE_GRAVE: return SDLK_BACKQUOTE;
+    case SDL_SCANCODE_BACKSLASH: return SDLK_BACKSLASH;
+    default: return s == SDL_SCANCODE_UNKNOWN ? SDLK_UNKNOWN : (SDL_Keycode)SDL_SCANCODE_TO_KEYCODE(s);
+    }
+}
+SDL_Scancode SDL_GetScancodeFromKey(SDL_Keycode k) {
+    if (k & SDLK_SCANCODE_MASK) return (SDL_Scancode)(k & ~SDLK_SCANCODE_MASK);
+    if (k >= 'A' && k <= 'Z') k += 'a' - 'A';
+    for (int s = SDL_SCANCODE_A; s <= SDL_SCANCODE_RALT; s++)
+        if (key_of_scancode((SDL_Scancode)s) == k) return (SDL_Scancode)s;
+    return SDL_SCANCODE_UNKNOWN;
+}
+static int name_eq(const char *a, const char *b) {
+    for (; *a && *b; a++, b++) {
+        char x = (*a >= 'A' && *a <= 'Z') ? (char)(*a + 32) : *a, y = (*b >= 'A' && *b <= 'Z') ? (char)(*b + 32) : *b;
+        if (x != y) return 0;
+    }
+    return *a == *b;
+}
+SDL_Keycode SDL_GetKeyFromName(const char *name) {
+    if (!name || !*name) return SDLK_UNKNOWN;
+    if (!name[1]) {                               /* one character: that key ("a", "1", "[") */
+        char c = name[0];
+        if (c >= 'A' && c <= 'Z') c = (char)(c + 32);
+        return SDL_GetScancodeFromKey((SDL_Keycode)c) != SDL_SCANCODE_UNKNOWN ? (SDL_Keycode)c : SDLK_UNKNOWN;
+    }
+    if (name_eq(name, "Enter")) return SDLK_RETURN;  /* common alias */
+    for (int s = SDL_SCANCODE_A; s <= SDL_SCANCODE_RALT; s++) {
+        const char *n = SDL_GetScancodeName((SDL_Scancode)s);
+        if (n[0] && name_eq(name, n)) return key_of_scancode((SDL_Scancode)s);
+    }
+    return SDLK_UNKNOWN;
+}
 
 /* ---- window + EGL ----------------------------------------------------------------------------------------------- */
 struct SDL_Window { int id; };
 static SDL_Window g_win = {1};
 static int g_win_made;
+Uint32 SDL_GetWindowID(SDL_Window *w) { return w ? (Uint32)w->id : 0; }
 static EGLDisplay g_dpy = EGL_NO_DISPLAY;
 static EGLConfig g_cfg;
 static EGLSurface g_surf = EGL_NO_SURFACE;
