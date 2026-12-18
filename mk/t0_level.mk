@@ -109,6 +109,16 @@ test-forest-level: $(WASM3_OBJS)
 		packages/reflux/reflux_runtime.c $(WASM3_OBJS) -o $(T0_BIN)/forest_level_test -lm
 	./$(T0_BIN)/forest_level_test
 
+# quest bigo.210 "Something Stirs": the forest's zombies, replayed tick for tick through zombie_values.c
+.PHONY: test-forest-zombies
+test-forest-zombies: $(WASM3_OBJS)
+	$(CC) $(STRICT_CFLAGS) -O2 -Ipackages/world packages/wasm_host/forest_zombies_test.c packages/wasm_host/level_host.c \
+		packages/wasm_host/level_abi.c packages/wasm_host/wasm_host.c packages/wasm_host/wasm_surface_gen.c \
+		packages/simulation/level_manager_rules.c packages/world/png_decode_gen.c packages/world/parena_runtime.c \
+		packages/simulation/zombie_values.c packages/simulation/ai_brain_rules.c \
+		packages/reflux/reflux_runtime.c $(WASM3_OBJS) -o $(T0_BIN)/forest_zombies_test -lm
+	./$(T0_BIN)/forest_zombies_test
+
 forest-level:
 	$(PARENA_DIR)/scripts/build_level_wasm.sh $(FOREST_MANIFEST) $(CURDIR)/$(FOREST_WASM)
 

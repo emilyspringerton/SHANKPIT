@@ -107,7 +107,10 @@ a second WASM level from PARENA (`assets/levels/forest/forest_level.wasm`, sourc
 front of the lab; entering it dispatches `FOREST_ENTERED` (3300). `make test-forest-level` (20 checks, the quest's
 `check:`), `make forest-level` / `check-forest-level` rebuild or verify the committed module. Verified in the real client
 under Xvfb (screenshots), and the Windows sources compile under mingw (`make check-windows`); not run on Windows itself.
-The forest has no zombies or loot yet (quests 2-6), and PARENA has no translation module yet, which the Steam
+Quest 2, **Something Stirs**: six zombies live in the forest level (PARENA `forest_zombies.prn`), their hunger,
+aggression and mood are `zombie_values.c` ported bit for bit (hunger fix included: left alone they get hungry and come
+for you); Space or J swings; a zombie's first lunge dispatches `FOREST_ZOMBIE_ENGAGED` (3301). `make test-forest-zombies`
+replays every zombie step through the C `zombie_tick_dt`. PARENA has no translation module yet, which the Steam
 localisation plan needs.
 
 **DevQuests 13 and up (2026-12-18).** Fourteen more, `quests/bigo.400`-`bigo.530`: fighters, localisation, fonts,
