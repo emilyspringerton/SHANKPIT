@@ -1,0 +1,28 @@
+id: bigo.470.life-quest
+title: Life Quest
+world: bigo
+kind: feature
+order: 470
+author: claude
+requires: bigo.410.two-voices
+event: 3374
+# REFLUX 3374 is the design doc's bigo.lifequest.completed (packages/reflux/reflux_runtime.h)
+wired: no
+hint: Players write themselves real-life quests and tick them off on their honour.
+# player_text: English source; the translation module (quest 15) keys it as quest.<id>.player
+player_text: Set yourself a quest out here, in real life. Finish it on your honour.
+---
+BIG_O DevQuest 20 (BIG_O/docs/CORE_LOOP_AND_LOOT.md, "DevQuests 13 and up").
+
+Players give themselves real-life quests. Completion is the honour system, by design: the one
+kind of quest a player completes by hand. Life quests LOOK different from verified quests in the
+journal (their own colour, their own mark), so nobody mistakes one for the other.
+
+This dev quest is not itself a life quest: it completes on the engine event, like every other.
+
+Steps:
+  1. Life quests are the player's own entries: title + player text (quest 14), no event, no check.
+  2. The journal draws them apart from verified quests.
+  3. "I did it" dispatches 3374 and grants a soulbound reward (quest 21).
+
+How it completes: REFLUX 3374 LIFEQUEST_COMPLETED (a = life quest id, b = soulbound reward id).

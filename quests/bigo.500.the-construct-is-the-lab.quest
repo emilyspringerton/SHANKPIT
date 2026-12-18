@@ -1,0 +1,36 @@
+id: bigo.500.the-construct-is-the-lab
+title: The Construct Is the Lab
+world: bigo
+kind: feature
+order: 500
+author: claude
+requires: bigo.200.into-the-woods, bigo.460.make-your-own, bigo.510.open-scenes
+event: 3375
+# REFLUX 3375 is the design doc's bigo.lab.booted (packages/reflux/reflux_runtime.h)
+check: make test-lab-exits
+wired: no
+hint: Boot into the lab; every object in it is a way into the game.
+# player_text: English source; the translation module (quest 15) keys it as quest.<id>.player
+player_text: Welcome home. Everything in this room is a door.
+---
+BIG_O DevQuest 23 (BIG_O/docs/CORE_LOOP_AND_LOOT.md, "DevQuests 13 and up").
+
+The game boots into the Construct, and the Construct is the player's lab: the lab IS the menu.
+The space is the Warehouse scene from GoblinFoxDragon's original ShankPit lobby: move its geometry,
+physics and spawn from GFD packages/common and packages/simulation, registered by name through the
+scene registry (quest 24). Merge SHANKPIT's LAB mode (the LAB level, stations, the LAB CONSOLE
+terminal on Ctrl+Shift+T, commit d8486c6).
+
+First step: audit the existing lab code and list everything in it (the computer terminal, every
+piece of cloning equipment, every station in var/lab/lab.json).
+
+Every object is a way in, and every way in comes back out:
+  the BRAWLPIT machine   plays BRAWLPIT; Escape returns to the lab
+  the pencil table       opens hat drawing (quests 18, 19)
+  the cloning vats       run cloning
+  the garage door        leads to the forest by golf cart (the existing vehicle code)
+The old mode select is removed.
+
+How it completes:
+  event  REFLUX 3375 LAB_BOOTED (a = interactables, b = the Warehouse's scene id).
+  check  make test-lab-exits (to be written): every interactable can be exited back to the lab.

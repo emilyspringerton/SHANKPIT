@@ -1,0 +1,24 @@
+id: bigo.520.open-season
+title: Open Season
+world: bigo
+kind: feature
+order: 520
+author: claude
+requires: bigo.200.into-the-woods
+event: 3380
+# REFLUX 3380 is the design doc's bigo.forest.player_killed (packages/reflux/reflux_runtime.h)
+check: make test-death-drop
+wired: no
+hint: Shared forest for up to 16; private labs; PvP; death drops what you carry.
+# player_text: English source; the translation module (quest 15) keys it as quest.<id>.player
+player_text: The forest is shared. Everything you carry is at risk.
+---
+BIG_O DevQuest 25 (BIG_O/docs/CORE_LOOP_AND_LOOT.md, "DevQuests 13 and up").
+
+The forest is shared by up to 16 players. Labs stay private. PvP is on in the forest. Death drops
+everything carried (Minecraft-style); soulbound cosmetics (quest 21) never drop.
+
+How it completes:
+  event  REFLUX 3380 FOREST_PLAYER_KILLED (a = victim, b = killer or -1, c = stacks dropped).
+  check  make test-death-drop (to be written): the victim's items and crystals drop, soulbound
+         items stay.

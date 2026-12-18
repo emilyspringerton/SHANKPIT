@@ -1,0 +1,24 @@
+id: bigo.440.front-door
+title: Front Door
+world: bigo
+kind: feature
+order: 440
+author: claude
+event: 3371
+# REFLUX 3371 is the design doc's bigo.save.restored (and bigo.settings.ready = REFLUX 3370 on the way) (packages/reflux/reflux_runtime.h)
+wired: no
+hint: Settings (graphics, audio, key rebinding) and saves that persist.
+# player_text: English source; the translation module (quest 15) keys it as quest.<id>.player
+player_text: Your settings and your progress stay put.
+---
+BIG_O DevQuest 17 (BIG_O/docs/CORE_LOOP_AND_LOOT.md, "DevQuests 13 and up").
+
+Settings: graphics, audio, key rebinding. Saves that persist between sessions. No separate main
+menu: the lab is the menu (quest 23).
+
+Two events, one quest: REFLUX 3370 SETTINGS_READY fires when settings load (or fall back to
+defaults); REFLUX 3371 SAVE_RESTORED fires when a save comes back, settings included. DevQuest
+completes on one event, so the quest completes on 3371; c = 1 says the settings came back with it.
+
+How it completes: REFLUX 3371 SAVE_RESTORED (a = save slot, b = save schema, c = 1 settings too).
+3370 SETTINGS_READY (a = settings schema, b = 1 from disk / 0 defaults) is dispatched on the way.

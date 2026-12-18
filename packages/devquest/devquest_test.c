@@ -111,6 +111,40 @@ int main(void) {
     CHECK(dq_count(&M, DQ_DONE) == 0, "another player starts fresh");
     dq_free(&M);
 
+    /* repeat: a -- one credit per distinct payload (quest 13, one per new fighter) */
+    {
+        char dir2[] = "/tmp/devquest_rep_XXXXXX";
+        char rec2[600];
+        if (!mkdtemp(dir2)) { perror("mkdtemp"); return 1; }
+        snprintf(rec2, sizeof rec2, "%s/var/completions.jsonl", dir2);
+        write_file(dir2, "r.quest", "id: t.rep\nworld: test\norder: 1\nkind: feature\nevent: 9100\nrepeat: a\n---\n");
+        write_file(dir2, "s.quest", "id: t.after\nworld: test\norder: 2\nrequires: t.rep\nevent: 9101\n---\n");
+        reflux_host_reset();
+        DevQuestLog R;
+        dq_init(&R, dir2, rec2, "tester", 1, 1000);
+        CHECK(R.q[0].repeat_a == 1, "repeat: a parses");
+        reflux_host_dispatch(9100, 10, 0, 0);
+        dq_tick(&R, 1100);
+        CHECK(R.q[0].status == DQ_DONE && R.q[1].status == DQ_ACTIVE, "the first payload completes it and unlocks what requires it");
+        reflux_host_dispatch(9100, 10, 0, 0);
+        dq_tick(&R, 1200);
+        CHECK(count_lines(rec2) == 1, "the same payload again is not another completion");
+        reflux_host_dispatch(9100, 11, 0, 0);
+        dq_tick(&R, 1300);
+        CHECK(count_lines(rec2) == 2 && strstr(R.toast, "AGAIN") != NULL, "a new payload completes it again");
+        FILE *rf = fopen(rec2, "rb");
+        char l1[1024] = "", l2[1024] = "";
+        if (rf) { if (!fgets(l1, sizeof l1, rf)) l1[0] = 0; if (!fgets(l2, sizeof l2, rf)) l2[0] = 0; fclose(rf); }
+        CHECK(strstr(l1, "\"a\":10") && strstr(l2, "\"a\":11"), "each record line carries its payload a");
+        dq_free(&R);
+        dq_init(&R, dir2, rec2, "tester", 1, 2000);
+        CHECK(R.q[0].status == DQ_DONE && R.q[0].nreps == 2, "the credited payloads reload from the record");
+        reflux_host_dispatch(9100, 11, 0, 0);
+        dq_tick(&R, 2100);
+        CHECK(count_lines(rec2) == 2, "and a reloaded payload is not credited twice");
+        dq_free(&R);
+    }
+
     char path[600];
     CHECK(dq_write_template(dir, "t.new", "New one", "test", "feature", 42, "me", path, sizeof path) == 1, "template written");
     CHECK(dq_write_template(dir, "t.new", "New one", "test", "feature", 42, "me", path, sizeof path) == 0, "never overwrites");

@@ -1,0 +1,26 @@
+id: bigo.490.grove
+title: Grove
+world: bigo
+kind: feature
+order: 490
+author: claude
+event: 3303
+# REFLUX 3303 is the design doc's bigo.forest.trees_generated (packages/reflux/reflux_runtime.h)
+check: make test-grove
+wired: no
+hint: A seeded procedural tree generator: same seed, same tree; no modelled trees.
+# player_text: English source; the translation module (quest 15) keys it as quest.<id>.player
+player_text: The forest grows differently every time you go deeper.
+---
+BIG_O DevQuest 22 (BIG_O/docs/CORE_LOOP_AND_LOOT.md, "DevQuests 13 and up").
+
+A seeded procedural tree generator: trunk, branching splits, leaf clumps. Same seed, same tree.
+Trees vary with forest depth (deeper = older, stranger). No hand-modelled tree assets: small
+download, low-spec friendly. Feeds quest 1: the forest level (PARENA stdlib/big_o/forest) draws
+three parallax rows of flat pines today; this replaces them.
+
+How it completes:
+  event  REFLUX 3303 FOREST_TREES_GENERATED, from the forest level (its own 3300-3319 family):
+         a = trees, b = seed, c = depth tier.
+  check  make test-grove (to be written): distinct trees from different seeds, identical from the
+         same seed, within the draw and memory budget.

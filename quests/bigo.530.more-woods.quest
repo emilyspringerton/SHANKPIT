@@ -1,0 +1,24 @@
+id: bigo.530.more-woods
+title: More Woods
+world: bigo
+kind: feature
+order: 530
+author: claude
+requires: bigo.520.open-season
+event: 3381
+# REFLUX 3381 is the design doc's bigo.forest.instance_spawned (packages/reflux/reflux_runtime.h)
+check: make test-forest-instances
+wired: no
+hint: One host, many forests: a full forest spins up a fresh instance.
+# player_text: English source; the translation module (quest 15) keys it as quest.<id>.player
+player_text: The forest is full. Another one is waiting.
+---
+BIG_O DevQuest 26 (BIG_O/docs/CORE_LOOP_AND_LOOT.md, "DevQuests 13 and up").
+
+SHIPPING BLOCKER. An instance system: one host runs many forest instances. At the 16-player cap
+it spins up a new one; empty instances shut down. Automatic spin-up first, before self-hosting.
+
+How it completes:
+  event  REFLUX 3381 FOREST_INSTANCE_SPAWNED when the 17th player enters (a = instance id,
+         b = instances running, c = players in the full one).
+  check  make test-forest-instances (to be written): the 17th player lands in a fresh instance.

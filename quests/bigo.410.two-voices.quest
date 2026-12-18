@@ -1,0 +1,26 @@
+id: bigo.410.two-voices
+title: Two Voices
+world: bigo
+kind: feature
+order: 410
+author: claude
+check: make check-quest-texts
+hint: Every quest file carries a dev text and a player text.
+# player_text: English source; the translation module (quest 15) keys it as quest.<id>.player
+player_text: Quests now speak to players, not just to builders.
+---
+BIG_O DevQuest 14 (BIG_O/docs/CORE_LOOP_AND_LOOT.md, "DevQuests 13 and up").
+
+The quest schema carries two texts: the dev text (the body, for whoever builds the feature) and
+the player text (what the journal shows a player). The player text is a translation source: the
+journal never shows it raw once quest 15 lands; it shows the string the translation module returns
+for quest.<id>.player.
+
+Steps:
+  1. devquest.c reads `player_text:` into DevQuest; devquest list/show --json carry it.
+  2. The in-game journal (J) shows the player text; dev mode (or devquest show) shows the body.
+  3. A check that fails on any quest file without both texts.
+  4. Give every existing quest a player text (the 13-26 chain already has one).
+
+How it completes: check `make check-quest-texts` (to be written: walks quests/*.quest, exit 1 if any
+file lacks `player_text:` or a body).

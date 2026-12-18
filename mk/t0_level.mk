@@ -118,3 +118,27 @@ check-forest-level:
 	tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
 	$(PARENA_DIR)/scripts/build_level_wasm.sh $(FOREST_MANIFEST) "$$tmp/forest_level.wasm" >/dev/null && \
 	cmp "$$tmp/forest_level.wasm" $(FOREST_WASM) && echo "check-forest-level: the committed module matches a fresh build"
+
+# BRAWLPIT fighters -- quest bigo.400 "Add a Fighter" (quests/bigo.400.add-a-fighter.quest).
+#   make test-brawlpit-fighters   the COMMITTED BRAWLPIT module: the roster announcement (BP_CHARACTER_ADDED, 1102) and
+#                                 LAMPWING's special vs the duck set's, picked through the real fighter select
+#   make check-brawlpit-fighters  that, plus PARENA's behaviour test of every move slot on a fresh web build (needs
+#                                 ../PARENA, node 22.18+, LLVM 18). The quest's check: it FAILS, not skips, without them.
+BP_FIGHTERS_WEB := $(T0_BIN)/brawlpit_web
+.PHONY: test-brawlpit-fighters check-brawlpit-fighters
+
+test-brawlpit-fighters: $(WASM3_OBJS)
+	$(CC) $(STRICT_CFLAGS) -O2 -Ipackages/world packages/wasm_host/brawlpit_fighters_test.c packages/wasm_host/level_host.c \
+		packages/wasm_host/level_abi.c packages/wasm_host/wasm_host.c packages/wasm_host/wasm_surface_gen.c \
+		packages/simulation/level_manager_rules.c packages/world/png_decode_gen.c packages/world/parena_runtime.c \
+		packages/reflux/reflux_runtime.c $(WASM3_OBJS) -o $(T0_BIN)/brawlpit_fighters_test -lm
+	./$(T0_BIN)/brawlpit_fighters_test
+
+check-brawlpit-fighters: test-brawlpit-fighters
+	@test -f $(PARENA_DIR)/tests/brawlpit_fighters_test.mjs || { echo "check-brawlpit-fighters: FAILED -- needs $(PARENA_DIR)"; exit 1; }
+	@command -v node >/dev/null || { echo "check-brawlpit-fighters: FAILED -- needs node 22.18+ (PARENA's behaviour test)"; exit 1; }
+	@mkdir -p $(BP_FIGHTERS_WEB)
+	$(PARENA_DIR)/scripts/build_brawlpit_wasm.sh $(CURDIR)/$(BP_FIGHTERS_WEB)/brawlpit.wasm >/dev/null
+	node $(PARENA_DIR)/tests/brawlpit_fighters_test.mjs $(BP_FIGHTERS_WEB)/brawlpit.wasm | tail -1
+	@node $(PARENA_DIR)/tests/brawlpit_fighters_test.mjs $(BP_FIGHTERS_WEB)/brawlpit.wasm >/dev/null && \
+	  echo "check-brawlpit-fighters: OK -- the shipped module and every move slot agree"

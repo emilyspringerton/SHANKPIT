@@ -110,6 +110,16 @@ under Xvfb (screenshots), and the Windows sources compile under mingw (`make che
 The forest has no zombies or loot yet (quests 2-6), and PARENA has no translation module yet, which the Steam
 localisation plan needs.
 
+**DevQuests 13 and up (2026-12-18).** Fourteen more, `quests/bigo.400`-`bigo.530`: fighters, localisation, fonts,
+settings and saves, cosmetics, life quests, the procedural grove, the lab as the menu, runtime scenes, the shared PvP
+forest and its instances. Each file has a dev text (the body) and a `player_text:`, and a REFLUX id or a `check:`.
+Quest 13 is built: **LAMPWING**, BRAWLPIT's eleventh fighter and the first with its own move set and its own
+animation set (a lantern mine, a silk tether that reels opponents in, a glide, a backward blink, a jab-jab-launcher
+string, and a moth drawn from code; source in `PARENA/stdlib/brawlpit/`). The BRAWLPIT level announces it as REFLUX
+1102 `BP_CHARACTER_ADDED`; `make check-brawlpit-fighters` is the quest's check (the committed module through the real
+fighter select, plus PARENA's per-slot behaviour test). Quest 13 is repeatable (`repeat: a`, one credit per new
+fighter). Seen in the real client under Xvfb; not played on Windows itself.
+
 ## Boot behaviour (2026-10-16, 2026-11-08)
 `./bin/shank_lobby` has no title screen or main menu: it drops straight into a ZOMBIES game -- with **BRAWLPIT in
 front of it** since 2026-11-08 (next section; `--no-level` boots the world alone). Esc goes to the legacy menu (in the

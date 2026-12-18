@@ -1,0 +1,22 @@
+id: bigo.450.hats-across
+title: Hats Across
+world: bigo
+kind: feature
+order: 450
+author: claude
+event: 3372
+# REFLUX 3372 is the design doc's bigo.cosmetic.equipped (packages/reflux/reflux_runtime.h)
+event_a: 1
+wired: no
+hint: Lift BRAWLPIT's hat pipeline into BIG_O: one hat, worn in both games.
+# player_text: English source; the translation module (quest 15) keys it as quest.<id>.player
+player_text: Wear the hat you made in BRAWLPIT here too.
+---
+BIG_O DevQuest 18 (BIG_O/docs/CORE_LOOP_AND_LOOT.md, "DevQuests 13 and up").
+
+BRAWLPIT's hat pipeline (the WOTAN hat store and pixel editor, the 32x32 hat atlas the BRAWLPIT
+level reads at hats-base, IDUNA's /api/v1/characters/<id>/hats) lifted into BIG_O. A hat is drawn
+once and worn in both games: same image, same id, same owner.
+
+How it completes: REFLUX 3372 COSMETIC_EQUIPPED with a = 1 (made in BRAWLPIT, REFLUX_LEVEL_BRAWLPIT),
+b = cosmetic id. event_a: 1 means only a BRAWLPIT-made hat completes it.

@@ -1,0 +1,41 @@
+id: bigo.400.add-a-fighter
+title: Add a Fighter
+world: bigo
+kind: feature
+order: 400
+author: claude
+event: 1102
+# REFLUX 1102 is the design doc's brawlpit.character.added (packages/reflux/reflux_runtime.h)
+repeat: a
+check: make check-brawlpit-fighters
+hint: Give BRAWLPIT a fighter with its own moves and its own animation set.
+# player_text: English source; the translation module (quest 15) keys it as quest.<id>.player
+player_text: A new challenger enters the pit. Learn their moves.
+---
+BIG_O DevQuest 13 (BIG_O/docs/CORE_LOOP_AND_LOOT.md, "DevQuests 13 and up").
+
+BRAWLPIT, repeatable. SHIPPING BLOCKER: BRAWLPIT needs at least two fighters with different
+animation sets and different move sets. Stat-only changes (speed, weight, jump, power) do not count.
+Fighting-game screenshots are reference for combo design only; copy nothing.
+
+Repeatable: `repeat: a` credits it once per distinct fighter id (REFLUX payload a). Each new fighter
+with a move set of its own completes it again.
+
+Done once (2026-12-18): LAMPWING, fighter 10, the night-shift moth courier (PARENA stdlib/brawlpit).
+  neutral special  LANTERN DROP   a lantern mine at its feet; one at a time; bursts on contact
+  side special     SILK TETHER    reels the nearest opponent in front back to the moth
+  air up special   MOTH GLIDE     a short rise, then a long, steerable, slow-falling glide
+  shield special   CANDLE BLINK   a short teleport backward, invulnerable for a moment
+  ground attack    WING STRING    jab, jab, SPIRAL LIFT launcher; TETHER into the string is a combo
+  animation        MOTH RIG       13 poses drawn from code (wings, antennae, lantern), no atlas
+The other ten fighters keep the shared duck set.
+
+Next fighter: add its row to bp_data.prn move-of (new move ids per slot), its specials in
+bp_phys2.prn, its pose set in bp_view.prn, and extend tests/brawlpit_fighters_test.mjs.
+
+How it completes:
+  event  REFLUX 1102 BP_CHARACTER_ADDED, dispatched by the BRAWLPIT level on its first tick for each
+         fighter whose move set AND animation set differ from every other fighter's
+         (bp_data.prn own-moveset?); a = fighter id, b = slots that differ from the nearest fighter.
+  check  make check-brawlpit-fighters: the committed level module (roster + LAMPWING's special vs the
+         duck set's, through the real fighter select) and PARENA's per-slot behaviour test.

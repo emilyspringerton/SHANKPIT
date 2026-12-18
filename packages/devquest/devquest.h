@@ -24,6 +24,7 @@
 #define DQ_MAX 96
 #define DQ_ID 64
 #define DQ_REQ 256  /* `requires:` holds up to four ids, comma-separated */
+#define DQ_REPS 32   /* distinct payloads a repeatable quest remembers (`repeat: a`) */
 
 typedef enum {
     DQ_LOCKED = 0,  /* its `requires:` quest is not done yet */
@@ -48,6 +49,10 @@ typedef struct {
     int has_event_a;
     int wired;           /* 0 = `wired: no` */
     int points;          /* leaderboard points; 0 in the file = the kind's default (dq_default_points) */
+    int repeat_a;        /* `repeat: a`: every DISTINCT event payload a completes it once more (e.g. one per new
+                          * fighter). It is DONE (and unlocks what requires it) after the first; it keeps listening. */
+    int reps[DQ_REPS];   /* the payloads already credited to this player */
+    int nreps;
     char *body;          /* the in-game doc text (malloc'd, may be NULL) */
 
     DqStatus status;
@@ -92,6 +97,8 @@ int dq_rescan(DevQuestLog *log, unsigned now_ms);
 
 /* Record a completion (how: "event" or "check"). Returns 1 if newly completed, 0 if it was already done. */
 int dq_complete(DevQuestLog *log, int idx, unsigned now_ms, const char *how);
+/* the same for a `repeat: a` quest and the event payload a; 0 if that a was already credited */
+int dq_complete_a(DevQuestLog *log, int idx, unsigned now_ms, const char *how, int a);
 
 /* The quest the tracker should show: the first ACTIVE one in order, else the first UNWIRED one, else -1. */
 int dq_current(const DevQuestLog *log);

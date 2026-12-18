@@ -187,16 +187,18 @@ static int cmp_row(const void *a, const void *b) {
 static int cmd_board(DevQuestLog *L, int argc, char **argv) {
     static Row rows[512];
     static Fast fast[DQ_MAX];
-    static char seen[4096][DQ_ID + 48];
+    static char seen[4096][DQ_ID + 72];
     int nr = 0, nf = 0, ns = 0, json = flag(argc, argv, "--json");
     FILE *f = fopen(L->record_path, "rb");
     char line[1024];
     while (f && fgets(line, sizeof line, f)) {
-        char q[DQ_ID], p[48], part[16], model[48], key[DQ_ID + 48];
+        char q[DQ_ID], p[48], part[16], model[48], key[DQ_ID + 72];
         if (!json_str(line, "quest", q, sizeof q) || !json_str(line, "player", p, sizeof p)) continue;
         json_str(line, "participant", part, sizeof part);
         json_str(line, "model", model, sizeof model);
-        snprintf(key, sizeof key, "%s|%s", p, q);
+        /* a repeatable quest's lines carry "a": each distinct a is its own credit */
+        if (strstr(line, "\"a\":")) snprintf(key, sizeof key, "%s|%s|%ld", p, q, json_num(line, "a", 0));
+        else snprintf(key, sizeof key, "%s|%s", p, q);
         int dup = 0;
         for (int i = 0; i < ns; i++) if (!strcmp(seen[i], key)) { dup = 1; break; }
         if (dup) continue; /* one completion per player per quest */

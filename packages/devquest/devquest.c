@@ -6,6 +6,7 @@
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -91,6 +92,7 @@ int dq_parse_file(const char *path, DevQuest *out) {
         else if (!strcmp(key, "event")) out->event = atoi(val);
         else if (!strcmp(key, "event_a")) { out->event_a = atoi(val); out->has_event_a = 1; }
         else if (!strcmp(key, "wired")) out->wired = !(val[0] == 'n' || val[0] == 'N' || val[0] == '0');
+        else if (!strcmp(key, "repeat")) out->repeat_a = (val[0] == 'a' && val[1] == 0);
     }
     fclose(f);
     if (!out->id[0]) { free(out->body); out->body = NULL; return 0; }
@@ -163,7 +165,14 @@ static void load_record(DevQuestLog *log) {
         if (!json_str(line, "quest", id, sizeof id) || !json_str(line, "player", player, sizeof player)) continue;
         if (strcmp(player, log->player) != 0) continue;
         int i = dq_find(log, id);
-        if (i < 0 || log->q[i].status == DQ_DONE) continue;
+        if (i < 0) continue;
+        if (log->q[i].repeat_a && strstr(line, "\"a\":")) {
+            DevQuest *r = &log->q[i];
+            int a = (int)json_num(line, "a", 0), seen = 0;
+            for (int k = 0; k < r->nreps; k++) seen |= r->reps[k] == a;
+            if (!seen && r->nreps < DQ_REPS) r->reps[r->nreps++] = a;
+        }
+        if (log->q[i].status == DQ_DONE) continue;
         log->q[i].status = DQ_DONE;
         log->q[i].done_unix = json_num(line, "completed_unix", 0);
         log->q[i].done_secs = (int)json_num(line, "elapsed_s", -1);
@@ -288,9 +297,21 @@ static void json_escape(char *out, size_t n, const char *in) {
 }
 
 int dq_complete(DevQuestLog *log, int idx, unsigned now_ms, const char *how) {
+    return dq_complete_a(log, idx, now_ms, how, INT_MIN);
+}
+
+int dq_complete_a(DevQuestLog *log, int idx, unsigned now_ms, const char *how, int a) {
     if (idx < 0 || idx >= log->n) return 0;
     DevQuest *q = &log->q[idx];
-    if (q->status == DQ_DONE) return 0;
+    int rep = q->repeat_a && a != INT_MIN, again = 0;
+    if (rep) {
+        for (int k = 0; k < q->nreps; k++) if (q->reps[k] == a) return 0;
+        if (q->nreps >= DQ_REPS) return 0;
+        q->reps[q->nreps++] = a;
+        again = q->status == DQ_DONE;
+    } else if (q->status == DQ_DONE) {
+        return 0;
+    }
     long now = (long)time(NULL);
     int secs = q->active_since_ms && now_ms >= q->active_since_ms ? (int)((now_ms - q->active_since_ms) / 1000u) : -1;
     q->status = DQ_DONE;
@@ -309,13 +330,15 @@ int dq_complete(DevQuestLog *log, int idx, unsigned now_ms, const char *how) {
         json_escape(part, sizeof part, log->participant);
         json_escape(model, sizeof model, log->model);
         json_escape(commit, sizeof commit, log->commit);
+        char rep_a[24] = "";
+        if (rep) snprintf(rep_a, sizeof rep_a, ",\"a\":%d", a); /* the repeat key: one credit per distinct a */
         fprintf(f, "{\"schema\":%d,\"quest\":\"%s\",\"world\":\"%s\",\"kind\":\"%s\",\"points\":%d,"
                    "\"player\":\"%s\",\"participant\":\"%s\",\"model\":\"%s\",\"how\":\"%s\",\"commit\":\"%s\","
-                   "\"completed_unix\":%ld,\"elapsed_s\":%d}\n",
-                DQ_SCHEMA, id, world, q->kind, q->points, player, part, model, h, commit, now, secs);
+                   "\"completed_unix\":%ld,\"elapsed_s\":%d%s}\n",
+                DQ_SCHEMA, id, world, q->kind, q->points, player, part, model, h, commit, now, secs, rep_a);
         fclose(f);
     }
-    snprintf(log->toast, sizeof log->toast, "QUEST COMPLETE: %s", q->title);
+    snprintf(log->toast, sizeof log->toast, again ? "QUEST COMPLETE AGAIN: %s" : "QUEST COMPLETE: %s", q->title);
     log->toast_until_ms = now_ms + 6000u;
     if (log->reflux_attached) reflux_host_dispatch(REFLUX_ACTION_QUEST_COMPLETED, idx, secs < 0 ? 0 : secs, 0);
     refresh_status(log, now_ms); /* quests that required this one unlock now */
@@ -334,9 +357,12 @@ void dq_tick(DevQuestLog *log, unsigned now_ms) {
             for (int i = 0; i < log->n; i++) {
                 DevQuest *q = &log->q[i];
                 /* an UNWIRED quest completes too: its event firing is the proof somebody wired it */
-                if (q->event != type || (q->status != DQ_ACTIVE && q->status != DQ_UNWIRED)) continue;
+                /* a repeatable quest keeps listening once DONE: each new payload a is another completion */
+                if (q->event != type) continue;
+                if (q->status != DQ_ACTIVE && q->status != DQ_UNWIRED && !(q->repeat_a && q->status == DQ_DONE)) continue;
                 if (q->has_event_a && q->event_a != a) continue;
-                dq_complete(log, i, now_ms, "event");
+                if (q->repeat_a) dq_complete_a(log, i, now_ms, "event", a);
+                else dq_complete(log, i, now_ms, "event");
             }
             total = reflux_host_total_dispatched(); /* completions dispatch too; they can complete quests */
         }

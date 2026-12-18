@@ -1,0 +1,24 @@
+id: bigo.510.open-scenes
+title: Open Scenes
+world: bigo
+kind: feature
+order: 510
+author: claude
+event: 1300
+# REFLUX 1300 is the design doc's engine.scene.registered (packages/reflux/reflux_runtime.h)
+check: make test-scene-sync
+wired: no
+hint: Register scenes by name at runtime instead of #define ids.
+# player_text: English source; the translation module (quest 15) keys it as quest.<id>.player
+player_text: New places can open without a new game build.
+---
+BIG_O DevQuest 24 (BIG_O/docs/CORE_LOOP_AND_LOOT.md, "DevQuests 13 and up").
+
+Scenes register by name at runtime instead of #define ids in protocol.h. Built-in scenes register
+the same way. The network sends the name, or a stable id both sides agree on at join.
+
+How it completes:
+  event  REFLUX 1300 SCENE_REGISTERED (engine family 1300-1399, host only): a = stable scene id,
+         b = 1 built-in / 0 runtime, c = scenes registered.
+  check  make test-scene-sync (to be written): a new scene loads and syncs between two clients
+         without editing protocol.h.

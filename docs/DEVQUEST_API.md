@@ -41,11 +41,13 @@ ignored), a line containing only `---`, then the body: the doc text the game sho
 | `requires` | | quest id(s) that must be done first, comma-separated (all of them); until then this one is `locked`. An unknown id keeps it locked |
 | `event` | one of event/check | REFLUX action type whose dispatch completes the quest |
 | `event_a` | | only complete when the action's payload `a` equals this |
+| `repeat` | | `a`: repeatable. Each DISTINCT payload `a` of `event` completes it once more (e.g. one credit per new fighter id). It is `done` after the first, and unlocks what requires it, but keeps listening. The record line carries `"a"` |
 | `check` | one of event/check | shell command, run from the SHANKPIT root; exit 0 completes the quest |
 | `wired` | | `no` = nothing in the engine dispatches `event` yet. Wiring it is the quest |
 | `points` | | leaderboard points; default by kind: learn 10, bug 50, feature 100, other 25 |
 | `hint` | | one line for the HUD tracker |
 | `author` | | who published it |
+| `player_text` | | what a player reads in the journal; the body is the dev text. An English source: the translation module (quest bigo.420, not built) will key it `quest.<id>.player`. v1 readers ignore it; quest bigo.410 "Two Voices" teaches the engine to read it |
 
 Unknown keys are ignored, so later versions can add keys without breaking v1 readers.
 
@@ -88,6 +90,7 @@ JSON Lines, append-only, one object per completion. Default path `var/devquest/c
 | `commit` | short git commit the CLI ran on (empty for in-game completions) |
 | `completed_unix` | wall-clock seconds |
 | `elapsed_s` | seconds from the quest becoming active (this session) to completion; `-1` if unknown |
+| `a` | only for a `repeat: a` quest completed by its event: the payload it was credited for. The leaderboard counts one line per player, quest and `a` |
 
 ### Trust
 
@@ -175,6 +178,25 @@ The BIG_O Steam slice chain (`quests/bigo.200`-`bigo.310`, `BIG_O/docs/CORE_LOOP
 | 3342 | `ENCHANT_ITEM` | reserved: a = item id, b = suffix |
 | 3343 | `ENCHANT_PET` | reserved: a = clone slot, b = suffix |
 | 3360 | `TRADE_LOCAL_COMPLETED` | reserved: a = giver, b = taker, c = item id |
+
+"DevQuests 13 and up" (`quests/bigo.400`-`bigo.530`, same design doc) add these. Only 1102 has a dispatcher so far:
+
+| id | name | quest | payload |
+|---|---|---|---|
+| 1102 | `BP_CHARACTER_ADDED` | 13 Add a Fighter | a = fighter id, b = move slots (of 6) that differ from the nearest fighter, c = roster size. BRAWLPIT's own 1100-1199 family; the level dispatches it once per instance for each fighter whose moves AND animation set differ from every other's |
+| 3303 | `FOREST_TREES_GENERATED` | 22 Grove | reserved: a = trees, b = seed, c = depth tier (forest family) |
+| 3370 | `SETTINGS_READY` | 17 Front Door | reserved, dispatched on the way: a = settings schema, b = 1 from disk |
+| 3371 | `SAVE_RESTORED` | 17 Front Door | reserved: a = save slot, b = save schema, c = 1 settings came back too |
+| 3372 | `COSMETIC_EQUIPPED` | 18 Hats Across | reserved: a = the game it was made in (1 BRAWLPIT), b = cosmetic id |
+| 3373 | `COSMETIC_CREATED` | 19 Make Your Own | reserved: a = kind, b = cosmetic id, c = granting quest |
+| 3374 | `LIFEQUEST_COMPLETED` | 20 Life Quest | reserved: a = life quest id, b = soulbound reward. Honour system: the one completion a player claims by hand |
+| 3375 | `LAB_BOOTED` | 23 The Construct Is the Lab | reserved: a = interactables, b = the Warehouse's scene id |
+| 3380 | `FOREST_PLAYER_KILLED` | 25 Open Season | reserved: a = victim, b = killer (-1 the forest), c = stacks dropped |
+| 3381 | `FOREST_INSTANCE_SPAWNED` | 26 More Woods | reserved: a = instance id, b = instances running, c = players in the full one |
+| 1300 | `SCENE_REGISTERED` | 24 Open Scenes | reserved, new engine scene family 1300-1399 (host only): a = stable scene id, b = 1 built-in, c = scenes registered |
+
+Quests 14, 15, 16 and 21 complete on a `check:` only (`make check-quest-texts`, `check-translations`, `test-glyphs`,
+`test-soulbound`); those targets are each quest's own work and do not exist yet.
 
 Quests can complete on **any** REFLUX id, not only these. The engine's whole event vocabulary (doors, zombies,
 horses, combat, levels) is available to quest authors.

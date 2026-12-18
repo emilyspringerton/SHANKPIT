@@ -1,0 +1,19 @@
+id: bigo.480.earned-look
+title: Earned Look
+world: bigo
+kind: feature
+order: 480
+author: claude
+requires: bigo.450.hats-across, bigo.470.life-quest
+check: make test-soulbound
+hint: Life-quest rewards are soulbound cosmetics: never traded, never sold.
+# player_text: English source; the translation module (quest 15) keys it as quest.<id>.player
+player_text: Some looks can only be earned.
+---
+BIG_O DevQuest 21 (BIG_O/docs/CORE_LOOP_AND_LOOT.md, "DevQuests 13 and up").
+
+Life quests reward soulbound cosmetics only: not tradeable, no crystals, never sold. The trade
+path (quest 12, REFLUX 3360) and any shop refuse them; death drops (quest 25) never drop them.
+
+How it completes: check `make test-soulbound` (to be written): a life-quest reward cannot be traded
+or sold through any path the game has.

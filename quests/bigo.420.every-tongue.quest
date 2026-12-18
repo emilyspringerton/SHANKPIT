@@ -1,0 +1,27 @@
+id: bigo.420.every-tongue
+title: Every Tongue
+world: bigo
+kind: feature
+order: 420
+author: claude
+requires: bigo.410.two-voices
+check: make check-translations
+hint: Wire the translation module for all 22 languages; no hard-coded text.
+# player_text: English source; the translation module (quest 15) keys it as quest.<id>.player
+player_text: Play in your own language.
+---
+BIG_O DevQuest 15 (BIG_O/docs/CORE_LOOP_AND_LOOT.md, "DevQuests 13 and up").
+
+The translation module (PARENA-first, per the monorepo rule: stdlib/i18n or similar) serves every
+player-facing string in all 22 languages. No hard-coded player text anywhere in BIG_O: the forest's
+fo-text table (stdlib/big_o/forest/forest_level.prn) is the first client and already routes every
+string through one lookup.
+
+Steps:
+  1. A string table format keyed by id (quest.<id>.player, ui.*, forest.*), one file per language.
+  2. The PARENA lookup: key + language -> string, with a fallback that is LOUD in dev builds.
+  3. A missing-string check over every key x every language.
+  4. Route the journal's player text (quest 14) and the forest's fo-text through it.
+
+How it completes: check `make check-translations` (to be written): the missing-string check passes in
+CI for all 22 languages.

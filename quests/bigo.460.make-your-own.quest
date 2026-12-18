@@ -1,0 +1,21 @@
+id: bigo.460.make-your-own
+title: Make Your Own
+world: bigo
+kind: feature
+order: 460
+author: claude
+requires: bigo.450.hats-across
+event: 3373
+# REFLUX 3373 is the design doc's bigo.cosmetic.created (packages/reflux/reflux_runtime.h)
+wired: no
+hint: A quest that hands the player a tool to draw a cosmetic in game.
+# player_text: English source; the translation module (quest 15) keys it as quest.<id>.player
+player_text: Draw something nobody else is wearing.
+---
+BIG_O DevQuest 19 (BIG_O/docs/CORE_LOOP_AND_LOOT.md, "DevQuests 13 and up").
+
+A player draws or builds a cosmetic in game, as the reward of a quest (the pencil table in the lab,
+quest 23, is where it lives). Builds on quest 18: a made cosmetic is a hat like any other.
+
+How it completes: REFLUX 3373 COSMETIC_CREATED (a = kind, 0 hat; b = cosmetic id; c = the quest
+that granted the tool).

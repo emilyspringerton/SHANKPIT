@@ -1,0 +1,25 @@
+id: bigo.430.glyphs
+title: Glyphs
+world: bigo
+kind: feature
+order: 430
+author: claude
+requires: bigo.420.every-tongue
+check: make test-glyphs
+hint: Fonts and shaping for CJK, Cyrillic, Thai and Devanagari.
+# player_text: English source; the translation module (quest 15) keys it as quest.<id>.player
+player_text: Every alphabet, drawn right.
+---
+BIG_O DevQuest 16 (BIG_O/docs/CORE_LOOP_AND_LOOT.md, "DevQuests 13 and up").
+
+Fonts that cover CJK, Cyrillic, Thai and Devanagari, plus text shaping for Thai and Devanagari
+(combining marks, reordering, conjuncts). Today's renderers are an 8x8 ASCII bitmap font (BRAWLPIT,
+the forest: stdlib/gfd/term_font.prn) and SDL2_ttf in the lobby; neither shapes.
+
+Steps:
+  1. Pick the fonts (licence checked; the download stays small: subset per language).
+  2. Shaping for Thai and Devanagari, PARENA-first (a shaper is a core dep).
+  3. A test page with one sample string per language, rendered and compared.
+
+How it completes: check `make test-glyphs` (to be written): the test strings render in every one of
+the 22 languages (no tofu boxes, Thai/Devanagari clusters shaped).

@@ -173,6 +173,15 @@ static void test_brawlpit_life(void) {
     level_host_frame(&h, 50000);
     CHECK(gw(&h, G_LV_TICKS) - before == 2 && h.renders == 2,
           "the next, 50 ms, frame owes 3 steps: it runs the 2-step cap and draws once");
+    {
+        int ix = -1, n = 0;
+        for (i = 0; i < reflux_host_log_size(); i++)
+            if (reflux_host_action_type_at(i) == REFLUX_ACTION_BP_CHARACTER_ADDED) { ix = i; n++; }
+        CHECK(n == 1 && reflux_host_action_a_at(ix) == 10 && reflux_host_action_b_at(ix) == 6 && reflux_host_action_c_at(ix) == 11,
+              "the first steps announce the roster: one BP_CHARACTER_ADDED, LAMPWING (10), 6 of 6 slots its own, 11 fighters");
+        level_host_frame(&h, 16667);
+        CHECK(count_rows(REFLUX_ACTION_BP_CHARACTER_ADDED) == 1, "the roster is announced once, not every step");
+    }
 
     /* keys, as SDL keycodes, reach BRAWLPIT as DOM keyCodes */
     press(&h, '1');

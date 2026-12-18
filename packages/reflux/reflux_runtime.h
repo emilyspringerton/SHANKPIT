@@ -227,6 +227,12 @@ static inline int reflux_action_is_citizen(int action_type) {
 
 #define REFLUX_ACTION_BP_MATCH_STARTED 1100      /* a = mode (0 vs CPU, 1 local 2P, 2 free-for-all, 3 practice), b = stage id, c = fighters */
 #define REFLUX_ACTION_BP_MATCH_ENDED 1101        /* a = winner slot (-1 none), b = sim frames, c = mode */
+/* a fighter with a move set of its own is in the roster (DevQuest bigo.400 "Add a Fighter", the design doc's
+ * brawlpit.character.added). Dispatched once per level instance, on its first tick, for every fighter whose move
+ * set AND animation set differ from every other fighter's (PARENA stdlib/brawlpit/bp_data.prn own-moveset?);
+ * fighters that differ only in stats are never announced. a = fighter id, b = move slots (of 6) in which it
+ * differs from the fighter nearest to it, c = roster size. */
+#define REFLUX_ACTION_BP_CHARACTER_ADDED 1102
 
 #define REFLUX_ACTION_BP_FIRST 1100
 #define REFLUX_ACTION_BP_LAST  1199
@@ -328,6 +334,13 @@ static inline int reflux_action_is_devquest(int action_type) {
     return action_type >= REFLUX_ACTION_DEVQUEST_FIRST && action_type <= REFLUX_ACTION_DEVQUEST_LAST;
 }
 
+/* 1300-1399: engine scenes (host only). Quest 24 "Open Scenes" (quests/bigo.510.open-scenes.quest) replaces the #define
+ * scene ids in protocol.h with scenes registered by name at runtime; built-in scenes register the same way, and the
+ * wire carries a name or a stable id agreed on join. The design doc's engine.scene.registered. */
+#define REFLUX_ACTION_SCENE_FIRST 1300
+#define REFLUX_ACTION_SCENE_REGISTERED 1300      /* RESERVED engine.scene.registered: a = stable scene id, b = 1 built-in / 0 runtime, c = scenes registered */
+#define REFLUX_ACTION_SCENE_LAST 1399
+
 /* 3300-3399: BIG_O, the Steam slice's core loop (forest -> loot -> lab -> clone/enchant -> deeper forest), one id per
  * quest in the "BIG_O Steam slice" DevQuest chain (quests/bigo.2xx-3xx, BIG_O/docs/CORE_LOOP_AND_LOOT.md). The design
  * doc proposed dotted names (bigo.forest.entered ...); REFLUX ids are numbers, so each dotted name is the comment on
@@ -342,6 +355,7 @@ static inline int reflux_action_is_devquest(int action_type) {
 #define REFLUX_ACTION_FOREST_ENTERED 3300        /* bigo.forest.entered: a = depth tier (1 = the edge), b = visits this session */
 #define REFLUX_ACTION_FOREST_ZOMBIE_ENGAGED 3301 /* RESERVED bigo.forest.zombie_engaged: a = zombie, b = depth tier */
 #define REFLUX_ACTION_FOREST_DEPTH_REACHED 3302  /* RESERVED bigo.forest.depth_reached: a = depth tier (>= 2), b = strongest clone tier */
+#define REFLUX_ACTION_FOREST_TREES_GENERATED 3303 /* RESERVED bigo.forest.trees_generated (quest 22 Grove): a = trees, b = seed & 0x7fffffff, c = depth tier */
 #define REFLUX_ACTION_FOREST_LAST 3319
 #define REFLUX_ACTION_ZOMBIE_DNA_HARVESTED 3320  /* RESERVED bigo.zombie.dna_harvested: a = zombie, b = DNA base (0-2), c = amount */
 #define REFLUX_ACTION_LOOT_CRYSTAL_DROPPED 3321  /* RESERVED bigo.loot.crystal_dropped: a = crystal suffix id, b = depth tier */
@@ -352,6 +366,16 @@ static inline int reflux_action_is_devquest(int action_type) {
 #define REFLUX_ACTION_ENCHANT_ITEM 3342          /* RESERVED bigo.enchant.item: a = item id, b = suffix id */
 #define REFLUX_ACTION_ENCHANT_PET 3343           /* RESERVED bigo.enchant.pet: a = clone slot, b = suffix id */
 #define REFLUX_ACTION_TRADE_LOCAL_COMPLETED 3360 /* RESERVED bigo.trade.local_completed: a = giver, b = taker, c = item id */
+/* DevQuests 13 and up (quests/bigo.4xx-5xx, BIG_O/docs/CORE_LOOP_AND_LOOT.md "DevQuests 13 and up") */
+#define REFLUX_ACTION_SETTINGS_READY 3370        /* RESERVED bigo.settings.ready (17): a = settings schema, b = 1 loaded from disk / 0 defaults */
+#define REFLUX_ACTION_SAVE_RESTORED 3371         /* RESERVED bigo.save.restored (17): a = save slot, b = save schema, c = 1 settings came back too */
+#define REFLUX_ACTION_COSMETIC_EQUIPPED 3372     /* RESERVED bigo.cosmetic.equipped (18): a = the game it was made in (REFLUX_LEVEL_*; 1 BRAWLPIT), b = cosmetic id */
+#define REFLUX_ACTION_COSMETIC_CREATED 3373      /* RESERVED bigo.cosmetic.created (19): a = kind (0 hat), b = cosmetic id, c = quest that granted the tool */
+#define REFLUX_ACTION_LIFEQUEST_COMPLETED 3374   /* RESERVED bigo.lifequest.completed (20): a = life quest id, b = soulbound reward id. Honour system:
+                                                  * the one completion a player claims by hand, by design */
+#define REFLUX_ACTION_LAB_BOOTED 3375            /* RESERVED bigo.lab.booted (23): a = interactables in the lab, b = scene id of the Warehouse */
+#define REFLUX_ACTION_FOREST_PLAYER_KILLED 3380  /* RESERVED bigo.forest.player_killed (25): a = victim, b = killer (-1 the forest), c = stacks dropped */
+#define REFLUX_ACTION_FOREST_INSTANCE_SPAWNED 3381 /* RESERVED bigo.forest.instance_spawned (26): a = instance id, b = instances running, c = players in the full one */
 #define REFLUX_ACTION_BIGO_LAST 3399
 
 /* forest level id: lifecycle payload a (LOADED/SHOWN/HIDDEN/CLOSED), next to REFLUX_LEVEL_BRAWLPIT (1) */
