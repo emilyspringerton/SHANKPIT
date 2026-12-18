@@ -7,11 +7,20 @@ author: claude
 requires: bigo.210.something-stirs
 event: 3320
 # REFLUX 3320 is the design doc's bigo.zombie.dna_harvested (packages/reflux/reflux_runtime.h, 3300-3399 BIG_O)
-wired: no
+check: make test-forest-loot
 hint: A killed zombie leaves DNA you can pick up.
 ---
 BIG_O Steam slice, quest 3 of 12 (BIG_O/docs/CORE_LOOP_AND_LOOT.md).
 
-A zombie you kill yields DNA you can pick up. Dispatch REFLUX 3320 ZOMBIE_DNA_HARVESTED
-(a = zombie, b = DNA base 0-2, c = amount) at pick-up. The DNA goes into the phone's lab samples
-(Phone.samples[3]), the same store the lab's stations already spend.
+A zombie you kill yields DNA you can pick up. REFLUX 3320 ZOMBIE_DNA_HARVESTED (a = zombie, b = DNA base 0-2,
+c = amount) fires at pick-up, and the DNA goes into the phone's lab samples (Phone.samples[3]), the same store the
+lab's stations already spend.
+
+Built (2026-12-18):
+  Module   PARENA/stdlib/big_o/forest/forest_zombies.prn: a body keeps its DNA (its strain's base; 1 strand at the
+           edge, 1 in 4 bodies 2), drawn as a vial; walking over it takes it and dispatches the forest-family claim
+           3304 FOREST_DNA_PICKED_UP (slot, base, amount). The module cannot dispatch 3320 (host-only).
+  Host     packages/simulation/forest_loot_host.c: reads 3304, refuses out-of-range payloads, credits
+           Phone.samples[base] (capped at labst_max_samples), dispatches 3320. The lobby pumps it every frame.
+  Check    make test-forest-loot (13): kill, body holds DNA, pick-up, 3304 once, samples credited, 3320 once,
+           forged claims refused, the cap holds.

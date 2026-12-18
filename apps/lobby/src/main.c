@@ -69,6 +69,7 @@
 #include "../../../packages/simulation/empire_units_rules_host.h"
 /* Lab stations: labst_reach_tenths was also an implicit declaration in the Windows build. */
 #include "../../../packages/simulation/lab_station_host.h"
+#include "../../../packages/simulation/forest_loot_host.h" /* quest bigo.220: the forest's DNA claims -> the phone's lab samples */
 
 /* The imported skins this build found, in registry (alphabetical) order. Each one is a real GOLDENBAND
    kit -- the same kind of thing mannequin/Stan/Mike/Leela/George are -- so "import a skin" and "use it
@@ -20646,6 +20647,14 @@ int main(int argc, char* argv[]) {
         }
         else {
             level_shell_frame(frame_time); /* T0: load / poll REFLUX / step the level, before the world reads input */
+            { /* quest bigo.220: the forest module only claims a pick-up (3304); this credits the phone and says 3320 */
+                static ForestLoot forest_loot;
+                static int forest_loot_ready = 0;
+                if (!forest_loot_ready) { forest_loot_init(&forest_loot); forest_loot_ready = 1; }
+                if (forest_loot_pump(&forest_loot, &g_story_phone) > 0)
+                    printf("[FOREST] DNA credited: samples %d/%d/%d\n", g_story_phone.samples[0], g_story_phone.samples[1],
+                           g_story_phone.samples[2]);
+            }
             /* T0: while a level or the source overlay is in front, the world's keyboard snapshot is all-up -- every
                polled key below (movement, Space lift, Shift boost, [ ] paint, ...) at once, not one gate each */
             static const Uint8 lv_no_keys[SDL_NUM_SCANCODES];

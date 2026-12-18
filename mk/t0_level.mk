@@ -119,6 +119,16 @@ test-forest-zombies: $(WASM3_OBJS)
 		packages/reflux/reflux_runtime.c $(WASM3_OBJS) -o $(T0_BIN)/forest_zombies_test -lm
 	./$(T0_BIN)/forest_zombies_test
 
+# quest bigo.220 "Harvest": the forest's loot, module to phone (forest_loot_host.c relays 3304 -> lab samples + 3320)
+FOREST_LOOT_SRC := packages/wasm_host/forest_loot_test.c packages/simulation/forest_loot_host.c \
+		packages/simulation/lab_station_rules.c packages/wasm_host/level_host.c packages/wasm_host/level_abi.c \
+		packages/wasm_host/wasm_host.c packages/wasm_host/wasm_surface_gen.c packages/simulation/level_manager_rules.c \
+		packages/world/png_decode_gen.c packages/world/parena_runtime.c packages/reflux/reflux_runtime.c
+.PHONY: test-forest-loot
+test-forest-loot: $(WASM3_OBJS)
+	$(CC) $(STRICT_CFLAGS) -O2 -Ipackages/world $(FOREST_LOOT_SRC) $(WASM3_OBJS) -o $(T0_BIN)/forest_loot_test -lm
+	./$(T0_BIN)/forest_loot_test
+
 forest-level:
 	$(PARENA_DIR)/scripts/build_level_wasm.sh $(FOREST_MANIFEST) $(CURDIR)/$(FOREST_WASM)
 
