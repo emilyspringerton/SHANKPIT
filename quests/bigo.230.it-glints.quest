@@ -1,0 +1,17 @@
+id: bigo.230.it-glints
+title: It Glints
+world: bigo
+kind: feature
+order: 230
+author: claude
+requires: bigo.210.something-stirs
+event: 3321
+# REFLUX 3321 is the design doc's bigo.loot.crystal_dropped (packages/reflux/reflux_runtime.h, 3300-3399 BIG_O)
+wired: no
+hint: Zombies sometimes drop a crystal on the ground.
+---
+BIG_O Steam slice, quest 4 of 12 (BIG_O/docs/CORE_LOOP_AND_LOOT.md).
+
+Enemies sometimes drop a crystal (the Hammer World hook). Dispatch REFLUX 3321 LOOT_CRYSTAL_DROPPED
+(a = crystal suffix id, b = depth tier) when one lands. Drop rate and suffix choice are PARENA rules.
+Crystal names go through PARENA's translation module: no hard-coded text.

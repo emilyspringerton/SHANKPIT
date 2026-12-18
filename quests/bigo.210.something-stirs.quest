@@ -1,0 +1,21 @@
+id: bigo.210.something-stirs
+title: Something Stirs
+world: bigo
+kind: feature
+order: 210
+author: claude
+requires: bigo.200.into-the-woods
+event: 3301
+# REFLUX 3301 is the design doc's bigo.forest.zombie_engaged (packages/reflux/reflux_runtime.h, 3300-3399 BIG_O)
+wired: no
+hint: Zombies spawn in the forest and come for you.
+---
+BIG_O Steam slice, quest 2 of 12 (BIG_O/docs/CORE_LOOP_AND_LOOT.md).
+
+Zombies spawn in the forest and attack the player. Dispatch REFLUX 3301 FOREST_ZOMBIE_ENGAGED
+(a = zombie, b = depth tier) the first time one engages you.
+
+Open question for whoever takes this: the forest is a 2-D WASM level (a framebuffer over the world, like
+BRAWLPIT), but BIG_O's zombies (witness_ai.c, zombie_values.c) live in the 3-D world sim. Either the forest
+level gets its own zombies (PARENA, inside the module) or the forest becomes a 3-D scene the level only
+drives. Decide that first; 3301 is in the forest family, so either side may dispatch it.

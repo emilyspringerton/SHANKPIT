@@ -38,7 +38,7 @@ ignored), a line containing only `---`, then the body: the doc text the game sho
 | `world` | | which game: `bigo`, `shankpit`, `gfd`, `parena`, `platform`, `multiverse` (default `multiverse`) |
 | `kind` | | `learn`, `bug`, `feature`, `story` (default `learn`) |
 | `order` | | sort key inside a world |
-| `requires` | | id of a quest that must be done first; until then this one is `locked` |
+| `requires` | | quest id(s) that must be done first, comma-separated (all of them); until then this one is `locked`. An unknown id keeps it locked |
 | `event` | one of event/check | REFLUX action type whose dispatch completes the quest |
 | `event_a` | | only complete when the action's payload `a` equals this |
 | `check` | one of event/check | shell command, run from the SHANKPIT root; exit 0 completes the quest |
@@ -157,6 +157,24 @@ Defined in `packages/reflux/reflux_runtime.h`, range 3200-3299.
 | 3231 | `BOOK_WRITTEN` | reserved: a = player, b = pages |
 | 3240 | `DEV_SERVER_READY` | reserved: a = port, b = pid |
 | 3241 | `MOD_FORKED` | reserved: a = player, b = mod index |
+
+The BIG_O Steam slice chain (`quests/bigo.200`-`bigo.310`, `BIG_O/docs/CORE_LOOP_AND_LOOT.md`) has its own family,
+**3300-3399**. 3300-3319 is the forest level's (the only ids its WASM module may dispatch); the rest are host-only.
+
+| id | name | payload |
+|---|---|---|
+| 3300 | `FOREST_ENTERED` | a = depth tier, b = entries since the module loaded (dispatched by the forest level) |
+| 3301 | `FOREST_ZOMBIE_ENGAGED` | reserved: a = zombie, b = depth tier |
+| 3302 | `FOREST_DEPTH_REACHED` | reserved: a = depth tier, b = strongest clone tier |
+| 3320 | `ZOMBIE_DNA_HARVESTED` | reserved: a = zombie, b = DNA base, c = amount |
+| 3321 | `LOOT_CRYSTAL_DROPPED` | reserved: a = crystal suffix, b = depth tier |
+| 3322 | `LOOT_ITEM_GENERATED` | reserved: a = archetype, b = tier, c = suffix |
+| 3323 | `LOOT_PROGRAMMED_DROPPED` | reserved: a = programmed item id |
+| 3340 | `LAB_RETURNED_WITH_LOOT` | reserved: a = DNA carried, b = crystals carried |
+| 3341 | `LAB_CLONE_CREATED` | reserved: a = clone slot, b = DNA base |
+| 3342 | `ENCHANT_ITEM` | reserved: a = item id, b = suffix |
+| 3343 | `ENCHANT_PET` | reserved: a = clone slot, b = suffix |
+| 3360 | `TRADE_LOCAL_COMPLETED` | reserved: a = giver, b = taker, c = item id |
 
 Quests can complete on **any** REFLUX id, not only these. The engine's whole event vocabulary (doors, zombies,
 horses, combat, levels) is available to quest authors.

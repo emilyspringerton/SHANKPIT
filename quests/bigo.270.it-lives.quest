@@ -1,0 +1,17 @@
+id: bigo.270.it-lives
+title: It Lives
+world: bigo
+kind: feature
+order: 270
+author: claude
+requires: bigo.260.homeward
+event: 3341
+# REFLUX 3341 is the design doc's bigo.lab.clone_created (packages/reflux/reflux_runtime.h, 3300-3399 BIG_O)
+wired: no
+hint: Run the full cloning process in the lab from harvested DNA.
+---
+BIG_O Steam slice, quest 8 of 12 (BIG_O/docs/CORE_LOOP_AND_LOOT.md).
+
+The lab's stations already exist (splice, centrifuge, PCR, vat: lab_station_host.c, rules in
+PARENA/stdlib/big_o/lab_station_rules.prn). Make a clone from harvested DNA, not the starter kit, and dispatch
+REFLUX 3341 LAB_CLONE_CREATED (a = clone slot, b = DNA base) when the vat finishes it.

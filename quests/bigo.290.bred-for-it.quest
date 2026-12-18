@@ -1,0 +1,17 @@
+id: bigo.290.bred-for-it
+title: Bred for It
+world: bigo
+kind: feature
+order: 290
+author: claude
+requires: bigo.270.it-lives, bigo.280.enchanter
+event: 3343
+# REFLUX 3343 is the design doc's bigo.enchant.pet (packages/reflux/reflux_runtime.h, 3300-3399 BIG_O)
+wired: no
+hint: A crystal enchants a clone with the same suffix stats, and is used up.
+---
+BIG_O Steam slice, quest 10 of 12 (BIG_O/docs/CORE_LOOP_AND_LOOT.md).
+
+One system, two targets: the same crystal can enchant a clone instead of gear, with the same suffix
+language (Bear = tanky clone or strength/vitality on gear; Owl = smarter clone). Consumed on use.
+Dispatch REFLUX 3343 ENCHANT_PET (a = clone slot, b = suffix id).

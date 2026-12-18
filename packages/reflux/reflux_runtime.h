@@ -328,6 +328,43 @@ static inline int reflux_action_is_devquest(int action_type) {
     return action_type >= REFLUX_ACTION_DEVQUEST_FIRST && action_type <= REFLUX_ACTION_DEVQUEST_LAST;
 }
 
+/* 3300-3399: BIG_O, the Steam slice's core loop (forest -> loot -> lab -> clone/enchant -> deeper forest), one id per
+ * quest in the "BIG_O Steam slice" DevQuest chain (quests/bigo.2xx-3xx, BIG_O/docs/CORE_LOOP_AND_LOOT.md). The design
+ * doc proposed dotted names (bigo.forest.entered ...); REFLUX ids are numbers, so each dotted name is the comment on
+ * its id below and in its quest file. RESERVED = no dispatcher yet: building the dispatcher is that quest.
+ *
+ *   3300-3319  the FOREST level's own family: the only types the forest WASM module's dispatch import accepts
+ *              (reflux_action_is_forest), the same trust split BRAWLPIT has with 1100-1199. The host may dispatch
+ *              these too (zombies may end up host-side).
+ *   3320-3399  host-only: loot, the lab, enchanting and trade happen in trusted engine code. */
+#define REFLUX_ACTION_BIGO_FIRST 3300
+#define REFLUX_ACTION_FOREST_FIRST 3300
+#define REFLUX_ACTION_FOREST_ENTERED 3300        /* bigo.forest.entered: a = depth tier (1 = the edge), b = visits this session */
+#define REFLUX_ACTION_FOREST_ZOMBIE_ENGAGED 3301 /* RESERVED bigo.forest.zombie_engaged: a = zombie, b = depth tier */
+#define REFLUX_ACTION_FOREST_DEPTH_REACHED 3302  /* RESERVED bigo.forest.depth_reached: a = depth tier (>= 2), b = strongest clone tier */
+#define REFLUX_ACTION_FOREST_LAST 3319
+#define REFLUX_ACTION_ZOMBIE_DNA_HARVESTED 3320  /* RESERVED bigo.zombie.dna_harvested: a = zombie, b = DNA base (0-2), c = amount */
+#define REFLUX_ACTION_LOOT_CRYSTAL_DROPPED 3321  /* RESERVED bigo.loot.crystal_dropped: a = crystal suffix id, b = depth tier */
+#define REFLUX_ACTION_LOOT_ITEM_GENERATED 3322   /* RESERVED bigo.loot.item_generated: a = archetype, b = tier, c = suffix */
+#define REFLUX_ACTION_LOOT_PROGRAMMED_DROPPED 3323 /* RESERVED bigo.loot.programmed_dropped: a = programmed item id */
+#define REFLUX_ACTION_LAB_RETURNED_WITH_LOOT 3340 /* RESERVED bigo.lab.returned_with_loot: a = DNA carried, b = crystals carried */
+#define REFLUX_ACTION_LAB_CLONE_CREATED 3341     /* RESERVED bigo.lab.clone_created: a = clone slot, b = DNA base */
+#define REFLUX_ACTION_ENCHANT_ITEM 3342          /* RESERVED bigo.enchant.item: a = item id, b = suffix id */
+#define REFLUX_ACTION_ENCHANT_PET 3343           /* RESERVED bigo.enchant.pet: a = clone slot, b = suffix id */
+#define REFLUX_ACTION_TRADE_LOCAL_COMPLETED 3360 /* RESERVED bigo.trade.local_completed: a = giver, b = taker, c = item id */
+#define REFLUX_ACTION_BIGO_LAST 3399
+
+/* forest level id: lifecycle payload a (LOADED/SHOWN/HIDDEN/CLOSED), next to REFLUX_LEVEL_BRAWLPIT (1) */
+#define REFLUX_LEVEL_FOREST 2
+
+static inline int reflux_action_is_bigo(int action_type) {
+    return action_type >= REFLUX_ACTION_BIGO_FIRST && action_type <= REFLUX_ACTION_BIGO_LAST;
+}
+
+static inline int reflux_action_is_forest(int action_type) {
+    return action_type >= REFLUX_ACTION_FOREST_FIRST && action_type <= REFLUX_ACTION_FOREST_LAST;
+}
+
 #define REFLUX_LOG_CAPACITY 256
 
 typedef struct {

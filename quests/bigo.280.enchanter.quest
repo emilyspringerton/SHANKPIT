@@ -1,0 +1,16 @@
+id: bigo.280.enchanter
+title: Enchanter
+world: bigo
+kind: feature
+order: 280
+author: claude
+requires: bigo.230.it-glints, bigo.240.cadet-bow-of-the-bear
+event: 3342
+# REFLUX 3342 is the design doc's bigo.enchant.item (packages/reflux/reflux_runtime.h, 3300-3399 BIG_O)
+wired: no
+hint: A crystal enchants gear and is used up.
+---
+BIG_O Steam slice, quest 9 of 12 (BIG_O/docs/CORE_LOOP_AND_LOOT.md).
+
+Crystals work like WoW enchanting. One crystal enchants one piece of gear and is consumed (the
+economy's main sink). Dispatch REFLUX 3342 ENCHANT_ITEM (a = item id, b = suffix id).

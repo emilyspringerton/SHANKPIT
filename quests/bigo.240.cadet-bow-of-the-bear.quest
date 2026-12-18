@@ -1,0 +1,18 @@
+id: bigo.240.cadet-bow-of-the-bear
+title: Cadet Bow of the Bear
+world: bigo
+kind: feature
+order: 240
+author: claude
+requires: bigo.210.something-stirs
+event: 3322
+# REFLUX 3322 is the design doc's bigo.loot.item_generated (packages/reflux/reflux_runtime.h, 3300-3399 BIG_O)
+wired: no
+hint: Roll an item from archetype x tier x suffix, on GFD's item system.
+---
+BIG_O Steam slice, quest 5 of 12 (BIG_O/docs/CORE_LOOP_AND_LOOT.md).
+
+Auto curriculum items: archetype x tier x suffix ("Cadet Bow of the Bear": the Cadet Bow archetype and
+tier set the base; "of the Bear" adds strength and vitality). Evolve GFD's item system, don't build a new one.
+Dispatch REFLUX 3322 LOOT_ITEM_GENERATED (a = archetype, b = tier, c = suffix) when one is rolled.
+Five archetypes x four tiers x six suffixes = 120 items. Names go through the translation module.

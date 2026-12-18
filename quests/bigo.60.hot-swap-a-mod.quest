@@ -6,6 +6,8 @@ order: 60
 requires: bigo.10.put-the-arcade-away
 author: engine
 event: 1005
+event_a: 1
+# a = level id: 1 is BRAWLPIT, the mod this lesson hot-swaps.
 hint: Edit BRAWLPIT's PARENA source and save; the running game rebuilds the WASM module and swaps it in.
 ---
 BRAWLPIT is a mod: PARENA source (PARENA/stdlib/brawlpit/*.prn) compiled to a WASM module and hosted by the

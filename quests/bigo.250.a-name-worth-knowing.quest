@@ -1,0 +1,16 @@
+id: bigo.250.a-name-worth-knowing
+title: A Name Worth Knowing
+world: bigo
+kind: feature
+order: 250
+author: claude
+requires: bigo.240.cadet-bow-of-the-bear
+event: 3323
+# REFLUX 3323 is the design doc's bigo.loot.programmed_dropped (packages/reflux/reflux_runtime.h, 3300-3399 BIG_O)
+wired: no
+hint: At least one hand-made, named item can drop.
+---
+BIG_O Steam slice, quest 6 of 12 (BIG_O/docs/CORE_LOOP_AND_LOOT.md).
+
+Programmed items: hand-made named items, like Diablo 2 uniques and sets. At least one can drop.
+Dispatch REFLUX 3323 LOOT_PROGRAMMED_DROPPED (a = programmed item id).

@@ -5,6 +5,8 @@ kind: learn
 order: 10
 author: engine
 event: 1002
+event_a: 1
+# a = level id: 1 is BRAWLPIT (REFLUX_LEVEL_BRAWLPIT). Hiding the forest (level 2) is not this lesson.
 hint: BRAWLPIT runs in front of the world. Shift+M puts it away; the zombie sandbox keeps running underneath.
 ---
 The game is layers. The zombie sandbox (BIG_O's world) is always running; other games open in front of it.

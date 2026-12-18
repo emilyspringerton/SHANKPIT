@@ -1,0 +1,17 @@
+id: bigo.220.harvest
+title: Harvest
+world: bigo
+kind: feature
+order: 220
+author: claude
+requires: bigo.210.something-stirs
+event: 3320
+# REFLUX 3320 is the design doc's bigo.zombie.dna_harvested (packages/reflux/reflux_runtime.h, 3300-3399 BIG_O)
+wired: no
+hint: A killed zombie leaves DNA you can pick up.
+---
+BIG_O Steam slice, quest 3 of 12 (BIG_O/docs/CORE_LOOP_AND_LOOT.md).
+
+A zombie you kill yields DNA you can pick up. Dispatch REFLUX 3320 ZOMBIE_DNA_HARVESTED
+(a = zombie, b = DNA base 0-2, c = amount) at pick-up. The DNA goes into the phone's lab samples
+(Phone.samples[3]), the same store the lab's stations already spend.

@@ -1,0 +1,16 @@
+id: bigo.310.fair-trade
+title: Fair Trade
+world: bigo
+kind: feature
+order: 310
+author: claude
+requires: bigo.240.cadet-bow-of-the-bear
+event: 3360
+# REFLUX 3360 is the design doc's bigo.trade.local_completed (packages/reflux/reflux_runtime.h, 3300-3399 BIG_O)
+wired: no
+hint: Two players trade an item inside one server instance.
+---
+BIG_O Steam slice, quest 12 of 12 (BIG_O/docs/CORE_LOOP_AND_LOOT.md).
+
+Diablo 2-style trading between players in one server instance (the cross-server auction house is a
+later chain, not this one). Dispatch REFLUX 3360 TRADE_LOCAL_COMPLETED (a = giver, b = taker, c = item id).

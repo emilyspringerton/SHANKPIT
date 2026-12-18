@@ -1,0 +1,16 @@
+id: bigo.260.homeward
+title: Homeward
+world: bigo
+kind: feature
+order: 260
+author: claude
+requires: bigo.220.harvest, bigo.230.it-glints
+event: 3340
+# REFLUX 3340 is the design doc's bigo.lab.returned_with_loot (packages/reflux/reflux_runtime.h, 3300-3399 BIG_O)
+wired: no
+hint: Carry DNA and crystals back to the lab.
+---
+BIG_O Steam slice, quest 7 of 12 (BIG_O/docs/CORE_LOOP_AND_LOOT.md).
+
+Get back to the lab carrying DNA and crystals. Dispatch REFLUX 3340 LAB_RETURNED_WITH_LOOT
+(a = DNA carried, b = crystals carried) when you arrive with at least one of each.

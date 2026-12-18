@@ -1,0 +1,17 @@
+id: bigo.300.deeper
+title: Deeper
+world: bigo
+kind: feature
+order: 300
+author: claude
+requires: bigo.290.bred-for-it
+event: 3302
+# REFLUX 3302 is the design doc's bigo.forest.depth_reached (packages/reflux/reflux_runtime.h, 3300-3399 BIG_O)
+wired: no
+hint: Stronger clones unlock a deeper forest with better drops.
+---
+BIG_O Steam slice, quest 11 of 12 (BIG_O/docs/CORE_LOOP_AND_LOOT.md).
+
+This closes the loop: stronger clones clear deeper forest, and deeper forest drops better loot.
+Dispatch REFLUX 3302 FOREST_DEPTH_REACHED (a = depth tier >= 2, b = strongest clone tier) on entering it.
+FOREST_ENTERED (3300) already carries the depth tier in a; this quest is the first tier past 1.

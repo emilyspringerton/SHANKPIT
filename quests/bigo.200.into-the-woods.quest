@@ -1,0 +1,24 @@
+id: bigo.200.into-the-woods
+title: Into the Woods
+world: bigo
+kind: feature
+order: 200
+author: claude
+event: 3300
+# REFLUX 3300 is the design doc's bigo.forest.entered (packages/reflux/reflux_runtime.h, 3300-3399 BIG_O)
+check: make test-forest-level
+hint: The lab's FOREST GATE loads the forest level (WASM) and the level announces itself on entry.
+---
+BIG_O Steam slice, quest 1 of 12 (BIG_O/docs/CORE_LOOP_AND_LOOT.md).
+
+The forest is BIG_O's farming ground: leave the lab, fight zombies, bring DNA and crystals home.
+This quest is only the door: a forest level mod exists, the lab loads it as WASM, and entering it fires
+REFLUX 3300 FOREST_ENTERED (a = depth tier, b = visits this session).
+
+  Source     PARENA/stdlib/big_o/forest/ (forest_level.prn + level.manifest)
+  Build      PARENA/scripts/build_level_wasm.sh stdlib/big_o/forest/level.manifest <out.wasm>
+  Module     assets/levels/forest/forest_level.wasm (committed, like BRAWLPIT's)
+  Host       apps/lobby/src/level_shell.c (level_shell_open_forest), the lab's FOREST GATE station (E)
+  Test       make test-forest-level: loads the committed module headless and waits for 3300
+
+In game: bin/shank_lobby --lab, walk to the green FOREST GATE, press E. Shift+M puts the forest away.
