@@ -23,6 +23,7 @@
 #define DQ_SCHEMA 1   /* quest file + completion record version, docs/DEVQUEST_API.md */
 #define DQ_MAX 96
 #define DQ_ID 64
+#define DQ_REQ 256  /* `requires:` holds up to four ids, comma-separated */
 
 typedef enum {
     DQ_LOCKED = 0,  /* its `requires:` quest is not done yet */
@@ -36,7 +37,7 @@ typedef struct {
     char title[96];
     char world[24];      /* bigo, shankpit, gfd, parena, multiverse ... */
     char kind[16];       /* learn, bug, feature, story */
-    char requires[DQ_ID];
+    char requires[DQ_REQ];   /* quest ids, comma-separated; ALL must be done (one id in most files) */
     char hint[200];      /* one line for the HUD tracker */
     char check[200];     /* shell command for `devquest check` (empty: event-only) */
     char author[48];
@@ -95,6 +96,8 @@ int dq_complete(DevQuestLog *log, int idx, unsigned now_ms, const char *how);
 /* The quest the tracker should show: the first ACTIVE one in order, else the first UNWIRED one, else -1. */
 int dq_current(const DevQuestLog *log);
 int dq_find(const DevQuestLog *log, const char *id);
+/* 1 when every quest `requires:` names is in the log and done (no requires: always 1) */
+int dq_requires_met(const DevQuestLog *log, const DevQuest *q);
 int dq_count(const DevQuestLog *log, DqStatus st);
 const char *dq_status_name(DqStatus st);
 

@@ -171,14 +171,31 @@ static void load_record(DevQuestLog *log) {
     fclose(f);
 }
 
+int dq_requires_met(const DevQuestLog *log, const DevQuest *q) {
+    const char *p = q->requires;
+    while (*p) {
+        char id[DQ_ID];
+        size_t n = 0;
+        while (*p == ',' || *p == ' ' || *p == '\t') p++;
+        while (*p && *p != ',' && *p != ' ' && *p != '\t') {
+            if (n + 1 < sizeof id) id[n++] = *p;
+            p++;
+        }
+        id[n] = 0;
+        if (!n) continue;
+        int req = dq_find(log, id);
+        if (req < 0 || log->q[req].status != DQ_DONE) return 0; /* an unknown id locks: a typo must not unlock */
+    }
+    return 1;
+}
+
 /* LOCKED / ACTIVE / UNWIRED for everything not DONE; stamps active_since_ms on the transition */
 static void refresh_status(DevQuestLog *log, unsigned now_ms) {
     for (int i = 0; i < log->n; i++) {
         DevQuest *q = &log->q[i];
         if (q->status == DQ_DONE) continue;
-        int req = q->requires[0] ? dq_find(log, q->requires) : -1;
         DqStatus st;
-        if (q->requires[0] && (req < 0 || log->q[req].status != DQ_DONE)) st = DQ_LOCKED;
+        if (!dq_requires_met(log, q)) st = DQ_LOCKED;
         else st = q->wired ? DQ_ACTIVE : DQ_UNWIRED;
         if (st != DQ_LOCKED && q->status == DQ_LOCKED) {
             q->active_since_ms = now_ms ? now_ms : 1;

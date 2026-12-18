@@ -44,13 +44,14 @@ int main(void) {
     write_file(dir, "b.quest", "id: t.b\ntitle: Second\nworld: test\norder: 2\nrequires: t.a\nevent: 9002\nevent_a: 7\n---\n");
     write_file(dir, "c.quest", "id: t.c\nworld: test\norder: 3\nkind: feature\nevent: 9003\nwired: no\npoints: 250\n---\n");
     write_file(dir, "d.quest", "id: t.d\nworld: test\norder: 4\nkind: bug\ncheck: true\n---\n");
+    write_file(dir, "r.quest", "id: t.r\nworld: test\norder: 5\nrequires: t.a, t.b\nevent: 9006\n---\n");
     write_file(dir, "notes.txt", "id: not.a.quest\n");
 
     reflux_host_reset();
     DevQuestLog L;
     int n = dq_init(&L, dir, rec, "tester", 1, 1000);
     dq_set_identity(&L, "agent", "test-model", "abc123");
-    CHECK(n == 4, "loads exactly the four .quest files");
+    CHECK(n == 5, "loads exactly the five .quest files");
     CHECK(dq_find(&L, "t.a") == 0 && dq_find(&L, "t.d") == 3, "sorted by world then order");
     CHECK(L.q[0].body && strstr(L.q[0].body, "Body A"), "body text after --- is kept");
     CHECK(L.q[0].status == DQ_ACTIVE && L.q[1].status == DQ_LOCKED, "requires: locks the second quest");
@@ -63,6 +64,7 @@ int main(void) {
     CHECK(L.q[0].status == DQ_DONE, "its REFLUX event completes the quest");
     CHECK(L.q[0].done_secs == 3, "elapsed time is measured from when it became active");
     CHECK(L.q[1].status == DQ_ACTIVE, "completing it unlocks the quest that requires it");
+    CHECK(L.q[4].status == DQ_LOCKED, "requires: a, b stays locked while only a is done");
     CHECK(count_action(REFLUX_ACTION_QUEST_COMPLETED) == 1, "completion dispatches QUEST_COMPLETED");
     CHECK(count_action(REFLUX_ACTION_QUEST_STARTED) == 3, "QUEST_STARTED for the two active at boot and the one just unlocked");
     CHECK(strstr(L.toast, "First") != NULL, "a completion toast names the quest");
@@ -73,6 +75,7 @@ int main(void) {
     reflux_host_dispatch(9002, 7, 0, 0);
     dq_tick(&L, 4200);
     CHECK(L.q[1].status == DQ_DONE, "the right payload does");
+    CHECK(L.q[4].status == DQ_ACTIVE, "requires: a, b unlocks once both are done");
 
     reflux_host_dispatch(9003, 0, 0, 0);
     dq_tick(&L, 4300);
