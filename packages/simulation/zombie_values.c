@@ -47,12 +47,13 @@ void zombie_tick(ZombieState *z, uint32_t now_ms, int has_target) {
 
 void zombie_tick_dt(ZombieState *z, uint32_t now_ms, int has_target, float dt_sec) {
 
+    /* Hunger only rises here. has_target means "a player is in sensing range", not "eating": seeing food
+     * never makes a zombie less hungry (quest bigo.110). Only feeding lowers hunger, and that happens in
+     * witness_ai.c (WITNESS_AI_ZOMBIE_FEED_HUNGER / WITNESS_AI_ZOMBIE_PREY_FEED). */
+    z->hunger += ZV_HUNGER_RISE_PER_SEC * dt_sec;
     if (has_target) {
-        z->hunger -= 0.05f * dt_sec; /* pursuing/feeding relieves hunger pressure */
-        if (z->hunger < 0.0f) z->hunger = 0.0f;
         z->aggression += ZV_AGGRO_RISE_PER_SEC * dt_sec;
     } else {
-        z->hunger += ZV_HUNGER_RISE_PER_SEC * dt_sec;
         z->aggression -= ZV_AGGRO_DECAY_PER_SEC * dt_sec;
     }
     if (z->hunger > 1.0f) z->hunger = 1.0f;
