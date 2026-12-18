@@ -11,6 +11,22 @@ INCLUDES := -Ipackages/common -Ipackages/simulation -Ipackages/render -Ipackages
 LIBS_GL  := -lSDL2 -lGL -lGLU -lm
 LIBS_M   := -lm
 
+# ---- No-sudo dev prefix (BIG_O/scripts/dev setup) ----
+# Without sudo, `dev setup` unpacks SDL2/SDL2_ttf/GL headers into ~/.local/opt/sysdev and only adds its env.sh
+# to ~/.bashrc, so plain `make lobby` from a non-interactive shell (CI, an agent, `bin/devquest check`) could not
+# find SDL2/SDL.h. When the system has no SDL2 headers and the prefix exists, use it here, the same paths env.sh
+# exports. A box with system SDL2 (apt install) is unaffected. Quest platform.10.
+SYSDEV_USR ?= $(HOME)/.local/opt/sysdev/usr
+ifeq ($(wildcard /usr/include/SDL2/SDL.h),)
+ifneq ($(wildcard $(SYSDEV_USR)/include/SDL2/SDL.h),)
+SYSDEV_LIB := $(SYSDEV_USR)/lib/x86_64-linux-gnu
+export CPATH := $(SYSDEV_USR)/include:$(SYSDEV_USR)/include/x86_64-linux-gnu$(if $(CPATH),:$(CPATH))
+export LIBRARY_PATH := $(SYSDEV_LIB)$(if $(LIBRARY_PATH),:$(LIBRARY_PATH))
+export LD_LIBRARY_PATH := $(SYSDEV_LIB)$(if $(LD_LIBRARY_PATH),:$(LD_LIBRARY_PATH))
+export PKG_CONFIG_PATH := $(SYSDEV_LIB)/pkgconfig$(if $(PKG_CONFIG_PATH),:$(PKG_CONFIG_PATH))
+endif
+endif
+
 # ---- Sources ----
 EDU_LOBBY_SRC := packages/education/edu_lexer.c packages/education/edu_parser.c packages/education/edu_bytecode.c packages/education/edu_vm.c packages/education/edu_bindings.c packages/education/edu_script.c packages/education/eduvm_host.c packages/education/eduvm_snippets.c packages/education/eduvm_mod_unit.c
 # ---- T0: levels as WASM modules (docs/T0_LEVEL_WASM_CONTRACT.md) ----
