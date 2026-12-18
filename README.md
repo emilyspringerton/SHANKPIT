@@ -99,6 +99,17 @@ itself keeps playing the local sim.
 Limits: quests run in the client's local sim (`--zombies`); a networked server does not track quests yet, so
 `event` completions are self-reported (see the Trust section of the API doc).
 
+**BIG_O Steam slice chain (2026-12-18).** Twelve quests, `quests/bigo.200`-`bigo.310`, are BIG_O's core loop
+(forest, zombies, DNA, crystals, generated items, cloning, enchanting, depth, trading; design in
+`BIG_O/docs/CORE_LOOP_AND_LOOT.md`). Each completes on its own REFLUX id in the new 3300-3399 family. Quest 1 is
+built: in the LAB (MODES -> LAB, or `bin/shank_lobby --lab`), the green **FOREST GATE** station (E) loads **the forest**,
+a second WASM level from PARENA (`assets/levels/forest/forest_level.wasm`, source `PARENA/stdlib/big_o/forest/`), in
+front of the lab; entering it dispatches `FOREST_ENTERED` (3300). `make test-forest-level` (20 checks, the quest's
+`check:`), `make forest-level` / `check-forest-level` rebuild or verify the committed module. Verified in the real client
+under Xvfb (screenshots), and the Windows sources compile under mingw (`make check-windows`); not run on Windows itself.
+The forest has no zombies or loot yet (quests 2-6), and PARENA has no translation module yet, which the Steam
+localisation plan needs.
+
 ## Boot behaviour (2026-10-16, 2026-11-08)
 `./bin/shank_lobby` has no title screen or main menu: it drops straight into a ZOMBIES game -- with **BRAWLPIT in
 front of it** since 2026-11-08 (next section; `--no-level` boots the world alone). Esc goes to the legacy menu (in the

@@ -829,6 +829,9 @@ jobs:
           # never links packages/goldenband at all (confirmed directly against its own gcc build
           # command above), so it has no real use for these assets.
           cp -r assets ShankPit_Client/
+          # the LAB level (BIG_O basement + FOREST GATE, quest bigo.200): main.c reads var/lab/lab.json cwd-relative
+          # when the IDUNA registry has no LAB level, which is always while IDUNA is offline
+          mkdir -p ShankPit_Client/var/lab && cp var/lab/lab.json ShankPit_Client/var/lab/
           # SHANKPIT OS apps (2026-09-25) -- lobby_app_binary_path (apps/lobby/src/main.c) looks
           # for each app at "<the running exe's own dir>/bundled/<name>.exe" first; this is the
           # first release that actually populates it, so the lobby's APPS page buttons work.
@@ -859,6 +862,7 @@ jobs:
           done
           test -n "$(ls ShankPit_Client_Linux/lib)"
           cp -r assets ShankPit_Client_Linux/
+          mkdir -p ShankPit_Client_Linux/var/lab && cp var/lab/lab.json ShankPit_Client_Linux/var/lab/
           # SHIP-LINUX-02a: the lobby APPS page on Linux looks for bundled/<name> (no .exe).
           # RECURSIVE, and `/.` rather than `/*`: once the Linux NOCK server actually builds, the step
           # above leaves `bundled_linux/levels/` and `bundled_linux/tools/` behind (the map data and the
@@ -882,6 +886,7 @@ jobs:
           mkdir -p ShankPit_SlimClient_Windows
           cp ShankPit.exe sdl2_mingw/bin/SDL2.dll sdl2_mingw/bin/SDL2_ttf.dll SHANKPIT_CONSTRUCT.txt ShankPit_SlimClient_Windows/
           cp -r assets ShankPit_SlimClient_Windows/
+          mkdir -p ShankPit_SlimClient_Windows/var/lab && cp var/lab/lab.json ShankPit_SlimClient_Windows/var/lab/
           printf '%s\n' "start ShankPit.exe" > ShankPit_SlimClient_Windows/PLAY.bat
           (cd ShankPit_SlimClient_Windows && zip -r "../ShankPit_SlimClient_Windows_${BUILD}.zip" .)
           mkdir -p ShankPit_SlimClient_Linux

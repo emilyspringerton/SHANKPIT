@@ -87,3 +87,34 @@ check-wasm-fixtures:
 
 level-smoke:
 	scripts/level_smoke_test.sh
+
+# BIG_O forest -- quest bigo.200 "Into the Woods" (quests/bigo.200.into-the-woods.quest). The forest is a WASM level
+# from PARENA (stdlib/big_o/forest/), committed at assets/levels/forest/forest_level.wasm, hosted by the same level
+# shell as BRAWLPIT and opened from the lab's FOREST GATE station.
+#
+#   make test-forest-level   the committed module headless: load, FOREST_ENTERED (3300), drawing, walking, Shift+M/X
+#   make forest-level        rebuild the committed module from ../PARENA (needs LLVM 18: BIG_O/scripts/dev setup --mods)
+#   make check-forest-level  fail if the committed module differs from a fresh build (skips loudly without them)
+
+FOREST_WASM := assets/levels/forest/forest_level.wasm
+FOREST_MANIFEST := stdlib/big_o/forest/level.manifest
+PARENA_DIR ?= ../PARENA
+
+.PHONY: test-forest-level forest-level check-forest-level
+
+test-forest-level: $(WASM3_OBJS)
+	$(CC) $(STRICT_CFLAGS) -O2 -Ipackages/world packages/wasm_host/forest_level_test.c packages/wasm_host/level_host.c \
+		packages/wasm_host/level_abi.c packages/wasm_host/wasm_host.c packages/wasm_host/wasm_surface_gen.c \
+		packages/simulation/level_manager_rules.c packages/world/png_decode_gen.c packages/world/parena_runtime.c \
+		packages/reflux/reflux_runtime.c $(WASM3_OBJS) -o $(T0_BIN)/forest_level_test -lm
+	./$(T0_BIN)/forest_level_test
+
+forest-level:
+	$(PARENA_DIR)/scripts/build_level_wasm.sh $(FOREST_MANIFEST) $(CURDIR)/$(FOREST_WASM)
+
+check-forest-level:
+	@if [ ! -x $(PARENA_DIR)/scripts/build_level_wasm.sh ] || [ ! -x $(HOME)/.local/opt/llvm-toolchain/usr/lib/llvm-18/bin/wasm-ld ]; then \
+	  echo "check-forest-level: SKIPPED -- needs $(PARENA_DIR) and LLVM 18 (BIG_O/scripts/dev setup --mods)"; exit 0; fi; \
+	tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	$(PARENA_DIR)/scripts/build_level_wasm.sh $(FOREST_MANIFEST) "$$tmp/forest_level.wasm" >/dev/null && \
+	cmp "$$tmp/forest_level.wasm" $(FOREST_WASM) && echo "check-forest-level: the committed module matches a fresh build"

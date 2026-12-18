@@ -10,12 +10,14 @@
  * its own rules live in PARENA/stdlib/big_o/shadow_war.prn / shadow_war_host.h, not
  * lab_station_rules.prn, so that already-shipped, already-tested file stays untouched. See
  * lab_station_use's own WAR branch below. */
-enum { LABST_SPLICE = 0, LABST_CENTRIFUGE, LABST_PCR, LABST_VAT, LABST_FRIDGE, LABST_CONSOLE, LABST_WAR };
+enum { LABST_SPLICE = 0, LABST_CENTRIFUGE, LABST_PCR, LABST_VAT, LABST_FRIDGE, LABST_CONSOLE, LABST_WAR,
+       LABST_FOREST /* the FOREST GATE (quest bigo.200): opens BIG_O's forest level; touches no lab state */ };
 
 typedef struct {
     int used;         /* 1 if the interaction changed state (or opened the phone) */
     int heal;         /* hit points to heal the player (vat) */
     int open_phone;   /* console: host should open the phone's LAB app */
+    int open_forest;  /* forest gate: host should open the forest level (level_shell_open(LS_LEVEL_FOREST)) */
     int base;         /* the sample type that was worked on, -1 if none */
     char msg[48];     /* one-line HUD feedback */
 } LabStationResult;

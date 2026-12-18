@@ -54,4 +54,12 @@ int level_shell_load_failed(void);
 const char *level_shell_message(void);
 void level_shell_arcade_command(int cmd);
 
+/* The levels the shell hosts, one at a time in the same slot. BRAWLPIT boots by default; the lab's FOREST GATE
+ * opens the forest (quest bigo.200). */
+enum { LS_LEVEL_BRAWLPIT = 0, LS_LEVEL_FOREST = 1, LS_LEVEL_COUNT = 2 };
+/* Bring `which` to the front: another level in the slot is closed first (LEVEL_CLOSED), then `which` loads
+ * (LEVEL_LOADED, LEVEL_SHOWN). Already there and suspended: it resumes. 1 = it is (or is becoming) the front. */
+int level_shell_open(int which);
+int level_shell_current(void); /* LS_LEVEL_* in the slot */
+
 #endif /* SHANKPIT_LEVEL_SHELL_H */

@@ -38,11 +38,11 @@ int main(void) {
     assert(level_boxes_parse_json(json, lvl));
     assert(lvl->lab_station_count == 2 && lvl->lab_stations[0].kind == LABST_VAT && lvl->lab_stations[1].kind == LABST_CONSOLE && lvl->lab_stations[1].x == -4.0f);
     if (level_boxes_load_from_file("var/lab/lab.json", lvl)) {
-        assert(lvl->lab_station_count == 9);
-        int seen[7] = {0};
+        assert(lvl->lab_station_count == 10);
+        int seen[LEVEL_LAB_STATION_KIND_COUNT] = {0};
         for (int i = 0; i < lvl->lab_station_count; i++) seen[lvl->lab_stations[i].kind]++;
-        for (int k = 0; k < 7; k++) assert(seen[k] >= 1);
-        printf("real var/lab/lab.json: %d stations, all 7 kinds present\n", lvl->lab_station_count);
+        for (int k = 0; k < LEVEL_LAB_STATION_KIND_COUNT; k++) assert(seen[k] >= 1);
+        printf("real var/lab/lab.json: %d stations, all %d kinds present\n", lvl->lab_station_count, LEVEL_LAB_STATION_KIND_COUNT);
     } else printf("var/lab/lab.json not present: skipped real-level check\n");
     free(lvl);
 
@@ -54,6 +54,13 @@ int main(void) {
     lab_station_use(&w, LABST_SPLICE, &wr); assert(wr.used && w.clone_count == 1);
     lab_station_use(&w, LABST_WAR, &wr);
     assert(wr.used && w.clone_count == 0 && w.shadow_war_elo != 0 && strstr(wr.msg, "WAR"));
+    /* LABST_FOREST (quest bigo.200): the gate opens the forest and touches nothing in the lab */
+    Phone fp; phone_init(&fp); fp.samples[0] = 2; fp.samples[1] = 1;
+    LabStationResult fr;
+    lab_station_use(&fp, LABST_FOREST, &fr);
+    assert(fr.used && fr.open_forest && !fr.open_phone && fr.heal == 0 && strstr(fr.msg, "FOREST"));
+    assert(fp.samples[0] == 2 && fp.samples[1] == 1 && fp.clone_count == 0);
+    lab_station_use(&fp, LABST_SPLICE, &fr); assert(!fr.open_forest);   /* only the gate opens it */
     printf("lab_station_test OK\n");
     return 0;
 }

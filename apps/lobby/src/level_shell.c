@@ -31,9 +31,22 @@ void draw_string(const char *str, float x, float y, float size);
 #define LS_VIRTUAL_W 1280.0f
 #define LS_VIRTUAL_H 720.0f
 #define LS_BANNER_Y 700.0f /* glyphs hang down from y: 7 rows * size */
-/* the level's build manifest, inside the PARENA checkout ($PARENA_DIR, default ../PARENA): its `entry` line is
- * the file view-source opens (contract D11; decision B: source and compile are dev-box features) */
-#define LS_MANIFEST "stdlib/brawlpit/level.manifest"
+/* The levels this shell can host, one at a time in the same slot (the world keeps running underneath either):
+ * BRAWLPIT, the arcade game (boots in front by default), and BIG_O's forest, which the lab's FOREST GATE opens
+ * (quest bigo.200). Per level: its build manifest inside the PARENA checkout ($PARENA_DIR, default ../PARENA),
+ * whose `entry` line is the file view-source opens (contract D11; decision B: source and compile are dev-box
+ * features), and where a save -> compile writes its module, log and exit code. */
+static const char *const LS_MANIFESTS[LS_LEVEL_COUNT] = {"stdlib/brawlpit/level.manifest",
+                                                         "stdlib/big_o/forest/level.manifest"};
+static const char *const LS_BUILD_OUTS[LS_LEVEL_COUNT] = {"var/levels/brawlpit_level.wasm",
+                                                          "var/levels/forest_level.wasm"};
+static const char *const LS_BUILD_LOGS[LS_LEVEL_COUNT] = {"var/levels/brawlpit_build.log",
+                                                          "var/levels/forest_build.log"};
+static const char *const LS_BUILD_STATUSES[LS_LEVEL_COUNT] = {"var/levels/brawlpit_build.status",
+                                                              "var/levels/forest_build.status"};
+static int g_cur = LS_LEVEL_BRAWLPIT;      /* which level the slot holds */
+static unsigned int g_seed = 0;            /* level_shell_init's, for the next level put in the slot */
+#define LS_MANIFEST (LS_MANIFESTS[g_cur])
 
 static level_host g_lh;
 static int g_inited = 0;
@@ -57,9 +70,9 @@ static Uint32 g_notice_until = 0;
  * hands the result to level_host_swap. The build writes var/levels/brawlpit_level.wasm (a build output, not a user
  * file: the INV-4.4.1 reading in the contract) and refuses to overwrite it on failure. */
 #define LS_MAX_WATCH 48
-#define LS_BUILD_OUT "var/levels/brawlpit_level.wasm"
-#define LS_BUILD_LOG "var/levels/brawlpit_build.log"
-#define LS_BUILD_STATUS "var/levels/brawlpit_build.status" /* the build's own exit code, written by its shell */
+#define LS_BUILD_OUT (LS_BUILD_OUTS[g_cur])
+#define LS_BUILD_LOG (LS_BUILD_LOGS[g_cur])
+#define LS_BUILD_STATUS (LS_BUILD_STATUSES[g_cur]) /* the build's own exit code, written by its shell */
 #if LS_CAN_COMPILE
 static char g_watch[LS_MAX_WATCH][512]; /* the manifest and every `src` it lists */
 static long g_watch_mtime[LS_MAX_WATCH];
@@ -75,6 +88,8 @@ static char g_build_cmd[4096];
 static SDL_atomic_t g_build;              /* 0 idle, 1 building, 2 built, 3 failed */
 static char g_built_path[640];            /* the newest good build (absolute) */
 static int g_pending_swap = 0;            /* a good build waits for the next entry into the foreground */
+static int g_build_level = -1;            /* the level the build in flight is for (the slot may change meanwhile) */
+static char g_build_status_path[64];      /* its exit-code file, fixed when it started */
 static void watch_init(void);
 static void watch_tick(void);
 
@@ -107,7 +122,7 @@ static void note(void) {
         if (abs < reflux_host_oldest_abs()) abs = reflux_host_oldest_abs();
         for (; abs < total; abs++) {
             int i = reflux_host_index_for_abs(abs), t = reflux_host_action_type_at(i);
-            if (reflux_action_is_level(t) || reflux_action_is_brawlpit(t))
+            if (reflux_action_is_level(t) || (g_lh.desc.accepts && g_lh.desc.accepts(t)))
                 printf("[level] reflux %d (%d, %d, %d)\n", t, reflux_host_action_a_at(i), reflux_host_action_b_at(i),
                        reflux_host_action_c_at(i));
         }
@@ -124,9 +139,16 @@ static int is_mac(void) {
 #endif
 }
 
-void level_shell_init(int boot_level, unsigned int seed) {
+static level_desc desc_for(int which) {
     level_desc d;
     memset(&d, 0, sizeof d);
+    if (which == LS_LEVEL_FOREST) {
+        d.name = "THE FOREST";
+        d.module_path = "assets/levels/forest/forest_level.wasm"; /* PARENA stdlib/big_o/forest, drawn in code */
+        d.level_id = REFLUX_LEVEL_FOREST;
+        d.accepts = reflux_action_is_forest;                      /* 3300-3319 only */
+        return d;
+    }
     d.name = "BRAWLPIT";
     d.module_path = "assets/levels/brawlpit/brawlpit_level.wasm";
     d.level_id = REFLUX_LEVEL_BRAWLPIT;
@@ -137,7 +159,21 @@ void level_shell_init(int boot_level, unsigned int seed) {
     d.assets[0].tile_h = 128;
     d.assets[0].stride = 65536;
     d.assets[1].png_path = "assets/levels/brawlpit/duck.png";    /* the 640x340 duck atlas */
-    level_host_init(&g_lh, &d, boot_level ? lm_st_loading() : lm_st_none(), (int)(seed & 0x7fffffff));
+    return d;
+}
+
+/* put level `which` in the slot, booting into boot_state; whatever was there is gone (closed by the caller) */
+static void slot_init(int which, int boot_state) {
+    level_desc d = desc_for(which);
+    g_cur = which;
+    level_host_init(&g_lh, &d, boot_state, (int)(g_seed & 0x7fffffff));
+    g_have_frame = 0;
+    g_pending_swap = 0;
+}
+
+void level_shell_init(int boot_level, unsigned int seed) {
+    g_seed = seed;
+    slot_init(LS_LEVEL_BRAWLPIT, boot_level ? lm_st_loading() : lm_st_none());
     g_inited = 1;
     g_last_msg[0] = 0;
     g_trace = getenv("SHANKPIT_LEVEL_TRACE") != NULL;
@@ -186,9 +222,12 @@ static void after_transition(int old); /* defined below */
 
 /* the arcade cabinet's commands (F at the machine, the hub entered from the menu): the same transition path as a
  * chord -- REFLUX rows, mouse release, one log line */
+static void switch_to(int which, int boot_state); /* defined below */
+
 void level_shell_arcade_command(int cmd) {
     int old;
     if (!g_inited || !cmd) return;
+    if (g_cur != LS_LEVEL_BRAWLPIT) switch_to(LS_LEVEL_BRAWLPIT, lm_st_none()); /* the cabinet is BRAWLPIT's */
     old = level_host_state(&g_lh);
     if (level_host_command(&g_lh, cmd)) {
         after_transition(old);
@@ -258,7 +297,7 @@ static int SDLCALL build_thread(void *unused) {
     int code = -1, waited;
     pid_t pid;
     (void)unused;
-    remove(LS_BUILD_STATUS);
+    remove(g_build_status_path);
     pid = fork();
     if (pid == 0) {
         signal(SIGCHLD, SIG_DFL);
@@ -268,7 +307,7 @@ static int SDLCALL build_thread(void *unused) {
     if (pid < 0) { SDL_AtomicSet(&g_build, 3); return 0; }
     for (waited = 0; waited < 6000 && code < 0; waited++) { /* up to 10 minutes */
         SDL_Delay(100);
-        if ((f = fopen(LS_BUILD_STATUS, "r")) != NULL) {
+        if ((f = fopen(g_build_status_path, "r")) != NULL) {
             if (fscanf(f, "%d", &code) != 1) code = -1;
             fclose(f);
         }
@@ -294,13 +333,19 @@ static void build_start(void) {
         g_changed = 0;
         return;
     }
+    snprintf(g_build_status_path, sizeof g_build_status_path, "%s", LS_BUILD_STATUS);
+    g_build_level = g_cur;
     SDL_AtomicSet(&g_build, 1);
     t = SDL_CreateThread(build_thread, "level-build", NULL);
     if (!t) { SDL_AtomicSet(&g_build, 0); notice("cannot compile: no thread"); return; }
     SDL_DetachThread(t);
     g_changed = 0;
     g_watch_hash = hash_files();
-    notice("compiling BRAWLPIT from its PARENA source...");
+    {
+        char text[160];
+        snprintf(text, sizeof text, "compiling %s from its PARENA source...", g_lh.desc.name);
+        notice(text);
+    }
 }
 
 /* the build's own located error (build_level_wasm.sh prints "build_level_wasm: compile error at file:line: ...") */
@@ -313,9 +358,9 @@ static void build_failed_notice(void) {
     if (f) fclose(f);
     if (found) {
         line[strcspn(line, "\n")] = 0;
-        snprintf(text, sizeof text, "compile failed (the running BRAWLPIT is kept): %s", found);
+        snprintf(text, sizeof text, "compile failed (the running %s is kept): %s", g_lh.desc.name, found);
     } else {
-        snprintf(text, sizeof text, "compile failed (the running BRAWLPIT is kept): see %s", LS_BUILD_LOG);
+        snprintf(text, sizeof text, "compile failed (the running %s is kept): see %s", g_lh.desc.name, LS_BUILD_LOG);
     }
     notice(text);
 }
@@ -327,14 +372,19 @@ static void watch_tick(void) {
     st = SDL_AtomicGet(&g_build);
     if (st == 2 || st == 3) {
         SDL_AtomicSet(&g_build, 0);
-        if (st == 2) {
+        if (g_build_level != g_cur) {
+            notice("a level build finished after another level took the slot: it is not loaded");
+        } else if (st == 2) {
+            char text[160];
             if (lm_loaded(level_host_state(&g_lh))) {
                 g_pending_swap = 1;
-                notice("built: the new BRAWLPIT swaps in when you go back to it (Escape / Shift+M)");
+                snprintf(text, sizeof text, "built: the new %s swaps in when you go back to it (Escape / Shift+M)",
+                         g_lh.desc.name);
             } else {
                 g_lh.desc.module_path = g_built_path; /* nothing loaded: the next load is the new build */
-                notice("built: Shift+M loads the new BRAWLPIT");
+                snprintf(text, sizeof text, "built: Shift+M loads the new %s", g_lh.desc.name);
             }
+            notice(text);
         } else {
             build_failed_notice();
         }
@@ -373,7 +423,7 @@ static void after_transition(int old) {
         char text[300];
         g_pending_swap = 0;
         if (level_host_swap(&g_lh, g_built_path)) {
-            snprintf(text, sizeof text, "BRAWLPIT rebuilt from source (generation %d)", g_lh.generation);
+            snprintf(text, sizeof text, "%s rebuilt from source (generation %d)", g_lh.desc.name, g_lh.generation);
             g_have_frame = 0;
         } else {
             snprintf(text, sizeof text, "the new build was refused, the old one keeps running: %s", level_host_message(&g_lh));
@@ -426,7 +476,10 @@ int level_shell_event(const SDL_Event *e, int text_focus, const level_shell_view
         /* view-source needs the level's source on this machine (decision B): say so instead of opening nothing */
         if (lm_chord((int)e->key.keysym.sym, shift, ctrl, alt, gui, is_mac(), text_focus, rep) == lm_cmd_source() &&
             !source_entry(path, sizeof path)) {
-            notice("BRAWLPIT's source is not on this machine (view-source needs a PARENA checkout at ../PARENA)");
+            char text[160];
+            snprintf(text, sizeof text, "%s's source is not on this machine (view-source needs a PARENA checkout at ../PARENA)",
+                     g_lh.desc.name);
+            notice(text);
             g_chord_sym = e->key.keysym.sym;
             return 1;
         }
@@ -627,13 +680,58 @@ void level_shell_draw(const level_shell_view *v) {
     if (v) glViewport(v->vp_x, v->vp_y, v->vp_w, v->vp_h);
     glDisable(GL_TEXTURE_2D);
     /* top centre: the world's HUD owns the bottom rows and the top-right corner */
-    if (banner == 1) draw_text_centered("SHIFT+M RESUME BRAWLPIT   SHIFT+X CLOSE IT", LS_BANNER_Y, 2.5f, 1.0f, 0.85f, 0.2f);
-    else if (banner == 2) draw_text_centered("SHIFT+M PLAY BRAWLPIT", LS_BANNER_Y, 2.5f, 0.6f, 0.9f, 1.0f);
+    if (banner == 1) {
+        char text[96];
+        snprintf(text, sizeof text, "SHIFT+M RESUME %s   SHIFT+X CLOSE IT", g_lh.desc.name);
+        draw_text_centered(text, LS_BANNER_Y, 2.5f, 1.0f, 0.85f, 0.2f);
+    } else if (banner == 2) {
+        char text[96];
+        snprintf(text, sizeof text, "SHIFT+M PLAY %s", g_lh.desc.name);
+        draw_text_centered(text, LS_BANNER_Y, 2.5f, 0.6f, 0.9f, 1.0f);
+    }
     if (level_host_message(&g_lh)[0]) draw_text_centered(level_host_message(&g_lh), LS_BANNER_Y - 28.0f, 2.0f, 1.0f, 0.45f, 0.4f);
     draw_notice();
     arcade_cabinet_hud(); /* "F: PLAY BRAWLPIT" at the machine in the CONSTRUCT hub (nothing elsewhere) */
     end_2d();
 }
+
+/* Close whatever the slot holds (LEVEL_CLOSED, reason 0, as if the player pressed Shift+X; the overlay first, if
+ * it is up), then put `which` there in boot_state. Called only from the world (a lab station, the arcade
+ * cabinet), so the level in the slot is suspended or absent, never in front. */
+static void switch_to(int which, int boot_state) {
+    int old = level_host_state(&g_lh);
+    if (in_source(old)) {
+        editor_widget_overlay_close();
+        level_host_command(&g_lh, lm_cmd_overlay_closed());
+        after_transition(old);
+        old = level_host_state(&g_lh);
+    }
+    if (lm_loaded(old) && level_host_command(&g_lh, lm_cmd_close())) after_transition(old);
+    note();
+    level_host_shutdown(&g_lh);
+    slot_init(which, boot_state);
+    g_logged_state = -1;
+    watch_init(); /* watch the new level's sources */
+    note();
+}
+
+int level_shell_open(int which) {
+    int old;
+    if (!g_inited || which < 0 || which >= LS_LEVEL_COUNT) return 0;
+    if (which != g_cur) {
+        switch_to(which, lm_st_loading());
+    } else {
+        old = level_host_state(&g_lh);
+        if (!level_host_command(&g_lh, lm_cmd_arcade_play())) return lm_owns_input(old); /* already in front */
+        after_transition(old);
+        note();
+    }
+    g_buttons = 0;
+    g_chord_sym = 0;
+    return 1;
+}
+
+int level_shell_current(void) { return g_cur; }
 
 void level_shell_shutdown(void) {
     if (!g_inited) return;

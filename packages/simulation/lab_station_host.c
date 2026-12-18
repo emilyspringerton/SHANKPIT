@@ -21,9 +21,15 @@ int lab_station_pick_base(const Phone *p) {
 }
 
 void lab_station_use(Phone *p, int kind, LabStationResult *r) {
-    static const char *const NAMES[7] = { "SPLICE", "CENTRIFUGE", "PCR", "VAT", "FRIDGE", "CONSOLE", "WAR" };
-    r->used = 0; r->heal = 0; r->open_phone = 0; r->base = -1; r->msg[0] = 0;
-    if (kind < 0 || kind > 6) return;
+    static const char *const NAMES[8] = { "SPLICE", "CENTRIFUGE", "PCR", "VAT", "FRIDGE", "CONSOLE", "WAR", "FOREST" };
+    r->used = 0; r->heal = 0; r->open_phone = 0; r->open_forest = 0; r->base = -1; r->msg[0] = 0;
+    if (kind < 0 || kind > LABST_FOREST) return;
+    if (kind == LABST_FOREST) {   /* a door, not a bench: no samples, no clones, no lab rule */
+        snprintf(r->msg, sizeof r->msg, "%s: INTO THE WOODS", NAMES[kind]);
+        r->open_forest = 1;
+        r->used = 1;
+        return;
+    }
     int base = lab_station_pick_base(p);
     r->base = base;
     if (kind == LABST_FRIDGE) {
