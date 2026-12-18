@@ -1190,8 +1190,8 @@ int is_valid_i32_text_(char * s __attribute__((unused))) {
     return 0;
     } else {
     int __loop_result_0 __attribute__((unused));
-    int i = (starts_with_sign_(s) ? 1 : 0);
-    int ok = 1;
+    int i __attribute__((unused)) = (starts_with_sign_(s) ? 1 : 0);
+    int ok __attribute__((unused)) = 1;
     while (1) {
         if ((i >= n)) {
         __loop_result_0 = (ok && (n > (starts_with_sign_(s) ? 1 : 0)));
@@ -1217,9 +1217,9 @@ char * concat(char * a __attribute__((unused)), char * b __attribute__((unused))
 Vec split(char * s __attribute__((unused)), char * sep __attribute__((unused)), Arena *dest __attribute__((unused))) {
     Vec result __attribute__((unused)) = vec_new(dest);
     Vec __loop_result_1 __attribute__((unused));
-    int start = 0;
-    int i = 0;
-    int n = length(s);
+    int start __attribute__((unused)) = 0;
+    int i __attribute__((unused)) = 0;
+    int n __attribute__((unused)) = length(s);
     while (1) {
         if ((i >= n)) {
         (void)(vec_push_(&(result), substring(s, start, i, dest)));
@@ -1251,8 +1251,8 @@ Vec split(char * s __attribute__((unused)), char * sep __attribute__((unused)), 
 
 int product(Vec * shape __attribute__((unused))) {
     int __loop_result_2 __attribute__((unused));
-    int i = 0;
-    int acc = 1;
+    int i __attribute__((unused)) = 0;
+    int acc __attribute__((unused)) = 1;
     while (1) {
         if ((i >= vec_len(shape))) {
         __loop_result_2 = acc;
@@ -1273,8 +1273,8 @@ Vec strides_for(Vec * shape __attribute__((unused)), Arena *dest __attribute__((
     int total __attribute__((unused)) = product(shape);
     Vec s __attribute__((unused)) = vec_new(dest);
     void * __loop_result_3 __attribute__((unused));
-    int i = 0;
-    int running = total;
+    int i __attribute__((unused)) = 0;
+    int running __attribute__((unused)) = total;
     while (1) {
         if ((i < n)) {
         int next __attribute__((unused)) = (running / (*((int *)(vec_get(shape, i)))));
@@ -1295,7 +1295,7 @@ NDArray zeros(Vec shape __attribute__((unused)), Arena *dest __attribute__((unus
     int n __attribute__((unused)) = product(&(shape));
     Vec data __attribute__((unused)) = vec_new(dest);
     void * __loop_result_4 __attribute__((unused));
-    int i = 0;
+    int i __attribute__((unused)) = 0;
     while (1) {
         if ((i < n)) {
     (void)(vec_push_(&(data), vec_box_f64(&(data), 0.0)));
@@ -1319,8 +1319,8 @@ Result from_vec(Vec data __attribute__((unused)), Vec shape __attribute__((unuse
 
 int flat_index(NDArray * a __attribute__((unused)), Vec * idx __attribute__((unused))) {
     int __loop_result_5 __attribute__((unused));
-    int i = 0;
-    int offset = 0;
+    int i __attribute__((unused)) = 0;
+    int offset __attribute__((unused)) = 0;
     while (1) {
         if ((i >= vec_len(idx))) {
         __loop_result_5 = offset;
@@ -1374,7 +1374,7 @@ Result elementwise(NDArray * a __attribute__((unused)), NDArray * b __attribute_
     int n __attribute__((unused)) = vec_len(&((a)->data));
     Vec out __attribute__((unused)) = vec_new(dest);
     void * __loop_result_6 __attribute__((unused));
-    int i = 0;
+    int i __attribute__((unused)) = 0;
     while (1) {
         if ((i < n)) {
     (void)(vec_push_(&(out), vec_box_f64(&(out), op((*((double *)(vec_get(&((a)->data), i)))), (*((double *)(vec_get(&((b)->data), i))))))));
@@ -1509,7 +1509,7 @@ double raw_read_f64(int fd __attribute__((unused))) {
 Result read_floats(FileHandle f __attribute__((unused)), int n __attribute__((unused)), Arena *dest __attribute__((unused))) {
     Vec data __attribute__((unused)) = vec_new(dest);
     void * __loop_result_7 __attribute__((unused));
-    int i = 0;
+    int i __attribute__((unused)) = 0;
     while (1) {
         if ((i < n)) {
         (void)(vec_push_(&(data), vec_box_f64(&(data), raw_read_f64((f).fd))));
@@ -1881,9 +1881,9 @@ BitStep read_bit(Bytes data __attribute__((unused)), int bitpos __attribute__((u
 
 BitStep read_bits(Bytes data __attribute__((unused)), int bitpos __attribute__((unused)), int n __attribute__((unused))) {
     BitStep __loop_result_8 __attribute__((unused));
-    int i = 0;
-    int pos = bitpos;
-    int acc = 0;
+    int i __attribute__((unused)) = 0;
+    int pos __attribute__((unused)) = bitpos;
+    int acc __attribute__((unused)) = 0;
     while (1) {
         if ((i >= n)) {
         __loop_result_8 = BitStep_new(acc, pos);
@@ -1912,8 +1912,8 @@ int as_i32(int x __attribute__((unused))) {
 
 int count_length(Vec * lengths __attribute__((unused)), int n __attribute__((unused)), int target_len __attribute__((unused))) {
     int __loop_result_9 __attribute__((unused));
-    int i = 0;
-    int c = 0;
+    int i __attribute__((unused)) = 0;
+    int c __attribute__((unused)) = 0;
     while (1) {
         if ((i >= n)) {
         __loop_result_9 = c;
@@ -1932,7 +1932,7 @@ int count_length(Vec * lengths __attribute__((unused)), int n __attribute__((unu
 Vec build_counts(Vec * lengths __attribute__((unused)), int n __attribute__((unused)), int maxbits __attribute__((unused)), Arena *dest __attribute__((unused))) {
     Vec counts __attribute__((unused)) = vec_new(dest);
     void * __loop_result_10 __attribute__((unused));
-    int len = 1;
+    int len __attribute__((unused)) = 1;
     while (1) {
         if ((len <= maxbits)) {
     (void)(vec_push_(&(counts), vec_box_i32(&(counts), count_length(lengths, n, len))));
@@ -1949,11 +1949,11 @@ Vec build_counts(Vec * lengths __attribute__((unused)), int n __attribute__((unu
 Vec build_symbols(Vec * lengths __attribute__((unused)), int n __attribute__((unused)), int maxbits __attribute__((unused)), Arena *dest __attribute__((unused))) {
     Vec symbols __attribute__((unused)) = vec_new(dest);
     void * __loop_result_11 __attribute__((unused));
-    int len = 1;
+    int len __attribute__((unused)) = 1;
     while (1) {
         if ((len <= maxbits)) {
     void * __loop_result_12 __attribute__((unused));
-    int i = 0;
+    int i __attribute__((unused)) = 0;
     while (1) {
         if ((i < n)) {
     if (((*((int *)(vec_get(lengths, i)))) == len)) {
@@ -1978,11 +1978,11 @@ Vec build_symbols(Vec * lengths __attribute__((unused)), int n __attribute__((un
 
 DecodeStep decode_huffman(Bytes data __attribute__((unused)), int bitpos __attribute__((unused)), Vec * counts __attribute__((unused)), Vec * symbols __attribute__((unused)), int maxbits __attribute__((unused))) {
     DecodeStep __loop_result_13 __attribute__((unused));
-    int len = 1;
-    int pos = bitpos;
-    int code = 0;
-    int first = 0;
-    int index = 0;
+    int len __attribute__((unused)) = 1;
+    int pos __attribute__((unused)) = bitpos;
+    int code __attribute__((unused)) = 0;
+    int first __attribute__((unused)) = 0;
+    int index __attribute__((unused)) = 0;
     while (1) {
         if ((len > maxbits)) {
         __loop_result_13 = DecodeStep_new(-1, pos);
@@ -2015,7 +2015,7 @@ DecodeStep decode_huffman(Bytes data __attribute__((unused)), int bitpos __attri
 Vec fixed_lit_lengths(Arena *dest __attribute__((unused))) {
     Vec v __attribute__((unused)) = vec_new(dest);
     void * __loop_result_14 __attribute__((unused));
-    int i0 = 0;
+    int i0 __attribute__((unused)) = 0;
     while (1) {
         if ((i0 < 144)) {
     (void)(vec_push_(&(v), vec_box_i32(&(v), 8)));
@@ -2027,7 +2027,7 @@ Vec fixed_lit_lengths(Arena *dest __attribute__((unused))) {
         }
     }
     void * __loop_result_15 __attribute__((unused));
-    int i1 = 144;
+    int i1 __attribute__((unused)) = 144;
     while (1) {
         if ((i1 < 256)) {
     (void)(vec_push_(&(v), vec_box_i32(&(v), 9)));
@@ -2039,7 +2039,7 @@ Vec fixed_lit_lengths(Arena *dest __attribute__((unused))) {
         }
     }
     void * __loop_result_16 __attribute__((unused));
-    int i2 = 256;
+    int i2 __attribute__((unused)) = 256;
     while (1) {
         if ((i2 < 280)) {
     (void)(vec_push_(&(v), vec_box_i32(&(v), 7)));
@@ -2051,7 +2051,7 @@ Vec fixed_lit_lengths(Arena *dest __attribute__((unused))) {
         }
     }
     void * __loop_result_17 __attribute__((unused));
-    int i3 = 280;
+    int i3 __attribute__((unused)) = 280;
     while (1) {
         if ((i3 < 288)) {
     (void)(vec_push_(&(v), vec_box_i32(&(v), 8)));
@@ -2068,7 +2068,7 @@ Vec fixed_lit_lengths(Arena *dest __attribute__((unused))) {
 Vec fixed_dist_lengths(Arena *dest __attribute__((unused))) {
     Vec v __attribute__((unused)) = vec_new(dest);
     void * __loop_result_18 __attribute__((unused));
-    int i = 0;
+    int i __attribute__((unused)) = 0;
     while (1) {
         if ((i < 30)) {
     (void)(vec_push_(&(v), vec_box_i32(&(v), 5)));
@@ -2105,8 +2105,8 @@ int clc_order(int i __attribute__((unused))) {
 LenReadStep read_code_lengths(Bytes data __attribute__((unused)), int bitpos __attribute__((unused)), int total __attribute__((unused)), Vec * clc_counts __attribute__((unused)), Vec * clc_symbols __attribute__((unused)), Arena *dest __attribute__((unused))) {
     Vec out __attribute__((unused)) = vec_new(dest);
     LenReadStep __loop_result_19 __attribute__((unused));
-    double pos = bitpos;
-    double prev = 0;
+    double pos __attribute__((unused)) = bitpos;
+    double prev __attribute__((unused)) = 0;
     while (1) {
         if ((vec_len(&(out)) >= total)) {
         __loop_result_19 = LenReadStep_new(out, pos);
@@ -2127,8 +2127,8 @@ LenReadStep read_code_lengths(Bytes data __attribute__((unused)), int bitpos __a
         if ((sym == 16)) {
         BitStep ex __attribute__((unused)) = read_bits(data, p1, 2);
         int rep __attribute__((unused)) = (3 + (ex).value);
-        void * __let_val_0 __attribute__((unused));
-    int k = 0;
+        void * __let_val_0 __attribute__((unused)) = {0};
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k < rep)) {
     (void)(vec_push_(&(out), vec_box_i32(&(out), as_i32(prev))));
@@ -2149,8 +2149,8 @@ LenReadStep read_code_lengths(Bytes data __attribute__((unused)), int bitpos __a
         if ((sym == 17)) {
         BitStep ex __attribute__((unused)) = read_bits(data, p1, 3);
         int rep __attribute__((unused)) = (3 + (ex).value);
-        void * __let_val_1 __attribute__((unused));
-    int k = 0;
+        void * __let_val_1 __attribute__((unused)) = {0};
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k < rep)) {
     (void)(vec_push_(&(out), vec_box_i32(&(out), 0)));
@@ -2170,8 +2170,8 @@ LenReadStep read_code_lengths(Bytes data __attribute__((unused)), int bitpos __a
         } else {
         BitStep ex __attribute__((unused)) = read_bits(data, p1, 7);
         int rep __attribute__((unused)) = (11 + (ex).value);
-        void * __let_val_2 __attribute__((unused));
-    int k = 0;
+        void * __let_val_2 __attribute__((unused)) = {0};
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k < rep)) {
     (void)(vec_push_(&(out), vec_box_i32(&(out), 0)));
@@ -2198,7 +2198,7 @@ LenReadStep read_code_lengths(Bytes data __attribute__((unused)), int bitpos __a
 
 int clc_value_for_symbol(Vec * raw_values __attribute__((unused)), int hclen __attribute__((unused)), int target __attribute__((unused))) {
     int __loop_result_20 __attribute__((unused));
-    int i = 0;
+    int i __attribute__((unused)) = 0;
     while (1) {
         if ((i >= hclen)) {
         __loop_result_20 = 0;
@@ -2225,9 +2225,9 @@ HuffTables read_dynamic_tables(Bytes data __attribute__((unused)), int bitpos __
     BitStep hclen_s __attribute__((unused)) = read_bits(data, (hdist_s).next, 4);
     int hclen __attribute__((unused)) = (4 + (hclen_s).value);
     Vec raw_values __attribute__((unused)) = vec_new(dest);
-    int __let_val_0 __attribute__((unused));
-    int i = 0;
-    int pos = (hclen_s).next;
+    int __let_val_0 __attribute__((unused)) = {0};
+    int i __attribute__((unused)) = 0;
+    int pos __attribute__((unused)) = (hclen_s).next;
     while (1) {
         if ((i >= hclen)) {
         __let_val_0 = pos;
@@ -2245,7 +2245,7 @@ HuffTables read_dynamic_tables(Bytes data __attribute__((unused)), int bitpos __
     int final_pos __attribute__((unused)) = __let_val_0;
     Vec clc_raw __attribute__((unused)) = vec_new(dest);
     void * __loop_result_21 __attribute__((unused));
-    int s = 0;
+    int s __attribute__((unused)) = 0;
     while (1) {
         if ((s < 19)) {
     (void)(vec_push_(&(clc_raw), vec_box_i32(&(clc_raw), clc_value_for_symbol(&(raw_values), hclen, s))));
@@ -2262,7 +2262,7 @@ HuffTables read_dynamic_tables(Bytes data __attribute__((unused)), int bitpos __
     Vec all_lens __attribute__((unused)) = (lens_step).lengths;
     Vec lit_lens __attribute__((unused)) = vec_new(dest);
     void * __loop_result_22 __attribute__((unused));
-    int li = 0;
+    int li __attribute__((unused)) = 0;
     while (1) {
         if ((li < hlit)) {
     (void)(vec_push_(&(lit_lens), vec_box_i32(&(lit_lens), vec_i32_at(&(all_lens), li))));
@@ -2275,7 +2275,7 @@ HuffTables read_dynamic_tables(Bytes data __attribute__((unused)), int bitpos __
     }
     Vec dist_lens __attribute__((unused)) = vec_new(dest);
     void * __loop_result_23 __attribute__((unused));
-    int di = 0;
+    int di __attribute__((unused)) = 0;
     while (1) {
         if ((di < hdist)) {
     (void)(vec_push_(&(dist_lens), vec_box_i32(&(dist_lens), vec_i32_at(&(all_lens), (hlit + di)))));
@@ -2291,8 +2291,8 @@ HuffTables read_dynamic_tables(Bytes data __attribute__((unused)), int bitpos __
 
 InflateStep inflate_huffman_block(Bytes data __attribute__((unused)), int bitpos __attribute__((unused)), Bytes output __attribute__((unused)), int out_pos __attribute__((unused)), Vec * lit_counts __attribute__((unused)), Vec * lit_symbols __attribute__((unused)), int lit_maxbits __attribute__((unused)), Vec * dist_counts __attribute__((unused)), Vec * dist_symbols __attribute__((unused)), int dist_maxbits __attribute__((unused))) {
     InflateStep __loop_result_24 __attribute__((unused));
-    double pos = bitpos;
-    double opos = out_pos;
+    double pos __attribute__((unused)) = bitpos;
+    double opos __attribute__((unused)) = out_pos;
     while (1) {
         DecodeStep dstep __attribute__((unused)) = decode_huffman(data, pos, lit_counts, lit_symbols, lit_maxbits);
         int sym __attribute__((unused)) = (dstep).symbol;
@@ -2319,8 +2319,8 @@ InflateStep inflate_huffman_block(Bytes data __attribute__((unused)), int bitpos
         BitStep dex __attribute__((unused)) = read_bits(data, p2, dist_extra_bits(dcode));
         int dist __attribute__((unused)) = (dist_base(dcode) + (dex).value);
         double copy_src __attribute__((unused)) = (opos - dist);
-        void * __let_val_3 __attribute__((unused));
-    int k = 0;
+        void * __let_val_3 __attribute__((unused)) = {0};
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k < match_len)) {
     (void)(bytes_set_(output, (opos + k), bytes_get(output, (copy_src + k))));
@@ -2351,7 +2351,7 @@ InflateStep inflate_stored_block(Bytes data __attribute__((unused)), int bitpos 
     int len __attribute__((unused)) = (len_lo | (len_hi << 8));
     int data_start __attribute__((unused)) = (start_byte + 4);
     void * __loop_result_25 __attribute__((unused));
-    int k = 0;
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k < len)) {
     (void)(bytes_set_(output, (out_pos + k), bytes_get(data, (data_start + k))));
@@ -2367,8 +2367,8 @@ InflateStep inflate_stored_block(Bytes data __attribute__((unused)), int bitpos 
 
 int inflate(Bytes data __attribute__((unused)), Bytes output __attribute__((unused)), Arena *dest __attribute__((unused))) {
     int __loop_result_26 __attribute__((unused));
-    int pos = 0;
-    int opos = 0;
+    int pos __attribute__((unused)) = 0;
+    int opos __attribute__((unused)) = 0;
     while (1) {
         BitStep bfinal_s __attribute__((unused)) = read_bit(data, pos);
         BitStep btype_s __attribute__((unused)) = read_bits(data, (bfinal_s).next, 2);
@@ -2439,17 +2439,17 @@ int chunk_is(Bytes data __attribute__((unused)), int pos __attribute__((unused))
 
 PngHeader png_scan_header(Bytes data __attribute__((unused))) {
     PngHeader __loop_result_27 __attribute__((unused));
-    int pos = 8;
-    int width = 0;
-    int height = 0;
-    int bit_depth = 0;
-    int color_type = 0;
-    int interlace = 0;
-    int idat_total = 0;
-    int plte_pos = 0;
-    int trns_pos = 0;
-    int trns_len = 0;
-    int saw_ihdr = 0;
+    int pos __attribute__((unused)) = 8;
+    int width __attribute__((unused)) = 0;
+    int height __attribute__((unused)) = 0;
+    int bit_depth __attribute__((unused)) = 0;
+    int color_type __attribute__((unused)) = 0;
+    int interlace __attribute__((unused)) = 0;
+    int idat_total __attribute__((unused)) = 0;
+    int plte_pos __attribute__((unused)) = 0;
+    int trns_pos __attribute__((unused)) = 0;
+    int trns_len __attribute__((unused)) = 0;
+    int saw_ihdr __attribute__((unused)) = 0;
     while (1) {
         if ((pos >= bytes_len(data))) {
         __loop_result_27 = PngHeader_new(width, height, bit_depth, color_type, interlace, idat_total, plte_pos, trns_pos, trns_len, saw_ihdr);
@@ -2596,9 +2596,9 @@ PngHeader png_scan_header(Bytes data __attribute__((unused))) {
 
 Bytes png_copy_idat(Bytes data __attribute__((unused)), int total __attribute__((unused)), Arena *dest __attribute__((unused))) {
     Bytes out __attribute__((unused)) = bytes_alloc(total, dest);
-    Bytes __let_val_1 __attribute__((unused));
-    double pos = 8;
-    double opos = 0;
+    Bytes __let_val_1 __attribute__((unused)) = {0};
+    double pos __attribute__((unused)) = 8;
+    double opos __attribute__((unused)) = 0;
     while (1) {
         if ((pos >= bytes_len(data))) {
         __let_val_1 = out;
@@ -2610,8 +2610,8 @@ Bytes png_copy_idat(Bytes data __attribute__((unused)), int total __attribute__(
         break;
         } else {
         if (chunk_is(data, (pos + 4), 73, 68, 65, 84)) {
-        void * __let_val_4 __attribute__((unused));
-    int k = 0;
+        void * __let_val_4 __attribute__((unused)) = {0};
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k < clen)) {
     (void)(bytes_set_(out, (opos + k), bytes_get(data, (pos + (8 + k)))));
@@ -2644,8 +2644,8 @@ Bytes png_copy_idat(Bytes data __attribute__((unused)), int total __attribute__(
 
 Bytes png_strip_zlib_wrapper(Bytes idat __attribute__((unused)), int deflate_len __attribute__((unused)), Arena *dest __attribute__((unused))) {
     Bytes dp __attribute__((unused)) = bytes_alloc(deflate_len, dest);
-    void * __let_val_2 __attribute__((unused));
-    int k = 0;
+    void * __let_val_2 __attribute__((unused)) = {0};
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k < deflate_len)) {
     (void)(bytes_set_(dp, k, bytes_get(idat, (k + 2))));
@@ -2692,13 +2692,13 @@ Bytes png_defilter(Bytes raw __attribute__((unused)), int width __attribute__((u
     int stride __attribute__((unused)) = (width * bpp);
     int rowlen __attribute__((unused)) = (1 + stride);
     Bytes recon __attribute__((unused)) = bytes_alloc((stride * height), dest);
-    void * __let_val_3 __attribute__((unused));
-    double r = 0;
+    void * __let_val_3 __attribute__((unused)) = {0};
+    double r __attribute__((unused)) = 0;
     while (1) {
         if ((r < height)) {
         int ftype __attribute__((unused)) = bytes_get(raw, (r * rowlen));
-        void * __let_val_5 __attribute__((unused));
-    int x = 0;
+        void * __let_val_5 __attribute__((unused)) = {0};
+    int x __attribute__((unused)) = 0;
     while (1) {
         if ((x < stride)) {
         int rawb __attribute__((unused)) = bytes_get(raw, ((r * rowlen) + (1 + x)));
@@ -2759,8 +2759,8 @@ PngImage png_decode(Bytes data __attribute__((unused)), Arena *dest __attribute_
     int plte_pos __attribute__((unused)) = (hdr).plte_pos;
     int trns_pos __attribute__((unused)) = (hdr).trns_pos;
     int trns_len __attribute__((unused)) = (hdr).trns_len;
-    void * __let_val_4 __attribute__((unused));
-    int i = 0;
+    void * __let_val_4 __attribute__((unused)) = {0};
+    int i __attribute__((unused)) = 0;
     while (1) {
         if ((i < (width * height))) {
         int idx __attribute__((unused)) = ((bpp == 1) ? bytes_get(recon, i) : 0);
@@ -2965,7 +2965,7 @@ int bit_at(int b __attribute__((unused)), int c __attribute__((unused))) {
 
 int draw_row(int ren __attribute__((unused)), int b __attribute__((unused)), int x __attribute__((unused)), int y __attribute__((unused)), int s __attribute__((unused))) {
     int __loop_result_28 __attribute__((unused));
-    int c = 0;
+    int c __attribute__((unused)) = 0;
     while (1) {
         if ((c >= 5)) {
         __loop_result_28 = 0;
@@ -2985,7 +2985,7 @@ int draw_glyph(int ren __attribute__((unused)), int ch __attribute__((unused)), 
     return 0;
     } else {
     int __loop_result_29 __attribute__((unused));
-    int r = 0;
+    int r __attribute__((unused)) = 0;
     while (1) {
         if ((r >= 8)) {
         __loop_result_29 = 0;
@@ -3004,7 +3004,7 @@ int draw_glyph(int ren __attribute__((unused)), int ch __attribute__((unused)), 
 int draw_str(int ren __attribute__((unused)), char * s __attribute__((unused)), int x __attribute__((unused)), int y __attribute__((unused))) {
     int n __attribute__((unused)) = length(s);
     int __loop_result_30 __attribute__((unused));
-    int i = 0;
+    int i __attribute__((unused)) = 0;
     while (1) {
         if ((i >= n)) {
         __loop_result_30 = 0;
@@ -3049,7 +3049,7 @@ int skip_end_(char * page __attribute__((unused)), int i __attribute__((unused))
 
 int href_start(char * page __attribute__((unused)), int i __attribute__((unused)), int lim __attribute__((unused))) {
     int __loop_result_31 __attribute__((unused));
-    int k = (i + 2);
+    int k __attribute__((unused)) = (i + 2);
     while (1) {
         if (((k + 6) >= lim)) {
         __loop_result_31 = -1;
@@ -3077,7 +3077,7 @@ int href_start(char * page __attribute__((unused)), int i __attribute__((unused)
 int href_end(char * page __attribute__((unused)), int s __attribute__((unused)), int lim __attribute__((unused))) {
     int q __attribute__((unused)) = char_at(page, (s - 1));
     int __loop_result_32 __attribute__((unused));
-    int k = s;
+    int k __attribute__((unused)) = s;
     while (1) {
         if ((k >= lim)) {
         __loop_result_32 = -1;
@@ -3136,8 +3136,8 @@ int digit_(int c __attribute__((unused))) {
 
 int hash_range(char * page __attribute__((unused)), int a __attribute__((unused)), int b __attribute__((unused))) {
     int __loop_result_33 __attribute__((unused));
-    int k = a;
-    int h = 7;
+    int k __attribute__((unused)) = a;
+    int h __attribute__((unused)) = 7;
     while (1) {
         if ((k >= b)) {
         __loop_result_33 = h;
@@ -3156,7 +3156,7 @@ int hash_range(char * page __attribute__((unused)), int a __attribute__((unused)
 int word_eq(char * page __attribute__((unused)), int a __attribute__((unused)), int b __attribute__((unused)), char * lit __attribute__((unused))) {
     if (((b - a) == length(lit))) {
     int __loop_result_34 __attribute__((unused));
-    int k = 0;
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k >= (b - a))) {
         __loop_result_34 = 1;
@@ -3188,7 +3188,7 @@ int has_at(char * page __attribute__((unused)), int s __attribute__((unused)), i
 
 int find_in(char * page __attribute__((unused)), int ch __attribute__((unused)), int a __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_35 __attribute__((unused));
-    int k = a;
+    int k __attribute__((unused)) = a;
     while (1) {
         if ((k >= e)) {
         __loop_result_35 = -1;
@@ -3209,7 +3209,7 @@ int find_in(char * page __attribute__((unused)), int ch __attribute__((unused)),
 
 int skip_ws(char * page __attribute__((unused)), int i __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_36 __attribute__((unused));
-    int k = i;
+    int k __attribute__((unused)) = i;
     while (1) {
         if ((k >= e)) {
         __loop_result_36 = e;
@@ -3230,7 +3230,7 @@ int skip_ws(char * page __attribute__((unused)), int i __attribute__((unused)), 
 
 int trim_end(char * page __attribute__((unused)), int s __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_37 __attribute__((unused));
-    int k = e;
+    int k __attribute__((unused)) = e;
     while (1) {
         if ((k <= s)) {
         __loop_result_37 = s;
@@ -3251,7 +3251,7 @@ int trim_end(char * page __attribute__((unused)), int s __attribute__((unused)),
 
 int tok_end(char * page __attribute__((unused)), int a __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_38 __attribute__((unused));
-    int k = a;
+    int k __attribute__((unused)) = a;
     while (1) {
         if ((k >= e)) {
         __loop_result_38 = e;
@@ -3276,8 +3276,8 @@ int ret_pos(int k __attribute__((unused)), int v __attribute__((unused))) {
 }
 
 int scan_int(char * page __attribute__((unused)), int i __attribute__((unused)), int e __attribute__((unused))) {
-    int __let_val_5 __attribute__((unused));
-    int k = i;
+    int __let_val_5 __attribute__((unused)) = {0};
+    int k __attribute__((unused)) = i;
     while (1) {
         if ((k >= e)) {
         __let_val_5 = e;
@@ -3295,8 +3295,8 @@ int scan_int(char * page __attribute__((unused)), int i __attribute__((unused)),
     }
     int st __attribute__((unused)) = __let_val_5;
     int __loop_result_39 __attribute__((unused));
-    int m = st;
-    int v = 0;
+    int m __attribute__((unused)) = st;
+    int v __attribute__((unused)) = 0;
     while (1) {
         if (((m < e) && digit_(char_at(page, m)))) {
         int __recur_tmp_0 = (m + 1);
@@ -3314,7 +3314,7 @@ int scan_int(char * page __attribute__((unused)), int i __attribute__((unused)),
 
 int skip_digits(char * page __attribute__((unused)), int i __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_40 __attribute__((unused));
-    int k = i;
+    int k __attribute__((unused)) = i;
     while (1) {
         if (((k < e) && digit_(char_at(page, k)))) {
         int __recur_tmp_0 = (k + 1);
@@ -3334,8 +3334,8 @@ int hexd(int c __attribute__((unused))) {
 
 int hex_n(char * page __attribute__((unused)), int s __attribute__((unused)), int cnt __attribute__((unused))) {
     int __loop_result_41 __attribute__((unused));
-    int k = 0;
-    int acc = 0;
+    int k __attribute__((unused)) = 0;
+    int acc __attribute__((unused)) = 0;
     while (1) {
         if ((k >= cnt)) {
         __loop_result_41 = acc;
@@ -3370,7 +3370,7 @@ int hex3(char * page __attribute__((unused)), int s __attribute__((unused))) {
 
 int backdrop(void) {
     int __loop_result_42 __attribute__((unused));
-    int d = slot_get(31);
+    int d __attribute__((unused)) = slot_get(31);
     while (1) {
         if ((d < 0)) {
         if ((slot_get(296) >= 0)) {
@@ -3438,7 +3438,7 @@ int chan255(char * page __attribute__((unused)), int i __attribute__((unused)), 
 
 int alpha_skip(char * page __attribute__((unused)), int i __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_43 __attribute__((unused));
-    int k = i;
+    int k __attribute__((unused)) = i;
     while (1) {
         if ((k >= e)) {
         __loop_result_43 = e;
@@ -3566,8 +3566,8 @@ int parse_color(char * page __attribute__((unused)), int s0 __attribute__((unuse
 
 int ctok_end(char * page __attribute__((unused)), int a __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_44 __attribute__((unused));
-    int k = a;
-    int depth = 0;
+    int k __attribute__((unused)) = a;
+    int depth __attribute__((unused)) = 0;
     while (1) {
         if ((k >= e)) {
         __loop_result_44 = e;
@@ -3607,7 +3607,7 @@ int ctok_end(char * page __attribute__((unused)), int a __attribute__((unused)),
 
 int skip_wsc(char * page __attribute__((unused)), int i __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_45 __attribute__((unused));
-    int k = i;
+    int k __attribute__((unused)) = i;
     while (1) {
         if ((k >= e)) {
         __loop_result_45 = e;
@@ -3642,7 +3642,7 @@ int color_next(char * page __attribute__((unused)), int a __attribute__((unused)
 
 int first_color(char * page __attribute__((unused)), int vs __attribute__((unused)), int ve __attribute__((unused))) {
     int __loop_result_46 __attribute__((unused));
-    int k = vs;
+    int k __attribute__((unused)) = vs;
     while (1) {
         int a __attribute__((unused)) = skip_wsc(page, k, ve);
         if ((a >= ve)) {
@@ -3706,7 +3706,7 @@ int len_num(char * page __attribute__((unused)), int s __attribute__((unused)), 
 
 int unit_end(char * page __attribute__((unused)), int u __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_47 __attribute__((unused));
-    int k = u;
+    int k __attribute__((unused)) = u;
     while (1) {
         if (((k < e) && (letter_(char_at(page, k)) || (char_at(page, k) == 37)))) {
         int __recur_tmp_0 = (k + 1);
@@ -3837,7 +3837,7 @@ int min255(int v __attribute__((unused))) {
 
 int has_tok(char * page __attribute__((unused)), int vs __attribute__((unused)), int ve __attribute__((unused)), char * lit __attribute__((unused))) {
     int __loop_result_48 __attribute__((unused));
-    int k = vs;
+    int k __attribute__((unused)) = vs;
     while (1) {
         int a __attribute__((unused)) = skip_ws(page, k, ve);
         if ((a >= ve)) {
@@ -3880,7 +3880,7 @@ int push_len(int v __attribute__((unused))) {
 int parse_lens(char * page __attribute__((unused)), int vs __attribute__((unused)), int ve __attribute__((unused))) {
     (void)(slot_set(608, 0));
     int __loop_result_49 __attribute__((unused));
-    int k = vs;
+    int k __attribute__((unused)) = vs;
     while (1) {
         int a __attribute__((unused)) = skip_ws(page, k, ve);
         if (((a >= ve) || (slot_get(608) >= 4))) {
@@ -4097,7 +4097,7 @@ int fill_row(int r __attribute__((unused)), int upto __attribute__((unused)), in
     return 0;
     } else {
     int __loop_result_50 __attribute__((unused));
-    int d = fill_start(r);
+    int d __attribute__((unused)) = fill_start(r);
     while (1) {
         if ((d > upto)) {
         __loop_result_50 = 0;
@@ -4124,7 +4124,7 @@ int ensure_fill(int r __attribute__((unused))) {
 
 int blank_rows(int n __attribute__((unused)), int upto __attribute__((unused))) {
     int __loop_result_51 __attribute__((unused));
-    int k = 0;
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k >= n)) {
         __loop_result_51 = 0;
@@ -4207,7 +4207,7 @@ int do_hr(void) {
 
 int md_pop_line(void) {
     int __loop_result_52 __attribute__((unused));
-    int k = 0;
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((((slot_get(31) > 0) && (tget(21) >= 1)) && (tget(21) <= 3))) {
         int p __attribute__((unused)) = pop_entry();
@@ -4224,7 +4224,7 @@ int md_pop_line(void) {
 
 int pre_open(void) {
     int __loop_result_53 __attribute__((unused));
-    int d = slot_get(31);
+    int d __attribute__((unused)) = slot_get(31);
     while (1) {
         if ((d < 1)) {
         __loop_result_53 = 0;
@@ -4304,7 +4304,7 @@ int link_color_(void) {
     } else {
     int h __attribute__((unused)) = hash_range("a", 0, 1);
     int __loop_result_54 __attribute__((unused));
-    int d = slot_get(31);
+    int d __attribute__((unused)) = slot_get(31);
     while (1) {
         if ((d < 1)) {
         __loop_result_54 = 0;
@@ -4381,7 +4381,7 @@ int space_wraps_(void) {
 
 int word_len(char * page __attribute__((unused)), int i __attribute__((unused)), int lim __attribute__((unused))) {
     int __loop_result_55 __attribute__((unused));
-    int k = i;
+    int k __attribute__((unused)) = i;
     while (1) {
         if (((k >= lim) || ((k - i) >= 80))) {
         __loop_result_55 = (k - i);
@@ -4455,7 +4455,7 @@ int put_char(int c __attribute__((unused)), int i __attribute__((unused)), int r
 int name_end(char * page __attribute__((unused)), int s __attribute__((unused)), int lim __attribute__((unused))) {
     if (((s < lim) && letter_(char_at(page, s)))) {
     int __loop_result_56 __attribute__((unused));
-    int k = s;
+    int k __attribute__((unused)) = s;
     while (1) {
         if (((k < lim) && (letter_(char_at(page, k)) || digit_(char_at(page, k))))) {
         int __recur_tmp_0 = (k + 1);
@@ -4500,9 +4500,9 @@ int fx_blk(char * page __attribute__((unused)), int lt __attribute__((unused)), 
 
 int flex_count(char * page __attribute__((unused)), int from __attribute__((unused)), int rev __attribute__((unused))) {
     int __loop_result_57 __attribute__((unused));
-    int k = from;
-    int depth = 0;
-    int n = 0;
+    int k __attribute__((unused)) = from;
+    int depth __attribute__((unused)) = 0;
+    int n __attribute__((unused)) = 0;
     while (1) {
         int lt __attribute__((unused)) = find_in(page, 60, k, rev);
         int gt __attribute__((unused)) = ((lt < 0) ? -1 : find_in(page, 62, lt, rev));
@@ -4563,7 +4563,7 @@ int ua_h(int scale __attribute__((unused)), int bold __attribute__((unused)), in
 
 int li_open(void) {
     int __loop_result_58 __attribute__((unused));
-    int d = (slot_get(31) - 1);
+    int d __attribute__((unused)) = (slot_get(31) - 1);
     while (1) {
         if ((d < 1)) {
         __loop_result_58 = 0;
@@ -4885,7 +4885,7 @@ int font_size_set(char * page __attribute__((unused)), int vs __attribute__((unu
 
 int tok_unit_(char * page __attribute__((unused)), int a __attribute__((unused)), int b __attribute__((unused))) {
     int __loop_result_59 __attribute__((unused));
-    int k = a;
+    int k __attribute__((unused)) = a;
     while (1) {
         if ((k >= b)) {
         __loop_result_59 = 0;
@@ -4911,7 +4911,7 @@ int font_tok(char * page __attribute__((unused)), int a __attribute__((unused)),
 
 int font_short(char * page __attribute__((unused)), int vs __attribute__((unused)), int ve __attribute__((unused))) {
     int __loop_result_60 __attribute__((unused));
-    int k = vs;
+    int k __attribute__((unused)) = vs;
     while (1) {
         int a __attribute__((unused)) = skip_ws(page, k, ve);
         if ((a >= ve)) {
@@ -4976,9 +4976,9 @@ int apply_prop(char * page __attribute__((unused)), int ns __attribute__((unused
 
 int decl_end(char * t __attribute__((unused)), int i __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_61 __attribute__((unused));
-    int k = i;
-    int depth = 0;
-    int q = 0;
+    int k __attribute__((unused)) = i;
+    int depth __attribute__((unused)) = 0;
+    int q __attribute__((unused)) = 0;
     while (1) {
         if ((k >= e)) {
         __loop_result_61 = e;
@@ -5054,8 +5054,8 @@ int decl_end(char * t __attribute__((unused)), int i __attribute__((unused)), in
 
 int paren_close(char * t __attribute__((unused)), int i __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_62 __attribute__((unused));
-    int k = i;
-    int depth = 1;
+    int k __attribute__((unused)) = i;
+    int depth __attribute__((unused)) = 1;
     while (1) {
         if ((k >= e)) {
         __loop_result_62 = e;
@@ -5113,7 +5113,7 @@ int imp_pos(char * t __attribute__((unused)), int vs __attribute__((unused)), in
 
 int var_find(int h __attribute__((unused))) {
     int __loop_result_63 __attribute__((unused));
-    int k = 0;
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k >= slot_get(1740))) {
         __loop_result_63 = -1;
@@ -5158,7 +5158,7 @@ int var_put(int h __attribute__((unused)), int src __attribute__((unused)), int 
 
 int collect_vars(char * t __attribute__((unused)), int src __attribute__((unused)), int ds __attribute__((unused)), int de __attribute__((unused))) {
     int __loop_result_64 __attribute__((unused));
-    int i = ds;
+    int i __attribute__((unused)) = ds;
     while (1) {
         int a __attribute__((unused)) = skip_ws(t, i, de);
         if ((a >= de)) {
@@ -5187,7 +5187,7 @@ int collect_vars(char * t __attribute__((unused)), int src __attribute__((unused
 
 int find_var(char * t __attribute__((unused)), int s __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_65 __attribute__((unused));
-    int k = s;
+    int k __attribute__((unused)) = s;
     while (1) {
         if (((k + 4) > e)) {
         __loop_result_65 = -1;
@@ -5262,7 +5262,7 @@ int decl_apply(char * t __attribute__((unused)), char * page __attribute__((unus
 
 int apply_decls(char * t __attribute__((unused)), char * page __attribute__((unused)), int ds __attribute__((unused)), int de __attribute__((unused)), int mode __attribute__((unused))) {
     int __loop_result_66 __attribute__((unused));
-    int i = ds;
+    int i __attribute__((unused)) = ds;
     while (1) {
         int a __attribute__((unused)) = skip_ws(t, i, de);
         if ((a >= de)) {
@@ -5293,7 +5293,7 @@ int apply_decls(char * t __attribute__((unused)), char * page __attribute__((unu
 
 int comment_end(char * page __attribute__((unused)), int k __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_67 __attribute__((unused));
-    int m = k;
+    int m __attribute__((unused)) = k;
     while (1) {
         if (((m + 1) >= e)) {
         __loop_result_67 = e;
@@ -5314,7 +5314,7 @@ int comment_end(char * page __attribute__((unused)), int k __attribute__((unused
 
 int css_skip(char * page __attribute__((unused)), int i __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_68 __attribute__((unused));
-    int k = i;
+    int k __attribute__((unused)) = i;
     while (1) {
         if ((k >= e)) {
         __loop_result_68 = e;
@@ -5342,8 +5342,8 @@ int css_skip(char * page __attribute__((unused)), int i __attribute__((unused)),
 
 int skip_block(char * page __attribute__((unused)), int b __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_69 __attribute__((unused));
-    int k = b;
-    int depth = 0;
+    int k __attribute__((unused)) = b;
+    int depth __attribute__((unused)) = 0;
     while (1) {
         if ((k >= e)) {
         __loop_result_69 = e;
@@ -5383,7 +5383,7 @@ int skip_block(char * page __attribute__((unused)), int b __attribute__((unused)
 
 int id_end(char * t __attribute__((unused)), int s __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_70 __attribute__((unused));
-    int k = s;
+    int k __attribute__((unused)) = s;
     while (1) {
         if ((k >= e)) {
         __loop_result_70 = e;
@@ -5413,8 +5413,8 @@ int xset(int d __attribute__((unused)), int f __attribute__((unused)), int v __a
 
 int bracket_close(char * t __attribute__((unused)), int i __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_71 __attribute__((unused));
-    int k = i;
-    int q = 0;
+    int k __attribute__((unused)) = i;
+    int q __attribute__((unused)) = 0;
     while (1) {
         if ((k >= e)) {
         __loop_result_71 = e;
@@ -5462,7 +5462,7 @@ int bracket_close(char * t __attribute__((unused)), int i __attribute__((unused)
 
 int quote_close(char * t __attribute__((unused)), int i __attribute__((unused)), int q __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_72 __attribute__((unused));
-    int k = i;
+    int k __attribute__((unused)) = i;
     while (1) {
         if ((k >= e)) {
         __loop_result_72 = e;
@@ -5484,7 +5484,7 @@ int quote_close(char * t __attribute__((unused)), int i __attribute__((unused)),
 int rng_ieq(char * t __attribute__((unused)), int a __attribute__((unused)), int b __attribute__((unused)), char * p __attribute__((unused)), int c __attribute__((unused)), int d __attribute__((unused))) {
     if (((b - a) == (d - c))) {
     int __loop_result_73 __attribute__((unused));
-    int k = 0;
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k >= (b - a))) {
         __loop_result_73 = 1;
@@ -5509,7 +5509,7 @@ int rng_ieq(char * t __attribute__((unused)), int a __attribute__((unused)), int
 int rng_eq(char * t __attribute__((unused)), int a __attribute__((unused)), int b __attribute__((unused)), char * p __attribute__((unused)), int c __attribute__((unused)), int d __attribute__((unused))) {
     if (((b - a) == (d - c))) {
     int __loop_result_74 __attribute__((unused));
-    int k = 0;
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k >= (b - a))) {
         __loop_result_74 = 1;
@@ -5533,7 +5533,7 @@ int rng_eq(char * t __attribute__((unused)), int a __attribute__((unused)), int 
 
 int attr_name_end(char * p __attribute__((unused)), int a __attribute__((unused)), int te __attribute__((unused))) {
     int __loop_result_75 __attribute__((unused));
-    int k = a;
+    int k __attribute__((unused)) = a;
     while (1) {
         if ((k >= te)) {
         __loop_result_75 = te;
@@ -5555,7 +5555,7 @@ int attr_name_end(char * p __attribute__((unused)), int a __attribute__((unused)
 
 int unq_end(char * p __attribute__((unused)), int a __attribute__((unused)), int te __attribute__((unused))) {
     int __loop_result_76 __attribute__((unused));
-    int k = a;
+    int k __attribute__((unused)) = a;
     while (1) {
         if ((k >= te)) {
         __loop_result_76 = te;
@@ -5577,7 +5577,7 @@ int unq_end(char * p __attribute__((unused)), int a __attribute__((unused)), int
 
 int attr_scan(char * t __attribute__((unused)), int na __attribute__((unused)), int nb __attribute__((unused)), char * p __attribute__((unused)), int k0 __attribute__((unused)), int te __attribute__((unused))) {
     int __loop_result_77 __attribute__((unused));
-    int k = k0;
+    int k __attribute__((unused)) = k0;
     while (1) {
         int a __attribute__((unused)) = skip_ws(p, k, te);
         if (((a >= te) || ((char_at(p, a) == 47) || (char_at(p, a) == 62)))) {
@@ -5638,7 +5638,7 @@ int s_contains(char * t __attribute__((unused)), int xs __attribute__((unused)),
     return 0;
     } else {
     int __loop_result_78 __attribute__((unused));
-    int k = ps;
+    int k __attribute__((unused)) = ps;
     while (1) {
         if (((k + (xe - xs)) > pe)) {
         __loop_result_78 = 0;
@@ -5660,7 +5660,7 @@ int s_contains(char * t __attribute__((unused)), int xs __attribute__((unused)),
 
 int s_word(char * t __attribute__((unused)), int xs __attribute__((unused)), int xe __attribute__((unused)), char * p __attribute__((unused)), int ps __attribute__((unused)), int pe __attribute__((unused))) {
     int __loop_result_79 __attribute__((unused));
-    int k = ps;
+    int k __attribute__((unused)) = ps;
     while (1) {
         int a __attribute__((unused)) = skip_ws(p, k, pe);
         if ((a >= pe)) {
@@ -5705,7 +5705,7 @@ int attr_op(char * t __attribute__((unused)), int op __attribute__((unused)), in
 
 int attr_sel_end(char * t __attribute__((unused)), int a __attribute__((unused)), int q __attribute__((unused))) {
     int __loop_result_80 __attribute__((unused));
-    int k = a;
+    int k __attribute__((unused)) = a;
     while (1) {
         if ((k >= q)) {
         __loop_result_80 = q;
@@ -5784,8 +5784,8 @@ int cls_hit(char * t __attribute__((unused)), char * p __attribute__((unused)), 
 
 int comma_top(char * t __attribute__((unused)), int i __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_81 __attribute__((unused));
-    int k = i;
-    int depth = 0;
+    int k __attribute__((unused)) = i;
+    int depth __attribute__((unused)) = 0;
     while (1) {
         if ((k >= e)) {
         __loop_result_81 = e;
@@ -5825,7 +5825,7 @@ int comma_top(char * t __attribute__((unused)), int i __attribute__((unused)), i
 
 int list_any(char * t __attribute__((unused)), char * p __attribute__((unused)), int s __attribute__((unused)), int e __attribute__((unused)), int d __attribute__((unused))) {
     int __loop_result_82 __attribute__((unused));
-    int k = s;
+    int k __attribute__((unused)) = s;
     while (1) {
         if ((k >= e)) {
         __loop_result_82 = 0;
@@ -5923,8 +5923,8 @@ int cmp_step(char * t __attribute__((unused)), char * p __attribute__((unused)),
 
 int compound_start(char * t __attribute__((unused)), int s __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_83 __attribute__((unused));
-    int k = e;
-    int depth = 0;
+    int k __attribute__((unused)) = e;
+    int depth __attribute__((unused)) = 0;
     while (1) {
         if ((k <= s)) {
         __loop_result_83 = s;
@@ -5988,7 +5988,7 @@ int sel_left(char * t __attribute__((unused)), char * p __attribute__((unused)),
 
 int sel_any_ancestor(char * t __attribute__((unused)), char * p __attribute__((unused)), int s __attribute__((unused)), int q __attribute__((unused)), int a __attribute__((unused))) {
     int __loop_result_84 __attribute__((unused));
-    int k = a;
+    int k __attribute__((unused)) = a;
     while (1) {
         if ((k < 1)) {
         __loop_result_84 = 0;
@@ -6009,9 +6009,9 @@ int sel_any_ancestor(char * t __attribute__((unused)), char * p __attribute__((u
 
 int sel_spec(char * t __attribute__((unused)), int s __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_85 __attribute__((unused));
-    int k = s;
-    int sp = 0;
-    int prev = 32;
+    int k __attribute__((unused)) = s;
+    int sp __attribute__((unused)) = 0;
+    int prev __attribute__((unused)) = 32;
     while (1) {
         if ((k >= e)) {
         __loop_result_85 = sp;
@@ -6092,8 +6092,8 @@ int sel_spec(char * t __attribute__((unused)), int s __attribute__((unused)), in
 
 int sel_ok_(char * t __attribute__((unused)), int s __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_86 __attribute__((unused));
-    int k = s;
-    int depth = 0;
+    int k __attribute__((unused)) = s;
+    int depth __attribute__((unused)) = 0;
     while (1) {
         if ((k >= e)) {
         __loop_result_86 = 1;
@@ -6138,7 +6138,7 @@ int sel_ok_(char * t __attribute__((unused)), int s __attribute__((unused)), int
 
 int rule_pos(int sp __attribute__((unused)), int n __attribute__((unused))) {
     int __loop_result_87 __attribute__((unused));
-    int k = 0;
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k >= n)) {
         __loop_result_87 = n;
@@ -6159,7 +6159,7 @@ int rule_pos(int sp __attribute__((unused)), int n __attribute__((unused))) {
 
 int rule_shift(int pos __attribute__((unused)), int n __attribute__((unused))) {
     int __loop_result_88 __attribute__((unused));
-    int k = (n - 1);
+    int k __attribute__((unused)) = (n - 1);
     while (1) {
         if ((k < pos)) {
         __loop_result_88 = 0;
@@ -6203,7 +6203,7 @@ int add_rule(char * t __attribute__((unused)), int src __attribute__((unused)), 
 
 int add_selectors(char * t __attribute__((unused)), int src __attribute__((unused)), int a __attribute__((unused)), int b __attribute__((unused)), int ds __attribute__((unused)), int de __attribute__((unused))) {
     int __loop_result_89 __attribute__((unused));
-    int k = a;
+    int k __attribute__((unused)) = a;
     while (1) {
         if ((k >= b)) {
         __loop_result_89 = 0;
@@ -6264,7 +6264,7 @@ int mq_cond(char * t __attribute__((unused)), int s __attribute__((unused)), int
 
 int mq_word_end(char * t __attribute__((unused)), int a __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_90 __attribute__((unused));
-    int k = a;
+    int k __attribute__((unused)) = a;
     while (1) {
         if ((k >= e)) {
         __loop_result_90 = e;
@@ -6290,7 +6290,7 @@ int mq_type_ok(char * t __attribute__((unused)), int a __attribute__((unused)), 
 
 int mq_and(char * t __attribute__((unused)), int s __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_91 __attribute__((unused));
-    int k = s;
+    int k __attribute__((unused)) = s;
     while (1) {
         int a __attribute__((unused)) = skip_ws(t, k, e);
         if ((a >= e)) {
@@ -6339,7 +6339,7 @@ int media_match(char * t __attribute__((unused)), int s __attribute__((unused)),
     return 1;
     } else {
     int __loop_result_92 __attribute__((unused));
-    int k = s;
+    int k __attribute__((unused)) = s;
     while (1) {
         if ((k >= e)) {
         __loop_result_92 = 0;
@@ -6370,7 +6370,7 @@ int sh_set(int k __attribute__((unused)), int f __attribute__((unused)), int v _
 
 int sh_find(int key __attribute__((unused)), int kind __attribute__((unused))) {
     int __loop_result_93 __attribute__((unused));
-    int k = 0;
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k >= slot_get(1640))) {
         __loop_result_93 = -1;
@@ -6420,7 +6420,7 @@ int sh_entry(int key __attribute__((unused)), int kind __attribute__((unused)), 
 
 int sh_owner(int pos __attribute__((unused))) {
     int __loop_result_94 __attribute__((unused));
-    int k = 0;
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k >= slot_get(1640))) {
         __loop_result_94 = -1;
@@ -6523,9 +6523,9 @@ int css_at_block(char * t __attribute__((unused)), int src __attribute__((unused
 
 int at_prelude_end(char * t __attribute__((unused)), int i __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_95 __attribute__((unused));
-    int k = i;
-    int depth = 0;
-    int q = 0;
+    int k __attribute__((unused)) = i;
+    int depth __attribute__((unused)) = 0;
+    int q __attribute__((unused)) = 0;
     while (1) {
         if ((k >= e)) {
         __loop_result_95 = e;
@@ -6626,7 +6626,7 @@ int parse_rule(char * t __attribute__((unused)), int src __attribute__((unused))
 
 int parse_css(char * t __attribute__((unused)), int src __attribute__((unused)), int s __attribute__((unused)), int e __attribute__((unused)), int depth __attribute__((unused))) {
     int __loop_result_96 __attribute__((unused));
-    int i = s;
+    int i __attribute__((unused)) = s;
     while (1) {
         int a __attribute__((unused)) = css_skip(t, i, e);
         if ((a >= e)) {
@@ -6655,7 +6655,7 @@ int parse_css(char * t __attribute__((unused)), int src __attribute__((unused)),
 
 int style_close(char * page __attribute__((unused)), int k __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_97 __attribute__((unused));
-    int m = k;
+    int m __attribute__((unused)) = k;
     while (1) {
         if (((m + 7) >= e)) {
         __loop_result_97 = e;
@@ -6721,7 +6721,7 @@ int link_at(char * page __attribute__((unused)), int i __attribute__((unused)), 
 
 int scan_styles(char * page __attribute__((unused)), int start __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_98 __attribute__((unused));
-    int i = start;
+    int i __attribute__((unused)) = start;
     while (1) {
         if (((i + 7) >= e)) {
         __loop_result_98 = 0;
@@ -6756,7 +6756,7 @@ int scan_styles(char * page __attribute__((unused)), int start __attribute__((un
 int attr_start(char * page __attribute__((unused)), int a __attribute__((unused)), int b __attribute__((unused)), char * lit __attribute__((unused))) {
     int n __attribute__((unused)) = length(lit);
     int __loop_result_99 __attribute__((unused));
-    int k = a;
+    int k __attribute__((unused)) = a;
     while (1) {
         if (((k + (n + 1)) >= b)) {
         __loop_result_99 = -1;
@@ -6777,7 +6777,7 @@ int attr_start(char * page __attribute__((unused)), int a __attribute__((unused)
 
 int class_has_(char * page __attribute__((unused)), int cs __attribute__((unused)), int ce __attribute__((unused)), int h __attribute__((unused))) {
     int __loop_result_100 __attribute__((unused));
-    int k = cs;
+    int k __attribute__((unused)) = cs;
     while (1) {
         int a __attribute__((unused)) = skip_ws(page, k, ce);
         if ((a >= ce)) {
@@ -6800,7 +6800,7 @@ int class_has_(char * page __attribute__((unused)), int cs __attribute__((unused
 
 int apply_rules(char * page __attribute__((unused)), int d __attribute__((unused)), int mode __attribute__((unused))) {
     int __loop_result_101 __attribute__((unused));
-    int k = 0;
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k >= slot_get(30))) {
         __loop_result_101 = 0;
@@ -7012,7 +7012,7 @@ int push_styled(char * page __attribute__((unused)), int ns __attribute__((unuse
 
 int img_find(int pos __attribute__((unused))) {
     int __loop_result_102 __attribute__((unused));
-    int k = 0;
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k >= slot_get(622))) {
         __loop_result_102 = -1;
@@ -7070,9 +7070,9 @@ int attr_int(char * page __attribute__((unused)), int ne __attribute__((unused))
 int img_scan(int id __attribute__((unused)), int sy __attribute__((unused)), int py __attribute__((unused)), int x0 __attribute__((unused)), int dw __attribute__((unused)), int nw __attribute__((unused))) {
     int ren __attribute__((unused)) = slot_get(38);
     int __loop_result_103 __attribute__((unused));
-    int dx = 0;
-    int rs = 0;
-    int rc = -2;
+    int dx __attribute__((unused)) = 0;
+    int rs __attribute__((unused)) = 0;
+    int rc __attribute__((unused)) = -2;
     while (1) {
         if ((dx >= dw)) {
         if ((rc >= 0)) {
@@ -7113,7 +7113,7 @@ int img_paint(int id __attribute__((unused)), int x0 __attribute__((unused)), in
     int top __attribute__((unused)) = slot_get(37);
     int bot __attribute__((unused)) = (slot_get(37) + (slot_get(35) * 18));
     int __loop_result_104 __attribute__((unused));
-    int dy = 0;
+    int dy __attribute__((unused)) = 0;
     while (1) {
         if ((dy >= dh)) {
         __loop_result_104 = 0;
@@ -7136,7 +7136,7 @@ int img_alt(char * page __attribute__((unused)), int ne __attribute__((unused)),
     } else {
     int e __attribute__((unused)) = href_end(page, s, te);
     int __loop_result_105 __attribute__((unused));
-    int k = s;
+    int k __attribute__((unused)) = s;
     while (1) {
         if (((k >= e) || ((k - s) >= 40))) {
         __loop_result_105 = 0;
@@ -7247,7 +7247,7 @@ int fm_put(int k __attribute__((unused)), int i __attribute__((unused)), int c _
 
 int fm_find(int pos __attribute__((unused))) {
     int __loop_result_106 __attribute__((unused));
-    int k = 0;
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k >= slot_get(1089))) {
         __loop_result_106 = -1;
@@ -7313,8 +7313,8 @@ int fm_name_hash(char * page __attribute__((unused)), int ne __attribute__((unus
 
 int fm_copy(int k __attribute__((unused)), char * page __attribute__((unused)), int s __attribute__((unused)), int e __attribute__((unused))) {
     int __loop_result_107 __attribute__((unused));
-    int i = s;
-    int n = 0;
+    int i __attribute__((unused)) = s;
+    int n __attribute__((unused)) = 0;
     while (1) {
         if (((i >= e) || (n >= 32))) {
         __loop_result_107 = fm_set(k, 1, n);
@@ -7344,7 +7344,7 @@ int fm_copy(int k __attribute__((unused)), char * page __attribute__((unused)), 
 
 int fm_checked_(char * page __attribute__((unused)), int ne __attribute__((unused)), int te __attribute__((unused))) {
     int __loop_result_108 __attribute__((unused));
-    int i = ne;
+    int i __attribute__((unused)) = ne;
     while (1) {
         if (((i + 7) > te)) {
         __loop_result_108 = 0;
@@ -7423,8 +7423,8 @@ int fm_glyphs(int k __attribute__((unused)), int px __attribute__((unused)), int
     int n __attribute__((unused)) = fm_get(k, 1);
     int st __attribute__((unused)) = ((n > (size - 1)) ? (n - (size - 1)) : 0);
     int c0 __attribute__((unused)) = sdl2_raw_set_draw_color(ren, 216, 216, 216, 255);
-    int __let_val_6 __attribute__((unused));
-    int i = st;
+    int __let_val_6 __attribute__((unused)) = {0};
+    int i __attribute__((unused)) = st;
     while (1) {
         if ((i >= n)) {
         __let_val_6 = 0;
@@ -7466,7 +7466,7 @@ int fm_field(int k __attribute__((unused)), int size __attribute__((unused)), in
 
 int fm_radio_off(int k __attribute__((unused))) {
     int __loop_result_109 __attribute__((unused));
-    int j = 0;
+    int j __attribute__((unused)) = 0;
     while (1) {
         if ((j >= slot_get(1089))) {
         __loop_result_109 = 0;
@@ -7526,7 +7526,7 @@ int fm_label(char * src __attribute__((unused)), int s __attribute__((unused)), 
     int cw __attribute__((unused)) = (6 * sc);
     int c0 __attribute__((unused)) = sdl2_raw_set_draw_color(ren, 216, 216, 216, 255);
     int __loop_result_110 __attribute__((unused));
-    int i = s;
+    int i __attribute__((unused)) = s;
     while (1) {
         if (((i >= e) || ((i - s) >= 24))) {
         __loop_result_110 = 0;
@@ -7682,7 +7682,7 @@ int q_close(char * page __attribute__((unused)), int ns __attribute__((unused)),
 int bool_attr_(char * page __attribute__((unused)), int ne __attribute__((unused)), int te __attribute__((unused)), char * lit __attribute__((unused))) {
     int n __attribute__((unused)) = length(lit);
     int __loop_result_111 __attribute__((unused));
-    int i = ne;
+    int i __attribute__((unused)) = ne;
     while (1) {
         if (((i + n) > te)) {
         __loop_result_111 = 0;
@@ -7703,7 +7703,7 @@ int bool_attr_(char * page __attribute__((unused)), int ne __attribute__((unused
 
 int tg_find(int pos __attribute__((unused))) {
     int __loop_result_112 __attribute__((unused));
-    int k = 0;
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k >= slot_get(638))) {
         __loop_result_112 = -1;
@@ -7844,7 +7844,7 @@ int tb_store(int col __attribute__((unused)), int n __attribute__((unused)), int
 
 int tb_reset(void) {
     int __loop_result_113 __attribute__((unused));
-    int k = 0;
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k >= 8)) {
         __loop_result_113 = 0;
@@ -7861,8 +7861,8 @@ int tb_reset(void) {
 
 int tb_offsets(void) {
     int __loop_result_114 __attribute__((unused));
-    int k = 0;
-    int acc = 0;
+    int k __attribute__((unused)) = 0;
+    int acc __attribute__((unused)) = 0;
     while (1) {
         if ((k >= 8)) {
         __loop_result_114 = slot_set(645, acc);
@@ -7882,10 +7882,10 @@ int tb_offsets(void) {
 
 int tb_scan(char * page __attribute__((unused)), int from __attribute__((unused)), int lim __attribute__((unused))) {
     int __loop_result_115 __attribute__((unused));
-    int k = from;
-    int col = 0;
-    int n = 0;
-    int pend = 0;
+    int k __attribute__((unused)) = from;
+    int col __attribute__((unused)) = 0;
+    int n __attribute__((unused)) = 0;
+    int pend __attribute__((unused)) = 0;
     while (1) {
         if ((k >= lim)) {
         __loop_result_115 = 0;
@@ -8028,7 +8028,7 @@ int tr_close(char * page __attribute__((unused)), int ns __attribute__((unused))
 
 int sel_lim(char * page __attribute__((unused)), int pos __attribute__((unused)), int n __attribute__((unused))) {
     int __loop_result_116 __attribute__((unused));
-    int i = pos;
+    int i __attribute__((unused)) = pos;
     while (1) {
         if (((i + 8) >= n)) {
         __loop_result_116 = n;
@@ -8049,8 +8049,8 @@ int sel_lim(char * page __attribute__((unused)), int pos __attribute__((unused))
 
 int opt_nth(char * page __attribute__((unused)), int from __attribute__((unused)), int lim __attribute__((unused)), int idx __attribute__((unused))) {
     int __loop_result_117 __attribute__((unused));
-    int i = from;
-    int c = 0;
+    int i __attribute__((unused)) = from;
+    int c __attribute__((unused)) = 0;
     while (1) {
         if (((i + 7) >= lim)) {
         if ((idx < 0)) {
@@ -8086,8 +8086,8 @@ int opt_nth(char * page __attribute__((unused)), int from __attribute__((unused)
 
 int opt_selected(char * page __attribute__((unused)), int from __attribute__((unused)), int lim __attribute__((unused))) {
     int __loop_result_118 __attribute__((unused));
-    int i = from;
-    int c = 0;
+    int i __attribute__((unused)) = from;
+    int c __attribute__((unused)) = 0;
     while (1) {
         if (((i + 7) >= lim)) {
         __loop_result_118 = 0;
@@ -8119,7 +8119,7 @@ int opt_selected(char * page __attribute__((unused)), int from __attribute__((un
 
 int opt_label_end(char * page __attribute__((unused)), int ls __attribute__((unused)), int lim __attribute__((unused))) {
     int __loop_result_119 __attribute__((unused));
-    int i = ls;
+    int i __attribute__((unused)) = ls;
     while (1) {
         if (((i >= lim) || ((char_at(page, i) == 60) || ((char_at(page, i) == 10) || ((i - ls) >= 24))))) {
         __loop_result_119 = i;
@@ -8203,7 +8203,7 @@ int select_open(char * page __attribute__((unused)), int ns __attribute__((unuse
 
 int area_end(char * page __attribute__((unused)), int from __attribute__((unused)), int n __attribute__((unused))) {
     int __loop_result_120 __attribute__((unused));
-    int i = from;
+    int i __attribute__((unused)) = from;
     while (1) {
         if (((i + 10) >= n)) {
         __loop_result_120 = -1;
@@ -8260,7 +8260,7 @@ int num100(char * page __attribute__((unused)), int ne __attribute__((unused)), 
 
 int bar_cells(int filled __attribute__((unused)), int ch __attribute__((unused))) {
     int __loop_result_121 __attribute__((unused));
-    int k = 0;
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k >= 10)) {
         __loop_result_121 = 0;
@@ -8353,7 +8353,7 @@ int close_block(int hid __attribute__((unused))) {
 
 int find_open(int h __attribute__((unused))) {
     int __loop_result_122 __attribute__((unused));
-    int d = slot_get(31);
+    int d __attribute__((unused)) = slot_get(31);
     while (1) {
         if ((d < 1)) {
         __loop_result_122 = 0;
@@ -8374,7 +8374,7 @@ int find_open(int h __attribute__((unused))) {
 
 int close_to(int idx __attribute__((unused))) {
     int __loop_result_123 __attribute__((unused));
-    int k = 0;
+    int k __attribute__((unused)) = 0;
     while (1) {
         if (((slot_get(31) < idx) || (k >= 16))) {
         __loop_result_123 = 0;
@@ -8423,8 +8423,8 @@ int eol(char * page __attribute__((unused)), int i __attribute__((unused)), int 
 }
 
 int md_heading_level(char * page __attribute__((unused)), int i __attribute__((unused)), int revealed __attribute__((unused))) {
-    int __let_val_7 __attribute__((unused));
-    int k = i;
+    int __let_val_7 __attribute__((unused)) = {0};
+    int k __attribute__((unused)) = i;
     while (1) {
         if ((((k < revealed) && ((k - i) < 7)) && (char_at(page, k) == 35))) {
         int __recur_tmp_0 = (k + 1);
@@ -8644,8 +8644,8 @@ int ent_named(char * page __attribute__((unused)), int a __attribute__((unused))
 
 int ent_hex(char * page __attribute__((unused)), int a __attribute__((unused)), int b __attribute__((unused))) {
     int __loop_result_124 __attribute__((unused));
-    int k = a;
-    int v = 0;
+    int k __attribute__((unused)) = a;
+    int v __attribute__((unused)) = 0;
     while (1) {
         if ((k >= b)) {
         __loop_result_124 = v;
@@ -8683,7 +8683,7 @@ int ent_cp(int v __attribute__((unused))) {
 int ent_semi(char * page __attribute__((unused)), int i __attribute__((unused)), int rev __attribute__((unused))) {
     int lim __attribute__((unused)) = ((rev < (i + 12)) ? rev : (i + 12));
     int __loop_result_125 __attribute__((unused));
-    int k = (i + 1);
+    int k __attribute__((unused)) = (i + 1);
     while (1) {
         if ((k >= lim)) {
         __loop_result_125 = -1;
@@ -8771,11 +8771,11 @@ int put_ent(int code __attribute__((unused)), int i __attribute__((unused)), int
 int draw_page(int ren __attribute__((unused)), char * page __attribute__((unused)), int start __attribute__((unused)), int revealed __attribute__((unused)), int scroll __attribute__((unused)), int cols __attribute__((unused)), int rows __attribute__((unused)), int x0 __attribute__((unused)), int y0 __attribute__((unused))) {
     int ini __attribute__((unused)) = init_draw(ren, page, start, revealed, scroll, rows, x0, y0, (cols * 12));
     int __loop_result_126 __attribute__((unused));
-    int i = start;
-    int tag = 0;
-    int hs = -1;
-    int he = -1;
-    int ln = 0;
+    int i __attribute__((unused)) = start;
+    int tag __attribute__((unused)) = 0;
+    int hs __attribute__((unused)) = -1;
+    int he __attribute__((unused)) = -1;
+    int ln __attribute__((unused)) = 0;
     while (1) {
         if ((i >= revealed)) {
         __loop_result_126 = finish_draw(ln);
@@ -9174,7 +9174,7 @@ int has_prefix(char * s __attribute__((unused)), char * p __attribute__((unused)
     return 0;
     } else {
     int __loop_result_127 __attribute__((unused));
-    int i = 0;
+    int i __attribute__((unused)) = 0;
     while (1) {
         if ((i >= pn)) {
         __loop_result_127 = 1;
@@ -9197,7 +9197,7 @@ int has_prefix(char * s __attribute__((unused)), char * p __attribute__((unused)
 int match_at(char * buf __attribute__((unused)), int i __attribute__((unused)), char * p __attribute__((unused))) {
     int pn __attribute__((unused)) = length(p);
     int __loop_result_128 __attribute__((unused));
-    int k = 0;
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k >= pn)) {
         __loop_result_128 = 1;
@@ -9219,7 +9219,7 @@ int match_at(char * buf __attribute__((unused)), int i __attribute__((unused)), 
 int find_char(char * s __attribute__((unused)), int c __attribute__((unused)), int from __attribute__((unused))) {
     int n __attribute__((unused)) = length(s);
     int __loop_result_129 __attribute__((unused));
-    int i = from;
+    int i __attribute__((unused)) = from;
     while (1) {
         if ((i >= n)) {
         __loop_result_129 = -1;
@@ -9261,7 +9261,7 @@ int default_port(char * url __attribute__((unused))) {
 int host_end(char * url __attribute__((unused))) {
     int n __attribute__((unused)) = length(url);
     int __loop_result_130 __attribute__((unused));
-    int i = url_start(url);
+    int i __attribute__((unused)) = url_start(url);
     while (1) {
         if ((i >= n)) {
         __loop_result_130 = n;
@@ -9290,8 +9290,8 @@ int url_port(char * url __attribute__((unused))) {
     int n __attribute__((unused)) = length(url);
     if (((he < n) && (char_at(url, he) == 58))) {
     int __loop_result_131 __attribute__((unused));
-    int i = (he + 1);
-    int v = 0;
+    int i __attribute__((unused)) = (he + 1);
+    int v __attribute__((unused)) = 0;
     while (1) {
         if ((i >= n)) {
         if ((v > 0)) {
@@ -9493,7 +9493,7 @@ int nav_then(char * url __attribute__((unused)), int r __attribute__((unused))) 
 
 int find_hdr_end(char * buf __attribute__((unused)), int len __attribute__((unused))) {
     int __loop_result_132 __attribute__((unused));
-    int i = 0;
+    int i __attribute__((unused)) = 0;
     while (1) {
         if (((i + 4) > len)) {
         __loop_result_132 = -1;
@@ -9514,7 +9514,7 @@ int find_hdr_end(char * buf __attribute__((unused)), int len __attribute__((unus
 
 int find_location(char * buf __attribute__((unused)), int hend __attribute__((unused))) {
     int __loop_result_133 __attribute__((unused));
-    int i = 0;
+    int i __attribute__((unused)) = 0;
     while (1) {
         if (((i + 9) > hend)) {
         __loop_result_133 = -1;
@@ -9559,8 +9559,8 @@ int redirect(char * buf __attribute__((unused)), int hend __attribute__((unused)
     if ((a < 0)) {
     return 0;
     } else {
-    int __let_val_8 __attribute__((unused));
-    int i = a;
+    int __let_val_8 __attribute__((unused)) = {0};
+    int i __attribute__((unused)) = a;
     while (1) {
         if ((i >= hend)) {
         __let_val_8 = hend;
@@ -9656,7 +9656,7 @@ int pump_net(Arena *dest __attribute__((unused))) {
     return 0;
     } else {
     int __loop_result_134 __attribute__((unused));
-    int k = 0;
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k >= 16)) {
         __loop_result_134 = check_headers(dest);
@@ -9797,7 +9797,7 @@ int render_frame(int ren __attribute__((unused)), char * page __attribute__((unu
 int path_end(char * url __attribute__((unused))) {
     int n __attribute__((unused)) = length(url);
     int __loop_result_135 __attribute__((unused));
-    int i = host_end(url);
+    int i __attribute__((unused)) = host_end(url);
     while (1) {
         if ((i >= n)) {
         __loop_result_135 = n;
@@ -9820,8 +9820,8 @@ int path_end(char * url __attribute__((unused))) {
 char * url_dir(char * url __attribute__((unused)), Arena *dest __attribute__((unused))) {
     int he __attribute__((unused)) = host_end(url);
     int pe __attribute__((unused)) = path_end(url);
-    int __let_val_9 __attribute__((unused));
-    int i = (pe - 1);
+    int __let_val_9 __attribute__((unused)) = {0};
+    int i __attribute__((unused)) = (pe - 1);
     while (1) {
         if ((i < he)) {
         __let_val_9 = -1;
@@ -9848,7 +9848,7 @@ char * url_dir(char * url __attribute__((unused)), Arena *dest __attribute__((un
 int other_scheme_(char * h __attribute__((unused))) {
     int n __attribute__((unused)) = length(h);
     int __loop_result_136 __attribute__((unused));
-    int i = 0;
+    int i __attribute__((unused)) = 0;
     while (1) {
         if ((i >= n)) {
         __loop_result_136 = 0;
@@ -10056,7 +10056,7 @@ int on_wheel(int d __attribute__((unused))) {
 
 int handle_events(Arena *dest __attribute__((unused))) {
     int __loop_result_137 __attribute__((unused));
-    int q = 0;
+    int q __attribute__((unused)) = 0;
     while (1) {
         int ev __attribute__((unused)) = sdl2_raw_poll_event();
         if ((ev == 0)) {
@@ -10170,7 +10170,7 @@ char * img_request(char * host __attribute__((unused)), int port __attribute__((
 
 int img_drain(int fd __attribute__((unused))) {
     int __loop_result_138 __attribute__((unused));
-    int idle = 0;
+    int idle __attribute__((unused)) = 0;
     while (1) {
         if ((idle > 600)) {
         __loop_result_138 = 0;
@@ -10258,8 +10258,8 @@ int img_redirect(char * buf __attribute__((unused)), int he __attribute__((unuse
     if (((a < 0) || (hops >= 3))) {
     return -1;
     } else {
-    int __let_val_10 __attribute__((unused));
-    int i = a;
+    int __let_val_10 __attribute__((unused)) = {0};
+    int i __attribute__((unused)) = a;
     while (1) {
         if ((i >= he)) {
         __let_val_10 = he;
@@ -10334,7 +10334,7 @@ int img_load(int k __attribute__((unused)), Arena *dest __attribute__((unused)))
 
 int img_next(void) {
     int __loop_result_139 __attribute__((unused));
-    int k = 0;
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k >= slot_get(622))) {
         __loop_result_139 = -1;
@@ -10424,7 +10424,7 @@ int css_open(int k __attribute__((unused)), char * url __attribute__((unused)), 
 
 int css_next(void) {
     int __loop_result_140 __attribute__((unused));
-    int k = 0;
+    int k __attribute__((unused)) = 0;
     while (1) {
         if ((k >= slot_get(1640))) {
         __loop_result_140 = -1;
@@ -10455,7 +10455,7 @@ int css_begin(char * page __attribute__((unused)), Arena *dest __attribute__((un
 
 int css_pull(int fd __attribute__((unused))) {
     int __loop_result_141 __attribute__((unused));
-    int n = 0;
+    int n __attribute__((unused)) = 0;
     while (1) {
         if ((n >= 16)) {
         __loop_result_141 = 1;
@@ -10505,8 +10505,8 @@ int css_redirect(int k __attribute__((unused)), char * buf __attribute__((unused
     if (((a < 0) || (sh_get(k, 9) >= 3))) {
     return css_fail(k, url, dest);
     } else {
-    int __let_val_11 __attribute__((unused));
-    int i = a;
+    int __let_val_11 __attribute__((unused)) = {0};
+    int i __attribute__((unused)) = a;
     while (1) {
         if ((i >= he)) {
         __let_val_11 = he;
@@ -10646,7 +10646,7 @@ int fm_ent_code(char * p __attribute__((unused)), int i __attribute__((unused)),
 
 int fm_enc_page(char * p __attribute__((unused)), int s __attribute__((unused)), int e __attribute__((unused)), Arena *dest __attribute__((unused))) {
     int __loop_result_142 __attribute__((unused));
-    int i = s;
+    int i __attribute__((unused)) = s;
     while (1) {
         if ((i >= e)) {
         __loop_result_142 = 0;
@@ -10664,7 +10664,7 @@ int fm_enc_page(char * p __attribute__((unused)), int s __attribute__((unused)),
 
 int fm_enc_store(int j __attribute__((unused)), Arena *dest __attribute__((unused))) {
     int __loop_result_143 __attribute__((unused));
-    int i = 0;
+    int i __attribute__((unused)) = 0;
     while (1) {
         if ((i >= fm_get(j, 1))) {
         __loop_result_143 = 0;
@@ -10739,7 +10739,7 @@ int fm_pair(char * p __attribute__((unused)), int n __attribute__((unused)), int
 
 int fm_collect(char * p __attribute__((unused)), int n __attribute__((unused)), int fpos __attribute__((unused)), int trig __attribute__((unused)), Arena *dest __attribute__((unused))) {
     int __loop_result_144 __attribute__((unused));
-    int j = 0;
+    int j __attribute__((unused)) = 0;
     while (1) {
         if ((j >= slot_get(1089))) {
         __loop_result_144 = 0;
@@ -10844,7 +10844,7 @@ int fm_type(char * t __attribute__((unused))) {
     int k __attribute__((unused)) = slot_get(1088);
     int n __attribute__((unused)) = length(t);
     int __loop_result_145 __attribute__((unused));
-    int i = 0;
+    int i __attribute__((unused)) = 0;
     while (1) {
         if ((i >= n)) {
         __loop_result_145 = 0;
@@ -10904,7 +10904,7 @@ int frame_loop(int ren __attribute__((unused)), char * page __attribute__((unuse
     int cols __attribute__((unused)) = ((win_w - 24) / 12);
     int rows __attribute__((unused)) = ((win_h - 52) / 18);
     int __loop_result_146 __attribute__((unused));
-    int frames = 0;
+    int frames __attribute__((unused)) = 0;
     while (1) {
         if (((limit > 0) && (frames >= limit))) {
         (void)(pg_log_n("smoke limit reached; frames=", frames, dest));

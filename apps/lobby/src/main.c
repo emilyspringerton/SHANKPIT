@@ -9125,44 +9125,6 @@ static void draw_player_limb_segment(float w, float h, float d) {
     glPopMatrix();
 }
 
-static void draw_player_arm(int right_side, const PlayerAnimPose *pose, float draw_pitch, float draw_recoil, int weapon_id) {
-    float side = right_side ? 1.0f : -1.0f;
-    float shoulder_x = side * RONIN_SLEEVE_OFFSET;
-    float shoulder_y = 1.18f;
-    float shoulder_z = right_side ? 0.14f : -0.04f;
-    float upper_pitch = right_side ? pose->right_upper_arm_pitch : pose->left_upper_arm_pitch;
-    float upper_yaw = right_side ? pose->right_upper_arm_yaw : pose->left_upper_arm_yaw;
-    float elbow_pitch = right_side ? pose->right_elbow : pose->left_elbow;
-
-    glPushMatrix();
-    glTranslatef(shoulder_x, shoulder_y, shoulder_z);
-    glRotatef(upper_yaw, 0, 1, 0);
-    glRotatef(upper_pitch, 1, 0, 0);
-    glRotatef(-side * 6.0f, 0, 0, 1);
-    draw_player_limb_segment(RONIN_ARM_UPPER_W, RONIN_ARM_UPPER_H, RONIN_ARM_UPPER_D);
-
-    glTranslatef(0.0f, -RONIN_ARM_UPPER_H, 0.0f);
-    glRotatef(elbow_pitch, 1, 0, 0);
-    draw_player_limb_segment(RONIN_ARM_LOWER_W, RONIN_ARM_LOWER_H, RONIN_ARM_LOWER_D);
-
-    glTranslatef(0.0f, -RONIN_ARM_LOWER_H, 0.10f);
-    draw_player_limb_segment(RONIN_HAND_W, RONIN_HAND_H, RONIN_HAND_D);
-
-    if (right_side) {
-        glPushMatrix();
-        glTranslatef(0.07f, -0.03f, 0.42f);
-        glRotatef(7.0f, 0, 1, 0);
-        glRotatef(-6.0f, 0, 0, 1);
-        glRotatef(draw_pitch, 1, 0, 0);
-        glRotatef(-draw_recoil * 10.0f, 1, 0, 0);
-        glTranslatef(0.0f, 0.0f, -draw_recoil * 0.08f);
-        glScalef(0.8f, 0.8f, 0.8f);
-        draw_gun_model(weapon_id);
-        glPopMatrix();
-    }
-    glPopMatrix();
-}
-
 static void draw_player_leg(int right_side, const PlayerAnimPose *pose) {
     float side = right_side ? 1.0f : -1.0f;
     float hip_x = side * RONIN_PANTS_OFFSET;
@@ -9184,66 +9146,6 @@ static void draw_player_leg(int right_side, const PlayerAnimPose *pose) {
     glRotatef(-foot_pitch, 1, 0, 0);
     draw_player_limb_segment(RONIN_FOOT_W, RONIN_FOOT_H, RONIN_FOOT_D);
     glPopMatrix();
-}
-
-static void draw_ronin_shell_articulated(const PlayerAnimPose *pose, float draw_pitch, float draw_recoil, int weapon_id) {
-    if (vs0_art_direction_enabled) glColor3f(0.18f, 0.20f, 0.24f);
-    else glColor3f(0.1f, 0.1f, 0.1f);
-
-    glPushMatrix();
-    glTranslatef(0.0f, 0.9f + pose->torso_bob, 0.0f);
-    glRotatef(pose->torso_yaw, 0, 1, 0);
-    glRotatef(pose->torso_pitch, 1, 0, 0);
-    draw_box(RONIN_TORSO_W, RONIN_TORSO_H, RONIN_TORSO_D);
-    draw_box_outline(RONIN_TORSO_W, RONIN_TORSO_H, RONIN_TORSO_D);
-    glPushMatrix(); glTranslatef(-RONIN_SHOULDER_PAD_OFFSET, 0.35f, -0.04f); draw_box(RONIN_SHOULDER_PAD_W, RONIN_SHOULDER_PAD_H, RONIN_SHOULDER_PAD_D); draw_box_outline(RONIN_SHOULDER_PAD_W, RONIN_SHOULDER_PAD_H, RONIN_SHOULDER_PAD_D); glPopMatrix();
-    glPushMatrix(); glTranslatef(RONIN_SHOULDER_PAD_OFFSET, 0.35f, 0.08f); draw_box(RONIN_SHOULDER_PAD_W, RONIN_SHOULDER_PAD_H, RONIN_SHOULDER_PAD_D); draw_box_outline(RONIN_SHOULDER_PAD_W, RONIN_SHOULDER_PAD_H, RONIN_SHOULDER_PAD_D); glPopMatrix();
-
-    draw_player_arm(0, pose, draw_pitch, draw_recoil, weapon_id);
-    draw_player_arm(1, pose, draw_pitch, draw_recoil, weapon_id);
-
-    if (vs0_art_direction_enabled) glColor3f(0.42f, 0.17f, 0.17f);
-    else glColor3f(0.6f, 0.0f, 0.0f);
-    glBegin(GL_QUADS);
-    glVertex3f(-0.68f, RONIN_LINING_Y_BOTTOM, 0.39f); glVertex3f(0.68f, RONIN_LINING_Y_BOTTOM, 0.39f);
-    glVertex3f(0.68f, RONIN_LINING_Y_TOP, 0.39f); glVertex3f(-0.68f, RONIN_LINING_Y_TOP, 0.39f);
-    glEnd();
-    glPopMatrix();
-
-    if (vs0_art_direction_enabled) glColor3f(0.26f, 0.28f, 0.31f);
-    else glColor3f(0.18f, 0.18f, 0.2f);
-    draw_player_leg(0, pose);
-    draw_player_leg(1, pose);
-}
-
-static void draw_ronin_shell(void) {
-    // Jacket core (cropped waist, broad shoulders)
-    if (vs0_art_direction_enabled) glColor3f(0.18f, 0.20f, 0.24f);
-    else glColor3f(0.1f, 0.1f, 0.1f);
-    glPushMatrix();
-    glTranslatef(0.0f, 0.9f, 0.0f);
-    draw_box(RONIN_TORSO_W, RONIN_TORSO_H, RONIN_TORSO_D);
-    draw_box_outline(RONIN_TORSO_W, RONIN_TORSO_H, RONIN_TORSO_D);
-    // Shoulder pads
-    glPushMatrix(); glTranslatef(-RONIN_SHOULDER_PAD_OFFSET, 0.35f, 0.0f); draw_box(RONIN_SHOULDER_PAD_W, RONIN_SHOULDER_PAD_H, RONIN_SHOULDER_PAD_D); draw_box_outline(RONIN_SHOULDER_PAD_W, RONIN_SHOULDER_PAD_H, RONIN_SHOULDER_PAD_D); glPopMatrix();
-    glPushMatrix(); glTranslatef(RONIN_SHOULDER_PAD_OFFSET, 0.35f, 0.0f); draw_box(RONIN_SHOULDER_PAD_W, RONIN_SHOULDER_PAD_H, RONIN_SHOULDER_PAD_D); draw_box_outline(RONIN_SHOULDER_PAD_W, RONIN_SHOULDER_PAD_H, RONIN_SHOULDER_PAD_D); glPopMatrix();
-    // Sleeves
-    glPushMatrix(); glTranslatef(-RONIN_SLEEVE_OFFSET, -0.25f, 0.0f); draw_box(RONIN_SLEEVE_W, RONIN_SLEEVE_H, RONIN_SLEEVE_D); draw_box_outline(RONIN_SLEEVE_W, RONIN_SLEEVE_H, RONIN_SLEEVE_D); glPopMatrix();
-    glPushMatrix(); glTranslatef(RONIN_SLEEVE_OFFSET, -0.25f, 0.0f); draw_box(RONIN_SLEEVE_W, RONIN_SLEEVE_H, RONIN_SLEEVE_D); draw_box_outline(RONIN_SLEEVE_W, RONIN_SLEEVE_H, RONIN_SLEEVE_D); glPopMatrix();
-    // Red satin lining at hem
-    if (vs0_art_direction_enabled) glColor3f(0.42f, 0.17f, 0.17f);
-    else glColor3f(0.6f, 0.0f, 0.0f);
-    glBegin(GL_QUADS);
-    glVertex3f(-0.68f, RONIN_LINING_Y_BOTTOM, 0.39f); glVertex3f(0.68f, RONIN_LINING_Y_BOTTOM, 0.39f);
-    glVertex3f(0.68f, RONIN_LINING_Y_TOP, 0.39f); glVertex3f(-0.68f, RONIN_LINING_Y_TOP, 0.39f);
-    glEnd();
-    glPopMatrix();
-
-    // Tech cargo pants (baggy)
-    if (vs0_art_direction_enabled) glColor3f(0.26f, 0.28f, 0.31f);
-    else glColor3f(0.18f, 0.18f, 0.2f);
-    glPushMatrix(); glTranslatef(-RONIN_PANTS_OFFSET, 0.0f, 0.0f); draw_box(RONIN_PANTS_W, RONIN_PANTS_H, RONIN_PANTS_D); draw_box_outline(RONIN_PANTS_W, RONIN_PANTS_H, RONIN_PANTS_D); glPopMatrix();
-    glPushMatrix(); glTranslatef(RONIN_PANTS_OFFSET, 0.0f, 0.0f); draw_box(RONIN_PANTS_W, RONIN_PANTS_H, RONIN_PANTS_D); draw_box_outline(RONIN_PANTS_W, RONIN_PANTS_H, RONIN_PANTS_D); glPopMatrix();
 }
 
 static void draw_emiree_high_collar(const PlayerAnimPose *pose, const PlayerSkinPalette *pal) {
@@ -9312,27 +9214,6 @@ static void draw_emiree_earrings(float draw_pitch, const PlayerSkinPalette *pal)
     glPushMatrix(); glTranslatef(-0.44f, -0.01f, 0.06f); draw_box(0.05f, 0.16f, 0.04f); glPopMatrix();
     glPushMatrix(); glTranslatef(0.44f, -0.01f, 0.06f); draw_box(0.05f, 0.16f, 0.04f); glPopMatrix();
     glPopMatrix();
-}
-
-static void draw_storm_mask(void) {
-    // Head base
-    if (vs0_art_direction_enabled) glColor3f(0.20f, 0.22f, 0.25f);
-    else glColor3f(0.06f, 0.06f, 0.06f);
-    draw_box(RONIN_HEAD_W, RONIN_HEAD_H, RONIN_HEAD_D);
-    draw_box_outline(RONIN_HEAD_W, RONIN_HEAD_H, RONIN_HEAD_D);
-    // Faceplate
-    if (vs0_art_direction_enabled) glColor3f(0.30f, 0.32f, 0.36f);
-    else glColor3f(0.2f, 0.2f, 0.22f);
-    glPushMatrix(); glTranslatef(0.0f, -0.05f, 0.37f); draw_box(RONIN_FACEPLATE_W, RONIN_FACEPLATE_H, RONIN_FACEPLATE_D); draw_box_outline(RONIN_FACEPLATE_W, RONIN_FACEPLATE_H, RONIN_FACEPLATE_D); glPopMatrix();
-    // Cyan vents
-    if (vs0_art_direction_enabled) glColor3f(0.34f, 0.82f, 0.86f);
-    else glColor3f(0.0f, 1.0f, 1.0f);
-    glPushMatrix(); glTranslatef(RONIN_VENT_OFFSET_X, -0.08f, 0.42f); draw_box(RONIN_VENT_W, RONIN_VENT_H, RONIN_VENT_D); draw_box_outline(RONIN_VENT_W, RONIN_VENT_H, RONIN_VENT_D); glPopMatrix();
-    glPushMatrix(); glTranslatef(-RONIN_VENT_OFFSET_X, -0.08f, 0.42f); draw_box(RONIN_VENT_W, RONIN_VENT_H, RONIN_VENT_D); draw_box_outline(RONIN_VENT_W, RONIN_VENT_H, RONIN_VENT_D); glPopMatrix();
-    // Broken horn silhouette (single jagged horn)
-    if (vs0_art_direction_enabled) glColor3f(0.16f, 0.18f, 0.21f);
-    else glColor3f(0.08f, 0.08f, 0.08f);
-    glPushMatrix(); glTranslatef(RONIN_HORN_OFFSET_X, 0.52f, 0.05f); draw_box(RONIN_HORN_W, RONIN_HORN_H, RONIN_HORN_D); draw_box_outline(RONIN_HORN_W, RONIN_HORN_H, RONIN_HORN_D); glPopMatrix();
 }
 
 static void draw_mayrice_beard(void) {
@@ -12536,7 +12417,7 @@ static void draw_chat_pane(unsigned int now_ms) {
         lobby_chat_prompt(prompt, (int)sizeof(prompt));   /* "Say: ", "[2. Backroom]: ", "To [Bjorn]: " */
         const char *tail = g_chat.input_len > 48 ? g_chat.input + g_chat.input_len - 48 : g_chat.input;
         char buf[CHAT_LINE_MAX + 64];
-        snprintf(buf, sizeof(buf), "%s%s%s", prompt, tail, blink ? "_" : "");
+        snprintf(buf, sizeof(buf), "%s%.48s%s", prompt, tail, blink ? "_" : "");   /* tail is <= 48 by construction */
         glColor3f(0.48f, 0.88f, 0.48f);
         draw_string(buf, 12.0f, BY0 - LH + 4.0f, SZ);
     }
