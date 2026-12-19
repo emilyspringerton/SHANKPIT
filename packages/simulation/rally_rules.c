@@ -32,6 +32,8 @@ int rally_surface_grass();
 int rally_surface_sand();
 int rally_surface_grip_permille(int);
 int rally_surface_roll_permille(int);
+int rally_steer_on_milli();
+int rally_steer_off_milli();
 int rally_steer_lock_mdeg(int);
 int rally_handbrake_rear_grip_permille();
 int rally_slide_recovery_permille();
@@ -238,6 +240,14 @@ int rally_surface_roll_permille(int surface __attribute__((unused))) {
     }
     }
     }
+}
+
+int rally_steer_on_milli(void) {
+    return 8000;
+}
+
+int rally_steer_off_milli(void) {
+    return 12000;
 }
 
 int rally_steer_lock_mdeg(int kmh __attribute__((unused))) {

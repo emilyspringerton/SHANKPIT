@@ -17191,7 +17191,21 @@ void draw_scene(PlayerState *render_p) {
         reconcile_z = reconcile_corr_z;
     }
 
-    if (g_cam_override.active) {
+    /* BEDROCK RACERS: a real chase camera on the car as drawn -- centred, looking past the nose, its heading on a
+       PARENA spring -- instead of the on-foot orbit round the player (whose position only moves at snapshots, so the
+       car swam against it). Founder 2026-12-19: "muddy feeling i cant tell if its steering the correct direction". */
+    float race_eye[3], race_aim[3], race_cam_yaw = 0.0f;
+    int race_cam = 0;
+    if (!g_cam_override.active && app_state == STATE_GAME_NET) {
+        int rb = race_client_my_buggy();
+        if (rb >= 0 && rb < MAX_BUGGIES)
+            race_cam = race_client_chase_cam(&local_state.buggies[rb], SDL_GetTicks(), race_eye, race_aim, &race_cam_yaw);
+        if (race_cam) cam_yaw = race_cam_yaw;
+    }
+
+    if (race_cam) {
+        gluLookAt(race_eye[0], race_eye[1], race_eye[2], race_aim[0], race_aim[1], race_aim[2], 0.0f, 1.0f, 0.0f);
+    } else if (g_cam_override.active) {
         gluLookAt(g_cam_override.eye[0], g_cam_override.eye[1], g_cam_override.eye[2],
                   g_cam_override.aim[0], g_cam_override.aim[1], g_cam_override.aim[2], 0.0f, 1.0f, 0.0f);
     } else if (story_cutscene) {
@@ -21301,12 +21315,7 @@ int main(int argc, char* argv[]) {
 #ifdef __ANDROID__
                 { int sp = android_touch_steer_permille(); if (sp) str = (float)sp / 1000.0f; }   /* the stick is a wheel */
 #endif
-                float car_yaw;
-                if (race_client_chase_yaw(&car_yaw)) {
-                    float d = fmodf(car_yaw - cam_yaw + 540.0f, 360.0f) - 180.0f;
-                    float k = 1.0f - expf(-5.0f * (float)frame_time);
-                    cam_yaw += d * k;
-                }
+                /* the camera's heading is the race chase camera's (draw_scene, race_client_chase_cam) */
                 shoot = 0; secondary = 0; ability = 0; use = 0; crouch = 0;
             }
             input_fwd = fwd; input_str = str;

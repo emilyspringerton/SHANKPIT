@@ -31,6 +31,8 @@ int  race_client_cmd_buttons(const Uint8 *keys, SDL_GameController *pad);
 
 /* ---- camera: the chase camera follows the car's heading (1 = racing, yaw written) ---- */
 int  race_client_chase_yaw(float *yaw);
+/* the race chase camera on the drawn (extrapolated) own car: eye, aim, and the heading it settled on */
+int  race_client_chase_cam(const BuggyState *b, unsigned int now_ms, float eye[3], float aim[3], float *cam_yaw_out);
 
 /* ---- per frame ---- */
 void race_client_audio(unsigned int now_ms, float throttle_input);   /* engines, tyres, pips, chimes */

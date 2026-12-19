@@ -33,6 +33,11 @@ int race_cab_near(int dx_cm, int dy_cm, int dz_cm);
 int race_menu_bots_default(void);
 int race_menu_bots_max(void);
 int race_menu_port(void);
+int race_cam_dist_cu(int kmh);
+int race_cam_height_cu(int kmh);
+int race_cam_aim_ahead_cu(void);
+int race_cam_aim_height_cu(void);
+int race_cam_follow_milli(void);
 int race_mode_count(void);
 int rally_redline_rpm(void);
 int rally_limiter_rpm(void);
@@ -124,6 +129,38 @@ int race_client_cmd_buttons(const Uint8 *k, SDL_GameController *pad) {
     if (pad && SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) b |= BTN_GEAR_UP;
     if (pad && SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_LEFTSHOULDER)) b |= BTN_GEAR_DOWN;
     return b;
+}
+
+/* the chase camera (rules: PARENA race-cam-*): rides the car as drawn (b is the extrapolated own buggy), centred behind
+   it; its heading follows the car's on a spring. 1 = eye/aim/yaw written. */
+int race_client_chase_cam(const BuggyState *b, unsigned int now_ms, float eye[3], float aim[3], float *cam_yaw_out) {
+    static float cy = 0.0f;
+    static unsigned int last_ms = 0;
+    static int have = 0;
+    const NetRaceCar *m = mine();
+    if (!b || !b->active || !race_client_active(now_ms)) { have = 0; return 0; }
+    float dt = have ? (float)(now_ms - last_ms) * 0.001f : 0.0f;
+    if (dt > 0.25f) dt = 0.25f;
+    last_ms = now_ms;
+    if (!have) { cy = b->yaw; have = 1; }
+    float d = fmodf(b->yaw - cy + 540.0f, 360.0f) - 180.0f;
+    if (fabsf(d) > 120.0f) cy = b->yaw;                       /* reset / respawn: no long swing round */
+    else cy += d * (1.0f - expf(-(float)race_cam_follow_milli() * 0.001f * dt));
+    cy = fmodf(cy + 360.0f, 360.0f);
+    int kmh = m ? m->kmh_x10 / 10 : 0;
+    float dist = race_cam_dist_cu(kmh) * 0.01f, h = race_cam_height_cu(kmh) * 0.01f;
+    float r = -cy * (3.14159265f / 180.0f), fx = sinf(r), fz = -cosf(r);
+    eye[0] = b->x - fx * dist;
+    eye[2] = b->z - fz * dist;
+    eye[1] = b->y + h;
+    float g = ground_at(eye[0], eye[2]) + 1.5f;               /* never under a crest */
+    if (eye[1] < g) eye[1] = g;
+    float ahead = race_cam_aim_ahead_cu() * 0.01f;
+    aim[0] = b->x + fx * ahead;
+    aim[2] = b->z + fz * ahead;
+    aim[1] = b->y + race_cam_aim_height_cu() * 0.01f;
+    *cam_yaw_out = cy;
+    return 1;
 }
 
 int race_client_chase_yaw(float *yaw) {

@@ -53,6 +53,8 @@ typedef struct PhysRallyRules {
     int (*steer_lock_mdeg)(int kmh);
     int (*handbrake_rear_grip_permille)(void);
     int (*slide_recovery_permille)(void);
+    int (*steer_on_milli)(void);    /* wheel wind-on, thousandths of full lock per second */
+    int (*steer_off_milli)(void);   /* and back toward centre */
 } PhysRallyRules;
 
 static const PhysRallyRules *g_phys_rally_rules = 0;
@@ -237,7 +239,8 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
 
     /* ---- steering: wind the wheel on, the lock shrinks with speed ---- */
     float want = in->steer;
-    float rate = (fabsf(want) > fabsf(b->steer_wheel) && want * b->steer_wheel >= 0.0f) ? 4.0f : 7.0f;  /* returns faster */
+    float rate = (fabsf(want) > fabsf(b->steer_wheel) && want * b->steer_wheel >= 0.0f)   /* returns faster */
+               ? (float)R->steer_on_milli() * 0.001f : (float)R->steer_off_milli() * 0.001f;
     float d = want - b->steer_wheel, step = rate * dt;
     b->steer_wheel += d > step ? step : (d < -step ? -step : d);
     float lock = (float)R->steer_lock_mdeg((int)(fabsf(v_new) * 3.6f)) * 0.001f * (RALLY_PI / 180.0f);

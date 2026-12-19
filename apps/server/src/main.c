@@ -2161,6 +2161,27 @@ void server_broadcast_world_clock(void) {
 /* server_broadcast_queue_level -- card #481, see PACKET_QUEUE_LEVEL in protocol.h. MODE_QUEUE only;
  * throttled to 1 Hz (the level only changes at a round boundary, the repeat heals a dropped datagram
  * and a late joiner). Separate packet from the snapshot, same zero-risk reasoning as the others. */
+/* monotonic microseconds and a sleep, for the race server's wall-clock tick pacing (MODE_RACE, main loop) */
+static long long server_monotonic_us(void) {
+#ifdef _WIN32
+    static LARGE_INTEGER f; LARGE_INTEGER c;
+    if (!f.QuadPart) QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&c);
+    return (long long)(c.QuadPart * 1000000LL / f.QuadPart);
+#else
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long long)ts.tv_sec * 1000000LL + ts.tv_nsec / 1000;
+#endif
+}
+static void server_sleep_us(long long us) {
+#ifdef _WIN32
+    Sleep((DWORD)((us + 999) / 1000));
+#else
+    usleep((useconds_t)us);
+#endif
+}
+
 /* server_broadcast_race_state -- PACKET_RACE_STATE (BEDROCK RACERS, race_director.h). MODE_RACE only; the race as the
  * server owns it, to every welcomed client: people and bin/shank_racebot alike. */
 void server_broadcast_race_state(void) {
@@ -3179,11 +3200,27 @@ int main(int argc, char *argv[]) {
         local_state.server_tick++;
 
         if (!g_fast_forward) {
+            if (local_state.game_mode == MODE_RACE) {
+                /* BEDROCK RACERS: tick against the wall clock. The old pacing (do the work, then sleep a flat 16 ms) makes a
+                   tick 16 ms + work + however late the OS wakes us, so on a busy machine (a phone running the game, this
+                   server and the bots) the physics ran at 70-80% speed while the race clock ran at 100%: the car felt
+                   like it was driving through mud (founder 2026-12-19). Sleep only what is left of this tick; when
+                   behind, run the next tick at once; more than 250 ms behind (a stall), start the clock over rather than
+                   fast-forwarding through it. The other modes keep their pacing (a separate, live-server decision). */
+                static long long next_us = 0;
+                long long now_us = server_monotonic_us();
+                if (!next_us) next_us = now_us;
+                next_us += 16000;
+                long long wait_us = next_us - now_us;
+                if (wait_us > 0) server_sleep_us(wait_us);
+                else if (wait_us < -250000) next_us = now_us;
+            } else {
             #ifdef _WIN32
             Sleep(16);
             #else
             usleep(16000);
             #endif
+            }
         }
 
         tick++;

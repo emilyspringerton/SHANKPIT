@@ -30,13 +30,15 @@ int rally_engine_brake_nm(void);
 int rally_steer_lock_mdeg(int kmh);
 int rally_handbrake_rear_grip_permille(void);
 int rally_slide_recovery_permille(void);
+int rally_steer_on_milli(void);
+int rally_steer_off_milli(void);
 
 static const PhysRallyRules g_phys_rally_rules_parena = {
     rally_mass_kg, rally_wheel_radius_mm, rally_final_drive_milli, rally_gear_count, rally_gear_ratio_milli,
     rally_idle_rpm, rally_redline_rpm, rally_limiter_rpm, rally_torque_nm, rally_drivetrain_eff_permille,
     rally_auto_gear, rally_shift_ticks, rally_launch_rpm, rally_surface_grip_permille, rally_surface_roll_permille,
     rally_inertia_permille, rally_cda_milli, rally_brake_g_permille, rally_engine_brake_nm, rally_steer_lock_mdeg,
-    rally_handbrake_rear_grip_permille, rally_slide_recovery_permille,
+    rally_handbrake_rear_grip_permille, rally_slide_recovery_permille, rally_steer_on_milli, rally_steer_off_milli,
 };
 
 static inline void rally_rules_install(void) { phys_set_rally_rules(&g_phys_rally_rules_parena); }

@@ -29,6 +29,11 @@ int race_cab_near(int, int, int);
 int race_menu_bots_default();
 int race_menu_bots_max();
 int race_menu_port();
+int race_cam_dist_cu(int);
+int race_cam_height_cu(int);
+int race_cam_aim_ahead_cu();
+int race_cam_aim_height_cu();
+int race_cam_follow_milli();
 
 int race_mode_count(void) {
     return 4;
@@ -260,5 +265,25 @@ int race_menu_bots_max(void) {
 
 int race_menu_port(void) {
     return 6977;
+}
+
+int race_cam_dist_cu(int kmh __attribute__((unused))) {
+    return (2200 + (((kmh > 200) ? 200 : ((kmh < 0) ? 0 : kmh)) * 6));
+}
+
+int race_cam_height_cu(int kmh __attribute__((unused))) {
+    return (650 + (((kmh > 200) ? 200 : ((kmh < 0) ? 0 : kmh)) * 1));
+}
+
+int race_cam_aim_ahead_cu(void) {
+    return 1200;
+}
+
+int race_cam_aim_height_cu(void) {
+    return 150;
+}
+
+int race_cam_follow_milli(void) {
+    return 6000;
 }
 
