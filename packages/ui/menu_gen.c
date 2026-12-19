@@ -37,8 +37,8 @@ int menu_rows(int count __attribute__((unused)), int cols __attribute__((unused)
 
 double menu_times_f64(double a __attribute__((unused)), int n __attribute__((unused))) {
     double __loop_result_0 __attribute__((unused));
-    int i = 0;
-    double acc = 0.0;
+    int i __attribute__((unused)) = 0;
+    double acc __attribute__((unused)) = 0.0;
     while (1) {
         if ((i >= n)) {
         __loop_result_0 = acc;
@@ -95,7 +95,7 @@ int menu_nav_move(int sel __attribute__((unused)), int count __attribute__((unus
 
 int menu_hit_test(double mx __attribute__((unused)), double my __attribute__((unused)), int count __attribute__((unused)), int cols __attribute__((unused)), double menu_x __attribute__((unused)), double menu_y __attribute__((unused)), double col_w __attribute__((unused)), double row_gap __attribute__((unused)), double icon __attribute__((unused))) {
     int __loop_result_1 __attribute__((unused));
-    int i = 0;
+    int i __attribute__((unused)) = 0;
     while (1) {
         if ((i >= count)) {
         __loop_result_1 = -1;
@@ -142,8 +142,8 @@ int menu_path_max_depth(void) {
 
 int menu_path_depth(int path __attribute__((unused))) {
     int __loop_result_2 __attribute__((unused));
-    int p = path;
-    int n = 0;
+    int p __attribute__((unused)) = path;
+    int n __attribute__((unused)) = 0;
     while (1) {
         if ((p <= 0)) {
         __loop_result_2 = n;
