@@ -26,6 +26,12 @@
  * it came unless it is a dead end), slows for a turn, brakes for anything in its lane ahead, and at a junction
  * the car nearer the middle goes first.
  *
+ * STOP SIGNS: at a junction of three or more streets the biggest street (width x length) is the major road and
+ * every other approach has a stop sign; where the two biggest are within 10% of each other it is an all-way
+ * stop. A car at a sign stops at the line for TRAFFIC_STOP_TICKS, then goes once nothing with the right of
+ * way is in or coming into the junction (at an all-way stop, whoever stopped first). traffic_stop_sign()
+ * lists the signs, for the host to draw.
+ *
  * Not yet: traffic lights, pedestrians, reacting to being shot or rammed, multiplayer (the server does not run
  * it yet: this is local play, which is what the ZOMBIES sandbox is). */
 
@@ -53,6 +59,9 @@
 #define TRAFFIC_FOLLOW_GAP    14.0f        /* stop this far behind the thing in front */
 #define TRAFFIC_LANE_HALF     3.2f         /* how far either side of the lane line still counts as "in my lane" */
 #define TRAFFIC_PLAN_DECEL    0.012f       /* the deceleration a car plans a stop with: less than the brakes give */
+#define TRAFFIC_STOP_TICKS    60           /* a full stop at a sign lasts a second */
+#define TRAFFIC_ALL_WAY_RATIO 0.9f         /* the second street this close in size to the first: an all-way stop */
+#define TRAFFIC_MAX_SIGNS     (TRAFFIC_MAX_NODES * 2)
 
 #define TRAFFIC_SPAWN_MIN   300.0f         /* out of reach: a car never appears next to you */
 #define TRAFFIC_SPAWN_MAX   1100.0f        /* nextown's blocks are ~2000 across: the ring has to reach a street */
@@ -76,8 +85,18 @@ typedef struct {
     int adj[TRAFFIC_MAX_ADJ];
     float adj_off[TRAFFIC_MAX_ADJ];    /* the inner lane's distance right of the centreline, driving to adj[i] */
     int adj_blocked[TRAFFIC_MAX_ADJ];  /* nothing clear to drive that way: something stands in the street */
+    int adj_stop[TRAFFIC_MAX_ADJ];     /* coming in from adj[i] there is a stop sign */
     int adj_n;
+    int all_way;           /* every approach stops */
 } TrafficNode;
+
+/* a stop sign: at the kerb on the right of its approach, facing the cars that come to it; the stop line runs
+   from the centreline to the kerb, `line_half` long, through (line_x, line_z) */
+typedef struct {
+    float x, z, y, yaw;
+    float line_x, line_z, line_half;
+    int node, from, all_way;
+} TrafficStopSign;
 
 typedef struct {
     int active;
@@ -89,6 +108,8 @@ typedef struct {
     int waiting;           /* held at a junction or behind something this tick */
     float x, z;            /* where it was last tick (the junction rule compares cars) */
     float node_d;          /* its distance to the middle of the junction it is heading for */
+    int stop_ticks;        /* how long it has stood at the stop line of the junction it is heading for */
+    int released;          /* it stopped there and it is its turn: it goes */
 } TrafficCar;
 
 static TrafficRoad g_traffic_roads[TRAFFIC_MAX_ROADS];
@@ -100,6 +121,9 @@ static int g_traffic_authored;     /* 1 = the streets came from "road" boxes */
 static int g_traffic_enabled = 1;
 static unsigned int g_traffic_rng = 0x9E3779B9u;
 static unsigned int g_traffic_junctions_passed, g_traffic_turns_taken;   /* running totals, for tests and logs */
+static unsigned int g_traffic_stops_made;
+static TrafficStopSign g_traffic_signs[TRAFFIC_MAX_SIGNS];
+static int g_traffic_sign_n;
 
 static inline unsigned int traffic_rand(void) {
     g_traffic_rng = g_traffic_rng * 1664525u + 1013904223u;
@@ -114,6 +138,8 @@ static inline int traffic_authored(void) { return g_traffic_authored; }
 static inline const TrafficRoad *traffic_road(int i) { return (i >= 0 && i < g_traffic_road_n) ? &g_traffic_roads[i] : NULL; }
 static inline const TrafficNode *traffic_node(int i) { return (i >= 0 && i < g_traffic_node_n) ? &g_traffic_nodes[i] : NULL; }
 static inline void traffic_set_enabled(int on) { g_traffic_enabled = on ? 1 : 0; }
+static inline int traffic_stop_sign_count(void) { return g_traffic_sign_n; }
+static inline const TrafficStopSign *traffic_stop_sign(int i) { return (i >= 0 && i < g_traffic_sign_n) ? &g_traffic_signs[i] : NULL; }
 
 static inline float traffic_lane_width(float road_width) {
     float lw = road_width / 8.0f;
@@ -225,6 +251,7 @@ static inline void traffic_clear_lanes(const TrafficBox *boxes, int n, int any_a
 }
 
 /* Build the road graph from the level's boxes. Returns the number of streets. Clears every car. */
+static inline void traffic_mark_stops(void);
 static inline int traffic_build(const TrafficBox *boxes, int n) {
     g_traffic_road_n = 0;
     g_traffic_node_n = 0;
@@ -296,6 +323,7 @@ static inline int traffic_build(const TrafficBox *boxes, int n) {
         for (int a = 1; a < pn; a++) traffic_link(ids[a - 1], ids[a]);
     }
     traffic_clear_lanes(boxes, n, any_authored);
+    traffic_mark_stops();
     return g_traffic_road_n;
 }
 
@@ -327,6 +355,67 @@ static inline float traffic_edge_width(int a, int b) {
             if (best == 0.0f || r->width < best) best = r->width;
     }
     return best > 0.0f ? best : 2.0f * TRAFFIC_DETECT_MIN_WIDTH;
+}
+
+static inline float traffic_yaw_for(float dx, float dz);
+/* where the stop line of a junction is, as a distance from its middle */
+static inline float traffic_hold_dist(const TrafficNode *n) { return n->radius + 18.0f; }
+
+/* Stop signs. At a junction of three or more streets the biggest street (width x length) has the right of way
+   and every other approach stops; two streets within TRAFFIC_ALL_WAY_RATIO of each other: all of them stop.
+   A sign goes up only where a car can actually come in. */
+static inline void traffic_mark_stops(void) {
+    g_traffic_sign_n = 0;
+    for (int ni = 0; ni < g_traffic_node_n; ni++) {
+        TrafficNode *n = &g_traffic_nodes[ni];
+        n->all_way = 0;
+        for (int i = 0; i < TRAFFIC_MAX_ADJ; i++) n->adj_stop[i] = 0;
+        if (n->adj_n < 3) continue;
+        int road[TRAFFIC_MAX_ADJ];
+        float rank[TRAFFIC_MAX_ADJ];
+        int major = -1;
+        float best = -1.0f, second = -1.0f;
+        for (int i = 0; i < n->adj_n; i++) {
+            road[i] = traffic_edge_road(n->adj[i], ni);
+            const TrafficRoad *r = road[i] >= 0 ? &g_traffic_roads[road[i]] : NULL;
+            rank[i] = r ? r->width * (r->hi - r->lo) : 0.0f;
+            if (rank[i] > best) { best = rank[i]; major = road[i]; }
+        }
+        for (int i = 0; i < n->adj_n; i++)
+            if (road[i] != major && rank[i] > second) second = rank[i];
+        n->all_way = second >= TRAFFIC_ALL_WAY_RATIO * best;
+        for (int i = 0; i < n->adj_n; i++) {
+            n->adj_stop[i] = n->all_way || road[i] != major;
+            if (!n->adj_stop[i] || g_traffic_sign_n >= TRAFFIC_MAX_SIGNS) continue;
+            /* can a car come in this way? (the edge adj[i] -> here is drivable) */
+            const TrafficNode *f = &g_traffic_nodes[n->adj[i]];
+            int drivable = 0;
+            for (int k = 0; k < f->adj_n; k++) if (f->adj[k] == ni && !f->adj_blocked[k]) drivable = 1;
+            if (!drivable) continue;
+            float fx = n->x - f->x, fz = n->z - f->z, fl = sqrtf(fx * fx + fz * fz);
+            if (fl < 1.0f) continue;
+            fx /= fl; fz /= fl;
+            float rx = -fz, rz = fx;                      /* right of the way in */
+            float half = traffic_edge_width(n->adj[i], ni) * 0.5f;
+            float hold = traffic_hold_dist(n);
+            TrafficStopSign *s = &g_traffic_signs[g_traffic_sign_n++];
+            s->line_x = n->x - fx * hold + rx * half * 0.5f;
+            s->line_z = n->z - fz * hold + rz * half * 0.5f;
+            s->line_half = half * 0.5f;
+            s->x = n->x - fx * hold + rx * (half - 2.0f);
+            s->z = n->z - fz * hold + rz * (half - 2.0f);
+            s->y = road[i] >= 0 ? g_traffic_roads[road[i]].top : n->y;
+            s->yaw = traffic_yaw_for(-fx, -fz);           /* its face looks back at the cars coming */
+            s->node = ni; s->from = n->adj[i]; s->all_way = n->all_way;
+        }
+    }
+}
+
+/* does the way in from `from` to junction `at` have a stop sign? */
+static inline int traffic_approach_stops(int from, int at) {
+    const TrafficNode *n = &g_traffic_nodes[at];
+    for (int i = 0; i < n->adj_n; i++) if (n->adj[i] == from) return n->adj_stop[i];
+    return 0;
 }
 
 /* the lane line of the directed edge a -> b: start point and unit direction, `lane` to the right */
@@ -536,6 +625,7 @@ static inline void traffic_intent(int slot, const BuggyState *b, const TrafficOb
             c->from = nf; c->to = nt;
             c->next = traffic_pick_next(nf, nt);
             c->lane = traffic_lane_for_turn(c->lane, nf, nt, c->next);
+            c->stop_ticks = 0; c->released = 0;
             c->edges_driven++;
             g_traffic_junctions_passed++;
             ox = nx; oz = nz; dx = ndx; dz = ndz; len = nlen;
@@ -546,7 +636,7 @@ static inline void traffic_intent(int slot, const BuggyState *b, const TrafficOb
     /* changing lanes (the coming turn wants the other one): hold the current line while anything is
        alongside in the lane being moved into, and ease off so the car drops in behind it */
     float lat = (b->x - ox) * (-dz) + (b->z - oz) * dx;     /* how far right of the lane line */
-    int merge_held = 0;
+    int merge_held = 0, merge_slow = 0;
     if (fabsf(lat) > 1.5f) {
         for (int i = 0; i < no; i++) {
             float rx = obs[i].x - b->x, rz = obs[i].z - b->z;
@@ -554,7 +644,10 @@ static inline void traffic_intent(int slot, const BuggyState *b, const TrafficOb
             float along = rx * dx + rz * dz;
             if (along < -TRAFFIC_FOLLOW_GAP || along > TRAFFIC_FOLLOW_GAP + 10.0f) continue;
             float olat = (obs[i].x - ox) * (-dz) + (obs[i].z - oz) * dx;
-            if (fabsf(olat) < TRAFFIC_LANE_HALF + 1.0f) { merge_held = 1; break; }
+            if (fabsf(olat) < TRAFFIC_LANE_HALF + 1.0f) {
+                merge_held = 1;
+                if (along > -2.0f) merge_slow = 1;            /* alongside or ahead: drop in behind it */
+            }
         }
     }
     /* pure pursuit: aim a little ahead along the lane, carrying round the corner onto the next lane */
@@ -593,22 +686,28 @@ static inline void traffic_intent(int slot, const BuggyState *b, const TrafficOb
         if (s < target) target = s;
     }
     if (fabsf(rel) > 60.0f && target > TRAFFIC_TURN_SPEED) target = TRAFFIC_TURN_SPEED;
-    if (merge_held && target > TRAFFIC_TURN_SPEED) target = TRAFFIC_TURN_SPEED;
+    if (merge_slow && target > TRAFFIC_TURN_SPEED) target = TRAFFIC_TURN_SPEED;
 
     c->waiting = 0;
     /* anything in my lane ahead: stop TRAFFIC_FOLLOW_GAP behind it, matching speed on the way */
     {
         float hx = speed > 0.3f ? b->vx / speed : dx, hz = speed > 0.3f ? b->vz / speed : dz;
         float brake_dist = TRAFFIC_FOLLOW_GAP + speed * speed / (2.0f * TRAFFIC_PLAN_DECEL) + 6.0f;
-        for (int i = 0; i < no; i++) {
-            float rx = obs[i].x - b->x, rz = obs[i].z - b->z;
-            float ahead = rx * hx + rz * hz;
-            if (ahead <= 1.0f || ahead > brake_dist + 30.0f) continue;
-            float side = fabsf(rx * hz - rz * hx);
-            if (side > TRAFFIC_LANE_HALF + 0.5f * (ahead < 40.0f ? 1.0f : ahead / 40.0f)) continue;
-            float room = ahead - TRAFFIC_FOLLOW_GAP;
-            float allowed = room <= 0.0f ? 0.0f : sqrtf(2.0f * TRAFFIC_PLAN_DECEL * room);
-            if (allowed < target) { target = allowed; c->waiting = 1; }
+        /* "ahead" along where it is going, and also along the lane while roughly lined up with it: a car
+           drifting across to the other lane points a few degrees off, and at 30 away that hides the car in front */
+        int dirs = (hx * dx + hz * dz) > 0.87f ? 2 : 1;
+        for (int di = 0; di < dirs; di++) {
+            float ux = di ? dx : hx, uz = di ? dz : hz;
+            for (int i = 0; i < no; i++) {
+                float rx = obs[i].x - b->x, rz = obs[i].z - b->z;
+                float ahead = rx * ux + rz * uz;
+                if (ahead <= 1.0f || ahead > brake_dist + 30.0f) continue;
+                float side = fabsf(rx * uz - rz * ux);
+                if (side > TRAFFIC_LANE_HALF + 0.5f * (ahead < 40.0f ? 1.0f : ahead / 40.0f)) continue;
+                float room = ahead - TRAFFIC_FOLLOW_GAP;
+                float allowed = room <= 0.0f ? 0.0f : sqrtf(2.0f * TRAFFIC_PLAN_DECEL * room);
+                if (allowed < target) { target = allowed; c->waiting = 1; }
+            }
         }
     }
     /* the junction: whoever is nearer its middle goes first, the rest hold at its edge. Two cars coming
@@ -616,7 +715,7 @@ static inline void traffic_intent(int slot, const BuggyState *b, const TrafficOb
     {
         const TrafficNode *n = &g_traffic_nodes[c->to];
         float mx = b->x - n->x, mz = b->z - n->z, my_d = sqrtf(mx * mx + mz * mz);
-        float hold = n->radius + 18.0f;
+        float hold = traffic_hold_dist(n);
         c->x = b->x; c->z = b->z; c->node_d = my_d;
         if (c->next == c->from) {
             /* turning round short of the junction never enters it, but it crosses the other direction's lanes:
@@ -636,6 +735,29 @@ static inline void traffic_intent(int slot, const BuggyState *b, const TrafficOb
                 }
             }
         } else if (n->adj_n > 2 && my_d > n->radius * 0.7f && my_d < hold + 120.0f) {
+            /* a stop sign: a full stop at the line, then wait for the junction to be clear */
+            if (!c->released && traffic_approach_stops(c->from, c->to)) {
+                float room = my_d - hold;
+                float allowed = room <= 0.0f ? 0.0f : sqrtf(2.0f * TRAFFIC_PLAN_DECEL * room);
+                if (allowed < target) { target = allowed; c->waiting = 1; }
+                if (my_d < hold + 10.0f && speed < 0.1f) c->stop_ticks++;
+                if (c->stop_ticks >= TRAFFIC_STOP_TICKS) {
+                    int clear = 1;
+                    for (int i = 0; i < TRAFFIC_MAX_CARS && clear; i++) {
+                        const TrafficCar *o = &g_traffic_cars[i];
+                        if (!o->active || o == c) continue;
+                        if (o->from == c->from && o->to == c->to) continue;
+                        float ox_ = o->x - n->x, oz_ = o->z - n->z;
+                        if (o->from == c->to && ox_ * ox_ + oz_ * oz_ < n->radius * n->radius) clear = 0;   /* in it */
+                        if (o->to != c->to || o->next == o->from || o->node_d >= hold + 120.0f) continue;
+                        if (!traffic_approach_stops(o->from, o->to) || o->released) clear = 0;    /* has the way */
+                        else if (o->stop_ticks > c->stop_ticks ||
+                                 (o->stop_ticks == c->stop_ticks && o->stop_ticks > 0 && o->slot < c->slot))
+                            clear = 0;                                                            /* stopped first */
+                    }
+                    if (clear) { c->released = 1; g_traffic_stops_made++; }
+                }
+            }
             for (int i = 0; i < TRAFFIC_MAX_CARS; i++) {
                 const TrafficCar *o = &g_traffic_cars[i];
                 if (!o->active || o == c) continue;
@@ -644,6 +766,8 @@ static inline void traffic_intent(int slot, const BuggyState *b, const TrafficOb
                 int crossing = (o->from == c->to) && ox_ * ox_ + oz_ * oz_ < n->radius * n->radius;  /* in the middle now */
                 int approaching = (o->to == c->to) && o->node_d < hold + 120.0f &&
                                   (o->node_d < my_d || (o->node_d == my_d && o->slot < c->slot));
+                /* a car held at its stop sign does not hold anyone up */
+                if (approaching && !crossing && !o->released && traffic_approach_stops(o->from, o->to)) continue;
                 if (!crossing && !approaching) continue;
                 if (approaching) {
                     /* head-on down the same street, both going straight on: no conflict */

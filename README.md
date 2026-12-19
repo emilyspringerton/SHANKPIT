@@ -1136,6 +1136,30 @@ client-side G-key
 binding itself is pattern-matched against already-compiling sibling code but, like the HUD line above, not
 build-verified against a real SDL2/GL build in this sandbox.
 
+## City traffic and stop signs (2026-12-19)
+
+Custom levels with streets get GTA3-style traffic: up to 8 ordinary buggies drive the streets near you, turn at
+junctions, keep right in two lanes each way, follow the car in front, and go away once you are far off. The steering
+and bookkeeping are in `packages/simulation/traffic.h`; the host is `traffic_host_tick` in `local_game.h`, driven by
+`buggy_tick_all`. This runs in local play only (ZOMBIES uses local play), not on the multiplayer server.
+
+- **Streets:** if any box uses a material named `road`, only those boxes are streets, so you add or remove streets in
+  NOCK by painting them. Otherwise flat, long, narrow, unrotated slabs near the ground are detected as streets. The
+  lobby logs `[LEVEL] traffic: N street(s)` when a level loads.
+- **Stop signs:** at a junction of three or more streets the biggest street (width × length) is the major road, and
+  every other street gets a stop sign. If the two biggest are within 10% of each other it is an all-way stop. A car
+  stops at the line for a second, then goes once nothing with the right of way is in or coming into the junction; at
+  an all-way stop, whoever stopped first goes first. The lobby draws each sign (a post with a red octagon, plus a
+  plate under it at an all-way stop) and a white stop line.
+- **Limits a car respects:** it never climbs more than 2 units into a junction (a buggy steps 0.6), never drives a
+  lane something is standing in, and turns round at a dead end.
+- **Test:** `make test-traffic` (19 checks; `LEVEL=<file>` for another level, `TRAFFIC_TRACE=1` for traces) drives two
+  minutes in each of two places in nextown with the real buggy physics. Verified in the actual game headless: in
+  ZOMBIES, 8 cars run, cars stop at signs and the signs are drawn. Not yet looked at by a person playing.
+- **Limits:** no traffic lights, pedestrians, or reaction to being shot or rammed. Nextown's streets are about 450–650
+  wide (about 100 car widths), so the traffic looks sparse on them. Box 40 stands in the main road at z −1020..90 and
+  the street at z 2576 sits 12 above the main road, so the main road north of z −2751 is cut off from the south grid.
+
 ## SURVIVAL is Hamr World (2026-11-30)
 
 The **SURVIVAL** tile (`shank_lobby --survival`) now starts **Hamr World**, the game in the SHANKPHONE's SURVIVAL pane. It is the

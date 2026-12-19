@@ -5043,6 +5043,12 @@ static int lobby_start_zombies_mode(void) {
     hero->scene_id = SCENE_CUSTOM_LEVEL;
     local_state.story_phase = STORY_PHASE_PLAYING;
     phys_respawn(hero, SDL_GetTicks());
+    {   /* test/debug: SHANKPIT_START_POS="x,y,z,yaw" places the hero (headless screenshots of a spot in the city) */
+        const char *sp = getenv("SHANKPIT_START_POS"); float sx, sy, sz, syaw;
+        if (sp && sscanf(sp, "%f,%f,%f,%f", &sx, &sy, &sz, &syaw) == 4) {
+            hero->x = sx; hero->y = sy; hero->z = sz; hero->yaw = syaw; cam_yaw = norm_yaw_deg(syaw);
+        }
+    }
     g_snap_zombies = 1;
     food_pickup_reset();   /* SECTION 591: BIG_O food (CARGO app) lies around the spawn */
     food_pickup_seed_ring(SCENE_CUSTOM_LEVEL, hero->x, hero->y, hero->z);
@@ -10354,11 +10360,12 @@ static void rd_frame(float dt_ms) {
                 int r = local_state.players[i].active ? witness_ai_role_for_player(i) : -1;
                 if (r >= 0 && r < 5) c[r]++;
             }
-            SDL_Log("ZOMBIES: %s %02d:%02d  citizens=%d men=%d zombies=%d birds=%d  ragdolls=%d",
+            SDL_Log("ZOMBIES: %s %02d:%02d  citizens=%d men=%d zombies=%d birds=%d  ragdolls=%d  traffic=%d (stops %u)  you at %.0f,%.0f",
                     day_night_clock_phase_name(day_night_clock_phase(&local_state.story_clock)),
                     day_night_clock_minute_of_day(&local_state.story_clock) / 60, day_night_clock_minute_of_day(&local_state.story_clock) % 60,
                     c[WITNESS_AI_ROLE_CITIZEN], c[WITNESS_AI_ROLE_THE_MEN], c[WITNESS_AI_ROLE_ZOMBIE], c[WITNESS_AI_ROLE_BIRD],
-                    ragdoll_pool_count(&g_rd_pool, RAGDOLL_STATE_ACTIVE));
+                    ragdoll_pool_count(&g_rd_pool, RAGDOLL_STATE_ACTIVE), traffic_active_count(), g_traffic_stops_made,
+                    local_state.players[0].x, local_state.players[0].z);
         }
     }
 }
@@ -14340,6 +14347,46 @@ static void draw_chests(void) {
     }
 }
 
+/* draw_stop_signs -- the traffic's stop signs (packages/simulation/traffic.h): a post at the kerb with a red
+ * octagon facing the cars that come to it (all-way stops carry a white plate under it), and a white stop line
+ * from the centreline to the kerb. Only the ones near the player: nextown has a dozen, a big city would not. */
+static void draw_stop_signs(const PlayerState *viewer) {
+    if (!viewer || viewer->scene_id != SCENE_CUSTOM_LEVEL || traffic_stop_sign_count() <= 0) return;
+    glDisable(GL_TEXTURE_2D);
+    for (int i = 0; i < traffic_stop_sign_count(); i++) {
+        const TrafficStopSign *sg = traffic_stop_sign(i);
+        float ddx = sg->x - viewer->x, ddz = sg->z - viewer->z;
+        if (ddx * ddx + ddz * ddz > 2500.0f * 2500.0f) continue;
+        /* the stop line, flat on the street */
+        glColor3f(0.92f, 0.92f, 0.88f);
+        glPushMatrix();
+        glTranslatef(sg->line_x, sg->y + 0.04f, sg->line_z);
+        glRotatef(sg->yaw, 0.0f, 1.0f, 0.0f);
+        draw_box(sg->line_half * 2.0f, 0.06f, 1.2f);
+        glPopMatrix();
+        glPushMatrix();
+        glTranslatef(sg->x, sg->y, sg->z);
+        glRotatef(sg->yaw, 0.0f, 1.0f, 0.0f);
+        glColor3f(0.55f, 0.56f, 0.58f);                       /* the post */
+        glPushMatrix(); glTranslatef(0.0f, 2.1f, 0.0f); draw_box(0.16f, 4.2f, 0.16f); glPopMatrix();
+        /* the octagon: a square with its corners cut, as three overlapping plates, on the post's face side
+           (the face looks back down local -Z, at the cars coming) */
+        glColor3f(0.80f, 0.08f, 0.07f);
+        glPushMatrix(); glTranslatef(0.0f, 4.0f, -0.12f);
+        draw_box(1.5f, 0.62f, 0.06f); draw_box(0.62f, 1.5f, 0.06f);
+        glRotatef(45.0f, 0.0f, 0.0f, 1.0f); draw_box(1.06f, 1.06f, 0.06f);
+        glPopMatrix();
+        glColor3f(0.97f, 0.97f, 0.95f);                       /* the word, as a white bar */
+        glPushMatrix(); glTranslatef(0.0f, 4.0f, -0.16f); draw_box(1.0f, 0.26f, 0.02f); glPopMatrix();
+        if (sg->all_way) {                                    /* "ALL WAY" plate */
+            glPushMatrix(); glTranslatef(0.0f, 3.0f, -0.12f); draw_box(1.0f, 0.3f, 0.05f); glPopMatrix();
+            glColor3f(0.80f, 0.08f, 0.07f);
+            glPushMatrix(); glTranslatef(0.0f, 3.0f, -0.15f); draw_box(0.8f, 0.1f, 0.02f); glPopMatrix();
+        }
+        glPopMatrix();
+    }
+}
+
 /* draw_world_items -- SECTION 643: the desk and every item lying on it (or dropped), each a small coloured box model sized by the
  * PARENA item-dim-mm, plus a pencil tip / paper edge detail so they read as objects. Flat colour, no textures. */
 static void draw_world_items(unsigned int now_ms) {
@@ -17292,6 +17339,7 @@ void draw_scene(PlayerState *render_p) {
     }
     draw_projectiles();
     draw_explosions();
+    draw_stop_signs(render_p);
     if (local_state.game_mode == MODE_SURVIVAL) { draw_gun_items(SDL_GetTicks()); draw_chests(); }
     if (local_state.game_mode == MODE_SURVIVAL || local_state.game_mode == MODE_ZOMBIES) draw_trees(SDL_GetTicks());
     draw_world_items(SDL_GetTicks());   /* SECTION 643 */
