@@ -54,6 +54,8 @@
 #include "../../../packages/simulation/garage_rules_host.h" /* PARENA garage rules */
 #include "../../../packages/simulation/heli_rules_host.h"
 #include "../../../packages/simulation/rocket_car_rules_host.h"   /* the rocket car's PARENA model */
+#include "../../../packages/simulation/rally_rules_host.h"   /* BEDROCK RACERS: the rally car's PARENA model */
+#include "../../../packages/simulation/race_director.h"      /* BEDROCK RACERS: the race (MODE_RACE, --race) */
 #include "../../../packages/simulation/kit_call.h"   /* PACKET_KIT_CALL: the kit's vehicle gadgets */
 #include "../../../packages/protocol/wow_server.h"   /* PACKET_WOW_WIRE: targets, casts, macro bytecode */
 #include "../../../packages/simulation/vendor_serve.h"  /* the ice cream truck's window, server-authoritative */
@@ -1404,6 +1406,10 @@ int parse_server_mode(int argc, char **argv) {
              * except one machine's local match, which is exactly the "syncs to the network" half
              * the citizens were missing. */
             mode = MODE_ZOMBIES;
+        } else if (strcmp(argv[i], "--race") == 0) {
+            /* BEDROCK RACERS (race_director.h): --race [--race-mode circuit|elimination|timetrial|practice]
+             * [--race-track 0|1|2]. Rally cars, the race loop and its rotation; the bots are bin/shank_racebot. */
+            mode = MODE_RACE;
         }
     }
     return mode;
@@ -1653,6 +1659,11 @@ void server_handle_packet(struct sockaddr_in *sender, char *buffer, int size) {
             // real function every in-match death->respawn cycle already calls, see this file's
             // own tick-loop call site) -- just needed to actually be called here.
             phys_respawn(p, get_server_time());
+        } else if (local_state.game_mode == MODE_RACE) {
+            /* the race director seats the newcomer (or parks them in the stands) on the next tick */
+            p->scene_id = g_server_match_scene;
+            p->state = STATE_ALIVE;
+            p->health = 100;
         }
         p->in_fwd = 0.0f;
         p->in_strafe = 0.0f;
@@ -2150,6 +2161,19 @@ void server_broadcast_world_clock(void) {
 /* server_broadcast_queue_level -- card #481, see PACKET_QUEUE_LEVEL in protocol.h. MODE_QUEUE only;
  * throttled to 1 Hz (the level only changes at a round boundary, the repeat heals a dropped datagram
  * and a late joiner). Separate packet from the snapshot, same zero-risk reasoning as the others. */
+/* server_broadcast_race_state -- PACKET_RACE_STATE (BEDROCK RACERS, race_director.h). MODE_RACE only; the race as the
+ * server owns it, to every welcomed client: people and bin/shank_racebot alike. */
+void server_broadcast_race_state(void) {
+    if (local_state.game_mode != MODE_RACE) return;
+    NetRaceState rs;
+    race_director_pack(&rs, get_server_time());
+    for (int i = 1; i < MAX_CLIENTS; i++) {
+        if (!slots[i].active || !slots[i].welcomed) continue;
+        rs.hdr.client_id = (unsigned char)i;
+        sendto(sock, (const char *)&rs, sizeof rs, 0, (struct sockaddr*)&slots[i].addr, sizeof(struct sockaddr_in));
+    }
+}
+
 void server_broadcast_queue_level(void) {
     if (local_state.game_mode != MODE_QUEUE) return;
     static unsigned int last_ms = 0;
@@ -2606,6 +2630,7 @@ int main(int argc, char *argv[]) {
     eu_rules_install(); /* PARENA EMPIRE unit archetypes, the human baseline, order priorities */
     heli_rules_install(); /* PARENA helicopter flight model (#542) */
     rocket_car_rules_install(); /* PARENA rocket car (Bedrock Racers port) */
+    rally_rules_install();      /* PARENA rally car (BEDROCK RACERS): only cars with rally=1 use it */
     if (vessel_rules_install() != 0) printf("[VESSEL] PARENA table refused (too many hulls/probes); built-in skiff used\n");
     vessel_pool_reset();
     vessel_set_ground(server_vessel_ground);
@@ -2676,7 +2701,22 @@ int main(int argc, char *argv[]) {
         g_round_start_ms = get_server_time();
         if (g_server_match_scene == SCENE_VOXWORLD) {
             printf("[HELI] authoritative voxworld spawn count=%d\n", server_scene_heli_count(SCENE_VOXWORLD));
-        }        } else if (mode == MODE_ZOMBIES) {
+        }        } else if (mode == MODE_RACE) {
+            int race_mode = RACE_MODE_CIRCUIT, race_track = 0;
+            for (int ai = 1; ai < argc; ai++) {
+                if (strcmp(argv[ai], "--race-track") == 0 && ai + 1 < argc) race_track = atoi(argv[ai + 1]);
+                if (strcmp(argv[ai], "--race-mode") == 0 && ai + 1 < argc) {
+                    const char *m = argv[ai + 1];
+                    race_mode = !strcmp(m, "elimination") || !strcmp(m, "1") ? RACE_MODE_ELIMINATION
+                              : !strcmp(m, "timetrial") || !strcmp(m, "2") ? RACE_MODE_TIME_TRIAL
+                              : !strcmp(m, "practice") || !strcmp(m, "3") ? RACE_MODE_PRACTICE : RACE_MODE_CIRCUIT;
+                }
+            }
+            local_state.game_mode = MODE_RACE;
+            race_director_init(race_mode, race_track, get_server_time());
+            g_server_match_scene = race_director_scene();
+            scene_load(g_server_match_scene);
+        } else if (mode == MODE_ZOMBIES) {
             /* The sandbox's own world: VOXWORLD, the scene the lobby's --zombies tile loads, so a
              * citizen on a dedicated server stands on the same ground a player does. */
             g_server_match_scene = SCENE_VOXWORLD;
@@ -2835,6 +2875,7 @@ int main(int argc, char *argv[]) {
         }
 
         int active_count = 0;
+        if (local_state.game_mode == MODE_RACE) race_director_pre_tick(now);
 
         for(int i=0; i<MAX_CLIENTS; i++) {
             PlayerState *p = &local_state.players[i];
@@ -2994,6 +3035,13 @@ int main(int argc, char *argv[]) {
             }
         }
         buggy_tick_all(get_server_time()); /* the car fire ladder needs a clock for its blast */
+        if (local_state.game_mode == MODE_RACE) {
+            race_director_post_tick(now);
+            if (race_director_scene() != g_server_match_scene) {   /* the rotation moved to the next track */
+                g_server_match_scene = race_director_scene();
+                scene_load(g_server_match_scene);
+            }
+        }
         /* ...and the horses. This call was MISSING, which made every horse on a dedicated server a
            statue: local_game.h's horse_tick_all only ever ran inside local_update, and only the
            lobby's local single-player path calls that. So the mounted ride, the jump, the loose
@@ -3101,6 +3149,7 @@ int main(int argc, char *argv[]) {
             server_broadcast_zone_state();   /* PACKET_ZONE_STATE: the zone's id + seed, 1 Hz */
             server_broadcast_empire_state(); /* PACKET_EMPIRE_STATE: stockpiles, node amounts, ground, 1 Hz */
             server_broadcast_shield_packs();
+            server_broadcast_race_state();   /* PACKET_RACE_STATE: BEDROCK RACERS (MODE_RACE only) */
         }
         net_server_emit_summary(now);
 

@@ -248,6 +248,34 @@
 #define VESSEL_INPUT_DISMOUNT 2
 #define VESSEL_INPUT_HELM     3
 
+/* PACKET_RACE_STATE -- BEDROCK RACERS (MODE_RACE). Server -> every welcomed client, 20 Hz. The race as the server
+ * owns it: the phase and its clock, the countdown light, the track and sub-mode, and one row per car -- position,
+ * lap, status, lap times, the engine's revs and gear (so every client hears every engine and draws every HUD from the
+ * server's numbers, not its own guess). The cars' bodies ride PACKET_SNAPSHOT's NetBuggy rows like any car; a row
+ * here names its buggy id so a client can pair them. Absolute and idempotent: a dropped datagram heals on the next.
+ * Bots read this packet too (apps/racebot) -- it is all they need to drive. */
+#define PACKET_RACE_STATE 29
+#define NET_RACE_MAX_CARS 8
+#define RACE_PHASE_LOBBY     0
+#define RACE_PHASE_GRID      1
+#define RACE_PHASE_COUNTDOWN 2
+#define RACE_PHASE_RACING    3
+#define RACE_PHASE_RESULTS   4
+#define RACE_MODE_CIRCUIT     0
+#define RACE_MODE_ELIMINATION 1
+#define RACE_MODE_TIME_TRIAL  2
+#define RACE_MODE_PRACTICE    3
+#define RACE_CAR_RACING   0
+#define RACE_CAR_FINISHED 1
+#define RACE_CAR_OUT      2   /* eliminated */
+#define RACE_CAR_DNF      3
+#define RACE_CAR_WAITING  4   /* joined mid-race: in the next one */
+#define RACE_CARF_BRAKING   1
+#define RACE_CARF_WHEELSPIN 2
+#define RACE_CARF_MANUAL    4
+#define RACE_CARF_RECOVER   8   /* just put back on the track */
+#define RACE_CARF_HELD      16  /* on the grid, held by the lights */
+
 #define NET_EMPIRE_MAX_NODES 16 /* must match EU_MAX_NODES (empire_units.h) */
 #define NET_EMPIRE_MAX_CELLS 32 /* must match EU_MAX_CLAIM_CELLS (empire_units.h) */
 #define NET_ZONE_ID_MAX 32
@@ -381,6 +409,44 @@ typedef struct {
     unsigned char entity_count; 
     unsigned char scene_id;
 } NetHeader;
+
+/* PACKET_RACE_STATE's body (BEDROCK RACERS) -- see PACKET_RACE_STATE above. */
+#pragma pack(push, 1)
+typedef struct {
+    unsigned char player_id;
+    unsigned char buggy_id;
+    unsigned char position;      /* 1-based; 0 = not placed */
+    unsigned char status;        /* RACE_CAR_* */
+    unsigned char lap;           /* laps completed */
+    unsigned char gear;          /* 0 = R, 1..5 */
+    unsigned char slip;          /* 0..255 */
+    unsigned char flags;         /* RACE_CARF_* */
+    unsigned short rpm;
+    unsigned short kmh_x10;
+    unsigned short surface;
+    unsigned short points;
+    float dist;                  /* race distance, units: laps * lap length + progress (orders the field) */
+    float x, z, yaw;             /* the car, for a bot or a minimap that has no snapshot yet */
+    unsigned int last_lap_ms;
+    unsigned int best_lap_ms;
+    unsigned int finish_ms;      /* race time at the flag */
+} NetRaceCar;
+typedef struct {
+    NetHeader hdr;
+    unsigned char phase;         /* RACE_PHASE_* */
+    unsigned char mode;          /* RACE_MODE_* */
+    unsigned char track;         /* race_tracks.prn id */
+    unsigned char laps;          /* lap target (0 = none: a timed session) */
+    unsigned char light;         /* countdown: 3, 2, 1, 0 = green */
+    unsigned char car_count;
+    unsigned char next_track;
+    unsigned char reserved;
+    unsigned int phase_ms;       /* ms into the phase */
+    unsigned int phase_left_ms;  /* ms until the phase moves on by itself (0 = waits on something) */
+    unsigned int race_ms;        /* the race clock (0 before the lights go out) */
+    NetRaceCar cars[NET_RACE_MAX_CARS];
+} NetRaceState;
+#pragma pack(pop)
 
 /* NetWorldClock -- see PACKET_WORLD_CLOCK's own doc comment above. A real, protocol-owned mirror
  * of DayNightClock's own broadcastable fields (everything except `rng`, which is a server-
@@ -1393,6 +1459,9 @@ typedef struct {
  * rl_bot_pool.py precedent (a standing pool of real UDP clients queuing through the same real
  * matchmaker packets humans use) more literally than BRAWLPIT's own ORDINARY matchmaker bot-fill
  * (which is actually the same in-process-puppet pattern TDMO already uses here). */
+/* MODE_RACE=111 -- BEDROCK RACERS, founder real-time 2026-12-19: rally cars with real gearboxes racing on PARENA
+ * tracks, server-authoritative from the first tick (packages/simulation/race_director.h; shank_server --race). The
+ * sub-mode (CIRCUIT / ELIMINATION / TIME TRIAL / PRACTICE) and the track ride PACKET_RACE_STATE, not the GameMode. */
 /* MODE_ZOMBIES=110 -- founder real-time, 2026-10-02: ZOMBIES is the basic sandbox (replaces the
  * FIND CTF menu tile). A persistent level (default: nextown) with a real day/night lifecycle
  * (story_clock) driving a witness_ai population -- citizens by day, zombies rising at dusk and
@@ -1411,7 +1480,7 @@ typedef struct {
  * STATE_SPECTATOR below) watching an AI_MODE_SCRIPTED Tyler+Hana sequence; phase 2 (level
  * construct) -- the player controls the Duck (gband_skel_npc "Leela" kit) in third person. See
  * packages/simulation/tyler_coldopen.h for the scripted-sequence coordinator. */
-typedef enum { MODE_DEATHMATCH=0, MODE_TDM=1, MODE_SURVIVAL=2, MODE_CTF=3, MODE_ODDBALL=4, MODE_LOCAL=98, MODE_NET=99, MODE_EVOLUTION=100, MODE_TDMB=101, MODE_TDMO=102, MODE_CTFB=103, MODE_CTFO=104, MODE_STORY=105, MODE_HEADED_BOT=106, MODE_STORY_CAVE=107, MODE_QUEUE=108, MODE_TYLER=109, MODE_ZOMBIES=110 } GameMode;
+typedef enum { MODE_DEATHMATCH=0, MODE_TDM=1, MODE_SURVIVAL=2, MODE_CTF=3, MODE_ODDBALL=4, MODE_LOCAL=98, MODE_NET=99, MODE_EVOLUTION=100, MODE_TDMB=101, MODE_TDMO=102, MODE_CTFB=103, MODE_CTFO=104, MODE_STORY=105, MODE_HEADED_BOT=106, MODE_STORY_CAVE=107, MODE_QUEUE=108, MODE_TYLER=109, MODE_ZOMBIES=110, MODE_RACE=111 } GameMode;
 typedef enum {
     STORY_PHASE_CUTSCENE = 0,    /* intro cutscene (TYLER episode — Tyler arrives) */
     STORY_PHASE_PLAYING = 1,

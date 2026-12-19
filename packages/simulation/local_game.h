@@ -862,6 +862,19 @@ static inline void buggy_tick_all(unsigned int now_ms) {
             }
         }
         phys_set_scene(b->scene_id);
+        if (b->rally && rally_rules_installed()) {
+            /* BEDROCK RACERS rally car (rally_car.h): driven straight from the stick -- throttle/brake on the
+               forward axis, steering on the strafe axis (+ = right), the handbrake on JUMP, the sequential box on
+               the shift buttons. Touching a shift button hands the box to the driver for good (no menu toggle). */
+            RallyInput rin = rally_input_from_axes(0.0f, 0.0f, 0, 0, 0);
+            if (b->occupant_player_id >= 0 && b->occupant_player_id < MAX_CLIENTS) {
+                PlayerState *occ = &local_state.players[b->occupant_player_id];
+                rin = rally_input_from_axes(occ->in_drive_fwd, occ->in_drive_steer, occ->in_jump,
+                                            occ->in_gear_up, occ->in_gear_down);
+                if ((occ->in_gear_up || occ->in_gear_down) && !b->manual) b->manual = 1;
+            }
+            simulate_rally_car_state(b, &rin, SHANKPIT_NET_FIXED_DT);
+        } else
         simulate_buggy_state_ex(b, throttle, steer_intent, SHANKPIT_NET_FIXED_DT,
                                 b->occupant_player_id >= 0 || b->police || b->ice_cream || traffic_owns(i), lift, boost);
         {

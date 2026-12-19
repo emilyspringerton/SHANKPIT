@@ -143,6 +143,24 @@ int main(void) {
         CHECK(fabsf(yaw_hb) > fabsf(yaw_turn) * 1.3f);
         CHECK(slip_hb > 0.4f);
         CHECK(yaw_turn * yaw_hb > 0.0f);   /* same direction */
+        CHECK(yaw_turn < 0.0f);           /* steer +1 is RIGHT: SHANKPIT yaw grows to the left */
+    }
+
+    /* ---- the slide goes the right way: a hard right turn throws the car's mass to the LEFT of its nose ---- */
+    {
+        BuggyState b; car_at_rest(&b, 0); g_surface = 2;
+        while (rally_speed_kmh(&b, DT) < 90.0f) step(&b, 1.0f, 0.0f, 0, 0, 0);
+        float minlat = 0, maxlat = 0;
+        for (int t = 0; t < 30; t++) {
+            step(&b, 1.0f, 1.0f, 1, 0, 0);
+            float r = -b.yaw * (RALLY_PI / 180.0f);
+            float lat = (b.vx * cosf(r) + b.vz * sinf(r)) * RALLY_M_PER_UNIT / DT;   /* + = sliding right */
+            if (lat < minlat) minlat = lat;
+            if (lat > maxlat) maxlat = lat;
+        }
+        printf("right-hand handbrake turn at 90 on gravel: sideways %.2f .. %.2f m/s\n", minlat, maxlat);
+        CHECK(minlat < -2.0f);          /* the tail steps out: the car moves left relative to its nose */
+        CHECK(maxlat < 0.5f);
     }
 
     /* ---- a wall stops it: the shared buggy collision ---- */

@@ -66,8 +66,9 @@ static RallySurfaceFn g_rally_surface_fn = 0;
 static inline void phys_set_rally_surface_fn(RallySurfaceFn fn) { g_rally_surface_fn = fn; }
 static inline int rally_surface_at(float x, float z) { return g_rally_surface_fn ? g_rally_surface_fn(x, z) : 0; }
 
-/* What the driver asks for this tick. throttle and brake 0..1, steer -1..1 (positive = right), the handbrake, and
-   this tick's shift buttons (held state; the car edge-detects them). */
+/* What the driver asks for this tick. throttle and brake 0..1, steer -1..1 (positive = turn RIGHT, the way a strafe-
+   right key or a stick pushed right reads; SHANKPIT's yaw grows to the LEFT, so the sim turns it into -yaw), the
+   handbrake, and this tick's shift buttons (held state; the car edge-detects them). */
 typedef struct {
     float throttle;
     float brake;
@@ -250,13 +251,15 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     /* the handbrake swings the tail: extra rotation into the turn while the rears are locked and the car is moving */
     if (in->handbrake && fabsf(v_new) > 4.0f) omega += b->steer_wheel * 1.1f * (v_new > 0.0f ? 1.0f : -1.0f);
     if (!b->grounded) omega *= 0.15f;
-    float dyaw = omega * dt * (180.0f / RALLY_PI);
+    float dyaw = -omega * dt * (180.0f / RALLY_PI);                 /* right turn = yaw shrinks */
     b->yaw = norm_yaw_deg(b->yaw + dyaw);
 
     /* ---- the slide: the velocity keeps its direction while the body turns, then the tyres pull it round ---- */
-    float a = dyaw * (RALLY_PI / 180.0f);                           /* re-express (v_new, vlat) in the new heading */
-    float v2 = v_new * cosf(a) + vlat * sinf(a);
-    float vlat2 = -v_new * sinf(a) + vlat * cosf(a);
+    /* re-express the (unchanged) world velocity in the new heading: with r = -yaw, turning by a = dyaw moves the
+       basis by -a, so f1 = f0 cos a - r0 sin a ... worked out in rally_car_test's slide-direction check */
+    float a = dyaw * (RALLY_PI / 180.0f);
+    float v2 = v_new * cosf(a) - vlat * sinf(a);
+    float vlat2 = v_new * sinf(a) + vlat * cosf(a);
     /* traction circle: what the drive and brakes spend is not there for the sides */
     float used = grip_n > 1.0f ? (fabsf(drive) + brake_f) / grip_n : 1.0f;
     if (used > 1.0f) used = 1.0f;
@@ -283,7 +286,7 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     fx = sinf(yr); fz = -cosf(yr); rx = cosf(yr); rz = sinf(yr);
     b->vx = (fx * v2 + rx * vlat2) / to_ms;
     b->vz = (fz * v2 + rz * vlat2) / to_ms;
-    b->steer = b->steer_wheel;
+    b->steer = -b->steer_wheel;   /* BuggyState.steer is in yaw terms (+ = left), as the renderer reads it */
     b->throttle = throttle;
     buggy_settle_on_ground(b, dt / 0.016f);
 }
