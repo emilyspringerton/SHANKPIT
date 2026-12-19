@@ -86,6 +86,40 @@ else()
     target_link_libraries(shankpit_og PRIVATE SDL2 SDL2_ttf GL m log android)
 endif()
 
+# --- BEDROCK RACERS: the race server and the race bot, as Android executables -----------------------------------
+# The CONSTRUCT hub's race cabinet (apps/lobby/src/race_host.c) runs shank_server --race and N shank_racebot as child
+# processes, as on desktop. An app may only exec files from its native library dir, so both are built as PIE executables
+# named lib*.so and dropped into a generated jniLibs folder (app/build.gradle adds it); useLegacyPackaging extracts them
+# next to libshankpit_og.so, where the lobby finds them (dladdr). Same source lists as the Makefile.
+execute_process(COMMAND make -s -C ${SHANKPIT} print-server-src
+                OUTPUT_VARIABLE SERVER_LIST OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE RC_S)
+execute_process(COMMAND make -s -C ${SHANKPIT} print-racebot-src
+                OUTPUT_VARIABLE RACEBOT_LIST OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE RC_B)
+if(NOT RC_S EQUAL 0 OR NOT RC_B EQUAL 0)
+    message(FATAL_ERROR "make print-server-src / print-racebot-src failed")
+endif()
+separate_arguments(SERVER_LIST)
+separate_arguments(RACEBOT_LIST)
+list(TRANSFORM SERVER_LIST PREPEND ${SHANKPIT}/)
+list(TRANSFORM RACEBOT_LIST PREPEND ${SHANKPIT}/)
+if(NOT OG_EXE_DIR)
+    set(OG_EXE_DIR ${CMAKE_BINARY_DIR}/og-exe)
+endif()
+add_executable(shank_server_exe ${SERVER_LIST})
+add_executable(shank_racebot_exe ${RACEBOT_LIST})
+foreach(t shank_server_exe shank_racebot_exe)
+    target_include_directories(${t} PRIVATE
+        ${SHANKPIT}/packages/common ${SHANKPIT}/packages/simulation ${SHANKPIT}/packages/render
+        ${SHANKPIT}/packages/world ${SHANKPIT}/packages/goldenband ${SHANKPIT}/packages/reflux)
+    target_compile_definitions(${t} PRIVATE _REENTRANT)
+    target_compile_options(${t} PRIVATE -w -O2 -fno-strict-aliasing)
+    target_link_libraries(${t} PRIVATE m log)
+endforeach()
+set_target_properties(shank_server_exe PROPERTIES OUTPUT_NAME shank_server PREFIX lib SUFFIX .so
+                      RUNTIME_OUTPUT_DIRECTORY ${OG_EXE_DIR})
+set_target_properties(shank_racebot_exe PROPERTIES OUTPUT_NAME shank_racebot PREFIX lib SUFFIX .so
+                      RUNTIME_OUTPUT_DIRECTORY ${OG_EXE_DIR})
+
 # --- the launcher: libmain.so is what SDLActivity loads first and calls SDL_main in -----------------------------
 # It owns crash capture + automatic upload to IDUNA and dlopen()s the real game, so a game that cannot even load
 # is still reported. The game is a separate SHARED target, packaged next to it.
@@ -105,4 +139,5 @@ if(OG_NATIVE)
     target_link_libraries(main PRIVATE SDL2 android)
     target_link_options(main PRIVATE -u ANativeActivity_onCreate)   # the glue's entry point; nothing in our code calls it
 endif()
-add_dependencies(main shankpit_og)  # built and packaged together; loaded at runtime via dlopen
+add_dependencies(main shankpit_og shank_server_exe shank_racebot_exe)  # built and packaged together; the game is dlopen()ed,
+# the two executables are exec()ed by the race cabinet (AGP builds only library targets, so they hang off main)

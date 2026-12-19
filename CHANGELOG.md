@@ -1,4 +1,9 @@
 ## 2026-12-19
+- fix(android): **the BEDROCK RACERS cabinet works in SHANKPIT_OG.** On Android it said it could not start the race: the APK carried no race server or bot. `android-og/CMakeLists.txt` now builds `shank_server` and `shank_racebot` as Android PIE executables, from the same Makefile source lists. `app/build.gradle` packages them as `jniLibs` named `libshank_server.so` and `libshank_racebot.so`. With legacy packaging, Android extracts them into the app's native library dir, the one place an app may exec from, and the lobby finds them beside itself with `dladdr`. CI's APK check now requires both.
+  - The touch stick now steps the cabinet menu, so mode, track and bots can be changed without a keyboard.
+  - Fixed an Android regression from the same day: the autopilot key merge read the key count from `SDL_GetKeyboardState`, which on Android is a macro over the touch keys that never sets it, so every touch key was dropped.
+  - Fixed the rally car model, which was drawn nose-backwards. Verified headless with a marker on each nose.
+  - Not verified: no NDK on the dev box. The first proof is the android-og CI job and a run on a device.
 - feat(lobby): **BEDROCK RACERS is playable from the CONSTRUCT hub.** A sit-down racing cabinet stands beside the BRAWLPIT machine.
   - **Cabinet:** F opens the race setup (mode, track, bots). ENTER hosts `shank_server --race` plus N `shank_racebot` processes on loopback UDP 6977 (`apps/lobby/src/race_host.c`: fork/exec, or CreateProcess on Windows) and joins as a client. Leaving the net game stops them all.
   - **Client** (`apps/lobby/src/race_client.c`): reads `PACKET_RACE_STATE` and draws the race HUD: position, laps, times, speedo, rev bar, gear and AUTO/MANUAL, standings with gaps, minimap, start lights, lobby and results screens. It also draws the rally car model (per-player livery, steered front wheels, brake lights), the start gantry and red/white track posts.

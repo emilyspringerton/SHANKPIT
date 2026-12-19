@@ -5,6 +5,9 @@ def vName = System.getenv('SHANKPIT_ANDROID_VERSION_NAME') ?: '0.0.1'
 def shankpitRoot = file('../..')
 // -PogNative=true (or SHANKPIT_OG_NATIVE=true): the no-Java build -- framework NativeActivity + our libSDL2.so (native/og_sdl.c).
 def ogNative = ((project.findProperty('ogNative') ?: System.getenv('SHANKPIT_OG_NATIVE') ?: 'false') as String) == 'true'
+// BEDROCK RACERS: CMake writes the race server + race bot executables (libshank_server.so, libshank_racebot.so) here,
+// and they are packaged as jniLibs so Android extracts them where an app may exec (see ../CMakeLists.txt).
+def ogExeRoot = layout.buildDirectory.dir('generated/og-exe-jniLibs').get().asFile
 
 android {
     namespace 'industrial.einhorn.shankpit.og'
@@ -18,7 +21,8 @@ android {
         versionCode vCode
         versionName vName
         ndk { abiFilters 'arm64-v8a' }
-        externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_static', "-DOG_NATIVE=${ogNative ? 'ON' : 'OFF'}" } }
+        externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_static', "-DOG_NATIVE=${ogNative ? 'ON' : 'OFF'}",
+                                               "-DOG_EXE_DIR=${new File(ogExeRoot, 'arm64-v8a')}" } }
     }
 
     externalNativeBuild { cmake { path file('../CMakeLists.txt'); version '3.22.1' } }
@@ -31,6 +35,7 @@ android {
             java.srcDirs += file('../third_party/SDL2/android-project/app/src/main/java')
         }
         assets.srcDirs += layout.buildDirectory.dir('generated/shankpit-assets')
+        jniLibs.srcDirs += ogExeRoot
     }
 
     signingConfigs {
@@ -73,3 +78,8 @@ tasks.register('generateShankpitAssets') {
     }
 }
 preBuild.dependsOn 'generateShankpitAssets'
+// the jniLibs folder above is filled by the native build, so its merge must wait for it
+tasks.configureEach { t ->
+    def m = (t.name =~ /^merge(\w+)JniLibFolders$/)
+    if (m.matches()) { def v = m.group(1); t.dependsOn(tasks.matching { it.name == "externalNativeBuild${v}" }) }
+}

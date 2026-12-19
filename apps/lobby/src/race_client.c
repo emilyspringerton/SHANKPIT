@@ -8,6 +8,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 
 #include "../../../packages/simulation/race_track.h"
 #include "../../../packages/audio/audio.h"
@@ -302,15 +303,13 @@ int race_client_draw_car(const BuggyState *b, unsigned int now_ms) {
     glDisable(GL_LIGHTING);
     glDisable(GL_TEXTURE_2D);
     glDisable(GL_CULL_FACE);
-    glPushMatrix();
-    glRotatef(180.0f, 0.0f, 1.0f, 0.0f);   /* draw_buggy_entity's frame faces the buggy's nose down -z: the model's is +z */
     /* wheels (front pair steers) */
     const float wy = -1.15f, wx = 1.72f, wzf = 2.55f, wzr = -2.45f;
     for (int i = 0; i < 4; i++) {
         float x = (i & 1) ? wx : -wx, z = (i & 2) ? wzr : wzf;
         glPushMatrix();
         glTranslatef(x, wy, z);
-        if (!(i & 2)) glRotatef(-b->steer * 24.0f, 0.0f, 1.0f, 0.0f);   /* b->steer + = left; the nose here is +z, +x right */
+        if (!(i & 2)) glRotatef(b->steer * 24.0f, 0.0f, 1.0f, 0.0f);   /* b->steer + = left; the nose is +z, +x the car's left */
         box3(0.0f, 0.0f, 0.0f, 0.62f, 2.0f, 2.0f, 0.09f, 0.09f, 0.1f);
         box3((i & 1) ? 0.33f : -0.33f, 0.0f, 0.0f, 0.06f, 1.1f, 1.1f, 0.72f, 0.72f, 0.75f);   /* the rim */
         glPopMatrix();
@@ -362,7 +361,6 @@ int race_client_draw_car(const BuggyState *b, unsigned int now_ms) {
         draw_string(num, -w * 0.5f, -0.8f, k);
         glPopMatrix();
     }
-    glPopMatrix();
     if (mine_car && (g_rs.phase <= RACE_PHASE_COUNTDOWN)) {
         float bob = 0.3f * sinf((float)now_ms * 0.006f);
         box3(0.0f, 4.2f + bob, 0.0f, 0.6f, 0.6f, 0.6f, 1.0f, 0.85f, 0.1f);
@@ -797,6 +795,11 @@ int race_menu_is_open(void) { return g_menu_open; }
 int race_menu_key(SDL_Keycode k) {
     if (!g_menu_open) return 0;
     int dir = 0;
+#ifdef __ANDROID__
+    /* the touch stick is key STATE (W/A/S/D), not events: race_menu_poll steps the menu from it, so W/A/S/D events
+       are ignored here (else a physical keyboard would step twice); the arrows and ENTER still work */
+    if (k == SDLK_w || k == SDLK_a || k == SDLK_s || k == SDLK_d) return 1;
+#endif
     if (k == SDLK_ESCAPE || k == SDLK_BACKSPACE) { g_menu_open = 0; return 1; }
     if (k == SDLK_UP || k == SDLK_w) { g_menu_row = (g_menu_row + 3) % 4; return 1; }
     if (k == SDLK_DOWN || k == SDLK_s) { g_menu_row = (g_menu_row + 1) % 4; return 1; }
@@ -821,6 +824,23 @@ int race_menu_key(SDL_Keycode k) {
         return 1;
     }
     return 1;   /* the menu owns the keyboard while it is open */
+}
+
+void race_menu_poll(const Uint8 *keys, unsigned int now_ms) {
+    static int held = 0;
+    static unsigned int next_ms = 0;
+    if (!g_menu_open || !keys) { held = 0; return; }
+    SDL_Keycode k = 0;
+    if (keys[SDL_SCANCODE_W]) k = SDLK_UP;
+    else if (keys[SDL_SCANCODE_S]) k = SDLK_DOWN;
+    else if (keys[SDL_SCANCODE_A]) k = SDLK_LEFT;
+    else if (keys[SDL_SCANCODE_D]) k = SDLK_RIGHT;
+    if (!k) { held = 0; return; }
+    if (held != (int)k || now_ms >= next_ms) {          /* a step on the push, then one every 300 ms while held */
+        next_ms = now_ms + (held == (int)k ? 300u : 450u);
+        held = (int)k;
+        race_menu_key(k);
+    }
 }
 
 int race_menu_take_launch(int *mode, int *track, int *bots, int *port) {

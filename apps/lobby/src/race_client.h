@@ -46,6 +46,8 @@ int  race_cabinet_near(void);                       /* the player is at the mach
 int  race_cabinet_use(int in_hub, float hx, float hy, float hz);   /* F key-down: opens the menu, 1 = consumed */
 int  race_menu_is_open(void);
 int  race_menu_key(SDL_Keycode k);                  /* 1 = consumed */
+/* Android: the touch stick steps the menu (it is key state, not key events) */
+void race_menu_poll(const Uint8 *keys, unsigned int now_ms);
 void race_menu_hud(unsigned int now_ms);            /* the prompt + the menu, 2D */
 /* the menu's START: 1 once, with the choice (RACE_MODE_*, track id, bot count, loopback port) */
 int  race_menu_take_launch(int *mode, int *track, int *bots, int *port);

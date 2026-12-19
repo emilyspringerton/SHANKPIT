@@ -37,6 +37,7 @@
 #include <GL/glu.h>
 #ifdef __ANDROID__
 #include "android_touch.h"
+#include <dlfcn.h>   /* dladdr: the race cabinet finds its executables in the native library dir */
 #include "android_platform.h"
 /* Native Android: SDL polls keyboard/mouse state, so the touch controls are merged in at the read site. */
 #define SDL_GetKeyboardState(n) android_touch_keys()
@@ -14996,8 +14997,9 @@ static int ap_parse_key(const char *name, SDL_Keycode *k, Uint16 *mod) {
 static Uint8 g_ap_held[SDL_NUM_SCANCODES];
 static const Uint8 *ap_keyboard_state(void) {
     static Uint8 merged[SDL_NUM_SCANCODES];
-    int n = 0;
+    int n = SDL_NUM_SCANCODES;   /* Android's SDL_GetKeyboardState is a macro over the touch keys: a full array, n untouched */
     const Uint8 *real = SDL_GetKeyboardState(&n);
+    if (n > SDL_NUM_SCANCODES) n = SDL_NUM_SCANCODES;
     for (int i = 0; i < SDL_NUM_SCANCODES; i++) merged[i] = (Uint8)((i < n ? real[i] : 0) | g_ap_held[i]);
     return merged;
 }
@@ -19777,15 +19779,35 @@ static int g_race_saved_port = 0;
 static void race_cabinet_service(void) {
     int mode, track, bots, port;
     if (race_menu_take_launch(&mode, &track, &bots, &port)) {
-        char server[1100], racebot[1100], err[160] = "";
+        char server[1100] = "", racebot[1100] = "", err[160] = "";
 #ifdef _WIN32
         const char *sv = "shank_server.exe", *rb = "shank_racebot.exe";
+#elif defined(__ANDROID__)
+        /* the APK carries them as libshank_server.so / libshank_racebot.so (android-og/CMakeLists.txt), extracted into the
+           app's native library dir -- the one place an app may exec from -- which is this library's own directory */
+        const char *sv = "libshank_server.so", *rb = "libshank_racebot.so";
+        {
+            Dl_info di;
+            if (dladdr((void *)race_cabinet_service, &di) && di.dli_fname) {
+                char dir[1024];
+                snprintf(dir, sizeof dir, "%s", di.dli_fname);
+                char *sl = strrchr(dir, '/');
+                if (sl) *sl = 0;
+                snprintf(server, sizeof server, "%s/%s", dir, sv);
+                snprintf(racebot, sizeof racebot, "%s/%s", dir, rb);
+            }
+        }
 #else
         const char *sv = "shank_server", *rb = "shank_racebot";
 #endif
+#ifndef __ANDROID__
         /* a release carries them in bundled/; a dev build has them beside the lobby in bin/ */
         if (!lobby_app_binary_path(sv, sv, server, sizeof server)) snprintf(server, sizeof server, "%s", sv);
         if (!lobby_app_binary_path(rb, rb, racebot, sizeof racebot)) snprintf(racebot, sizeof racebot, "%s", rb);
+#else
+        if (!server[0]) snprintf(server, sizeof server, "%s", sv);
+        if (!racebot[0]) snprintf(racebot, sizeof racebot, "%s", rb);
+#endif
         if (!race_host_start(server, racebot, mode, track, bots, port, err, (int)sizeof err)) {
             char msg[200];
             snprintf(msg, sizeof msg, "CANNOT START THE RACE: %s", err);
@@ -21262,6 +21284,9 @@ int main(int argc, char* argv[]) {
                 }
             }
             race_cabinet_service();
+#ifdef __ANDROID__
+            race_menu_poll(ap_keyboard_state(), SDL_GetTicks());
+#endif
             race_client_audio(SDL_GetTicks(), 0.0f);   /* BEDROCK RACERS: engines, tyres, the lights' pips (silent off-race) */
             if (g_paused || !level_shell_world_input() || race_menu_is_open()) {
                 fwd = 0.0f; str = 0.0f; jump = 0; crouch = 0; shoot = 0; reload = 0; use = 0; ability = 0; secondary = 0; bike = 0; pheromone = 0;
