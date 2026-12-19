@@ -32,6 +32,7 @@
 #include "../../../packages/simulation/zombie_values.h" /* ZOMBIE_MOOD_HUNTING, for the citizen wire test's planted pair */
 #include "../../../packages/simulation/tyler_coldopen.h"
 #include "../../../packages/world/level_boxes.h"
+#include "../../../packages/world/city_ground_level.h"
 #include "../../../packages/world/story_doors.h"
 #include "../../../packages/simulation/story_buttons.h"
 #include "../../../packages/simulation/brick_world.h"
@@ -555,6 +556,13 @@ static void server_apply_custom_level(const CustomLevelData *lvl) {
     }
     phys_set_custom_level_materials(mat_names, mat_shaders, mat_specular, mat_shininess, mat_friction, lvl->material_count);
     phys_set_custom_level(x, y, z, w, h, d, r, g, b, material_idx, lvl->count, lvl->ground_plane_enabled, lvl->ground_plane_squares);
+    {   /* "terrain": "city" (city_ground.h): the same ground the lobby draws, so a client and the server agree on the hills */
+        static CityGround server_ground;
+        if (city_ground_level_apply(&server_ground, lvl))
+            printf("[LEVEL] city ground: %dx%d cells, hills to %.1f\n", server_ground.sw, server_ground.sh,
+                   (double)server_ground.max_height);
+        city_ground_free(&server_ground);   /* physics keeps its own copy of the heights */
+    }
     {   /* oriented boxes / ramps (obb.h): static scratch keeps the 4 extra arrays off the stack */
         static float orx[LEVEL_BOXES_MAX], ory[LEVEL_BOXES_MAX], orz[LEVEL_BOXES_MAX];
         static unsigned char oramp[LEVEL_BOXES_MAX];

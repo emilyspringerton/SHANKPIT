@@ -120,6 +120,11 @@ static int g_drawing_local_third_person = 0;
 #include "../../../packages/simulation/tyler_vh04_coldopen.h"
 #include "../../../packages/reflux/reflux_mod_host.h"
 #include "../../../packages/world/level_boxes.h"
+#include "../../../packages/world/city_ground_level.h"
+/* "terrain": "city" (city_ground.h): the ground between a custom level's buildings. Built on level load
+   (level_boxes_apply_to_physics); draw_city_ground uploads it to the GPU the next frame it is drawn. */
+static CityGround g_city_ground;
+static int g_city_ground_gpu_dirty = 0;
 #include "../../../packages/world/level_upload.h"
 #include "../../../packages/world/level_traffic.h"
 #include "../../../packages/gfd_chat/gfd_chat.h" /* GFD phone app <-> cross-game chat bus (IDUNA /chat/messages) */
@@ -3961,6 +3966,10 @@ static void level_boxes_apply_to_physics(const CustomLevelData *lvl) {
     }
     phys_set_custom_level_materials(mat_names, mat_shaders, mat_specular, mat_shininess, mat_friction, lvl->material_count);
     phys_set_custom_level(x, y, z, w, h, d, r, g, b, material_idx, lvl->count, lvl->ground_plane_enabled, lvl->ground_plane_squares);
+    if (city_ground_level_apply(&g_city_ground, lvl))
+        SDL_Log("[LEVEL] city ground: %dx%d surface cells, %d boxes (%d road slabs), hills to %.1f", g_city_ground.sw,
+                g_city_ground.sh, g_city_ground.boxes_used, g_city_ground.roads_used, (double)g_city_ground.max_height);
+    g_city_ground_gpu_dirty = 1;
     {   /* TRAFFIC (traffic.h): the streets this level drives on -- "road"-material boxes, or detected slabs */
         int roads = level_traffic_build(lvl);
         SDL_Log("[LEVEL] traffic: %d street(s) (%s), %d road node(s)", roads,
@@ -4638,7 +4647,10 @@ static int tree_site(float x, float z, float *gy) {
         return 1;
     }
     float hx, hy, hz, nx, ny, nz;
-    *gy = trace_map(x, 300.0f, z, x, -200.0f, z, &hx, &hy, &hz, &nx, &ny, &nz) ? hy : 0.0f;
+    /* the ground under the boxes: a level with terrain (city ground's hills) is not flat at y = 0 */
+    const TerrainHeightfield *tt = scene_active_terrain();
+    float ground = tt ? terrain_sample_height(tt, x, z) : 0.0f;
+    *gy = trace_map(x, 300.0f, z, x, -200.0f, z, &hx, &hy, &hz, &nx, &ny, &nz) && hy > ground ? hy : ground;
     return 1;
 }
 static void lobby_trees_start(float cx, float cz, float radius) {
@@ -6872,6 +6884,7 @@ void draw_grid() {
     // disabled), matching the NOCK editor's own preview grid square-for-square. Every OTHER
     // scene's own real, existing infinite grid is completely unchanged.
     if (phys_scene_id == SCENE_CUSTOM_LEVEL) {
+        if (g_city_ground.ready) return;   /* real ground (draw_city_ground, from draw_terrain) replaces the grid */
         if (!g_custom_level_ground_plane_enabled) return; // no floor at all -- no grid to show either
         float half = (g_custom_level_ground_plane_squares * CUSTOM_LEVEL_GRID_CELL_SIZE) / 2.0f;
         if (g_floor_tinted) {   /* #533: tinted, optionally translucent floor under the grid lines */
@@ -7540,7 +7553,223 @@ static void draw_voxel_chunks(const RetroLightingState *lighting) {
     }
 }
 
+/* ---- CITY GROUND ("terrain": "city", packages/world/city_ground.h) --------------------------------------------
+ * Founder real-time, 2026-12-19: "can we add a terrain? i guess its would be mostly flat but we need to fill in the gaps
+ * between the buildings on the ground etc". The heightfield is cut into CG_CHUNK x CG_CHUNK-cell meshes kept on the GPU
+ * and drawn only within CG_DRAW_FAR of the camera; one luminance texture holds the surface map (one texel per 25-unit
+ * cell, nearest-filtered so a kerb is a straight edge). The fragment shader turns each surface id into a look --
+ * paving slabs with joints, asphalt, grass, worn dirt, gravel -- from world position alone, so there are no texture
+ * assets, and lights it with the same top-face term and weather fog as the boxes standing on it. Past the heightfield
+ * a flat skirt carries the grass out to the edge of the ground plane. The vertex uv carries the baked slope shade
+ * (uv.x); world xz comes from the position itself, so this reuses TexturedMesh as is. GLSL 1.20, no derivatives
+ * (GLES2 has none without an extension). */
+#define CG_CHUNK 32
+#define CG_DRAW_FAR 12000.0f
+#define CG_MAX_CHUNKS 1024
+static TexturedMesh g_cg_chunk[CG_MAX_CHUNKS];
+static float g_cg_chunk_box[CG_MAX_CHUNKS][4];   /* minx, minz, maxx, maxz */
+static int g_cg_chunk_n = 0;
+static TexturedMesh g_cg_skirt;
+static GLuint g_cg_surf_tex = 0;
+static GLuint g_cg_program = 0;
+static int g_cg_shader_tried = 0;
+
+static const char *g_cg_vs_src =
+    "#version 120\n"
+    "attribute vec3 a_pos;\n"
+    "attribute vec2 a_uv;\n"
+    "uniform mat4 u_mvp;\n"
+    "varying vec3 v_pos;\n"
+    "varying float v_shade;\n"
+    "void main() { v_pos = a_pos; v_shade = a_uv.x; gl_Position = u_mvp * vec4(a_pos, 1.0); }\n";
+static const char *g_cg_fs_src =
+    "#version 120\n"
+    "uniform sampler2D u_surf;\n"
+    "uniform vec4 u_surf_rect;\n"   /* origin x, origin z, 1/width, 1/depth (world units) */
+    "uniform vec3 u_light;\n"
+    "varying vec3 v_pos;\n"
+    "varying float v_shade;\n"
+    SKYW_GLSL_FOG
+    "float cg_hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\n"
+    "float cg_noise(vec2 p) {\n"
+    "    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);\n"
+    "    return mix(mix(cg_hash(i), cg_hash(i + vec2(1.0, 0.0)), f.x),\n"
+    "               mix(cg_hash(i + vec2(0.0, 1.0)), cg_hash(i + vec2(1.0, 1.0)), f.x), f.y);\n"
+    "}\n"
+    "float cg_surf(vec2 xz) {\n"   /* surface id; off the map is the open ground beyond it (grass) */
+    "    vec2 uv = (xz - u_surf_rect.xy) * u_surf_rect.zw;\n"
+    "    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 0.0;\n"
+    "    return floor(texture2D(u_surf, uv).r * 255.0 / 40.0 + 0.5);\n"
+    "}\n"
+    "void main() {\n"
+    "    vec2 xz = v_pos.xz;\n"
+    "    float s = cg_surf(xz);\n"
+    /* grass, dirt and gravel meet along wobbly edges, not along the 25-unit cell grid; kerbs stay straight */
+    "    if (s == 0.0 || s >= 3.0) {\n"
+    "        vec2 j = vec2(cg_noise(xz * 0.045), cg_noise(xz * 0.045 + 17.0)) * 26.0 - 13.0;\n"
+    "        float s2 = cg_surf(xz + j);\n"
+    "        if (s2 == 0.0 || s2 >= 3.0) s = s2;\n"
+    "    }\n"
+    "    float n1 = cg_noise(xz * 0.07), n2 = cg_noise(xz * 0.45), n3 = cg_noise(xz * 1.7);\n"
+    "    vec3 c;\n"
+    "    if (s == 1.0) {\n"   /* pavement: 8-unit slabs with darker joints */
+    "        vec2 f = fract(xz / 8.0);\n"
+    "        float joint = max(step(f.x, 0.05), step(f.y, 0.05));\n"
+    "        c = vec3(0.62, 0.61, 0.58) * (0.90 + 0.10 * n1 + 0.06 * n3) * (1.0 - 0.22 * joint);\n"
+    "    } else if (s == 2.0) {\n"   /* asphalt */
+    "        c = vec3(0.21, 0.21, 0.23) * (0.85 + 0.15 * n1 + 0.12 * n3);\n"
+    "    } else if (s == 3.0) {\n"   /* dirt */
+    "        c = vec3(0.44, 0.34, 0.23) * (0.78 + 0.25 * n1 + 0.10 * n3);\n"
+    "    } else if (s == 4.0) {\n"   /* gravel */
+    "        c = vec3(0.52, 0.50, 0.46) * (0.72 + 0.18 * n2 + 0.22 * n3);\n"
+    "    } else {\n"   /* grass */
+    "        c = mix(vec3(0.24, 0.38, 0.15), vec3(0.36, 0.46, 0.19), n1) * (0.86 + 0.10 * n2 + 0.08 * n3);\n"
+    "    }\n"
+    "    c *= u_light * v_shade;\n"
+    "    gl_FragColor = vec4(mix(gl_Fog.color.rgb, c, skyw_fog()), 1.0);\n"
+    "}\n";
+
+static void city_ground_gpu_free(void) {
+    for (int i = 0; i < g_cg_chunk_n; i++) gl_textured_mesh_destroy(&g_cg_chunk[i]);
+    g_cg_chunk_n = 0;
+    gl_textured_mesh_destroy(&g_cg_skirt);
+    if (g_cg_surf_tex) { glDeleteTextures(1, &g_cg_surf_tex); g_cg_surf_tex = 0; }
+}
+
+/* baked slope shade at a height-grid corner: 1.0 on the flat, lighter facing the light, darker facing away */
+static float city_ground_corner_shade(const TerrainHeightfield *t, int gx, int gz) {
+    float c = t->cell_size;
+    float hl = terrain_get_height(t, gx > 0 ? gx - 1 : gx, gz), hr = terrain_get_height(t, gx + 1 < t->width ? gx + 1 : gx, gz);
+    float hd = terrain_get_height(t, gx, gz > 0 ? gz - 1 : gz), hu = terrain_get_height(t, gx, gz + 1 < t->height ? gz + 1 : gz);
+    float nx = -(hr - hl) / (2.0f * c), nz = -(hu - hd) / (2.0f * c), ny = 1.0f;
+    float inv = 1.0f / sqrtf(nx * nx + ny * ny + nz * nz);
+    const float lx = 0.4f, ly = 0.8f, lz = 0.3f;   /* the same key direction the skinned meshes are lit from */
+    float shade = (nx * lx + ny * ly + nz * lz) * inv / ly;   /* n.L relative to a flat floor's n.L: 1.0 on the flat */
+    return shade < 0.6f ? 0.6f : (shade > 1.15f ? 1.15f : shade);
+}
+
+static int city_ground_gpu_build(void) {
+    city_ground_gpu_free();
+    const CityGround *g = &g_city_ground;
+    const TerrainHeightfield *t = &g->hf;
+    if (!g->ready || !t->heights) return 0;
+
+    /* the surface map: one texel per cell, id * 40 so it survives any 8-bit luminance format */
+    unsigned char *tex = (unsigned char *)malloc((size_t)g->sw * g->sh);
+    if (!tex) return 0;
+    for (int i = 0; i < g->sw * g->sh; i++) tex[i] = (unsigned char)(g->surface[i] * 40);
+    glGenTextures(1, &g_cg_surf_tex);
+    glBindTexture(GL_TEXTURE_2D, g_cg_surf_tex);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_LUMINANCE, g->sw, g->sh, 0, GL_LUMINANCE, GL_UNSIGNED_BYTE, tex);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    free(tex);
+
+    /* chunks: rows of triangle strips joined by degenerate vertices, as terrain_mesh_update does */
+    int cells_x = t->width - 1, cells_z = t->height - 1;
+    float *verts = (float *)malloc((size_t)(CG_CHUNK * (2 * (CG_CHUNK + 1) + 2)) * 5 * sizeof(float));
+    if (!verts) return 0;
+    for (int cz0 = 0; cz0 < cells_z && g_cg_chunk_n < CG_MAX_CHUNKS; cz0 += CG_CHUNK)
+        for (int cx0 = 0; cx0 < cells_x && g_cg_chunk_n < CG_MAX_CHUNKS; cx0 += CG_CHUNK) {
+            int cx1 = cx0 + CG_CHUNK < cells_x ? cx0 + CG_CHUNK : cells_x;
+            int cz1 = cz0 + CG_CHUNK < cells_z ? cz0 + CG_CHUNK : cells_z;
+            int out = 0;
+            for (int gz = cz0; gz < cz1; gz++) {
+                for (int gx = cx0; gx <= cx1; gx++) {
+                    for (int k = 0; k < 2; k++) {
+                        int zz = gz + k;
+                        float *v = &verts[out];
+                        v[0] = t->origin_x + gx * t->cell_size; v[1] = terrain_get_height(t, gx, zz);
+                        v[2] = t->origin_z + zz * t->cell_size; v[3] = city_ground_corner_shade(t, gx, zz); v[4] = 0.0f;
+                        out += 5;
+                        if (gx == cx0 && k == 0 && gz > cz0) { memcpy(&verts[out], v, 5 * sizeof(float)); out += 5; }
+                    }
+                }
+                if (gz + 1 < cz1) { memcpy(&verts[out], &verts[out - 5], 5 * sizeof(float)); out += 5; }
+            }
+            TexturedMesh *m = &g_cg_chunk[g_cg_chunk_n];
+            if (!gl_textured_mesh_init(m) || !gl_textured_mesh_upload(m, verts, out / 5)) { free(verts); return 0; }
+            g_cg_chunk_box[g_cg_chunk_n][0] = t->origin_x + cx0 * t->cell_size;
+            g_cg_chunk_box[g_cg_chunk_n][1] = t->origin_z + cz0 * t->cell_size;
+            g_cg_chunk_box[g_cg_chunk_n][2] = t->origin_x + cx1 * t->cell_size;
+            g_cg_chunk_box[g_cg_chunk_n][3] = t->origin_z + cz1 * t->cell_size;
+            g_cg_chunk_n++;
+        }
+    free(verts);
+
+    /* the skirt: the rest of the ground plane, flat grass, as four quads around the heightfield */
+    float half = (g_custom_level_ground_plane_squares * CUSTOM_LEVEL_GRID_CELL_SIZE) / 2.0f;
+    float x0 = t->origin_x, z0 = t->origin_z;
+    float x1 = x0 + cells_x * t->cell_size, z1 = z0 + cells_z * t->cell_size;
+    float q[4][4] = { {-half, -half, half, z0}, {-half, z1, half, half}, {-half, z0, x0, z1}, {x1, z0, half, z1} };
+    float sk[4 * 6 * 5];
+    int so = 0;
+    for (int i = 0; i < 4; i++) {
+        float ax = q[i][0], az = q[i][1], bx = q[i][2], bz = q[i][3];
+        if (bx - ax < 1.0f || bz - az < 1.0f) continue;
+        float c[6][2] = { {ax, az}, {ax, bz}, {bx, bz}, {ax, az}, {bx, bz}, {bx, az} };
+        for (int k = 0; k < 6; k++) {
+            sk[so++] = c[k][0]; sk[so++] = 0.0f; sk[so++] = c[k][1]; sk[so++] = 1.0f; sk[so++] = 0.0f;
+        }
+    }
+    if (so && gl_textured_mesh_init(&g_cg_skirt)) gl_textured_mesh_upload(&g_cg_skirt, sk, so / 5);
+    SDL_Log("[LEVEL] city ground on the GPU: %d chunks, surface map %dx%d", g_cg_chunk_n, g->sw, g->sh);
+    return 1;
+}
+
+static int draw_city_ground(const RetroLightingState *lighting) {
+    if (!g_cg_shader_tried) {
+        g_cg_shader_tried = 1;
+        GLuint vs = gl_compile_shader(GL_VERTEX_SHADER, g_cg_vs_src);
+        GLuint fs = gl_compile_shader(GL_FRAGMENT_SHADER, g_cg_fs_src);
+        g_cg_program = (vs && fs) ? gl_link_program(vs, fs) : 0;
+        if (!g_cg_program) SDL_Log("[LEVEL] city ground shader unavailable -- the level keeps its grid floor");
+    }
+    if (!g_cg_program) return 0;
+    if (g_city_ground_gpu_dirty) { g_city_ground_gpu_dirty = 0; city_ground_gpu_build(); }
+    if (!g_cg_chunk_n || !g_cg_surf_tex) return 0;
+
+    float projection[16], modelview[16], mvp[16];
+    glGetFloatv(GL_PROJECTION_MATRIX, projection);
+    glGetFloatv(GL_MODELVIEW_MATRIX, modelview);
+    Mat4 p = { {0} }, mv = { {0} };
+    memcpy(p.m, projection, sizeof(projection)); memcpy(mv.m, modelview, sizeof(modelview));
+    Mat4 combined = mat4_multiply(&p, &mv); memcpy(mvp, combined.m, sizeof(mvp));
+    /* the camera's world position, from the inverse of the modelview's rotation applied to its translation */
+    float cam_x = -(modelview[0] * modelview[12] + modelview[1] * modelview[13] + modelview[2] * modelview[14]);
+    float cam_z = -(modelview[8] * modelview[12] + modelview[9] * modelview[13] + modelview[10] * modelview[14]);
+    float lr = 1.0f, lg = 1.0f, lb = 1.0f;
+    retro_eval_brush_lighting_rgb(lighting, 0.0f, 1.0f, 0.0f, 0.72f, &lr, &lg, &lb);   /* = draw_map's box tops */
+    float light[3] = {lr, lg, lb};
+    const CityGround *g = &g_city_ground;
+    float rect[4] = {g->s_origin_x, g->s_origin_z, 1.0f / (g->sw * CITY_GROUND_SURFACE_CELL),
+                     1.0f / (g->sh * CITY_GROUND_SURFACE_CELL)};
+
+    gl_use_program(g_cg_program);
+    gl_uniform_matrix4fv(gl_get_uniform_location(g_cg_program, "u_mvp"), mvp);
+    gl_uniform1i(gl_get_uniform_location(g_cg_program, "u_surf"), 0);
+    gl_uniform4fv(gl_get_uniform_location(g_cg_program, "u_surf_rect"), rect);
+    gl_uniform3fv(gl_get_uniform_location(g_cg_program, "u_light"), light);
+    glBindTexture(GL_TEXTURE_2D, g_cg_surf_tex);
+    for (int i = 0; i < g_cg_chunk_n; i++) {
+        const float *b = g_cg_chunk_box[i];
+        float dx = cam_x < b[0] ? b[0] - cam_x : (cam_x > b[2] ? cam_x - b[2] : 0.0f);
+        float dz = cam_z < b[1] ? b[1] - cam_z : (cam_z > b[3] ? cam_z - b[3] : 0.0f);
+        if (dx * dx + dz * dz > CG_DRAW_FAR * CG_DRAW_FAR) continue;
+        gl_textured_mesh_draw(&g_cg_chunk[i], GL_TRIANGLE_STRIP);
+    }
+    if (g_cg_skirt.vert_count) gl_textured_mesh_draw(&g_cg_skirt, GL_TRIANGLES);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    gl_use_program(0);
+    return 1;
+}
+
 void draw_terrain(const RetroLightingState *lighting) {
+    if (phys_scene_id == SCENE_CUSTOM_LEVEL && g_city_ground.ready && draw_city_ground(lighting)) return;
     TerrainHeightfield *t = scene_active_terrain();
     if (!t || !t->active || !t->heights || t->width < 2 || t->height < 2) return;
     if (!terrain_wireframe_debug && !terrain_normals_debug && draw_terrain_shader(t)) return;

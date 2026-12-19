@@ -1136,6 +1136,32 @@ client-side G-key
 binding itself is pattern-matched against already-compiling sibling code but, like the HUD line above, not
 build-verified against a real SDL2/GL build in this sandbox.
 
+## Ground between the buildings: city terrain (2026-12-19)
+
+A custom level can ask for real ground with `"terrain": "city"` (nextown's ZOMBIES level does). Before this, a level's floor
+was a flat collision plane drawn as cyan grid lines over nothing, so between the buildings you saw the sky. Now the level
+gets, built at load time from its own boxes (nothing extra is stored, so moving a building in NOCK moves its sidewalk):
+
+- **Surfaces:** asphalt under the streets, pavement (8-unit slabs) around every building and along the kerbs, grass and
+  worn dirt in the yards, and grass with dirt and gravel lots out past them. Grass, dirt and gravel meet along wobbly
+  edges; kerbs stay straight. On nextown: 65% grass, 16% asphalt, 9% dirt, 5% gravel, 5% pavement.
+- **Height:** exactly y = 0 within 500 units of every structure and of the terrain's own edge, so nothing in the city
+  moves and the terrain meets the plane beyond with no step. Out in the open it eases into low rolling hills, up to 30
+  units high and never steeper than 0.15. Players, horses and trees stand on the hills. The ground plane beyond the
+  terrain is drawn as flat grass to its edge.
+- **PARENA:** which surface a cell is and how high it stands are `PARENA/stdlib/shankpit/city_ground_rules.prn`
+  (`scripts/gen_city_ground_rules.sh` -> `packages/world/city_ground_rules.c`). `packages/world/city_ground.c` only
+  measures distances to roads and buildings and the noise. The lobby draws it in distance-culled chunks with a shader
+  that makes each surface's look from world position alone (no texture assets), lit and fogged like the box tops.
+  The server builds the same heights, so multiplayer collision matches.
+- **Test:** `make test-city-ground` (18 checks on nextown: the level field survives the autosave writer, flat at and
+  within 400 of all 440 ground-touching boxes and along the border, gentle hills, a sidewalk round every building, the
+  player stands on a hilltop, the terrain survives a scene switch, deterministic). Seen in the real client under Xvfb.
+- **Limits:** the live registry's ZOMBIES level (nextown_ZOMBIES, id 111) does not carry `"terrain"` yet, so online
+  play still shows the grid until that level is re-saved with it (IDUNA keeps unknown export keys as extras, so no IDUNA
+  change is needed). The offline baked copy has it. NOCK has no toggle for it yet. Props placed at a fixed y = 0 out in
+  the hills (other than trees) are not lifted onto them. Street lamps and the flashlight do not light the ground.
+
 ## City traffic and stop signs (2026-12-19)
 
 Custom levels with streets get GTA3-style traffic: up to 8 ordinary buggies drive the streets near you, turn at

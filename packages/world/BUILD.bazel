@@ -24,6 +24,11 @@ cc_library(
         # hardware headers this package has no business needing).
         "parena_runtime.c",
         "png_decode_gen.c",
+        # 2026-12-19 -- "terrain": "city" ground between a custom level's buildings (lobby + server);
+        # city_ground_rules.c is generated from PARENA/stdlib/shankpit/city_ground_rules.prn
+        # (scripts/gen_city_ground_rules.sh), checked in like png_decode_gen.c.
+        "city_ground.c",
+        "city_ground_rules.c",
     ],
     hdrs = glob(["*.h"]),
     # spray_registry.h's own real S459-33 texture decode/upload needs packages/render's

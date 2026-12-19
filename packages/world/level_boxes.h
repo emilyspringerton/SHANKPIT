@@ -585,6 +585,10 @@ typedef struct {
     /* floor_tint (kanban #533) -- per-level ground-plane colour + alpha, 0..1; floor_tinted = 0 -> default floor */
     int floor_tinted;
     float floor_r, floor_g, floor_b, floor_a;
+    /* terrain (2026-12-19) -- "terrain": "city" builds real ground between the buildings at load time
+       (packages/world/city_ground.h): pavement, grass, dirt and gravel, flat by every structure, low hills
+       in the open. 0 = none (absent key, every older level): the flat plane and its grid, as before. */
+    int terrain_style;
     /* source_id -- the registry level id this was fetched as (set by level_boxes_fetch_export; 0 for
        a file-loaded level). F1 / exit-autosave snapshots clone THIS level server-side. */
     int source_id;
@@ -921,6 +925,16 @@ static inline int level_boxes_parse_json(const char *buf, CustomLevelData *out) 
             level_boxes_parse_number(vr, &out->floor_r) && level_boxes_parse_number(vg, &out->floor_g) &&
             level_boxes_parse_number(vb, &out->floor_b) && level_boxes_parse_number(va, &out->floor_a))
             out->floor_tinted = 1;
+    }
+
+    // terrain (2026-12-19) -- "city" or absent. Kept as a plain int here (1 = city, CITY_GROUND_STYLE_CITY) so this
+    // file stays free of city_ground.h, the same way it stays free of physics.h.
+    out->terrain_style = 0;
+    {
+        const char *tv = level_boxes_find_key(buf, end, "terrain");
+        char tname[16] = {0};
+        if (tv && *tv == '"' && level_boxes_parse_string(tv, tname, sizeof tname) && !strcmp(tname, "city"))
+            out->terrain_style = 1;
     }
 
     // brick_damage -- absent key (every undamaged / pre-2026-10-02 level) leaves the count at 0.
@@ -1822,6 +1836,8 @@ static inline void level_boxes_write_json(FILE *f, const CustomLevelData *lvl) {
     if (lvl->floor_tinted)
         fprintf(f, ",\n \"floor_tint\": { \"r\": %.4g, \"g\": %.4g, \"b\": %.4g, \"a\": %.4g }",
                 (double)lvl->floor_r, (double)lvl->floor_g, (double)lvl->floor_b, (double)lvl->floor_a);
+
+    if (lvl->terrain_style == 1) fprintf(f, ",\n \"terrain\": \"city\"");
 
     fprintf(f, ",\n \"materials\": [");
     for (int i = 0; i < lvl->material_count; i++) {

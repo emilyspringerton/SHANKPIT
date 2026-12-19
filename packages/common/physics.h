@@ -1959,6 +1959,7 @@ static inline const Box *phys_scene_boxes(int *out_count) {
     return map_geo;
 }
 
+static inline void phys_custom_level_terrain_restore(void);
 static inline void phys_set_scene(int scene_id) {
     phys_scene_id = scene_id;
     if (scene_id == SCENE_GARAGE_OSAKA) {
@@ -2011,7 +2012,10 @@ static inline void phys_set_scene(int scene_id) {
     } else if (scene_id == SCENE_CUSTOM_LEVEL) {
         map_geo = g_custom_level_geo;
         map_count = g_custom_level_count;
-        g_scene_terrain.active = 0; // NOCK's own editor has no terrain/height concept yet (v0
+        // A level with "terrain": "city" has its own ground (phys_set_custom_level_terrain); every other
+        // custom level is still flat ground at y=0:
+        phys_custom_level_terrain_restore();
+        // NOCK's own editor has no terrain/height concept yet (v0
                                       // was explicitly geometry-only) -- a custom level always
                                       // starts on flat ground (y=0), matching resolve_collision's
                                       // own real "no terrain -> ground_floor=0.0f" fallback.
@@ -2020,6 +2024,36 @@ static inline void phys_set_scene(int scene_id) {
         map_count = (int)(sizeof(map_geo_stadium) / sizeof(Box));
         g_scene_terrain.active = 0;
     }
+}
+
+// phys_set_custom_level_terrain -- the custom level's own ground heightfield ("terrain": "city",
+// packages/world/city_ground.h), copied into g_scene_terrain so resolve_collision, horses and everything else that
+// already samples the scene terrain stands on it. heights == NULL clears it (a level without terrain: the flat plane
+// as before). Call alongside phys_set_custom_level; order relative to phys_set_scene does not matter.
+static int g_custom_level_terrain_on = 0;
+static TerrainHeightfield g_custom_level_terrain = {0};   /* our own copy: another scene may reuse g_scene_terrain */
+static inline void phys_custom_level_terrain_restore(void) {
+    if (!g_custom_level_terrain_on || !g_custom_level_terrain.heights) { g_scene_terrain.active = 0; return; }
+    if (g_scene_terrain_scene_id != SCENE_CUSTOM_LEVEL || !g_scene_terrain.heights) {
+        const TerrainHeightfield *c = &g_custom_level_terrain;
+        if (!terrain_init(&g_scene_terrain, c->width, c->height, c->cell_size, c->origin_x, c->origin_z)) {
+            g_scene_terrain.active = 0;
+            return;
+        }
+        memcpy(g_scene_terrain.heights, c->heights, (size_t)c->width * (size_t)c->height * sizeof(float));
+        g_scene_terrain_scene_id = SCENE_CUSTOM_LEVEL;
+    }
+    g_scene_terrain.active = 1;
+}
+static inline void phys_set_custom_level_terrain(const float *heights, int w, int h, float cell, float ox, float oz) {
+    g_custom_level_terrain_on = 0;
+    terrain_free(&g_custom_level_terrain);
+    if (g_scene_terrain_scene_id == SCENE_CUSTOM_LEVEL) g_scene_terrain_scene_id = -1;   /* stale: rebuild on restore */
+    if (heights && w > 1 && h > 1 && terrain_init(&g_custom_level_terrain, w, h, cell, ox, oz)) {
+        memcpy(g_custom_level_terrain.heights, heights, (size_t)w * (size_t)h * sizeof(float));
+        g_custom_level_terrain_on = 1;
+    }
+    if (phys_scene_id == SCENE_CUSTOM_LEVEL) phys_custom_level_terrain_restore();
 }
 
 // phys_custom_level_fracture_commit -- call after a fracture rebuild: map_count is a snapshot taken
