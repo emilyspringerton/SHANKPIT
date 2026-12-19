@@ -16,7 +16,7 @@ else
     (cd "$parena_dir" && make .parena-bootstrap >/dev/null)
     parena_bin="$parena_dir/.parena-bootstrap"
 fi
-for mod in rally_rules race_rules race_tracks racebot_rules; do
+for mod in rally_rules race_rules race_tracks racebot_rules rally_audio_rules; do
     "$parena_bin" build "$parena_dir/stdlib/shankpit/$mod.prn" -o "$root/packages/simulation/$mod.c"
     echo "regenerated packages/simulation/$mod.c"
 done

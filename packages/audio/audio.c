@@ -3,6 +3,7 @@
 #include "audio_chain.h"
 #include "../simulation/siren_rules.h"   /* SIREN_KIND_SILENT: the kinds are PARENA's, not this file's */
 #include "siren_dsp.h"                   /* the oscillator, header-only so it can be measured offline */
+#include "engine_dsp.h"                  /* BEDROCK RACERS: engines, tyres, pops and race beeps (header-only) */
 #include "wind_dsp.h"                    /* the bed's filter/smoothing/pan law, same reason */
 #include "thunder_dsp.h"                 /* the rumble's five seconds, same reason */
 #include "icecream_dsp.h"                /* the vendor's song, same reason (and it includes its rules) */
@@ -128,6 +129,9 @@ static struct { int waiting; int frames_left; float gain, pan; int variant; } g_
  * an audio device (siren_dsp_test.c renders it offline and measures pitch, pan and clipping), and keeping
  * it here as four floats meant the only way to know it worked was to listen. */
 static SirenDsp g_siren;
+#define AUDIO_ENGINE_VOICES 4
+static EngineDsp g_engines[AUDIO_ENGINE_VOICES];
+static ToneDsp g_tones;
 /* The ice-cream truck's song: one voice, the loudest truck near the listener, exactly like the siren. The
  * tune and its timings are PARENA's; icecream_dsp.h only turns them into samples. */
 static IceCreamDsp g_icecream;
@@ -292,6 +296,15 @@ static void wind_add(float *dl, float *dr) {
 static void siren_add(float *dl, float *dr) {
     float sl = 0.0f, sr = 0.0f;
     siren_dsp_step(&g_siren, &sl, &sr);
+    *dl += sl;
+    *dr += sr;
+    /* BEDROCK RACERS: the engine voices and the race tones ride the same synth path (silent until a race sets them) */
+    for (int ev = 0; ev < AUDIO_ENGINE_VOICES; ev++) {
+        engine_dsp_step(&g_engines[ev], &sl, &sr);
+        *dl += sl;
+        *dr += sr;
+    }
+    tone_dsp_step(&g_tones, &sl, &sr);
     *dl += sl;
     *dr += sr;
 }
@@ -642,6 +655,8 @@ void audio_init(void) {
 
     /* the siren is silent until a host calls audio_set_siren -- a host with no sirens gets the mix it had */
     siren_dsp_init(&g_siren);
+    for (int ev = 0; ev < AUDIO_ENGINE_VOICES; ev++) engine_dsp_init(&g_engines[ev], 0x9e3779b9u * (unsigned int)(ev + 1));
+    tone_dsp_init(&g_tones);
     /* and the vendor's song is silent until a host reports a truck out selling */
     icecream_dsp_init(&g_icecream);
     /* the chime is silent too until a host reports a STOPPED truck -- a host with no vendors is unchanged */
@@ -807,6 +822,27 @@ void audio_set_siren(int kind, int hz_milli, float gain, float pan) {
     if (!g_dev || !g_mutex) return;
     SDL_LockMutex(g_mutex);
     siren_dsp_set(&g_siren, kind, (hz_milli > 0) ? (float)hz_milli * 0.001f : -1.0f, gain, pan);
+    SDL_UnlockMutex(g_mutex);
+}
+
+/* BEDROCK RACERS (engine_dsp.h): one engine voice per nearby car, targets only (smoothed in the mixer). The numbers
+ * are PARENA's (rally_audio_rules.prn), resolved by the race client. */
+void audio_set_engine(int voice, int hz_milli, float gain, float bright, float pan, float skid, int skid_hz, int limiter) {
+    if (!g_dev || !g_mutex || voice < 0 || voice >= AUDIO_ENGINE_VOICES) return;
+    SDL_LockMutex(g_mutex);
+    engine_dsp_set(&g_engines[voice], (float)hz_milli * 0.001f, gain, bright, pan, skid, (float)skid_hz, limiter);
+    SDL_UnlockMutex(g_mutex);
+}
+void audio_engine_pop(int voice, float gain) {
+    if (!g_dev || !g_mutex || voice < 0 || voice >= AUDIO_ENGINE_VOICES) return;
+    SDL_LockMutex(g_mutex);
+    engine_dsp_pop(&g_engines[voice], gain);
+    SDL_UnlockMutex(g_mutex);
+}
+void audio_play_tone(int hz, int ms, float gain) {
+    if (!g_dev || !g_mutex) return;
+    SDL_LockMutex(g_mutex);
+    tone_dsp_push(&g_tones, (float)hz, ms, gain);
     SDL_UnlockMutex(g_mutex);
 }
 

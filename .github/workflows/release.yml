@@ -453,6 +453,25 @@ jobs:
             rm -f /tmp/eg_pf_arena.o /tmp/eg_pf_fmt.o /tmp/eg_pf_bridge.o )
           cp os_apps/EDITOR.GAME/editor-game.exe bundled/
 
+          echo "== BEDROCK RACERS race server + bot (shank_server.exe, shank_racebot.exe) =="
+          # The BEDROCK RACERS cabinet in the CONSTRUCT hub (apps/lobby/src/race_host.c) starts a local
+          # shank_server --race and a field of shank_racebot processes, found at bundled/<name>.exe
+          # (lobby_app_binary_path). Guarded, not fatal, like dw_nock below: the cabinet reports a
+          # missing binary on screen rather than costing the release. First mingw build of the server:
+          # unverified until this step's log says so.
+          if x86_64-w64-mingw32-gcc -O2 -w -I. -Ipackages/common -Ipackages/simulation -Ipackages/world \
+               -Ipackages/reflux -Ipackages/goldenband $(make -s print-server-src) \
+               -o bundled/shank_server.exe -static-libgcc -static -lws2_32 -lwinmm -lpthread -lm; then
+            ls -la bundled/shank_server.exe
+          else
+            echo "!! shank_server.exe not built -- the BEDROCK RACERS cabinet will say so in this release"
+          fi
+          if x86_64-w64-mingw32-gcc -O2 -w -Ipackages/common -Ipackages/simulation \
+               $(make -s print-racebot-src) -o bundled/shank_racebot.exe -static-libgcc -lws2_32 -lm; then
+            ls -la bundled/shank_racebot.exe
+          else
+            echo "!! shank_racebot.exe not built -- the BEDROCK RACERS cabinet will say so in this release"
+          fi
           echo "== local NOCK map server dw_nock.exe =="
           # The NOCK tile in the lobby's APPS page (APP_NOCK, apps/lobby/src/main.c) starts this
           # server itself, then opens http://127.0.0.1:8787/ in the browser. Founder real-time:

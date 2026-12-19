@@ -53,6 +53,7 @@ The current lobby/game flow exposes these core modes:
 - **TRAIN** — local training-oriented flow
 - **TDMB** — local team deathmatch with bots
 - **CTFB** — local capture the flag with bots. :contentReference[oaicite:5]{index=5}
+- **BEDROCK RACERS** — rally racing (`MODE_RACE`), started from the arcade cabinet in the CONSTRUCT hub; see below.
 
 Internally, the client also recognizes additional local mode IDs such as `battle`, `tdm`, `training`, `recorder`, and `garage`, but the player-facing lobby is currently centered on the six modes above. :contentReference[oaicite:6]{index=6}
 
@@ -128,6 +129,80 @@ fighter). Seen in the real client under Xvfb; not played on Windows itself.
 `./bin/shank_lobby` has no title screen or main menu: it drops straight into a ZOMBIES game -- with **BRAWLPIT in
 front of it** since 2026-11-08 (next section; `--no-level` boots the world alone). Esc goes to the legacy menu (in the
 world view); `--menu` starts there instead. Explicit flags (`--survival`, `--lab`, `--city`, `--edit-map`) still win.
+
+## BEDROCK RACERS: rally racing as a SHANKPIT game mode (2026-12-19)
+
+Founder: *"a full adoption of the name bedrock racers as a game mode within shankpit os ... i want to race a real rally
+car with gears and everything ... server authoritative from the beginning ... bots ... like real players."* BEDROCK
+RACERS is `MODE_RACE` (111) on `shank_server`. It is not the WASM Bedrock Racers client. Every rule is a PARENA mod in
+`PARENA/stdlib/shankpit/`, compiled into `packages/simulation/` by `scripts/gen_rally_rules.sh`.
+
+**Play it.** In the CONSTRUCT hub (`shank_lobby --construct`, the default boot), walk to the orange-and-blue sit-down
+machine beside the BRAWLPIT cabinet and press **F**. Pick the mode, the track and the bot count (0-7), then press
+**ENTER**. The lobby starts `shank_server --race` and that many `shank_racebot` processes on UDP 6977 (loopback),
+then joins as a client. Quitting the net game stops every process the cabinet started.
+
+| Control | Keyboard | Pad |
+|---|---|---|
+| Throttle / brake (holding brake at a standstill selects reverse) | W / S | RT / LT |
+| Steer | A / D | left stick |
+| Handbrake | Space | A |
+| Gear up / down (the first press switches the box to manual) | E / Q (or LShift / LCtrl) | RB / LB |
+| Back on the track | R | Y |
+
+**The car** (`rally_rules.prn`, `packages/common/rally_car.h`):
+- A 1230 kg four-wheel-drive hatch with a 360 Nm turbo four (7400 rpm redline, 7600 limiter).
+- A five-speed sequential gearbox plus reverse. It shifts automatically until you shift yourself.
+- Launch clutch, wheelspin and grip that depends on the surface: tarmac, dirt, gravel, grass, mud.
+- Rotating-mass inertia, aero drag, a handbrake that breaks the rear loose, and steering lock that narrows with speed.
+- Tested by `make test-rally-car`: 0-100 km/h in 5.3 s on tarmac and 7.0 s on gravel, 211 km/h flat out, 100-0 in 35 m.
+
+**Tracks** (`race_tracks.prn`):
+- **STADIUM DIRT:** the stadium's rally loop, 3 laps, dirt with gravel run-off.
+- **TARMAC RING:** the race track's checkpoint ring, 5 laps.
+- **CITY CIRCUIT:** a street circuit in the city, 2 laps.
+
+**Modes** (`race_rules.prn`, run by `packages/simulation/race_director.h`):
+- **CIRCUIT:** first to the flag.
+- **ELIMINATION:** the last car is out every lap.
+- **TIME TRIAL:** a 3-minute session; the best lap wins.
+- **PRACTICE:** no clock.
+
+Each race goes lobby, grid, the 3-2-1-GO lights, the race, results with points (25/18/15/12...), then the next track
+in the rotation. Players who join mid-race wait for the next one. A car stuck or off the track is put back on it.
+
+**Bots are clients.** `shank_racebot` (`apps/racebot/main.c`, driving logic in `racebot_rules.prn`) connects over
+UDP and sends the same `UserCmd` packets a player sends. The server cannot tell the two apart. Run a public race
+server and a bot pool by hand:
+
+```bash
+make server racebot
+./bin/shank_server --race --race-mode circuit --race-track 0 --port 6977 --beacon-port 0 &
+scripts/race_bot_pool.sh 6977 5
+```
+
+**HUD and sound** (`apps/lobby/src/race_client.c`):
+- The HUD shows position, lap, race, last and best times, a speedo, a rev bar with redline and limiter flash, the
+  gear and AUTO/MANUAL, the standings with gaps, a minimap, the start lights and a results table.
+- Every car has its own engine voice (`packages/audio/engine_dsp.h`): its pitch follows rpm, and it includes the
+  limiter cut, upshift pops and tyre scrub tuned per surface. The nearest 3 rivals are panned around you.
+- Lap and finish chimes play. `make test-engine-dsp` checks the pitch with a Goertzel filter.
+
+**Tests:**
+- `make test-rally-car`.
+- `make test-race`: all 3 tracks with 6 bots, elimination, time trial, practice recovery, and players joining and
+  leaving.
+- `make test-engine-dsp`.
+- Headless screenshots under Xvfb: the cabinet menu, the grid, and racing on all three tracks with manual shifting
+  and the handbrake.
+
+**Limits:**
+- The Windows release builds `shank_server.exe` and `shank_racebot.exe` into `bundled/` with a guarded mingw step.
+  That step has never been run, so the cabinet on Windows is unverified until a release log shows both built.
+- Only played on loopback so far. How the car feels over internet latency has not been measured.
+- There are no damage, pit stops or saved records yet.
+
+---
 
 ## BRAWLPIT runs inside the world as a WASM level (T0, 2026-11-08)
 

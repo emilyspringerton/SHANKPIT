@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "level_shell.h"
+#include "race_client.h"   /* the BEDROCK RACERS machine beside this one takes F when you stand at it */
 #include "../../../packages/simulation/level_manager_rules.h"
 
 void draw_string(const char *str, float x, float y, float size); /* main.c: the 5x7 turtle font, filled quads */
@@ -38,6 +39,7 @@ static int cm(float v) {
 }
 
 static int near_cabinet(float hx, float hy, float hz) {
+    if (race_cabinet_near()) return 0;
     return lm_arcade_near(cm(hx - CAB_X), cm(hy - g_floor_y), cm(hz - CAB_Z));
 }
 

@@ -86,6 +86,8 @@ static int g_drawing_local_third_person = 0;
 
 #include "editor_widget_bridge.h"
 #include "hamr_world_host.h" /* SURVIVAL = Hamr World: PARENA's survival game, native (hamr_world_host.c) */
+#include "race_client.h"   /* BEDROCK RACERS: HUD, rally car, sounds, the race cabinet (SECTION 656) */
+#include "race_host.h"     /* BEDROCK RACERS: the cabinet's local race server + bot processes */
 #include "arcade_cabinet.h" /* ARCADE-0..2 (SECTION 638): the CONSTRUCT hub's arcade cabinet; decisions are PARENA lm-arcade-* */
 #include "level_shell.h" /* T0: BRAWLPIT as a WASM level inside the world (docs/T0_LEVEL_WASM_CONTRACT.md) */
 #include "../../../packages/ui/turtle_text.h"
@@ -157,6 +159,7 @@ static int g_city_ground_gpu_dirty = 0;
 #include "../../../packages/simulation/horse_interact.h"    /* the request channel (mount/goal/feed) */
 #include "../../../packages/simulation/heli_rules_host.h"
 #include "../../../packages/simulation/rocket_car_rules_host.h"   /* the rocket car's PARENA model */
+#include "../../../packages/simulation/rally_rules_host.h"   /* BEDROCK RACERS: the rally car's PARENA model (prediction) */
 #include "../../../packages/simulation/drone_flight.h"   /* the two quadcopters (RECON / micro FLY) */
 #include "../../../packages/simulation/drone_rules_host.h"
 #include "../../../packages/simulation/airplane_flight.h"   /* the C-110 fixed-wing transport */
@@ -4503,6 +4506,13 @@ static int lobby_start_construct_mode(void) {
         return 0;
     }
     arcade_cabinet_hub_entered();
+    {   /* test/debug: SHANKPIT_START_POS="x,y,z,yaw" places the hero here too (headless shots of the hub's machines) */
+        const char *sp = getenv("SHANKPIT_START_POS"); float sx, sy, sz, syaw;
+        PlayerState *hero = &local_state.players[0];
+        if (sp && sscanf(sp, "%f,%f,%f,%f", &sx, &sy, &sz, &syaw) == 4) {
+            hero->x = sx; hero->y = sy; hero->z = sz; hero->yaw = syaw; cam_yaw = norm_yaw_deg(syaw);
+        }
+    }
     { const PlayerState *ih = &local_state.players[0]; lobby_items_seed_desk(ih->x, ih->y, ih->z); }   /* SECTION 643 */
     return 1;
 }
@@ -8554,6 +8564,7 @@ static void draw_buggy_entity(const BuggyState *b) {
     glPushMatrix();
     glTranslatef(b->x, b->y + 0.2f, b->z);
     glRotatef(180.0f - norm_yaw_deg(b->yaw), 0, 1, 0);
+    if ((b->rally || race_client_active(SDL_GetTicks())) && race_client_draw_car(b, SDL_GetTicks())) { glPopMatrix(); return; }   /* BEDROCK RACERS rally car */
     glRotatef(b->roll, 0, 0, 1);
     glRotatef(b->pitch, 1, 0, 0);
     if (b->rocket) draw_rocket_car_model(b);
@@ -14980,8 +14991,19 @@ static int ap_parse_key(const char *name, SDL_Keycode *k, Uint16 *mod) {
     return *k != SDLK_UNKNOWN;
 }
 
+/* down:/up: also hold the key in the frame keyboard (SDL's own state only follows real devices), so an autopilot
+   can drive: the per-frame input reads ap_keyboard_state() */
+static Uint8 g_ap_held[SDL_NUM_SCANCODES];
+static const Uint8 *ap_keyboard_state(void) {
+    static Uint8 merged[SDL_NUM_SCANCODES];
+    int n = 0;
+    const Uint8 *real = SDL_GetKeyboardState(&n);
+    for (int i = 0; i < SDL_NUM_SCANCODES; i++) merged[i] = (Uint8)((i < n ? real[i] : 0) | g_ap_held[i]);
+    return merged;
+}
 static void ap_push_key(SDL_Keycode k, Uint16 mod, int down) {
     SDL_Event ev;
+    { SDL_Scancode sc = SDL_GetScancodeFromKey(k); if (sc > 0 && sc < SDL_NUM_SCANCODES) g_ap_held[sc] = (Uint8)(down ? 1 : 0); }
     memset(&ev, 0, sizeof ev);
     ev.type = down ? SDL_KEYDOWN : SDL_KEYUP;
     ev.key.state = down ? SDL_PRESSED : SDL_RELEASED;
@@ -17578,7 +17600,11 @@ void draw_scene(PlayerState *render_p) {
         arcade_cabinet_draw_world(SDL_GetTicks(),
             app_state == STATE_GAME_LOCAL && local_state.game_mode == MODE_TYLER && g_tyler_scene == TYLER_SCENE_CONSTRUCT,
             ah->x, ah->y, ah->z);
+        race_cabinet_draw_world(SDL_GetTicks(),
+            app_state == STATE_GAME_LOCAL && local_state.game_mode == MODE_TYLER && g_tyler_scene == TYLER_SCENE_CONSTRUCT,
+            ah->x, ah->y, ah->z);
     }
+    race_client_draw_world(SDL_GetTicks());   /* BEDROCK RACERS: the start gantry, the edge posts */
     draw_edu_widgets(SDL_GetTicks());
     draw_lab_world(SDL_GetTicks());
     /* The one draw_player_3rd call for "me" -- the imported-skin choice is per-client, so the skin
@@ -17609,7 +17635,9 @@ void draw_scene(PlayerState *render_p) {
     overlay_collect_items(render_p, now_ms);
     overlay_render(&g_overlay, render_p);
     if (!render_p->third_person && render_p->state != STATE_SPECTATOR) draw_weapon_p(render_p);
-    draw_hud(render_p);
+    if (!race_client_active(now_ms)) draw_hud(render_p);   /* a race has its own HUD: no weapons bar, crosshair, chat */
+    race_client_hud(now_ms);     /* BEDROCK RACERS: lights, laps, times, the dash, standings, results */
+    race_menu_hud(now_ms);       /* BEDROCK RACERS: the cabinet prompt and its race setup */
     draw_widget_affordances(render_p);
     draw_garage_overlay(render_p);
     draw_tab_scoreboard(render_p);
@@ -19238,6 +19266,10 @@ void net_tick() {
         }
 
         NetHeader *head = (NetHeader*)buffer;
+        if (head->type == PACKET_RACE_STATE) {   /* BEDROCK RACERS: the race as the server runs it */
+            race_client_on_packet((const unsigned char *)buffer, len, net_local_pid, SDL_GetTicks());
+            continue;
+        }
         if (head->type == PACKET_SNAPSHOT) {
             unsigned int now_ms = SDL_GetTicks();
             if (!net_diag.got_any_snapshot) {
@@ -19734,6 +19766,54 @@ static int lobby_cv_click_ground(int win_x, int win_y) {
     return 1;   /* the click was a click-to-move click either way: it must not also fire the weapon */
 }
 
+/* ---- BEDROCK RACERS (SECTION 656): the race cabinet's launch, and the way back to the hub ------------------------
+ * START in the cabinet's menu hosts shank_server --race + N shank_racebot processes on loopback (race_host.c) and joins
+ * it over UDP exactly as a remote race would be joined: the server owns the cars, the bots are clients like you. Leaving
+ * the net game (pause -> quit) stops what the cabinet started and puts the server address back. */
+static float race_ground_sample(float x, float z) { int src = 0; return phys_sample_ground_height(x, z, &src); }
+static char g_race_saved_host[64] = "";
+static int g_race_saved_port = 0;
+
+static void race_cabinet_service(void) {
+    int mode, track, bots, port;
+    if (race_menu_take_launch(&mode, &track, &bots, &port)) {
+        char server[1100], racebot[1100], err[160] = "";
+#ifdef _WIN32
+        const char *sv = "shank_server.exe", *rb = "shank_racebot.exe";
+#else
+        const char *sv = "shank_server", *rb = "shank_racebot";
+#endif
+        /* a release carries them in bundled/; a dev build has them beside the lobby in bin/ */
+        if (!lobby_app_binary_path(sv, sv, server, sizeof server)) snprintf(server, sizeof server, "%s", sv);
+        if (!lobby_app_binary_path(rb, rb, racebot, sizeof racebot)) snprintf(racebot, sizeof racebot, "%s", rb);
+        if (!race_host_start(server, racebot, mode, track, bots, port, err, (int)sizeof err)) {
+            char msg[200];
+            snprintf(msg, sizeof msg, "CANNOT START THE RACE: %s", err);
+            race_menu_set_status(msg);
+            return;
+        }
+        snprintf(g_race_saved_host, sizeof g_race_saved_host, "%s", SERVER_HOST);
+        g_race_saved_port = SERVER_PORT;
+        snprintf(SERVER_HOST, sizeof SERVER_HOST, "127.0.0.1");
+        SERVER_PORT = port;
+        race_menu_set_status("");
+        app_state = STATE_GAME_NET;
+        reset_client_render_state_for_net();
+        net_requested_mode = MODE_RACE;
+        net_connect();
+        return;
+    }
+    if (race_host_running() && app_state != STATE_GAME_NET) {
+        race_host_stop();
+        race_client_audio_silence();
+        if (g_race_saved_port) {
+            snprintf(SERVER_HOST, sizeof SERVER_HOST, "%s", g_race_saved_host);
+            SERVER_PORT = g_race_saved_port;
+            g_race_saved_port = 0;
+        }
+    }
+}
+
 int main(int argc, char* argv[]) {
     buggy_rules_install(); /* PARENA buggy handling (#468) */
     horse_rules_install(); /* PARENA tölt mount handling (stamina, jump, carrot) */
@@ -19743,6 +19823,9 @@ int main(int argc, char* argv[]) {
     horse_reflux_install(reflux_host_dispatch); /* a horse's events land in THIS peer's own REFLUX log */
     heli_rules_install(); /* PARENA helicopter flight model (#542) */
     rocket_car_rules_install(); /* PARENA rocket car (Bedrock Racers port) */
+    rally_rules_install(); /* PARENA rally car (BEDROCK RACERS) -- the client predicts the car the server drives */
+    race_client_set_ground(race_ground_sample);
+    atexit(race_host_stop);
     drone_rules_install(); /* PARENA quadcopters (RECON / micro FLY) */
     airplane_rules_install(); /* PARENA fixed-wing transport (C-110) */
     vehicle_burn_rules_install(); /* PARENA car fire ladder (smoke -> fire -> blast), drawn with BR's fire curve */
@@ -20748,6 +20831,14 @@ int main(int argc, char* argv[]) {
                             g_item_msg_ms = SDL_GetTicks(); continue;
                         }
                     }
+                    /* BEDROCK RACERS: the race cabinet's setup menu owns the keys while open; F at the machine opens it */
+                    if (e.type == SDL_KEYDOWN && race_menu_is_open() && race_menu_key(e.key.keysym.sym)) continue;
+                    if (app_state == STATE_GAME_LOCAL && !g_paused && !g_story_phone.open && !g_orb_open && !g_chat_open &&
+                        !e.key.repeat && e.key.keysym.sym == SDLK_f &&
+                        race_cabinet_use(local_state.game_mode == MODE_TYLER && g_tyler_scene == TYLER_SCENE_CONSTRUCT,
+                                         local_state.players[0].x, local_state.players[0].y, local_state.players[0].z)) {
+                        continue;
+                    }
                     /* SECTION 638 ARCADE-2: F at the arcade cabinet (CONSTRUCT hub) plays BRAWLPIT -- the PARENA level
                        manager decides (lm-arcade-use-cmd); the key passes on when not at the machine */
                     if (app_state == STATE_GAME_LOCAL && !g_paused && !g_story_phone.open && !g_orb_open && !g_chat_open &&
@@ -21036,7 +21127,7 @@ int main(int argc, char* argv[]) {
             /* T0: while a level or the source overlay is in front, the world's keyboard snapshot is all-up -- every
                polled key below (movement, Space lift, Shift boost, [ ] paint, ...) at once, not one gate each */
             static const Uint8 lv_no_keys[SDL_NUM_SCANCODES];
-            const Uint8 *k = level_shell_world_input() ? SDL_GetKeyboardState(NULL) : lv_no_keys;
+            const Uint8 *k = level_shell_world_input() ? ap_keyboard_state() : lv_no_keys;
             int control_pid = (app_state == STATE_GAME_NET && my_client_id > 0 && my_client_id < MAX_CLIENTS) ? my_client_id : 0;
             int in_heli = local_state.players[control_pid].in_vehicle && local_state.players[control_pid].vehicle_type == VEH_HELICOPTER;
             /* KEY BINDINGS: every key below resolves through the PARENA keybind_rules table (defaults == the old
@@ -21170,10 +21261,25 @@ int main(int argc, char* argv[]) {
                     air_st.pitch = air_st.roll = air_st.rudder = 0.0f;
                 }
             }
-            if (g_paused || !level_shell_world_input()) {
+            race_cabinet_service();
+            race_client_audio(SDL_GetTicks(), 0.0f);   /* BEDROCK RACERS: engines, tyres, the lights' pips (silent off-race) */
+            if (g_paused || !level_shell_world_input() || race_menu_is_open()) {
                 fwd = 0.0f; str = 0.0f; jump = 0; crouch = 0; shoot = 0; reload = 0; use = 0; ability = 0; secondary = 0; bike = 0; pheromone = 0;
             }
             if (app_state == STATE_GAME_LOCAL || app_state == STATE_GAME_NET) lobby_cv_frame(frame_time, &fwd, &str, fwd != 0.0f || str != 0.0f);   /* UNIFY-2: zoom, follow, terrain, click-to-move steering */
+            if (app_state == STATE_GAME_NET && race_client_active(SDL_GetTicks()) && !g_paused && !g_chat_open) {
+                /* BEDROCK RACERS: the rally car takes the pedals and the wheel raw (in_drive_fwd/steer, not the
+                   walk vector), Space is the handbrake, R puts you back on the track; the chase camera swings
+                   in behind the car's heading (the mouse can still look round, it springs back) */
+                race_client_drive_input(ap_keyboard_state(), g_shank_pad, &fwd, &str, &jump, &reload);
+                float car_yaw;
+                if (race_client_chase_yaw(&car_yaw)) {
+                    float d = fmodf(car_yaw - cam_yaw + 540.0f, 360.0f) - 180.0f;
+                    float k = 1.0f - expf(-5.0f * (float)frame_time);
+                    cam_yaw += d * k;
+                }
+                shoot = 0; secondary = 0; ability = 0; use = 0; crouch = 0;
+            }
             input_fwd = fwd; input_str = str;
             input_jump = jump; input_crouch = crouch; input_shoot = shoot; input_reload = reload; input_use = use; input_ability = ability; input_secondary = secondary; input_bike = bike; input_pheromone = pheromone;
             /* Groove combat (packages/simulation/groove_host.h): installed once, after any --job (its ROF hook
@@ -21242,6 +21348,8 @@ int main(int argc, char* argv[]) {
                         input_secondary |= kit_pulse_take(KIT_ITEM_SECONDARY, now_ms);
                         input_reload    |= kit_pulse_take(KIT_ITEM_RELOAD, now_ms);
                         UserCmd cmd = client_create_cmd(input_fwd, input_str, net_aim_yaw, net_aim_pitch, input_shoot, input_jump, input_crouch, input_reload, input_use, input_ability, input_secondary, input_bike, input_pheromone, wpn_req);
+                        if (race_client_active(now_ms) && !g_paused && !g_chat_open)   /* BEDROCK RACERS: the sequential box */
+                            cmd.buttons |= race_client_cmd_buttons(ap_keyboard_state(), g_shank_pad);
                         client_apply_cmd_movement(&local_state.players[net_local_pid], &cmd, now_ms);
                         wow_net_sync_targets();
                         net_send_cmd(cmd);
@@ -21552,10 +21660,10 @@ int main(int argc, char* argv[]) {
             bloom_end_scene_and_composite(bloom_w, bloom_h);
             { /* T0: BRAWLPIT over the world while it is in front, else the world-view hint */
                 level_shell_view lv_draw_view = { g_vp_x, g_vp_y, g_vp_w, g_vp_h, g_win_w, g_win_h };
-                level_shell_draw(&lv_draw_view);
+                if (!race_client_active(SDL_GetTicks())) level_shell_draw(&lv_draw_view);   /* a race keeps its screen */
             }
             draw_lab_term();       /* the LAB terminal, when open */
-            draw_devquest_hud();   /* DEVQUEST: over every layer, BRAWLPIT included -- the first quest is putting it away */
+            if (!race_client_active(SDL_GetTicks())) draw_devquest_hud();   /* DEVQUEST: over every layer, BRAWLPIT included -- the first quest is putting it away */
             draw_dev_server_banner(); /* --dev */
 #ifdef __ANDROID__
             android_touch_draw(g_win_w, g_win_h);

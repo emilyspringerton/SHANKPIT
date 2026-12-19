@@ -85,6 +85,15 @@ void audio_set_icecream(int playing, float gain, float pan, int jingle);
 /* the chime a STOPPED vendor rings instead (the same rule inverted; never both at once) */
 void audio_set_icecream_chime(int playing, float gain, float pan);
 
+/* BEDROCK RACERS (packages/audio/engine_dsp.h): engine voices 0..3 (the client voices its own car and the nearest
+ * rivals). hz_milli is the firing frequency, gain/bright/skid 0..1, pan -1..1, skid_hz the tyre band, limiter 1 =
+ * the ignition cut. All resolved by PARENA rally_audio_rules.prn; this only renders them. gain 0 fades a voice out. */
+void audio_set_engine(int voice, int hz_milli, float gain, float bright, float pan, float skid, int skid_hz, int limiter);
+/* an exhaust pop / anti-lag crack on that voice (an upshift under load) */
+void audio_engine_pop(int voice, float gain);
+/* a queued tone (the start lights' pips, the finish chime): plays after the ones already queued */
+void audio_play_tone(int hz, int ms, float gain);
+
 /* NOCK master chain (2026-09-27): run a filter chain authored in IDUNA's NOCK "Sounds" tab over
  * the whole engine mix. audio_init() loads SHANKPIT_SOUND_CHAIN=<name> automatically from
  * SHANKPIT_SOUND_CHAIN_URL (default https://okemily.com/api/v1/nock-sound-filters). Returns 1

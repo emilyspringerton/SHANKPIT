@@ -25,6 +25,10 @@ int race_recover_ms();
 int race_stuck_ms();
 int race_next_track(int, int);
 int race_car_manual_default();
+int race_cab_near(int, int, int);
+int race_menu_bots_default();
+int race_menu_bots_max();
+int race_menu_port();
 
 int race_mode_count(void) {
     return 4;
@@ -228,5 +232,33 @@ int race_next_track(int track __attribute__((unused)), int count __attribute__((
 
 int race_car_manual_default(void) {
     return 0;
+}
+
+int race_cab_near(int dx_cm __attribute__((unused)), int dy_cm __attribute__((unused)), int dz_cm __attribute__((unused))) {
+    if (((dx_cm > 260) || (dx_cm < -260))) {
+    return 0;
+    } else {
+    if (((dz_cm > 220) || (dz_cm < -220))) {
+    return 0;
+    } else {
+    if (((dy_cm > 300) || (dy_cm < -300))) {
+    return 0;
+    } else {
+    return 1;
+    }
+    }
+    }
+}
+
+int race_menu_bots_default(void) {
+    return 5;
+}
+
+int race_menu_bots_max(void) {
+    return (race_max_racers() - 1);
+}
+
+int race_menu_port(void) {
+    return 6977;
 }
 
