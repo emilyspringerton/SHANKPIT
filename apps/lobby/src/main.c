@@ -21286,6 +21286,7 @@ int main(int argc, char* argv[]) {
             race_cabinet_service();
 #ifdef __ANDROID__
             race_menu_poll(ap_keyboard_state(), SDL_GetTicks());
+            android_touch_set_racing(app_state == STATE_GAME_NET && race_client_active(SDL_GetTicks()));
 #endif
             race_client_audio(SDL_GetTicks(), 0.0f);   /* BEDROCK RACERS: engines, tyres, the lights' pips (silent off-race) */
             if (g_paused || !level_shell_world_input() || race_menu_is_open()) {
@@ -21297,6 +21298,9 @@ int main(int argc, char* argv[]) {
                    walk vector), Space is the handbrake, R puts you back on the track; the chase camera swings
                    in behind the car's heading (the mouse can still look round, it springs back) */
                 race_client_drive_input(ap_keyboard_state(), g_shank_pad, &fwd, &str, &jump, &reload);
+#ifdef __ANDROID__
+                { int sp = android_touch_steer_permille(); if (sp) str = (float)sp / 1000.0f; }   /* the stick is a wheel */
+#endif
                 float car_yaw;
                 if (race_client_chase_yaw(&car_yaw)) {
                     float d = fmodf(car_yaw - cam_yaw + 540.0f, 360.0f) - 180.0f;

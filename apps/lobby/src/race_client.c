@@ -555,7 +555,11 @@ void race_client_hud(unsigned int now_ms) {
             if (g_rs.phase_left_ms) snprintf(b, sizeof b, "%d ON THE GRID - STARTING IN %u", racers, (g_rs.phase_left_ms + 999) / 1000);
             else snprintf(b, sizeof b, "WAITING FOR RACERS (%d)", racers);
             text2d_c(b, 640, 370, 2.6f, 0.4f, 1.0f, 0.5f);
+#ifdef __ANDROID__
+            text2d_c("STICK STEERS  BIG BUTTON GAS  LOW BUTTON BRAKE  TOP BUTTON HANDBRAKE  F RESET", 640, 342, 1.6f, 0.75f, 0.75f, 0.8f);
+#else
             text2d_c("W/S GAS BRAKE  A/D STEER  SPACE HANDBRAKE  E/Q GEARS  R RESET", 640, 342, 1.8f, 0.75f, 0.75f, 0.8f);
+#endif
         } else if (g_rs.phase == RACE_PHASE_GRID) {
             text2d_c("GET READY", 640, 600, 5.0f, 1.0f, 0.9f, 0.3f);
             if (g_rs.laps) { snprintf(b, sizeof b, "%d LAPS", g_rs.laps); text2d_c(b, 640, 560, 3.0f, 0.95f, 0.95f, 0.95f); }

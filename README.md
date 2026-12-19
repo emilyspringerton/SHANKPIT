@@ -150,6 +150,8 @@ then joins as a client. Quitting the net game stops every process the cabinet st
 | Gear up / down (the first press switches the box to manual) | E / Q (or LShift / LCtrl) | RB / LB |
 | Back on the track | R | Y |
 
+On a phone (SHANKPIT_OG), the stick steers and the right-hand buttons turn into pedals while a race is on. The big button is gas, the low one is brake, the top one is handbrake and F puts you back on the track. The gearbox stays automatic.
+
 **The car** (`rally_rules.prn`, `packages/common/rally_car.h`):
 - A 1230 kg four-wheel-drive hatch with a 360 Nm turbo four (7400 rpm redline, 7600 limiter).
 - A five-speed sequential gearbox plus reverse. It shifts automatically until you shift yourself.

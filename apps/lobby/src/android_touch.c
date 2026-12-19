@@ -14,6 +14,14 @@ static Finger g_stick, g_look;
 static SDL_FingerID g_fire_id, g_jump_id, g_crouch_id, g_use_id;
 static int g_fire, g_jump, g_crouch, g_use;
 static Uint8 g_keys[SDL_NUM_SCANCODES];
+static int g_racing = 0;      /* BEDROCK RACERS: the buttons are pedals while a race is on (touch_race_role) */
+static int g_stick_ax = 0;    /* the stick's x axis, permille, for the race's analog steering */
+
+void android_touch_set_racing(int racing) { g_racing = racing != 0; }
+int android_touch_steer_permille(void) { return g_stick.active ? touch_race_steer_permille(g_stick_ax) : 0; }
+
+/* the button region a held control came from, for touch_race_role */
+static int held_role(int region) { return touch_race_role(region); }
 
 static int in_game(void) { return SDL_GetRelativeMouseMode() == SDL_TRUE; }
 
@@ -33,11 +41,25 @@ static void recompute_keys(int w, int h) {
         ax = touch_stick_axis_permille((int)((g_stick.x - g_stick.x0) * w), r);
         ay = touch_stick_axis_permille((int)((g_stick.y - g_stick.y0) * h), r);
     }
+    g_stick_ax = ax;
     memset(g_keys, 0, sizeof g_keys);
     g_keys[SDL_SCANCODE_D] = (Uint8)touch_axis_key_down(ax, 1);
     g_keys[SDL_SCANCODE_A] = (Uint8)touch_axis_key_down(ax, 0);
     g_keys[SDL_SCANCODE_S] = (Uint8)touch_axis_key_down(ay, 1);   /* screen-down = back */
     g_keys[SDL_SCANCODE_W] = (Uint8)touch_axis_key_down(ay, 0);
+    if (g_racing) {
+        /* the pedals (PARENA touch_race_role): FIRE gas, CROUCH brake, JUMP handbrake, USE back on track -- the
+           keys race_client_drive_input reads; Left Ctrl (gear down) is never pressed, so the box stays automatic */
+        int held[4] = { g_fire ? 3 : 0, g_jump ? 4 : 0, g_crouch ? 5 : 0, g_use ? 6 : 0 };
+        for (int i = 0; i < 4; i++) {
+            int role = held[i] ? held_role(held[i]) : touch_race_none();
+            if (role == touch_race_gas()) g_keys[SDL_SCANCODE_W] = 1;
+            else if (role == touch_race_brake()) g_keys[SDL_SCANCODE_S] = 1;
+            else if (role == touch_race_handbrake()) g_keys[SDL_SCANCODE_SPACE] = 1;
+            else if (role == touch_race_reset()) g_keys[SDL_SCANCODE_R] = 1;
+        }
+        return;
+    }
     g_keys[SDL_SCANCODE_SPACE] = (Uint8)(g_jump != 0);
     g_keys[SDL_SCANCODE_LCTRL] = (Uint8)(g_crouch != 0);
 }
@@ -111,7 +133,7 @@ const Uint8 *android_touch_keys(void) {
 
 Uint32 android_touch_mouse_state(int *x, int *y) {
     Uint32 s = SDL_GetMouseState(x, y);
-    if (g_fire) s |= SDL_BUTTON(SDL_BUTTON_LEFT);
+    if (g_fire && !g_racing) s |= SDL_BUTTON(SDL_BUTTON_LEFT);   /* racing: FIRE is the gas pedal, not the trigger */
     return s;
 }
 
@@ -136,6 +158,18 @@ void android_touch_draw(int w, int h) {
     disc(0.88f * w, 0.54f * h, 0.09f * w, 0.09f * h, g_jump ? 0.45f : 0.18f);
     disc(0.70f * w, 0.86f * h, 0.08f * w, 0.08f * h, g_crouch ? 0.45f : 0.18f);
     disc(0.72f * w, 0.60f * h, 0.075f * w, 0.075f * h, g_use ? 0.45f : 0.18f);   /* USE = F */
+    if (g_racing) {   /* BEDROCK RACERS: colour the pedals -- gas green, brake red, handbrake amber, reset blue */
+        static const float pc[4][6] = {
+            {0.88f, 0.78f, 0.11f, 0.2f, 1.0f, 0.3f}, {0.70f, 0.86f, 0.08f, 1.0f, 0.2f, 0.15f},
+            {0.88f, 0.54f, 0.09f, 1.0f, 0.7f, 0.1f}, {0.72f, 0.60f, 0.075f, 0.3f, 0.6f, 1.0f} };
+        int on[4] = { g_fire, g_crouch, g_jump, g_use };
+        for (int i = 0; i < 4; i++) {
+            float cx = pc[i][0] * w, cy = pc[i][1] * h, rx = pc[i][2] * 0.55f * w, ry = pc[i][2] * 0.55f * h;
+            glBegin(GL_TRIANGLE_FAN); glColor4f(pc[i][3], pc[i][4], pc[i][5], on[i] ? 0.75f : 0.40f); glVertex2f(cx, cy);
+            for (int k = 0; k <= 24; k++) { float t = (float)k * 6.2831853f / 24.0f; glVertex2f(cx + cosf(t) * rx, cy + sinf(t) * ry); }
+            glEnd();
+        }
+    }
     {   /* an "F" on it */
         float cx = 0.72f * w, cy = 0.60f * h, s = 0.03f * h;
         glLineWidth(3.0f); glColor4f(1, 1, 1, 0.8f);

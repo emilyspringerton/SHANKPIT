@@ -42,6 +42,17 @@ int main(void) {
     CHECK(touch_look_delta_px(10, 500) == 5);
     CHECK(touch_look_delta_px(100000, 1000) == 400);
     CHECK(touch_look_delta_px(-100000, 1000) == -400);
+    /* BEDROCK RACERS: the buttons become pedals, the stick a wheel */
+    CHECK(touch_race_role(touch_region_fire()) == touch_race_gas());
+    CHECK(touch_race_role(touch_region_crouch()) == touch_race_brake());
+    CHECK(touch_race_role(touch_region_jump()) == touch_race_handbrake());
+    CHECK(touch_race_role(touch_region_use()) == touch_race_reset());
+    CHECK(touch_race_role(touch_region_move()) == touch_race_none());
+    CHECK(touch_race_role(touch_region_look()) == touch_race_none());
+    CHECK(touch_race_steer_permille(0) == 0);
+    CHECK(touch_race_steer_permille(1000) == 1000 && touch_race_steer_permille(-1000) == -1000);
+    CHECK(touch_race_steer_permille(500) == 375 && touch_race_steer_permille(-500) == -375);   /* gentle mid-travel */
+    CHECK(touch_race_steer_permille(4000) == 1000);                                            /* clamped */
     printf(fails ? "touch_rules: %d FAILED\n" : "touch_rules: all passed\n", fails);
     return fails != 0;
 }

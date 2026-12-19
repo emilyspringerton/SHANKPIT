@@ -18,4 +18,12 @@ int touch_look_delta_px(int drag_px, int sens_permille);
 int touch_back_to_world(void);
 int touch_back_escape(void);
 int touch_back_action(int level_in_front);
+/* BEDROCK RACERS: the buttons' jobs while a race is on, and the stick's steering curve */
+int touch_race_none(void);
+int touch_race_gas(void);
+int touch_race_brake(void);
+int touch_race_handbrake(void);
+int touch_race_reset(void);
+int touch_race_role(int region);
+int touch_race_steer_permille(int axis_permille);
 #endif

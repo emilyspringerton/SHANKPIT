@@ -17,6 +17,9 @@ int android_touch_handle(const SDL_Event *e, int win_w, int win_h);
  * and SDL_GetMouseState(x, y). */
 const Uint8 *android_touch_keys(void);
 Uint32 android_touch_mouse_state(int *x, int *y);
+/* BEDROCK RACERS: while racing the buttons are pedals (PARENA touch_race_role) and the stick steers analog */
+void android_touch_set_racing(int racing);
+int android_touch_steer_permille(void);   /* -1000..1000 (+ right), 0 with no thumb on the stick */
 /* Draws the stick and buttons (GL, call just before the buffer swap). No-op outside a game. */
 void android_touch_draw(int win_w, int win_h);
 #endif

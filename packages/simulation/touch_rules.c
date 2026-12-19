@@ -24,6 +24,13 @@ int touch_stick_axis_permille(int, int);
 int touch_stick_axis_scaled(int);
 int touch_axis_key_down(int, int);
 int touch_look_delta_px(int, int);
+int touch_race_none();
+int touch_race_gas();
+int touch_race_brake();
+int touch_race_handbrake();
+int touch_race_reset();
+int touch_race_role(int);
+int touch_race_steer_permille(int);
 
 int touch_region_none(void) {
     return 0;
@@ -163,5 +170,34 @@ int touch_axis_key_down(int axis_permille __attribute__((unused)), int positive 
 
 int touch_look_delta_px(int drag_px __attribute__((unused)), int sens_permille __attribute__((unused))) {
     return touch_clamp(-400, 400, ((drag_px * sens_permille) / 1000));
+}
+
+int touch_race_none(void) {
+    return 0;
+}
+
+int touch_race_gas(void) {
+    return 1;
+}
+
+int touch_race_brake(void) {
+    return 2;
+}
+
+int touch_race_handbrake(void) {
+    return 3;
+}
+
+int touch_race_reset(void) {
+    return 4;
+}
+
+int touch_race_role(int region __attribute__((unused))) {
+    return ((region == 3) ? 1 : ((region == 5) ? 2 : ((region == 4) ? 3 : ((region == 6) ? 4 : 0))));
+}
+
+int touch_race_steer_permille(int axis_permille __attribute__((unused))) {
+    int a __attribute__((unused)) = touch_clamp(-1000, 1000, axis_permille);
+    return ((a + ((a * touch_abs(a)) / 1000)) / 2);
 }
 
