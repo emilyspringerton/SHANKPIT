@@ -121,6 +121,7 @@ static int g_drawing_local_third_person = 0;
 #include "../../../packages/reflux/reflux_mod_host.h"
 #include "../../../packages/world/level_boxes.h"
 #include "../../../packages/world/level_upload.h"
+#include "../../../packages/world/level_traffic.h"
 #include "../../../packages/gfd_chat/gfd_chat.h" /* GFD phone app <-> cross-game chat bus (IDUNA /chat/messages) */
 #include "../../../packages/iduna_login/iduna_login.h" /* #623: IDUNA SSO login (native loopback profile) */
 #include "../../../packages/protocol/wow_client.h"   /* the client half of the macro/mod wire */
@@ -3960,6 +3961,11 @@ static void level_boxes_apply_to_physics(const CustomLevelData *lvl) {
     }
     phys_set_custom_level_materials(mat_names, mat_shaders, mat_specular, mat_shininess, mat_friction, lvl->material_count);
     phys_set_custom_level(x, y, z, w, h, d, r, g, b, material_idx, lvl->count, lvl->ground_plane_enabled, lvl->ground_plane_squares);
+    {   /* TRAFFIC (traffic.h): the streets this level drives on -- "road"-material boxes, or detected slabs */
+        int roads = level_traffic_build(lvl);
+        SDL_Log("[LEVEL] traffic: %d street(s) (%s), %d road node(s)", roads,
+                traffic_authored() ? "painted road" : "detected", traffic_node_count());
+    }
     {   /* oriented boxes / ramps (obb.h): static scratch keeps the 4 extra arrays off the stack */
         static float orx[LEVEL_BOXES_MAX], ory[LEVEL_BOXES_MAX], orz[LEVEL_BOXES_MAX];
         static unsigned char oramp[LEVEL_BOXES_MAX];
