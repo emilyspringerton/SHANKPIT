@@ -652,6 +652,8 @@ typedef struct {
 
 #define BTN_PAINT_NEXT 512   /* ']' -- next spray-can colour (edge-detected in update_weapons) */
 #define BTN_PAINT_PREV 1024  /* '[' -- previous spray-can colour */
+#define BTN_GEAR_UP   4096   /* BEDROCK RACERS: sequential shift up (E / right bumper) -- rally car only */
+#define BTN_GEAR_DOWN 8192   /* BEDROCK RACERS: sequential shift down (Q / left bumper) -- rally car only */
 #define BTN_ABILITY_2 2048   /* secondary fire -- right mouse button, and the controller's LEFT
     trigger (fire is the right trigger, so the left one was the only unclaimed shoulder/shoulder-
     adjacent control). Deliberately its own bit rather than reusing BTN_ABILITY_1: the sniper's zoom
@@ -884,6 +886,10 @@ typedef struct {
                         UserCmd/snapshots -- what replicates is where the car ends up, not the key. */
     int in_boost;    /* the ROCKET CAR's rear nozzle (Shift). LOCAL input only, same reasoning. */
     int in_paint_next; int in_paint_prev; int paint_btn_prev; /* spray can colour cycle, see WPN_SPRAYCAN */
+    /* BEDROCK RACERS rally car: shift buttons, and the stick/keys before shankpit_apply_usercmd_inputs normalises
+       fwd/strafe into a unit walk vector (a car wants full throttle AND full lock at once). */
+    int in_gear_up; int in_gear_down;
+    float in_drive_fwd; float in_drive_steer;
     int current_weapon; int ammo[MAX_WEAPONS];
     int reload_timer; int attack_cooldown;
     int is_shooting; int jump_timer;
@@ -1085,6 +1091,22 @@ typedef struct {
        state. Appended last, as rocket/tank/origin/police were, so the replicated fields stay untouched. */
     int ice_cream;
     int song;
+    /* RALLY (BEDROCK RACERS, 2026-12-19; packages/common/rally_car.h + PARENA rally_rules.prn). rally != 0 runs the
+       rally car: a real drivetrain (engine rpm, a five-speed sequential box + reverse, the automatic or the driver's
+       shifts), tyre grip per surface and a handbrake. Appended last for the same reason every kind above was: the
+       replicated fields stay untouched; PACKET_RACE_STATE carries rpm/gear to the clients. */
+    int rally;
+    float rpm;            /* engine revs */
+    int gear;             /* 0 = reverse, 1..5 forward */
+    int shift_ticks;      /* > 0 while a shift is in progress (no drive) */
+    int manual;           /* 1 = the driver shifts (gear up / gear down), 0 = the automatic */
+    int shift_prev;       /* last tick's shift buttons (bit 0 up, bit 1 down), for edge detection */
+    int reverse_hold;     /* ticks the brake has been held at a standstill (engages reverse) */
+    int surface;          /* rally_rules surface id under the car this tick */
+    float steer_wheel;    /* the road-wheel angle the driver has wound on, -1..1 of lock */
+    float slip;           /* 0..1: how hard the tyres are sliding (sideways or spinning) -- sound and smoke */
+    int wheelspin;        /* 1 when the drive exceeded traction this tick */
+    int braking;          /* 1 when the brakes or handbrake are on (brake lights) */
 } BuggyState;
 
 /* ---- VESSEL (SP-ARCH-VES-001) ---------------------------------------------------------------------------------

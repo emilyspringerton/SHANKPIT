@@ -247,6 +247,9 @@ static inline void shankpit_apply_usercmd_inputs(PlayerState *p, const UserCmd *
 
     p->in_fwd = cmd->fwd;
     p->in_strafe = cmd->str;
+    /* the rally car reads these: clamped, never normalised (full throttle with full lock is a real input) */
+    p->in_drive_fwd = isfinite(cmd->fwd) ? (cmd->fwd > 1.0f ? 1.0f : (cmd->fwd < -1.0f ? -1.0f : cmd->fwd)) : 0.0f;
+    p->in_drive_steer = isfinite(cmd->str) ? (cmd->str > 1.0f ? 1.0f : (cmd->str < -1.0f ? -1.0f : cmd->str)) : 0.0f;
 
     float move_len = sqrtf(p->in_fwd * p->in_fwd + p->in_strafe * p->in_strafe);
     if (move_len > 1.0f) {
@@ -267,6 +270,8 @@ static inline void shankpit_apply_usercmd_inputs(PlayerState *p, const UserCmd *
     p->in_pheromone = (cmd->buttons & BTN_PHEROMONE) != 0;
     p->in_paint_next = (cmd->buttons & BTN_PAINT_NEXT) != 0;
     p->in_paint_prev = (cmd->buttons & BTN_PAINT_PREV) != 0;
+    p->in_gear_up = (cmd->buttons & BTN_GEAR_UP) != 0;
+    p->in_gear_down = (cmd->buttons & BTN_GEAR_DOWN) != 0;
 
     if (cmd->weapon_idx >= 0 && cmd->weapon_idx < MAX_WEAPONS) {
         p->current_weapon = cmd->weapon_idx;

@@ -4165,10 +4165,52 @@ static inline void simulate_rocket_car_state(BuggyState *b, float throttle, floa
 /* simulate_buggy_state_ex -- the full signature: lift is the four nozzles' command (0..1) and boost is
    the rear nozzle's key. Only the rocket profile reads them today; the ordinary buggy ignores both,
    so a caller that has no such keys can keep using the five-argument form below. */
+/* buggy_settle_on_ground -- gravity, the blocked xz move, and the four-wheel ground support/pitch/roll every wheeled
+   car shares (the buggy, and the BEDROCK RACERS rally car in rally_car.h). Factored out of simulate_buggy_state_ex
+   unchanged. */
+static inline void buggy_settle_on_ground(BuggyState *b, float dt_scale) {
+    if (!b->grounded) b->vy -= BUGGY_GRAVITY * dt_scale;
+    b->y += b->vy;
+    buggy_move_xz_blocked(b, b->vx, b->vz);
+
+    float heights[4];
+    buggy_sample_wheel_heights(b, heights);
+    float front_avg = 0.5f * (heights[0] + heights[1]);
+    float rear_avg = 0.5f * (heights[2] + heights[3]);
+    float left_avg = 0.5f * (heights[0] + heights[2]);
+    float right_avg = 0.5f * (heights[1] + heights[3]);
+    float target_pitch = atanf((front_avg - rear_avg) / BUGGY_WHEELBASE) * (180.0f / 3.14159265358979323846f);
+    float target_roll = atanf((left_avg - right_avg) / BUGGY_TRACK_WIDTH) * (180.0f / 3.14159265358979323846f);
+    if (target_pitch > 28.0f) target_pitch = 28.0f;
+    if (target_pitch < -28.0f) target_pitch = -28.0f;
+    if (target_roll > 22.0f) target_roll = 22.0f;
+    if (target_roll < -22.0f) target_roll = -22.0f;
+    float support_avg = (heights[0] + heights[1] + heights[2] + heights[3]) * 0.25f;
+    float support_y = support_avg + BUGGY_WHEEL_RADIUS + BUGGY_CHASSIS_CLEARANCE;
+    if (b->y <= support_y + 0.15f) {
+        b->y = support_y;
+        b->vy = 0.0f;
+        b->grounded = 1;
+        b->pitch += (target_pitch - b->pitch) * 0.35f;
+        b->roll += (target_roll - b->roll) * 0.35f;
+    } else {
+        b->grounded = 0;
+        b->pitch *= 0.995f;
+        b->roll *= 0.995f;
+    }
+}
+
+#include "rally_car.h"
+
 static inline void simulate_buggy_state_ex(BuggyState *b, float throttle, float steer, float dt, int apply_input,
                                            float lift, int boost) {
     if (!b || !b->active) return;
     if (b->rocket) { simulate_rocket_car_state(b, throttle, steer, dt, apply_input, lift, boost); return; }
+    if (b->rally && rally_rules_installed()) {   /* BEDROCK RACERS: the drive comes from rally_tick_input, not here */
+        RallyInput ri = rally_input_from_axes(apply_input ? throttle : 0.0f, apply_input ? steer : 0.0f, 0, 0, 0);
+        simulate_rally_car_state(b, &ri, dt);
+        return;
+    }
     b->siren = 0;   /* an ordinary buggy has no siren, whatever the last car in this slot was */
     b->song = 0;    /* and no jingle either */
 
@@ -4247,35 +4289,7 @@ static inline void simulate_buggy_state_ex(BuggyState *b, float throttle, float 
     b->vx = new_fwd_x * forward_speed + new_right_x * lateral_speed;
     b->vz = new_fwd_z * forward_speed + new_right_z * lateral_speed;
 
-    if (!b->grounded) b->vy -= BUGGY_GRAVITY * dt_scale;
-    b->y += b->vy;
-    buggy_move_xz_blocked(b, b->vx, b->vz);
-
-    float heights[4];
-    buggy_sample_wheel_heights(b, heights);
-    float front_avg = 0.5f * (heights[0] + heights[1]);
-    float rear_avg = 0.5f * (heights[2] + heights[3]);
-    float left_avg = 0.5f * (heights[0] + heights[2]);
-    float right_avg = 0.5f * (heights[1] + heights[3]);
-    float target_pitch = atanf((front_avg - rear_avg) / BUGGY_WHEELBASE) * (180.0f / 3.14159265358979323846f);
-    float target_roll = atanf((left_avg - right_avg) / BUGGY_TRACK_WIDTH) * (180.0f / 3.14159265358979323846f);
-    if (target_pitch > 28.0f) target_pitch = 28.0f;
-    if (target_pitch < -28.0f) target_pitch = -28.0f;
-    if (target_roll > 22.0f) target_roll = 22.0f;
-    if (target_roll < -22.0f) target_roll = -22.0f;
-    float support_avg = (heights[0] + heights[1] + heights[2] + heights[3]) * 0.25f;
-    float support_y = support_avg + BUGGY_WHEEL_RADIUS + BUGGY_CHASSIS_CLEARANCE;
-    if (b->y <= support_y + 0.15f) {
-        b->y = support_y;
-        b->vy = 0.0f;
-        b->grounded = 1;
-        b->pitch += (target_pitch - b->pitch) * 0.35f;
-        b->roll += (target_roll - b->roll) * 0.35f;
-    } else {
-        b->grounded = 0;
-        b->pitch *= 0.995f;
-        b->roll *= 0.995f;
-    }
+    buggy_settle_on_ground(b, dt_scale);
 }
 
 /* every existing caller (the server's cars, the heli tests, the buggy wall test) drives with throttle

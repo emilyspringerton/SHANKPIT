@@ -1,0 +1,44 @@
+/* rally_rules_host.h -- installs BEDROCK RACERS' PARENA rally-car rules into physics.h (rally_car.h).
+ * The rules live in PARENA/stdlib/shankpit/rally_rules.prn, generated into rally_rules.c (do not edit it;
+ * `make regen-rally-rules`). A host that races (apps/lobby, apps/server, the rally test) includes this header, links
+ * rally_rules.c and calls rally_rules_install() once at startup. With nothing installed a rally car drives as an
+ * ordinary buggy, so everything else that includes physics.h links unchanged. */
+#ifndef SHANKPIT_RALLY_RULES_HOST_H
+#define SHANKPIT_RALLY_RULES_HOST_H
+
+#include "physics.h"
+
+int rally_mass_kg(void);
+int rally_wheel_radius_mm(void);
+int rally_final_drive_milli(void);
+int rally_gear_count(void);
+int rally_gear_ratio_milli(int gear);
+int rally_idle_rpm(void);
+int rally_redline_rpm(void);
+int rally_limiter_rpm(void);
+int rally_torque_nm(int rpm);
+int rally_drivetrain_eff_permille(void);
+int rally_auto_gear(int gear, int rpm, int rpm_below, int throttle_pm);
+int rally_shift_ticks(void);
+int rally_launch_rpm(void);
+int rally_surface_grip_permille(int surface);
+int rally_surface_roll_permille(int surface);
+int rally_inertia_permille(int overall_milli);
+int rally_cda_milli(void);
+int rally_brake_g_permille(void);
+int rally_engine_brake_nm(void);
+int rally_steer_lock_mdeg(int kmh);
+int rally_handbrake_rear_grip_permille(void);
+int rally_slide_recovery_permille(void);
+
+static const PhysRallyRules g_phys_rally_rules_parena = {
+    rally_mass_kg, rally_wheel_radius_mm, rally_final_drive_milli, rally_gear_count, rally_gear_ratio_milli,
+    rally_idle_rpm, rally_redline_rpm, rally_limiter_rpm, rally_torque_nm, rally_drivetrain_eff_permille,
+    rally_auto_gear, rally_shift_ticks, rally_launch_rpm, rally_surface_grip_permille, rally_surface_roll_permille,
+    rally_inertia_permille, rally_cda_milli, rally_brake_g_permille, rally_engine_brake_nm, rally_steer_lock_mdeg,
+    rally_handbrake_rear_grip_permille, rally_slide_recovery_permille,
+};
+
+static inline void rally_rules_install(void) { phys_set_rally_rules(&g_phys_rally_rules_parena); }
+
+#endif /* SHANKPIT_RALLY_RULES_HOST_H */
