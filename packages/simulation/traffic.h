@@ -543,10 +543,27 @@ static inline void traffic_intent(int slot, const BuggyState *b, const TrafficOb
         }
     }
     float speed = sqrtf(b->vx * b->vx + b->vz * b->vz);
+    /* changing lanes (the coming turn wants the other one): hold the current line while anything is
+       alongside in the lane being moved into, and ease off so the car drops in behind it */
+    float lat = (b->x - ox) * (-dz) + (b->z - oz) * dx;     /* how far right of the lane line */
+    int merge_held = 0;
+    if (fabsf(lat) > 1.5f) {
+        for (int i = 0; i < no; i++) {
+            float rx = obs[i].x - b->x, rz = obs[i].z - b->z;
+            if (rx * rx + rz * rz < 0.25f) continue;          /* itself */
+            float along = rx * dx + rz * dz;
+            if (along < -TRAFFIC_FOLLOW_GAP || along > TRAFFIC_FOLLOW_GAP + 10.0f) continue;
+            float olat = (obs[i].x - ox) * (-dz) + (obs[i].z - oz) * dx;
+            if (fabsf(olat) < TRAFFIC_LANE_HALF + 1.0f) { merge_held = 1; break; }
+        }
+    }
     /* pure pursuit: aim a little ahead along the lane, carrying round the corner onto the next lane */
     float look = 10.0f + speed * 6.0f;
     float aim = t + look, tx, tz;
-    if (aim <= len) {
+    if (merge_held) {
+        if (aim > len) aim = len;
+        tx = ox + dx * aim - dz * lat; tz = oz + dz * aim + dx * lat;
+    } else if (aim <= len) {
         tx = ox + dx * aim; tz = oz + dz * aim;
     } else {
         float nx, nz, ndx, ndz, nlen;
@@ -576,6 +593,7 @@ static inline void traffic_intent(int slot, const BuggyState *b, const TrafficOb
         if (s < target) target = s;
     }
     if (fabsf(rel) > 60.0f && target > TRAFFIC_TURN_SPEED) target = TRAFFIC_TURN_SPEED;
+    if (merge_held && target > TRAFFIC_TURN_SPEED) target = TRAFFIC_TURN_SPEED;
 
     c->waiting = 0;
     /* anything in my lane ahead: stop TRAFFIC_FOLLOW_GAP behind it, matching speed on the way */
