@@ -588,6 +588,10 @@ typedef struct {
     /* source_id -- the registry level id this was fetched as (set by level_boxes_fetch_export; 0 for
        a file-loaded level). F1 / exit-autosave snapshots clone THIS level server-side. */
     int source_id;
+    /* source_live -- 1 when this level came from the LIVE registry (level_boxes_fetch_export over the network), 0 for the
+       baked copy or a file. Live and baked ids are different numbering since the registry was rebuilt (quest 35), so only
+       a live source_id names a level on the server. */
+    int source_live;
     /* brick_damage -- persisted destructible-brick damage (founder real-time, 2026-10-02: "it needs
        to save that geometry"). The same (parent wall index, packed cell key, hp) record triple
        brick_fracture.h keeps in memory, so authored walls stay whole and the carved vertices/edges/
@@ -2135,7 +2139,7 @@ static inline long level_boxes_fetch_url(const char *url, char **out) {
     return (long)total;
 }
 
-#define LEVEL_REGISTRY_MAX_ENTRIES 64
+#define LEVEL_REGISTRY_MAX_ENTRIES 512 /* the restored registry has 123+ (quest 35); 64 cut nextown off the list */
 #define LEVEL_REGISTRY_NAME_LEN LEVEL_BOXES_MAX_NAME
 
 typedef struct {
@@ -2226,6 +2230,7 @@ static inline int level_boxes_baked_export(int id, CustomLevelData *out) {
         CustomLevelData tmp;
         if (!level_boxes_parse_json(BAKED_LEVEL_EXPORTS[i].json, &tmp)) return 0;
         tmp.source_id = id;
+        tmp.source_live = 0;
         *out = tmp;
         return 1;
     }
@@ -2237,7 +2242,13 @@ static inline int level_boxes_baked_export(int id, CustomLevelData *out) {
 // "no online levels shown," not a crash, matching this file's own established "a bad/missing
 // resource never corrupts what's already working" convention). See level_boxes_live_download above
 // for when the baked table is used instead of / after the network.
+/* 1 when the last registry list came from the live server: its ids are the live registry's, and a baked export of the
+   same number is a DIFFERENT level (the baked table keeps the old numbering), so level_boxes_fetch_export must not fall
+   back to it. */
+static int level_boxes_list_live = 0;
+
 static inline int level_boxes_fetch_registry_list_in(const char *collection, LevelRegistryEntry *out, int max) {
+    level_boxes_list_live = 0;
     if (level_boxes_live_download) {
         char url[256];
         if (collection && *collection) snprintf(url, sizeof(url), "%s?collection=%s", LEVEL_REGISTRY_BASE_URL, collection);
@@ -2247,7 +2258,7 @@ static inline int level_boxes_fetch_registry_list_in(const char *collection, Lev
         if (n > 0) {
             int count = level_boxes_parse_registry_list(buf, out, max);
             free(buf);
-            if (count > 0) return count;
+            if (count > 0) { level_boxes_list_live = 1; return count; }
         }
     }
     return level_boxes_baked_registry_list(collection, out, max);
@@ -2274,12 +2285,45 @@ static inline int level_boxes_fetch_export(int id, CustomLevelData *out) {
             free(buf);
             if (ok) {
                 tmp.source_id = id;
+                tmp.source_live = 1;
                 *out = tmp;
                 return 1;
             }
         }
+        if (level_boxes_list_live) return 0; /* a live id: the baked level with this number is another level */
     }
     return level_boxes_baked_export(id, out);
+}
+
+/* The ZOMBIES sandbox's level (quest 35): the zombies repository's default, else the main registry's "nextown", else the
+   checked-in var/zombie/nextown_zombies.json. Always asks the live registry first (NOCK's "Set for ZOMBIES" only exists
+   there), whatever the LIVE LEVELS setting; the baked table is the offline fallback. *where names what was loaded:
+   "live zombies default", "live nextown", "baked ...", "file". Returns 1 on success. */
+static inline int level_boxes_find_zombies_level(CustomLevelData *lvl, const char **where) {
+    static LevelRegistryEntry entries[LEVEL_REGISTRY_MAX_ENTRIES];
+    int saved = level_boxes_live_download, ok = 0;
+    const char *w = "none";
+    level_boxes_set_live_download(1);
+    int count = level_boxes_fetch_registry_list_in("zombies", entries, LEVEL_REGISTRY_MAX_ENTRIES);
+    int live = level_boxes_list_live;
+    for (int i = 0; i < count && !ok; i++)
+        if (entries[i].is_zombie_default && level_boxes_fetch_export(entries[i].id, lvl)) {
+            ok = 1; w = live ? "live zombies default" : "baked zombies default";
+        }
+    if (!ok) {
+        count = level_boxes_fetch_registry_list(entries, LEVEL_REGISTRY_MAX_ENTRIES);
+        live = level_boxes_list_live;
+        for (int i = 0; i < count && !ok; i++)
+            if (strcmp(entries[i].name, "nextown") == 0 && level_boxes_fetch_export(entries[i].id, lvl)) {
+                ok = 1; w = live ? "live nextown" : "baked nextown";
+            }
+    }
+    level_boxes_set_live_download(saved);
+    if (!ok && level_boxes_load_from_file("var/zombie/nextown_zombies.json", lvl)) {
+        lvl->source_id = 0; lvl->source_live = 0; ok = 1; w = "file";
+    }
+    if (where) *where = w;
+    return ok;
 }
 
 // level_boxes_build_snapshot_json -- the POST body for IDUNA's POST /api/v1/shankpit-levels/snapshots:

@@ -1,0 +1,37 @@
+id: bigo.620.bring-the-maps-home
+title: Bring the Maps Home
+world: bigo
+kind: feature
+order: 620
+author: claude
+event: 3376
+# REFLUX 3376 NOCK_REGISTRY_RESTORED (nock.registry.restored): the ZOMBIES sandbox loaded nextown from the LIVE registry
+check: make check-registry
+hint: The live level registry gets every baked and checked-in level back.
+player_text: The maps are home: NOCK has every level again, and the zombie city is nextown.
+---
+BIG_O DevQuest 35. Needs: none. Shipping blocker: no.
+
+Every baked and checked-in level is re-imported into the new registry with its name and flags (story start, zombie
+default, collection) intact. Nextown is the zombie sandbox's default again, and editing it in NOCK changes it in game.
+
+How it completes:
+  event  REFLUX 3376 NOCK_REGISTRY_RESTORED, from the lobby when the ZOMBIES sandbox loads nextown from the live
+         registry (a = its live level id, b = 1 the zombies default / 2 the main registry's nextown).
+  check  make check-registry (live): the registry lists nextown and LAB, nextown's export comes from it, and the game's
+         own ZOMBIES lookup (level_boxes_find_zombies_level) loads nextown from it, not the baked copy or the file.
+
+Built (2026-12-19):
+  Bundle   scripts/registry_bundle.py: the 65 baked levels (packages/world/baked_levels_gen.h, with old ids, collections
+           and flags) plus 58 checked-in level files (LAB, the ZOMBIES nextown, lofts, municipal, TYLER, examples) ->
+           IDUNA internal/shankpit/restore_bundle.json. A file the baked table already has by name is left out; the ZOMBIES
+           nextown is restored as nextown_ZOMBIES (names are unique) into the zombies collection, as its default.
+  IDUNA    2447913 + fad5325: applied once on boot (shankpit_registry_restores), never overwriting by name; flags only
+           where nobody holds one; next_level_id and composed objects repointed; materials recreated; fields NOCK does
+           not model kept in shankpit_level_extras and given back on export. Live run 2026-12-19T01:24Z: 123 created,
+           0 failed; story start bridge, queue default TRAINING_GROUND, ZOMBIES default nextown_ZOMBIES.
+  Client   level_boxes.h: a level knows whether it came from the live registry (source_live), a live id is never
+           answered with the baked level of the same number, 512 registry entries (64 cut nextown off the list), and
+           the ZOMBIES lookup lives in level_boxes_find_zombies_level (the lobby and the check share it).
+  Known    horse spawns are derived from the horse_spawn walls as for every NOCK level (y = the pad's top, the file had
+           the centre). Door scripts are not restored: doors keep their old script URLs.

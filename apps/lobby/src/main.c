@@ -120,6 +120,7 @@ static int g_drawing_local_third_person = 0;
 #include "../../../packages/simulation/tyler_vh04_coldopen.h"
 #include "../../../packages/reflux/reflux_mod_host.h"
 #include "../../../packages/world/level_boxes.h"
+#include "../../../packages/world/level_upload.h"
 #include "../../../packages/gfd_chat/gfd_chat.h" /* GFD phone app <-> cross-game chat bus (IDUNA /chat/messages) */
 #include "../../../packages/iduna_login/iduna_login.h" /* #623: IDUNA SSO login (native loopback profile) */
 #include "../../../packages/protocol/wow_client.h"   /* the client half of the macro/mod wire */
@@ -3694,6 +3695,8 @@ static unsigned int g_story_last_level_transition_ms = 0;
 // also debounces: in-flight guard + 2s press gap + no re-upload of an unchanged state). Local
 // (authoritative) matches only -- a networked client only mirrors damage, the server owns it.
 static int g_level_source_id = 0;
+static int g_level_source_live = 0;          // 1 = g_level_source_id names a LIVE registry level (quest 35)
+static CustomLevelData *g_play_lvl = NULL;   // the level as last applied (EDIT MAP edits included): F1 saves this
 static unsigned int g_snap_loaded_serial = 0;
 static unsigned int g_snap_uploaded_serial = 0xFFFFFFFFu;
 static unsigned int g_snap_last_press_ms = 0;
@@ -3704,12 +3707,7 @@ static int g_snap_zombies = 0;   // 1 while playing ZOMBIES: snapshots file into
 static SnapJob g_snap_job;
 static volatile int g_snap_result = 0;   // 0 none yet, 1 last upload ok, 2 last upload failed (pause-menu label)
 
-static const char *lobby_snapshot_label(void) {
-    if (SDL_AtomicGet(&g_snap_busy)) return "SNAPSHOT: UPLOADING...";
-    if (g_snap_result == 1) return "SNAPSHOT: SAVED (F1 AGAIN)";
-    if (g_snap_result == 2) return "SNAPSHOT: FAILED (F1 RETRY)";
-    return "SAVE LEVEL SNAPSHOT (F1)";
-}
+static const char *lobby_snapshot_label(void);   /* defined after the F1 save, which it reports */
 
 static int snap_worker(void *unused) {
     (void)unused;
@@ -3724,13 +3722,119 @@ static void snap_join(void) {
     if (g_snap_thread) { SDL_WaitThread(g_snap_thread, NULL); g_snap_thread = NULL; }
 }
 
+// ---- F1: save the whole level to NOCK (BIG_O quest 36 "F1 Saves to NOCK") ------------------------------------------
+// Always says on screen what happened (g_save_msg, draw_level_save_hud): saved as what, nothing to save, or why not.
+// Uploads the level as the game holds it (g_play_lvl: EDIT MAP edits included) with the carved bricks, as the signed-in
+// player, through packages/world/level_upload.h; IDUNA stores it as a new level. A baked or file level saves the same.
+static char g_save_msg[160] = "";
+static unsigned int g_save_msg_ms = 0;
+static SDL_Thread *g_save_thread = NULL;
+static SDL_atomic_t g_save_busy;
+static char *g_save_body = NULL;
+static size_t g_save_len = 0;
+static int g_save_source = 0;
+static unsigned long g_save_last_hash = 0;
+static LevelUploadResult g_save_res;
+static volatile int g_save_done = 0;
+static char g_iduna_token[IDUNA_LOGIN_TOKEN_MAX]; /* the lobby's IDUNA sign-in (LOGIN IDUNA), defined with it below */
+static int g_edit_active;                     /* EDIT MAP is open (defined with EDIT MAP below) */
+
+static void level_save_say(const char *m) {
+    snprintf(g_save_msg, sizeof g_save_msg, "%s", m);
+    g_save_msg_ms = SDL_GetTicks();
+    SDL_Log("[F1 SAVE] %s", m);
+}
+
+static unsigned long level_save_hash(const char *b, size_t n) {
+    unsigned long h = 5381;
+    for (size_t i = 0; i < n; i++) h = h * 33u + (unsigned char)b[i];
+    return h;
+}
+
+static int level_save_worker(void *unused) {
+    (void)unused;
+    const char *url = getenv("SHANKPIT_LEVEL_SAVES_URL");
+    level_upload_post(url && *url ? url : LEVEL_UPLOAD_URL, g_iduna_token, g_save_body, g_save_len, "var", &g_save_res);
+    g_save_done = 1;
+    SDL_AtomicSet(&g_save_busy, 0);
+    return 0;
+}
+
+/* called every frame: report a finished upload */
+static void level_save_poll(void) {
+    if (!g_save_done) return;
+    g_save_done = 0;
+    if (g_save_thread) { SDL_WaitThread(g_save_thread, NULL); g_save_thread = NULL; }
+    if (g_save_res.ok) {
+        g_save_last_hash = level_save_hash(g_save_body, g_save_len);
+        reflux_host_dispatch(REFLUX_ACTION_NOCK_LEVEL_SAVED, g_save_res.id, g_save_source, g_play_lvl ? g_play_lvl->count : 0);
+    }
+    free(g_save_body); g_save_body = NULL;
+    level_save_say(g_save_res.say);
+}
+
+static void lobby_level_save_f1(void) {
+    if (SDL_AtomicGet(&g_save_busy)) { level_save_say("SAVING... (ONE SAVE AT A TIME)"); return; }
+    if (!(app_state == STATE_GAME_LOCAL || g_edit_active) || !g_play_lvl) {
+        level_save_say("NOTHING TO SAVE: NOT PLAYING A LEVEL ON THIS MACHINE");
+        return;
+    }
+    if (!g_iduna_token[0]) { level_save_say("NOT SAVED: SIGN IN TO IDUNA FIRST (LOBBY: LOGIN IDUNA)"); return; }
+    CustomLevelData *lvl = (CustomLevelData *)malloc(sizeof(CustomLevelData));
+    if (!lvl) { level_save_say("NOT SAVED: OUT OF MEMORY"); return; }
+    memcpy(lvl, g_play_lvl, sizeof(CustomLevelData));
+    lvl->brick_damage_count = brick_world_export_damage(lvl->brick_damage, LEVEL_BOXES_MAX_BRICK_CELLS);
+    if (lvl->brick_damage_count < 0) lvl->brick_damage_count = 0;
+    size_t len = 0;
+    char *body = level_upload_build_body(lvl, g_level_source_live ? g_level_source_id : 0, g_snap_zombies, &len);
+    free(lvl);
+    if (!body) { level_save_say("NOT SAVED: COULD NOT WRITE THE LEVEL"); return; }
+    if (g_save_last_hash && level_save_hash(body, len) == g_save_last_hash) {
+        free(body);
+        level_save_say("NOTHING TO SAVE: NO CHANGES SINCE YOUR LAST SAVE");
+        return;
+    }
+    g_save_body = body; g_save_len = len;
+    g_save_source = g_level_source_live ? g_level_source_id : 0;
+    SDL_AtomicSet(&g_save_busy, 1);
+    g_save_thread = SDL_CreateThread(level_save_worker, "level_save", NULL);
+    if (!g_save_thread) {
+        SDL_AtomicSet(&g_save_busy, 0);
+        free(g_save_body); g_save_body = NULL;
+        level_save_say("NOT SAVED: COULD NOT START THE UPLOAD");
+        return;
+    }
+    level_save_say("SAVING THE LEVEL TO NOCK...");
+}
+
+static const char *lobby_snapshot_label(void) {
+    if (SDL_AtomicGet(&g_save_busy)) return "SAVE LEVEL: SAVING...";
+    if (g_save_msg[0] && SDL_GetTicks() - g_save_msg_ms < 6000) return g_save_msg;
+    return "SAVE LEVEL TO NOCK (F1)";
+}
+
+static void draw_level_save_hud(void) {
+    level_save_poll();
+    int busy = SDL_AtomicGet(&g_save_busy);
+    if (!g_save_msg[0] || (!busy && SDL_GetTicks() - g_save_msg_ms > 6000)) return;
+    glDisable(GL_DEPTH_TEST);
+    glMatrixMode(GL_PROJECTION); glPushMatrix(); glLoadIdentity(); gluOrtho2D(0, 1280, 0, 720);
+    glMatrixMode(GL_MODELVIEW); glPushMatrix(); glLoadIdentity();
+    glColor3f(0.0f, 0.0f, 0.0f); draw_string(g_save_msg, 42.0f, 98.0f, 3);
+    if (strncmp(g_save_msg, "SAVED", 5) == 0) glColor3f(0.55f, 1.0f, 0.6f);
+    else if (strncmp(g_save_msg, "NOT SAVED", 9) == 0) glColor3f(1.0f, 0.5f, 0.45f);
+    else glColor3f(0.95f, 0.9f, 0.6f);
+    draw_string(g_save_msg, 40.0f, 100.0f, 3);
+    glMatrixMode(GL_PROJECTION); glPopMatrix();
+    glMatrixMode(GL_MODELVIEW); glPopMatrix();
+    glEnable(GL_DEPTH_TEST);
+}
+
 // manual=1: F1 (async, always allowed once per distinct state). manual=0: exit/transition autosave
 // (blocking so it finishes before the process or level goes away; only when damage changed).
 static void lobby_level_snapshot(int manual) {
-    if (app_state != STATE_GAME_LOCAL || g_level_source_id <= 0) {
-        if (manual) SDL_Log("[SNAPSHOT] nothing to upload: not in a local registry level");
-        return;
-    }
+    if (manual) { lobby_level_save_f1(); return; }    /* F1 / pause menu: the whole level, quest 36 */
+    if (app_state != STATE_GAME_LOCAL || g_level_source_id <= 0 || !g_level_source_live) return;
     unsigned int serial = brick_world_commit_serial();
     if (manual) {
         unsigned int now = SDL_GetTicks();
@@ -3761,6 +3865,8 @@ static void lobby_level_snapshot(int manual) {
 }
 
 static void level_boxes_apply_to_physics(const CustomLevelData *lvl) {
+    if (!g_play_lvl) g_play_lvl = (CustomLevelData *)malloc(sizeof(CustomLevelData));
+    if (g_play_lvl && g_play_lvl != lvl) memcpy(g_play_lvl, lvl, sizeof(CustomLevelData));
     // S493, founder real-time: "theres not much difference between having lights on and not
     // having lights - its still basically illuminated in this totally enclosed level." Real root
     // cause: the outdoor day/night lighting model (retro_lighting.c) adds a real, physically-
@@ -3904,6 +4010,7 @@ static void level_boxes_apply_to_physics(const CustomLevelData *lvl) {
     brick_world_init_from_level(lvl); // destructible brick: pick the carvable boxes, install the weapon/blast hooks
     brick_debris_clear(&g_brick_debris);
     g_level_source_id = lvl->source_id;                 // snapshots clone THIS registry level
+    g_level_source_live = lvl->source_live;             // ... only when it IS a live registry id
     g_snap_zombies = 0;                                 // lobby_start_zombies_mode re-arms this after loading
     g_snap_loaded_serial = brick_world_commit_serial(); // damage state this load started from
     g_snap_uploaded_serial = 0xFFFFFFFFu;
@@ -4393,28 +4500,15 @@ static int lobby_start_construct_mode(void) {
 // registry's "nextown", else the checked-in var/zombie/nextown_zombies.json. Destruction made in
 // the sandbox saves back to the zombies repository (g_snap_zombies), so a wrecked city becomes the
 // next ZOMBIES level. The day/night lifecycle and the population are witness_ai_zombies_tick's job.
-static int lobby_zombies_find_level_impl(CustomLevelData *lvl);
 static int lobby_zombies_find_level(CustomLevelData *lvl) {
-    /* NOCK's "Set for ZOMBIES" only exists on the server; the baked table never sees it. Always ask the
-       network here (baked stays the offline fallback) regardless of the LIVE LEVELS setting. */
-    int saved = level_boxes_live_download;
-    level_boxes_set_live_download(1);
-    int ok = lobby_zombies_find_level_impl(lvl);
-    level_boxes_set_live_download(saved);
+    /* level_boxes_find_zombies_level (packages/world/level_boxes.h): live zombies default, live nextown, baked, file */
+    const char *where = "none";
+    int ok = level_boxes_find_zombies_level(lvl, &where);
+    SDL_Log("ZOMBIES: level '%s' from %s", ok ? lvl->name : "-", where);
+    /* quest 35 "Bring the Maps Home": the sandbox is playing nextown from the LIVE registry again */
+    if (ok && lvl->source_live && strncmp(lvl->name, "nextown", 7) == 0)
+        reflux_host_dispatch(REFLUX_ACTION_NOCK_REGISTRY_RESTORED, lvl->source_id, strcmp(where, "live zombies default") == 0 ? 1 : 2, 0);
     return ok;
-}
-static int lobby_zombies_find_level_impl(CustomLevelData *lvl) {
-    LevelRegistryEntry entries[LEVEL_REGISTRY_MAX_ENTRIES];
-    int count = level_boxes_fetch_registry_list_in("zombies", entries, LEVEL_REGISTRY_MAX_ENTRIES);
-    for (int i = 0; i < count; i++) {
-        if (entries[i].is_zombie_default && level_boxes_fetch_export(entries[i].id, lvl)) return 1;
-    }
-    count = level_boxes_fetch_registry_list(entries, LEVEL_REGISTRY_MAX_ENTRIES);
-    for (int i = 0; i < count; i++) {
-        if (strcasecmp(entries[i].name, "nextown") == 0 && level_boxes_fetch_export(entries[i].id, lvl)) return 1;
-    }
-    if (level_boxes_load_from_file("var/zombie/nextown_zombies.json", lvl)) { lvl->source_id = 0; return 1; }
-    return 0;
 }
 
 // lobby_start_lab_mode -- SECTION 592 / card #508 (founder real-time: "add the LAB affordances in the game to the
@@ -17241,6 +17335,7 @@ void draw_scene(PlayerState *render_p) {
     draw_survival_hud();
     draw_zombies_awareness_hud();
     draw_world_items_hud();   /* SECTION 643 */
+    draw_level_save_hud();    /* F1 save result, quest 36 */
     draw_pheromone_hud();
     draw_editmap_hud();
     if (app_state == STATE_GAME_NET && net_diag.server_disconnected) draw_disconnect_overlay();

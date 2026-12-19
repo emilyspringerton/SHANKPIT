@@ -381,6 +381,10 @@ static inline int reflux_action_is_devquest(int action_type) {
 #define REFLUX_ACTION_LIFEQUEST_COMPLETED 3374   /* RESERVED bigo.lifequest.completed (20): a = life quest id, b = soulbound reward id. Honour system:
                                                   * the one completion a player claims by hand, by design */
 #define REFLUX_ACTION_LAB_BOOTED 3375            /* RESERVED bigo.lab.booted (23): a = interactables in the lab, b = scene id of the Warehouse */
+#define REFLUX_ACTION_NOCK_REGISTRY_RESTORED 3376 /* nock.registry.restored (quest 35 Bring the Maps Home): the ZOMBIES sandbox loaded nextown from the
+                                                  LIVE registry (apps/lobby lobby_zombies_find_level): a = its live level id, b = 1 the zombies default / 2 main nextown */
+#define REFLUX_ACTION_NOCK_LEVEL_SAVED 3377      /* nock.level.saved (quest 36 F1 Saves to NOCK): F1 stored the whole level as a new registry level
+                                                  (packages/world/level_upload.h): a = new level id, b = live level it was loaded from (0 baked/file), c = boxes */
 #define REFLUX_ACTION_FOREST_PLAYER_KILLED 3380  /* RESERVED bigo.forest.player_killed (25): a = victim, b = killer (-1 the forest), c = stacks dropped */
 #define REFLUX_ACTION_FOREST_INSTANCE_SPAWNED 3381 /* RESERVED bigo.forest.instance_spawned (26): a = instance id, b = instances running, c = players in the full one */
 #define REFLUX_ACTION_BIGO_LAST 3399

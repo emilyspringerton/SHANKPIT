@@ -1,0 +1,37 @@
+id: bigo.630.f1-saves-to-nock
+title: F1 Saves to NOCK
+world: bigo
+kind: feature
+order: 630
+author: claude
+requires: bigo.620.bring-the-maps-home
+event: 3377
+# REFLUX 3377 NOCK_LEVEL_SAVED (nock.level.saved): F1 stored the whole level as a new registry level
+check: make check-level-save
+hint: F1 saves the level you are in to NOCK, and tells you what happened.
+player_text: Press F1 to save the level, changes and all, to NOCK.
+---
+BIG_O DevQuest 36. Needs: 35. Shipping blocker: no.
+
+F1 in game always says on screen what happened: saved, nothing to save, or failed and why. It saves the whole level,
+edits included, not only brick damage. A level loaded from the baked copy or a file can still be saved, as a new registry
+level.
+
+How it completes:
+  event  REFLUX 3377 NOCK_LEVEL_SAVED from the lobby's F1 (a = new level id, b = live level it came from, 0 baked/file,
+         c = boxes).
+  check  make check-level-save (live, needs IDUNA_TOKEN = a signed-in player's token): change the ZOMBIES level (a box, a
+         carved brick), save it the way F1 does, open the saved level from the registry, find the change.
+         make test-level-upload is the offline half (no token needed).
+
+Built (2026-12-19):
+  Client   packages/world/level_upload.h: the body is the level exactly as the game holds it (level_boxes_write_json, the
+           file EDIT MAP's F6 writes: edits and carved bricks) POSTed as the signed-in player; the token goes to curl in
+           a deleted-after config file, never on a command line. Every outcome is a sentence: "SAVED TO NOCK AS <name>
+           (#id)", "NOTHING TO SAVE: ...", "NOT SAVED: SIGN IN TO IDUNA FIRST", "NOT SAVED (<code>): <IDUNA's reason>",
+           "NOT SAVED: NO ANSWER FROM IDUNA". apps/lobby: F1 and the pause menu's SAVE LEVEL use it, the line shows on
+           the HUD for 6 s, the pause label mirrors it; EDIT MAP edits are included (the level as last applied).
+           The exit autosave (brick damage, /snapshots) now only runs for a level from the live registry.
+  IDUNA    POST /api/v1/shankpit-levels/saves (2447913): signed-in players only (SSO or game token; agents refused), a
+           new level "<name>_<UTC second>" owned by the player, never the ZOMBIES default, never an overwrite.
+  Tests    make test-level-upload (10, against scripts/level_save_stub.py); IDUNA handlers TestShankpitLevelSave.

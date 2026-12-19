@@ -536,6 +536,19 @@ test-level-save:
 	$(CC) -std=gnu99 -O2 -Wall -Wextra -Werror -Ipackages/world -o /tmp/level_save_test packages/world/level_save_test.c -lm
 	/tmp/level_save_test
 
+# test-level-upload -- quest 36 "F1 Saves to NOCK", client half: the whole level (edits + carved bricks) goes up as the
+# signed-in player and every outcome has an on-screen sentence. Against scripts/level_save_stub.py (IDUNA's /saves stand-in).
+test-level-upload:
+	$(CC) -std=gnu99 -O2 -Wall -Wextra -Werror -Ipackages/world -o /tmp/level_upload_test packages/world/level_upload_test.c -lm
+	@d=$$(mktemp -d); port=$$((20000 + $$$$ % 20000)); python3 scripts/level_save_stub.py $$port $$d & sp=$$!; sleep 1; \
+	  /tmp/level_upload_test $$port $$d; rc=$$?; kill $$sp; rm -f $$d/received.json; rmdir $$d; exit $$rc
+
+# check-registry -- quest 35 "Bring the Maps Home", LIVE: nextown and LAB are in the live registry and the ZOMBIES
+# sandbox's own lookup loads nextown from it. check-level-save -- quest 36, LIVE round trip, needs IDUNA_TOKEN.
+check-registry check-level-save:
+	$(CC) -std=gnu99 -O2 -Wall -Wextra -Werror -Ipackages/world -o /tmp/registry_check packages/world/registry_check.c -lm
+	/tmp/registry_check $(if $(filter check-level-save,$@),save,restore)
+
 # test-baked-levels -- card #479/#480: the baked level table serves the registry + every export offline.
 test-baked-levels:
 	$(CC) -std=gnu99 -O2 -Wall -Wextra -Werror -Ipackages/world -o /tmp/baked_levels_test packages/world/baked_levels_test.c -lm
