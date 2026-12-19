@@ -38,8 +38,10 @@ static int cm(float v) {
     return (int)lroundf(v * 100.0f);
 }
 
+static int tyler_near_at(float hx, float hy, float hz);
 static int near_cabinet(float hx, float hy, float hz) {
     if (race_cabinet_near()) return 0;
+    if (tyler_near_at(hx, hy, hz)) return 0;
     return lm_arcade_near(cm(hx - CAB_X), cm(hy - g_floor_y), cm(hz - CAB_Z));
 }
 
@@ -231,4 +233,85 @@ void arcade_cabinet_hud(void) {
         glColor3f(1.0f, 0.75f, 0.7f);
         draw_string(line, (1280.0f - w) * 0.5f, 170.0f, 2.0f);
     }
+}
+
+
+/* ---- the TYLER machine (founder 2026-12-19: "there needs to be a new arcade cabinet for Tyler in the construct") ------
+ * The third cabinet in the hub, on the other side of BRAWLPIT from BEDROCK RACERS. It is not a WASM level and not a child
+ * process: F at it hands the hub over to the Tyler episodes, run in this process (main.c's launch callback). Proximity
+ * is the same PARENA rule as BRAWLPIT's machine (lm-arcade-near). */
+#define TCAB_X 6.5f
+#define TCAB_Z 4.5f
+#define TCAB_FACE_YAW (-90.0f)
+
+static int (*g_tyler_launch)(void) = 0;
+static int g_tyler_near = 0;
+
+void tyler_cabinet_set_launch(int (*launch)(void)) { g_tyler_launch = launch; }
+
+static int tyler_near_at(float hx, float hy, float hz) {
+    if (!g_in_hub || !g_anchored) return 0;
+    return lm_arcade_near(cm(hx - TCAB_X), cm(hy - g_floor_y), cm(hz - TCAB_Z));
+}
+
+int tyler_cabinet_near(void) { return g_in_hub && g_tyler_near; }
+
+int tyler_cabinet_use(int in_hub, float hx, float hy, float hz) {
+    if (!in_hub || !g_anchored || !tyler_near_at(hx, hy, hz) || !g_tyler_launch) return 0;
+    g_tyler_launch();
+    return 1;
+}
+
+static void tyler_model(unsigned int t) {
+    float p = (float)lm_arcade_pulse((int)t) / 255.0f;
+    box(0.0f, 0.45f, 0.0f, 1.1f, 0.9f, 0.95f, 0.05f, 0.16f, 0.18f);                        /* lower body, deep teal */
+    box(0.0f, 1.6f, -0.12f, 1.1f, 1.45f, 0.6f, 0.04f, 0.13f, 0.15f);                        /* upper body */
+    box(0.0f, 1.62f, 0.17f, 0.96f, 0.82f, 0.06f, 0.02f, 0.03f, 0.03f);                      /* bezel */
+    box(-0.56f, 1.2f, 0.0f, 0.03f, 2.4f, 0.9f, 0.95f, 0.75f, 0.2f);                         /* gold side stripes */
+    box(0.56f, 1.2f, 0.0f, 0.03f, 2.4f, 0.9f, 0.95f, 0.75f, 0.2f);
+    /* screen: the ECS terminal's phosphor green, a subtitle line scrolling */
+    box(0.0f, 1.62f, 0.215f, 0.8f, 0.62f, 0.03f, 0.02f, 0.08f + 0.04f * p, 0.04f);
+    face_text("TYLER", 0.0f, 1.74f, 0.245f, 0.5f, 0.2f, 0.95f, 0.35f);
+    face_text("EN FRANCAIS", 0.0f, 1.56f, 0.245f, 0.56f, 0.85f, 0.98f, 0.88f);
+    if (((int)(t / 500)) & 1) face_text("F: PLAY", 0.0f, 1.4f, 0.245f, 0.36f, 1.0f, 1.0f, 1.0f);
+    /* deck: a jog wheel and two buttons -- the speed slider lives on this machine */
+    glPushMatrix();
+    glTranslatef(0.0f, 0.98f, 0.38f);
+    glRotatef(-12.0f, 1.0f, 0.0f, 0.0f);
+    box(0.0f, 0.0f, 0.0f, 1.14f, 0.1f, 0.5f, 0.08f, 0.2f, 0.22f);
+    box(-0.22f, 0.07f, 0.02f, 0.3f, 0.04f, 0.3f, 0.2f, 0.2f, 0.22f);                        /* jog wheel */
+    box(-0.22f, 0.1f, 0.02f, 0.06f, 0.03f, 0.06f, 0.95f, 0.75f, 0.2f);
+    box(0.2f, 0.07f, 0.04f, 0.12f, 0.05f, 0.12f, 0.2f, 0.85f + 0.15f * p, 0.35f);
+    box(0.38f, 0.07f, 0.04f, 0.12f, 0.05f, 0.12f, 0.95f, 0.75f, 0.2f + 0.3f * p);
+    glPopMatrix();
+    /* marquee */
+    box(0.0f, 2.42f, 0.0f, 1.1f, 0.34f, 0.8f, 0.05f + 0.1f * p, 0.25f + 0.15f * p, 0.22f);
+    face_text("TYLER", 0.0f, 2.46f, 0.402f, 0.7f, 1.0f, 0.88f, 0.4f);
+    face_text("VALHANNA", 0.0f, 2.35f, 0.402f, 0.55f, 0.85f, 0.98f, 0.88f);
+}
+
+void tyler_cabinet_draw_world(unsigned int now_ms, float hx, float hy, float hz) {
+    if (!g_in_hub || !g_anchored) { g_tyler_near = 0; return; }
+    g_tyler_near = tyler_near_at(hx, hy, hz);
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_POLYGON_BIT);
+    glDisable(GL_TEXTURE_2D);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_CULL_FACE);
+    glPushMatrix();
+    glTranslatef(TCAB_X, g_floor_y, TCAB_Z);
+    glRotatef(TCAB_FACE_YAW, 0.0f, 1.0f, 0.0f);
+    tyler_model(now_ms);
+    glPopMatrix();
+    glPopAttrib();
+}
+
+void tyler_cabinet_hud(void) {
+    if (!tyler_cabinet_near()) return;
+    const char *s = "F: PLAY TYLER (EN FRANCAIS)";
+    float size = 3.0f, w = (float)strlen(s) * size * 6.0f;
+    float pulse = 0.75f + 0.25f * ((float)lm_arcade_pulse((int)g_now_ms) / 255.0f);
+    glColor3f(0.0f, 0.0f, 0.0f);
+    draw_string(s, (1280.0f - w) * 0.5f + size, 200.0f - size, size);
+    glColor3f(0.35f * pulse, 1.0f * pulse, 0.55f * pulse);
+    draw_string(s, (1280.0f - w) * 0.5f, 200.0f, size);
 }

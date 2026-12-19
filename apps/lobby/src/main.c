@@ -89,7 +89,9 @@ static int g_drawing_local_third_person = 0;
 #include "hamr_world_host.h" /* SURVIVAL = Hamr World: PARENA's survival game, native (hamr_world_host.c) */
 #include "race_client.h"   /* BEDROCK RACERS: HUD, rally car, sounds, the race cabinet (SECTION 656) */
 #include "race_host.h"     /* BEDROCK RACERS: the cabinet's local race server + bot processes */
-#include "arcade_cabinet.h" /* ARCADE-0..2 (SECTION 638): the CONSTRUCT hub's arcade cabinet; decisions are PARENA lm-arcade-* */
+#include "arcade_cabinet.h"
+#include "tyler_deck.h"   /* MODE_TYLER: the scene clock, speed slider, keep-pitch and the on-screen DJ deck */
+#include "../../../packages/simulation/tyler_clock_mod.h" /* ARCADE-0..2 (SECTION 638): the CONSTRUCT hub's arcade cabinet; decisions are PARENA lm-arcade-* */
 #include "level_shell.h" /* T0: BRAWLPIT as a WASM level inside the world (docs/T0_LEVEL_WASM_CONTRACT.md) */
 #include "../../../packages/ui/turtle_text.h"
 #define UI_BRIDGE_DECL static
@@ -4347,6 +4349,7 @@ static const TylerVoiceLine *tyler_scene_voice(TylerLocalScene s, int *line_coun
 }
 
 static void lobby_tyler_voice_step(unsigned int now_ms) {
+    if (tyler_deck_paused()) return;   /* paused: silence; the driver picks the line back up on play */
     int nl = 0, nb = 0;
     const TylerVoiceLine *lines = tyler_scene_voice(g_tyler_scene, &nl, &nb);
     if (!lines || nl <= 0) return;
@@ -4364,7 +4367,8 @@ static void lobby_tyler_voice_step(unsigned int now_ms) {
         const PlayerState *sp = &local_state.players[slot];
         int clip = audio_clip_load(lines[cmds[i].line_index].file);
         if (clip < 0) continue;
-        audio_clip_play(clip, cmds[i].seek_ms, sp->x, sp->y, sp->z, ear->x, ear->y, ear->z, lyaw);
+        audio_clip_play_ex(clip, cmds[i].seek_ms, tyler_deck_speed(), tyler_deck_play_mode(),
+                           sp->x, sp->y, sp->z, ear->x, ear->y, ear->z, lyaw);
     }
 }
 
@@ -4426,7 +4430,7 @@ static int lobby_tyler_load_scene(TylerLocalScene scene, unsigned int now_ms) {
     lobby_apply_story_level(&lvl);
     PlayerState *hero = &local_state.players[0];
     hero->scene_id = SCENE_CUSTOM_LEVEL;
-    phys_respawn(hero, now_ms);
+    phys_respawn(hero, SDL_GetTicks());   /* the body lives on real time; now_ms is the scene clock */
     g_tyler_scene = scene;
     g_tyler_pending_scene = TYLER_SCENE_NONE;
     g_tyler_coldopen_local.active = 0;
@@ -4486,9 +4490,37 @@ static void lobby_tyler_scene_tick(unsigned int now_ms) {
     }
 }
 
+/* The DJ deck (tyler_deck.c): active while an episode plays. A beat jump re-seats the live coordinator; any change of
+   speed, pitch or pause cuts the line that is playing and lets the voice driver pick it up again at the right spot,
+   at the new rate (a line first seen mid-clip starts with a matching seek). */
+static void lobby_tyler_deck_service(void) {
+    static int last_speed = -1, last_pitch = -1, last_paused = -1;
+    int episode = local_state.game_mode == MODE_TYLER && g_tyler_scene < TYLER_SCENE_CONSTRUCT && g_tyler_coldopen_local.active;
+    tyler_deck_set_active(episode);
+    int beat_count = 0;
+    tyler_scene_beats(g_tyler_scene, &beat_count);
+    int act = tyler_deck_take_action();
+    int restart_voice = 0;
+    if (episode && act) {
+        int cur = g_tyler_coldopen_local.current_beat;
+        int to = act == TYLER_DECK_RESTART ? 0 : (act == TYLER_DECK_BACK ? cur - 1 : cur + 1);
+        tyler_coldopen_seek_beat(&g_tyler_coldopen_local, to, beat_count, tyler_deck_now());
+        restart_voice = 1;
+    }
+    if (tyler_deck_speed() != last_speed || tyler_deck_keep_pitch() != last_pitch || tyler_deck_paused() != last_paused) {
+        if (last_speed >= 0) restart_voice = 1;
+        last_speed = tyler_deck_speed(); last_pitch = tyler_deck_keep_pitch(); last_paused = tyler_deck_paused();
+    }
+    if (restart_voice) {
+        audio_clip_stop_all();
+        tyler_voice_driver_reset(&g_tyler_voice_drv);
+    }
+}
+
 static int lobby_start_tyler_mode(void) {
     local_init_match(1, MODE_TYLER);
-    unsigned int now_ms = SDL_GetTicks();
+    tyler_deck_tick(SDL_GetTicks());
+    unsigned int now_ms = tyler_deck_now();
     if (!lobby_tyler_load_scene(TYLER_SCENE_VH01, now_ms)) {
         SDL_Log("TYLER: could not load %s (run from the SHANKPIT repo root)", TYLER_ICELAND_PATH);
         return 0;
@@ -4500,7 +4532,19 @@ static int lobby_start_tyler_mode(void) {
  * the CONSTRUCT level (the Duck, third person), no cold-open. The hub holds the arcade cabinet (arcade_cabinet.c):
  * F at the machine plays BRAWLPIT (the T0 WASM level). Entered world-first: the boot-time BRAWLPIT load is held back
  * so the player meets the machine, not the game (PARENA lm-cmd-arcade-enter). */
+/* F at the TYLER cabinet: from the hub straight into the first episode. Already MODE_TYLER on the CONSTRUCT level, so
+   this is a scene load, not a new match; the episodes run in order and the last one returns to the CONSTRUCT. */
+static int lobby_tyler_launch_from_hub(void) {
+    tyler_deck_tick(SDL_GetTicks());
+    if (!lobby_tyler_load_scene(TYLER_SCENE_VH01, tyler_deck_now())) {
+        SDL_Log("TYLER: could not load %s (run from the SHANKPIT repo root)", TYLER_ICELAND_PATH);
+        return 0;
+    }
+    return 1;
+}
+
 static int lobby_start_construct_mode(void) {
+    tyler_cabinet_set_launch(lobby_tyler_launch_from_hub);
     local_init_match(1, MODE_TYLER);
     if (!lobby_tyler_load_scene(TYLER_SCENE_CONSTRUCT, SDL_GetTicks())) {
         SDL_Log("CONSTRUCT: could not load %s (run from the SHANKPIT repo root)", TYLER_CONSTRUCT_PATH);
@@ -13475,12 +13519,25 @@ void draw_hud(PlayerState *p) {
             if (reflux_action_type_at(li) == REFLUX_ACTION_TYLER_BEAT) { latest_beat = reflux_action_a_at(li); break; }
         }
         if (latest_beat >= 0 && latest_beat < beat_count) {
+            /* Raised from the bottom-left corner to just below the middle and centred (founder 2026-12-19: "the text
+               needs to be able to go to like the middle of the screen"): the HUD rows and touch buttons covered it.
+               The height is PARENA's (tyler/clock-mod on-tyler-subtitle-y). */
+            const float sub_y = (float)on_tyler_subtitle_y();
+            float sub_w = 0.0f;
+            {
+                int sl = (int)strlen(beats[latest_beat].subtitle);
+                sub_w = (float)((sl / 2 + 12) * 12) + 24.0f;
+                if (sub_w < 520.0f) sub_w = 520.0f;
+                if (sub_w > 1240.0f) sub_w = 1240.0f;
+            }
+            const float sub_x = (1280.0f - sub_w) * 0.5f;
             glColor4f(0.02f, 0.05f, 0.03f, 0.72f);
             glBegin(GL_QUADS);
-            glVertex2f(40, 60); glVertex2f(560, 60); glVertex2f(560, 150); glVertex2f(40, 150);
+            glVertex2f(sub_x, sub_y - 90); glVertex2f(sub_x + sub_w, sub_y - 90);
+            glVertex2f(sub_x + sub_w, sub_y); glVertex2f(sub_x, sub_y);
             glEnd();
             glColor3f(0.20f, 0.95f, 0.35f); /* ECS phosphor green, matching ecs_screen_glow.prn */
-            draw_string("ECS TERMINAL", 52, 132, 2);
+            draw_string("ECS TERMINAL", sub_x + 12, sub_y - 18, 2);
             glColor3f(0.85f, 0.98f, 0.88f);
             /* Manual two-line wrap -- no draw_wrapped_string helper exists in this file, checked
              * directly rather than assumed. Splits at the first real word boundary at/after the
@@ -13496,10 +13553,11 @@ void draw_hud(PlayerState *p) {
                 if (l1 >= (int)sizeof(line1)) l1 = (int)sizeof(line1) - 1;
                 memcpy(line1, full, l1); line1[l1] = '\0';
                 snprintf(line2, sizeof(line2), "%s", (split < len) ? full + split + 1 : "");
-                draw_string(line1, 52, 112, 2);
-                draw_string(line2, 52, 92, 2);
+                draw_string(line1, sub_x + 12, sub_y - 38, 2);
+                draw_string(line2, sub_x + 12, sub_y - 58, 2);
             }
         }
+        tyler_deck_draw(g_tyler_coldopen_local.current_beat, beat_count);
         /* Wisp particle effect -- STATE_SPECTATOR (the wisp phase, ICELAND level) only. A real,
          * first particle-style effect in this engine (checked directly before writing this: no
          * particle system exists anywhere in packages/render), not a port of something SHANKPIT
@@ -17619,6 +17677,7 @@ void draw_scene(PlayerState *render_p) {
         race_cabinet_draw_world(SDL_GetTicks(),
             app_state == STATE_GAME_LOCAL && local_state.game_mode == MODE_TYLER && g_tyler_scene == TYLER_SCENE_CONSTRUCT,
             ah->x, ah->y, ah->z);
+        tyler_cabinet_draw_world(SDL_GetTicks(), ah->x, ah->y, ah->z);   /* the TYLER machine (shares the hub anchor) */
     }
     race_client_draw_world(SDL_GetTicks());   /* BEDROCK RACERS: the start gantry, the edge posts */
     draw_edu_widgets(SDL_GetTicks());
@@ -20867,12 +20926,22 @@ int main(int argc, char* argv[]) {
                             g_item_msg_ms = SDL_GetTicks(); continue;
                         }
                     }
+                    /* MODE_TYLER: the DJ deck's keys while an episode plays ([ ] speed, , . beats, / pause, ' pitch, Home restart) */
+                    if (e.type == SDL_KEYDOWN && !e.key.repeat && app_state == STATE_GAME_LOCAL && !g_paused &&
+                        !g_story_phone.open && !g_orb_open && !g_chat_open && tyler_deck_key(e.key.keysym.sym)) continue;
                     /* BEDROCK RACERS: the race cabinet's setup menu owns the keys while open; F at the machine opens it */
                     if (e.type == SDL_KEYDOWN && race_menu_is_open() && race_menu_key(e.key.keysym.sym)) continue;
                     if (app_state == STATE_GAME_LOCAL && !g_paused && !g_story_phone.open && !g_orb_open && !g_chat_open &&
                         !e.key.repeat && e.key.keysym.sym == SDLK_f &&
                         race_cabinet_use(local_state.game_mode == MODE_TYLER && g_tyler_scene == TYLER_SCENE_CONSTRUCT,
                                          local_state.players[0].x, local_state.players[0].y, local_state.players[0].z)) {
+                        continue;
+                    }
+                    /* F at the TYLER machine (CONSTRUCT hub) plays the Tyler episodes, in this process */
+                    if (app_state == STATE_GAME_LOCAL && !g_paused && !g_story_phone.open && !g_orb_open && !g_chat_open &&
+                        !e.key.repeat && e.key.keysym.sym == SDLK_f &&
+                        tyler_cabinet_use(local_state.game_mode == MODE_TYLER && g_tyler_scene == TYLER_SCENE_CONSTRUCT,
+                                          local_state.players[0].x, local_state.players[0].y, local_state.players[0].z)) {
                         continue;
                     }
                     /* SECTION 638 ARCADE-2: F at the arcade cabinet (CONSTRUCT hub) plays BRAWLPIT -- the PARENA level
@@ -21626,7 +21695,11 @@ int main(int argc, char* argv[]) {
                 if (local_state.game_mode == MODE_SURVIVAL) lobby_survival_guns_tick();
                 if (local_state.game_mode == MODE_SURVIVAL || local_state.game_mode == MODE_ZOMBIES) trees_tick(now_ms);
                 if (local_state.game_mode == MODE_TYLER) {
-                    lobby_tyler_scene_tick(now_ms);
+                    /* the episodes run on the deck's scene clock (speed slider, pause); actors stay on real time */
+                    tyler_set_trigger_clock(now_ms);
+                    tyler_deck_tick(now_ms);
+                    lobby_tyler_deck_service();
+                    lobby_tyler_scene_tick(tyler_deck_now());
                 }
                 lobby_doors_tick();
                 lobby_edu_widgets_tick();

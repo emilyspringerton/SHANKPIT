@@ -34,4 +34,12 @@ void arcade_cabinet_hud(void);
 /* the pure geometry host-side, exposed for the tests: the cabinet's floor position in the hub (world x, z) */
 void arcade_cabinet_position(float *x, float *z);
 
+/* The TYLER machine beside it (founder 2026-12-19): F plays the Tyler episodes in this process via `launch`. Drawn after
+ * arcade_cabinet_draw_world in the same frame (it shares the hub anchor). */
+void tyler_cabinet_set_launch(int (*launch)(void));
+void tyler_cabinet_draw_world(unsigned int now_ms, float hx, float hy, float hz);
+int  tyler_cabinet_near(void);
+int  tyler_cabinet_use(int in_hub, float hx, float hy, float hz);
+void tyler_cabinet_hud(void);
+
 #endif /* SHANKPIT_ARCADE_CABINET_H */

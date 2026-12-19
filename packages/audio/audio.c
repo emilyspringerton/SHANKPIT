@@ -1,3 +1,5 @@
+#include "clip_stretch.h"
+#include "../simulation/tyler_clock_mod.h"
 #include "audio.h"
 #include "audio_wav.h"
 #include "audio_chain.h"
@@ -26,6 +28,7 @@
 #define NUM_VOICES     (MAX_MIX + MAX_CLIP_VOICES)
 #define MAX_CLIPS      64
 #define CLIP_PATH_LEN  160
+#define MAX_CLIP_VARIANTS 24     /* slowed copies of clips (MODE_TYLER speed slider), built on the host thread */
 
 /* ── Internal types ─────────────────────────────────────────────────────── */
 
@@ -47,6 +50,11 @@ typedef struct {
 static SoundBuf       g_snd[MAX_SOUNDS];
 static Voice          g_voices[NUM_VOICES];
 static SoundBuf       g_clips[MAX_CLIPS];
+/* A clip rendered at another speed (clip_stretch.c), cached by (clip, speed, mode). A variant is only replaced when no
+   voice is playing it, so the mixer never reads freed memory. */
+typedef struct { int clip, speed, mode; unsigned int used; SoundBuf buf; } ClipVariant;
+static ClipVariant    g_variants[MAX_CLIP_VARIANTS];
+static unsigned int   g_variant_tick;
 static char           g_clip_path[MAX_CLIPS][CLIP_PATH_LEN];
 static int            g_clip_count;
 static SDL_AudioDeviceID g_dev;
@@ -677,6 +685,7 @@ void audio_shutdown(void) {
         g_mutex = NULL;
     }
     for (int i = 0; i < g_clip_count; i++) { free(g_clips[i].buf); g_clips[i].buf = NULL; }
+    for (int i = 0; i < MAX_CLIP_VARIANTS; i++) { free(g_variants[i].buf.buf); memset(&g_variants[i], 0, sizeof g_variants[i]); }
     g_clip_count = 0;
     for (int i = 0; i < MAX_SOUNDS; i++) {
         if (g_snd[i].buf) {
@@ -873,6 +882,61 @@ void audio_clip_play(int clip_id, unsigned int seek_ms,
     int slot = MAX_MIX;
     for (int i = MAX_MIX; i < NUM_VOICES; i++) if (!g_voices[i].active) { slot = i; break; }
     g_voices[slot].snd = &g_clips[clip_id];
+    g_voices[slot].pos = start;
+    g_voices[slot].lgain = lgain;
+    g_voices[slot].rgain = rgain;
+    g_voices[slot].active = 1;
+    SDL_UnlockMutex(g_mutex);
+}
+
+/* MODE_TYLER speed slider: play a clip slowed or sped up. mode 0 = as recorded (same as audio_clip_play), 1 = time-
+   stretched (keep pitch), 2 = resampled (pitch follows speed); speed in permille. seek_ms is measured in the clip's own
+   (scene) time; it lands seek * 1000 / speed into the rendered copy. The copy is rendered here, on the host thread,
+   once per (clip, speed, mode) and cached. */
+static const SoundBuf *clip_variant(int clip_id, int speed, int mode) {
+    for (int i = 0; i < MAX_CLIP_VARIANTS; i++)
+        if (g_variants[i].buf.buf && g_variants[i].clip == clip_id && g_variants[i].speed == speed && g_variants[i].mode == mode) {
+            g_variants[i].used = ++g_variant_tick;
+            return &g_variants[i].buf;
+        }
+    int victim = -1;
+    unsigned int oldest = 0xffffffffu;
+    SDL_LockMutex(g_mutex);
+    for (int i = 0; i < MAX_CLIP_VARIANTS; i++) {
+        int busy = 0;
+        for (int v = MAX_MIX; v < NUM_VOICES; v++) if (g_voices[v].active && g_voices[v].snd == &g_variants[i].buf) busy = 1;
+        if (busy) continue;
+        if (!g_variants[i].buf.buf) { victim = i; break; }
+        if (g_variants[i].used < oldest) { oldest = g_variants[i].used; victim = i; }
+    }
+    SDL_UnlockMutex(g_mutex);
+    if (victim < 0) return NULL;
+    int16_t *out = NULL;
+    int n = clip_stretch_render(g_clips[clip_id].buf, g_clips[clip_id].len, SAMPLE_RATE, speed, mode, &out);
+    if (n <= 0 || !out) return NULL;
+    free(g_variants[victim].buf.buf);
+    g_variants[victim].clip = clip_id; g_variants[victim].speed = speed; g_variants[victim].mode = mode;
+    g_variants[victim].used = ++g_variant_tick;
+    g_variants[victim].buf.buf = out; g_variants[victim].buf.len = n;
+    return &g_variants[victim].buf;
+}
+
+void audio_clip_play_ex(int clip_id, unsigned int seek_ms, int speed_permille, int mode,
+                        float sx, float sy, float sz,
+                        float lx, float ly, float lz, float lyaw) {
+    if (!g_dev || !g_mutex || clip_id < 0 || clip_id >= g_clip_count || !g_clips[clip_id].buf) return;
+    if (mode == 0 || speed_permille == 1000) { audio_clip_play(clip_id, seek_ms, sx, sy, sz, lx, ly, lz, lyaw); return; }
+    const SoundBuf *snd = clip_variant(clip_id, speed_permille, mode);
+    if (!snd) { audio_clip_play(clip_id, seek_ms, sx, sy, sz, lx, ly, lz, lyaw); return; }
+    unsigned int played_ms = (unsigned int)on_tyler_seek_to_played_ms((int)seek_ms, speed_permille);
+    int start = audio_wav_seek_frame(played_ms, snd->len);
+    if (start >= snd->len) return;
+    float lgain, rgain;
+    spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
+    SDL_LockMutex(g_mutex);
+    int slot = MAX_MIX;
+    for (int i = MAX_MIX; i < NUM_VOICES; i++) if (!g_voices[i].active) { slot = i; break; }
+    g_voices[slot].snd = snd;
     g_voices[slot].pos = start;
     g_voices[slot].lgain = lgain;
     g_voices[slot].rgain = rgain;

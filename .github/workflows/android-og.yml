@@ -63,6 +63,31 @@ jobs:
       - name: Fetch SDL2 / SDL2_ttf / gl4es (pinned)
         run: android-og/scripts/fetch_deps.sh
 
+      # MODE_TYLER French VO. The desktop build generates it in release.yml's build job, but this job is a fresh checkout,
+      # so without this step the APK compiled empty voice tables and shipped no clips: on a phone the episodes were silent
+      # but for the weather (founder 2026-12-19: "the audio is just not playing in the Android app"). Same generator and
+      # voices as release.yml; build.gradle packs assets/tyler_vo into the APK.
+      - name: Checkout TYLER (voice script tables + generator)
+        uses: actions/checkout@v4
+        with:
+          repository: emilyspringerton/TYLER
+          path: TYLER
+
+      - name: Generate MODE_TYLER voice assets (Piper, build time)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet numpy piper-tts
+          mkdir -p tyler-voices
+          base=https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR
+          for v in tom/medium/fr_FR-tom-medium siwis/medium/fr_FR-siwis-medium; do
+            curl -fsSL --retry 3 -o "tyler-voices/$(basename "$v").onnx"      "$base/$v.onnx"
+            curl -fsSL --retry 3 -o "tyler-voices/$(basename "$v").onnx.json" "$base/$v.onnx.json"
+          done
+          python3 TYLER/tts/render_scenes.py --shankpit . --voices-dir tyler-voices \
+            --out-assets assets/tyler_vo --out-headers packages/simulation/gen
+          n=$(ls assets/tyler_vo/*.wav | wc -l); echo "tyler voice clips: $n"; [ "$n" -gt 0 ]
+
       - name: Build SHANKPIT_OG APK
         working-directory: android-og
         env:

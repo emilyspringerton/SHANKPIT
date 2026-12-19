@@ -72,10 +72,10 @@ static void tyler_coldopen_trigger_actor(const TylerColdOpenState *st, TylerActo
                                          unsigned int now_ms) {
     (void)hold_ms; /* the beat's own length is the coordinator's clock (tyler_effective_hold), not the actor's lock */
     if (actor == TYLER_ACTOR_TYLER || actor == TYLER_ACTOR_BOTH) {
-        story_ai_trigger_scripted(st->tyler_slot, x, y, z, TYLER_SCRIPTED_LOCK_MS, now_ms);
+        story_ai_trigger_scripted(st->tyler_slot, x, y, z, TYLER_SCRIPTED_LOCK_MS, tyler_trigger_clock(now_ms));
     }
     if (actor == TYLER_ACTOR_HANA || actor == TYLER_ACTOR_BOTH) {
-        story_ai_trigger_scripted(st->hana_slot, x, y, z, TYLER_SCRIPTED_LOCK_MS, now_ms);
+        story_ai_trigger_scripted(st->hana_slot, x, y, z, TYLER_SCRIPTED_LOCK_MS, tyler_trigger_clock(now_ms));
     }
 }
 
@@ -183,4 +183,21 @@ int tyler_voice_driver_step_table(TylerVoiceDriver *d, const TylerBeatView *v,
         n++;
     }
     return n;
+}
+
+/* ---- scene clock vs real clock, and the deck's beat seek (MODE_TYLER speed slider, 2026-12-19) ---- */
+static int g_tyler_trigger_set = 0;
+static unsigned int g_tyler_trigger_real_ms = 0;
+
+void tyler_set_trigger_clock(unsigned int real_ms) { g_tyler_trigger_set = 1; g_tyler_trigger_real_ms = real_ms; }
+unsigned int tyler_trigger_clock(unsigned int scene_ms) { return g_tyler_trigger_set ? g_tyler_trigger_real_ms : scene_ms; }
+
+void tyler_coldopen_seek_beat(TylerColdOpenState *st, int beat, int beat_count, unsigned int now_ms) {
+    if (!st || !st->active || beat_count <= 0) return;
+    if (beat < 0) beat = 0;
+    if (beat > beat_count - 1) beat = beat_count - 1;
+    st->current_beat = beat;
+    st->beat_started_ms = now_ms;
+    st->beat_triggered = 0;
+    st->done = 0;
 }
