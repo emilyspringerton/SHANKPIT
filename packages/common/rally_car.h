@@ -55,6 +55,8 @@ typedef struct PhysRallyRules {
     int (*slide_recovery_permille)(void);
     int (*steer_on_milli)(void);    /* wheel wind-on, thousandths of full lock per second */
     int (*steer_off_milli)(void);   /* and back toward centre */
+    int (*power_side_cost_permille)(void);   /* traction circle: side grip the drive/brakes use up at full budget */
+    int (*yaw_headroom_permille)(void);      /* how far past its grip the car may rotate */
 } PhysRallyRules;
 
 static const PhysRallyRules *g_phys_rally_rules = 0;
@@ -231,7 +233,10 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     float cda = (float)R->cda_milli() * 0.001f;
     float resist = 0.5f * RALLY_AIR_DENSITY * cda * v * v + (fabsf(v) > 0.05f ? roll * m * RALLY_G : 0.0f);
     float stop = brake_f + resist;                                  /* both only ever oppose motion */
-    float m_eff = m * (float)R->inertia_permille((int)(ratio * 1000.0f)) * 0.001f;   /* rotating parts */
+    /* the rotating parts make the car heavier to accelerate only while the tyres hold: spinning wheels are decoupled from
+       the body, and every newton of tyre force they make goes into the car (founder 2026-12-19: "on the dirt stadium course
+       i have like no torque" -- spinning in first, the car got 65% of what the dirt can give) */
+    float m_eff = b->wheelspin ? m : m * (float)R->inertia_permille((int)(ratio * 1000.0f)) * 0.001f;
     float v_new = v + drive / m_eff * dt;
     if (v_new > 0.0f) { v_new -= stop / m * dt; if (v_new < 0.0f) v_new = 0.0f; }
     else if (v_new < 0.0f) { v_new += stop / m * dt; if (v_new > 0.0f) v_new = 0.0f; }
@@ -248,7 +253,7 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     /* the yaw the front wheels ask for, capped by what the tyres can corner at (with headroom: a rally car can be
        thrown past its grip, and the slide below is what happens then) */
     float omega = v_new * tanf(delta) / RALLY_WHEELBASE_M;          /* rad/s, positive = turning right */
-    float omega_cap = 1.6f * (mu * RALLY_G) / (fabsf(v_new) > 3.0f ? fabsf(v_new) : 3.0f);
+    float omega_cap = (float)R->yaw_headroom_permille() * 0.001f * (mu * RALLY_G) / (fabsf(v_new) > 3.0f ? fabsf(v_new) : 3.0f);
     if (omega > omega_cap) omega = omega_cap;
     if (omega < -omega_cap) omega = -omega_cap;
     /* the handbrake swings the tail: extra rotation into the turn while the rears are locked and the car is moving */
@@ -266,7 +271,7 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     /* traction circle: what the drive and brakes spend is not there for the sides */
     float used = grip_n > 1.0f ? (fabsf(drive) + brake_f) / grip_n : 1.0f;
     if (used > 1.0f) used = 1.0f;
-    float side_frac = sqrtf(1.0f - 0.7f * used * used);
+    float side_frac = sqrtf(1.0f - (float)R->power_side_cost_permille() * 0.001f * used * used);
     float rear = in->handbrake ? (float)R->handbrake_rear_grip_permille() * 0.001f : 1.0f;
     float side_grip = mu * RALLY_G * side_frac * (0.5f + 0.5f * rear);   /* m/s^2 the tyres can take out sideways */
     float kill = side_grip * dt * (1.0f + (float)R->slide_recovery_permille() * 0.001f);

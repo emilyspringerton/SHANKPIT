@@ -465,41 +465,75 @@ void race_client_draw_world(unsigned int now_ms) {
 
 /* ---------------------------------------------------------------------------------------------------------------- */
 /* the HUD                                                                                                          */
+/* the course map: the whole track, turned so the start line's direction of travel points up (left on the map is left
+   off the line), your car an arrow showing where it points, the rest coloured dots, the start/finish a chequer bar.
+   Founder 2026-12-19: "it needs a mini map for the course". Placed clear of the phone's touch stick and buttons. */
 static void draw_minimap(float x, float y, float size) {
     if (g_trk.n < 3) return;
-    float minx = 1e9f, maxx = -1e9f, minz = 1e9f, maxz = -1e9f;
-    for (int i = 0; i < g_trk.n; i++) {
-        if (g_trk.x[i] < minx) minx = g_trk.x[i];
-        if (g_trk.x[i] > maxx) maxx = g_trk.x[i];
-        if (g_trk.z[i] < minz) minz = g_trk.z[i];
-        if (g_trk.z[i] > maxz) maxz = g_trk.z[i];
+    float sx0, sz0, syaw;
+    race_track_point_at(&g_trk, 0.0f, &sx0, &sz0, &syaw);
+    float rr = -syaw * (3.14159265f / 180.0f);
+    float fx = sinf(rr), fz = -cosf(rr), rx = cosf(rr), rz = sinf(rr);   /* travel direction and its right, at the line */
+    /* map coordinates: u = along the right of the start, v = along the travel direction (up) */
+    float u[64], v[64];
+    int n = g_trk.n < 64 ? g_trk.n : 64;
+    float minu = 1e9f, maxu = -1e9f, minv = 1e9f, maxv = -1e9f;
+    for (int i = 0; i < n; i++) {
+        u[i] = g_trk.x[i] * rx + g_trk.z[i] * rz;
+        v[i] = g_trk.x[i] * fx + g_trk.z[i] * fz;
+        minu = fminf(minu, u[i]); maxu = fmaxf(maxu, u[i]); minv = fminf(minv, v[i]); maxv = fmaxf(maxv, v[i]);
     }
-    float span = fmaxf(maxx - minx, maxz - minz), k = (size - 24.0f) / (span > 1.0f ? span : 1.0f);
-    float cx = (minx + maxx) * 0.5f, cz = (minz + maxz) * 0.5f;
-#define MAPX(wx) (x + size * 0.5f + ((wx) - cx) * k)
-#define MAPY(wz) (y + size * 0.5f - ((wz) - cz) * k)
-    rect2d(x, y, size, size, 0.0f, 0.0f, 0.0f, 0.45f);
-    glLineWidth(5.0f);
-    glColor3f(0.85f, 0.8f, 0.7f);
+    float span = fmaxf(maxu - minu, maxv - minv), k = (size - 28.0f) / (span > 1.0f ? span : 1.0f);
+    float cu = (minu + maxu) * 0.5f, cv = (minv + maxv) * 0.5f;
+#define MU(wx, wz) (x + size * 0.5f + (((wx) * rx + (wz) * rz) - cu) * k)
+#define MV(wx, wz) (y + size * 0.5f + (((wx) * fx + (wz) * fz) - cv) * k)
+    rect2d(x, y, size, size, 0.02f, 0.03f, 0.06f, 0.78f);
+    /* the road: a wide band with a pale centre line */
+    glLineWidth(11.0f);
+    glColor4f(0.48f, 0.44f, 0.40f, 1.0f);
     glBegin(GL_LINE_LOOP);
-    for (int i = 0; i < g_trk.n; i++) glVertex2f(MAPX(g_trk.x[i]), MAPY(g_trk.z[i]));
+    for (int i = 0; i < n; i++) glVertex2f(MU(g_trk.x[i], g_trk.z[i]), MV(g_trk.x[i], g_trk.z[i]));
+    glEnd();
+    glLineWidth(2.0f);
+    glColor4f(0.92f, 0.86f, 0.72f, 1.0f);
+    glBegin(GL_LINE_LOOP);
+    for (int i = 0; i < n; i++) glVertex2f(MU(g_trk.x[i], g_trk.z[i]), MV(g_trk.x[i], g_trk.z[i]));
     glEnd();
     glLineWidth(1.0f);
-    /* the start line */
-    rect2d(MAPX(g_trk.x[0]) - 4, MAPY(g_trk.z[0]) - 4, 8, 8, 1.0f, 1.0f, 1.0f, 1.0f);
+    /* the start/finish: a chequer bar across the road */
+    {
+        float mx = MU(sx0, sz0), my = MV(sx0, sz0);
+        for (int c = 0; c < 4; c++) rect2d(mx - 8 + c * 4, my - 2, 4, 4, (c & 1) ? 0.05f : 1.0f, (c & 1) ? 0.05f : 1.0f, (c & 1) ? 0.05f : 1.0f, 1.0f);
+    }
+    /* rivals, then you on top */
     for (int pass = 0; pass < 2; pass++)
         for (int kk = 0; kk < g_rs.car_count; kk++) {
             const NetRaceCar *c = &g_rs.cars[kk];
             if (c->buggy_id == 255) continue;
             int me = c->player_id == g_my_id;
-            if (me != pass) continue;               /* yours on top */
+            if (me != pass) continue;
             const float *L = k_livery[c->player_id & 7];
-            float s = me ? 7.0f : 5.0f;
-            if (me) rect2d(MAPX(c->x) - s - 2, MAPY(c->z) - s - 2, (s + 2) * 2, (s + 2) * 2, 1.0f, 1.0f, 1.0f, 1.0f);
-            rect2d(MAPX(c->x) - s, MAPY(c->z) - s, s * 2, s * 2, L[0], L[1], L[2], 1.0f);
+            float px = MU(c->x, c->z), py = MV(c->x, c->z);
+            if (!me) { rect2d(px - 5.0f, py - 5.0f, 10, 10, 0.0f, 0.0f, 0.0f, 1.0f); rect2d(px - 4.0f, py - 4.0f, 8, 8, L[0], L[1], L[2], 1.0f); continue; }
+            /* your car: an arrow along its heading, in map space */
+            float cr = -c->yaw * (3.14159265f / 180.0f);
+            float hx = sinf(cr), hz = -cosf(cr);                       /* world heading */
+            float au = hx * rx + hz * rz, av = hx * fx + hz * fz;      /* in map axes */
+            float pu = -av, pv = au;                                   /* perpendicular */
+            float L1 = 15.0f, W = 9.0f;
+            glBegin(GL_TRIANGLES);
+            glColor3f(1.0f, 1.0f, 1.0f);
+            glVertex2f(px + au * (L1 + 2), py + av * (L1 + 2));
+            glVertex2f(px - au * (L1 * 0.6f + 2) + pu * (W + 2), py - av * (L1 * 0.6f + 2) + pv * (W + 2));
+            glVertex2f(px - au * (L1 * 0.6f + 2) - pu * (W + 2), py - av * (L1 * 0.6f + 2) - pv * (W + 2));
+            glColor3f(L[0], L[1], L[2]);
+            glVertex2f(px + au * L1, py + av * L1);
+            glVertex2f(px - au * L1 * 0.6f + pu * W, py - av * L1 * 0.6f + pv * W);
+            glVertex2f(px - au * L1 * 0.6f - pu * W, py - av * L1 * 0.6f - pv * W);
+            glEnd();
         }
-#undef MAPX
-#undef MAPY
+#undef MU
+#undef MV
 }
 
 static int sorted_rows(const NetRaceCar **out) {
@@ -690,7 +724,7 @@ void race_client_hud(unsigned int now_ms) {
 
     if (g_rs.phase == RACE_PHASE_RACING || g_rs.phase == RACE_PHASE_COUNTDOWN || g_rs.phase == RACE_PHASE_GRID) {
         draw_standings(940, 640);
-        draw_minimap(24, 24, 230);
+        draw_minimap(24, 218, 210);   /* left, above the phone's touch stick and under the lap times */
     }
 
     /* results */

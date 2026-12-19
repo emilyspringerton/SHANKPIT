@@ -146,6 +146,26 @@ int main(void) {
         CHECK(yaw_turn < 0.0f);           /* steer +1 is RIGHT: SHANKPIT yaw grows to the left */
     }
 
+    /* ---- power through a corner on dirt: full throttle, half lock. The car turns and the path follows the nose (founder
+       2026-12-19: "half of the time it feels like the power is coming out the back instead of the front") ---- */
+    {
+        BuggyState b; car_at_rest(&b, 0); g_surface = 1;
+        while (rally_speed_kmh(&b, DT) < 50.0f) step(&b, 1.0f, 0.0f, 0, 0, 0);
+        float y0 = b.yaw, worst = 0.0f;
+        for (int t = 0; t < 94; t++) {   /* 1.5 s */
+            step(&b, 1.0f, 0.5f, 0, 0, 0);
+            float r = -b.yaw * (RALLY_PI / 180.0f);
+            float fwd = (b.vx * sinf(r) - b.vz * cosf(r)), lat = (b.vx * cosf(r) + b.vz * sinf(r));
+            float ang = fabsf(atan2f(lat, fwd)) * 180.0f / RALLY_PI;   /* nose vs path */
+            if (ang > worst) worst = ang;
+        }
+        float d = norm_yaw_deg(b.yaw - y0); if (d > 180) d -= 360;
+        printf("dirt, power on, half lock 1.5 s: turned %.1f deg, worst nose-vs-path %.1f deg, %.0f km/h\n",
+               d, worst, rally_speed_kmh(&b, DT));
+        CHECK(d < -20.0f);           /* it turns, to the right */
+        CHECK(worst < 12.0f);        /* and the car goes where it points: no power push wide */
+    }
+
     /* ---- the slide goes the right way: a hard right turn throws the car's mass to the LEFT of its nose ---- */
     {
         BuggyState b; car_at_rest(&b, 0); g_surface = 2;
