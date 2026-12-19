@@ -3,6 +3,7 @@
 #include "../../../packages/simulation/touch_rules.h"
 #include "../../../packages/simulation/level_manager_rules.h"
 #include "level_shell.h"
+#include "tyler_deck.h"   /* MODE_TYLER: a tap on the DJ deck is the deck's, not the stick's or the look's */
 #include <SDL2/SDL_opengl.h>
 #include <string.h>
 #include <math.h>
@@ -91,6 +92,7 @@ int android_touch_handle(const SDL_Event *e, int w, int h) {
     if (e->type != SDL_FINGERDOWN && e->type != SDL_FINGERMOTION && e->type != SDL_FINGERUP) return 0;
 
     const SDL_TouchFingerEvent *f = &e->tfinger;
+    if (e->type == SDL_FINGERDOWN && tyler_deck_touch((int)(f->x * 1000), (int)(f->y * 1000))) return 1;
     if (e->type == SDL_FINGERDOWN) {
         switch (touch_region_at((int)(f->x * 1000), (int)(f->y * 1000))) {
         case 1: if (!g_stick.active) { g_stick = (Finger){1, f->fingerId, f->x, f->y, f->x, f->y}; } break;

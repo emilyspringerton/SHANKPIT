@@ -108,6 +108,17 @@ typedef struct {
  * advance tick -> trigger tick gap), so elapsed is never measured against a stale beat_started_ms. */
 void tyler_coldopen_get_view(const TylerColdOpenState *st, unsigned int now_ms, TylerBeatView *out);
 
+/* The scene clock and the actors' clock can differ: MODE_TYLER's speed slider runs the coordinators on a scaled scene
+ * clock, but story_ai measures a scripted lock against real time. A host that scales the clock calls
+ * tyler_set_trigger_clock(real_ms) each frame; coordinators pass tyler_trigger_clock(scene_ms) to
+ * story_ai_trigger_scripted. A host that never sets it (the server) gets its own now_ms back unchanged. */
+void tyler_set_trigger_clock(unsigned int real_ms);
+unsigned int tyler_trigger_clock(unsigned int scene_ms);
+
+/* Jump the running scene to beat `beat` (clamped) as of now_ms: the DJ deck's back / forward / restart. The beat
+ * re-triggers its actors and its lines on the next tick. */
+void tyler_coldopen_seek_beat(TylerColdOpenState *st, int beat, int beat_count, unsigned int now_ms);
+
 typedef struct {
     int line_index;              /* index into g_tyler_voice_lines */
     unsigned int seek_ms;        /* start this far into the clip (late join / lost-packet recovery) */

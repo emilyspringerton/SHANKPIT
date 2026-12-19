@@ -61,7 +61,8 @@ android {
 }
 
 // The lobby opens its data with plain fopen() on relative paths, so the game data ships as APK assets plus a
-// manifest; android_platform.c unpacks it once per build stamp. Only git-tracked files go in (no stray local data).
+// manifest; android_platform.c unpacks it once per build stamp. Git-tracked files go in (no stray local data), plus the
+// build-time MODE_TYLER voice clips in assets/tyler_vo.
 tasks.register('generateShankpitAssets') {
     def outDir = layout.buildDirectory.dir('generated/shankpit-assets').get().asFile
     outputs.dir(outDir)
@@ -69,6 +70,15 @@ tasks.register('generateShankpitAssets') {
         delete outDir; outDir.mkdirs()
         def proc = ['git', 'ls-files', 'assets', 'levels', 'maps', 'var/lab', 'var/maps', 'var/zombie'].execute(null, shankpitRoot)
         def files = proc.text.readLines().findAll { it }
+        // MODE_TYLER voice clips are generated at build time (never committed), so git ls-files cannot see them:
+        // add whatever the voice step wrote. None present = a build without voices, still a working APK.
+        def vo = new File(shankpitRoot, 'assets/tyler_vo')
+        if (vo.isDirectory()) {
+            vo.listFiles().findAll { it.isFile() }.sort { it.name }.each { f ->
+                def rel = 'assets/tyler_vo/' + f.name
+                if (!files.contains(rel)) files << rel
+            }
+        }
         files.each { rel ->
             def src = new File(shankpitRoot, rel); def dst = new File(outDir, rel)
             dst.parentFile.mkdirs(); dst.bytes = src.bytes

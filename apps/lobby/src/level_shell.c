@@ -692,6 +692,7 @@ void level_shell_draw(const level_shell_view *v) {
     if (level_host_message(&g_lh)[0]) draw_text_centered(level_host_message(&g_lh), LS_BANNER_Y - 28.0f, 2.0f, 1.0f, 0.45f, 0.4f);
     draw_notice();
     arcade_cabinet_hud(); /* "F: PLAY BRAWLPIT" at the machine in the CONSTRUCT hub (nothing elsewhere) */
+    tyler_cabinet_hud();  /* "F: PLAY TYLER" at the TYLER machine beside it */
     end_2d();
 }
 

@@ -52,10 +52,10 @@ void tyler_fb01_start(TylerFb01State *st, int tyler_slot, int hana_slot, unsigne
 static void tyler_fb01_trigger_actor(const TylerFb01State *st, TylerActor actor,
                                       float x, float y, float z, unsigned int now_ms) {
     if (actor == TYLER_ACTOR_TYLER || actor == TYLER_ACTOR_BOTH) {
-        story_ai_trigger_scripted(st->tyler_slot, x, y, z, TYLER_FB01_SCRIPTED_LOCK_MS, now_ms);
+        story_ai_trigger_scripted(st->tyler_slot, x, y, z, TYLER_FB01_SCRIPTED_LOCK_MS, tyler_trigger_clock(now_ms));
     }
     if (actor == TYLER_ACTOR_HANA || actor == TYLER_ACTOR_BOTH) {
-        story_ai_trigger_scripted(st->hana_slot, x, y, z, TYLER_FB01_SCRIPTED_LOCK_MS, now_ms);
+        story_ai_trigger_scripted(st->hana_slot, x, y, z, TYLER_FB01_SCRIPTED_LOCK_MS, tyler_trigger_clock(now_ms));
     }
 }
 

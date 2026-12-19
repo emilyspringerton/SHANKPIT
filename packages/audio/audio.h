@@ -108,6 +108,11 @@ int  audio_clip_load(const char *wav_path);
 void audio_clip_play(int clip_id, unsigned int seek_ms,
                      float sx, float sy, float sz,
                      float lx, float ly, float lz, float lyaw);
+/* The same, at another speed (MODE_TYLER's speed slider): mode 0 as recorded, 1 time-stretched (keep pitch), 2 resampled
+ * (deeper when slower). speed in permille; seek_ms in the clip's own time. See clip_stretch.h. */
+void audio_clip_play_ex(int clip_id, unsigned int seek_ms, int speed_permille, int mode,
+                        float sx, float sy, float sz,
+                        float lx, float ly, float lz, float lyaw);
 void audio_clip_stop_all(void);
 
 /* Music: one stereo stream (interleaved L R floats at `rate` Hz), mixed in with everything else; a new one replaces the one
