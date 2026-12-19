@@ -134,6 +134,14 @@ test-forest-loot: $(WASM3_OBJS)
 test-forest-crystals: test-forest-loot
 	./$(T0_BIN)/forest_loot_test crystals
 
+.PHONY: test-grove
+test-grove: $(WASM3_OBJS)
+	$(CC) $(STRICT_CFLAGS) -O2 -Ipackages/world packages/wasm_host/grove_test.c packages/wasm_host/level_host.c \
+		packages/wasm_host/level_abi.c packages/wasm_host/wasm_host.c packages/wasm_host/wasm_surface_gen.c \
+		packages/simulation/level_manager_rules.c packages/world/png_decode_gen.c packages/world/parena_runtime.c \
+		packages/reflux/reflux_runtime.c $(WASM3_OBJS) -o $(T0_BIN)/grove_test -lm
+	./$(T0_BIN)/grove_test
+
 forest-level:
 	$(PARENA_DIR)/scripts/build_level_wasm.sh $(FOREST_MANIFEST) $(CURDIR)/$(FOREST_WASM)
 

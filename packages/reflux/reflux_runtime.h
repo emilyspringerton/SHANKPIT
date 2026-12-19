@@ -355,7 +355,7 @@ static inline int reflux_action_is_devquest(int action_type) {
 #define REFLUX_ACTION_FOREST_ENTERED 3300        /* bigo.forest.entered: a = depth tier (1 = the edge), b = visits this session */
 #define REFLUX_ACTION_FOREST_ZOMBIE_ENGAGED 3301 /* bigo.forest.zombie_engaged (forest_zombies.prn, a zombie's first lunge): a = zombie, b = depth tier */
 #define REFLUX_ACTION_FOREST_DEPTH_REACHED 3302  /* RESERVED bigo.forest.depth_reached: a = depth tier (>= 2), b = strongest clone tier */
-#define REFLUX_ACTION_FOREST_TREES_GENERATED 3303 /* RESERVED bigo.forest.trees_generated (quest 22 Grove): a = trees, b = seed & 0x7fffffff, c = depth tier */
+#define REFLUX_ACTION_FOREST_TREES_GENERATED 3303 /* bigo.forest.trees_generated (quest 22 Grove, PARENA grove.prn): a = trees, b = seed & 0x7fffffff, c = depth tier */
 #define REFLUX_ACTION_FOREST_DNA_PICKED_UP 3304 /* quest bigo.220: the walker took a body's DNA: a = zombie slot, b = DNA base (0-2),
                                                   * c = amount. The module's claim only: forest_loot_host.c validates it, credits the
                                                   * phone's lab samples and dispatches the host-only 3320 ZOMBIE_DNA_HARVESTED */

@@ -7,7 +7,6 @@ author: claude
 event: 3303
 # REFLUX 3303 is the design doc's bigo.forest.trees_generated (packages/reflux/reflux_runtime.h)
 check: make test-grove
-wired: no
 hint: A seeded procedural tree generator: same seed, same tree; no modelled trees.
 # player_text: English source; the translation module (quest 15) keys it as quest.<id>.player
 player_text: The forest grows differently every time you go deeper.
@@ -22,5 +21,14 @@ three parallax rows of flat pines today; this replaces them.
 How it completes:
   event  REFLUX 3303 FOREST_TREES_GENERATED, from the forest level (its own 3300-3319 family):
          a = trees, b = seed, c = depth tier.
-  check  make test-grove (to be written): distinct trees from different seeds, identical from the
+  check  make test-grove: distinct trees from different seeds, identical from the
          same seed, within the draw and memory budget.
+
+Built (2026-12-19):
+  Module   PARENA/stdlib/big_o/forest/grove.prn: 8 trees grown breadth first from the grove seed (level seed mixed
+           with the depth tier): trunk, 2-4-way splits, a leaf clump where a branch stops. Depth 1 branches 3 levels
+           deep, depth 5 five, with wider splits, a twist and bigger clumps. Records at 270336 (48 segments and 40
+           clumps a tree, 2048 bytes each), drawn in the two back parallax rows (the flat pines are gone there; the
+           undergrowth row keeps them). 3303 after FOREST_ENTERED and again when the depth tier changes.
+  Check    make test-grove (12): 3303 payload and order, every tree inside its budget and branching, 8 distinct trees,
+           drawn pixels, same seed byte-identical, another seed another grove, depth 5 regrows deeper, no refusals.
