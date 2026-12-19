@@ -129,6 +129,11 @@ test-forest-loot: $(WASM3_OBJS)
 	$(CC) $(STRICT_CFLAGS) -O2 -Ipackages/world $(FOREST_LOOT_SRC) $(WASM3_OBJS) -o $(T0_BIN)/forest_loot_test -lm
 	./$(T0_BIN)/forest_loot_test
 
+# quest bigo.230 "It Glints": the same program, crystals (3305 -> 3321, 3306 -> Phone.crystals)
+.PHONY: test-forest-crystals
+test-forest-crystals: test-forest-loot
+	./$(T0_BIN)/forest_loot_test crystals
+
 forest-level:
 	$(PARENA_DIR)/scripts/build_level_wasm.sh $(FOREST_MANIFEST) $(CURDIR)/$(FOREST_WASM)
 

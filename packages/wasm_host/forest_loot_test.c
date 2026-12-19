@@ -8,7 +8,14 @@
  *     the relay credits the phone's lab samples (Phone.samples[base] += amount) and dispatches the host-only
  *       ZOMBIE_DNA_HARVESTED (3320) with the same payload, once (a second pump credits nothing);
  *     a forged claim (base out of 0-2, an absurd amount) is refused and credits nothing;
- *     the bridge refuses nothing from the module: it only ever dispatches its own family. */
+ *     the bridge refuses nothing from the module: it only ever dispatches its own family.
+ *
+ *   make test-forest-crystals  quest bigo.230 "It Glints" (this program with the argument `crystals`):
+ *     zombies are put down until one drops a crystal (the PARENA drop rule, a quarter at the edge); it falls, bounces
+ *       and comes to rest, and only then dispatches FOREST_CRYSTAL_LANDED (3305: suffix 0-5, depth 1), once;
+ *     the relay turns that into the host-only LOOT_CRYSTAL_DROPPED (3321: suffix, depth), once;
+ *     walking over it dispatches FOREST_CRYSTAL_PICKED_UP (3306) and the relay adds it to Phone.crystals[suffix];
+ *     forged claims (suffix 9, depth 0) are refused. */
 #include "level_host.h"
 #include "../reflux/reflux_runtime.h"
 #include "../simulation/forest_loot_host.h"
@@ -26,6 +33,10 @@ static int failures = 0, checks = 0;
 #define G_FACING 9
 #define G_KILLS 18
 #define G_DNA 20
+#define G_DROPS 23
+#define G_CRYSTALS 24
+#define C_BASE 266240u /* forest_crystals.prn fc-base, 32 bytes a slot */
+enum { CO_ST = 0, CO_X = 4, CO_SUFFIX = 20 };
 #define Z_BASE 262144u /* forest_zombies.prn fz-base, 64 bytes a slot */
 enum { ZO_ST = 0, ZO_X = 4, ZO_STRAIN = 48, ZO_DNA = 52 };
 
@@ -52,6 +63,18 @@ static float zf(int s, int off) {
     float v = -999.0f;
     uint8_t *m = mem();
     if (m) memcpy(&v, m + Z_BASE + 64u * (uint32_t)s + (uint32_t)off, sizeof v);
+    return v;
+}
+static int32_t ci(int s, int off) {
+    int32_t v = -999;
+    uint8_t *m = mem();
+    if (m) memcpy(&v, m + C_BASE + 32u * (uint32_t)s + (uint32_t)off, sizeof v);
+    return v;
+}
+static float cf(int s, int off) {
+    float v = -999.0f;
+    uint8_t *m = mem();
+    if (m) memcpy(&v, m + C_BASE + 32u * (uint32_t)s + (uint32_t)off, sizeof v);
     return v;
 }
 static int count_rows(int type) {
@@ -94,11 +117,65 @@ static void kill_slot(int s) {
     }
 }
 
-int main(void) {
+/* quest bigo.230: put zombies down until a crystal drops and lands, then take it */
+static void crystals(ForestLoot *fl, Phone *ph) {
+    int kills = 0, seen_falling = 0, i, s, slot = -1, suffix;
+    for (kills = 0; kills < 16 && count_rows(REFLUX_ACTION_FOREST_CRYSTAL_LANDED) == 0; kills++) {
+        int best = -1;
+        float bd = 1e9f;
+        for (s = 0; s < 6; s++) {
+            float dd = zf(s, ZO_X) - (float)gw(G_PX);
+            if (zi(s, ZO_ST) == 1 && (dd < 0 ? -dd : dd) < bd) { bd = dd < 0 ? -dd : dd; best = s; }
+        }
+        if (best < 0) { steps(60); continue; }
+        kill_slot(best);
+        for (i = 0; i < 120 && count_rows(REFLUX_ACTION_FOREST_CRYSTAL_LANDED) == 0; i++) {
+            for (s = 0; s < 4; s++) seen_falling |= ci(s, CO_ST) == 1;
+            steps(1);
+        }
+    }
+    printf("  %d kills, %d crystal(s) dropped\n", gw(G_KILLS), gw(G_DROPS));
+    CHECK(gw(G_DROPS) >= 1 && gw(G_DROPS) <= gw(G_KILLS), "a put-down zombie drops a crystal (some do, never more than one each)");
+    CHECK(seen_falling, "it falls before it rests");
+    for (s = 0; s < 4; s++) if (ci(s, CO_ST) == 2) slot = s;
+    CHECK(slot >= 0 && count_rows(REFLUX_ACTION_FOREST_CRYSTAL_LANDED) == 1, "it comes to rest on the ground");
+    if (slot < 0) return;
+    suffix = ci(slot, CO_SUFFIX);
+    CHECK(suffix >= 0 && suffix < 6 && newest_is(REFLUX_ACTION_FOREST_CRYSTAL_LANDED, suffix, 1, 0),
+          "FOREST_CRYSTAL_LANDED (3305: its suffix, depth 1)");
+    steps(60);
+    CHECK(count_rows(REFLUX_ACTION_FOREST_CRYSTAL_LANDED) == 1, "a resting crystal does not land again");
+
+    forest_loot_pump(fl, ph);
+    CHECK(count_rows(REFLUX_ACTION_LOOT_CRYSTAL_DROPPED) == 1 && newest_is(REFLUX_ACTION_LOOT_CRYSTAL_DROPPED, suffix, 1, 0),
+          "the relay dispatches LOOT_CRYSTAL_DROPPED (3321: suffix, depth 1), quest bigo.230's event");
+    CHECK(ph->crystals[suffix] == 0, "nothing is carried before you take it");
+    forest_loot_pump(fl, ph);
+    CHECK(count_rows(REFLUX_ACTION_LOOT_CRYSTAL_DROPPED) == 1, "a second pump does not drop it again");
+
+    walk_to(cf(slot, CO_X), 6.0f);
+    steps(2);
+    CHECK(count_rows(REFLUX_ACTION_FOREST_CRYSTAL_PICKED_UP) == 1 &&
+              newest_is(REFLUX_ACTION_FOREST_CRYSTAL_PICKED_UP, suffix, 1, 0) && ci(slot, CO_ST) == 0 &&
+              gw(G_CRYSTALS) == 1,
+          "walking over it takes it: FOREST_CRYSTAL_PICKED_UP (3306), gone from the ground, counted on the HUD");
+    forest_loot_pump(fl, ph);
+    CHECK(ph->crystals[suffix] == 1 && fl->crystals == 1, "the relay adds it to Phone.crystals[suffix]");
+
+    reflux_host_dispatch(REFLUX_ACTION_FOREST_CRYSTAL_LANDED, 9, 1, 0);
+    reflux_host_dispatch(REFLUX_ACTION_FOREST_CRYSTAL_PICKED_UP, 0, 0, 0);
+    i = fl->refused;
+    forest_loot_pump(fl, ph);
+    CHECK(fl->refused == i + 2 && count_rows(REFLUX_ACTION_LOOT_CRYSTAL_DROPPED) == 1 && ph->crystals[0] == (suffix == 0),
+          "forged claims (suffix 9, depth 0) are refused");
+}
+
+int main(int argc, char **argv) {
     level_desc d;
     Phone ph;
     ForestLoot fl;
     int base, amount, before, cap;
+    int crystal_mode = argc > 1 && strcmp(argv[1], "crystals") == 0;
 
     reflux_host_reset();
     memset(&d, 0, sizeof d);
@@ -111,6 +188,15 @@ int main(void) {
     forest_loot_init(&fl);
     steps(2);
     CHECK(level_host_state(&h) == lm_st_fg() && mem() != NULL, "the committed forest module loads into the foreground");
+
+    if (crystal_mode) {
+        crystals(&fl, &ph);
+        CHECK(level_host_rejected(&h) == 0, "the bridge refused nothing: the module stays inside its family");
+        level_host_shutdown(&h);
+        printf("\n%d checks, %d failures%s\n", checks, failures,
+               failures ? "" : " -- quest bigo.230 can be claimed: bin/devquest check bigo.230.it-glints");
+        return failures ? 1 : 0;
+    }
 
     /* ---- quest bigo.220 Harvest ---- */
     kill_slot(0);
@@ -133,7 +219,8 @@ int main(void) {
     steps(2);
     CHECK(count_rows(REFLUX_ACTION_FOREST_DNA_PICKED_UP) == 1, "walking over it again takes nothing");
 
-    CHECK(forest_loot_pump(&fl, &ph) == 1 && ph.samples[base] == amount,
+    forest_loot_pump(&fl, &ph); /* (a crystal this zombie dropped may be relayed too: quest bigo.230) */
+    CHECK(fl.dna == amount && ph.samples[base] == amount,
           "the relay credits the phone's lab samples: samples[base] += amount");
     CHECK(count_rows(REFLUX_ACTION_ZOMBIE_DNA_HARVESTED) == 1 &&
               newest_is(REFLUX_ACTION_ZOMBIE_DNA_HARVESTED, 0, base, amount),

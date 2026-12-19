@@ -7,7 +7,7 @@ author: claude
 requires: bigo.210.something-stirs
 event: 3321
 # REFLUX 3321 is the design doc's bigo.loot.crystal_dropped (packages/reflux/reflux_runtime.h, 3300-3399 BIG_O)
-wired: no
+check: make test-forest-crystals
 hint: Zombies sometimes drop a crystal on the ground.
 ---
 BIG_O Steam slice, quest 4 of 12 (BIG_O/docs/CORE_LOOP_AND_LOOT.md).
@@ -15,3 +15,14 @@ BIG_O Steam slice, quest 4 of 12 (BIG_O/docs/CORE_LOOP_AND_LOOT.md).
 Enemies sometimes drop a crystal (the Hammer World hook). Dispatch REFLUX 3321 LOOT_CRYSTAL_DROPPED
 (a = crystal suffix id, b = depth tier) when one lands. Drop rate and suffix choice are PARENA rules.
 Crystal names go through PARENA's translation module: no hard-coded text.
+
+Built (2026-12-19):
+  Module   PARENA/stdlib/big_o/forest/forest_crystals.prn: a dying zombie may drop a crystal. Drop rule fc-drop-pct
+           (25% at the edge, +10% per depth tier, capped at 60%); suffix rule fc-roll-suffix (Bear 25, Owl 25, Wolf 13,
+           Hawk 13, Fox 12, Toad 12 of 100). The crystal falls, bounces once, lands and dispatches the forest-family
+           claim 3305 (suffix, depth); walking over it dispatches 3306. It glints once a second.
+  Host     packages/simulation/forest_loot_host.c: 3305 -> 3321 (refuses a bad suffix or depth > 16); 3306 ->
+           Phone.crystals[suffix]++.
+  Check    make test-forest-crystals (13).
+  Gap      Crystal names are still English strings in the level's text table (fo-text 20-25): PARENA has no
+           translation module yet (DevQuest 15).

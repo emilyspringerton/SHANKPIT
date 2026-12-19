@@ -111,7 +111,7 @@ Quest 2, **Something Stirs**: six zombies live in the forest level (PARENA `fore
 aggression and mood are `zombie_values.c` ported bit for bit (hunger fix included: left alone they get hungry and come
 for you); Space or J swings; a zombie's first lunge dispatches `FOREST_ZOMBIE_ENGAGED` (3301). `make test-forest-zombies`
 replays every zombie step through the C `zombie_tick_dt`. Quest 3, **Harvest**: a body keeps its DNA; walking over it claims it (3304), and
-`forest_loot_host.c` credits the phone's lab samples and dispatches `ZOMBIE_DNA_HARVESTED` (3320); `make test-forest-loot`. PARENA has no translation module yet, which the Steam
+`forest_loot_host.c` credits the phone's lab samples and dispatches `ZOMBIE_DNA_HARVESTED` (3320); `make test-forest-loot`. Quest 4, **It Glints**: a dying zombie may drop a crystal (PARENA `forest_crystals.prn`: drop chance by depth, six suffixes by weight); it lands with a claim (3305) that the host turns into `LOOT_CRYSTAL_DROPPED` (3321), and picking it up adds to `Phone.crystals`; `make test-forest-crystals`. The lab screen does not show crystals yet. PARENA has no translation module yet (crystal names are English in the level's text table), which the Steam
 localisation plan needs.
 
 **DevQuests 13 and up (2026-12-18).** Fourteen more, `quests/bigo.400`-`bigo.530`: fighters, localisation, fonts,

@@ -118,6 +118,7 @@ typedef struct { BpEffectKind kind; int arg; } BpEffect;
 #define BP_MAX_QUEUED 8
 #define BP_NOTE_LINES 6
 #define BP_CONTACTS 5
+#define BP_CRYSTAL_SUFFIXES 6  /* forest crystal suffixes: Bear, Owl, Wolf, Hawk, Fox, Toad (PARENA forest_crystals.prn) */
 #define BP_CLONES 8
 #define BP_TERM_INPUT_MAX 95
 #define BP_MISSION_ROWS 10
@@ -227,6 +228,7 @@ typedef struct {
     int wf_valid, wf_minute, wf_day, wf_phase, wf_weather, wf_zombies[BP_ZONES], wf_sight;
     char notes[BP_NOTE_LINES][48];
     int samples[3];          /* harvested sample counts per type (fed by the host; 0 until harvesting exists) */
+    int crystals[BP_CRYSTAL_SUFFIXES]; /* forest crystals carried, per suffix (quest bigo.230; forest_loot_host.c) */
     int clones[BP_CLONES]; int clone_count; int clone_traits[BP_CLONES];
     int shadow_war_elo;      /* SHANKPIT-native, not part of the original BIG_O port: the basement
                                * shadow war's own rating (shadow_war_host.h). 0 = never fought,
