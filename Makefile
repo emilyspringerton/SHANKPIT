@@ -590,6 +590,12 @@ test-kit: | $(BIN_DIR)
 # The kit's three VEHICLE gadgets (packages/simulation/vehicle_call.h) and the rocket car's profile
 # (physics.h simulate_rocket_car_state, numbers from PARENA/stdlib/shankpit/rocket_car_rules.prn).
 .PHONY: test-vehicle-call
+# test-traffic -- city traffic (traffic.h) on the real nextown with the real buggy physics: the street graph, then two
+# simulated minutes of cars spawning, driving, turning, keeping right and despawning. LEVEL=<export.json> to try another.
+test-traffic: | $(BIN_DIR)
+	$(CC) -g -O1 -fsanitize=address,undefined -Wall $(INCLUDES) packages/simulation/traffic_test.c $(filter-out apps/server/src/main.c,$(SERVER_SRC)) -o $(BIN_DIR)/traffic_test $(LIBS_M)
+	./$(BIN_DIR)/traffic_test $(LEVEL)
+
 test-vehicle-call: | $(BIN_DIR)
 	$(CC) -g -O1 -fsanitize=address,undefined -Wall $(INCLUDES) packages/simulation/vehicle_call_test.c $(filter-out apps/server/src/main.c,$(SERVER_SRC)) -o $(BIN_DIR)/vehicle_call_test $(LIBS_M)
 	./$(BIN_DIR)/vehicle_call_test

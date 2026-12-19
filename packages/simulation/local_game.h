@@ -14,6 +14,7 @@
 #include "horse_rules.h"   /* the tölt mount's numbers -- PARENA mod, see horse_rules_host.h */
 #include "horse_goals.h"   /* what a loose horse decides -- PARENA mod, see horse_goals_host.h */
 #include "horse_poop.h"
+#include "traffic.h"         /* city traffic: civilian cars on the level's streets (traffic.h) */
 #include "police_patrol.h"   /* the automated cruiser's ring: a police car with nobody in it still drives */
 #include "icecream_rules.h"   /* PARENA icecream rules: a vendor's park window, the tune, the window's numbers */
 #include "citizen_actor.h"   /* MODE_ZOMBIES bodies: the inputs that make a citizen jump, slide, fight */    /* what comes out the other end -- PARENA mod, see horse_poop_host.h */
@@ -739,7 +740,59 @@ static void explode_splash(float ex, float ey, float ez, unsigned char scene_id,
  * stand where a player would. */
 static int g_vendor_test_hold;
 
+#ifndef TRAFFIC_TARGET_CARS
+#define TRAFFIC_TARGET_CARS 8
+#endif
+/* TRAFFIC (traffic.h): the host half. Once a second it tops the streets around the players up to
+   TRAFFIC_TARGET_CARS from the free buggy slots, and it removes a car once every player is far from it. A car a
+   player gets into stops being traffic. Every tick it rebuilds what a car must not drive into: every other car
+   and every player standing in the street. Needs a road graph (traffic_build, from the level load); a level
+   with no streets, or the quiet CONSTRUCT garage, gets none. */
+static TrafficObstacle g_traffic_obs[MAX_BUGGIES + MAX_CLIENTS];
+static int g_traffic_obs_n;
+static unsigned int g_traffic_ticks;
+
+static inline void traffic_host_tick(void) {
+    g_traffic_obs_n = 0;
+    if (!g_traffic_enabled || g_level_no_auto_traffic || traffic_road_count() == 0) return;
+    TrafficViewer viewers[MAX_CLIENTS];
+    int nv = 0, scene = -1;
+    for (int p = 0; p < MAX_CLIENTS; p++) {
+        PlayerState *ps = &local_state.players[p];
+        if (!ps->active) continue;
+        if (!ps->is_bot && nv < MAX_CLIENTS) {
+            viewers[nv].x = ps->x; viewers[nv].z = ps->z; viewers[nv].yaw = ps->yaw; nv++;
+            if (scene < 0) scene = ps->scene_id;
+        }
+        if (!ps->in_vehicle && g_traffic_obs_n < MAX_BUGGIES + MAX_CLIENTS) {
+            g_traffic_obs[g_traffic_obs_n].x = ps->x; g_traffic_obs[g_traffic_obs_n].z = ps->z; g_traffic_obs_n++;
+        }
+    }
+    for (int i = 0; i < MAX_BUGGIES; i++) {
+        BuggyState *b = &local_state.buggies[i];
+        if (!b->active) { traffic_release(i); continue; }
+        if (traffic_owns(i)) {
+            if (b->occupant_player_id >= 0 || b->health <= 0) { traffic_release(i); }
+            else if (traffic_should_despawn(i, b, viewers, nv)) { b->active = 0; traffic_release(i); continue; }
+        }
+        g_traffic_obs[g_traffic_obs_n].x = b->x; g_traffic_obs[g_traffic_obs_n].z = b->z; g_traffic_obs_n++;
+    }
+    if (nv == 0 || (g_traffic_ticks++ % 60u) != 0u || traffic_active_count() >= TRAFFIC_TARGET_CARS) return;
+    int slot = -1;
+    for (int i = 0; i < MAX_BUGGIES; i++) if (!local_state.buggies[i].active) { slot = i; break; }
+    if (slot < 0) return;
+    float x, y, z, yaw;
+    int from, to, lane, next;
+    if (!traffic_pick_spawn(viewers, nv, g_traffic_obs, g_traffic_obs_n, &x, &y, &z, &yaw, &from, &to, &lane, &next)) return;
+    BuggyState *nb = &local_state.buggies[slot];
+    buggy_spawn_defaults(nb, slot, scene < 0 ? 0 : scene, x, z, yaw);
+    nb->y = y + BUGGY_WHEEL_RADIUS + BUGGY_CHASSIS_CLEARANCE;
+    nb->rocket = 0; nb->police = 0; nb->ice_cream = 0;
+    traffic_adopt(slot, from, to, lane, next);
+}
+
 static inline void buggy_tick_all(unsigned int now_ms) {
+    traffic_host_tick();
     for (int i = 0; i < MAX_BUGGIES; i++) {
         BuggyState *b = &local_state.buggies[i];
         if (!b->active) continue;
@@ -780,7 +833,9 @@ static inline void buggy_tick_all(unsigned int now_ms) {
             /* An unmanned POLICE car drives itself around its ring (police_patrol.h). That is what makes
                the third arm of PARENA's siren-trigger -- a moving cruiser with nobody in it -- audible at
                all; every other empty car still sits where it was left. */
-            if (b->police || b->ice_cream) {
+            if (traffic_owns(i)) {
+                traffic_intent(i, b, g_traffic_obs, g_traffic_obs_n, &throttle, &steer_intent);
+            } else if (b->police || b->ice_cream) {
                 float pth = 0.0f, pst = 0.0f;
                 police_patrol_intent(b, now_ms, &pth, &pst);
                 /* An unmanned VENDOR pulls over on the town clock (PARENA icecream-parked-for): while its
@@ -808,7 +863,7 @@ static inline void buggy_tick_all(unsigned int now_ms) {
         }
         phys_set_scene(b->scene_id);
         simulate_buggy_state_ex(b, throttle, steer_intent, SHANKPIT_NET_FIXED_DT,
-                                b->occupant_player_id >= 0 || b->police || b->ice_cream, lift, boost);
+                                b->occupant_player_id >= 0 || b->police || b->ice_cream || traffic_owns(i), lift, boost);
         {
             /* Seeded from the car's own id, so its flicker and fuse are that car's on every host.
                Reset on a respawned/replacement car rather than inheriting a dead one's burn. */
