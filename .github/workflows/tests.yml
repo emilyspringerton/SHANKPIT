@@ -134,6 +134,9 @@ jobs:
           # PROTECT THE VIP: the maps build, breaches open walkable holes, the freeze, walls reset each round, a mid-round
           # join, one full 6v6 bot match per map with both round outcomes, side swap and a balance band, determinism
           make test-vip
+          # BIG_O missions: Act I Mission 1 walked end to end in its level (elevator, smock, PIN over the shoulder, the drive
+          # on the supervisor's break, mop, upload), the supervisor's shift, the techs' eyes, both fails, determinism
+          make test-mission
           make test-hammer
           make test-held-model
           make test-camera-rig

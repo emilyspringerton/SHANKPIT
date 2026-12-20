@@ -42,6 +42,7 @@ void vip_cabinet_set_status(const char *msg);
 
 /* ---- the local host: shank_server --vip on loopback ---- */
 int  vip_host_start(const char *server_bin, int port, char *err, int errsz);
+int  vip_host_start_mode(const char *server_bin, int port, const char *flag, char *err, int errsz);   /* --vip, --mission */
 int  vip_host_running(void);
 void vip_host_stop(void);
 

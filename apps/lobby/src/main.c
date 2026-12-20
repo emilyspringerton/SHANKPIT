@@ -90,6 +90,7 @@ static int g_drawing_local_third_person = 0;
 #include "race_client.h"   /* BEDROCK RACERS: HUD, rally car, sounds, the race cabinet (SECTION 656) */
 #include "race_host.h"     /* BEDROCK RACERS: the cabinet's local race server + bot processes */
 #include "vip_client.h"    /* PROTECT THE VIP: HUD, beacons, the VIP marker, the cabinet and its local server */
+#include "mission_client.h"   /* BIG_O missions: the night-shift HUD, objectives, the CLEAN UP YOUR MATH cabinet */
 #include "arcade_cabinet.h"
 #include "tyler_deck.h"   /* MODE_TYLER: the scene clock, speed slider, keep-pitch and the on-screen DJ deck */
 #include "../../../packages/simulation/tyler_clock_mod.h" /* ARCADE-0..2 (SECTION 638): the CONSTRUCT hub's arcade cabinet; decisions are PARENA lm-arcade-* */
@@ -17687,9 +17688,13 @@ void draw_scene(PlayerState *render_p) {
         vip_cabinet_draw_world(SDL_GetTicks(),
             app_state == STATE_GAME_LOCAL && local_state.game_mode == MODE_TYLER && g_tyler_scene == TYLER_SCENE_CONSTRUCT,
             ah->x, ah->y, ah->z);   /* PROTECT THE VIP machine */
+        mission_cabinet_draw_world(SDL_GetTicks(),
+            app_state == STATE_GAME_LOCAL && local_state.game_mode == MODE_TYLER && g_tyler_scene == TYLER_SCENE_CONSTRUCT,
+            ah->x, ah->y, ah->z);   /* CLEAN UP YOUR MATH machine */
     }
     race_client_draw_world(SDL_GetTicks());   /* BEDROCK RACERS: the start gantry, the edge posts */
     vip_client_draw_world(SDL_GetTicks());    /* PROTECT THE VIP: extraction beacons, the VIP marker, planted charges */
+    mission_client_draw_world(SDL_GetTicks());   /* BIG_O missions: the next step's light, the supervisor */
     draw_edu_widgets(SDL_GetTicks());
     draw_lab_world(SDL_GetTicks());
     /* The one draw_player_3rd call for "me" -- the imported-skin choice is per-client, so the skin
@@ -17724,6 +17729,8 @@ void draw_scene(PlayerState *render_p) {
     race_client_hud(now_ms);     /* BEDROCK RACERS: lights, laps, times, the dash, standings, results */
     vip_client_hud(now_ms, SDL_GetKeyboardState(NULL)[SDL_SCANCODE_TAB]);   /* PROTECT THE VIP: score, roles, banners */
     vip_cabinet_hud(now_ms);     /* PROTECT THE VIP: the prompt at the machine */
+    mission_client_hud(now_ms);  /* BIG_O missions: the clock, what next, Decorum, who sees you */
+    mission_cabinet_hud(now_ms); /* CLEAN UP YOUR MATH: the prompt at the machine */
     race_menu_hud(now_ms);       /* BEDROCK RACERS: the cabinet prompt and its race setup */
     draw_widget_affordances(render_p);
     draw_garage_overlay(render_p);
@@ -19353,6 +19360,10 @@ void net_tick() {
         }
 
         NetHeader *head = (NetHeader*)buffer;
+        if (head->type == PACKET_MISSION_STATE) {   /* BIG_O missions: the night as the server runs it */
+            mission_client_on_packet((const unsigned char *)buffer, len, net_local_pid, SDL_GetTicks());
+            continue;
+        }
         if (head->type == PACKET_VIP_STATE) {    /* PROTECT THE VIP: the match as the server runs it */
             vip_client_on_packet((const unsigned char *)buffer, len, net_local_pid, SDL_GetTicks());
             continue;
@@ -19889,8 +19900,12 @@ static int lobby_vip_los(float x0, float y0, float z0, float x1, float y1, float
 static char g_vip_saved_host[64] = "";
 static int g_vip_saved_port = 0;
 static void vip_cabinet_service(void) {
-    int port = 0;
-    if (vip_cabinet_take_launch(&port)) {
+    int port = 0, mission = 0;
+    /* both CONSTRUCT machines that host on loopback go through here: PROTECT THE VIP (--vip) and CLEAN UP YOUR MATH
+       (--mission, mission_client.c) share the one local server */
+    int launch = vip_cabinet_take_launch(&port);
+    if (!launch && mission_cabinet_take_launch(&port)) { launch = 1; mission = 1; }
+    if (launch) {
         char server[1100] = "", err[160] = "";
 #ifdef _WIN32
         const char *sv = "shank_server.exe";
@@ -19914,10 +19929,10 @@ static void vip_cabinet_service(void) {
 #else
         if (!server[0]) snprintf(server, sizeof server, "%s", sv);
 #endif
-        if (!vip_host_start(server, port, err, (int)sizeof err)) {
+        if (!vip_host_start_mode(server, port, mission ? "--mission" : "--vip", err, (int)sizeof err)) {
             char msg[200];
-            snprintf(msg, sizeof msg, "CANNOT START THE MATCH: %s", err);
-            vip_cabinet_set_status(msg);
+            snprintf(msg, sizeof msg, "CANNOT START THE %s: %s", mission ? "MISSION" : "MATCH", err);
+            if (mission) mission_cabinet_set_status(msg); else vip_cabinet_set_status(msg);
             return;
         }
         snprintf(g_vip_saved_host, sizeof g_vip_saved_host, "%s", SERVER_HOST);
@@ -19925,15 +19940,17 @@ static void vip_cabinet_service(void) {
         snprintf(SERVER_HOST, sizeof SERVER_HOST, "127.0.0.1");
         SERVER_PORT = port;
         vip_cabinet_set_status("");
+        mission_cabinet_set_status("");
         app_state = STATE_GAME_NET;
         reset_client_render_state_for_net();
-        net_requested_mode = MODE_VIP;
+        net_requested_mode = mission ? MODE_MISSION : MODE_VIP;
         net_connect();
         return;
     }
     if (vip_host_running() && app_state != STATE_GAME_NET) {
         vip_host_stop();
         vip_client_reset();
+        mission_client_reset();
         if (g_vip_saved_port) {
             snprintf(SERVER_HOST, sizeof SERVER_HOST, "%s", g_vip_saved_host);
             SERVER_PORT = g_vip_saved_port;
@@ -20018,6 +20035,8 @@ int main(int argc, char* argv[]) {
     vip_client_set_player_pos(lobby_vip_player_pos);
     vip_client_set_los(lobby_vip_los);
     atexit(vip_host_stop);
+    mission_client_set_level_apply(lobby_vip_apply_level);   /* BIG_O missions: the level from its id, like a VIP map */
+    mission_client_set_player_pos(lobby_vip_player_pos);
     drone_rules_install(); /* PARENA quadcopters (RECON / micro FLY) */
     airplane_rules_install(); /* PARENA fixed-wing transport (C-110) */
     vehicle_burn_rules_install(); /* PARENA car fire ladder (smoke -> fire -> blast), drawn with BR's fire curve */
@@ -21028,6 +21047,13 @@ int main(int argc, char* argv[]) {
                         !g_story_phone.open && !g_orb_open && !g_chat_open && tyler_deck_key(e.key.keysym.sym)) continue;
                     /* BEDROCK RACERS: the race cabinet's setup menu owns the keys while open; F at the machine opens it */
                     if (e.type == SDL_KEYDOWN && race_menu_is_open() && race_menu_key(e.key.keysym.sym)) continue;
+                    /* CLEAN UP YOUR MATH: F at its machine hosts the mission on loopback and joins it */
+                    if (app_state == STATE_GAME_LOCAL && !g_paused && !g_story_phone.open && !g_orb_open && !g_chat_open &&
+                        !e.key.repeat && e.key.keysym.sym == SDLK_f &&
+                        mission_cabinet_use(local_state.game_mode == MODE_TYLER && g_tyler_scene == TYLER_SCENE_CONSTRUCT,
+                                            local_state.players[0].x, local_state.players[0].y, local_state.players[0].z)) {
+                        continue;
+                    }
                     /* PROTECT THE VIP: F at its machine hosts a 6v6 on loopback and joins it */
                     if (app_state == STATE_GAME_LOCAL && !g_paused && !g_story_phone.open && !g_orb_open && !g_chat_open &&
                         !e.key.repeat && e.key.keysym.sym == SDLK_f &&

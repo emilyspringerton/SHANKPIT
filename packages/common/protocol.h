@@ -281,6 +281,32 @@
 #define VIP_END_TIME        5
 #define NET_VIP_MAX_SEATS   16
 #define NET_VIP_MAX_CHARGES 12
+
+/* PACKET_MISSION_STATE -- BIG_O's missions in the world (MODE_MISSION, packages/simulation/mission_director.h; first:
+ * Act I Mission 1, "Clean Up Your Math"). Server -> every welcomed client, 20 Hz. The whole mission as the server sees
+ * it: the level id (the client builds it, mission_maps.h), the phase and the night-shift clock, the mission's own
+ * flags (smock, PIN, drive, copy %, data, escape), each crew member's witness zone, costume and Decorum, their
+ * shoulder-surf progress, the supervisor and lab techs, and the last thing the mission said to whom. Absolute and
+ * idempotent like PACKET_VIP_STATE. */
+#define PACKET_MISSION_STATE 31
+#define MIS_PHASE_BRIEFING 0
+#define MIS_PHASE_LIVE     1
+#define MIS_PHASE_RESULT   2
+#define MIS_F_SMOCK        0x01   /* someone took the Level-2 smock */
+#define MIS_F_IN_SECTOR2   0x02
+#define MIS_F_SUP_PRESENT  0x04   /* the supervisor is logged in at the terminal */
+#define MIS_F_PIN          0x08   /* the 8-digit master PIN is known */
+#define MIS_F_DRIVE_IN     0x10
+#define MIS_F_STOLEN       0x20   /* the drive is swapped out at 100% */
+#define MIS_F_ESCAPED      0x40   /* down the service elevator with the data */
+#define MIS_NPC_SUPERVISOR 0
+#define MIS_NPC_TECH       1
+#define MIS_SUP_AT_DESK    0
+#define MIS_SUP_TO_BREAK   1
+#define MIS_SUP_ON_BREAK   2
+#define MIS_SUP_TO_DESK    3
+#define NET_MIS_MAX_CREW   4
+#define NET_MIS_MAX_NPCS   4
 #define NET_RACE_MAX_CARS 8
 #define RACE_PHASE_LOBBY     0
 #define RACE_PHASE_GRID      1
@@ -521,6 +547,50 @@ typedef struct {
     NetVipSeat seats[NET_VIP_MAX_SEATS];
     NetVipCharge charges[NET_VIP_MAX_CHARGES];
 } NetVipState;
+
+/* PACKET_MISSION_STATE's body -- see PACKET_MISSION_STATE above. */
+typedef struct {
+    unsigned char pid;
+    unsigned char wslot;         /* witness_sim player slot, 255 = watching only (the crew is full) */
+    unsigned char zone;          /* witness zone (witness_sim.h ZONE_*) */
+    unsigned char costume;       /* COS_* */
+    unsigned char decorum;       /* 0-100 */
+    unsigned char band;          /* BAND_* */
+    unsigned char gear;          /* carrying field gear right now (a swung knife) */
+    unsigned char flags;         /* 1 hunted, 2 cancelled */
+    unsigned short surf_ms;      /* shoulder-surf hold so far */
+    unsigned short watchers;     /* lab techs who can see them right now (on the lab floor) */
+} NetMisCrew;
+typedef struct {
+    unsigned char pid;
+    unsigned char kind;          /* MIS_NPC_* */
+    unsigned char state;         /* the tech's witness state (WS_*); the supervisor's MIS_SUP_* */
+    unsigned char pad;
+} NetMisNpc;
+typedef struct {
+    NetHeader hdr;
+    unsigned char map;           /* mission_maps.prn id */
+    unsigned char phase;         /* MIS_PHASE_* */
+    unsigned char state;         /* mission.h MissionState */
+    unsigned char mphase;        /* mission_phase(): 1 get in, 2 get the data, 3 get out; 0 not active */
+    unsigned short minutes;      /* night-shift minutes since 23:00 */
+    unsigned short window_min;   /* when the window closes (240 = 03:00) */
+    unsigned char flags;         /* MIS_F_* */
+    unsigned char transfer_pct;
+    unsigned char crew_count;
+    unsigned char npc_count;
+    unsigned int phase_left_ms;
+    unsigned short surf_need_ms;
+    short sup_change_min;        /* night minutes until the supervisor next stands up or comes back */
+    unsigned char msg_pid;       /* who the line is for, 255 = everyone */
+    unsigned char msg_serial;    /* changes with every new line */
+    unsigned char completes;     /* this server's clean runs */
+    unsigned char fails;
+    char msg[96];
+    char fail_reason[64];
+    NetMisCrew crew[NET_MIS_MAX_CREW];
+    NetMisNpc npcs[NET_MIS_MAX_NPCS];
+} NetMissionState;
 #pragma pack(pop)
 
 /* NetWorldClock -- see PACKET_WORLD_CLOCK's own doc comment above. A real, protocol-owned mirror
@@ -1567,7 +1637,7 @@ typedef struct {
  * STATE_SPECTATOR below) watching an AI_MODE_SCRIPTED Tyler+Hana sequence; phase 2 (level
  * construct) -- the player controls the Duck (gband_skel_npc "Leela" kit) in third person. See
  * packages/simulation/tyler_coldopen.h for the scripted-sequence coordinator. */
-typedef enum { MODE_DEATHMATCH=0, MODE_TDM=1, MODE_SURVIVAL=2, MODE_CTF=3, MODE_ODDBALL=4, MODE_LOCAL=98, MODE_NET=99, MODE_EVOLUTION=100, MODE_TDMB=101, MODE_TDMO=102, MODE_CTFB=103, MODE_CTFO=104, MODE_STORY=105, MODE_HEADED_BOT=106, MODE_STORY_CAVE=107, MODE_QUEUE=108, MODE_TYLER=109, MODE_ZOMBIES=110, MODE_RACE=111, MODE_VIP=112 } GameMode;
+typedef enum { MODE_DEATHMATCH=0, MODE_TDM=1, MODE_SURVIVAL=2, MODE_CTF=3, MODE_ODDBALL=4, MODE_LOCAL=98, MODE_NET=99, MODE_EVOLUTION=100, MODE_TDMB=101, MODE_TDMO=102, MODE_CTFB=103, MODE_CTFO=104, MODE_STORY=105, MODE_HEADED_BOT=106, MODE_STORY_CAVE=107, MODE_QUEUE=108, MODE_TYLER=109, MODE_ZOMBIES=110, MODE_RACE=111, MODE_VIP=112, MODE_MISSION=113 } GameMode;
 typedef enum {
     STORY_PHASE_CUTSCENE = 0,    /* intro cutscene (TYLER episode — Tyler arrives) */
     STORY_PHASE_PLAYING = 1,

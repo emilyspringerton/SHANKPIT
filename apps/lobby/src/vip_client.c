@@ -505,12 +505,17 @@ static pid_t g_host = 0;
 #endif
 
 int vip_host_start(const char *server_bin, int port, char *err, int errsz) {
+    return vip_host_start_mode(server_bin, port, "--vip", err, errsz);
+}
+
+/* any loopback match: the mode's flag (--vip, --mission) */
+int vip_host_start_mode(const char *server_bin, int port, const char *flag, char *err, int errsz) {
     vip_host_stop();
     char port_s[16];
     snprintf(port_s, sizeof port_s, "%d", port);
 #ifdef _WIN32
     char cmd[1400];
-    snprintf(cmd, sizeof cmd, "\"%s\" --vip --port %d --beacon-port 0", server_bin, port);
+    snprintf(cmd, sizeof cmd, "\"%s\" %s --port %d --beacon-port 0", server_bin, flag, port);
     STARTUPINFOA si; PROCESS_INFORMATION pi;
     ZeroMemory(&si, sizeof si); si.cb = sizeof si; ZeroMemory(&pi, sizeof pi);
     if (!CreateProcessA(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) {
@@ -524,7 +529,7 @@ int vip_host_start(const char *server_bin, int port, char *err, int errsz) {
     if (access(server_bin, X_OK) != 0) { snprintf(err, (size_t)errsz, "not found: %s", server_bin); return 0; }
     pid_t pid = fork();
     if (pid == 0) {
-        char *argv[] = { (char *)server_bin, "--vip", "--port", port_s, "--beacon-port", "0", NULL };
+        char *argv[] = { (char *)server_bin, (char *)flag, "--port", port_s, "--beacon-port", "0", NULL };
         execv(server_bin, argv);
         _exit(127);
     }
@@ -534,12 +539,12 @@ int vip_host_start(const char *server_bin, int port, char *err, int errsz) {
     nanosleep(&ts, NULL);
     int status = 0;
     if (waitpid(g_host, &status, WNOHANG) == g_host) {
-        snprintf(err, (size_t)errsz, "the VIP server exited on startup (port %d busy?)", port);
+        snprintf(err, (size_t)errsz, "the local server exited on startup (port %d busy?)", port);
         g_host = 0;
         return 0;
     }
 #endif
-    printf("[vip_host] shank_server --vip on port %d\n", port);
+    printf("[vip_host] shank_server %s on port %d\n", flag, port);
     return 1;
 }
 

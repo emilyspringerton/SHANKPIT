@@ -55,6 +55,7 @@ The current lobby/game flow exposes these core modes:
 - **CTFB** — local capture the flag with bots. :contentReference[oaicite:5]{index=5}
 - **BEDROCK RACERS** — rally racing (`MODE_RACE`), started from the arcade cabinet in the CONSTRUCT hub; see below.
 - **PROTECT THE VIP** — 6v6 rounds on destructible maps (`MODE_VIP`), from its cabinet in the CONSTRUCT hub; see below.
+- **CLEAN UP YOUR MATH** — BIG_O Act I Mission 1, co-op stealth heist in the world (`MODE_MISSION`), from its cabinet in the CONSTRUCT; see below.
 
 Internally, the client also recognizes additional local mode IDs such as `battle`, `tdm`, `training`, `recorder`, and `garage`, but the player-facing lobby is currently centered on the six modes above. :contentReference[oaicite:6]{index=6}
 
@@ -130,6 +131,24 @@ fighter). Seen in the real client under Xvfb; not played on Windows itself.
 `./bin/shank_lobby` has no title screen or main menu: it drops straight into a ZOMBIES game -- with **BRAWLPIT in
 front of it** since 2026-11-08 (next section; `--no-level` boots the world alone). Esc goes to the legacy menu (in the
 world view); `--menu` starts there instead. Explicit flags (`--survival`, `--lab`, `--city`, `--edit-map`) still win.
+
+## BIG_O missions in the world: CLEAN UP YOUR MATH (2026-12-20)
+
+Founder: *"we have a sandbox world but we don't have anything that's going on in it right now. We have missions, but we
+need to wire them all up."* Act I, Mission 1 (BIG_O `docs/a1m1.md`) now runs on the server in its own level:
+`shank_server --mission`, or F at the CLEAN UP YOUR MATH terminal in the CONSTRUCT.
+
+You start in the off-books basement. Take the service elevator up, get a Level-2 smock from the laundry chute and walk
+into Sector-2. Stand behind the supervisor in Room 404, eyes on his screen, and hold F to read his PIN. Do it while no
+lab tech is looking: the HUD says SEEN BY n, and Room 404's front is glass. When he goes on break, put the drive in. It
+copies at 10% a night minute. Swap it out at 100% before he walks back. Grab a mop (the elevator is janitor-only), ride
+down and upload at the centrifuge. The night is 23:00 to 03:00 on the BIG_O clock (four real minutes). Co-op for up to
+three.
+
+Code: `packages/simulation/mission_director.h` (the server half), `mission.c` (the rulebook), `witness_sim.c` (who
+notices), `apps/lobby/src/mission_client.c` (HUD and cabinet). Numbers: PARENA `stdlib/shankpit/mission_rules.prn`.
+Level: PARENA `tools/mission_maps_gen.py` -> `mission_maps.prn`; regenerate with `scripts/gen_mission_rules.sh`.
+Test: `make test-mission`. Spec: `docs2/specs/MISSIONS.md`.
 
 ## PROTECT THE VIP: 6v6 rounds on destructible maps (2026-12-20)
 
