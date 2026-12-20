@@ -62,7 +62,7 @@ typedef struct PhysRallyRules {
     int (*steer_on_milli)(void);    /* wheel wind-on, thousandths of full lock per second */
     int (*steer_off_milli)(void);   /* and back toward centre */
     int (*power_side_cost_permille)(void);   /* traction circle: side grip the drive/brakes use up at full budget */
-    int (*yaw_headroom_permille)(void);      /* how far past its grip the car may rotate */
+    int (*yaw_headroom_permille)(int kmh);   /* how far past its grip the car may rotate, by speed */
     /* the clutch, engine braking and stalling (2026-12-20) */
     int (*engine_drag_nm)(int rpm);          /* friction + pumping off the throttle, at the crank */
     int (*engine_inertia_gm2)(void);
@@ -389,7 +389,8 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     /* the yaw the front wheels ask for, capped by what the tyres can corner at (with headroom: a rally car can be
        thrown past its grip, and the slide below is what happens then) */
     float omega = v_new * tanf(delta) / RALLY_WHEELBASE_M;          /* rad/s, positive = turning right */
-    float omega_cap = (float)R->yaw_headroom_permille() * 0.001f * (mu * RALLY_G) / (fabsf(v_new) > 3.0f ? fabsf(v_new) : 3.0f);
+    float headroom = (float)R->yaw_headroom_permille((int)(fabsf(v_new) * 3.6f)) * 0.001f;
+    float omega_cap = headroom * (mu * RALLY_G) / (fabsf(v_new) > 3.0f ? fabsf(v_new) : 3.0f);
     if (omega > omega_cap) omega = omega_cap;
     if (omega < -omega_cap) omega = -omega_cap;
     /* the handbrake swings the tail: extra rotation into the turn while the rears are locked and the car is moving */

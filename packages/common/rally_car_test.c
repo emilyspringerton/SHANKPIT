@@ -225,6 +225,20 @@ int main(void) {
         CHECK(memcmp(&a, &c, sizeof a) == 0);
     }
 
+    /* ---- low-speed turn (founder 2026-12-20: "less understeer at low speeds"): at 30 km/h on full lock the path bends as
+       tight as the tyres allow (v^2 / mu g), not wider ---- */
+    for (int surf = 0; surf < 2; surf++) {
+        BuggyState b; car_at_rest(&b, 0); g_surface = surf;
+        for (int t = 0; t < 600 && rally_speed_kmh(&b, DT) < 30.0f; t++) step(&b, 0.5f, 0.0f, 0, 0, 0);
+        float v0 = rally_forward_ms(&b, DT), h0 = atan2f(b.vx, b.vz), dist = 0;
+        for (int t = 0; t < 40; t++) { dist += sqrtf(b.vx * b.vx + b.vz * b.vz) * RALLY_M_PER_UNIT; step(&b, 0.25f, 1.0f, 0, 0, 0); }
+        float dh = fabsf(atan2f(b.vx, b.vz) - h0); if (dh > RALLY_PI) dh = 2.0f * RALLY_PI - dh;
+        float r = dist / dh, limit = v0 * v0 / ((float)rally_surface_grip_permille(surf) * 0.001f * RALLY_G);
+        printf("%s, 30 km/h, full lock: path radius %.1f m (tyre limit %.1f m)\n", surf ? "dirt" : "tarmac", r, limit);
+        CHECK(r < limit * 1.06f);   /* the old flat 1150 gave 7.8 and 10.1 m */
+    }
+    g_surface = 0;
+
     /* ==== THE CLUTCH (2026-12-20): a clutch driver can stall it ==== */
     g_surface = 0;
     {   /* a fresh clutch car sits in neutral, idling */

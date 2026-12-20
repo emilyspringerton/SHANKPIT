@@ -35,7 +35,7 @@ int rally_surface_roll_permille(int);
 int rally_steer_on_milli();
 int rally_steer_off_milli();
 int rally_power_side_cost_permille();
-int rally_yaw_headroom_permille();
+int rally_yaw_headroom_permille(int);
 int rally_steer_lock_mdeg(int);
 int rally_handbrake_rear_grip_permille();
 int rally_slide_recovery_permille();
@@ -269,8 +269,16 @@ int rally_power_side_cost_permille(void) {
     return 350;
 }
 
-int rally_yaw_headroom_permille(void) {
+int rally_yaw_headroom_permille(int kmh __attribute__((unused))) {
+    if ((kmh <= 25)) {
+    return 1900;
+    } else {
+    if ((kmh >= 55)) {
     return 1150;
+    } else {
+    return rally_lerp(1900, 1150, kmh, 25, 55);
+    }
+    }
 }
 
 int rally_steer_lock_mdeg(int kmh __attribute__((unused))) {

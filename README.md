@@ -158,6 +158,8 @@ On a phone (SHANKPIT_OG), the stick steers and the right-hand buttons turn into 
 - A five-speed sequential gearbox plus reverse. It shifts automatically until you shift yourself.
 - Launch clutch, wheelspin and grip that depends on the surface: tarmac, dirt, gravel, grass, mud.
 - Rotating-mass inertia, aero drag, a handbrake that breaks the rear loose, and steering lock that narrows with speed.
+- The car may rotate past its grip by 1.9x up to 25 km/h (hairpins pivot), easing to 1.15x by 55 km/h (power on at speed
+  stays planted): at 30 km/h on full lock it turns as tight as the tyres allow.
 - Engine braking that grows with the revs (the engine's own drag, `rally-engine-drag-nm`), so a lower gear slows you harder.
 - **A real clutch (2026-12-20), for drivers who want it.** Press the clutch once and you drive a sim car. The engine spins on
   its own, joined to the gearbox by a clutch that bites, slips and locks. Let it out with too few revs, or stop in gear

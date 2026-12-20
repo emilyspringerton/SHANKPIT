@@ -7,6 +7,11 @@
   - **Display and sound:** the dash shows CLUTCH, N, a clutch bar, "STALLED - CLUTCH IN (C) TO START" and CRANKING (`RACE_CARF_CLUTCH/STALLED/CRANKING`); a dead engine is silent.
   - **Where the numbers live:** all in PARENA `stdlib/shankpit/rally_rules.prn` (13 new rules).
   - **Verified:** `test-rally-car` with 9 new clutch checks, `test-race`, `test-engine-dsp`, plus server and racebot builds; README updated. Not verified: no window here, so nobody has driven it yet, and the lobby only compiles in CI.
+- fix(racing): **BEDROCK RACERS, less understeer at low speed.** Founder: "less understear at low speeds currently if you break down you still like cant control the vehicle".
+  - **Cause:** yesterday's power-on fix capped the car's rotation at 1.15x its grip at every speed, so slow corners pushed wide even after braking down.
+  - **Fix:** `rally-yaw-headroom-permille` now takes the speed. It is 1.9 up to 25 km/h and eases to the old 1.15 by 55 km/h, so the power-on fix still holds (4.9 degrees of nose-vs-path, was 4.5).
+  - **Result:** at 30 km/h on full lock the path radius is 7.0 m on tarmac (was 7.8, tyre limit 6.8) and 9.3 m on dirt (was 10.1, limit 9.3). New check in `test-rally-car`; the old rule fails it.
+  - **Tried and dropped:** a trail-braking bonus (more rotation on the brakes). It swung the nose without bending the path, 40-60 degree slides, so it is not in.
 
 ## 2026-12-19
 - fix(racing): **the car no longer drives tail-first.** Founder: "the car is going backwards when it should be going forwards ... steering works correctly but it looks all wonky". `draw_buggy_entity` turned the car by `180 - yaw`; the sim's forward is `(-sin yaw, -cos yaw)` and the car models put the nose at +Z, so the right turn is `180 + yaw` (same bug and same fix as #537 for players and the helicopter). The old angle only matched heading straight along Z; along X the car faced backwards, and in between it slid sideways and swung the mirror way while turning. Applies to every buggy (BEDROCK RACERS rally car, rocket car, classic buggy). Checked by the heading math, not yet on screen. The drone and plane draws still use `180 - yaw` and likely have the same bug.

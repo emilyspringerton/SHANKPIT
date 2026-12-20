@@ -33,7 +33,7 @@ int rally_slide_recovery_permille(void);
 int rally_steer_on_milli(void);
 int rally_steer_off_milli(void);
 int rally_power_side_cost_permille(void);
-int rally_yaw_headroom_permille(void);
+int rally_yaw_headroom_permille(int kmh);
 int rally_engine_drag_nm(int rpm);
 int rally_engine_inertia_gm2(void);
 int rally_idle_assist_nm(int rpm);
