@@ -131,6 +131,9 @@ jobs:
           git clone -q --depth 1 https://github.com/emilyspringerton/PARENA ../PARENA
           trap 'rm -rf ../PARENA' EXIT
           make test-buggy-wall
+          # PROTECT THE VIP: the maps build, breaches open walkable holes, the freeze, walls reset each round, a mid-round
+          # join, one full 6v6 bot match per map with both round outcomes, side swap and a balance band, determinism
+          make test-vip
           make test-hammer
           make test-held-model
           make test-camera-rig

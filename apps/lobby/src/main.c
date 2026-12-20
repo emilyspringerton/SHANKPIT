@@ -89,6 +89,7 @@ static int g_drawing_local_third_person = 0;
 #include "hamr_world_host.h" /* SURVIVAL = Hamr World: PARENA's survival game, native (hamr_world_host.c) */
 #include "race_client.h"   /* BEDROCK RACERS: HUD, rally car, sounds, the race cabinet (SECTION 656) */
 #include "race_host.h"     /* BEDROCK RACERS: the cabinet's local race server + bot processes */
+#include "vip_client.h"    /* PROTECT THE VIP: HUD, beacons, the VIP marker, the cabinet and its local server */
 #include "arcade_cabinet.h"
 #include "tyler_deck.h"   /* MODE_TYLER: the scene clock, speed slider, keep-pitch and the on-screen DJ deck */
 #include "../../../packages/simulation/tyler_clock_mod.h" /* ARCADE-0..2 (SECTION 638): the CONSTRUCT hub's arcade cabinet; decisions are PARENA lm-arcade-* */
@@ -17683,8 +17684,12 @@ void draw_scene(PlayerState *render_p) {
             app_state == STATE_GAME_LOCAL && local_state.game_mode == MODE_TYLER && g_tyler_scene == TYLER_SCENE_CONSTRUCT,
             ah->x, ah->y, ah->z);
         tyler_cabinet_draw_world(SDL_GetTicks(), ah->x, ah->y, ah->z);   /* the TYLER machine (shares the hub anchor) */
+        vip_cabinet_draw_world(SDL_GetTicks(),
+            app_state == STATE_GAME_LOCAL && local_state.game_mode == MODE_TYLER && g_tyler_scene == TYLER_SCENE_CONSTRUCT,
+            ah->x, ah->y, ah->z);   /* PROTECT THE VIP machine */
     }
     race_client_draw_world(SDL_GetTicks());   /* BEDROCK RACERS: the start gantry, the edge posts */
+    vip_client_draw_world(SDL_GetTicks());    /* PROTECT THE VIP: extraction beacons, the VIP marker, planted charges */
     draw_edu_widgets(SDL_GetTicks());
     draw_lab_world(SDL_GetTicks());
     /* The one draw_player_3rd call for "me" -- the imported-skin choice is per-client, so the skin
@@ -17717,6 +17722,8 @@ void draw_scene(PlayerState *render_p) {
     if (!render_p->third_person && render_p->state != STATE_SPECTATOR) draw_weapon_p(render_p);
     if (!race_client_active(now_ms)) draw_hud(render_p);   /* a race has its own HUD: no weapons bar, crosshair, chat */
     race_client_hud(now_ms);     /* BEDROCK RACERS: lights, laps, times, the dash, standings, results */
+    vip_client_hud(now_ms, SDL_GetKeyboardState(NULL)[SDL_SCANCODE_TAB]);   /* PROTECT THE VIP: score, roles, banners */
+    vip_cabinet_hud(now_ms);     /* PROTECT THE VIP: the prompt at the machine */
     race_menu_hud(now_ms);       /* BEDROCK RACERS: the cabinet prompt and its race setup */
     draw_widget_affordances(render_p);
     draw_garage_overlay(render_p);
@@ -19346,6 +19353,10 @@ void net_tick() {
         }
 
         NetHeader *head = (NetHeader*)buffer;
+        if (head->type == PACKET_VIP_STATE) {    /* PROTECT THE VIP: the match as the server runs it */
+            vip_client_on_packet((const unsigned char *)buffer, len, net_local_pid, SDL_GetTicks());
+            continue;
+        }
         if (head->type == PACKET_RACE_STATE) {   /* BEDROCK RACERS: the race as the server runs it */
             race_client_on_packet((const unsigned char *)buffer, len, net_local_pid, SDL_GetTicks());
             continue;
@@ -19854,6 +19865,83 @@ static float race_ground_sample(float x, float z) { int src = 0; return phys_sam
 static char g_race_saved_host[64] = "";
 static int g_race_saved_port = 0;
 
+/* ---- PROTECT THE VIP (vip_client.c): the hooks it needs from this file, and the cabinet's launch ---- */
+static void lobby_vip_apply_level(const CustomLevelData *lvl) {
+    level_boxes_apply_to_physics(lvl);
+    g_level_no_auto_traffic = 1;   /* no street traffic on a VIP map */
+    scene_load(SCENE_CUSTOM_LEVEL);
+    if (net_local_pid > 0 && net_local_pid < MAX_CLIENTS) local_state.players[net_local_pid].scene_id = SCENE_CUSTOM_LEVEL;
+    g_spray_decal_count = 0;
+    g_spray_decal_next = 0;
+}
+static int lobby_vip_player_pos(int pid, float *x, float *y, float *z) {
+    if (pid < 0 || pid >= MAX_CLIENTS || !local_state.players[pid].active) return 0;
+    *x = local_state.players[pid].x; *y = local_state.players[pid].y; *z = local_state.players[pid].z;
+    return 1;
+}
+static int lobby_vip_los(float x0, float y0, float z0, float x1, float y1, float z1) {
+    float hx, hy, hz, nx, ny, nz;
+    phys_set_scene(SCENE_CUSTOM_LEVEL);
+    if (!trace_map_boxes(x0, y0, z0, x1, y1, z1, &hx, &hy, &hz, &nx, &ny, &nz)) return 1;
+    float d2 = (hx - x0) * (hx - x0) + (hz - z0) * (hz - z0), t2 = (x1 - x0) * (x1 - x0) + (z1 - z0) * (z1 - z0);
+    return d2 >= t2 - 1.0f;
+}
+static char g_vip_saved_host[64] = "";
+static int g_vip_saved_port = 0;
+static void vip_cabinet_service(void) {
+    int port = 0;
+    if (vip_cabinet_take_launch(&port)) {
+        char server[1100] = "", err[160] = "";
+#ifdef _WIN32
+        const char *sv = "shank_server.exe";
+#elif defined(__ANDROID__)
+        const char *sv = "libshank_server.so";
+        {
+            Dl_info di;
+            if (dladdr((void *)vip_cabinet_service, &di) && di.dli_fname) {
+                char dir[1024];
+                snprintf(dir, sizeof dir, "%s", di.dli_fname);
+                char *sl = strrchr(dir, '/');
+                if (sl) *sl = 0;
+                snprintf(server, sizeof server, "%s/%s", dir, sv);
+            }
+        }
+#else
+        const char *sv = "shank_server";
+#endif
+#ifndef __ANDROID__
+        if (!lobby_app_binary_path(sv, sv, server, sizeof server)) snprintf(server, sizeof server, "%s", sv);
+#else
+        if (!server[0]) snprintf(server, sizeof server, "%s", sv);
+#endif
+        if (!vip_host_start(server, port, err, (int)sizeof err)) {
+            char msg[200];
+            snprintf(msg, sizeof msg, "CANNOT START THE MATCH: %s", err);
+            vip_cabinet_set_status(msg);
+            return;
+        }
+        snprintf(g_vip_saved_host, sizeof g_vip_saved_host, "%s", SERVER_HOST);
+        g_vip_saved_port = SERVER_PORT;
+        snprintf(SERVER_HOST, sizeof SERVER_HOST, "127.0.0.1");
+        SERVER_PORT = port;
+        vip_cabinet_set_status("");
+        app_state = STATE_GAME_NET;
+        reset_client_render_state_for_net();
+        net_requested_mode = MODE_VIP;
+        net_connect();
+        return;
+    }
+    if (vip_host_running() && app_state != STATE_GAME_NET) {
+        vip_host_stop();
+        vip_client_reset();
+        if (g_vip_saved_port) {
+            snprintf(SERVER_HOST, sizeof SERVER_HOST, "%s", g_vip_saved_host);
+            SERVER_PORT = g_vip_saved_port;
+            g_vip_saved_port = 0;
+        }
+    }
+}
+
 static void race_cabinet_service(void) {
     int mode, track, bots, port;
     if (race_menu_take_launch(&mode, &track, &bots, &port)) {
@@ -19926,6 +20014,10 @@ int main(int argc, char* argv[]) {
     rally_rules_install(); /* PARENA rally car (BEDROCK RACERS) -- the client predicts the car the server drives */
     race_client_set_ground(race_ground_sample);
     atexit(race_host_stop);
+    vip_client_set_level_apply(lobby_vip_apply_level);   /* PROTECT THE VIP: the map from its id, like a zone */
+    vip_client_set_player_pos(lobby_vip_player_pos);
+    vip_client_set_los(lobby_vip_los);
+    atexit(vip_host_stop);
     drone_rules_install(); /* PARENA quadcopters (RECON / micro FLY) */
     airplane_rules_install(); /* PARENA fixed-wing transport (C-110) */
     vehicle_burn_rules_install(); /* PARENA car fire ladder (smoke -> fire -> blast), drawn with BR's fire curve */
@@ -20936,6 +21028,13 @@ int main(int argc, char* argv[]) {
                         !g_story_phone.open && !g_orb_open && !g_chat_open && tyler_deck_key(e.key.keysym.sym)) continue;
                     /* BEDROCK RACERS: the race cabinet's setup menu owns the keys while open; F at the machine opens it */
                     if (e.type == SDL_KEYDOWN && race_menu_is_open() && race_menu_key(e.key.keysym.sym)) continue;
+                    /* PROTECT THE VIP: F at its machine hosts a 6v6 on loopback and joins it */
+                    if (app_state == STATE_GAME_LOCAL && !g_paused && !g_story_phone.open && !g_orb_open && !g_chat_open &&
+                        !e.key.repeat && e.key.keysym.sym == SDLK_f &&
+                        vip_cabinet_use(local_state.game_mode == MODE_TYLER && g_tyler_scene == TYLER_SCENE_CONSTRUCT,
+                                        local_state.players[0].x, local_state.players[0].y, local_state.players[0].z)) {
+                        continue;
+                    }
                     if (app_state == STATE_GAME_LOCAL && !g_paused && !g_story_phone.open && !g_orb_open && !g_chat_open &&
                         !e.key.repeat && e.key.keysym.sym == SDLK_f &&
                         race_cabinet_use(local_state.game_mode == MODE_TYLER && g_tyler_scene == TYLER_SCENE_CONSTRUCT,
@@ -21372,6 +21471,7 @@ int main(int argc, char* argv[]) {
                 }
             }
             race_cabinet_service();
+            vip_cabinet_service();
 #ifdef __ANDROID__
             race_menu_poll(ap_keyboard_state(), SDL_GetTicks());
             android_touch_set_racing(app_state == STATE_GAME_NET && race_client_active(SDL_GetTicks()));
@@ -21392,6 +21492,7 @@ int main(int argc, char* argv[]) {
                 /* the camera's heading is the race chase camera's (draw_scene, race_client_chase_cam) */
                 shoot = 0; secondary = 0; ability = 0; use = 0; crouch = 0;
             }
+            if (app_state == STATE_GAME_NET) vip_client_filter_input(SDL_GetTicks(), &fwd, &str, &jump, &shoot);   /* PROTECT THE VIP: the freeze */
             input_fwd = fwd; input_str = str;
             input_jump = jump; input_crouch = crouch; input_shoot = shoot; input_reload = reload; input_use = use; input_ability = ability; input_secondary = secondary; input_bike = bike; input_pheromone = pheromone;
             /* Groove combat (packages/simulation/groove_host.h): installed once, after any --job (its ROF hook

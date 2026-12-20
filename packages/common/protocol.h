@@ -255,6 +255,32 @@
  * here names its buggy id so a client can pair them. Absolute and idempotent: a dropped datagram heals on the next.
  * Bots read this packet too (apps/racebot) -- it is all they need to drive. */
 #define PACKET_RACE_STATE 29
+
+/* PACKET_VIP_STATE -- PROTECT THE VIP (MODE_VIP, packages/simulation/vip_director.h). Server -> every welcomed client,
+ * 20 Hz. The whole match as the server sees it: the map (the client builds it from the id, vip_maps.h -- geometry never
+ * crosses the wire), the phase and its clock, the round, which team escorts, the score, the VIP and their health, the
+ * extraction progress, every seat's team/role/alive/points, and the planted breach charges with their fuses. Absolute
+ * and idempotent like PACKET_RACE_STATE: a dropped one costs nothing, the next one is complete. */
+#define PACKET_VIP_STATE 30
+#define VIP_PHASE_WARMUP    0
+#define VIP_PHASE_FREEZE    1
+#define VIP_PHASE_LIVE      2
+#define VIP_PHASE_ROUND_END 3
+#define VIP_PHASE_HALFTIME  4
+#define VIP_PHASE_MATCH_END 5
+#define VIP_ROLE_VIP      0
+#define VIP_ROLE_ESCORT   1
+#define VIP_ROLE_ASSASSIN 2
+#define VIP_ROLE_NONE     3
+/* why a round ended (NetVipState.reason) */
+#define VIP_END_NONE        0
+#define VIP_END_EXTRACTED   1
+#define VIP_END_VIP_KILLED  2
+#define VIP_END_ASSASSINS_DOWN 3
+#define VIP_END_ESCORTS_DOWN   4
+#define VIP_END_TIME        5
+#define NET_VIP_MAX_SEATS   16
+#define NET_VIP_MAX_CHARGES 12
 #define NET_RACE_MAX_CARS 8
 #define RACE_PHASE_LOBBY     0
 #define RACE_PHASE_GRID      1
@@ -449,6 +475,52 @@ typedef struct {
     unsigned int race_ms;        /* the race clock (0 before the lights go out) */
     NetRaceCar cars[NET_RACE_MAX_CARS];
 } NetRaceState;
+
+/* PACKET_VIP_STATE's body (PROTECT THE VIP) -- see PACKET_VIP_STATE above. */
+typedef struct {
+    unsigned char pid;
+    unsigned char team;          /* 0 red, 1 blue */
+    unsigned char role;          /* VIP_ROLE_* this round */
+    unsigned char alive;
+    unsigned char kills;         /* this match */
+    unsigned char deaths;
+    unsigned char charges;       /* breach charges left this round */
+    unsigned char bot;
+    short points;
+} NetVipSeat;
+typedef struct {
+    float x, y, z;
+    float nx, nz;                /* the wall's outward normal: the client draws the charge flat on it */
+    unsigned short fuse_ms;      /* until it blows */
+    unsigned char team;
+    unsigned char pad;
+} NetVipCharge;
+typedef struct {
+    NetHeader hdr;
+    unsigned char map;           /* vip_maps.prn id */
+    unsigned char phase;         /* VIP_PHASE_* */
+    unsigned char round;         /* 1-based; 0 in warmup */
+    unsigned char escort_team;   /* who escorts this round */
+    unsigned char score[2];      /* rounds won: red, blue */
+    unsigned char vip_pid;       /* 255 = none */
+    unsigned char round_winner;  /* team, 255 = none yet */
+    unsigned char reason;        /* VIP_END_* */
+    unsigned char match_winner;  /* team, 2 = draw, 255 = none */
+    unsigned char extract_zone;  /* the zone the VIP stands in, 255 = none */
+    unsigned char mvp_pid;       /* the match's best, at MATCH_END; 255 otherwise */
+    unsigned int phase_left_ms;
+    unsigned int round_left_ms;
+    unsigned short extract_ms;   /* progress toward vip-extract-hold-ms */
+    unsigned short extract_need_ms;
+    short vip_health;
+    short vip_health_max;
+    unsigned char seat_count;
+    unsigned char charge_count;
+    unsigned char rounds_to_win;
+    unsigned char half_rounds;
+    NetVipSeat seats[NET_VIP_MAX_SEATS];
+    NetVipCharge charges[NET_VIP_MAX_CHARGES];
+} NetVipState;
 #pragma pack(pop)
 
 /* NetWorldClock -- see PACKET_WORLD_CLOCK's own doc comment above. A real, protocol-owned mirror
@@ -1495,7 +1567,7 @@ typedef struct {
  * STATE_SPECTATOR below) watching an AI_MODE_SCRIPTED Tyler+Hana sequence; phase 2 (level
  * construct) -- the player controls the Duck (gband_skel_npc "Leela" kit) in third person. See
  * packages/simulation/tyler_coldopen.h for the scripted-sequence coordinator. */
-typedef enum { MODE_DEATHMATCH=0, MODE_TDM=1, MODE_SURVIVAL=2, MODE_CTF=3, MODE_ODDBALL=4, MODE_LOCAL=98, MODE_NET=99, MODE_EVOLUTION=100, MODE_TDMB=101, MODE_TDMO=102, MODE_CTFB=103, MODE_CTFO=104, MODE_STORY=105, MODE_HEADED_BOT=106, MODE_STORY_CAVE=107, MODE_QUEUE=108, MODE_TYLER=109, MODE_ZOMBIES=110, MODE_RACE=111 } GameMode;
+typedef enum { MODE_DEATHMATCH=0, MODE_TDM=1, MODE_SURVIVAL=2, MODE_CTF=3, MODE_ODDBALL=4, MODE_LOCAL=98, MODE_NET=99, MODE_EVOLUTION=100, MODE_TDMB=101, MODE_TDMO=102, MODE_CTFB=103, MODE_CTFO=104, MODE_STORY=105, MODE_HEADED_BOT=106, MODE_STORY_CAVE=107, MODE_QUEUE=108, MODE_TYLER=109, MODE_ZOMBIES=110, MODE_RACE=111, MODE_VIP=112 } GameMode;
 typedef enum {
     STORY_PHASE_CUTSCENE = 0,    /* intro cutscene (TYLER episode — Tyler arrives) */
     STORY_PHASE_PLAYING = 1,

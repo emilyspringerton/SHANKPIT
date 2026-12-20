@@ -54,6 +54,7 @@ The current lobby/game flow exposes these core modes:
 - **TDMB** — local team deathmatch with bots
 - **CTFB** — local capture the flag with bots. :contentReference[oaicite:5]{index=5}
 - **BEDROCK RACERS** — rally racing (`MODE_RACE`), started from the arcade cabinet in the CONSTRUCT hub; see below.
+- **PROTECT THE VIP** — 6v6 rounds on destructible maps (`MODE_VIP`), from its cabinet in the CONSTRUCT hub; see below.
 
 Internally, the client also recognizes additional local mode IDs such as `battle`, `tdm`, `training`, `recorder`, and `garage`, but the player-facing lobby is currently centered on the six modes above. :contentReference[oaicite:6]{index=6}
 
@@ -129,6 +130,49 @@ fighter). Seen in the real client under Xvfb; not played on Windows itself.
 `./bin/shank_lobby` has no title screen or main menu: it drops straight into a ZOMBIES game -- with **BRAWLPIT in
 front of it** since 2026-11-08 (next section; `--no-level` boots the world alone). Esc goes to the legacy menu (in the
 world view); `--menu` starts there instead. Explicit flags (`--survival`, `--lab`, `--city`, `--edit-map`) still win.
+
+## PROTECT THE VIP: 6v6 rounds on destructible maps (2026-12-20)
+
+Founder: *"protect the VIP mode? give it a full game treatment use shankpit fps server for server authoritative have it be
+6 v 6 build out special levels in the shankpit engine using the destructable terrain thoughtfully"*. PROTECT THE VIP is
+`MODE_VIP` (112) on `shank_server --vip`. Every rule is PARENA (`PARENA/stdlib/shankpit/vip_rules.prn`), every map is PARENA
+(`vip_maps.prn`, authored with `PARENA/tools/vip_maps_gen.py`), both compiled in by `scripts/gen_vip_rules.sh`. Design and
+numbers: `docs2/specs/PROTECT_THE_VIP.md`.
+
+**Play it.** In the CONSTRUCT hub walk to the black-and-gold stand-up machine beside BEDROCK RACERS and press **F**: the
+lobby starts `shank_server --vip` on UDP 6978 (loopback) and joins it; bots take the other eleven seats. Or run
+`shank_server --vip [--vip-map 0|1] --port N` anywhere and join it with `shank_lobby --menu --no-level --host H --port N --join`.
+
+**The game.**
+- Two teams of six. Each round one team escorts. One of them is the VIP: 260 health, pistol or knife, a little slower. The
+  escort gets the VIP to either extraction (the green beacons) and holds it there for 3 s. The assassins (red beacons) kill
+  the VIP, wipe the escort, or run out the 2:00 clock.
+- One life a round. Sides swap after round 6, first to 7 wins, and 6-6 plays a decider round. Then the next map.
+- Loadouts: everyone has the rifle, magnum, blades and the hammer. Escorts add the shotgun (close screen), assassins add the
+  sniper (long sightlines).
+- **Breach charges:** every player but the VIP carries one. Hold **F** on brick, wood or glass for 0.4 s. It blows 2.5 s later
+  with a rocket's force: a walkable hole in brick or wood, only a crater in concrete, nothing on metal. Walls stand again
+  every round.
+
+**The maps** speak one material language: metal is the skeleton (never breaks), concrete is where you hold, brick is where you
+break through, wood is cover that wears away, glass is sight without cover.
+- **EMBASSY:** the VIP walks out of a besieged embassy toward a helipad or a garage. The compound has one gate; two brick
+  sections in its walls are the breach routes, for the escort going out or the assassins coming in.
+- **RAILYARD:** out of a brick engine depot, across a yard of metal containers laid so no lane is a straight shot, past the
+  brick signal box, to the train or the road gate.
+- **OLD TOWN:** authored but out of the rotation. Bots won only 13% of escort rounds there, so it needs work first.
+
+**Bots** fill every empty seat and play the objective:
+- The VIP waits until an escort is ahead on its route, and backs off when it sees an enemy.
+- Escorts walk ahead of the VIP along its path.
+- One escort and one assassin plant their side's authored breach.
+- Two assassins hold each zone; the rest hunt where their team last saw the VIP.
+- They path on a grid rebuilt the moment a wall comes down, so every blown breach becomes a route.
+
+**Status:** `make test-vip` plays real bot matches headless. Over two matches the escorts won 11 rounds and the assassins 12;
+bots blew 30 walls open. A scripted UDP client and the real lobby (under Xvfb) joined a live server and showed the warmup,
+the round banner, the HUD and live play. Not yet played by a person. No spectator camera for the dead (you wait out the
+round). No voice or sound cues.
 
 ## BEDROCK RACERS: rally racing as a SHANKPIT game mode (2026-12-19)
 
