@@ -272,6 +272,7 @@ static inline void shankpit_apply_usercmd_inputs(PlayerState *p, const UserCmd *
     p->in_paint_prev = (cmd->buttons & BTN_PAINT_PREV) != 0;
     p->in_gear_up = (cmd->buttons & BTN_GEAR_UP) != 0;
     p->in_gear_down = (cmd->buttons & BTN_GEAR_DOWN) != 0;
+    p->in_clutch = (float)((cmd->buttons & BTN_CLUTCH_MASK) >> BTN_CLUTCH_SHIFT) / 15.0f;
 
     if (cmd->weapon_idx >= 0 && cmd->weapon_idx < MAX_WEAPONS) {
         p->current_weapon = cmd->weapon_idx;

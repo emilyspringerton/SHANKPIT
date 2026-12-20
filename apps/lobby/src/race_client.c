@@ -91,6 +91,7 @@ int race_client_my_buggy(void) {
 /* ---------------------------------------------------------------------------------------------------------------- */
 /* input                                                                                                            */
 static float g_last_throttle = 0.0f;
+static float g_last_clutch = 0.0f;   /* the pedal this client is asking for, 0..1 (the dash draws it) */
 
 void race_client_drive_input(const Uint8 *k, SDL_GameController *pad, float *fwd, float *str, int *jump, int *reload) {
     float thr = 0.0f, brk = 0.0f, st = 0.0f;
@@ -124,6 +125,16 @@ void race_client_drive_input(const Uint8 *k, SDL_GameController *pad, float *fwd
 
 int race_client_cmd_buttons(const Uint8 *k, SDL_GameController *pad) {
     int b = 0;
+    /* the clutch: C held is the pedal floored; a pad's right stick pulled back is an analog pedal, X floors it */
+    float cl = 0.0f;
+    if (k && k[SDL_SCANCODE_C]) cl = 1.0f;
+    if (pad) {
+        float ry = (float)SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_RIGHTY) / 32767.0f;
+        if (ry > 0.1f) { float a = (ry - 0.1f) / 0.85f; if (a > cl) cl = a > 1.0f ? 1.0f : a; }
+        if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_X)) cl = 1.0f;
+    }
+    g_last_clutch = cl;
+    b |= (int)((unsigned)(cl * 15.0f + 0.5f) << BTN_CLUTCH_SHIFT);
     if (k && (k[SDL_SCANCODE_E] || k[SDL_SCANCODE_LSHIFT])) b |= BTN_GEAR_UP;
     if (k && (k[SDL_SCANCODE_Q] || k[SDL_SCANCODE_LCTRL])) b |= BTN_GEAR_DOWN;
     if (pad && SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) b |= BTN_GEAR_UP;
@@ -251,6 +262,7 @@ void race_client_audio(unsigned int now_ms, float throttle_input) {
         if (c->flags & RACE_CARF_HELD && !own) thr = 300;
         int kmh = c->kmh_x10 / 10;
         float gain = rally_audio_engine_gain_pm(own, (int)d, thr) * 0.001f;
+        if ((c->flags & RACE_CARF_STALLED) && !(c->flags & RACE_CARF_CRANKING)) gain = 0.0f;   /* a dead engine */
         float bright = rally_audio_bright_pm(thr, c->rpm) * 0.001f;
         float pan = own ? 0.0f : pan_from(lx, lz, lyaw, c->x, c->z);
         float skid = rally_audio_skid_gain_pm(c->slip, kmh) * 0.001f;
@@ -259,7 +271,7 @@ void race_client_audio(unsigned int now_ms, float throttle_input) {
                          rally_audio_skid_hz(c->surface), rally_audio_limiter(c->rpm));
         int pid = c->player_id;
         if (pid < MAX_CLIENTS) {
-            if (g_prev_gear[pid] > 0 && c->gear > g_prev_gear[pid]) {
+            if (g_prev_gear[pid] > 0 && g_prev_gear[pid] != 255 && c->gear != 255 && c->gear > g_prev_gear[pid]) {
                 int pg = rally_audio_pop_gain_pm(thr, 1);
                 if (pg > 0) audio_engine_pop(v, pg * 0.001f * (own ? 1.0f : gain * 1.5f));
             }
@@ -696,9 +708,21 @@ void race_client_hud(unsigned int now_ms) {
         text2d(b, dx, dy + 118, 7.0f, 1.0f, 1.0f, 1.0f);
         text2d("KM/H", dx + 132, dy + 118, 2.2f, 0.8f, 0.8f, 0.85f);
         if (me->gear == 0) snprintf(b, sizeof b, "R");
+        else if (me->gear == 255) snprintf(b, sizeof b, "N");
         else snprintf(b, sizeof b, "%d", me->gear);
         text2d(b, dx + 300, dy + 118, 7.0f, 1.0f, 0.85f, 0.25f);
-        text2d((me->flags & RACE_CARF_MANUAL) ? "MANUAL" : "AUTO", dx + 280, dy + 56, 1.8f, 0.75f, 0.8f, 0.9f);
+        text2d((me->flags & RACE_CARF_CLUTCH) ? "CLUTCH" : (me->flags & RACE_CARF_MANUAL) ? "MANUAL" : "AUTO",
+               dx + 280, dy + 56, 1.8f, 0.75f, 0.8f, 0.9f);
+        if (me->flags & RACE_CARF_CLUTCH) {
+            /* the clutch pedal: a bar at the dash's left edge, amber across the bite */
+            rect2d(dx - 40, dy, 14, 110, 0.1f, 0.1f, 0.1f, 0.7f);
+            float c = g_last_clutch, bite = c > 0.18f && c < 0.72f;
+            rect2d(dx - 40, dy, 14, 110.0f * c, bite ? 1.0f : 0.5f, bite ? 0.75f : 0.8f, bite ? 0.2f : 1.0f, 0.95f);
+        }
+        if (me->flags & RACE_CARF_STALLED) {
+            if ((me->flags & RACE_CARF_CRANKING) && ((now_ms / 120) & 1)) text2d_c("CRANKING", 640, 430, 3.2f, 1.0f, 0.85f, 0.3f);
+            else if (!(me->flags & RACE_CARF_CRANKING)) text2d_c("STALLED - CLUTCH IN (C) TO START", 640, 430, 3.2f, 1.0f, 0.35f, 0.25f);
+        }
         float rpm = (float)me->rpm, maxr = 8000.0f, red = (float)rally_redline_rpm();
         int segs = 28;
         int limiting = me->rpm >= (unsigned short)(rally_limiter_rpm() - 80);

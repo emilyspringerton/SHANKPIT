@@ -39,6 +39,19 @@ int rally_yaw_headroom_permille();
 int rally_steer_lock_mdeg(int);
 int rally_handbrake_rear_grip_permille();
 int rally_slide_recovery_permille();
+int rally_engine_drag_nm(int);
+int rally_engine_inertia_gm2();
+int rally_idle_assist_nm(int);
+int rally_stall_rpm();
+int rally_crank_pedal_permille();
+int rally_crank_ticks();
+int rally_bump_start_rpm();
+int rally_clutch_capacity_nm();
+int rally_clutch_engage_permille(int);
+int rally_clutch_press_milli();
+int rally_clutch_release_milli();
+int rally_clutch_shift_pedal_permille();
+int rally_overrev_rpm();
 
 int rally_mass_kg(void) {
     return 1230;
@@ -282,5 +295,73 @@ int rally_handbrake_rear_grip_permille(void) {
 
 int rally_slide_recovery_permille(void) {
     return 180;
+}
+
+int rally_engine_drag_nm(int rpm __attribute__((unused))) {
+    return (18 + ((9 * ((rpm > 0) ? rpm : 0)) / 1000));
+}
+
+int rally_engine_inertia_gm2(void) {
+    return 180;
+}
+
+int rally_idle_assist_nm(int rpm __attribute__((unused))) {
+    if ((rpm >= rally_idle_rpm())) {
+    return 0;
+    } else {
+    if ((rpm <= (rally_idle_rpm() - 200))) {
+    return 90;
+    } else {
+    return ((90 * (rally_idle_rpm() - rpm)) / 200);
+    }
+    }
+}
+
+int rally_stall_rpm(void) {
+    return 480;
+}
+
+int rally_crank_pedal_permille(void) {
+    return 900;
+}
+
+int rally_crank_ticks(void) {
+    return 45;
+}
+
+int rally_bump_start_rpm(void) {
+    return 750;
+}
+
+int rally_clutch_capacity_nm(void) {
+    return 485;
+}
+
+int rally_clutch_engage_permille(int pedal_pm __attribute__((unused))) {
+    if ((pedal_pm >= 720)) {
+    return 0;
+    } else {
+    if ((pedal_pm <= 180)) {
+    return 1000;
+    } else {
+    return (((720 - pedal_pm) * (720 - pedal_pm)) / 292);
+    }
+    }
+}
+
+int rally_clutch_press_milli(void) {
+    return 9000;
+}
+
+int rally_clutch_release_milli(void) {
+    return 2500;
+}
+
+int rally_clutch_shift_pedal_permille(void) {
+    return 600;
+}
+
+int rally_overrev_rpm(void) {
+    return 9800;
 }
 

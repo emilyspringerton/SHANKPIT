@@ -872,6 +872,9 @@ static inline void buggy_tick_all(unsigned int now_ms) {
                 rin = rally_input_from_axes(occ->in_drive_fwd, occ->in_drive_steer, occ->in_jump,
                                             occ->in_gear_up, occ->in_gear_down);
                 if ((occ->in_gear_up || occ->in_gear_down) && !b->manual) b->manual = 1;
+                rin.clutch = occ->in_clutch;
+                /* touching the clutch hands it, and the box, to the driver for good: from then the engine can stall */
+                if (occ->in_clutch > 0.05f && !b->clutch_manual) { b->clutch_manual = 1; b->manual = 1; }
             }
             simulate_rally_car_state(b, &rin, SHANKPIT_NET_FIXED_DT);
         } else

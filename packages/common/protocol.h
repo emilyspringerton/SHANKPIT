@@ -275,6 +275,9 @@
 #define RACE_CARF_MANUAL    4
 #define RACE_CARF_RECOVER   8   /* just put back on the track */
 #define RACE_CARF_HELD      16  /* on the grid, held by the lights */
+#define RACE_CARF_CLUTCH    32  /* the driver works the clutch (it can stall) */
+#define RACE_CARF_STALLED   64  /* the engine is dead: clutch in to crank it */
+#define RACE_CARF_CRANKING 128  /* the starter is turning it */
 
 #define NET_EMPIRE_MAX_NODES 16 /* must match EU_MAX_NODES (empire_units.h) */
 #define NET_EMPIRE_MAX_CELLS 32 /* must match EU_MAX_CLAIM_CELLS (empire_units.h) */
@@ -720,6 +723,10 @@ typedef struct {
 #define BTN_PAINT_PREV 1024  /* '[' -- previous spray-can colour */
 #define BTN_GEAR_UP   4096   /* BEDROCK RACERS: sequential shift up (E / right bumper) -- rally car only */
 #define BTN_GEAR_DOWN 8192   /* BEDROCK RACERS: sequential shift down (Q / left bumper) -- rally car only */
+/* BEDROCK RACERS: the clutch pedal, 0 (foot off) .. 15 (floored), in bits 14-17 -- C held = 15, a pad's right stick pulled
+   back = analog. Rally car only; the car rate-limits the pedal (PARENA rally-clutch-press/release-milli). */
+#define BTN_CLUTCH_SHIFT 14
+#define BTN_CLUTCH_MASK  (15u << BTN_CLUTCH_SHIFT)
 #define BTN_ABILITY_2 2048   /* secondary fire -- right mouse button, and the controller's LEFT
     trigger (fire is the right trigger, so the left one was the only unclaimed shoulder/shoulder-
     adjacent control). Deliberately its own bit rather than reusing BTN_ABILITY_1: the sniper's zoom
@@ -955,6 +962,7 @@ typedef struct {
     /* BEDROCK RACERS rally car: shift buttons, and the stick/keys before shankpit_apply_usercmd_inputs normalises
        fwd/strafe into a unit walk vector (a car wants full throttle AND full lock at once). */
     int in_gear_up; int in_gear_down;
+    float in_clutch;   /* the clutch pedal the driver asks for, 0 (foot off) .. 1 (floored), from BTN_CLUTCH_MASK */
     float in_drive_fwd; float in_drive_steer;
     int current_weapon; int ammo[MAX_WEAPONS];
     int reload_timer; int attack_cooldown;
@@ -1173,6 +1181,13 @@ typedef struct {
     float slip;           /* 0..1: how hard the tyres are sliding (sideways or spinning) -- sound and smoke */
     int wheelspin;        /* 1 when the drive exceeded traction this tick */
     int braking;          /* 1 when the brakes or handbrake are on (brake lights) */
+    /* THE CLUTCH (2026-12-20, rally_car.h): appended last for the same reason. clutch_manual != 0 once the driver has
+       touched the clutch: from then the engine is its own spinning mass joined to the box by the clutch, and it can stall. */
+    int clutch_manual;
+    float clutch_pedal;   /* where the pedal is, 0 (foot off, engaged) .. 1 (floored, free) */
+    int clutch_locked;    /* 1 while the engine and the gearbox turn together (no slip) */
+    int stalled;          /* 1 = the engine is dead */
+    int crank_ticks;      /* how long the starter has been turning it */
 } BuggyState;
 
 /* ---- VESSEL (SP-ARCH-VES-001) ---------------------------------------------------------------------------------
