@@ -293,7 +293,7 @@ static inline void race_director_hold_on_grid(int i) {
     b->x = gx; b->z = gz; b->yaw = gy;
     b->vx = b->vz = 0.0f;
     b->rpm = rpm; b->manual = manual;
-    b->gear = gear < 1 ? 1 : gear;
+    b->gear = b->clutch_manual ? (gear == 0 ? RALLY_GEAR_N : gear) : (gear < 1 ? 1 : gear);
     PlayerState *p = &local_state.players[i];
     p->x = b->x; p->z = b->z;
 }
@@ -618,6 +618,8 @@ static inline void race_director_pack(NetRaceState *rs, unsigned int now) {
             c->surface = (unsigned short)b->surface;
             c->flags = (unsigned char)((b->braking ? RACE_CARF_BRAKING : 0) | (b->wheelspin ? RACE_CARF_WHEELSPIN : 0) |
                                        (b->manual ? RACE_CARF_MANUAL : 0) | (now < en->recover_flash_until ? RACE_CARF_RECOVER : 0) |
+                                       (b->clutch_manual ? RACE_CARF_CLUTCH : 0) | (b->stalled ? RACE_CARF_STALLED : 0) |
+                                       (b->stalled && b->crank_ticks > 0 ? RACE_CARF_CRANKING : 0) |
                                        (g_race.phase <= RACE_PHASE_COUNTDOWN ? RACE_CARF_HELD : 0));
             c->x = b->x; c->z = b->z; c->yaw = b->yaw;
         } else {

@@ -9,6 +9,11 @@
  *   - a five-speed SEQUENTIAL BOX + reverse with a final drive: the automatic shifts on PARENA's rpm points, or the
  *     driver shifts (manual = 1, BTN_GEAR_UP / BTN_GEAR_DOWN); a shift takes rally-shift-ticks with no drive;
  *     reverse engages from a standstill on the brake, first from reverse on the throttle;
+ *   - THE CLUTCH (2026-12-20): touch the clutch control and the engine becomes its own spinning mass, joined to the box
+ *     by a dry clutch the driver works (rally_clutch_drive below): it slips, it locks, off the throttle it is the engine
+ *     braking, and let it bite with too few revs and the car drags the engine under its stall speed -- it dies. The
+ *     starter (clutch in, or neutral) or a bump start brings it back. A clutch driver gets a neutral (RALLY_GEAR_N)
+ *     between first and reverse. Until the clutch is touched the old self-slipping launch runs and nothing stalls;
  *   - TRACTION: the drive, the brakes and the cornering all draw on one grip budget (mu * m * g), mu from the surface
  *     under the car -- so the car spins its wheels off the line on gravel, and slides when it is asked to turn harder
  *     than the tyres hold. The handbrake locks the rears: it brakes and lets the tail come round.
@@ -29,6 +34,7 @@
 #define RALLY_G 9.81f
 #define RALLY_AIR_DENSITY 1.2f
 #define RALLY_PI 3.14159265358979323846f
+#define RALLY_GEAR_N (-1)              /* neutral: only a clutch driver selects it (255 on the wire) */
 
 typedef struct PhysRallyRules {
     int (*mass_kg)(void);
@@ -56,7 +62,21 @@ typedef struct PhysRallyRules {
     int (*steer_on_milli)(void);    /* wheel wind-on, thousandths of full lock per second */
     int (*steer_off_milli)(void);   /* and back toward centre */
     int (*power_side_cost_permille)(void);   /* traction circle: side grip the drive/brakes use up at full budget */
-    int (*yaw_headroom_permille)(void);      /* how far past its grip the car may rotate */
+    int (*yaw_headroom_permille)(int kmh);   /* how far past its grip the car may rotate, by speed */
+    /* the clutch, engine braking and stalling (2026-12-20) */
+    int (*engine_drag_nm)(int rpm);          /* friction + pumping off the throttle, at the crank */
+    int (*engine_inertia_gm2)(void);
+    int (*idle_assist_nm)(int rpm);          /* the ECU holding idle */
+    int (*stall_rpm)(void);
+    int (*crank_ticks)(void);
+    int (*crank_pedal_permille)(void);
+    int (*bump_start_rpm)(void);
+    int (*clutch_capacity_nm)(void);
+    int (*clutch_engage_permille)(int pedal_pm);
+    int (*clutch_press_milli)(void);
+    int (*clutch_release_milli)(void);
+    int (*clutch_shift_pedal_permille)(void);
+    int (*overrev_rpm)(void);
 } PhysRallyRules;
 
 static const PhysRallyRules *g_phys_rally_rules = 0;
@@ -80,6 +100,7 @@ typedef struct {
     int handbrake;
     int shift_up;
     int shift_down;
+    float clutch;     /* the pedal the driver asks for, 0 (foot off) .. 1 (floored); the car moves the pedal at foot speed */
 } RallyInput;
 
 /* One stick axis (forward > 0, back < 0) to throttle/brake. In reverse the pedals swap: back drives, forward brakes --
@@ -93,15 +114,21 @@ static inline RallyInput rally_input_from_axes(float fwd, float steer, int handb
     in.handbrake = handbrake ? 1 : 0;
     in.shift_up = shift_up ? 1 : 0;
     in.shift_down = shift_down ? 1 : 0;
+    in.clutch = 0.0f;
     return in;
 }
 
-/* A fresh rally car at rest in first, engine idling. */
+/* A fresh rally car at rest in first (in neutral for a clutch driver), engine idling. clutch_manual is the driver's and
+   stays, like the box. */
 static inline void rally_car_reset(BuggyState *b, int manual) {
     b->rally = 1;
     b->rocket = 0;
     b->rpm = g_phys_rally_rules ? (float)g_phys_rally_rules->idle_rpm() : 950.0f;
-    b->gear = 1;
+    b->gear = b->clutch_manual ? RALLY_GEAR_N : 1;
+    b->clutch_pedal = 0.0f;
+    b->clutch_locked = 0;
+    b->stalled = 0;
+    b->crank_ticks = 0;
     b->shift_ticks = 0;
     b->manual = manual ? 1 : 0;
     b->shift_prev = 0;
@@ -131,6 +158,87 @@ static inline float rally_rpm_for_gear(const PhysRallyRules *R, int gear, float 
     return fabsf(v_ms) / (2.0f * RALLY_PI * r) * 60.0f * ratio;
 }
 
+/* THE CLUTCH. The engine (b->rpm, its own inertia) and the gearbox's input shaft (the wheels through the gear) meet at
+   the clutch. While they slip the clutch passes at most what the pedal lets it -- and never more than the tyres can push
+   back, past which the wheels spin -- each way: the engine pulls the car (drive) or the car pulls the engine (engine
+   braking, or a stall). When their speeds meet and the clutch can carry the engine's torque, they lock and turn together.
+   Returns the drive force along the nose (N) and says whether the wheels spin; the caller finishes the engine with
+   rally_clutch_settle once the car's new speed is known. */
+static inline float rally_clutch_drive(BuggyState *b, const PhysRallyRules *R, float v, float throttle, int shifting,
+                                       float grip_n, float dt) {
+    const float wr = (float)R->wheel_radius_mm() * 0.001f;
+    const float eff = (float)R->drivetrain_eff_permille() * 0.001f;
+    const float inertia = (float)R->engine_inertia_gm2() * 0.001f;
+    const int in_gear = b->gear != RALLY_GEAR_N;
+    const float ratio = in_gear ? (float)R->gear_ratio_milli(b->gear) * 0.001f * (float)R->final_drive_milli() * 0.001f : 0.0f;
+    const float dir = b->gear == 0 ? -1.0f : 1.0f;
+    const float to_rpm = 60.0f / (2.0f * RALLY_PI);
+    /* the speed the wheels would turn the engine at through this gear (negative = rolling against it) */
+    float shaft_rpm = in_gear ? dir * v / wr * ratio * to_rpm : 0.0f;
+    int rpm_i = (int)b->rpm;
+    /* a dog-box shift cuts the ignition and opens the drive */
+    float th = (!b->stalled && !shifting) ? throttle : 0.0f;
+    float te = b->stalled ? -(float)R->engine_drag_nm(rpm_i)
+                          : th * (float)R->torque_nm(rpm_i) - (1.0f - th) * (float)R->engine_drag_nm(rpm_i)
+                            + (float)R->idle_assist_nm(rpm_i);
+    if (b->rpm <= 0.0f && te < 0.0f) te = 0.0f;                        /* a stopped engine does not turn backwards */
+    int pedal_pm = (int)(b->clutch_pedal * 1000.0f + 0.5f);
+    float cap = (in_gear && !shifting) ? (float)R->clutch_capacity_nm() * (float)R->clutch_engage_permille(pedal_pm) * 0.001f : 0.0f;
+    float tyre_cap = (ratio > 0.0f) ? grip_n * wr / (ratio * eff) : 0.0f;     /* crank torque the tyres can push back */
+    float link = cap < tyre_cap ? cap : tyre_cap;
+    float tc;                                                          /* crank torque through the clutch, + drives the car */
+    if (b->clutch_locked && cap > 0.0f && fabsf(te) <= link) {
+        tc = te;
+    } else {
+        b->clutch_locked = 0;
+        float slip = b->rpm - shaft_rpm;
+        tc = slip > 0.0f ? link : (slip < 0.0f ? -link : 0.0f);
+        float d_rpm = (te - tc) / inertia * dt * to_rpm;
+        /* the plates meet this tick: lock, if the clutch can carry what the engine makes */
+        if (cap > 0.0f && fabsf(te) <= link && ((slip > 0.0f && b->rpm + d_rpm <= shaft_rpm) || (slip < 0.0f && b->rpm + d_rpm >= shaft_rpm)
+                                                 || fabsf(slip) < 15.0f)) {
+            b->clutch_locked = 1;
+            tc = te;
+        } else {
+            b->rpm += d_rpm;
+        }
+    }
+    b->wheelspin = (!b->clutch_locked && cap > tyre_cap && fabsf(tc) >= tyre_cap * 0.999f && th > 0.05f && tc > 0.0f) ? 1 : 0;
+    float drive = dir * tc * ratio * eff / wr;
+    if (drive > grip_n) drive = grip_n;
+    if (drive < -grip_n) drive = -grip_n;
+    return drive;
+}
+
+/* After the car has moved: a locked engine turns with the wheels; then stalling, the starter and bump starts. */
+static inline void rally_clutch_settle(BuggyState *b, const PhysRallyRules *R, float v_new) {
+    if (b->clutch_locked && b->gear != RALLY_GEAR_N) {
+        float ratio = (float)R->gear_ratio_milli(b->gear) * 0.001f * (float)R->final_drive_milli() * 0.001f;
+        float dir = b->gear == 0 ? -1.0f : 1.0f;
+        b->rpm = dir * v_new / ((float)R->wheel_radius_mm() * 0.001f) * ratio * (60.0f / (2.0f * RALLY_PI));
+    }
+    if (b->rpm < 0.0f) b->rpm = 0.0f;
+    if (b->rpm > (float)R->overrev_rpm()) b->rpm = (float)R->overrev_rpm();
+    int pedal_pm = (int)(b->clutch_pedal * 1000.0f + 0.5f);
+    if (!b->stalled) {
+        if (b->rpm < (float)R->stall_rpm()) { b->stalled = 1; b->crank_ticks = 0; }    /* it dies */
+        return;
+    }
+    /* dead: the car rolling in gear, clutch out, spins it fast enough to fire */
+    if (b->gear != RALLY_GEAR_N && R->clutch_engage_permille(pedal_pm) > 500 && b->rpm >= (float)R->bump_start_rpm()) {
+        b->stalled = 0; b->crank_ticks = 0;
+        return;
+    }
+    /* the starter: clutch in (or in neutral) and hold it */
+    if (pedal_pm >= R->crank_pedal_permille() || b->gear == RALLY_GEAR_N) {
+        b->crank_ticks++;
+        if (b->rpm < 260.0f) b->rpm = 260.0f;                           /* the starter turning it over */
+        if (b->crank_ticks >= R->crank_ticks()) { b->stalled = 0; b->crank_ticks = 0; b->rpm = (float)R->idle_rpm(); }
+    } else {
+        b->crank_ticks = 0;
+    }
+}
+
 static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in, float dt) {
     const PhysRallyRules *R = g_phys_rally_rules;
     if (!b || !b->active || !R || dt <= 0.0f) return;
@@ -152,6 +260,18 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     float roll = (float)R->surface_roll_permille(b->surface) * 0.001f;
     float grip_n = b->grounded ? mu * m * RALLY_G : 0.0f;   /* the whole tyre budget, newtons */
 
+    /* ---- the clutch pedal: the foot moves it at its own speed ---- */
+    const int clutch_mode = b->clutch_manual;
+    if (clutch_mode) {
+        float want_p = in->clutch < 0.0f ? 0.0f : (in->clutch > 1.0f ? 1.0f : in->clutch);
+        float rate = (float)(want_p > b->clutch_pedal ? R->clutch_press_milli() : R->clutch_release_milli()) * 0.001f * dt;
+        float dp = want_p - b->clutch_pedal;
+        b->clutch_pedal += dp > rate ? rate : (dp < -rate ? -rate : dp);
+    } else {
+        b->clutch_pedal = 0.0f;
+    }
+    const int clutch_in = clutch_mode && (int)(b->clutch_pedal * 1000.0f + 0.5f) >= R->clutch_shift_pedal_permille();
+
     /* ---- the gearbox: the driver's shifts (edge), reverse, the automatic ---- */
     int up = in->shift_up && !(b->shift_prev & 1);
     int down = in->shift_down && !(b->shift_prev & 2);
@@ -160,7 +280,12 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     float fwd_throttle = b->gear == 0 ? in->brake : in->throttle;
     int target = b->gear;
     if (b->shift_ticks <= 0) {
-        if (b->manual) {
+        if (clutch_mode) {
+            /* R - N - 1 - 2 - 3 - 4 - 5 */
+            if (up && b->gear < ngear) target = b->gear == 0 ? RALLY_GEAR_N : (b->gear == RALLY_GEAR_N ? 1 : b->gear + 1);
+            if (down) target = b->gear == RALLY_GEAR_N ? 0 : (b->gear == 1 ? RALLY_GEAR_N : (b->gear > 1 ? b->gear - 1 : b->gear));
+            if (target == 0 && b->gear != 0 && fabsf(v) > 1.5f) target = b->gear;   /* no reverse on the move */
+        } else if (b->manual) {
             if (up && b->gear < ngear) target = b->gear + 1;
             if (down && b->gear > 0) target = b->gear - 1;
             if (target == 0 && fabsf(v) > 1.5f) target = b->gear;          /* no reverse on the move */
@@ -169,8 +294,11 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
             target = R->auto_gear(b->gear, (int)b->rpm, (int)rpm_below, (int)(fwd_throttle * 1000.0f));
         }
     }
-    /* reverse from a standstill on the brake, and back to first on the throttle -- both boxes */
-    if (b->gear >= 1 && in->brake > 0.5f && in->throttle < 0.05f && fabsf(v) < 0.6f) {
+    /* reverse from a standstill on the brake, and back to first on the throttle -- both boxes (a clutch driver selects
+       reverse himself) */
+    if (clutch_mode) {
+        b->reverse_hold = 0;
+    } else if (b->gear >= 1 && in->brake > 0.5f && in->throttle < 0.05f && fabsf(v) < 0.6f) {
         if (++b->reverse_hold > 20) { target = 0; b->reverse_hold = 0; }
     } else if (b->gear == 0 && in->throttle > 0.5f && fabsf(v) < 0.6f) {
         target = 1;
@@ -180,7 +308,8 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     }
     if (target != b->gear) {
         /* into or out of reverse is a clutch-in move, not a sequential shift: no delay */
-        b->shift_ticks = (target == 0 || b->gear == 0) ? 0 : R->shift_ticks();
+        b->shift_ticks = (target <= 0 || b->gear <= 0 || clutch_in) ? 0 : R->shift_ticks();
+        if (clutch_mode) b->clutch_locked = 0;
         b->gear = target;
     }
     float throttle = b->gear == 0 ? in->brake : in->throttle;
@@ -188,6 +317,12 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     int shifting = b->shift_ticks > 0;
     if (shifting) b->shift_ticks--;
 
+    float dir = b->gear == 0 ? -1.0f : 1.0f;
+    float ratio = b->gear == RALLY_GEAR_N ? 0.0f : (float)R->gear_ratio_milli(b->gear) * 0.001f * fd;
+    float drive = 0.0f;
+    if (clutch_mode) {
+        drive = rally_clutch_drive(b, R, v, throttle, shifting, grip_n, dt);
+    } else {
     /* ---- the engine ---- */
     float wheel_rpm_engine = rally_rpm_for_gear(R, b->gear, v);
     float launch = (float)R->launch_rpm();
@@ -207,20 +342,19 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     if (b->rpm < idle * 0.9f) b->rpm = idle * 0.9f;
 
     /* ---- longitudinal forces (newtons along the nose) ---- */
-    float dir = b->gear == 0 ? -1.0f : 1.0f;
-    float ratio = (float)R->gear_ratio_milli(b->gear) * 0.001f * fd;
     float eff = (float)R->drivetrain_eff_permille() * 0.001f;
-    float drive = 0.0f;
     if (!shifting && throttle > 0.0f && b->rpm < limiter) {
         drive = dir * throttle * (float)R->torque_nm((int)b->rpm) * ratio * eff / wr;
     } else if (!shifting && throttle <= 0.0f && fabsf(v) > 0.5f) {
-        drive = -(v > 0.0f ? 1.0f : -1.0f) * (float)R->engine_brake_nm() * ratio / wr;   /* engine braking */
+        /* engine braking: the engine's drag at these revs, back through the gear */
+        drive = -(v > 0.0f ? 1.0f : -1.0f) * (float)R->engine_drag_nm((int)b->rpm) * ratio / wr;
     }
     b->wheelspin = 0;
     float long_budget = grip_n;
     if (fabsf(drive) > long_budget) {
         b->wheelspin = throttle > 0.0f;
         drive = drive > 0.0f ? long_budget : -long_budget;
+    }
     }
     float brake_f = 0.0f;
     b->braking = (brake > 0.05f || in->handbrake) ? 1 : 0;
@@ -236,11 +370,13 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     /* the rotating parts make the car heavier to accelerate only while the tyres hold: spinning wheels are decoupled from
        the body, and every newton of tyre force they make goes into the car (founder 2026-12-19: "on the dirt stadium course
        i have like no torque" -- spinning in first, the car got 65% of what the dirt can give) */
-    float m_eff = b->wheelspin ? m : m * (float)R->inertia_permille((int)(ratio * 1000.0f)) * 0.001f;
+    int coupled = clutch_mode ? (b->clutch_locked && !b->wheelspin) : !b->wheelspin;
+    float m_eff = coupled ? m * (float)R->inertia_permille((int)(ratio * 1000.0f)) * 0.001f : m;
     float v_new = v + drive / m_eff * dt;
     if (v_new > 0.0f) { v_new -= stop / m * dt; if (v_new < 0.0f) v_new = 0.0f; }
     else if (v_new < 0.0f) { v_new += stop / m * dt; if (v_new > 0.0f) v_new = 0.0f; }
     if (!b->grounded) v_new = v;                                    /* no traction in the air */
+    if (clutch_mode) rally_clutch_settle(b, R, v_new);
 
     /* ---- steering: wind the wheel on, the lock shrinks with speed ---- */
     float want = in->steer;
@@ -253,7 +389,8 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     /* the yaw the front wheels ask for, capped by what the tyres can corner at (with headroom: a rally car can be
        thrown past its grip, and the slide below is what happens then) */
     float omega = v_new * tanf(delta) / RALLY_WHEELBASE_M;          /* rad/s, positive = turning right */
-    float omega_cap = (float)R->yaw_headroom_permille() * 0.001f * (mu * RALLY_G) / (fabsf(v_new) > 3.0f ? fabsf(v_new) : 3.0f);
+    float headroom = (float)R->yaw_headroom_permille((int)(fabsf(v_new) * 3.6f)) * 0.001f;
+    float omega_cap = headroom * (mu * RALLY_G) / (fabsf(v_new) > 3.0f ? fabsf(v_new) : 3.0f);
     if (omega > omega_cap) omega = omega_cap;
     if (omega < -omega_cap) omega = -omega_cap;
     /* the handbrake swings the tail: extra rotation into the turn while the rears are locked and the car is moving */

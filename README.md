@@ -148,6 +148,7 @@ then joins as a client. Quitting the net game stops every process the cabinet st
 | Steer | A / D | left stick |
 | Handbrake | Space | A |
 | Gear up / down (the first press switches the box to manual) | E / Q (or LShift / LCtrl) | RB / LB |
+| Clutch (the first press hands you the clutch and the box for good; from then the car can stall) | C (held = floored) | right stick pulled back (analog), or X |
 | Back on the track | R | Y |
 
 On a phone (SHANKPIT_OG), the stick steers and the right-hand buttons turn into pedals while a race is on. The big button is gas, the low one is brake, the top one is handbrake and F puts you back on the track. The gearbox stays automatic.
@@ -157,7 +158,23 @@ On a phone (SHANKPIT_OG), the stick steers and the right-hand buttons turn into 
 - A five-speed sequential gearbox plus reverse. It shifts automatically until you shift yourself.
 - Launch clutch, wheelspin and grip that depends on the surface: tarmac, dirt, gravel, grass, mud.
 - Rotating-mass inertia, aero drag, a handbrake that breaks the rear loose, and steering lock that narrows with speed.
-- Tested by `make test-rally-car`: 0-100 km/h in 5.3 s on tarmac and 7.0 s on gravel, 211 km/h flat out, 100-0 in 35 m.
+- The car may rotate past its grip by 1.9x up to 25 km/h (hairpins pivot), easing to 1.15x by 55 km/h (power on at speed
+  stays planted): at 30 km/h on full lock it turns as tight as the tyres allow.
+- Engine braking that grows with the revs (the engine's own drag, `rally-engine-drag-nm`), so a lower gear slows you harder.
+- **A real clutch (2026-12-20), for drivers who want it.** Press the clutch once and you drive a sim car. The engine spins on
+  its own, joined to the gearbox by a clutch that bites, slips and locks. Let it out with too few revs, or stop in gear
+  without it, and the engine stalls: "STALLED" on the dash, silence. Hold the clutch in to crank it (0.7 s), or bump-start a
+  rolling car by letting the clutch out in gear. A clutch driver gets neutral (R - N - 1 - 5), a clutch bar on the dash, and
+  instant shifts with the clutch in. Upshifts without it still work, as on a real sequential rally box. The ECU's idle
+  control lets a careful pad driver creep away at idle; a dumped clutch at idle dies in about a quarter of a second.
+  Every number is PARENA (`rally-clutch-*`, `rally-stall-rpm`, `rally-idle-assist-nm`, `rally-crank-*`, `rally-bump-start-rpm`).
+  A keyboard press is a quick, clean release (0.4 s pedal travel), so launch with revs up; the pad's stick is the real pedal.
+  Bots and players who never touch the clutch keep the self-slipping launch and never stall.
+- Tested by `make test-rally-car`: 0-100 km/h in 4.5 s on tarmac (automatic, and the same 4.5 s on a clean clutch launch),
+  5.3 s on gravel, 211 km/h flat out, 100-0 in 35 m. The clutch tests: idle in neutral, a throttle blip, a dumped clutch
+  stalling in 16 ticks, the starter, a launch, a slow creep at idle, engine braking (2 s off the throttle at 82 km/h:
+  -2.5 km/h clutch in, -7.8 in 3rd, -13.0 after a downshift to 2nd), stopping in gear stalls and with the clutch in idles,
+  a bump start, R - N - 1, determinism. Not yet driven by a person; no window here.
 
 **Tracks** (`race_tracks.prn`):
 - **STADIUM DIRT:** the stadium's rally loop, 3 laps, dirt with gravel run-off.

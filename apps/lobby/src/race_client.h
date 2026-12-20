@@ -26,7 +26,8 @@ int  race_client_my_buggy(void);                    /* the local player's car sl
 /* the rally car's stick: W/S or the triggers -> fwd (throttle - brake), A/D or the left stick -> str (+ right),
    Space / pad A -> handbrake (jump), R / pad Y -> back on the track (reload) */
 void race_client_drive_input(const Uint8 *keys, SDL_GameController *pad, float *fwd, float *str, int *jump, int *reload);
-/* the sequential box: E or Left Shift up, Q or Left Ctrl down, the pad's bumpers -> BTN_GEAR_UP / BTN_GEAR_DOWN */
+/* the sequential box: E or Left Shift up, Q or Left Ctrl down, the pad's bumpers -> BTN_GEAR_UP / BTN_GEAR_DOWN; the clutch: C,
+   or the pad's right stick pulled back (analog) / X -> BTN_CLUTCH_MASK */
 int  race_client_cmd_buttons(const Uint8 *keys, SDL_GameController *pad);
 
 /* ---- camera: the chase camera follows the car's heading (1 = racing, yaw written) ---- */
