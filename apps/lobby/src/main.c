@@ -8608,7 +8608,12 @@ static void draw_buggy_entity(const BuggyState *b) {
     style_driver.id = (b->occupant_player_id >= 0) ? b->occupant_player_id : b->id;
     glPushMatrix();
     glTranslatef(b->x, b->y + 0.2f, b->z);
-    glRotatef(180.0f - norm_yaw_deg(b->yaw), 0, 1, 0);
+    /* Founder 2026-12-19: "the car is going backwards when it should be going forwards". Same bug as #537 (players)
+       and the helicopter: the sim's forward is (-sin yaw, -cos yaw) (physics.h buggy_sample_wheel_heights,
+       rally_car.h), the car models put the nose at +Z, and glRotatef(t) turns +Z to (sin t, cos t), so t = 180 + yaw.
+       The old 180 - yaw only agreed at yaw 0/180: driving along X the car drove tail-first, and turning swung the
+       body the mirror way from the path. At yaw 0 both are equal, so the roll/pitch visuals below are unaffected. */
+    glRotatef(180.0f + norm_yaw_deg(b->yaw), 0, 1, 0);
     if ((b->rally || race_client_active(SDL_GetTicks())) && race_client_draw_car(b, SDL_GetTicks())) { glPopMatrix(); return; }   /* BEDROCK RACERS rally car */
     glRotatef(b->roll, 0, 0, 1);
     glRotatef(b->pitch, 1, 0, 0);
