@@ -56,6 +56,7 @@
 #include "../../../packages/simulation/rocket_car_rules_host.h"   /* the rocket car's PARENA model */
 #include "../../../packages/simulation/rally_rules_host.h"   /* BEDROCK RACERS: the rally car's PARENA model */
 #include "../../../packages/simulation/race_director.h"      /* BEDROCK RACERS: the race (MODE_RACE, --race) */
+#include "../../../packages/simulation/vip_director.h"       /* PROTECT THE VIP: 6v6 rounds (MODE_VIP, --vip) */
 #include "../../../packages/simulation/kit_call.h"   /* PACKET_KIT_CALL: the kit's vehicle gadgets */
 #include "../../../packages/protocol/wow_server.h"   /* PACKET_WOW_WIRE: targets, casts, macro bytecode */
 #include "../../../packages/simulation/vendor_serve.h"  /* the ice cream truck's window, server-authoritative */
@@ -408,6 +409,9 @@ static int server_team_mode_enabled(int mode) {
 static int tdmo_bot_slot_available(int slot) {
     return slot > 0 && slot < MAX_CLIENTS && !slots[slot].active && !local_state.players[slot].active;
 }
+
+/* PROTECT THE VIP: a bot may take a slot no client holds */
+static int server_vip_slot_free(int slot) { return slot > 0 && slot < MAX_CLIENTS && !slots[slot].active; }
 
 static int tdmo_find_free_bot_slot(void) {
     for (int i = MAX_CLIENTS - 1; i >= 1; i--) {
@@ -1406,6 +1410,10 @@ int parse_server_mode(int argc, char **argv) {
              * except one machine's local match, which is exactly the "syncs to the network" half
              * the citizens were missing. */
             mode = MODE_ZOMBIES;
+        } else if (strcmp(argv[i], "--vip") == 0) {
+            /* PROTECT THE VIP (vip_director.h): --vip [--vip-map 0|1]. 6v6 rounds on the VIP maps; bots in this
+             * process take every seat no human has. */
+            mode = MODE_VIP;
         } else if (strcmp(argv[i], "--race") == 0) {
             /* BEDROCK RACERS (race_director.h): --race [--race-mode circuit|elimination|timetrial|practice]
              * [--race-track 0|1|2]. Rally cars, the race loop and its rotation; the bots are bin/shank_racebot. */
@@ -1659,6 +1667,9 @@ void server_handle_packet(struct sockaddr_in *sender, char *buffer, int size) {
             // real function every in-match death->respawn cycle already calls, see this file's
             // own tick-loop call site) -- just needed to actually be called here.
             phys_respawn(p, get_server_time());
+        } else if (local_state.game_mode == MODE_VIP) {
+            /* PROTECT THE VIP: a team now; a body in the warmup, or at the next round */
+            vip_director_on_join(client_id, get_server_time());
         } else if (local_state.game_mode == MODE_RACE) {
             /* the race director seats the newcomer (or parks them in the stands) on the next tick */
             p->scene_id = g_server_match_scene;
@@ -2195,6 +2206,23 @@ void server_broadcast_race_state(void) {
     }
 }
 
+/* server_broadcast_vip_state -- PACKET_VIP_STATE (PROTECT THE VIP, vip_director.h), 20 Hz. MODE_VIP only. */
+void server_broadcast_vip_state(void) {
+    if (local_state.game_mode != MODE_VIP) return;
+    static unsigned int last_ms = 0;
+    unsigned int now_ms = get_server_time();
+    if (last_ms != 0 && now_ms - last_ms < 50u) return;
+    last_ms = now_ms;
+    NetVipState vs;
+    vip_director_pack(&vs, now_ms);
+    vs.hdr.timestamp = now_ms;
+    for (int i = 1; i < MAX_CLIENTS; i++) {
+        if (!slots[i].active || !slots[i].welcomed) continue;
+        vs.hdr.client_id = (unsigned char)i;
+        sendto(sock, (const char *)&vs, sizeof vs, 0, (struct sockaddr*)&slots[i].addr, sizeof(struct sockaddr_in));
+    }
+}
+
 void server_broadcast_queue_level(void) {
     if (local_state.game_mode != MODE_QUEUE) return;
     static unsigned int last_ms = 0;
@@ -2722,7 +2750,16 @@ int main(int argc, char *argv[]) {
         g_round_start_ms = get_server_time();
         if (g_server_match_scene == SCENE_VOXWORLD) {
             printf("[HELI] authoritative voxworld spawn count=%d\n", server_scene_heli_count(SCENE_VOXWORLD));
-        }        } else if (mode == MODE_RACE) {
+        }        } else if (mode == MODE_VIP) {
+            int vip_map = 0;
+            for (int ai = 1; ai < argc; ai++)
+                if (strcmp(argv[ai], "--vip-map") == 0 && ai + 1 < argc) vip_map = atoi(argv[ai + 1]);
+            local_state.game_mode = MODE_VIP;
+            vip_director_set_hooks(server_apply_custom_level, server_vip_slot_free);
+            vip_director_init(vip_map, get_server_time());
+            g_server_match_scene = SCENE_CUSTOM_LEVEL;
+            scene_load(g_server_match_scene);
+        } else if (mode == MODE_RACE) {
             int race_mode = RACE_MODE_CIRCUIT, race_track = 0;
             for (int ai = 1; ai < argc; ai++) {
                 if (strcmp(argv[ai], "--race-track") == 0 && ai + 1 < argc) race_track = atoi(argv[ai + 1]);
@@ -2897,6 +2934,7 @@ int main(int argc, char *argv[]) {
 
         int active_count = 0;
         if (local_state.game_mode == MODE_RACE) race_director_pre_tick(now);
+        if (local_state.game_mode == MODE_VIP) vip_director_pre_tick(now);   /* bots, the freeze, breach charges */
 
         for(int i=0; i<MAX_CLIENTS; i++) {
             PlayerState *p = &local_state.players[i];
@@ -2947,7 +2985,9 @@ int main(int argc, char *argv[]) {
                     p->in_vehicle = 0;
                     p->vehicle_type = VEH_NONE;
                 }
-                if (local_state.game_mode != MODE_SURVIVAL && p->respawn_time != 0 && now >= p->respawn_time) {
+                /* PROTECT THE VIP: one life a round -- the director brings everyone back at the next round */
+                if (local_state.game_mode != MODE_SURVIVAL && local_state.game_mode != MODE_VIP &&
+                    p->respawn_time != 0 && now >= p->respawn_time) {
                     phys_respawn(p, now);
                     p->yaw = 0.0f;
                     p->pitch = 0.0f;
@@ -3108,6 +3148,7 @@ int main(int argc, char *argv[]) {
         }
 
         update_projectiles(now);
+        if (local_state.game_mode == MODE_VIP) vip_director_post_tick(now);   /* charges, extraction, the round */
         brick_world_discard_bodies();   // broken brick bodies are visual-only: the server skips them, clients spawn + step them (brick_bodies.h)
         // Story System Phase 1 (docs/STORY_SYSTEM_NORTHSTAR.md Part 2) -- real, once-per-tick
         // door script evaluation, right after the rest of the tick's own physics/state updates
@@ -3171,6 +3212,7 @@ int main(int argc, char *argv[]) {
             server_broadcast_empire_state(); /* PACKET_EMPIRE_STATE: stockpiles, node amounts, ground, 1 Hz */
             server_broadcast_shield_packs();
             server_broadcast_race_state();   /* PACKET_RACE_STATE: BEDROCK RACERS (MODE_RACE only) */
+            server_broadcast_vip_state();    /* PACKET_VIP_STATE: PROTECT THE VIP (MODE_VIP only) */
         }
         net_server_emit_summary(now);
 
