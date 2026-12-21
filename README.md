@@ -141,6 +141,30 @@ and the old boot into the CONSTRUCT hub are kept behind `SHANKPIT_FULL_MENU=1`. 
 `--survival`, `--lab`, `--city`, `--edit-map`, `--menu`) still win. Before that it booted into the CONSTRUCT hub, and
 before that straight into a ZOMBIES game with BRAWLPIT in front of it (`--no-level` boots the world alone).
 
+## Camera and mouse: World of Warcraft / GFD controls (2026-12-21)
+
+Founder: "make shankpit work like wow or GFD for movement we want to be able to zoom out more with the mouse wheel and then move
+the camera with leftclick and move the char and camera with right click just like how GFD works in the survival wasm". On foot, in
+every mode except MODE_TYLER (its episodes own the camera), local and online:
+
+- **Wheel:** all the way in is first person (the shooter, unchanged). Out is third person, up to **90 units** (it was 20), 1.5x a
+  notch. **V** jumps between the two.
+- **Left drag** turns the camera alone, so you can look behind you while running. Let go and it swings back behind the hero
+  while you move (settings: CAMERA FOLLOW).
+- **Right drag** turns the hero and the camera. **Both buttons** run forward.
+- **W/S/A/D** move relative to the hero; the **left/right arrows** turn.
+- **A left click** (no drag) fires once at what is under the cursor. **Shift + left** holds the trigger, **Shift + right** is the
+  secondary / the scope. With CLICK TO MOVE on (off by default), a click on the ground walks there instead.
+- A gamepad keeps the old scheme (the hero faces the camera). Android touch is unchanged.
+- **Not the same as SURVIVAL:** Q / E do not turn (they are the Ultimate and the ability here), there is no Tab targeting, and a
+  click is one shot, not an attack order. In a vehicle the camera is still the vehicle's own.
+
+Rules: `PARENA/stdlib/camera/mouse_drag_mod.prn` with the other camera mods; the heading and the follow are
+`packages/render/camera_view.c`. **Fixed on the way:** the wheel's distance never reached the screen (every third-person view was
+drawn at 6 units), and looking down put the camera under the hero instead of above. **Tests:** `make test-camera-unify`,
+`make test-camera-view`. The autopilot can now use the mouse (`wheel`, `cursor`, `mdown`, `mup`, `move`, `where`).
+Checked in the real client under Xvfb in BIG_O. **Not tested:** by hand, online, on Windows, or with a gamepad.
+
 ## BIG_O: an arcade roguelike in an endless generated city (2026-12-21)
 
 Founder: "the megabonkification of shankpit ... the city ... all procedurally generated via seed ... like a biome that we

@@ -1,4 +1,9 @@
 ## 2026-12-21
+- feat(camera): **WoW / GFD mouse controls and a much longer zoom.** Founder: "zoom out more with the mouse wheel and then move the camera with leftclick and move the char and camera with right click just like how GFD works in the survival wasm".
+  - Left drag turns the camera, right drag the hero and the camera, both run; arrows turn; the wheel goes to 90 units (was 20). A click fires at the cursor, Shift+click holds the trigger. SURVIVAL's rules as a shared PARENA mod (`camera/mouse_drag_mod`).
+  - **fix: the wheel's distance, the smoothing and the terrain tilt never showed.** The renderer draws a copy of the player and the camera compared pointers, so it always used the 6-unit arm.
+  - **fix: looking down in third person put the camera below the hero** (a sign).
+  - Autopilot: `wheel`, `cursor`, `mdown`, `mup`, `move`, `where`. `test-camera-view` 63/63, `test-camera-unify` pass. Client checked under Xvfb, not played by hand; online, Windows and gamepad untested.
 - feat(bigo): **a city that answers, and cars.** Founder: "this version is too easy lets evolve towards building this as a GTA3 style city that responds to you ... the men should try to kill you if you cause too much chaos"; "the city should have the bedrock racer cars and it should let you drive them through the zombie horde ... make sure the suspension allows you driving over stuff".
   - **Heat:** only what is witnessed counts. Five stars; The Men hunt at one and shoot from two; out of sight it cools, faster with the pack quiet (**H**). Citizens panic. Hotter pays more XP. Numbers in PARENA `bigo_run_rules.prn`.
   - **Cars:** `packages/simulation/bigo_cars.c`, parked BEDROCK RACERS cars, F in and out, run-over damage, bodywork that wears, wrecks. New sprung suspension (`BuggyState.susp`, `rally-susp-*`), used only by these cars. Race chase camera, engine sound, speedo.

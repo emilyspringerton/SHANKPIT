@@ -27,10 +27,12 @@ static void test_zoom(void) {
     CamViewState cv; camview_init(&cv);
     camview_wheel(&cv, -1, 1);                       /* one notch OUT of first person jumps to the 2000 floor */
     CHECK(cv.target_milli == 2000, "first notch out lands on 2000 (clear of the 800 exit line)");
-    camview_wheel(&cv, -1, 1);                       /* 2000 * 1.15 = 2300 */
-    NEAR(cv.target_milli, 2300, 2, "second notch out is 1.15x");
-    cv.target_milli = 6000; camview_wheel(&cv, 1, 1);/* 6000 / 1.15 = 5217.4 */
-    NEAR(cv.target_milli, 5217, 3, "notch in is /1.15");
+    camview_wheel(&cv, -1, 1);                       /* 2000 * 1.5 = 3000 (SURVIVAL's step) */
+    NEAR(cv.target_milli, 3000, 2, "second notch out is 1.5x");
+    cv.target_milli = 6000; camview_wheel(&cv, 1, 1);/* 6000 / 1.5 = 4000 */
+    NEAR(cv.target_milli, 4000, 3, "notch in is /1.5");
+    for (int i = 0; i < 20; i++) camview_wheel(&cv, -1, 1);
+    CHECK(cv.target_milli == 90000, "all the way out is 90 units");
     /* ease: arm 0 -> target 2000, dt = tau 140: 2000 * (1 - e^-1) = 1264 */
     CamViewState e; camview_init(&e); e.target_milli = 2000;
     CamViewIn in = base_in(140); CamViewOut out;
@@ -186,8 +188,41 @@ static void test_terrain_and_smooth(void) {
     CHECK(res[0] < 400, "high lag is slower than low");
 }
 
+/* the WoW mouse: the hero's heading is its own. Camera at 90 deg, body seeded at 0. */
+static CamViewState wow_state(void) {
+    CamViewState cv; camview_init(&cv); cv.fp = 0; cv.arm_milli = cv.target_milli = 10000;
+    return cv;
+}
+static CamViewIn wow_in(int dt, int yaw) { CamViewIn in = base_in(dt); in.wow = 1; in.yaw_mdeg = yaw; return in; }
+static void test_wow_mouse(void) {
+    CamViewOut out;
+    CamViewState l = wow_state(); CamViewIn in = wow_in(16, 90000); in.hold = 1;
+    for (int i = 0; i < 100; i++) { in.px_milli += 200; camview_update(&l, &in, &out); }     /* running, looking sideways */
+    CHECK(out.aim_yaw_mdeg == 0 && out.yaw_mdeg == 90000, "left drag: the camera is held, the hero keeps its heading");
+    in.hold = 0;                                                                             /* let go, still running */
+    int first = 0;
+    for (int i = 0; i < 200; i++) { in.px_milli += 200; camview_update(&l, &in, &out); in.yaw_mdeg = out.yaw_mdeg; if (!i) first = out.yaw_mdeg; }
+    CHECK(first < 90000, "let go: the camera starts back at once");
+    CHECK(out.yaw_mdeg < 1500 || out.yaw_mdeg > 358500, "and swings in behind the running hero");
+    CamViewState s = wow_state(); in = wow_in(16, 90000);
+    for (int i = 0; i < 100; i++) camview_update(&s, &in, &out);
+    CHECK(out.yaw_mdeg == 90000 && out.aim_yaw_mdeg == 0, "standing still the camera stays where it was put");
+    in.hold = in.steer = 1; camview_update(&s, &in, &out);
+    CHECK(out.aim_yaw_mdeg == 90000 && out.yaw_mdeg == 90000, "right drag: the hero faces the camera");
+    in.hold = in.steer = 0; in.yaw_mdeg = 40000; in.hold = 1; camview_update(&s, &in, &out);
+    CHECK(out.aim_yaw_mdeg == 90000, "and keeps that heading for the next left drag");
+    CamViewState t = wow_state(); in = wow_in(16, 0); in.turn_dir = 1;
+    for (int i = 0; i < 50; i++) { camview_update(&t, &in, &out); in.yaw_mdeg = out.yaw_mdeg; }   /* 800 ms * 160 deg/s = 128 deg right */
+    CHECK(out.aim_yaw_mdeg == -128000, "keyboard turn right: 128 degrees in 0.8 s");
+    in.turn_dir = 0;
+    for (int i = 0; i < 100; i++) { camview_update(&t, &in, &out); in.yaw_mdeg = out.yaw_mdeg; }
+    NEAR(out.yaw_mdeg, 232000, 600, "the camera finishes the turn standing still");
+    CamViewState f = wow_state(); f.fp = 1; f.arm_milli = f.target_milli = 0; in = wow_in(16, 70000); camview_update(&f, &in, &out);
+    CHECK(out.aim_yaw_mdeg == 70000 && f.body_yaw_mdeg == 70000, "first person: the body is the camera");
+}
+
 int main(void) {
-    test_defaults(); test_zoom(); test_click_move(); test_follow(); test_terrain_and_smooth();
+    test_defaults(); test_zoom(); test_click_move(); test_follow(); test_terrain_and_smooth(); test_wow_mouse();
     if (g_fail) { printf("camera_view_test: %d of %d checks FAILED\n", g_fail, g_checks); return 1; }
     printf("camera_view_test: ok: %d checks, 0 failed\n", g_checks);
     return 0;

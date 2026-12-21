@@ -13,7 +13,6 @@
  * Units are the mods': milli = world units x1000, permille, mdeg = degrees x1000, ms. */
 
 #define CAMVIEW_DEFAULT_ARM_MILLI 6000   /* the old fixed THIRD_PERSON_CAM_DIST */
-#define CAMVIEW_MAX_ARM_MILLI     20000
 #define CAMVIEW_LOCKED_MIN_MILLI  4000   /* a view that may not go first person (e.g. server-forced third) */
 
 typedef struct CamViewState {
@@ -33,6 +32,7 @@ typedef struct CamViewState {
     /* click-to-move */
     int dest_active, dest_x_milli, dest_z_milli, stuck_ms;
     int body_yaw_mdeg, steering;
+    int turned;                  /* a keyboard turn the camera has not finished following */
 } CamViewState;
 
 typedef struct CamViewIn {
@@ -43,6 +43,11 @@ typedef struct CamViewIn {
     int yaw_mdeg;
     int manual;          /* the user orbited (mouse/stick) this frame */
     int wasd;            /* any movement key/stick held */
+    /* WoW mouse steering (mouse_drag_mod): the hero's heading is its own, not the camera's */
+    int wow;             /* 1 = on. 0 = the body faces the camera (first person, gamepad, touch) */
+    int hold;            /* a drag holds the camera: the follow lets go */
+    int steer;           /* a right drag: the hero faces the camera */
+    int turn_dir;        /* keyboard turn: -1 left, 1 right */
     int slope_permille;  /* ground rise/run along the view direction, positive = uphill ahead */
 } CamViewIn;
 

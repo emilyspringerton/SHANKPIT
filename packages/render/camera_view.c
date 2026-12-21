@@ -12,7 +12,7 @@ void camview_init(CamViewState *cv) {
     cv->idle_ms = 60000; cv->pitch_off_mdeg = 0; cv->focus_y_milli = 0; cv->focus_valid = 0; cv->speed_milli_s = 0;
     cv->prev_x = cv->prev_z = 0; cv->prev_valid = 0; cv->arm_fraction_permille = 1000;
     cv->dest_active = 0; cv->dest_x_milli = cv->dest_z_milli = 0; cv->stuck_ms = 0;
-    cv->body_yaw_mdeg = 0; cv->steering = 0;
+    cv->body_yaw_mdeg = 0; cv->steering = 0; cv->turned = 0;
 }
 
 void camview_sync_flag(CamViewState *cv, int third) {
@@ -25,7 +25,7 @@ static void note_out(CamViewState *cv) { if (cv->target_milli >= zoom_cam_out_fl
 
 void camview_wheel(CamViewState *cv, int clicks, int allow_fp) {
     int mn = allow_fp ? 0 : CAMVIEW_LOCKED_MIN_MILLI;
-    cv->target_milli = zoom_cam_wheel_target_milli(cv->target_milli, clicks, 0, mn, CAMVIEW_MAX_ARM_MILLI);
+    cv->target_milli = zoom_cam_wheel_target_milli(cv->target_milli, clicks, mouse_drag_step_permille(), mn, mouse_drag_max_arm_milli());
     note_out(cv);
 }
 
@@ -53,8 +53,15 @@ void camview_update(CamViewState *cv, const CamViewIn *in, CamViewOut *out) {
     out->first_person = cv->fp; out->yaw_mdeg = in->yaw_mdeg; out->pitch_off_mdeg = 0; out->focus_dy_milli = 0;
     out->steering = 0; out->fwd_permille = out->str_permille = 0; out->aim_yaw_mdeg = in->yaw_mdeg;
     cv->steering = 0;
-    /* facing == camera unless a click-move destination owns the body heading (it keeps last frame's heading) */
-    if (!cv->dest_active) cv->body_yaw_mdeg = cam_ease_wrap_mdeg(in->yaw_mdeg);
+    /* facing == camera, unless a click-move destination or the WoW mouse owns the body heading (it keeps last frame's) */
+    int own = in->wow && in->third && !cv->fp;
+    if (!cv->dest_active && (!own || in->steer)) cv->body_yaw_mdeg = cam_ease_wrap_mdeg(in->yaw_mdeg);
+    if (own && in->turn_dir && !in->steer) {
+        camview_cancel_dest(cv);
+        cv->body_yaw_mdeg = cam_ease_wrap_mdeg(cv->body_yaw_mdeg + mouse_drag_key_turn_mdeg(in->turn_dir, dt));
+        cv->turned = 1;
+    }
+    if (!own || in->hold) cv->turned = 0;
     /* zoom: ease the displayed arm toward the wheel target, then the first-person hysteresis */
     cv->arm_milli = zoom_cam_ease_arm_milli(cv->arm_milli, cv->target_milli, dt, zoom_cam_tau_ms());
     cv->fp = in->allow_fp ? zoom_cam_is_first_person(cv->arm_milli, cv->fp) : 0;
@@ -106,9 +113,15 @@ void camview_update(CamViewState *cv, const CamViewIn *in, CamViewOut *out) {
        camera, so there is nothing to recenter toward) */
     {
         int active = cam_follow_recenter_active(cv->opt_follow, cv->speed_milli_s, cv->idle_ms, cv->fp);
-        int behind = cv->dest_active ? cv->body_yaw_mdeg : cam_ease_wrap_mdeg(in->yaw_mdeg);
-        out->yaw_mdeg = cam_follow_yaw_step_mdeg(in->yaw_mdeg, behind, dt, cv->opt_recenter, active);
+        int behind = (own || cv->dest_active) ? cv->body_yaw_mdeg : cam_ease_wrap_mdeg(in->yaw_mdeg);
+        int speed = cv->opt_recenter;
+        if (own && in->hold) active = 0;
+        else if (cv->turned && cv->opt_follow) { active = 1; speed = 2; }   /* keep up with a keyboard turn, even standing still */
+        out->yaw_mdeg = cam_follow_yaw_step_mdeg(in->yaw_mdeg, behind, dt, speed, active);
+        if (cv->turned && !in->turn_dir && cam_ease_abs(cam_ease_wrap_mdeg(behind - out->yaw_mdeg)) < mouse_drag_turn_done_mdeg()) cv->turned = 0;
     }
+
+    if (own && !out->steering) out->aim_yaw_mdeg = cv->body_yaw_mdeg;
 
     /* terrain: pitch offset eased, then damped by however much the wall pull-in shortened the arm; focus height eased */
     {

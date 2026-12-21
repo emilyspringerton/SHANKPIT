@@ -104,6 +104,7 @@ static int g_drawing_local_third_person = 0;
 #include "../../../packages/common/protocol.h"
 #include "../../../packages/common/physics.h"
 #include "../../../packages/common/third_person.h"
+#include "../../../packages/simulation/camera_unify_mod_host.h"
 #include "../../../packages/render/camera_view.h"    /* UNIFY-2: wheel zoom / click-to-move / follow options -- glue over the PARENA camera mods */
 #include "../../../packages/common/shared_movement.h"
 #include "../../../packages/common/net_sim.h"
@@ -1250,6 +1251,7 @@ char ui_edit_buffer[64];
 unsigned int travel_overlay_until_ms = 0;
 
 float cam_yaw = 0.0f;
+static float lobby_hero_yaw(void);   /* where the hero faces: its own heading under the WoW mouse, else the camera's */
 float cam_pitch = 0.0f;
 float current_fov = 75.0f;
 static float death_cam_blend = 0.0f;
@@ -5345,7 +5347,7 @@ static int bigo_key(SDL_Keycode k) {
         }
         return 1;
     }
-    if (k == SDLK_q) { bigo_run_fire_ultimate(&g_bigo, &local_state, cam_yaw + 180.0f, now); return 1; }   /* the run aims (sin, cos); the camera looks (-sin, -cos) */
+    if (k == SDLK_q) { bigo_run_fire_ultimate(&g_bigo, &local_state, lobby_hero_yaw() + 180.0f, now); return 1; }   /* the run aims (sin, cos); the camera looks (-sin, -cos) */
     if (k == SDLK_h) { bigo_run_toggle_quiet(&g_bigo, now); return 1; }
     return 0;
 }
@@ -5438,6 +5440,7 @@ static int lobby_descend_dungeon(void) {
    the arm length is the mouse-wheel zoom (WoW-style: all the way in = first person), the four follow options and
    the click-to-move destination live in g_cv, and this file only feeds floats/inputs in and applies the results. */
 static CamViewState g_cv;
+static void remap_mouse(int wx, int wy, int *vx, int *vy);
 static int g_cv_ready = 0;               /* camview_init has run */
 static int g_cv_manual = 0;              /* the user orbited (mouse/stick) since the last frame update */
 static int g_cv_pitch_off_mdeg = 0;      /* terrain pitch offset, positive = look further down (already wall-damped) */
@@ -5445,6 +5448,7 @@ static int g_cv_focus_dy_milli = 0;      /* eased focus height minus the player'
 static int g_cv_cam_pid = 0;             /* whose view g_cv describes */
 static int g_cv_smooth_valid = 0;        /* g_cv_smooth_world holds last frame's smoothed camera position (milli) */
 static int g_cv_smooth_world[3];
+static float g_cv_draw_pos[3]; static int g_cv_draw_pid = -1;   /* where the view player was last drawn (interpolated): what the camera eases after */
 static float g_cv_aim_yaw = 0.0f;        /* command yaw while click-to-move steers (the body heading) */
 static float g_cv_dest_x = 0.0f, g_cv_dest_z = 0.0f;   /* click-to-move marker, world units */
 
@@ -5469,7 +5473,9 @@ static int lobby_cv_flag_override(int id, int server_flag) {
     return g_cv.fp ? 0 : 1;
 }
 static int lobby_cv_is_view(const PlayerState *p) {
-    return g_cv_ready && p->third_person && p == &local_state.players[g_cv_cam_pid];
+    /* by id, not by address: the renderer draws an interpolated COPY of the player, and a pointer test sent every drawn
+       frame to the fixed 6-unit arm -- the wheel's distance never showed */
+    return g_cv_ready && p->third_person && p->id == local_state.players[g_cv_cam_pid].id;
 }
 /* The pitch the camera really uses: mouse pitch eased by the terrain-slope offset (SHANKPIT: positive pitch looks up,
    the mod's positive offset looks down). Identity for anything but the view player in third person. */
@@ -5491,7 +5497,7 @@ static void lobby_tp_arm_raw(const PlayerState *p, float yaw, float pitch, float
        the player faces (sin(rad), ., -cos(rad)) (physics.h: yaw 0 faces -Z), so behind is (-sin(rad), ., +cos(rad)).
        (card T62892945: the old orbit used cz = +cos and put the camera IN FRONT of the player; only the z sign was wrong.) */
     *ax = -sinf(rad) * arm * cosf(prad);
-    *ay = arm * sinf(prad);
+    *ay = -arm * sinf(prad);   /* behind the look direction: looking down puts the camera above (it was +, below the ground when zoomed out) */
     *az = cosf(rad) * arm * cosf(prad);
     float scale = tp_camera_offset_clipped(p->x, p->y + 1.0f, p->z, ax, ay, az);
     if (fraction_permille) *fraction_permille = (int)(scale * 1000.0f);
@@ -5528,18 +5534,93 @@ static void lobby_third_person_aim(const PlayerState *p, float yaw, float pitch,
                      p->x, p->y + EYE_HEIGHT, p->z, out_yaw, out_pitch);
 }
 
-/* The yaw/pitch a command carries: the camera's (bridged to the crosshair in third person), or -- while click-to-move
-   steers -- the body heading, so the WASD-style movement input is in the frame the steering mod computed it in. */
-static void lobby_cam_aim(const PlayerState *p, float *yaw, float *pitch) {
-    *yaw = cam_yaw; *pitch = cam_pitch;
-    if (g_cv_ready && g_cv.steering && p == &local_state.players[g_cv_cam_pid]) { *yaw = g_cv_aim_yaw; *pitch = 0.0f; return; }
-    if (p->third_person) lobby_third_person_aim(p, cam_yaw, cam_pitch, yaw, pitch);
+/* ---- THE WOW MOUSE (founder 2026-12-21: "move the camera with leftclick and move the char and camera with right click just like how GFD
+   works in the survival wasm"). Zoomed out, the cursor is free and the hero has its own heading: a left drag turns the camera, a right
+   drag turns both, both buttons run, a still left click fires at what is under the cursor (or walks there, CLICK TO MOVE on), Shift+left /
+   Shift+right hold the trigger / the secondary. Rules: PARENA camera/mouse-drag-mod; the heading and the follow: camera_view.c.
+   First person, a gamepad and touch keep the hero facing the camera, as before. */
+static int g_wm_btn = 0;                 /* the drag: bit 0 left, bit 1 right */
+static int g_wm_moved = 0, g_wm_chord = 0;
+static int g_wm_x = 640, g_wm_y = 360;   /* the cursor, window pixels (where it was pressed, while a drag hides it) */
+static int g_wm_shift = 0;               /* Shift+click held: bit 0 fire, bit 1 secondary */
+static int g_wm_swallow = 0;             /* a drag that ended in first person: its button must not fire until it is let go */
+static unsigned g_wm_fire_until = 0;     /* a click's trigger pull */
+static int g_wm_pad = 0;                 /* the gamepad was used last */
+static int g_wm_turn = 0;                /* arrow keys: -1 left, 1 right */
+static int g_wm_aiming = 0;              /* firing or casting this frame: the hero turns to the cursor */
+
+static int lobby_wm_overlay(void);       /* the phone or the Orb owns the mouse */
+/* The cursor is free: zoomed out, on foot, in play. */
+static int lobby_cv_cursor_free(void) {
+#ifdef __ANDROID__
+    if (!g_cv.opt_click_move) return 0;
+#endif
+    return g_cv_ready && !g_cv.fp && !g_wm_pad && !g_paused && !g_chat_open && !lobby_wm_overlay() && lobby_cv_eligible() &&
+           local_state.players[lobby_cv_pid()].third_person;
+}
+/* where the hero faces: its own heading under the WoW mouse, else the camera's */
+static float lobby_hero_yaw(void) { return lobby_cv_cursor_free() ? g_cv_aim_yaw : cam_yaw; }
+
+/* what a window pixel points at: the nearest living body near the ray (returns its slot), else the map (returns -1). pt is the
+   point to aim at; hit / ny describe the map surface for click-to-move. */
+static int lobby_cursor_pick(int win_x, int win_y, float pt[3], int *hit, float *ny_out) {
+    int pid = lobby_cv_pid();
+    const PlayerState *p = &local_state.players[pid];
+    int vx, vy; remap_mouse(win_x, win_y, &vx, &vy);
+    float nx = ((float)vx / (float)VIRTUAL_W) * 2.0f - 1.0f, ny = ((float)vy / (float)VIRTUAL_H) * 2.0f - 1.0f;   /* ny up */
+    float cx, cz, cam_y;
+    lobby_third_person_arm(p, cam_yaw, cam_pitch, &cx, &cz, &cam_y);
+    float o[3] = { p->x - cx, p->y + cam_y, p->z - cz };
+    float fx, fy, fz; tp_dir_from_yaw_pitch(cam_yaw, lobby_cam_view_pitch(p, cam_pitch), &fx, &fy, &fz);
+    float yr = cam_yaw * 0.01745329f;
+    float rx = cosf(yr), rz = -sinf(yr);                                   /* right (planar, unit) */
+    float ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;           /* up = right x forward */
+    float th = tanf(current_fov * 0.5f * 0.01745329f), asp = (float)VIRTUAL_W / (float)VIRTUAL_H;
+    float d[3] = { fx + rx * nx * th * asp + ux * ny * th, fy + uy * ny * th, fz + rz * nx * th * asp + uz * ny * th };
+    float dl = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]), h[3], n[3] = { 0, 0, 0 };
+    for (int i = 0; i < 3; i++) { d[i] /= dl; pt[i] = o[i] + d[i] * TP_AIM_RANGE; }
+    int got = trace_map(o[0], o[1], o[2], pt[0], pt[1], pt[2], &h[0], &h[1], &h[2], &n[0], &n[1], &n[2]);
+    float best = TP_AIM_RANGE; int pick = -1;
+    if (got) { best = 0.0f; for (int i = 0; i < 3; i++) { pt[i] = h[i]; best += (h[i] - o[i]) * d[i]; } best += 2.0f; }
+    for (int i = 0; i < MAX_CLIENTS; i++) {
+        const PlayerState *q = &local_state.players[i];
+        if (i == pid || !q->active || q->state == STATE_DEAD || q->scene_id != p->scene_id) continue;
+        float v[3] = { q->x - o[0], q->y + PLAYER_HEIGHT * 0.5f - o[1], q->z - o[2] };
+        float t = v[0] * d[0] + v[1] * d[1] + v[2] * d[2];
+        if (t < 1.0f || t > best) continue;
+        float ex = v[0] - d[0] * t, ey = (v[1] - d[1] * t) * 0.6f, ez = v[2] - d[2] * t;   /* a body is taller than wide */
+        float slop = 1.8f + t * 0.012f;                                                       /* a far body is a small target */
+        if (ex * ex + ey * ey + ez * ez < slop * slop) { best = t; pick = i; }
+    }
+    if (pick >= 0) { pt[0] = local_state.players[pick].x; pt[1] = local_state.players[pick].y + PLAYER_HEIGHT * 0.5f; pt[2] = local_state.players[pick].z; }
+    if (hit) *hit = got;
+    if (ny_out) *ny_out = n[1];
+    return pick;
 }
 
-/* Cursor is free (left-click goes to click-to-move, RMB-drag orbits) only with the option on, zoomed out, in play. */
-static int lobby_cv_cursor_free(void) {
-    return g_cv_ready && g_cv.opt_click_move && !g_cv.fp && !g_paused && !g_chat_open && lobby_cv_eligible() &&
-           local_state.players[lobby_cv_pid()].third_person;
+/* The yaw/pitch a command carries: the camera's (bridged to the crosshair in third person). Under the WoW mouse it is the hero's own
+   heading, or the line to what the cursor points at while firing -- and then the movement input is turned the other way, so a shot
+   to the side does not bend the run. */
+static void lobby_cam_aim(const PlayerState *p, float *yaw, float *pitch, float *fwd, float *str) {
+    *yaw = cam_yaw; *pitch = cam_pitch;
+    int mine = g_cv_ready && p == &local_state.players[g_cv_cam_pid];
+    if (mine && (g_cv.steering || lobby_cv_cursor_free())) {
+        *yaw = g_cv_aim_yaw; *pitch = 0.0f;
+        if (g_wm_aiming && lobby_cv_cursor_free()) {
+            float pt[3];
+            lobby_cursor_pick(g_wm_x, g_wm_y, pt, NULL, NULL);
+            tp_yaw_pitch_to_point(p->x, p->y + EYE_HEIGHT, p->z, pt[0], pt[1], pt[2], yaw, pitch);
+            float a = (g_cv_aim_yaw - *yaw) * 0.01745329f, f = *fwd, st = *str;
+            *fwd = f * cosf(a) + st * sinf(a);
+            *str = st * cosf(a) - f * sinf(a);
+        }
+        return;
+    }
+    if (p->third_person) lobby_third_person_aim(p, cam_yaw, cam_pitch, yaw, pitch);
+}
+/* what the local player's tracers, holes and paint follow: the live camera, or the aim the last command carried */
+static void lobby_local_aim(const PlayerState *p, float *yaw, float *pitch) {
+    if (lobby_cv_cursor_free()) { *yaw = p->yaw; *pitch = p->pitch; } else { *yaw = cam_yaw; *pitch = cam_pitch; }
 }
 
 /* The click-to-move destination marker: a ring on the ground, pulsing. Drawn in the 3D pass; attribute-scoped. */
@@ -5737,7 +5818,8 @@ static void spray_place_decal(void) {
        where the crosshair currently is -- reading as "a totally random spot" under any mouse
        movement between syncs. Fixed by raycasting from the same live cam_yaw/cam_pitch the render
        camera and crosshair actually use. */
-    float ryaw = -cam_yaw * 0.0174533f, rpitch = cam_pitch * 0.0174533f;
+    float syaw, spitch; lobby_local_aim(p, &syaw, &spitch);
+    float ryaw = -syaw * 0.0174533f, rpitch = spitch * 0.0174533f;
     float fx = sinf(ryaw) * cosf(rpitch), fy = sinf(rpitch), fz = -cosf(ryaw) * cosf(rpitch);
     float tx = eye_x + fx * SPRAY_PLACE_RANGE, ty = eye_y + fy * SPRAY_PLACE_RANGE, tz = eye_z + fz * SPRAY_PLACE_RANGE;
     float hx, hy, hz, nx, ny, nz;
@@ -5869,7 +5951,8 @@ static void bullet_holes_observe(int scene_id) {
         int shots = bullet_hole_shots_fired(&g_bullet_hole_track[i], w, p->ammo[w]);
         int slot = bullet_hole_slot_for_weapon(w);
         if (shots <= 0 || slot < 0) continue;
-        float yaw = (i == ref_id) ? cam_yaw : p->yaw, pitch = (i == ref_id) ? cam_pitch : p->pitch;
+        float yaw = p->yaw, pitch = p->pitch;
+        if (i == ref_id) lobby_local_aim(p, &yaw, &pitch);
         float ry = -yaw * 0.0174533f, rp = pitch * 0.0174533f;
         float bx = sinf(ry) * cosf(rp), by = sinf(rp), bz = -cosf(ry) * cosf(rp);
         float ex = p->x, ey = p->y + (p->crouching ? 2.5f : EYE_HEIGHT), ez = p->z;
@@ -5909,7 +5992,8 @@ static void spray_paint_observe(int scene_id, unsigned int now_ms) {
         unsigned int last = g_spray_last_tick_ms[i];
         if (last != 0 && now_ms - last < SPRAY_TICK_MS) continue;
         g_spray_last_tick_ms[i] = now_ms;
-        float yaw = (i == ref_id) ? cam_yaw : p->yaw, pitch = (i == ref_id) ? cam_pitch : p->pitch;
+        float yaw = p->yaw, pitch = p->pitch;
+        if (i == ref_id) lobby_local_aim(p, &yaw, &pitch);
         float ry = -yaw * 0.0174533f, rp = pitch * 0.0174533f;
         float fx = sinf(ry) * cosf(rp), fy = sinf(rp), fz = -cosf(ry) * cosf(rp);
         float ex = p->x, ey = p->y + (p->crouching ? 2.5f : EYE_HEIGHT), ez = p->z;
@@ -5986,7 +6070,8 @@ static void draw_spray_paint(int scene_id) {
 static void draw_spray_cone(const PlayerState *p, int is_local) {
     if (p->current_weapon != WPN_SPRAYCAN) return;
     if (!(p->is_shooting > 0 || (is_local && p->in_shoot))) return;
-    float yaw = is_local ? cam_yaw : p->yaw, pitch = is_local ? cam_pitch : p->pitch;
+    float yaw = p->yaw, pitch = p->pitch;
+    if (is_local) lobby_local_aim(p, &yaw, &pitch);
     float ry = -yaw * 0.0174533f, rp = pitch * 0.0174533f;
     float fx = sinf(ry) * cosf(rp), fy = sinf(rp), fz = -cosf(ry) * cosf(rp);
     float ex = p->x, ey = p->y + (p->crouching ? 2.5f : EYE_HEIGHT) - 0.25f, ez = p->z;
@@ -13656,7 +13741,7 @@ void draw_hud(PlayerState *p) {
     if (vs0_art_direction_enabled) glColor3f(0.75f, 0.84f, 0.78f);
     else glColor3f(0, 1, 0);
     if (current_fov < 50.0f) { glBegin(GL_LINES); glVertex2f(0, 360); glVertex2f(1280, 360); glVertex2f(640, 0); glVertex2f(640, 720); glEnd(); } 
-    else { glLineWidth(vs0_art_direction_enabled ? 1.4f : 2.0f); glBegin(GL_LINES); glVertex2f(632, 360); glVertex2f(648, 360); glVertex2f(640, 352); glVertex2f(640, 368); glEnd(); }
+    else if (!lobby_cv_cursor_free()) {   /* a free cursor is its own crosshair */ glLineWidth(vs0_art_direction_enabled ? 1.4f : 2.0f); glBegin(GL_LINES); glVertex2f(632, 360); glVertex2f(648, 360); glVertex2f(640, 352); glVertex2f(640, 368); glEnd(); }
     draw_groove_hud(p, now_ms);
 
     draw_shield_hud_flash(now_ms);
@@ -15224,6 +15309,11 @@ static void draw_survival_hud(void) {
  *   text:STRING   type text (SDL_TEXTINPUT), e.g. into the Orb
  *   shot:PATH     save the frame about to be presented as a PNG
  *   log:STRING    print a marker line to stdout ("[AUTOPILOT] ...") so logs can be lined up with shots
+ *   wheel:N       N mouse-wheel notches (positive = up = zoom in)
+ *   cursor:X,Y    put the free cursor there (window pixels)
+ *   mdown:left / mup:left   press / release a mouse button (left, right) at the cursor
+ *   move:DX,DY    mouse motion (a drag, while a button is down)
+ *   where         print the hero's position and heading, the camera's angles and its distance
  *   quit          exit cleanly
  * Every step is echoed on stdout. Nothing here runs unless the variable is set. With xvfb-run this is a complete
  * headless loop: boot, act, look, quit -- BIG_O/scripts/dev shot wraps it. */
@@ -15246,6 +15336,7 @@ static void autopilot_init(void) {
         char *c1 = strchr(tok, ':');
         if (!c1) continue;
         *c1 = 0;
+        memset(st, 0, sizeof *st);
         st->at = (unsigned)strtoul(tok, NULL, 10);
         char *c2 = strchr(c1 + 1, ':');
         if (c2) { *c2 = 0; snprintf(st->arg, sizeof st->arg, "%s", c2 + 1); }
@@ -15289,7 +15380,7 @@ static void ap_push_key(SDL_Keycode k, Uint16 mod, int down) {
     ev.key.keysym.scancode = SDL_GetScancodeFromKey(k);
     ev.key.keysym.mod = mod;
     ev.key.windowID = g_win ? SDL_GetWindowID(g_win) : 0;
-    SDL_SetModState((SDL_Keymod)(down ? mod : KMOD_NONE));
+    SDL_SetModState((SDL_Keymod)((down ? mod : KMOD_NONE) | (g_ap_held[SDL_SCANCODE_LSHIFT] ? KMOD_LSHIFT : KMOD_NONE)));   /* a held Shift stays held */
     SDL_PushEvent(&ev);
 }
 
@@ -15361,7 +15452,23 @@ static int autopilot_frame(void) {
             g_ap_release_key = k; g_ap_release_mod = mod; g_ap_release_at = t + 60;
         } else if (!strcmp(st->act, "down") && ap_parse_key(st->arg, &k, &mod)) ap_push_key(k, mod, 1);
         else if (!strcmp(st->act, "up") && ap_parse_key(st->arg, &k, &mod)) ap_push_key(k, mod, 0);
-        else if (!strcmp(st->act, "text")) {
+        else if (!strcmp(st->act, "wheel") || !strcmp(st->act, "cursor") || !strcmp(st->act, "move") || !strcmp(st->act, "mdown") || !strcmp(st->act, "mup")) {
+            SDL_Event ev; memset(&ev, 0, sizeof ev);
+            int a = 0, b = 0; sscanf(st->arg, "%d,%d", &a, &b);
+            if (st->act[0] == 'w') { ev.type = SDL_MOUSEWHEEL; ev.wheel.y = a; }
+            else if (!strcmp(st->act, "cursor")) { SDL_WarpMouseInWindow(g_win, a, b); continue; }   /* the real pointer: SDL reports the motion */
+            else if (st->act[1] != 'o') {
+                if (st->act[0] == 'm' && !strcmp(st->act, "mdown")) { ev.type = SDL_MOUSEBUTTONDOWN; ev.button.state = SDL_PRESSED; }
+                if (!strcmp(st->act, "mup")) ev.type = SDL_MOUSEBUTTONUP;
+                { ev.button.button = !strcmp(st->arg, "right") ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT; ev.button.x = g_wm_x; ev.button.y = g_wm_y; }
+            } else { ev.type = SDL_MOUSEMOTION; ev.motion.x = g_wm_x + a; ev.motion.y = g_wm_y + b; ev.motion.xrel = a; ev.motion.yrel = b; }
+            SDL_PushEvent(&ev);
+        } else if (!strcmp(st->act, "where")) {
+            const PlayerState *wp = &local_state.players[lobby_cv_pid()];
+            printf("[AUTOPILOT] where: hero %.1f,%.1f,%.1f heading %.1f, aimed %.1f/%.1f; camera %.1f/%.1f at %.1f units (%d%% clear of walls), %s; weapon %d ammo %d; cursor %d,%d\n", wp->x, wp->y, wp->z,
+                   norm_yaw_deg(lobby_hero_yaw()), norm_yaw_deg(wp->yaw), wp->pitch, cam_yaw, cam_pitch, g_cv.arm_milli * 0.001f, g_cv.arm_fraction_permille / 10,
+                   lobby_cv_cursor_free() ? "cursor free" : "mouselook", wp->current_weapon, wp->ammo[wp->current_weapon], g_wm_x, g_wm_y);
+        } else if (!strcmp(st->act, "text")) {
             SDL_Event ev; memset(&ev, 0, sizeof ev);
             ev.type = SDL_TEXTINPUT;
             snprintf(ev.text.text, sizeof ev.text.text, "%s", st->arg);
@@ -16503,6 +16610,10 @@ static int wow_mouseover_slot(void) {
     int hero = wow_hero_slot(), i, best = -1;
     float best_d2 = 0.0f;
     if (hero < 0) return -1;
+    if (lobby_cv_cursor_free()) {   /* a free cursor: what it is over */
+        float pt[3]; i = lobby_cursor_pick(g_wm_x, g_wm_y, pt, NULL, NULL);
+        return i >= 0 && !phys_is_friendly(&local_state.players[hero], &local_state.players[i]) ? i : -1;
+    }
     {
         PlayerState *h = &local_state.players[hero];
         float r = -cam_yaw * 0.0174533f, rp = cam_pitch * 0.0174533f;
@@ -19987,7 +20098,8 @@ static int lobby_coop_find_and_join(int beacon_port) {
 /* Once per frame, after input is read and before the sim ticks. Syncs/drives the local third_person flag from the zoom,
    runs the camera mods, applies the auto-recenter / terrain / smoothing results, and -- while a click-to-move
    destination is active -- replaces the movement input with the steering mod's. */
-static void lobby_cv_frame(double frame_time, float *fwd, float *str, int wasd) {
+static int lobby_wm_overlay(void) { return g_story_phone.open || g_orb_open; }
+static void lobby_cv_frame(double frame_time, float *fwd, float *str) {
     lobby_cv_ensure();
     int pid = lobby_cv_pid();
     PlayerState *lp = &local_state.players[pid];
@@ -20000,6 +20112,12 @@ static void lobby_cv_frame(double frame_time, float *fwd, float *str, int wasd) 
     if (dt_ms < 1) dt_ms = 1;
     if (dt_ms > 250) dt_ms = 250;
     if (g_paused) camview_cancel_dest(&g_cv);
+    int wow = lobby_cv_cursor_free();
+    if (!wow) { g_wm_swallow |= g_wm_btn; g_wm_btn = 0; g_wm_shift = 0; g_wm_fire_until = 0; }
+    int wl = g_wm_btn & 1, wr = (g_wm_btn >> 1) & 1;
+    if (mouse_drag_runs(wl, wr) && *fwd == 0.0f) *fwd = 1.0f;
+    int wasd = *fwd != 0.0f || *str != 0.0f;
+    int was_fp = g_cv.fp;
 
     float yr = cam_yaw * 0.01745329f;
     int slope = 0;
@@ -20018,8 +20136,16 @@ static void lobby_cv_frame(double frame_time, float *fwd, float *str, int wasd) 
     in.manual = g_cv_manual; g_cv_manual = 0;
     in.wasd = wasd;
     in.slope_permille = slope;
+    in.wow = wow; in.hold = mouse_drag_holds(wl, wr); in.steer = mouse_drag_steers(wl, wr); in.turn_dir = wow ? g_wm_turn : 0;
     CamViewOut out;
     camview_update(&g_cv, &in, &out);
+#ifndef __ANDROID__
+    if (was_fp && !out.first_person && elig && !g_wm_pad)   /* zooming out of the hero's eyes: look down at it */
+        cam_pitch = (float)mouse_drag_exit_pitch_mdeg((int)(cam_pitch * 1000.0f)) * 0.001f;
+#else
+    (void)was_fp;
+#endif
+    g_cv_aim_yaw = (float)out.aim_yaw_mdeg * 0.001f;
 
     if (elig) lp->third_person = out.first_person ? 0 : 1;
     g_cv.written_flag = lp->third_person ? 1 : 0;
@@ -20028,14 +20154,15 @@ static void lobby_cv_frame(double frame_time, float *fwd, float *str, int wasd) 
     g_cv_focus_dy_milli = out.focus_dy_milli;
     if (out.steering) {
         *fwd = (float)out.fwd_permille * 0.001f; *str = (float)out.str_permille * 0.001f;
-        g_cv_aim_yaw = (float)out.aim_yaw_mdeg * 0.001f;
     }
     /* camera position lag: smooth last frame's wall-clipped camera position toward this frame's target */
     if (lp->third_person && !out.first_person && (elig || flag)) {
         float ax, ay, az; int frac = 1000;
         lobby_tp_arm_raw(lp, cam_yaw, cam_pitch, &ax, &ay, &az, &frac);
         g_cv.arm_fraction_permille = frac;
-        int tgt[3] = { (int)lroundf((lp->x + ax) * 1000.0f), (int)lroundf((lp->y + 1.0f + ay) * 1000.0f), (int)lroundf((lp->z + az) * 1000.0f) };
+        const float *at = g_cv_draw_pid == pid ? g_cv_draw_pos : NULL;   /* the 62 Hz tick position would step under a faster display */
+        float bx = at ? at[0] : lp->x, by = at ? at[1] : lp->y, bz = at ? at[2] : lp->z;
+        int tgt[3] = { (int)lroundf((bx + ax) * 1000.0f), (int)lroundf((by + 1.0f + ay) * 1000.0f), (int)lroundf((bz + az) * 1000.0f) };
         float gx = (float)(tgt[0] - g_cv_smooth_world[0]), gy = (float)(tgt[1] - g_cv_smooth_world[1]), gz = (float)(tgt[2] - g_cv_smooth_world[2]);
         if (!g_cv_smooth_valid || sqrtf(gx * gx + gy * gy + gz * gz) > 40000.0f) {   /* first frame / teleport: snap */
             for (int i = 0; i < 3; i++) g_cv_smooth_world[i] = tgt[i];
@@ -20050,35 +20177,46 @@ static void lobby_cv_frame(double frame_time, float *fwd, float *str, int wasd) 
     }
 }
 
-/* A left click while the cursor is free: ray from the camera through the cursor to the ground (map trace). The mod
-   accepts or rejects the hit (option on, zoomed out, not a wall/cliff). */
-static int lobby_cv_click_ground(int win_x, int win_y) {
-    if (!lobby_cv_cursor_free()) return 0;
-    const PlayerState *p = &local_state.players[lobby_cv_pid()];
-    int vx, vy; remap_mouse(win_x, win_y, &vx, &vy);
-    float nx = ((float)vx / (float)VIRTUAL_W) * 2.0f - 1.0f, ny = ((float)vy / (float)VIRTUAL_H) * 2.0f - 1.0f;   /* ny up */
-    float cx, cz, cam_y;
-    lobby_third_person_arm(p, cam_yaw, cam_pitch, &cx, &cz, &cam_y);
-    float ox = p->x - cx, oy = p->y + cam_y, oz = p->z - cz;
-    float vp = lobby_cam_view_pitch(p, cam_pitch);
-    float fx, fy, fz; tp_dir_from_yaw_pitch(cam_yaw, vp, &fx, &fy, &fz);
-    float yr = cam_yaw * 0.01745329f;
-    float rx = cosf(yr), rz = -sinf(yr);                                   /* right (planar, unit) */
-    float ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;           /* up = right x forward */
-    float th = tanf(current_fov * 0.5f * 0.01745329f);
-    float asp = (float)VIRTUAL_W / (float)VIRTUAL_H;
-    float dx = fx + rx * nx * th * asp + ux * ny * th;
-    float dy = fy + uy * ny * th;
-    float dz = fz + rz * nx * th * asp + uz * ny * th;
-    float dl = sqrtf(dx * dx + dy * dy + dz * dz);
-    if (dl < 0.0001f) return 0;
-    dx /= dl; dy /= dl; dz /= dl;
-    float hx, hy, hz, hnx, hny, hnz;
-    int hit = trace_map(ox, oy, oz, ox + dx * 300.0f, oy + dy * 300.0f, oz + dz * 300.0f, &hx, &hy, &hz, &hnx, &hny, &hnz);
-    int ok = camview_click_dest(&g_cv, lobby_cv_eligible(), hit, (int)lroundf(hx * 1000.0f), (int)lroundf(hz * 1000.0f),
-                                (int)lroundf(hny * 1000.0f));
-    if (ok) { g_cv_dest_x = hx; g_cv_dest_y = hy; g_cv_dest_z = hz; }
-    return 1;   /* the click was a click-to-move click either way: it must not also fire the weapon */
+/* A still click (not a drag) while the cursor is free. CLICK TO MOVE on: the ground is somewhere to walk, with either button. A left
+   click on anything else pulls the trigger once at it. */
+static void lobby_wm_click(int right) {
+    float pt[3], ny = 0.0f; int hit = 0;
+    int body = lobby_cursor_pick(g_wm_x, g_wm_y, pt, &hit, &ny);
+    if (body < 0 && g_cv.opt_click_move) {
+        if (camview_click_dest(&g_cv, lobby_cv_eligible(), hit, (int)lroundf(pt[0] * 1000.0f), (int)lroundf(pt[2] * 1000.0f), (int)lroundf(ny * 1000.0f))) {
+            g_cv_dest_x = pt[0]; g_cv_dest_y = pt[1]; g_cv_dest_z = pt[2];
+        }
+        return;
+    }
+    if (!right) g_wm_fire_until = SDL_GetTicks() + 120u;
+}
+/* the mouse buttons; 1 = the event was the WoW mouse's */
+static int lobby_wm_event(const SDL_Event *e) {
+    if (e->type == SDL_WINDOWEVENT && e->window.event == SDL_WINDOWEVENT_FOCUS_LOST) { g_wm_btn = g_wm_shift = g_wm_swallow = 0; return 0; }
+    if (e->type != SDL_MOUSEBUTTONDOWN && e->type != SDL_MOUSEBUTTONUP) return 0;
+    int bit = e->button.button == SDL_BUTTON_LEFT ? 1 : e->button.button == SDL_BUTTON_RIGHT ? 2 : 0;
+    if (!bit) return 0;
+    if (e->type == SDL_MOUSEBUTTONDOWN) {
+        g_wm_pad = 0;
+        if (!lobby_cv_cursor_free() || !level_shell_world_input()) return 0;
+        if (!g_wm_btn) { g_wm_x = e->button.x; g_wm_y = e->button.y; }
+        if (SDL_GetModState() & KMOD_SHIFT) { g_wm_shift |= bit; return 1; }
+        if (!g_wm_btn) { g_wm_moved = 0; g_wm_chord = 0; }
+        g_wm_btn |= bit;
+        if (g_wm_btn == 3) g_wm_chord = 1;
+        return 1;
+    }
+    int took = (g_wm_btn | g_wm_shift) & bit;
+    g_wm_swallow &= ~bit; g_wm_shift &= ~bit;
+    if (g_wm_btn & bit) {
+        g_wm_btn &= ~bit;
+        if (!g_wm_btn) {
+            SDL_SetRelativeMouseMode(SDL_FALSE);
+            if (g_win) SDL_WarpMouseInWindow(g_win, g_wm_x, g_wm_y);   /* the cursor comes back where it was pressed */
+            if (mouse_drag_is_click(g_wm_moved, g_wm_chord)) lobby_wm_click(bit == 2);
+        }
+    }
+    return took != 0;
 }
 
 /* ---- BEDROCK RACERS (SECTION 656): the race cabinet's launch, and the way back to the hub ------------------------
@@ -20706,13 +20844,7 @@ int main(int argc, char* argv[]) {
                     continue;
                 }
             }
-            /* UNIFY-2: click-to-move (option, default OFF): the cursor is free while zoomed out, and a plain left click on the
-               ground sets the destination. Shift+left click still fires. */
-            if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT && lobby_cv_cursor_free() &&
-                !(SDL_GetModState() & KMOD_SHIFT)) {
-                lobby_cv_click_ground(e.button.x, e.button.y);
-                continue;
-            }
+            if (lobby_wm_event(&e)) continue;   /* the WoW mouse: left drag camera, right drag hero and camera, both run */
             if (e.type == SDL_MOUSEBUTTONDOWN && app_state != STATE_LOBBY && level_shell_world_input() && !lobby_cv_cursor_free()) SDL_SetRelativeMouseMode(SDL_TRUE);
 
             /* Editor widget panel -- checked FIRST, before any of lobby's own STATE_LOBBY
@@ -21507,9 +21639,11 @@ int main(int argc, char* argv[]) {
                     }
                     if (app_state == STATE_GAME_LOCAL && PHONE_SANDBOX() && g_story_phone.open) continue;
                     float sens = (current_fov < 50.0f) ? 0.05f : 0.15f; 
-                    /* UNIFY-2: with the cursor free (click-to-move) the camera orbits only while the right button is held */
-                    if (lobby_cv_cursor_free() && !(e.motion.state & SDL_BUTTON_RMASK)) continue;
-                    g_cv_manual = 1;
+                    g_wm_pad = 0;
+                    if (lobby_cv_cursor_free()) {   /* the WoW mouse: only a drag turns the camera */
+                        if (!g_wm_btn) { g_wm_x = e.motion.x; g_wm_y = e.motion.y; continue; }
+                        g_wm_moved += abs(e.motion.xrel) + abs(e.motion.yrel);
+                    } else g_cv_manual = 1;
                     cam_yaw -= e.motion.xrel * sens;
                     if(cam_yaw > 360) cam_yaw -= 360;
                     if(cam_yaw < 0) cam_yaw += 360;
@@ -21520,7 +21654,7 @@ int main(int argc, char* argv[]) {
                 }
             }
         }
-        if (app_state != STATE_LOBBY && !g_paused && level_shell_world_input()) SDL_SetRelativeMouseMode(lobby_cv_cursor_free() ? SDL_FALSE : SDL_TRUE);
+        if (app_state != STATE_LOBBY && !g_paused && level_shell_world_input()) SDL_SetRelativeMouseMode(lobby_cv_cursor_free() && !g_wm_btn ? SDL_FALSE : SDL_TRUE);
         if (app_state == STATE_LOBBY) {
              unsigned int now = SDL_GetTicks();
              if (ui_use_server && (now - ui_last_poll) > 1000) {
@@ -21618,8 +21752,16 @@ int main(int argc, char* argv[]) {
             local_state.players[control_pid].in_lift = kb_host_down(k, kb_m, kb_c, KB_JUMP) ? 1 : 0;
             local_state.players[control_pid].in_boost =
                 kb_host_down(k, kb_m, kb_c, KB_BOOST) ? 1 : 0;
-            int shoot = (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON(SDL_BUTTON_LEFT));
-            if (shoot && lobby_cv_cursor_free() && !(SDL_GetModState() & KMOD_SHIFT)) shoot = 0;   /* UNIFY-2: that click is click-to-move; Shift+click fires */
+            int mouse_rmb, shoot;
+            if (lobby_cv_cursor_free()) {   /* the WoW mouse: a click's pulse, or Shift held */
+                shoot = (g_wm_shift & 1) || (int)(g_wm_fire_until - SDL_GetTicks()) > 0;
+                mouse_rmb = (g_wm_shift >> 1) & 1;
+            } else {
+                Uint32 mb = SDL_GetMouseState(NULL, NULL);
+                shoot = (mb & SDL_BUTTON(SDL_BUTTON_LEFT)) && !(g_wm_swallow & 1);
+                mouse_rmb = (mb & SDL_BUTTON(SDL_BUTTON_RIGHT)) && !(g_wm_swallow & 2);
+            }
+            g_wm_turn = (k[SDL_SCANCODE_RIGHT] ? 1 : 0) - (k[SDL_SCANCODE_LEFT] ? 1 : 0);
             if (g_wow_fire_ticks > 0) { shoot = 1; g_wow_fire_ticks--; }   /* /cast pull, same trigger */
             int reload = in_heli ? 0 : kb_host_down(k, kb_m, kb_c, KB_RELOAD);
             int bike = in_heli ? kb_host_down(k, kb_m, kb_c, KB_HELI_LEFT) : 0;   /* heli bank left: Q or J */
@@ -21629,7 +21771,7 @@ int main(int argc, char* argv[]) {
                grenade launcher to the M4" control, plus the controller's LEFT trigger below.
                Separate from `ability` on purpose -- RMB is also the sniper's zoom, and E must not be
                duplicated there or scoping would spend the storm charges. */
-            int secondary = (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON(SDL_BUTTON_RIGHT)) ? 1 : 0;
+            int secondary = mouse_rmb;
             g_input_paint_next = k[SDL_SCANCODE_RIGHTBRACKET] ? 1 : 0;
             g_input_paint_prev = k[SDL_SCANCODE_LEFTBRACKET] ? 1 : 0;
             int pheromone = kb_host_down(k, kb_m, kb_c, KB_PHEROMONE); /* MODE_ZOMBIES/MODE_SURVIVAL pheromone throw, BIG_O/
@@ -21638,13 +21780,14 @@ int main(int argc, char* argv[]) {
                 const float SHANK_STICK_DEADZONE = 0.2f;
                 float lx = (float)SDL_GameControllerGetAxis(g_shank_pad, SDL_CONTROLLER_AXIS_LEFTX) / 32767.0f;
                 float ly = (float)SDL_GameControllerGetAxis(g_shank_pad, SDL_CONTROLLER_AXIS_LEFTY) / 32767.0f;
+                if (fabsf(lx) > SHANK_STICK_DEADZONE || fabsf(ly) > SHANK_STICK_DEADZONE) g_wm_pad = 1;   /* a pad has no cursor: the hero faces the camera */
                 if (fabsf(lx) > SHANK_STICK_DEADZONE) str += lx;
                 if (fabsf(ly) > SHANK_STICK_DEADZONE) fwd -= ly;
                 float rx = (float)SDL_GameControllerGetAxis(g_shank_pad, SDL_CONTROLLER_AXIS_RIGHTX) / 32767.0f;
                 float ry = (float)SDL_GameControllerGetAxis(g_shank_pad, SDL_CONTROLLER_AXIS_RIGHTY) / 32767.0f;
                 int pad_in_plane = local_state.players[control_pid].in_vehicle && local_state.players[control_pid].vehicle_type == VEH_AIRPLANE;
                 if (!pad_in_plane) {   /* FLIGHT-0/1: in the C-110 the right stick is the rudder, not the camera */
-                if (fabsf(rx) > SHANK_STICK_DEADZONE || fabsf(ry) > SHANK_STICK_DEADZONE) g_cv_manual = 1;
+                if (fabsf(rx) > SHANK_STICK_DEADZONE || fabsf(ry) > SHANK_STICK_DEADZONE) g_cv_manual = g_wm_pad = 1;
                 if (fabsf(rx) > SHANK_STICK_DEADZONE) { cam_yaw -= rx * 3.0f; if(cam_yaw > 360) cam_yaw -= 360; if(cam_yaw < 0) cam_yaw += 360; }
                 if (fabsf(ry) > SHANK_STICK_DEADZONE) cam_pitch -= ry * 3.0f;
                 }
@@ -21730,7 +21873,7 @@ int main(int argc, char* argv[]) {
             if (g_paused || !level_shell_world_input() || race_menu_is_open()) {
                 fwd = 0.0f; str = 0.0f; jump = 0; crouch = 0; shoot = 0; reload = 0; use = 0; ability = 0; secondary = 0; bike = 0; pheromone = 0;
             }
-            if (app_state == STATE_GAME_LOCAL || app_state == STATE_GAME_NET) lobby_cv_frame(frame_time, &fwd, &str, fwd != 0.0f || str != 0.0f);   /* UNIFY-2: zoom, follow, terrain, click-to-move steering */
+            if (app_state == STATE_GAME_LOCAL || app_state == STATE_GAME_NET) lobby_cv_frame(frame_time, &fwd, &str);   /* UNIFY-2: zoom, follow, terrain, click-to-move steering */
             if (app_state == STATE_GAME_NET && race_client_active(SDL_GetTicks()) && !g_paused && !g_chat_open) {
                 /* BEDROCK RACERS: the rally car takes the pedals and the wheel raw (in_drive_fwd/steer, not the
                    walk vector), Space is the handbrake, R puts you back on the track; the chase camera swings
@@ -21754,6 +21897,7 @@ int main(int argc, char* argv[]) {
                 if (g_bigo_active) race_client_street_audio(sc && !g_paused && !bigo_run_paused(&g_bigo) ? sc : NULL, sc ? bigo_cars_kmh(sc) : 0);
             }
             if (app_state == STATE_GAME_NET) vip_client_filter_input(SDL_GetTicks(), &fwd, &str, &jump, &shoot);   /* PROTECT THE VIP: the freeze */
+            g_wm_aiming = shoot || secondary || ability || pheromone;
             input_fwd = fwd; input_str = str;
             input_jump = jump; input_crouch = crouch; input_shoot = shoot; input_reload = reload; input_use = use; input_ability = ability; input_secondary = secondary; input_bike = bike; input_pheromone = pheromone;
             /* Groove combat (packages/simulation/groove_host.h): installed once, after any --job (its ROF hook
@@ -21784,7 +21928,7 @@ int main(int argc, char* argv[]) {
             int fov_pid = (app_state == STATE_GAME_NET && net_local_pid > 0 && local_state.players[net_local_pid].active)
                 ? net_local_pid
                 : 0;
-            float target_fov = (!g_paused && level_shell_world_input() && local_state.players[fov_pid].current_weapon == WPN_SNIPER && (SDL_GetMouseState(NULL, NULL) & SDL_BUTTON(SDL_BUTTON_RIGHT))) ? 20.0f : 75.0f;
+            float target_fov = (!g_paused && level_shell_world_input() && local_state.players[fov_pid].current_weapon == WPN_SNIPER && mouse_rmb) ? 20.0f : 75.0f;
             current_fov += (target_fov - current_fov) * 0.2f;
             glViewport(g_vp_x, g_vp_y, g_vp_w, g_vp_h);
             glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(current_fov, (float)VIRTUAL_W/(float)VIRTUAL_H, 0.1, Z_FAR);
@@ -21814,14 +21958,15 @@ int main(int argc, char* argv[]) {
                                            net_diag.connect_started ? (now_ms - net_diag.connect_start_ms) : 0);
                         }
                         float net_aim_yaw, net_aim_pitch;
-                        lobby_cam_aim(&local_state.players[net_local_pid], &net_aim_yaw, &net_aim_pitch);
+                        float net_fwd = input_fwd, net_str = input_str;
+                        lobby_cam_aim(&local_state.players[net_local_pid], &net_aim_yaw, &net_aim_pitch, &net_fwd, &net_str);
                         /* Kit gadget keys feed the very same inputs the keyboard already drives, so a
                            kit is a key->real-action map and not a parallel universe of fake gadgets. */
                         input_pheromone |= kit_pulse_take(KIT_ITEM_PHEROMONE, now_ms);
                         input_ability   |= kit_pulse_take(KIT_ITEM_ABILITY, now_ms);
                         input_secondary |= kit_pulse_take(KIT_ITEM_SECONDARY, now_ms);
                         input_reload    |= kit_pulse_take(KIT_ITEM_RELOAD, now_ms);
-                        UserCmd cmd = client_create_cmd(input_fwd, input_str, net_aim_yaw, net_aim_pitch, input_shoot, input_jump, input_crouch, input_reload, input_use, input_ability, input_secondary, input_bike, input_pheromone, wpn_req);
+                        UserCmd cmd = client_create_cmd(net_fwd, net_str, net_aim_yaw, net_aim_pitch, input_shoot, input_jump, input_crouch, input_reload, input_use, input_ability, input_secondary, input_bike, input_pheromone, wpn_req);
                         if (race_client_active(now_ms) && !g_paused && !g_chat_open)   /* BEDROCK RACERS: the sequential box */
                             cmd.buttons |= race_client_cmd_buttons(ap_keyboard_state(), g_shank_pad);
                         client_apply_cmd_movement(&local_state.players[net_local_pid], &cmd, now_ms);
@@ -22029,7 +22174,8 @@ int main(int argc, char* argv[]) {
                     local_state.story_phase_start_ms = now_ms;
                 }
                 float local_aim_yaw, local_aim_pitch;
-                lobby_cam_aim(&local_state.players[0], &local_aim_yaw, &local_aim_pitch);
+                float aim_fwd = input_fwd, aim_str = input_str;
+                lobby_cam_aim(&local_state.players[0], &local_aim_yaw, &local_aim_pitch, &aim_fwd, &aim_str);
                 /* C-110 barrel roll: J / left-arrow rolls left, L / right-arrow rolls right. Read from the
                    keyboard state here rather than through the networked UserCmd, because a barrel roll is
                    an attitude the pilot commands, not a button the server has to arbitrate -- see
@@ -22042,7 +22188,7 @@ int main(int argc, char* argv[]) {
                                                    : ((roll_keys[SDL_SCANCODE_L] || roll_keys[SDL_SCANCODE_RIGHT]) ? 1 : 0);
                 }
                 if (!(g_bigo_active && bigo_run_paused(&g_bigo)))   /* BIG_O: the city holds still on the cards */
-                local_update(input_fwd, input_str, local_aim_yaw, local_aim_pitch, input_shoot, wpn_req, input_jump, input_crouch, input_reload, input_ability, input_secondary, input_bike, NULL, now_ms);
+                local_update(aim_fwd, aim_str, local_aim_yaw, local_aim_pitch, input_shoot, wpn_req, input_jump, input_crouch, input_reload, input_ability, input_secondary, input_bike, NULL, now_ms);
                 bigo_frame(now_ms);
     {   /* vehicle salvage loot: walking over a part picks it up -- client-local, the same honest
            contract food_pickup.h and bioslurry.h already state (a networked player's drops are
@@ -22128,6 +22274,7 @@ int main(int argc, char* argv[]) {
             blended.x = render_prev_players[render_pid].x + (render_p->x - render_prev_players[render_pid].x) * (float)alpha;
             blended.y = render_prev_players[render_pid].y + (render_p->y - render_prev_players[render_pid].y) * (float)alpha;
             blended.z = render_prev_players[render_pid].z + (render_p->z - render_prev_players[render_pid].z) * (float)alpha;
+            g_cv_draw_pos[0] = blended.x; g_cv_draw_pos[1] = blended.y; g_cv_draw_pos[2] = blended.z; g_cv_draw_pid = render_pid;
             // S493, real screen-space bloom (see bloom.h) -- wraps the ENTIRE existing draw_scene
             // call unchanged; both bloom_begin_scene/bloom_end_scene_and_composite are real,
             // honest no-ops if bloom_init failed earlier (old driver/software renderer), so this
