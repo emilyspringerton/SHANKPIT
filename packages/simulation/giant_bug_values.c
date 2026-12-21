@@ -30,7 +30,17 @@ void giant_bug_state_init(GiantBugState *b, uint32_t now_ms) {
     b->light_aversion = 0.0f;
     b->strength = BUG_STRENGTH_BASELINE;
     b->speed = BUG_SPEED_BASELINE;
+    b->instar = 1;
     b->mood_change_at_ms = now_ms;
+}
+
+int giant_bug_molt(GiantBugState *b, float strength_gain) {
+    if (!b || b->instar >= GIANT_BUG_MAX_INSTAR) return 0;
+    b->instar++;
+    b->strength += strength_gain;
+    b->molt_pressure = 0.0f;
+    b->pain = 0.0f;
+    return 1;
 }
 
 void giant_bug_tick(GiantBugState *b, uint32_t now_ms, int has_target, int nearby_bug_count) {
@@ -57,6 +67,7 @@ void giant_bug_eat_zombie(GiantBugState *b, const ZombieState *prey, uint32_t no
     b->strength += strength_gain;
     b->speed += speed_gain;
     b->pain = 0.0f; /* a good meal */
+    b->meals++;
 }
 
 static int bug_pct(float v) {

@@ -133,10 +133,13 @@ string, and a moth drawn from code; source in `PARENA/stdlib/brawlpit/`). The BR
 fighter select, plus PARENA's per-slot behaviour test). Quest 13 is repeatable (`repeat: a`, one credit per new
 fighter). Seen in the real client under Xvfb; not played on Windows itself.
 
-## Boot behaviour (2026-10-16, 2026-11-08)
-`./bin/shank_lobby` has no title screen or main menu: it drops straight into a ZOMBIES game -- with **BRAWLPIT in
-front of it** since 2026-11-08 (next section; `--no-level` boots the world alone). Esc goes to the legacy menu (in the
-world view); `--menu` starts there instead. Explicit flags (`--survival`, `--lab`, `--city`, `--edit-map`) still win.
+## Boot behaviour (2026-10-16, 2026-11-08, 2026-12-21)
+**Since 2026-12-21 `./bin/shank_lobby` boots onto a one-button menu: PLAY**, which starts a BIG_O run (founder: "just
+have 1 button for now play thats all we need just play"). Click it or press Enter. Esc on the run's death screen comes
+back to it. The old menu (QUEUE / STORY / TRAINING / CONSTRUCT, CUSTOMIZE, the LOGIN / SETTINGS / APPS corner buttons)
+and the old boot into the CONSTRUCT hub are kept behind `SHANKPIT_FULL_MENU=1`. Explicit flags (`--bigo`, `--construct`,
+`--survival`, `--lab`, `--city`, `--edit-map`, `--menu`) still win. Before that it booted into the CONSTRUCT hub, and
+before that straight into a ZOMBIES game with BRAWLPIT in front of it (`--no-level` boots the world alone).
 
 ## BIG_O: an arcade roguelike in an endless generated city (2026-12-21)
 
@@ -145,12 +148,54 @@ are basically trapped in it can repeat forever in all directions ... terrainific
 always reach the top of the level ... slap deadweight 2 right into it as the roguelike upgrade element ... delivered as
 an arcade machine in the construct".
 
-**Play:** walk up to the **BIG O** machine in the CONSTRUCT hub (beside the TYLER cabinet, x 6.5 z 8) and press **F**, or
-`bin/shank_lobby --no-level --bigo` (`SHANKPIT_BIGO_SEED=0x5EED` fixes the city). Choose one of three Ultimates (1/2/3).
-The zombie director's horde comes for you. Your **backpack fires by itself** once a second. Kills give XP and Flow. Each
-level pauses the city on three D2 parts; the one you take is packed where D2's circuit uses it best. **Q** spends Flow on
-your Ultimate at tier 100/200/300. When you die you get the time, kills, level and score (best kept in
-`var/bigo_best.txt`); **R** gives a new city, **Esc** goes back to the CONSTRUCT.
+**Play:** run `bin/shank_lobby` and press **PLAY** (the whole menu since 2026-12-21). You can also use the **BIG O**
+machine in the CONSTRUCT hub (F; `SHANKPIT_FULL_MENU=1 bin/shank_lobby` boots there) or `bin/shank_lobby --no-level
+--bigo` (`SHANKPIT_BIGO_SEED=0x5EED` fixes the city). Choose one of three Ultimates (1/2/3). The zombie director's horde
+comes for you, and from 45 s the **Giant Zombie Bugs** come too. **Your backpack fights by itself:** each weapon in it
+fires on its own clock. Kills give XP and Flow. Each level pauses the city on three power-ups (a new one, NEW, or the
+next level of one you carry, LV n). **Q** spends Flow on your Ultimate at tier 100/200/300. When you die you get the
+time, kills, level, score and the bug tally (best kept in `var/bigo_best.txt`). **R** gives a new city; **Esc** goes
+back to the menu, or to the CONSTRUCT if you started at the machine.
+
+**The backpack (founder, after the first build: "the backpack system doesnt totally make sense lets not have it do it
+spacially ... railgun gets powered automatically lazer powered automatically cannon automatically the generator etc can
+be a power up").** No grid and no wiring. Each item has levels (1-5) shown as pips on the HUD's loadout list:
+- **Weapons:** **Pulse Laser** (the start: 105 at the nearest zombie within 110 m, once a second, exactly what the D2
+  build fired; levels speed it up and add beams), **Railgun** (a slug through a line of them, 0.8 carry, every 3 s),
+  **Siege Cannon** (a shell into the thickest crowd, every 3 s).
+- **Power-ups (D2's other parts):** Generator +damage, Amplifier faster fire, Titanium Beam reach, Bulwark Plate turns
+  aside part of each hit, Mender heals, Battery more Flow, Aether Ore more XP, Cryo-Vent slows what you hit.
+- **Your zombies:** the **Clone Vat** grows clones that walk with you and bite (one per level, regrown when the horde
+  brings one down). The **CRYPT** raises the zombies you kill, yours for 20 s (18-50 % of kills within 60 m, up to two
+  per level at once). This is the first step toward the cloning / pets game. Your zombies are simulated and drawn by the
+  run (vat green, crypt violet), not physics bodies, and the horde and the bugs bite them back.
+- **Careful with the loop** (founder: "right now its fun we cant fuck that up"): the first levels are the laser alone
+  (Railgun offered from level 3, Cannon from 4), and the curve is checked against the build that was played. In
+  `make test-bigo-run`'s night sandbox that build made 65 kills by 60 s; this makes 80. In the real client an idle
+  hero (seed 0x5EED, card 1 every 3 s) died at 68 s before and at 72-123 s now. The first cut made every pick count at
+  full value and reached 164 kills by 60 s; with an early Railgun an idle hero was never touched. Both were tuned down;
+  the reasons are written next to the numbers in the .prn.
+
+**The Giant Zombie Bugs (founder: "we have parena code for a nn for zombie bug brain for molt and everything can we add
+those enemies to the game give them a model that would fit the game").** These are witness_ai's own Giant Zombie Bugs.
+Every move is decided by the hand-written 8-input / 8-hidden network in `PARENA/stdlib/shankpit/giant_bug_brain.prn`
+(hunger, pain, swarm, molt pressure ... -> attack / flee / swarm drives). In BIG_O they are feral: no The Men holds
+their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 160 m.
+- One comes at 45 s, 130 m out (beyond the laser), and one more every 75 s survived, four at most.
+- A bug feeds on the horde until hunger, or your laser's pain, turns its attack drive on you. Each zombie it eats makes
+  it stronger and faster.
+- **The molt, new:** `giant_bug_molt`. The run's clock fills `molt_pressure` (35 / 50 s per instar, +25 % a meal).
+  When it fills, the bug sheds its shell (a pale husk stays behind) and comes out the next instar: 900 -> 1600 -> 2600
+  HP, harder bites.
+- **The model** (`bigo_client.c`, `draw_bug`): a hunched armoured thorax, a swollen three-segment abdomen whose seams
+  glow the horde's green and pulse faster as the molt comes, red eyes, working mandibles, antennae, and six jointed legs
+  on a tripod gait. Pale for a hatchling, teal at instar 2, black-violet at instar 3, 1x / 1.35x / 1.75x. A ring at its
+  feet shows its health.
+- A dead bug pays 10/18/30 XP and 30/50/80 Flow, and lies on its back for 4 s. A zombie a bug ate gives you nothing.
+- `SHANKPIT_BIGO_BUGSHOW=1` puts all three instars in front of you when the run starts (a debug view).
+- **Fixed for every witness spawn:** a spawn reuses a player slot and kept the last body's `in_strafe`. A fresh bug in a
+  recycled zombie's slot slid away from the hero for good. `init_bot_player` now clears the inputs, and the bug tick
+  zeroes strafe.
 
 - **The city** (`packages/world/bigo_city.{h,c}`, numbers in `PARENA/stdlib/shankpit/bigo_city_rules.prn`): a seeded,
   endless grid of 180 m blocks and 28 m streets in six districts (downtown, lofts, market, civic, park, industrial).
@@ -159,14 +204,12 @@ your Ultimate at tier 100/200/300. When you die you get the time, kills, level a
   foot. Landmark towers carry switchback ramps to a roof shrine. The founder's lofts (`build_loft_city`) and municipal
   buildings are baked at phi^2 (`tools/bake_bigo_prefabs.py` -> `packages/world/bigo_prefabs_gen.h`) and stamped into
   the lots near you, walk-in; farther blocks get shells. The city re-centres as you cross blocks.
-- **The run** (`packages/simulation/bigo_run.{h,c}`, numbers in `PARENA/stdlib/shankpit/bigo_run_rules.prn`): your pack is
-  a real D2 ship (`packages/d2`, D2's core vendored unchanged; see `packages/d2/VENDORED.md`). Every second the run calls
-  D2's own `dw2_ship_tick`, and each shot D2 fires becomes a shot in the city: a Pulse Laser hits the nearest zombie,
-  a Railgun slug pierces a line (D2's own 0.8 carry), a Siege Cannon shells the thickest crowd. Generators must feed
-  weapons (an unfed laser never fires), and lasers need a clear lane. A Mender heals you. A hit on you lands on the
-  pack's back row, where armour soaks part of it and parts can be torn off. Six of the DEADWEIGHT doc's 16 Flow
-  Ultimates: Final Spark, Glacial Prison, Unbreakable Will, Requiem, Wish, Monsoon. Crates give XP; rooftop shrines
-  give Flow and a part.
+- **The run** (`packages/simulation/bigo_run.{h,c}`, numbers in `PARENA/stdlib/shankpit/bigo_run_rules.prn`): the
+  backpack above, the bugs, and six of the DEADWEIGHT doc's 16 Flow Ultimates (Final Spark, Glacial Prison, Unbreakable
+  Will, Requiem, Wish, Monsoon), which hit the bugs too. Crates give XP; rooftop shrines give Flow and a power-up.
+  The first build ran a real D2 ship on a 6x6 grid (D2's core vendored as `packages/d2`). That is gone: it confused
+  more than it added. Its numbers carry on: 105 a laser shot, the 3 s rail and cannon clocks, the 0.8 carry, the 0.5
+  splash.
 - **Zombies on terraces:** `witness_ai_set_floor_hook` lets a level tell the director where its street surface is
   (`bigo_city_street_y`, exact: 786/786 probe points land within 0.01 of it). Without it the director looked for
   open ground at y = 2/8, found none on a raised terrace, and the first build spawned **zero zombies**.
@@ -184,13 +227,14 @@ your Ultimate at tier 100/200/300. When you die you get the time, kills, level a
 - **The pack is loud:** each pack tick alerts the horde (`witness_ai_alert_horde`) within `bigo-pack-noise-m`:
   60 m at the start, +1 m a second, 220 m from minute 3. A cleared street refills after 25 s
   (`bigo-director-kill-memory-ms`; the sandbox keeps 3 minutes). The director wants one more zombie every 15 s survived
-  (`bigo-director-bonus`, capped at the 40 slots). Hits reach only the back half of the pack (rows 3-5), so the bow's
-  Generator can't be torn off.
+  (`bigo-director-bonus`, capped at the 40 slots). This pressure is unchanged since the build that was played.
 - **Tests:** `make test-bigo-city` (21 checks: the route guarantee over 300x300 crossings x 3 seeds, determinism,
   re-centring, every ramped street and 98 landmark roofs walked through the real `resolve_collision`, the street
-  surface, the horde's route), `make test-bigo-run` (43 checks against real director zombies: draft, the pack's clock,
-  D2's circuit, offers, Mender, armour, the bow out of reach, all six Ultimates, a 90 s night, the loud pack moved the
-  engine's way, death).
+  surface, the horde's route), `make test-bigo-run` (72 checks against real director zombies and bugs: draft, the starting
+  laser's exact numbers, each weapon, every power-up's effect, the Clone Vat and the Crypt (rising, crumbling, bitten
+  down and regrown), the bugs (spawn, the network turning a hurt bug on you through the engine's movement, a meal,
+  the molt, the payout, the shell cleared), offers (maxed never offered), all six Ultimates, a 90 s night with the
+  gentle-curve guard, the loud pack moved the engine's way, death).
 - **Verified in the real client** under Xvfb (seed 0x5EED, autopilot taking card 1 every 3 s, the hero standing still
   and never shooting): the draft, the city, the HUD with the live pack, level-up offers, Q (Flow spent), the horde
   arriving and surrounding you, the death screen (68 s, 50 kills, level 5, score 768), and the BIG O machine in the
@@ -199,8 +243,8 @@ your Ultimate at tier 100/200/300. When you die you get the time, kills, level a
 - **Founder content, found and not patched:** many of the loft stair wells stack each flight in the same footprint,
   so the flight above blocks your head at the top of the one below. 15 of 53 loft flights climb all the way at phi^2.
   This is the same in nextown's lofts.
-- **Not yet:** STORY on the menu still plays Voxworld (making it the BIG_O run is the founder's call). There is no
-  online play. City rebuilds take 30-140 ms, one hitch each time you cross a block. Re-centring was verified by walking 1.4 km
+- **Not yet:** there is no online play. The run's XP counts the zombies the director recycles far away as kills; that
+  was so in the build that was played and is part of its pace, so it was left alone (a bug's meals are not counted). City rebuilds take 30-140 ms, one hitch each time you cross a block. Re-centring was verified by walking 1.4 km
   down one street in the real client: 4 rebuilds, terraces climbed (y 14 -> 42), the pack and horde carried on.
 
 ## PROTECT THE VIP: 6v6 rounds on destructible maps (2026-12-20)

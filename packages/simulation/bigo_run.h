@@ -1,32 +1,30 @@
-/* bigo_run.h -- BIG_O's run: the action-roguelike loop over the zombie city, with D2's backpack as the upgrade system.
+/* bigo_run.h -- BIG_O's run: the action-roguelike loop over the zombie city, with an auto-firing backpack.
  *
- * Founder 2026-12-21: "this is the megabonkification of shankpit ... there needs to be powerups ... we can have a backpack
- * that has lazers cannons generators just slap deadweight 2 right into it as the roguelike upgrade element fuze the games
- * together into a fun action roguelike that is a complete product delivered as an arcade machine in the construct".
+ * Founder 2026-12-21: "this is the megabonkification of shankpit ... there needs to be powerups ... a backpack that has
+ * lazers cannons generators". After the first build: "the backpack system doesnt totally make sense lets not have it do
+ * it spacially ... railgun gets powered automatically lazer powered automatically cannon automatically the generator
+ * etc can be a power up like increased weapon damage add some more powerups ... remember we want to evolve this into a
+ * game where we are also cloning the zombies that we are fighting and fighting with pets ... lets be really careful
+ * with the game loop right now its fun".
  *
  * A RUN, start to finish:
- *   DRAFT    pick one Ultimate of three (DEADWEIGHT's Flow ultimates: FINAL SPARK, GLACIAL PRISON, UNBREAKABLE WILL,
- *            REQUIEM, WISH, MONSOON). The world waits.
- *   PLAY     the zombie city. Your gun is yours to aim; the BACKPACK fights on its own: it is D2's real 6x6 ship
- *            (packages/d2, vendored from DEADWEIGHT_2, unmodified) and every second bigo_run_tick runs D2's own
- *            dw2_ship_tick on it. Each shot D2's circuit fires becomes a shot in the city -- a Pulse Laser at the nearest
- *            zombie, a Railgun slug through a line of them, a Siege Cannon shell into the thickest crowd. A Mender's heal
- *            heals you. A zombie's hit also lands on the pack's back row: armour there soaks part of it, and a part can be
- *            knocked out (a new part re-seats the pack). Kills give XP and FLOW (0..300). Q spends all your Flow on the
- *            Ultimate at its tier (100 / 200 / 300). Crates give XP; rooftop SHRINES give a part outright.
- *   OFFER    a level (or a shrine) offers three D2 parts; the one you take is packed where D2's own circuit says it does
- *            the most (every legal spot and turn is tried on a copy of the pack and scored by a few seconds of real ticks).
- *            The world waits.
+ *   DRAFT    pick one Ultimate of three (DEADWEIGHT's Flow ultimates). The world waits.
+ *   PLAY     the zombie city. Your gun is yours to aim; the BACKPACK fights on its own: each weapon in it (Pulse Laser,
+ *            Railgun, Siege Cannon) is powered by itself and fires on its own clock at the zombies around you. The rest
+ *            of D2's parts are power-ups (Generator: damage, Amplifier: fire rate, ...), and the Clone Vat grows
+ *            zombie clones that fight beside you. Kills give XP and FLOW (0..300); Q spends all your Flow on the
+ *            Ultimate at its tier (100 / 200 / 300). Crates give XP; rooftop SHRINES give a power-up outright.
+ *   OFFER    a level (or a shrine) offers three items: a new weapon or power-up, or a level of one you have. The world
+ *            waits.
  *   DEAD     the run is over: time, kills, level, score, best. A new run is a new city seed.
  *
  * The host (apps/lobby) owns the world: it pauses the simulation while bigo_run_paused(), applies damage through the
- * hook (so the physics state stays in one translation unit), draws bigo_run's effects, the HUD and the pickups. Every
- * number is PARENA: stdlib/shankpit/bigo_run_rules.prn -> bigo_run_rules.c. */
+ * hook (so the physics state stays in one translation unit), draws bigo_run's effects, clones, the HUD and the pickups.
+ * Every number is PARENA: stdlib/shankpit/bigo_run_rules.prn -> bigo_run_rules.c. */
 #ifndef SHANKPIT_BIGO_RUN_H
 #define SHANKPIT_BIGO_RUN_H
 
 #include "../common/protocol.h"
-#include "../d2/combat.h"
 #include "../world/bigo_city.h"
 
 #ifdef __cplusplus
@@ -36,11 +34,42 @@ extern "C" {
 enum { BIGO_PHASE_DRAFT = 0, BIGO_PHASE_PLAY, BIGO_PHASE_OFFER, BIGO_PHASE_DEAD };
 enum { BIGO_ULT_FINAL_SPARK = 0, BIGO_ULT_GLACIAL_PRISON, BIGO_ULT_UNBREAKABLE_WILL, BIGO_ULT_REQUIEM, BIGO_ULT_WISH,
        BIGO_ULT_MONSOON, BIGO_ULT_COUNT };
-enum { BIGO_FX_LASER = 1, BIGO_FX_RAIL, BIGO_FX_SHELL, BIGO_FX_BEAM, BIGO_FX_RING, BIGO_FX_FREEZE, BIGO_FX_PICKUP };
+enum { BIGO_FX_LASER = 1, BIGO_FX_RAIL, BIGO_FX_SHELL, BIGO_FX_BEAM, BIGO_FX_RING, BIGO_FX_FREEZE, BIGO_FX_PICKUP, BIGO_FX_BITE, BIGO_FX_RISE, BIGO_FX_HUSK };
+/* the backpack: three weapons, then D2's other parts as power-ups (the PARENA rules' item numbers) */
+enum { BIGO_ITEM_LASER = 0, BIGO_ITEM_RAIL, BIGO_ITEM_CANNON,
+       BIGO_ITEM_GENERATOR, BIGO_ITEM_AMPLIFIER, BIGO_ITEM_TITANIUM, BIGO_ITEM_BULWARK, BIGO_ITEM_MENDER,
+       BIGO_ITEM_BATTERY, BIGO_ITEM_AETHER, BIGO_ITEM_CRYO, BIGO_ITEM_CLONE_VAT, BIGO_ITEM_CRYPT, BIGO_ITEM_COUNT };
+#define BIGO_WEAPONS 3
+#define BIGO_CLONES_MAX 16   /* your zombies: three vat clones + the Crypt's risen */
+#define BIGO_BUGS_MAX 4
 
 #define BIGO_OFFERS 3
 #define BIGO_FX_MAX 96
 #define BIGO_HERO_MAX_HEALTH 100
+
+/* one of YOUR zombies -- grown in the Clone Vat, or risen from the Crypt: walks with the hero, bites what comes near,
+ * is bitten back (simulated here, no physics slot) */
+enum { BIGO_ALLY_VAT = 0, BIGO_ALLY_RISEN = 1 };
+typedef struct {
+    int active, kind;          /* BIGO_ALLY_* */
+    float x, y, z, yaw;
+    int hp, max_hp;
+    int target;                /* player slot it is going for, -1 none */
+    unsigned next_bite_ms;
+    unsigned until_ms;         /* a risen one crumbles at this time (0 = stays) */
+    unsigned born_ms;
+} BigoClone;
+
+/* a Giant Zombie Bug the run sent (witness_ai owns its body and its PARENA brain; the run owns its molt clock) */
+typedef struct {
+    int slot;                  /* player slot, 0 = free */
+    int instar, max_hp;
+    float molt;                /* 0..1 toward the next molt */
+    int last_meals;            /* GiantBugState.meals last frame: more = it ate */
+    unsigned dead_ms;          /* when it fell (0 = alive) */
+    float x, y, z, yaw, moving;  /* for the draw */
+    int hp;
+} BigoBug;
 
 typedef struct {
     int kind;                  /* BIGO_FX_* */
@@ -58,21 +87,33 @@ typedef struct {
     unsigned start_ms, end_ms, now_ms;
     int kills, xp, level, flow, score, best_score;
     int ult;                                   /* BIGO_ULT_*, -1 until drafted */
-    int choices[BIGO_OFFERS];                  /* DRAFT: ultimates; OFFER: D2 item ids; -1 = empty */
+    int choices[BIGO_OFFERS];                  /* DRAFT: ultimates; OFFER: BIGO_ITEM_*; -1 = empty */
     int choice_count;
     int offer_from_shrine;
     int pending_levels;
-    Dw2Ship pack, dummy;                       /* the backpack, and the target its D2 tick fires at */
-    int last_placed;                           /* placement index of the newest part (the HUD lights it) */
-    unsigned next_pack_ms;
+    int have[BIGO_ITEM_COUNT];                 /* the level of each item in the backpack, 0 = not carried */
+    int last_item;                             /* the newest pick (the HUD lights it) */
+    unsigned next_fire_ms[BIGO_WEAPONS];
+    unsigned next_beat_ms;                     /* the once-a-second beat: the pack's noise, the Mender */
+    int xp_c, flow_c;                          /* hundredths carried between kills (Aether Ore, Battery) */
     unsigned char alive[MAX_CLIENTS];
     int hero_hp_last;
     unsigned freeze_until_ms; int freeze_shatter;
     float frozen_x[MAX_CLIENTS], frozen_z[MAX_CLIENTS];
     unsigned char frozen[MAX_CLIENTS];
+    unsigned chill_until_ms[MAX_CLIENTS];      /* Cryo-Vent: slowed until */
+    float last_x[MAX_CLIENTS], last_z[MAX_CLIENTS];
     unsigned will_until_ms; int will_tier; int will_hp;
-    int shots[4];                              /* by D2 shot kind: what the pack has fired this run */
-    int pack_hits_soaked, parts_lost, crates, shrines;
+    BigoClone clones[BIGO_CLONES_MAX];
+    int clone_n;                               /* vat clones grown (alive or regrowing) */
+    unsigned vat_regrow_ms;                    /* the vat's next clone */
+    BigoBug bugs[BIGO_BUGS_MAX];
+    unsigned next_bug_ms;
+    int bugs_spawned, bugs_killed, bug_molts, bug_meals, risen;
+    unsigned char kind[MAX_CLIENTS];           /* what each slot was last frame: 0 none, 1 zombie, 2 bug */
+    unsigned last_tick_ms;
+    int shots[BIGO_WEAPONS];                   /* by weapon: shots that found a target this run */
+    int hits_soaked, clone_bites, crates, shrines;
     BigoFx fx[BIGO_FX_MAX];
     int fx_head;
     char toast[96];
@@ -96,13 +137,12 @@ int  bigo_run_tier(const BigoRun *r);              /* 0..3: what Q would fire no
 int  bigo_run_xp_needed(const BigoRun *r);
 const char *bigo_run_ult_name(int ult);
 const char *bigo_run_ult_blurb(int ult);
+/* puts a Giant Zombie Bug of this instar (1-3) at a spot now (tests, a debug view, the lab to come); its slot or -1 */
+int bigo_run_spawn_bug_at(BigoRun *r, ServerState *s, float x, float y, float z, int instar, unsigned now_ms);
 const char *bigo_run_item_name(int item);
 const char *bigo_run_item_blurb(int item);
-
-/* The auto-packer: where item would do the most in this pack. Returns 1 and the spot, or 0 if it fits nowhere. */
-int  bigo_run_best_spot(const Dw2Ship *pack, int item, int *row, int *col, int *rot);
-/* Adds the starting kit: a Generator feeding a Pulse Laser in the bow row. */
-void bigo_run_starting_pack(Dw2Ship *pack);
+int  bigo_run_item_max_level(int item);
+int  bigo_run_is_weapon(int item);
 
 #ifdef __cplusplus
 }

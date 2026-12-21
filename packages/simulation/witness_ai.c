@@ -124,6 +124,10 @@ static unsigned int g_kill_mem_override;   /* witness_ai_set_kill_memory_ms; 0 =
 void witness_ai_set_kill_memory_ms(unsigned int ms) { g_kill_mem_override = ms; }
 static int g_target_bonus;   /* witness_ai_set_target_bonus */
 void witness_ai_set_target_bonus(int n) { g_target_bonus = n; }
+static int g_bugs_unleashed;        /* witness_ai_set_bugs_unleashed: a host's feral bugs (no keyholder) */
+static float g_bug_perception_m;    /* witness_ai_set_bug_perception: 0 = WITNESS_AI_BUG_PERCEPTION_RADIUS */
+void witness_ai_set_bugs_unleashed(int on) { g_bugs_unleashed = on; }
+void witness_ai_set_bug_perception(float m) { g_bug_perception_m = m; }
 void witness_ai_set_route_hook(WitnessRouteFn fn) { g_route_hook = fn; }
 /* the bearing a chaser takes: straight at (dx, dz) away, or the host's next waypoint */
 static float wai_chase_bearing(const PlayerState *zp, float dx, float dz) {
@@ -258,6 +262,8 @@ static void init_bot_player(ServerState *s, int slot, float x, float y, float z)
     p->z = z;
     p->y = y;
     p->vx = p->vy = p->vz = 0.0f;
+    p->in_fwd = p->in_strafe = 0.0f;   /* a reused slot must not carry the last body's walk (2026-12-21) */
+    p->in_jump = 0;
     p->yaw = 180.0f;
     p->pitch = 0.0f;
     p->carried_flag_team_id = -1;
@@ -555,7 +561,20 @@ static void deactivate_managed_player(ServerState *s, int player_id) {
     for (int i = 0; i < WITNESS_AI_MAX_BIRDS; i++) {
         if (g_birds[i].active && g_birds[i].player_id == player_id) { g_birds[i].active = 0; break; }
     }
+    for (int i = 0; i < WITNESS_AI_MAX_GIANT_BUGS; i++) {
+        if (g_giant_bugs[i].active && g_giant_bugs[i].player_id == player_id) { g_giant_bugs[i].active = 0; break; }
+    }
     if (s && player_id > 0 && player_id < MAX_CLIENTS) s->players[player_id].active = 0;
+}
+
+void witness_ai_despawn_giant_bug(ServerState *s, int player_id) {
+    if (witness_ai_role_for_player(player_id) == WITNESS_AI_ROLE_GIANT_BUG) deactivate_managed_player(s, player_id);
+}
+
+GiantBugState *witness_ai_bug_state(int player_id) {
+    for (int i = 0; i < WITNESS_AI_MAX_GIANT_BUGS; i++)
+        if (g_giant_bugs[i].active && g_giant_bugs[i].player_id == player_id) return &g_giant_bugs[i].bstate;
+    return NULL;
 }
 
 int witness_ai_try_pickup(ServerState *s, float px, float py, float pz, unsigned int now_ms) {
@@ -1873,7 +1892,8 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
     {
         int live_bugs = 0;
         for (int i = 0; i < WITNESS_AI_MAX_GIANT_BUGS; i++) if (g_giant_bugs[i].active) live_bugs++;
-        int authorized = witness_ai_bug_command_authorized();
+        int authorized = g_bugs_unleashed || witness_ai_bug_command_authorized();   /* BIG_O's city: feral, no keyholder */
+        float perceive = g_bug_perception_m > 0.0f ? g_bug_perception_m : WITNESS_AI_BUG_PERCEPTION_RADIUS;
 
         for (int i = 0; i < WITNESS_AI_MAX_GIANT_BUGS; i++) {
             WitnessAiGiantBug *bug = &g_giant_bugs[i];
@@ -1931,17 +1951,19 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
                already uses -- an unauthorized bug stays DORMANT-equivalent for combat too, matching
                this entity's own "leashed asset" design intent rather than inventing a new rule. */
             bp->in_fwd = 0.0f;
+            bp->in_strafe = 0.0f;   /* a bug never strafes -- and a reused slot can carry a flanking zombie's strafe (BIG_O
+                                       2026-12-21: a fresh bug slid steadily away from the hero, in_fwd 0) */
             if (authorized && hero_live && bp->scene_id == hero_p->scene_id) {
                 float bdx = hero_p->x - bp->x, bdz = hero_p->z - bp->z;
                 float bdist = sqrtf(bdx * bdx + bdz * bdz);
                 int flee_drive = giant_bug_flee_drive(&bug->bstate);
                 int attack_drive = giant_bug_attack_drive(&bug->bstate);
 
-                if (bdist <= WITNESS_AI_BUG_PERCEPTION_RADIUS &&
+                if (bdist <= perceive &&
                     flee_drive >= WITNESS_AI_BUG_FLEE_DRIVE_THRESHOLD && flee_drive > attack_drive) {
                     bp->yaw = atan2f(-bdx, -bdz) * (180.0f / 3.14159f); /* directly away */
                     bp->in_fwd = 0.8f;
-                } else if (bdist <= WITNESS_AI_BUG_PERCEPTION_RADIUS &&
+                } else if (bdist <= perceive &&
                            attack_drive >= WITNESS_AI_BUG_ATTACK_DRIVE_THRESHOLD) {
                     if (bdist > WITNESS_AI_BUG_MELEE_RANGE) {
                         bp->yaw = atan2f(bdx, bdz) * (180.0f / 3.14159f);

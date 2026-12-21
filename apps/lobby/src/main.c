@@ -3484,6 +3484,7 @@ typedef enum {
     LOBBY_LAB,       /* SECTION 592 (card #508): the BIG_O lab level */
     LOBBY_EDITMAP,   /* kanban #517/#530: EDIT MAP mode */
     LOBBY_CONSTRUCT, /* SECTION 638 ARCADE-0: the CONSTRUCT hub (the arcade cabinet), a top-level tile outside SURVIVAL */
+    LOBBY_PLAY,      /* BIG_O 2026-12-21: the one button -- a BIG_O run */
     LOBBY_COUNT
 } LobbyAction;
 
@@ -3496,6 +3497,11 @@ char lobby_labels_mutable[LOBBY_COUNT][64];
 // (arcade_cabinet.c). The other actions stay defined for the CLI flags (--zombies, --lab, --editmap, --survival).
 #define GAMES_VIS_COUNT 4
 static const int GAMES_MAP[GAMES_VIS_COUNT] = { LOBBY_QUEUE, LOBBY_STORY, LOBBY_BATTLE, LOBBY_CONSTRUCT };
+/* Founder 2026-12-21, after the first BIG_O build: "just have 1 button for now play thats all we need just play". The
+   GAMES page is one tile, PLAY (a BIG_O run), and the corner buttons (LOGIN, SETTINGS, APPS) are hidden. The four
+   tiles, CUSTOMIZE and the corner pages are kept: SHANKPIT_FULL_MENU=1 brings them back (dev), and the CLI flags still
+   reach every mode. */
+static int menu_play_only(void) { static int v = -1; if (v < 0) { const char *e = getenv("SHANKPIT_FULL_MENU"); v = !(e && *e && *e != '0'); } return v; }
 
 static const char *LOBBY_LABELS[LOBBY_COUNT] = {
     "LEVELS",
@@ -3509,7 +3515,8 @@ static const char *LOBBY_LABELS[LOBBY_COUNT] = {
     "TYLER",
     "LAB",
     "EDIT MAP",
-    "CONSTRUCT"
+    "CONSTRUCT",
+    "PLAY"
 };
 
 // APPS page -- founder real-time, 2026-09-22 (SHANKPIT_OS_NORTHSTAR.md): "we need the games
@@ -5138,7 +5145,8 @@ static int lobby_start_zombies_mode(void) {
 static BigoRun g_bigo;
 static BigoCity g_bigo_city;
 static int g_bigo_active = 0;
-static unsigned g_bigo_rebuild_ms = 0;   /* how long the last re-centre took (logged) */
+static unsigned g_bigo_rebuild_ms = 0;
+static int g_bigo_from_hub = 0;   /* started at the CONSTRUCT machine (Esc after a run goes back there) */   /* how long the last re-centre took (logged) */
 
 static void bigo_damage_hook(ServerState *s, int slot, int amount, unsigned now_ms) {
     katana_apply_damage(&s->players[0], &s->players[slot], amount, 0, now_ms, 3000u);
@@ -5176,12 +5184,14 @@ static void bigo_leave(void) {
     g_bigo_active = 0;
     witness_ai_set_floor_hook(NULL); witness_ai_set_route_hook(NULL); witness_ai_set_kill_memory_ms(0);
     witness_ai_set_target_bonus(0);
+    witness_ai_set_bugs_unleashed(0); witness_ai_set_bug_perception(0.0f);
 }
 
 static int lobby_start_bigo_mode(unsigned seed) {
     if (!seed) seed = (unsigned)time(NULL) ^ (SDL_GetTicks() * 2654435761u);
     {   const char *es = getenv("SHANKPIT_BIGO_SEED"); if (es && *es) seed = (unsigned)strtoul(es, NULL, 0); }
     local_init_match(1, MODE_ZOMBIES);
+    g_bigo_from_hub = 0;
     bigo_city_init(&g_bigo_city, seed);
     if (!bigo_city_apply(0, 0)) { SDL_Log("BIG_O: city build failed"); return 0; }
     g_level_no_auto_traffic = 1;   /* the city's streets are the horde's */
@@ -5209,6 +5219,7 @@ static int lobby_start_bigo_mode(unsigned seed) {
 
 static int bigo_launch_from_hub(void) {
     if (!lobby_start_bigo_mode(0)) return 0;
+    g_bigo_from_hub = 1;
     app_state = STATE_GAME_LOCAL;
     return 1;
 }
@@ -5246,11 +5257,34 @@ static void bigo_frame(unsigned now_ms) {
                             zp->yaw, zp->in_fwd, zp->vx, zp->vz, zp->scene_id);
                     shown++;
                 }
-            SDL_Log("BIG_O: t=%us hp %d zombies %d kills %d lvl %d xp %d/%d flow %d pack %d parts, fired %d/%d/%d at (%.0f,%.0f,%.0f)",
+            SDL_Log("BIG_O: t=%us hp %d zombies %d kills %d lvl %d xp %d/%d flow %d kit L%d R%d C%d +%d, fired %d/%d/%d bites %d at (%.0f,%.0f,%.0f)",
                     (now_ms - g_bigo.start_ms) / 1000u, h->health, z, g_bigo.kills, g_bigo.level + 1, g_bigo.xp,
-                    bigo_run_xp_needed(&g_bigo), g_bigo.flow, g_bigo.pack.placement_n, g_bigo.shots[1], g_bigo.shots[2],
-                    g_bigo.shots[3], h->x, h->y, h->z);
+                    bigo_run_xp_needed(&g_bigo), g_bigo.flow, g_bigo.have[BIGO_ITEM_LASER], g_bigo.have[BIGO_ITEM_RAIL],
+                    g_bigo.have[BIGO_ITEM_CANNON], g_bigo.clone_n, g_bigo.shots[0], g_bigo.shots[1], g_bigo.shots[2],
+                    g_bigo.clone_bites, h->x, h->y, h->z);
+            for (int k = 0; k < BIGO_BUGS_MAX; k++) {
+                const BigoBug *b = &g_bigo.bugs[k];
+                if (!b->slot) continue;
+                const PlayerState *bp = &local_state.players[b->slot];
+                SDL_Log("BIG_O:   bug %d instar %d hp %d/%d molt %.2f %s at (%.0f,%.1f,%.0f) %.0f m, fwd %.2f", b->slot, b->instar,
+                        bp->health, b->max_hp, b->molt, b->dead_ms ? "DEAD" : "alive", bp->x, bp->y, bp->z,
+                        sqrtf((bp->x - h->x) * (bp->x - h->x) + (bp->z - h->z) * (bp->z - h->z)), bp->in_fwd);
+            }
             next_log = now_ms + (getenv("SHANKPIT_BIGO_DEBUG") ? 3000u : 15000u);
+        }
+    }
+    /* SHANKPIT_BIGO_BUGSHOW=1 (a debug view): the three instars of the Giant Zombie Bug in front of you as the run starts */
+    {
+        static int shown = 0;
+        if (!shown && g_bigo.phase == BIGO_PHASE_PLAY && getenv("SHANKPIT_BIGO_BUGSHOW")) {
+            shown = 1;
+            float fx = -sinf(h->yaw * 0.0174533f), fz = -cosf(h->yaw * 0.0174533f), rx = -fz, rz = fx;
+            for (int k = 0; k < 3; k++) {
+                float d = 26.0f + 9.0f * (float)k, side = ((float)k - 1.0f) * 14.0f, x = h->x + fx * d + rx * side, z = h->z + fz * d + rz * side, y = h->y;
+                bigo_city_street_y(&g_bigo_city, x, z, &y);
+                int slot = bigo_run_spawn_bug_at(&g_bigo, &local_state, x, y + 0.5f, z, k + 1, now_ms);
+                if (slot > 0) local_state.players[slot].yaw = h->yaw;   /* facing you (witness heading = engine yaw + 180) */
+            }
         }
     }
     if (g_bigo.phase == BIGO_PHASE_PLAY && bigo_city_needs_recenter(&g_bigo_city, h->x, h->z))
@@ -5258,6 +5292,7 @@ static void bigo_frame(unsigned now_ms) {
 }
 
 /* the run's keys; 1 when the key was the run's */
+static void setup_lobby_2d();
 static int bigo_key(SDL_Keycode k) {
     if (!g_bigo_active) return 0;
     unsigned now = SDL_GetTicks();
@@ -5268,8 +5303,13 @@ static int bigo_key(SDL_Keycode k) {
         return k != SDLK_ESCAPE;   /* the cards own the keys; Esc still pauses */
     }
     if (g_bigo.phase == BIGO_PHASE_DEAD) {
-        if (k == SDLK_r) { lobby_start_bigo_mode(0); return 1; }
-        if (k == SDLK_ESCAPE) { bigo_leave(); lobby_start_construct_mode(); return 1; }
+        if (k == SDLK_r) { int hub = g_bigo_from_hub; lobby_start_bigo_mode(0); g_bigo_from_hub = hub; return 1; }
+        if (k == SDLK_ESCAPE) {   /* back where the run was started from: the menu (the one button), or the CONSTRUCT */
+            bigo_leave();
+            if (g_bigo_from_hub) lobby_start_construct_mode();
+            else { app_state = STATE_LOBBY; SDL_SetRelativeMouseMode(SDL_FALSE); setup_lobby_2d(); }
+            return 1;
+        }
         return 1;
     }
     if (k == SDLK_q) { bigo_run_fire_ultimate(&g_bigo, &local_state, cam_yaw, now); return 1; }
@@ -6188,6 +6228,7 @@ static int lobby_menu_count() {
     if (ui_use_server && ui_state.entry_count > 0) {
         return ui_state.entry_count + 1;
     }
+    if (menu_play_only()) return 1;
     return GAMES_VIS_COUNT + 1;
 }
 
@@ -6225,6 +6266,7 @@ static const char *lobby_menu_label(int idx) {
         }
         return "";
     }
+    if (menu_play_only() && !ui_use_server) return idx == 0 ? "PLAY" : "";
     if (idx == last_idx) {
         return "CUSTOMIZE";
     }
@@ -6927,12 +6969,14 @@ static void lobby_start_action(int action) {
         }
         return;
     }
-    if (action == lobby_menu_count() - 1) {
+    int play_tile = menu_play_only() && !ui_use_server && !lobby_modes_bypass && action == 0;   /* the one button */
+    if (play_tile) action = LOBBY_PLAY;
+    else if (action == lobby_menu_count() - 1) {
         lobby_page = LOBBY_PAGE_CUSTOMIZE;
         lobby_selection = 0;
         return;
     }
-    if (!ui_use_server && !lobby_modes_bypass && action >= 0 && action < GAMES_VIS_COUNT) {
+    if (!play_tile && !ui_use_server && !lobby_modes_bypass && action >= 0 && action < GAMES_VIS_COUNT) {
         action = GAMES_MAP[action];  /* menu index -> action; CLI callers pass the action directly with the bypass flag */
     }
     /* founder 2026-12-21: survival, story and zombies all correspond to STORY. Anything that still asks for SURVIVAL or
@@ -6969,6 +7013,9 @@ static void lobby_start_action(int action) {
                 break;
             case LOBBY_ZOMBIES:
                 if (!lobby_start_zombies_mode()) app_state = STATE_LOBBY;
+                break;
+            case LOBBY_PLAY:   /* BIG_O: a run in a new city */
+                if (!lobby_start_bigo_mode(0)) app_state = STATE_LOBBY;
                 break;
             case LOBBY_SURVIVAL:
                 /* founder 2026-11-30: SURVIVAL is Hamr World (PARENA, the SHANKPHONE SURVIVAL pane's game) where this build
@@ -11223,6 +11270,9 @@ void draw_head(int weapon_id) {
 }
 
 void draw_player_3rd(PlayerState *p) {
+    /* BIG_O draws its Giant Zombie Bugs itself (bigo_client.c: a segmented insect that grows each molt), not as a
+       scaled mannequin */
+    if (g_bigo_active && witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_GIANT_BUG) return;
     if (rd_draw_corpse(p)) return; /* rigid-body ragdoll corpse of a citizen / the men / a zombie */
     float draw_yaw = norm_yaw_deg(p->yaw);
     float draw_pitch = clamp_pitch_deg(p->pitch);
@@ -20458,7 +20508,11 @@ int main(int argc, char* argv[]) {
        Esc leaves for the legacy menu (see the SDLK_ESCAPE branch in the game keydown). */
     if (!cli_legacy_menu && !cli_start_zombies && !cli_start_bigo && !cli_start_lab && !cli_start_editmap && !cli_start_construct &&
         !cli_start_survival && !cli_start_city && !cli_start_dungeon && !cli_coop_host &&
-        !cli_coop_find) cli_start_construct = 1;
+        !cli_coop_find) {
+        /* founder 2026-12-21: "just have 1 button for now play" -- boot onto that button (the menu, PLAY); the CONSTRUCT
+           boot is SHANKPIT_FULL_MENU=1 */
+        if (menu_play_only()) cli_legacy_menu = 1; else cli_start_construct = 1;
+    }
     if (cli_start_dungeon) {
         app_state = STATE_GAME_LOCAL;
         if (!lobby_start_proc_dungeon(cli_dungeon_zone)) app_state = STATE_LOBBY;
@@ -20818,18 +20872,19 @@ int main(int argc, char* argv[]) {
                         }
                         continue;
                     }
-                    if (lobby_iduna_login_btn_hit_test(mx, my)) {
+                    int corner_buttons = !(menu_play_only() && lobby_page == 0);
+                    if (corner_buttons && lobby_iduna_login_btn_hit_test(mx, my)) {
                         lobby_iduna_login_start();
                         continue;
                     }
-                    if (lobby_settings_btn_hit_test(mx, my)) {
+                    if (corner_buttons && lobby_settings_btn_hit_test(mx, my)) {
                         lobby_page = LOBBY_PAGE_SETTINGS;
                         lobby_selection = 0;
                         ui_last_click_ms = 0;
                         ui_last_click_index = -1;
                         continue;
                     }
-                    if (lobby_page_toggle_hit_test(mx, my)) {
+                    if (corner_buttons && lobby_page_toggle_hit_test(mx, my)) {
                         lobby_page = (lobby_page == 0) ? 1 : 0; /* from APPS or CUSTOMIZE: back to GAMES */
                         lobby_selection = 0;
                         ui_last_click_ms = 0;
@@ -20839,6 +20894,11 @@ int main(int argc, char* argv[]) {
 
                     int menu_count = lobby_menu_count();
                     int hit = lobby_osm_ready() ? lobby_osm_hit(mx, my, menu_count) : lobby_hit_test(mx, my, menu_count, &LOBBY_LAYOUT);
+                    if (hit >= 0 && menu_play_only() && lobby_page == 0 && !ui_use_server) {   /* one button: one click */
+                        lobby_selection = hit;
+                        lobby_start_action(hit);
+                        continue;
+                    }
                     if (hit >= 0) {
                         unsigned int now = SDL_GetTicks();
                         /* card #483: double-click timing from PARENA's ui/menu (250 ms activate, 700 ms secondary) */
@@ -21434,10 +21494,12 @@ int main(int argc, char* argv[]) {
              setup_lobby_2d();
              glColor3f(0, 1, 1); // CYAN TEXT
              draw_string(lobby_page == 0 ? "SHANKPIT" : (lobby_page == LOBBY_PAGE_CUSTOMIZE ? "SHANKPIT / CUSTOMIZE" : (lobby_page == LOBBY_PAGE_SETTINGS ? "SHANKPIT / SETTINGS" : "SHANKPIT / APPS")), LOBBY_LAYOUT.title_x, LOBBY_LAYOUT.title_y, 9);
-             lobby_page_toggle_draw();
-             lobby_settings_btn_draw();
-             lobby_iduna_login_tick();
-             lobby_iduna_login_btn_draw();
+             if (!(menu_play_only() && lobby_page == 0)) {   /* the one-button menu: no corner buttons */
+                 lobby_page_toggle_draw();
+                 lobby_settings_btn_draw();
+                 lobby_iduna_login_tick();
+                 lobby_iduna_login_btn_draw();
+             }
              if (app_launch_status[0]) {
                  glColor3f(0.95f, 0.9f, 0.2f);
                  draw_string(app_launch_status, 1040.0f, 80.0f, 3);
@@ -21464,7 +21526,8 @@ int main(int argc, char* argv[]) {
              }
 
              glColor3f(0.4f, 0.6f, 0.7f);
-             draw_string("DOUBLE CLICK TO SELECT MODE", LOBBY_LAYOUT.footer_x, LOBBY_LAYOUT.footer_y, 3.5f);
+             draw_string(menu_play_only() && lobby_page == 0 ? "CLICK OR PRESS ENTER" : "DOUBLE CLICK TO SELECT MODE",
+                         LOBBY_LAYOUT.footer_x, LOBBY_LAYOUT.footer_y, 3.5f);
              if (!autopilot_frame()) running = 0;
              SDL_GL_SwapWindow(win);
         }

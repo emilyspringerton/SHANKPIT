@@ -72,6 +72,139 @@ static void ring3(float x, float y, float z, float rad, float r, float g, float 
     glEnd();
 }
 
+/* ---- the Giant Zombie Bug --------------------------------------------------------------------------------------
+ * A city-sized insect gone wrong: a hunched armoured thorax, a swollen segmented abdomen split by seams that glow the
+ * horde's sick green, a low head with two working mandibles and red-lit eyes, six jointed legs walking a tripod gait.
+ * Each instar is bigger and darker: a hatchling's shell is pale and soft-looking, the third instar near-black and
+ * violet. Drawn about its own feet, facing local +z (witness_ai's heading). mode 0 alive, 1 a shed husk (alpha), 2 dead
+ * on its back. molt 0..1: the seams pulse faster as the next molt comes. */
+static void bug_shell_rgb(int instar, float *r, float *g, float *b) {
+    if (instar <= 1) { *r = 0.46f; *g = 0.52f; *b = 0.42f; }
+    else if (instar == 2) { *r = 0.18f; *g = 0.27f; *b = 0.3f; }
+    else { *r = 0.13f; *g = 0.08f; *b = 0.2f; }
+}
+static void bug_leg(float hx, float hy, float hz, float side, float swing_deg, float lift, float sc, float r, float g, float b, float a) {
+    glPushMatrix();
+    glTranslatef(hx, hy, hz);
+    glRotatef(swing_deg, 0.0f, 1.0f, 0.0f);
+    /* the upper leg up and out, the knee, the lower leg down to the street */
+    glPushMatrix();
+    glRotatef(side * (-35.0f - lift * 20.0f), 0.0f, 0.0f, 1.0f);
+    box3(side * 1.3f * sc, 0.0f, 0.0f, 2.6f * sc, 0.32f * sc, 0.32f * sc, r, g, b, a);
+    glTranslatef(side * 2.55f * sc, 0.0f, 0.0f);
+    glRotatef(side * (95.0f + lift * 15.0f), 0.0f, 0.0f, 1.0f);
+    box3(side * 1.55f * sc, 0.0f, 0.0f, 3.1f * sc, 0.24f * sc, 0.24f * sc, r * 0.8f, g * 0.8f, b * 0.8f, a);
+    box3(side * 3.1f * sc, 0.0f, 0.0f, 0.35f * sc, 0.35f * sc, 0.35f * sc, 0.08f, 0.08f, 0.08f, a);   /* the claw */
+    glPopMatrix();
+    glPopMatrix();
+}
+static void draw_bug(float x, float y, float z, float yaw, int instar, float moving, float molt, unsigned now_ms, int mode, float alpha) {
+    float sc = instar <= 1 ? 1.0f : instar == 2 ? 1.35f : 1.75f;
+    float r, g, b;
+    bug_shell_rgb(instar, &r, &g, &b);
+    if (mode == 1) { r = 0.85f; g = 0.78f; b = 0.55f; }   /* the shed husk: pale, papery */
+    float a = mode == 1 ? alpha : 1.0f;
+    float t = (float)now_ms * 0.001f;
+    float gait = mode == 0 ? t * (6.0f + 4.0f * moving) : 0.0f;
+    float stride = mode == 0 ? (moving > 0.05f ? 22.0f : 4.0f) : 0.0f;
+    float bob = mode == 0 ? fabsf(sinf(gait)) * 0.15f * sc * (moving > 0.05f ? 1.0f : 0.3f) : 0.0f;
+    glPushMatrix();
+    glTranslatef(x, y, z);
+    glRotatef(yaw, 0.0f, 1.0f, 0.0f);
+    if (mode == 2) { glTranslatef(0.0f, 3.2f * sc, 0.0f); glRotatef(180.0f, 0.0f, 0.0f, 1.0f); }   /* dead: on its back */
+    float body_y = 2.6f * sc + bob;
+    /* thorax: armoured, hunched, a ridge down the back */
+    box3(0.0f, body_y, 0.0f, 2.6f * sc, 1.7f * sc, 2.4f * sc, r, g, b, a);
+    box3(0.0f, body_y + 0.95f * sc, 0.0f, 0.5f * sc, 0.45f * sc, 2.2f * sc, r * 0.7f, g * 0.7f, b * 0.7f, a);
+    /* abdomen: three swollen segments trailing back and down */
+    for (int s = 0; s < 3; s++) {
+        float k = 1.0f - (float)s * 0.18f, sz = -2.3f * sc - (float)s * 1.7f * sc;
+        box3(0.0f, body_y - 0.15f * sc * (float)s + 0.2f * sc, sz, 3.2f * k * sc, 2.1f * k * sc, 1.65f * sc, r * 0.9f, g * 0.9f, b * 0.9f, a);
+    }
+    /* the seams: the infection showing through the shell; they pulse faster as the molt comes */
+    if (mode != 1) {
+        float rate = 0.004f + 0.02f * molt, glow = mode == 2 ? 0.15f : 0.55f + 0.45f * sinf((float)now_ms * rate);
+        for (int s = 0; s < 3; s++) {
+            float k = 1.0f - (float)s * 0.18f, sz = -2.3f * sc - (float)s * 1.7f * sc - 0.85f * sc;
+            box3(0.0f, body_y - 0.15f * sc * (float)s + 0.2f * sc, sz, 3.0f * k * sc, 1.9f * k * sc, 0.12f * sc,
+                 0.35f * glow, 1.0f * glow, 0.3f * glow, a);
+        }
+        box3(0.0f, body_y + 1.0f * sc, -3.8f * sc, 0.25f * sc, 0.2f * sc, 4.6f * sc, 0.35f * glow, 1.0f * glow, 0.3f * glow, a);
+    }
+    /* head: low and forward, red-lit eyes, two mandibles working */
+    float hz_ = 1.9f * sc;
+    box3(0.0f, body_y - 0.2f * sc, hz_, 1.7f * sc, 1.2f * sc, 1.4f * sc, r * 0.85f, g * 0.85f, b * 0.85f, a);
+    if (mode != 1) {
+        float er = mode == 2 ? 0.25f : 1.0f;
+        box3(-0.5f * sc, body_y + 0.1f * sc, hz_ + 0.72f * sc, 0.32f * sc, 0.26f * sc, 0.06f * sc, er, 0.1f, 0.08f, a);
+        box3(0.5f * sc, body_y + 0.1f * sc, hz_ + 0.72f * sc, 0.32f * sc, 0.26f * sc, 0.06f * sc, er, 0.1f, 0.08f, a);
+    }
+    float jaw = mode == 0 ? 18.0f + 14.0f * sinf(t * 9.0f) : 8.0f;
+    for (int sd = -1; sd <= 1; sd += 2) {
+        glPushMatrix();
+        glTranslatef((float)sd * 0.55f * sc, body_y - 0.55f * sc, hz_ + 0.65f * sc);
+        glRotatef((float)sd * -jaw, 0.0f, 1.0f, 0.0f);
+        box3(0.0f, 0.0f, 0.6f * sc, 0.25f * sc, 0.22f * sc, 1.3f * sc, 0.1f, 0.09f, 0.08f, a);
+        glPopMatrix();
+    }
+    /* antennae */
+    glLineWidth(2.0f);
+    glColor4f(r * 0.6f, g * 0.6f, b * 0.6f, a);
+    glBegin(GL_LINES);
+    for (int sd = -1; sd <= 1; sd += 2) {
+        float w = mode == 0 ? sinf(t * 3.0f + (float)sd) * 0.4f : 0.0f;
+        glVertex3f((float)sd * 0.35f * sc, body_y + 0.4f * sc, hz_ + 0.5f * sc);
+        glVertex3f((float)sd * (1.2f + w) * sc, body_y + 1.8f * sc, hz_ + 2.4f * sc);
+    }
+    glEnd();
+    /* six legs, a tripod gait: front-left, middle-right, back-left together, then the other three */
+    for (int i = 0; i < 3; i++) {
+        float lz = (0.9f - (float)i * 0.9f) * sc, base = 25.0f - (float)i * 25.0f;
+        for (int sd = -1; sd <= 1; sd += 2) {
+            int group = (i + (sd > 0)) & 1;
+            float ph = gait + (group ? 3.14159f : 0.0f);
+            float swing = base * (float)sd * -1.0f + sinf(ph) * stride;
+            float lift = mode == 2 ? 1.0f : (cosf(ph) > 0.0f ? cosf(ph) * (stride > 5.0f ? 1.0f : 0.0f) : 0.0f);
+            bug_leg((float)sd * 1.1f * sc, body_y - 0.3f * sc, lz, (float)sd, swing, lift, sc, r * 0.8f, g * 0.8f, b * 0.8f, a);
+        }
+    }
+    glPopMatrix();
+}
+
+/* one of your zombies: a zombie's shape, vat green (a clone) or crypt violet (risen, fading as its time runs out) */
+static void draw_ally(const BigoClone *cl, int k, unsigned now_ms, float pulse) {
+    float sway = sinf((float)now_ms * 0.012f + (float)k * 2.0f) * 0.25f;
+    float cr = 0.3f, cg = 0.7f, cb = 0.28f, rr = 0.55f, rg = 1.0f, rb = 0.35f, a = 1.0f;
+    if (cl->kind == BIGO_ALLY_RISEN) {
+        cr = 0.42f; cg = 0.3f; cb = 0.62f; rr = 0.75f; rg = 0.45f; rb = 1.0f;
+        if (cl->until_ms > now_ms && cl->until_ms - now_ms < 3000u) a = 0.35f + 0.65f * (float)(cl->until_ms - now_ms) / 3000.0f;
+    }
+    float rise = cl->born_ms && now_ms - cl->born_ms < 600u ? (float)(now_ms - cl->born_ms) / 600.0f : 1.0f;   /* clawing up */
+    glPushMatrix();
+    glTranslatef(cl->x, cl->y - (1.0f - rise) * 4.5f, cl->z);
+    glRotatef(cl->yaw, 0.0f, 1.0f, 0.0f);
+    box3(-0.45f, 1.0f, 0.0f, 0.4f, 2.0f, 0.45f, cr * 0.65f, cg * 0.65f, cb * 0.65f, a);        /* legs */
+    box3(0.45f, 1.0f, 0.0f, 0.4f, 2.0f, 0.45f, cr * 0.65f, cg * 0.65f, cb * 0.65f, a);
+    box3(0.0f, 3.0f, 0.15f, 1.4f, 2.0f, 0.8f, cr, cg, cb, a);                                  /* body, hunched */
+    box3(0.0f, 4.45f, 0.45f, 0.85f, 0.85f, 0.85f, cr * 1.4f, cg * 1.2f, cb * 1.4f, a);         /* head */
+    box3(-0.95f, 3.4f, 0.9f + sway, 0.35f, 0.35f, 1.6f, cr, cg, cb, a);                        /* arms out */
+    box3(0.95f, 3.4f, 0.9f - sway, 0.35f, 0.35f, 1.6f, cr, cg, cb, a);
+    box3(0.0f, 4.55f, 0.9f, 0.6f, 0.14f, 0.05f, rr, rg, rb, a);                                /* eyes */
+    glPopMatrix();
+    glLineWidth(2.0f);
+    ring3(cl->x, cl->y + 0.15f, cl->z, 1.6f, rr, rg, rb, (0.5f + 0.4f * pulse) * a);
+    if (cl->max_hp > 0 && cl->hp < cl->max_hp) {   /* hurt: the ring shows what is left */
+        float f = (float)cl->hp / (float)cl->max_hp;
+        glColor4f(1.0f - f, f, 0.2f, 0.9f * a);
+        glBegin(GL_LINE_STRIP);
+        for (int i = 0; i <= 24; i++) {
+            float u = (float)i / 24.0f * 6.2831853f * f;
+            glVertex3f(cl->x + cosf(u) * 2.0f, cl->y + 0.2f, cl->z + sinf(u) * 2.0f);
+        }
+        glEnd();
+    }
+}
+
 void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float hy, float hz, unsigned now_ms) {
     if (!r) return;
     (void)hy;
@@ -105,6 +238,33 @@ void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float
                 glDepthMask(GL_TRUE);
             }
         }
+    }
+    /* your zombies */
+    for (int k = 0; k < BIGO_CLONES_MAX; k++) if (r->clones[k].active) draw_ally(&r->clones[k], k, now_ms, pulse);
+    /* the Giant Zombie Bugs, alive and dead, and the shells they shed */
+    for (int k = 0; k < BIGO_BUGS_MAX; k++) {
+        const BigoBug *b = &r->bugs[k];
+        if (!b->slot) continue;
+        draw_bug(b->x, b->y, b->z, b->yaw, b->instar, b->moving, b->molt, now_ms, b->dead_ms ? 2 : 0, 1.0f);
+        if (!b->dead_ms && b->max_hp > 0) {   /* its health, a ring at its feet that closes as it bleeds */
+            float sc = b->instar <= 1 ? 1.0f : b->instar == 2 ? 1.35f : 1.75f, f = (float)b->hp / (float)b->max_hp;
+            glLineWidth(3.0f);
+            glColor4f(1.0f, 0.25f + 0.5f * f, 0.15f, 0.85f);
+            glBegin(GL_LINE_STRIP);
+            for (int i = 0; i <= 40; i++) {
+                float u = (float)i / 40.0f * 6.2831853f * f;
+                glVertex3f(b->x + cosf(u) * 6.5f * sc, b->y + 0.25f, b->z + sinf(u) * 6.5f * sc);
+            }
+            glEnd();
+        }
+    }
+    for (int k = 0; k < BIGO_FX_MAX; k++) {
+        const BigoFx *f = &r->fx[k];
+        if (f->kind != BIGO_FX_HUSK || now_ms < f->start_ms || now_ms >= f->end_ms) continue;
+        float u = (float)(now_ms - f->start_ms) / (float)(f->end_ms - f->start_ms);
+        glDepthMask(GL_FALSE);
+        draw_bug(f->x0, f->y0, f->z0, f->x1, (int)f->y1, 0.0f, 0.0f, now_ms, 1, 0.55f * (1.0f - u * u));
+        glDepthMask(GL_TRUE);
     }
     /* the pack's shots and the ultimates */
     glDepthMask(GL_FALSE);
@@ -162,6 +322,19 @@ void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float
             glLineWidth(3.0f);
             ring3(f->x0, f->y0, f->z0, f->radius, 0.55f, 0.85f, 1.0f, 0.5f + 0.3f * pulse);
             break;
+        case BIGO_FX_BITE:
+            glLineWidth(4.0f);
+            glColor4f(0.55f, 1.0f, 0.35f, a);
+            glBegin(GL_LINES); glVertex3f(f->x0, f->y0, f->z0); glVertex3f(f->x1, f->y1, f->z1); glEnd();
+            box3(f->x1, f->y1, f->z1, 1.2f, 1.2f, 1.2f, 0.55f, 1.0f, 0.35f, a * 0.7f);
+            break;
+        case BIGO_FX_RISE: {   /* the crypt: a violet column out of the ground */
+            glLineWidth(5.0f);
+            glColor4f(0.75f, 0.45f, 1.0f, a);
+            glBegin(GL_LINES); glVertex3f(f->x0, f->y0, f->z0); glVertex3f(f->x1, f->y0 + (f->y1 - f->y0) * t, f->z1); glEnd();
+            ring3(f->x0, f->y0 + 0.2f, f->z0, f->radius * (0.5f + t), 0.75f, 0.45f, 1.0f, a);
+            break;
+        }
         case BIGO_FX_PICKUP:
             glLineWidth(6.0f);
             glColor4f(1.0f, 0.85f, 0.4f, a);
@@ -175,55 +348,48 @@ void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float
     glPopAttrib();
 }
 
-/* ---- the backpack, drawn ---------------------------------------------------------------------------------------- */
+/* ---- the backpack, drawn: what you carry and at what level ----------------------------------------------------- */
 static void item_color(int item, float *r, float *g, float *b) {
-    const Dw2ItemDef *d = &dw2_catalog[item];
     switch (item) {
-    case DW2_ITEM_GENERATOR: case DW2_ITEM_QUANTUM_CORE: case DW2_ITEM_BATTERY: *r = 1.0f; *g = 0.82f; *b = 0.2f; return;
-    case DW2_ITEM_PULSE_LASER: *r = 0.35f; *g = 0.95f; *b = 1.0f; return;
-    case DW2_ITEM_RAILGUN: *r = 0.8f; *g = 0.55f; *b = 1.0f; return;
-    case DW2_ITEM_SIEGE_CANNON: *r = 1.0f; *g = 0.5f; *b = 0.2f; return;
-    case DW2_ITEM_MENDER: case DW2_ITEM_AEGIS: case DW2_ITEM_BIOMASS: *r = 0.4f; *g = 0.95f; *b = 0.45f; return;
-    default: break;
+    case BIGO_ITEM_LASER: *r = 0.35f; *g = 0.95f; *b = 1.0f; return;
+    case BIGO_ITEM_RAIL: *r = 0.8f; *g = 0.55f; *b = 1.0f; return;
+    case BIGO_ITEM_CANNON: *r = 1.0f; *g = 0.5f; *b = 0.2f; return;
+    case BIGO_ITEM_GENERATOR: case BIGO_ITEM_AMPLIFIER: case BIGO_ITEM_BATTERY: *r = 1.0f; *g = 0.82f; *b = 0.2f; return;
+    case BIGO_ITEM_MENDER: *r = 0.4f; *g = 0.95f; *b = 0.45f; return;
+    case BIGO_ITEM_BULWARK: case BIGO_ITEM_TITANIUM: *r = 0.5f; *g = 0.65f; *b = 0.95f; return;
+    case BIGO_ITEM_CRYO: *r = 0.6f; *g = 0.9f; *b = 1.0f; return;
+    case BIGO_ITEM_CLONE_VAT: *r = 0.55f; *g = 1.0f; *b = 0.35f; return;
+    case BIGO_ITEM_CRYPT: *r = 0.75f; *g = 0.45f; *b = 1.0f; return;
+    default: *r = 0.75f; *g = 0.7f; *b = 0.95f; return;
     }
-    if (d->kind == DW2_KIND_DEFENSE) { *r = 0.45f; *g = 0.6f; *b = 0.95f; }
-    else if (d->kind == DW2_KIND_OFFENSE) { *r = 0.85f; *g = 0.4f; *b = 0.35f; }
-    else { *r = 0.62f; *g = 0.62f; *b = 0.66f; }
 }
 
-static void draw_pack(const BigoRun *r, float x0, float ytop, float cell, unsigned now_ms) {
-    const Dw2Ship *p = &r->pack;
-    int owner[DW2_GRID_CELLS];
-    for (int i = 0; i < DW2_GRID_CELLS; i++) owner[i] = -1;
-    for (int q = 0; q < p->placement_n; q++) {
-        if (p->placements[q].item_id < 0) continue;
-        for (int i = 0; i < DW2_GRID_CELLS; i++) if (p->placements[q].mask & dw2_bit(i)) owner[i] = q;
+/* level pips: filled up to lv of max */
+static void pips(float x, float y, int lv, int max, float r, float g, float b) {
+    for (int k = 0; k < max; k++) {
+        if (k < lv) rect2d(x + (float)k * 9.0f, y, 7.0f, 7.0f, r, g, b, 0.95f);
+        else frame2d(x + (float)k * 9.0f, y, 7.0f, 7.0f, r * 0.6f, g * 0.6f, b * 0.6f, 0.8f);
     }
-    rect2d(x0 - 6.0f, ytop - cell * 6.0f - 6.0f, cell * 6.0f + 12.0f, cell * 6.0f + 12.0f, 0.0f, 0.0f, 0.0f, 0.55f);
-    float pulse = 0.5f + 0.5f * sinf((float)now_ms * 0.008f);
-    for (int row = 0; row < DW2_GRID_H; row++)
-        for (int col = 0; col < DW2_GRID_W; col++) {
-            int c = dw2_cell(row, col);
-            float x = x0 + (float)col * cell, y = ytop - (float)(row + 1) * cell;
-            int q = owner[c];
-            if (q < 0) { rect2d(x + 1, y + 1, cell - 2, cell - 2, 0.12f, 0.12f, 0.14f, 0.8f); continue; }
+}
+
+static void draw_pack(const BigoRun *r, float x0, float ytop, unsigned now_ms) {
+    int n = 0;
+    for (int i = 0; i < BIGO_ITEM_COUNT; i++) n += r->have[i] > 0;
+    float row = 22.0f, w = 250.0f, h = row * (float)n + 30.0f;
+    rect2d(x0 - 8.0f, ytop - h, w, h + 6.0f, 0.0f, 0.0f, 0.0f, 0.5f);
+    text2d("BACKPACK", x0, ytop - 14.0f, 1.3f, 0.7f, 0.7f, 0.75f);
+    float y = ytop - 40.0f, pulse = 0.5f + 0.5f * sinf((float)now_ms * 0.008f);
+    for (int pass = 0; pass < 2; pass++)   /* the weapons first, then the power-ups */
+        for (int i = 0; i < BIGO_ITEM_COUNT; i++) {
+            if (!r->have[i] || bigo_run_is_weapon(i) != (pass == 0)) continue;
             float cr, cg, cb;
-            item_color(p->placements[q].item_id, &cr, &cg, &cb);
-            int alive = dw2_cell_alive(p, c);
-            float lit = alive ? (p->pin[c] > 0.01f ? 1.0f : 0.6f) : 0.18f;
-            rect2d(x + 1, y + 1, cell - 2, cell - 2, cr * lit, cg * lit, cb * lit, 0.95f);
-            if (alive && p->cell_max[c] > 0.0f) {   /* health of the cell along its foot */
-                float f = p->cell_hp[c] / p->cell_max[c];
-                rect2d(x + 2, y + 2, (cell - 4) * f, 2.0f, 1.0f - f, f, 0.2f, 0.9f);
-            }
-            if (!alive) {
-                glColor4f(1.0f, 0.2f, 0.2f, 0.9f);
-                glBegin(GL_LINES); glVertex2f(x + 3, y + 3); glVertex2f(x + cell - 3, y + cell - 3);
-                glVertex2f(x + cell - 3, y + 3); glVertex2f(x + 3, y + cell - 3); glEnd();
-            }
-            if (q == r->last_placed && now_ms < r->toast_until_ms) frame2d(x + 1, y + 1, cell - 2, cell - 2, 1.0f, 1.0f, 1.0f, pulse);
+            item_color(i, &cr, &cg, &cb);
+            int fresh = i == r->last_item && now_ms < r->toast_until_ms;
+            float k = fresh ? 0.7f + 0.3f * pulse : 1.0f;
+            text2d(bigo_run_item_name(i), x0, y, 1.5f, cr * k, cg * k, cb * k);
+            pips(x0 + 150.0f, y - 1.0f, r->have[i], bigo_run_item_max_level(i), cr, cg, cb);
+            y -= row;
         }
-    text2d("BOW", x0, ytop + 4.0f, 1.2f, 0.7f, 0.7f, 0.75f);
 }
 
 static void wrap_text(const char *s, float cx, float y, float size, int width_chars, float r, float g, float b) {
@@ -248,7 +414,7 @@ static void draw_cards(const BigoRun *r, unsigned now_ms) {
     int draft = r->phase == BIGO_PHASE_DRAFT;
     text2d_c(draft ? "BIG O" : (r->offer_from_shrine ? "SHRINE" : "LEVEL UP"), 640, 640, 5.0f, k_gold[0], k_gold[1], k_gold[2]);
     text2d_c(draft ? "CHOOSE YOUR ULTIMATE. KILLS FILL FLOW: Q SPENDS IT AT 100 200 300"
-                   : "CHOOSE A PART. IT IS PACKED WHERE THE CIRCUIT USES IT BEST", 640, 596, 1.8f, 0.9f, 0.9f, 0.95f);
+                   : "CHOOSE A POWER-UP. THE BACKPACK FIRES ON ITS OWN", 640, 596, 1.8f, 0.9f, 0.9f, 0.95f);
     for (int k = 0; k < r->choice_count; k++) {
         float cx = 640.0f + (float)(k - 1) * 380.0f, w = 340.0f, h = 210.0f, y = 340.0f;
         float pulse = 0.5f + 0.5f * sinf((float)now_ms * 0.004f + (float)k);
@@ -267,14 +433,13 @@ static void draw_cards(const BigoRun *r, unsigned now_ms) {
             text2d_c(bigo_run_item_name(it), cx, y + h - 80.0f, 2.4f, cr, cg, cb);
             wrap_text(bigo_run_item_blurb(it), cx, y + 100.0f, 1.6f, 30, 0.8f, 0.85f, 0.9f);
             char st[64];
-            snprintf(st, sizeof st, "%d CELLS  %d T", dw2_catalog[it].base_n, dw2_catalog[it].weight);
-            text2d_c(st, cx, y + 24.0f, 1.4f, 0.6f, 0.6f, 0.65f);
+            if (r->have[it]) snprintf(st, sizeof st, "LV %d  >  %d", r->have[it], r->have[it] + 1);
+            else snprintf(st, sizeof st, bigo_run_is_weapon(it) ? "NEW WEAPON" : "NEW");
+            text2d_c(st, cx, y + 30.0f, 1.8f, r->have[it] ? 0.8f : k_gold[0], r->have[it] ? 0.85f : k_gold[1], r->have[it] ? 0.9f : k_gold[2]);
+            pips(cx - (float)bigo_run_item_max_level(it) * 4.5f, y + 12.0f, r->have[it] + 1, bigo_run_item_max_level(it), cr, cg, cb);
         }
     }
-    if (!draft) {
-        text2d_c("YOUR PACK", 640, 296, 1.6f, 0.8f, 0.8f, 0.85f);
-        draw_pack(r, 640.0f - 3.0f * 30.0f, 286.0f, 30.0f, now_ms);
-    }
+    if (!draft) draw_pack(r, 24.0f, 300.0f, now_ms);
     text2d_c("PRESS 1 2 OR 3", 640, 40, 2.0f, 1.0f, 1.0f, 1.0f);
 }
 
@@ -317,7 +482,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const PlayerState *her
         }
     }
     /* the backpack, top left (the quest card owns the top right) */
-    draw_pack(r, 24.0f, 700.0f - 24.0f, 22.0f, now_ms);
+    draw_pack(r, 24.0f, 700.0f - 24.0f, now_ms);
     if (now_ms < r->toast_until_ms) text2d_c(r->toast, 640, 520, 2.2f, k_gold[0], k_gold[1], k_gold[2]);
     if (now_ms < r->will_until_ms) text2d_c("UNBREAKABLE", 640, 470, 2.0f, 1.0f, 0.95f, 0.6f);
     if (r->phase == BIGO_PHASE_DEAD) {
@@ -329,8 +494,12 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const PlayerState *her
         text2d_c(buf, 640, 390, 3.4f, k_gold[0], k_gold[1], k_gold[2]);
         snprintf(buf, sizeof buf, r->score >= r->best_score && r->score > 0 ? "NEW BEST" : "BEST %d", r->best_score);
         text2d_c(buf, 640, 350, 2.0f, 0.9f, 0.9f, 0.95f);
-        snprintf(buf, sizeof buf, "PACK FIRED %d LASER  %d RAIL  %d SHELL   %d SHRINES", r->shots[1], r->shots[2], r->shots[3], r->shrines);
+        snprintf(buf, sizeof buf, "PACK FIRED %d LASER  %d RAIL  %d SHELL   %d BITES   %d RISEN   %d SHRINES", r->shots[0],
+                 r->shots[1], r->shots[2], r->clone_bites, r->risen, r->shrines);
         text2d_c(buf, 640, 310, 1.5f, 0.75f, 0.75f, 0.8f);
+        snprintf(buf, sizeof buf, "GIANT BUGS  %d CAME  %d KILLED  %d MOLTS  %d ZOMBIES EATEN", r->bugs_spawned, r->bugs_killed,
+                 r->bug_molts, r->bug_meals);
+        text2d_c(buf, 640, 282, 1.5f, 0.75f, 0.9f, 0.7f);
         text2d_c("R  A NEW CITY        ESC  BACK", 640, 230, 2.2f, 1.0f, 1.0f, 1.0f);
     }
     end2d();
@@ -405,6 +574,6 @@ void bigo_cabinet_hud(void) {
     begin2d();
     rect2d(380, 220, 520, 74, 0.0f, 0.0f, 0.0f, 0.55f);
     text2d_c("BIG O  NIGHT CITY", 640, 266, 3.0f, 0.6f, 0.95f, 0.6f);
-    text2d_c("F - PLAY: SURVIVE THE CITY, BUILD THE PACK", 640, 234, 2.0f, 0.95f, 0.95f, 0.95f);
+    text2d_c("F - PLAY: SURVIVE THE CITY, LOAD THE PACK", 640, 234, 2.0f, 0.95f, 0.95f, 0.95f);
     end2d();
 }

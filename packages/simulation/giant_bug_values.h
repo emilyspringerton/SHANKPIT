@@ -28,7 +28,7 @@ typedef struct {
     float hunger;
     float swarm_density;
     float heat_scent;
-    float molt_pressure;    /* ONE-WAY, like zombie_values.h's own decay -- never decreases */
+    float molt_pressure;    /* ONE-WAY within an instar (like zombie decay); a molt resets it, see giant_bug_molt */
     float ground_vibration;
     float pain;
     float hive_signal;
@@ -39,6 +39,13 @@ typedef struct {
      * giant_bug_eat_zombie, starting at a real baseline of 1.0. */
     float strength;
     float speed;
+
+    /* The molt (BIG_O 2026-12-21, founder: "we have parena code for a nn for zombie bug brain for molt and everything").
+     * molt_pressure is the network's growth-pressure input; when a host's molt clock fills it, giant_bug_molt sheds the
+     * old shell: the next instar (1 = hatchling .. GIANT_BUG_MAX_INSTAR), stronger, the pressure back to 0 for the next
+     * one. Between molts it stays one-way. */
+    int instar;
+    int meals;              /* zombies eaten, ever (giant_bug_eat_zombie) */
 
     uint32_t mood_change_at_ms;
 } GiantBugState;
@@ -58,6 +65,11 @@ void giant_bug_tick(GiantBugState *b, uint32_t now_ms, int has_target, int nearb
  * for "fast" (a short reaction window IS the fast zombie). Both derived from real, already-live
  * ZombieState fields, not invented for this. Resets pain to 0 (a good meal). */
 void giant_bug_eat_zombie(GiantBugState *b, const ZombieState *prey, uint32_t now_ms);
+
+#define GIANT_BUG_MAX_INSTAR 3
+/* Sheds the shell: instar+1 (capped), strength += strength_gain, molt_pressure and pain back to 0 (a fresh shell). 1 if
+ * it molted, 0 at the last instar. */
+int giant_bug_molt(GiantBugState *b, float strength_gain);
 
 /* Real decision outputs, PARENA-computed (giant_bug_brain.c) -- each 0..100. */
 int giant_bug_attack_drive(const GiantBugState *b);

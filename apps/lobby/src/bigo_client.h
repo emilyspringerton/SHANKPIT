@@ -1,5 +1,5 @@
 /* apps/lobby/src/bigo_client.h -- BIG_O on screen: the run's effects and pickups in the world, its HUD (clock, kills,
- * XP, Flow, the D2 backpack), the draft / offer / death screens, and the BIG_O machine in the CONSTRUCT hub.
+ * XP, Flow, the backpack's loadout), the Clone Vat's zombies, the draft / offer / death screens, and the BIG_O machine in the CONSTRUCT hub.
  * The run itself is packages/simulation/bigo_run.c and the city packages/world/bigo_city.c; main.c owns the glue
  * (lobby_start_bigo_mode, the per-frame tick, the keys). */
 #ifndef SHANKPIT_BIGO_CLIENT_H

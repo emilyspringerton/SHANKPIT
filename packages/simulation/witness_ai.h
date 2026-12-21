@@ -202,6 +202,15 @@ void witness_ai_set_kill_memory_ms(unsigned int ms);
 /* Extra live zombies the director wants on top of its own target (still capped at WITNESS_AI_MAX_ZOMBIES). BIG_O sets it
  * from the run clock every frame (bigo-director-bonus); 0 = none. */
 void witness_ai_set_target_bonus(int n);
+/* BIG_O (2026-12-21): the city's Giant Zombie Bugs are feral -- no The Men holds their key, so a host can let them hunt
+ * and eat without one (0 restores the keyholder rule) -- and they hear the run's loud backpack from further than their
+ * own 40 m (0 = that default). witness_ai_despawn_giant_bug clears a bug's slot (a corpse the host is done with);
+ * witness_ai_bug_state is the live GiantBugState (the host's molt clock writes molt_pressure). */
+void witness_ai_set_bugs_unleashed(int on);
+void witness_ai_set_bug_perception(float m);
+void witness_ai_despawn_giant_bug(ServerState *s, int player_id);
+#include "giant_bug_values.h"
+GiantBugState *witness_ai_bug_state(int player_id);
 void witness_ai_alert_horde(ServerState *s, int who, float radius, unsigned int until_ms, unsigned int now_ms);
 /* A managed zombie's current hunger meter (0..1), -1 if player_id isn't a zombie. */
 float witness_ai_zombie_hunger(int player_id);
