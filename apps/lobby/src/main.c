@@ -3488,10 +3488,13 @@ typedef enum {
 
 char lobby_labels_mutable[LOBBY_COUNT][64];
 
-// Local GAMES page shows only these (card #496 follow-up): ZOMBIES/QUEUE/LEVELS/TYLER live under the
-// SURVIVAL -> MODES submenu now, so their top-level tiles were duplicates. Menu index -> LobbyAction.
-#define GAMES_VIS_COUNT 6
-static const int GAMES_MAP[GAMES_VIS_COUNT] = { LOBBY_SURVIVAL, LOBBY_STORY, LOBBY_STORY_CAVE, LOBBY_SOLO, LOBBY_BATTLE, LOBBY_CONSTRUCT };
+// Local GAMES page: menu index -> LobbyAction. Founder 2026-12-21 (BIG_O, start to finish): "the menu needs to be
+// totally simplified... remove CAVE, remove TYLER (available in construct), survival should just lead to story now,
+// so we have queue, story, training (renamed), construct". SURVIVAL, STORY and ZOMBIES are all STORY now (see
+// lobby_start_action); the MODES submenu SURVIVAL used to open is gone. TYLER is the cabinet in the CONSTRUCT
+// (arcade_cabinet.c). The other actions stay defined for the CLI flags (--zombies, --lab, --editmap, --survival).
+#define GAMES_VIS_COUNT 4
+static const int GAMES_MAP[GAMES_VIS_COUNT] = { LOBBY_QUEUE, LOBBY_STORY, LOBBY_BATTLE, LOBBY_CONSTRUCT };
 
 static const char *LOBBY_LABELS[LOBBY_COUNT] = {
     "LEVELS",
@@ -3500,7 +3503,7 @@ static const char *LOBBY_LABELS[LOBBY_COUNT] = {
     "STORY",
     "CAVE-001",
     "SOLO",
-    "TRAIN",
+    "TRAINING",
     "QUEUE",
     "TYLER",
     "LAB",
@@ -3559,17 +3562,9 @@ typedef enum { SETTINGS_LIVE_LEVELS = 0, SETTINGS_BULLET_HOLES, SETTINGS_BRICK_D
                SETTINGS_STREAM_GRADE, SETTINGS_STREAM_DETAIL,
                SETTINGS_CAM_FOLLOW, SETTINGS_CAM_RECENTER, SETTINGS_CAM_TERRAIN, SETTINGS_CAM_SMOOTH, SETTINGS_CLICK_MOVE,
                SETTINGS_COUNT } SettingsAction;
-// lobby_page 4 = MODES (card #496, "ensure survival mode has a menu -- nest zombies and queue and
-// survival and levels ... and tyler too sub menu"). Opened from the SURVIVAL tile on the GAMES page;
-// each entry maps to the same LobbyAction the GAMES page already launches, so nothing about how a
-// mode starts changes -- only where the player finds it. The GAMES-page tiles for the other modes are
-// left in place (server-pushed UI entries index into that list); this page is the grouped way in.
-#define LOBBY_PAGE_MODES 4
-#define MODES_COUNT 7
-static const char *MODES_LABELS[MODES_COUNT] = { "SURVIVAL", "ZOMBIES", "QUEUE", "LEVELS", "TYLER", "LAB", "EDIT MAP" };
-static const int MODES_ACTION[MODES_COUNT] = { LOBBY_SURVIVAL, LOBBY_ZOMBIES, LOBBY_QUEUE, LOBBY_LEVEL_SELECT, LOBBY_TYLER, LOBBY_LAB, LOBBY_EDITMAP };
+// (lobby_page 4 was the MODES submenu off the SURVIVAL tile; removed 2026-12-21 with the menu simplification above.)
 static int lobby_page = 0;
-static int lobby_modes_bypass = 0; /* set while the MODES page re-dispatches into the GAMES-page launcher */
+static int lobby_modes_bypass = 0; /* set while a CLI flag dispatches a LobbyAction directly (not a menu index) */
 
 static void lobby_init_labels() {
     for (int i = 0; i < LOBBY_COUNT; i++) {
@@ -6033,9 +6028,6 @@ static int lobby_menu_count() {
     if (lobby_page == LOBBY_PAGE_CUSTOMIZE) {
         return CUSTOMIZE_COUNT + 1;
     }
-    if (lobby_page == LOBBY_PAGE_MODES) {
-        return MODES_COUNT + 1;
-    }
     if (lobby_page == LOBBY_PAGE_SETTINGS) {
         return SETTINGS_COUNT + 1;
     }
@@ -6055,11 +6047,6 @@ static const char *lobby_menu_label(int idx) {
     if (lobby_page == LOBBY_PAGE_CUSTOMIZE) {
         if (idx == last_idx) return "< GAMES";
         if (idx >= 0 && idx < CUSTOMIZE_COUNT) return CUSTOMIZE_LABELS[idx];
-        return "";
-    }
-    if (lobby_page == LOBBY_PAGE_MODES) {
-        if (idx == last_idx) return "< GAMES";
-        if (idx >= 0 && idx < MODES_COUNT) return MODES_LABELS[idx];
         return "";
     }
     if (lobby_page == LOBBY_PAGE_SETTINGS) {
@@ -6096,7 +6083,7 @@ static const char *lobby_menu_label(int idx) {
 
 static const char *lobby_menu_entry_id(int idx) {
     int last_idx = lobby_menu_count() - 1;
-    if (lobby_page == 1 || lobby_page == LOBBY_PAGE_CUSTOMIZE || lobby_page == LOBBY_PAGE_SETTINGS || lobby_page == LOBBY_PAGE_MODES) {
+    if (lobby_page == 1 || lobby_page == LOBBY_PAGE_CUSTOMIZE || lobby_page == LOBBY_PAGE_SETTINGS) {
         return NULL;
     }
     if (idx == last_idx) {
@@ -6772,19 +6759,6 @@ static void lobby_start_action(int action) {
         }
         return;
     }
-    if (lobby_page == LOBBY_PAGE_MODES) {
-        if (action == lobby_menu_count() - 1) {
-            lobby_page = 0;
-            lobby_selection = 0;
-        } else if (action >= 0 && action < MODES_COUNT) {
-            lobby_page = 0;
-            lobby_selection = MODES_ACTION[action];
-            lobby_modes_bypass = 1;
-            lobby_start_action(MODES_ACTION[action]);
-            lobby_modes_bypass = 0;
-        }
-        return;
-    }
     if (lobby_page == LOBBY_PAGE_CUSTOMIZE) {
         if (action == lobby_menu_count() - 1) {
             lobby_page = 0;
@@ -6805,13 +6779,11 @@ static void lobby_start_action(int action) {
         return;
     }
     if (!ui_use_server && !lobby_modes_bypass && action >= 0 && action < GAMES_VIS_COUNT) {
-        action = GAMES_MAP[action];  /* menu index -> action; CLI/MODES callers pass the action directly with the bypass flag */
+        action = GAMES_MAP[action];  /* menu index -> action; CLI callers pass the action directly with the bypass flag */
     }
-    if (!lobby_modes_bypass && action == LOBBY_SURVIVAL && (!ui_use_server || strcmp(lobby_menu_label(action), "SURVIVAL") == 0)) {
-        lobby_page = LOBBY_PAGE_MODES;
-        lobby_selection = 0;
-        return;
-    }
+    /* founder 2026-12-21: survival, story and zombies all correspond to STORY. Anything that still asks for SURVIVAL or
+       ZOMBIES from a menu (a server-pushed entry, an old binding) starts STORY; only the dev CLI flags reach the old modes. */
+    if (!lobby_modes_bypass && !ui_use_server && (action == LOBBY_SURVIVAL || action == LOBBY_ZOMBIES)) action = LOBBY_STORY;
     if (action == LOBBY_LEVEL_SELECT) {
         level_select_menu_open();
         return;
@@ -21288,7 +21260,7 @@ int main(int argc, char* argv[]) {
              glClear(GL_COLOR_BUFFER_BIT);
              setup_lobby_2d();
              glColor3f(0, 1, 1); // CYAN TEXT
-             draw_string(lobby_page == 0 ? "SHANKPIT" : (lobby_page == LOBBY_PAGE_CUSTOMIZE ? "SHANKPIT / CUSTOMIZE" : (lobby_page == LOBBY_PAGE_SETTINGS ? "SHANKPIT / SETTINGS" : (lobby_page == LOBBY_PAGE_MODES ? "SHANKPIT / MODES" : "SHANKPIT / APPS"))), LOBBY_LAYOUT.title_x, LOBBY_LAYOUT.title_y, 9);
+             draw_string(lobby_page == 0 ? "SHANKPIT" : (lobby_page == LOBBY_PAGE_CUSTOMIZE ? "SHANKPIT / CUSTOMIZE" : (lobby_page == LOBBY_PAGE_SETTINGS ? "SHANKPIT / SETTINGS" : "SHANKPIT / APPS")), LOBBY_LAYOUT.title_x, LOBBY_LAYOUT.title_y, 9);
              lobby_page_toggle_draw();
              lobby_settings_btn_draw();
              lobby_iduna_login_tick();

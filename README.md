@@ -45,7 +45,13 @@ At a high level, SHANKPIT currently includes:
 
 ## Current game modes
 
-The current lobby/game flow exposes these core modes:
+**Main menu (2026-12-21, BIG_O start to finish).** Four tiles: **QUEUE**, **STORY**, **TRAINING** (was TRAIN) and
+**CONSTRUCT**, plus CUSTOMIZE (skins, sprays). SURVIVAL, STORY and ZOMBIES are one mode now, STORY: a menu entry that
+still asks for SURVIVAL or ZOMBIES starts STORY. CAVE-001, SOLO and the SURVIVAL -> MODES submenu are gone; TYLER is
+its cabinet in the CONSTRUCT. The dev flags still reach the old modes directly (`--zombies`, `--survival`, `--lab`,
+`--edit-map`). Verified in the real client under Xvfb (`--menu`, screenshot; STORY starts from the tile).
+
+The modes below are the older list, kept for reference:
 
 - **JOIN** — connect to the online deathmatch flow
 - **TDMO** — online team deathmatch with bots supporting cold start
@@ -104,7 +110,7 @@ Limits: quests run in the client's local sim (`--zombies`); a networked server d
 **BIG_O Steam slice chain (2026-12-18).** Twelve quests, `quests/bigo.200`-`bigo.310`, are BIG_O's core loop
 (forest, zombies, DNA, crystals, generated items, cloning, enchanting, depth, trading; design in
 `BIG_O/docs/CORE_LOOP_AND_LOOT.md`). Each completes on its own REFLUX id in the new 3300-3399 family. Quest 1 is
-built: in the LAB (MODES -> LAB, or `bin/shank_lobby --lab`), the green **FOREST GATE** station (E) loads **the forest**,
+built: in the LAB (`bin/shank_lobby --lab`; the MODES submenu is gone since 2026-12-21), the green **FOREST GATE** station (E) loads **the forest**,
 a second WASM level from PARENA (`assets/levels/forest/forest_level.wasm`, source `PARENA/stdlib/big_o/forest/`), in
 front of the lab; entering it dispatches `FOREST_ENTERED` (3300). `make test-forest-level` (20 checks, the quest's
 `check:`), `make forest-level` / `check-forest-level` rebuild or verify the committed module. Verified in the real client
@@ -283,7 +289,7 @@ view and pauses BRAWLPIT."* The same BRAWLPIT WOTAN serves on the web, compiled 
 | **Ctrl+Shift+J** (Cmd+Option+J on macOS) | BRAWLPIT's PARENA source (`bp_level.prn`) in the editor overlay; Escape goes back into the game. Dev boxes only: needs `../PARENA` |
 | (save the source) | the game rebuilds BRAWLPIT in the background (save in the overlay with F2, or in any editor); the new build swaps in on your next entry (Escape from the source, or Shift+M) -- LEVEL_SWAPPED. A save that does not compile shows the error at `file:line` and the running build is kept. Dev boxes: `../PARENA` + LLVM 18 (MONOREPO `BOOTSTRAP.md`); builds go to `var/levels/` |
 
-**The arcade cabinet.** The **CONSTRUCT** tile on the main menu (and **ARCADE** under APPS; neither is under SURVIVAL)
+**The arcade cabinet.** The **CONSTRUCT** tile on the main menu (and **ARCADE** under APPS)
 enters the CONSTRUCT hub with the world in front. Beside the spawn stands a physical arcade cabinet: lit screen in
 attract mode, a BRAWLPIT / WOTAN marquee, a status light (green ready, amber loading or paused, red failed). Walk up
 (within ~3 m), **F: PLAY BRAWLPIT** loads the WASM level in front; **Shift+M** brings you back to the hub with the game
@@ -1197,7 +1203,7 @@ still see it only as the shooter's `is_shooting` animation.
 
 ## ZOMBIES sandbox (2026-10-02)
 
-The main-menu **ZOMBIES** tile (it replaced "FIND CTF") starts a local sandbox on a persistent level -- the
+The ZOMBIES sandbox (`shank_lobby --zombies`; its menu tile is gone since 2026-12-21, menu ZOMBIES now means STORY) starts a local sandbox on a persistent level -- the
 zombies repository's default, else the registry's **nextown**, else `var/zombie/nextown_zombies.json`
 (`shank_lobby --zombies` goes straight in). A day/night clock drives a BIG_O-derived population
 (`witness_ai_zombies_tick`): citizens wander by day, zombies rise at dusk into a horde at night and burn off at
@@ -1359,7 +1365,7 @@ pickup sound or on-screen prompt.
 
 ## BIG_O LAB level (2026-10-02)
 
-`shank_lobby --lab` (or SURVIVAL -> MODES -> LAB) loads the **LAB** level: INTERRIOR_1 cloned and dressed with seven lab station
+`shank_lobby --lab` loads the **LAB** level: INTERRIOR_1 cloned and dressed with seven lab station
 widgets created programmatically through IDUNA's `LevelStore`/`WidgetStore` API (`IDUNA/cmd/shankpit-lab-builder`, run on a DB
 copy; the result is checked in as `var/lab/lab.json`, and a registry level named LAB wins if one is published). Tiles named
 `lab_<kind>` export as `lab_stations`; walk up and press **E**: SPLICE bench (sample -> clone), CENTRIFUGE (2 samples -> 1 of the
