@@ -63,6 +63,7 @@ typedef struct PhysRallyRules {
     int (*steer_off_milli)(void);   /* and back toward centre */
     int (*power_side_cost_permille)(void);   /* traction circle: side grip the drive/brakes use up at full budget */
     int (*yaw_headroom_permille)(int kmh);   /* how far past its grip the car may rotate, by speed */
+    int (*low_speed_grip_permille)(int kmh, int surface); /* extra sideways grip in slow corners (2026-12-21) */
     /* the clutch, engine braking and stalling (2026-12-20) */
     int (*engine_drag_nm)(int rpm);          /* friction + pumping off the throttle, at the crank */
     int (*engine_inertia_gm2)(void);
@@ -389,8 +390,11 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     /* the yaw the front wheels ask for, capped by what the tyres can corner at (with headroom: a rally car can be
        thrown past its grip, and the slide below is what happens then) */
     float omega = v_new * tanf(delta) / RALLY_WHEELBASE_M;          /* rad/s, positive = turning right */
+    /* slow corners get extra sideways grip (only sideways: the drive and the brakes keep mu), so a slow hairpin is not
+       a boat; it fades out by 70 km/h (rally-low-speed-grip-permille) */
+    float mu_side = mu * (float)R->low_speed_grip_permille((int)(fabsf(v_new) * 3.6f), b->surface) * 0.001f;
     float headroom = (float)R->yaw_headroom_permille((int)(fabsf(v_new) * 3.6f)) * 0.001f;
-    float omega_cap = headroom * (mu * RALLY_G) / (fabsf(v_new) > 3.0f ? fabsf(v_new) : 3.0f);
+    float omega_cap = headroom * (mu_side * RALLY_G) / (fabsf(v_new) > 3.0f ? fabsf(v_new) : 3.0f);
     if (omega > omega_cap) omega = omega_cap;
     if (omega < -omega_cap) omega = -omega_cap;
     /* the handbrake swings the tail: extra rotation into the turn while the rears are locked and the car is moving */
@@ -410,7 +414,7 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     if (used > 1.0f) used = 1.0f;
     float side_frac = sqrtf(1.0f - (float)R->power_side_cost_permille() * 0.001f * used * used);
     float rear = in->handbrake ? (float)R->handbrake_rear_grip_permille() * 0.001f : 1.0f;
-    float side_grip = mu * RALLY_G * side_frac * (0.5f + 0.5f * rear);   /* m/s^2 the tyres can take out sideways */
+    float side_grip = mu_side * RALLY_G * side_frac * (0.5f + 0.5f * rear);   /* m/s^2 the tyres can take out sideways */
     float kill = side_grip * dt * (1.0f + (float)R->slide_recovery_permille() * 0.001f);
     if (!b->grounded) kill = 0.0f;
     float vlat_before = vlat2;

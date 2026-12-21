@@ -34,6 +34,7 @@ int rally_steer_on_milli(void);
 int rally_steer_off_milli(void);
 int rally_power_side_cost_permille(void);
 int rally_yaw_headroom_permille(int kmh);
+int rally_low_speed_grip_permille(int kmh, int surface);
 int rally_engine_drag_nm(int rpm);
 int rally_engine_inertia_gm2(void);
 int rally_idle_assist_nm(int rpm);
@@ -54,7 +55,7 @@ static const PhysRallyRules g_phys_rally_rules_parena = {
     rally_auto_gear, rally_shift_ticks, rally_launch_rpm, rally_surface_grip_permille, rally_surface_roll_permille,
     rally_inertia_permille, rally_cda_milli, rally_brake_g_permille, rally_engine_brake_nm, rally_steer_lock_mdeg,
     rally_handbrake_rear_grip_permille, rally_slide_recovery_permille, rally_steer_on_milli, rally_steer_off_milli,
-    rally_power_side_cost_permille, rally_yaw_headroom_permille,
+    rally_power_side_cost_permille, rally_yaw_headroom_permille, rally_low_speed_grip_permille,
     rally_engine_drag_nm, rally_engine_inertia_gm2, rally_idle_assist_nm, rally_stall_rpm, rally_crank_ticks,
     rally_crank_pedal_permille, rally_bump_start_rpm, rally_clutch_capacity_nm, rally_clutch_engage_permille,
     rally_clutch_press_milli, rally_clutch_release_milli, rally_clutch_shift_pedal_permille, rally_overrev_rpm,

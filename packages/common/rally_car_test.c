@@ -236,6 +236,9 @@ int main(void) {
         float r = dist / dh, limit = v0 * v0 / ((float)rally_surface_grip_permille(surf) * 0.001f * RALLY_G);
         printf("%s, 30 km/h, full lock: path radius %.1f m (tyre limit %.1f m)\n", surf ? "dirt" : "tarmac", r, limit);
         CHECK(r < limit * 1.06f);   /* the old flat 1150 gave 7.8 and 10.1 m */
+        /* 2026-12-21 ("still a lot of understeer at lower speeds"): slow corners get extra side grip,
+           rally-low-speed-grip-permille -- tighter than the bare tyre limit, dirt still wider than tarmac */
+        CHECK(r < limit * 0.92f);   /* before it: 7.0 m tarmac, 9.3 m dirt; now 6.0 and 6.9 */
     }
     g_surface = 0;
 

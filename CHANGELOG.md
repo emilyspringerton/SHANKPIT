@@ -1,3 +1,10 @@
+## 2026-12-21
+- fix(racing): **BEDROCK RACERS, easier steering in slow corners.** Founder: "at slower speeds it still feels like i have a lot of understeer ... the vehicle should be easier to steer i guess it depends somewhat on the terrain dirt vs tarmac".
+  - **Cause:** after yesterday's headroom fix the path already bent as tight as the tyres allow (v^2 / mu g), so the tyre limit itself was the understeer. On dirt at 30 km/h on full lock the radius was 9.6 m on part throttle and 14 m with the throttle down.
+  - **Fix:** a new PARENA rule, `rally-low-speed-grip-permille(kmh, surface)`. It gives more sideways grip only, so braking and traction stay the same. Tarmac gets 1.25x, dirt and gravel 1.4x, grass and sand 1.2x, up to 30 km/h, fading to 1.0 by 70 km/h. Dirt still turns wider than tarmac.
+  - **Result (full lock, part throttle):** dirt 30 km/h 9.6 -> 7.2 m, 40 km/h 16.6 -> 13.3 m; tarmac 30 km/h 7.2 -> 6.1 m. Flat out on dirt at 30 km/h 14.0 -> 10.9 m. At 70 km/h and up nothing changes. The power-on check holds (5.2 degrees nose-vs-path, limit 12).
+  - **Verified:** `test-rally-car` (new check: 30 km/h full lock under 0.92x the bare tyre limit), `test-race`, `test-engine-dsp`. Not driven on screen yet.
+
 ## 2026-12-20
 - feat(vip): **PROTECT THE VIP, a new 6v6 game mode.** Founder: "protect the VIP mode? give it a full game treatment use shankpit fps server for server authoritative have it be 6 v 6 build out special levels in the shankpit engine using the destructable terrain thoughtfully", then "just roll with the 2 maps that work".
   - **Server:** `shank_server --vip` (`MODE_VIP` 112), run by `packages/simulation/vip_director.h`. It handles warmup, freeze, live, round end, half time and match end; one life a round; the VIP rotation; role loadouts; extraction; the win rules; points and the MVP; and map rotation.
