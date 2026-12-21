@@ -16,6 +16,12 @@
  *            Ultimate at its tier (100 / 200 / 300). Crates give XP; rooftop SHRINES give a power-up outright.
  *   OFFER    a level (or a shrine) offers three items: a new weapon or power-up, or a level of one you have. The world
  *            waits.
+ *   HEAT     the city answers what it SEES you do (0..600, five stars). A zombie killed in front of people is a little, a
+ *            citizen or a Man is a lot. At one star The Men look for you, from two they shoot on sight, and every star
+ *            sends more. It cools only out of their sight after a quiet spell: H silences the pack so you can lie low.
+ *            Running hot pays more XP. (GTA3's loop on BIG_O's rule: "if they don't see it, it isn't real".)
+ *   CARS     BEDROCK RACERS rally cars stand in the streets (F in and out): run the horde down; the bodywork takes most
+ *            of what is thrown at you until it burns.
  *   DEAD     the run is over: time, kills, level, score, best. A new run is a new city seed.
  *
  * The host (apps/lobby) owns the world: it pauses the simulation while bigo_run_paused(), applies damage through the
@@ -34,7 +40,7 @@ extern "C" {
 enum { BIGO_PHASE_DRAFT = 0, BIGO_PHASE_PLAY, BIGO_PHASE_OFFER, BIGO_PHASE_DEAD };
 enum { BIGO_ULT_FINAL_SPARK = 0, BIGO_ULT_GLACIAL_PRISON, BIGO_ULT_UNBREAKABLE_WILL, BIGO_ULT_REQUIEM, BIGO_ULT_WISH,
        BIGO_ULT_MONSOON, BIGO_ULT_COUNT };
-enum { BIGO_FX_LASER = 1, BIGO_FX_RAIL, BIGO_FX_SHELL, BIGO_FX_BEAM, BIGO_FX_RING, BIGO_FX_FREEZE, BIGO_FX_PICKUP, BIGO_FX_BITE, BIGO_FX_RISE, BIGO_FX_HUSK };
+enum { BIGO_FX_LASER = 1, BIGO_FX_RAIL, BIGO_FX_SHELL, BIGO_FX_BEAM, BIGO_FX_RING, BIGO_FX_FREEZE, BIGO_FX_PICKUP, BIGO_FX_BITE, BIGO_FX_RISE, BIGO_FX_HUSK, BIGO_FX_SHOT };
 /* the backpack: three weapons, then D2's other parts as power-ups (the PARENA rules' item numbers) */
 enum { BIGO_ITEM_LASER = 0, BIGO_ITEM_RAIL, BIGO_ITEM_CANNON,
        BIGO_ITEM_GENERATOR, BIGO_ITEM_AMPLIFIER, BIGO_ITEM_TITANIUM, BIGO_ITEM_BULWARK, BIGO_ITEM_MENDER,
@@ -78,6 +84,23 @@ typedef struct {
     unsigned start_ms, end_ms;
 } BigoFx;
 
+/* the rally cars in the streets (bigo_cars.c) */
+#define BIGO_CARS_SPENT 16
+typedef struct {
+    int opened;                          /* the first streets have been parked */
+    unsigned next_park_ms;
+    unsigned char mine[MAX_BUGGIES];     /* a car this run parked */
+    unsigned home[MAX_BUGGIES];          /* the street it stood in */
+    unsigned wreck_ms[MAX_BUGGIES];
+    unsigned spent[BIGO_CARS_SPENT], spent_until_ms[BIGO_CARS_SPENT];   /* streets whose car was wrecked: empty for a while */
+    int spent_head;
+    unsigned ram_until_ms[MAX_CLIENTS];
+    int rammed, wrecked;
+} BigoCars;
+
+/* what the city makes of you, on the HUD */
+enum { BIGO_WANTED_NO = 0, BIGO_WANTED_SEEN, BIGO_WANTED_SEARCHING, BIGO_WANTED_COOLING };
+
 /* applies `amount` damage to player `slot` (from the hero), the way the host's weapons do (it may kill) */
 typedef void (*BigoDamageFn)(ServerState *s, int slot, int amount, unsigned now_ms);
 
@@ -119,6 +142,14 @@ typedef struct {
     char toast[96];
     unsigned toast_until_ms;
     BigoDamageFn damage;
+    int heat, heat_c;                          /* 0..600, and hundredths being cooled off */
+    int stars, stars_peak, wanted;             /* BIGO_WANTED_* */
+    int quiet;                                 /* the pack is switched off (H) */
+    unsigned chaos_ms;                         /* the last thing that made heat */
+    int citizens_killed, men_killed, men_shots;
+    int hp_men;                                /* the hero's last hit was a Man's bullet */
+    unsigned char person[MAX_CLIENTS];         /* last frame: 0 no, 1 citizen, 2 Man (alive) */
+    BigoCars cars;
 } BigoRun;
 
 /* A new run (draft first). seed also seeds the city; best_score is carried in by the host. */
@@ -132,6 +163,20 @@ int  bigo_run_choose(BigoRun *r, int k, unsigned now_ms);
 void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms);
 /* Q: spend all Flow on the drafted Ultimate (tier = flow / 100). aim_yaw in degrees. 1 if it fired */
 int  bigo_run_fire_ultimate(BigoRun *r, ServerState *s, float aim_yaw, unsigned now_ms);
+
+/* H: the backpack's weapons and its noise off / on. The new state */
+int  bigo_run_toggle_quiet(BigoRun *r, unsigned now_ms);
+/* bodies in the city: 1 zombie, 2 giant bug, 3 citizen, 4 Man, 0 nobody (dead, or not a body) */
+int  bigo_run_target_kind(const ServerState *s, int slot);
+/* the run's own hit on anybody (the pack, a car) */
+void bigo_run_hit(BigoRun *r, ServerState *s, int slot, int amount, unsigned now_ms);
+void bigo_run_toast(BigoRun *r, unsigned now_ms, const char *msg);
+
+/* the cars. tick is called by bigo_run_tick */
+void bigo_cars_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms);
+int  bigo_cars_driven(const ServerState *s);           /* the car the hero is driving, -1 none */
+int  bigo_cars_kmh(const BuggyState *b);
+int  bigo_cars_bump(const ServerState *s, float x, float y, float z);   /* physics.h's bump hook: a body lies there */
 
 int  bigo_run_tier(const BigoRun *r);              /* 0..3: what Q would fire now */
 int  bigo_run_xp_needed(const BigoRun *r);

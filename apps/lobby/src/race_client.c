@@ -144,12 +144,22 @@ int race_client_cmd_buttons(const Uint8 *k, SDL_GameController *pad) {
 
 /* the chase camera (rules: PARENA race-cam-*): rides the car as drawn (b is the extrapolated own buggy), centred behind
    it; its heading follows the car's on a spring. 1 = eye/aim/yaw written. */
+static int chase_cam(const BuggyState *b, int kmh, int ground, unsigned int now_ms, float eye[3], float aim[3], float *cam_yaw_out);
 int race_client_chase_cam(const BuggyState *b, unsigned int now_ms, float eye[3], float aim[3], float *cam_yaw_out) {
+    const NetRaceCar *m = mine();
+    if (!race_client_active(now_ms)) b = NULL;
+    return chase_cam(b, m ? m->kmh_x10 / 10 : 0, 1, now_ms, eye, aim, cam_yaw_out);
+}
+/* the same camera on a street car (BIG_O): no race, no track ground */
+int race_client_street_cam(const BuggyState *b, int kmh, unsigned int now_ms, float eye[3], float aim[3], float *cam_yaw_out) {
+    return chase_cam(b, kmh, 0, now_ms, eye, aim, cam_yaw_out);
+}
+static int chase_cam(const BuggyState *b, int kmh, int ground, unsigned int now_ms, float eye[3], float aim[3], float *cam_yaw_out) {
     static float cy = 0.0f;
     static unsigned int last_ms = 0;
     static int have = 0;
-    const NetRaceCar *m = mine();
-    if (!b || !b->active || !race_client_active(now_ms)) { have = 0; return 0; }
+    if (!b || !b->active) { have = 0; return 0; }
+    if (have && now_ms - last_ms > 1000u) have = 0;           /* a new drive: start behind the car */
     float dt = have ? (float)(now_ms - last_ms) * 0.001f : 0.0f;
     if (dt > 0.25f) dt = 0.25f;
     last_ms = now_ms;
@@ -158,13 +168,12 @@ int race_client_chase_cam(const BuggyState *b, unsigned int now_ms, float eye[3]
     if (fabsf(d) > 120.0f) cy = b->yaw;                       /* reset / respawn: no long swing round */
     else cy += d * (1.0f - expf(-(float)race_cam_follow_milli() * 0.001f * dt));
     cy = fmodf(cy + 360.0f, 360.0f);
-    int kmh = m ? m->kmh_x10 / 10 : 0;
     float dist = race_cam_dist_cu(kmh) * 0.01f, h = race_cam_height_cu(kmh) * 0.01f;
     float r = -cy * (3.14159265f / 180.0f), fx = sinf(r), fz = -cosf(r);
     eye[0] = b->x - fx * dist;
     eye[2] = b->z - fz * dist;
     eye[1] = b->y + h;
-    float g = ground_at(eye[0], eye[2]) + 1.5f;               /* never under a crest */
+    float g = ground ? ground_at(eye[0], eye[2]) + 1.5f : eye[1];   /* never under a crest */
     if (eye[1] < g) eye[1] = g;
     float ahead = race_cam_aim_ahead_cu() * 0.01f;
     aim[0] = b->x + fx * ahead;
@@ -201,6 +210,17 @@ static float pan_from(float lx, float lz, float lyaw, float x, float z) {
     if (d < 1.0f) return 0.0f;
     float p = (dx * cosf(r) + dz * sinf(r)) / d;     /* + = to the right of the listener's nose */
     return p * 0.8f;
+}
+
+/* one street car's engine and tyres (BIG_O): voice 0, the race's own synth. NULL = nobody is driving */
+void race_client_street_audio(const BuggyState *b, int kmh) {
+    static int live = 0;
+    if (!b) { if (live) { audio_set_engine(0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 600, 0); live = 0; } return; }
+    live = 1;
+    int thr = (int)(g_last_throttle * 1000.0f), rpm = (int)b->rpm;
+    audio_set_engine(0, rally_audio_fire_hz_milli(rpm), rally_audio_engine_gain_pm(1, 0, thr) * 0.001f,
+                     rally_audio_bright_pm(thr, rpm) * 0.001f, 0.0f, rally_audio_skid_gain_pm((int)(b->slip * 255.0f), kmh) * 0.001f,
+                     rally_audio_skid_hz(b->surface), rally_audio_limiter(rpm));
 }
 
 void race_client_audio(unsigned int now_ms, float throttle_input) {
@@ -342,11 +362,12 @@ static const float k_livery[8][6] = {
 /* ---------------------------------------------------------------------------------------------------------------- */
 /* the rally car model (inside draw_buggy_entity's transform: +z is the nose, +x the car's LEFT, ground at y -2.2)  */
 int race_client_draw_car(const BuggyState *b, unsigned int now_ms) {
-    if (!race_client_active(now_ms) || !b) return 0;
-    const NetRaceCar *row = b->occupant_player_id >= 0 ? row_for_player(b->occupant_player_id) : NULL;
+    int racing = race_client_active(now_ms);
+    if (!b || (!racing && !b->susp)) return 0;   /* susp: a street car (BIG_O), no race behind it */
+    const NetRaceCar *row = racing && b->occupant_player_id >= 0 ? row_for_player(b->occupant_player_id) : NULL;
     int liv = (b->occupant_player_id >= 0 ? b->occupant_player_id : b->id) & 7;
     const float *L = k_livery[liv];
-    int braking = row ? (row->flags & RACE_CARF_BRAKING) != 0 : 0;
+    int braking = row ? (row->flags & RACE_CARF_BRAKING) != 0 : (!racing && b->occupant_player_id >= 0 && b->braking);
     int mine_car = row && row->player_id == g_my_id;
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glDisable(GL_LIGHTING);

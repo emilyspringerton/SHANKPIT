@@ -36,6 +36,9 @@ int  race_client_chase_yaw(float *yaw);
 int  race_client_chase_cam(const BuggyState *b, unsigned int now_ms, float eye[3], float aim[3], float *cam_yaw_out);
 
 /* ---- per frame ---- */
+/* a rally car on a street, no race (BIG_O): its chase camera, its engine (NULL = nobody driving) */
+int  race_client_street_cam(const BuggyState *b, int kmh, unsigned int now_ms, float eye[3], float aim[3], float *cam_yaw_out);
+void race_client_street_audio(const BuggyState *b, int kmh);
 void race_client_audio(unsigned int now_ms, float throttle_input);   /* engines, tyres, pips, chimes */
 void race_client_audio_silence(void);
 void race_client_draw_world(unsigned int now_ms);                     /* the start gantry, track posts */

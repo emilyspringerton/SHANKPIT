@@ -3811,6 +3811,19 @@ static inline float buggy_lateral_grip(float abs_norm) {
     return phys_buggy_salvage_scale(3, out);
 }
 
+/* ---- LONG-TRAVEL SUSPENSION (2026-12-21, BuggyState.susp) ---------------------------------------------------------
+   Founder: "make sure the suspension allows you driving over stuff". The numbers are PARENA (rally_rules.prn
+   rally-susp-*, read once by phys_set_rally_rules); with none installed, or on a car without the flag, every wheeled car
+   keeps the old rigid ride. The bump hook is what lies in the road that is not a box (BIG_O's bodies): it returns 1 when
+   something is under (x, z) at ground height y. */
+typedef struct { float step, travel, sag, spring, damp, bump; } PhysSusp;
+static PhysSusp g_phys_susp;
+typedef int (*VehicleBumpFn)(float x, float y, float z);
+static VehicleBumpFn g_vehicle_bump_fn = NULL;
+static inline void phys_set_vehicle_bump_fn(VehicleBumpFn fn) { g_vehicle_bump_fn = fn; }
+static inline int buggy_sprung(const BuggyState *b) { return b->susp && g_phys_susp.spring > 0.0f; }
+static inline float buggy_step_height(const BuggyState *b) { return buggy_sprung(b) ? g_phys_susp.step : BUGGY_STEP_HEIGHT; }
+
 static inline void buggy_sample_wheel_heights(const BuggyState *b, float heights[4]) {
     float r = -b->yaw * (3.14159265358979323846f / 180.0f);
     float fwd_x = sinf(r), fwd_z = -cosf(r);
@@ -3828,15 +3841,22 @@ static inline void buggy_sample_wheel_heights(const BuggyState *b, float heights
            top is within reach (BUGGY_STEP_HEIGHT above the current wheel bottom) -- the same
            threshold buggy_move_xz_blocked uses to decide a box is a step, not a wall. A box above that
            (a bridge, a ceiling) is ignored, so the buggy drives under it. */
-        float reach = b->y - (BUGGY_WHEEL_RADIUS + BUGGY_CHASSIS_CLEARANCE) + BUGGY_STEP_HEIGHT + 0.15f;
+        float reach = b->y - (BUGGY_WHEEL_RADIUS + BUGGY_CHASSIS_CLEARANCE) + buggy_step_height(b) + 0.15f;
         for (int bi = 1; bi < map_count; bi++) {
             const Box bx = map_geo[bi];
             if (bx.w <= 0.0f || bx.d <= 0.0f || bx.h <= 0.0f) continue;
             float top = bx.y + bx.h / 2;
+            const BoxOrient *bo = phys_box_orient(bi);
+            if (bo) {   /* a ramp or a turned box: its real surface under the wheel, not its bounding slab */
+                if (top + bx.w + bx.d <= h || !obb_ground_y(bx.x, bx.y, bx.z, bx.w, bx.h, bx.d, bo, wx, wz, &top)) continue;
+                if (top > h && top <= reach) h = top;
+                continue;
+            }
             if (top > reach || top <= h) continue;
             if (fabsf(wx - bx.x) > bx.w / 2 || fabsf(wz - bx.z) > bx.d / 2) continue;
             h = top;
         }
+        if (buggy_sprung(b) && g_vehicle_bump_fn && g_vehicle_bump_fn(wx, h, wz)) h += g_phys_susp.bump;
         heights[i] = h;
     }
 }
@@ -3861,7 +3881,17 @@ static inline void buggy_move_xz_blocked(BuggyState *b, float dx, float dz) {
         for (int i = 1; i < map_count; i++) {
             Box bx = map_geo[i];
             if (bx.w <= 0.0f || bx.d <= 0.0f || bx.h <= 0.0f) continue;
-            if (bx.y + bx.h / 2 <= bottom + BUGGY_STEP_HEIGHT) continue;
+            const BoxOrient *bo = phys_box_orient(i);
+            if (bo) {   /* a ramp or a turned box: its steep faces are walls, its slope is a road (the wheels ride it) */
+                float n[3], pen;
+                if (!obb_sphere_push(bx.x, bx.y, bx.z, bx.w, bx.h, bx.d, bo, b->x, bottom + buggy_step_height(b) + BUGGY_COLLIDE_R,
+                                     b->z, BUGGY_COLLIDE_R, n, &pen) || fabsf(n[1]) > 0.5f) continue;
+                b->x += n[0] * pen; b->z += n[2] * pen;
+                float vn = b->vx * n[0] + b->vz * n[2];
+                if (vn < 0.0f) { b->vx -= vn * n[0]; b->vz -= vn * n[2]; }
+                continue;
+            }
+            if (bx.y + bx.h / 2 <= bottom + buggy_step_height(b)) continue;
             if (bx.y - bx.h / 2 >= top) continue;
             float ox = (BUGGY_COLLIDE_R + bx.w / 2) - fabsf(b->x - bx.x);
             float oz = (BUGGY_COLLIDE_R + bx.d / 2) - fabsf(b->z - bx.z);
@@ -4169,7 +4199,37 @@ static inline void simulate_rocket_car_state(BuggyState *b, float throttle, floa
 /* buggy_settle_on_ground -- gravity, the blocked xz move, and the four-wheel ground support/pitch/roll every wheeled
    car shares (the buggy, and the BEDROCK RACERS rally car in rally_car.h). Factored out of simulate_buggy_state_ex
    unchanged. */
+static inline void buggy_settle_on_springs(BuggyState *b, float dt_scale) {
+    const PhysSusp *S = &g_phys_susp;
+    buggy_move_xz_blocked(b, b->vx, b->vz);
+    float h[4];
+    buggy_sample_wheel_heights(b, h);
+    float front = 0.5f * (h[0] + h[1]), rear = 0.5f * (h[2] + h[3]), left = 0.5f * (h[0] + h[2]), right = 0.5f * (h[1] + h[3]);
+    float ride = 0.5f * (front + rear) + BUGGY_WHEEL_RADIUS + BUGGY_CHASSIS_CLEARANCE;   /* where the body stands at rest */
+    b->vy -= BUGGY_GRAVITY * dt_scale;
+    float squash = ride + S->sag - b->y;                    /* how far the springs are compressed (the sag at rest) */
+    b->grounded = squash > 0.0f ? 1 : 0;                    /* past full droop the wheels are off the road */
+    if (b->grounded) {
+        b->vy += S->spring * squash * dt_scale;
+        b->vy -= b->vy * S->damp * dt_scale;
+    }
+    b->y += b->vy * dt_scale;
+    if (b->y < ride - S->travel) { b->y = ride - S->travel; if (b->vy < 0.0f) b->vy = 0.0f; }   /* the bump stops */
+    if (b->grounded) {
+        float tp = atanf((front - rear) / BUGGY_WHEELBASE) * (180.0f / 3.14159265358979323846f);
+        float tr = atanf((left - right) / BUGGY_TRACK_WIDTH) * (180.0f / 3.14159265358979323846f);
+        tp = tp > 28.0f ? 28.0f : (tp < -28.0f ? -28.0f : tp);
+        tr = tr > 22.0f ? 22.0f : (tr < -22.0f ? -22.0f : tr);
+        b->pitch += (tp - b->pitch) * 0.22f;
+        b->roll += (tr - b->roll) * 0.22f;
+    } else {
+        b->pitch *= 0.995f;
+        b->roll *= 0.995f;
+    }
+}
+
 static inline void buggy_settle_on_ground(BuggyState *b, float dt_scale) {
+    if (buggy_sprung(b)) { buggy_settle_on_springs(b, dt_scale); return; }
     if (!b->grounded) b->vy -= BUGGY_GRAVITY * dt_scale;
     b->y += b->vy;
     buggy_move_xz_blocked(b, b->vx, b->vz);

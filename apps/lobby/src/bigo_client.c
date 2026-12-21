@@ -280,6 +280,12 @@ void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float
             glBegin(GL_LINES); glVertex3f(f->x0, f->y0, f->z0); glVertex3f(f->x1, f->y1, f->z1); glEnd();
             box3(f->x1, f->y1, f->z1, 1.5f, 1.5f, 1.5f, k_cyan[0], k_cyan[1], k_cyan[2], a * 0.6f);
             break;
+        case BIGO_FX_SHOT:   /* a Man's bullet: hot white, the flash at his end */
+            glLineWidth(2.5f);
+            glColor4f(1.0f, 0.95f, 0.7f, a);
+            glBegin(GL_LINES); glVertex3f(f->x0, f->y0, f->z0); glVertex3f(f->x1, f->y1, f->z1); glEnd();
+            box3(f->x0, f->y0, f->z0, 1.1f, 1.1f, 1.1f, 1.0f, 0.75f, 0.25f, a);
+            break;
         case BIGO_FX_RAIL:
             glLineWidth(5.0f);
             glColor4f(0.85f, 0.6f, 1.0f, a);
@@ -443,6 +449,58 @@ static void draw_cards(const BigoRun *r, unsigned now_ms) {
     text2d_c("PRESS 1 2 OR 3", 640, 40, 2.0f, 1.0f, 1.0f, 1.0f);
 }
 
+/* five stars under the clock, what The Men know, and how to make it stop */
+static void star2d(float cx, float cy, float rad, float r, float g, float b, float a, int solid) {
+    glColor4f(r, g, b, a);
+    glBegin(solid ? GL_TRIANGLE_FAN : GL_LINE_LOOP);
+    if (solid) glVertex2f(cx, cy);
+    for (int i = 0; i <= (solid ? 10 : 9); i++) {
+        float q = (float)i * 0.6283185f, rr = (i & 1) ? rad * 0.42f : rad;
+        glVertex2f(cx + sinf(q) * rr, cy + cosf(q) * rr);
+    }
+    glEnd();
+}
+static void draw_heat(const BigoRun *r, unsigned now_ms) {
+    int blink = (now_ms / 250u) & 1u;
+    for (int k = 0; k < 5; k++) {
+        float x = 640.0f + ((float)k - 2.0f) * 34.0f, y = 600.0f;
+        int on = k < r->stars;
+        star2d(x, y, 14.0f, 0.0f, 0.0f, 0.0f, 0.45f, 1);
+        if (on && (r->wanted != BIGO_WANTED_COOLING || blink)) star2d(x, y, 13.0f, 1.0f, 0.82f, 0.2f, 1.0f, 1);
+        star2d(x, y, 13.0f, on ? 1.0f : 0.6f, on ? 0.9f : 0.6f, on ? 0.5f : 0.65f, on ? 1.0f : 0.5f, 0);
+    }
+    if (r->wanted == BIGO_WANTED_SEEN) text2d_c("THE MEN SEE YOU", 640, 572, 1.6f, 1.0f, blink ? 0.25f : 0.5f, 0.25f);
+    else if (r->wanted == BIGO_WANTED_SEARCHING) text2d_c("THEY ARE SEARCHING", 640, 572, 1.6f, 1.0f, 0.7f, 0.3f);
+    else if (r->wanted == BIGO_WANTED_COOLING) text2d_c("LYING LOW", 640, 572, 1.6f, 0.5f, 0.9f, 1.0f);
+    if (r->quiet) text2d_c("PACK QUIET   H TO ARM", 640, 552, 1.4f, 0.5f, 0.9f, 1.0f);
+    else if (r->stars) text2d_c("H  GO QUIET", 640, 552, 1.4f, 0.75f, 0.75f, 0.8f);
+}
+
+void bigo_client_car_hud(const BigoRun *r, const ServerState *s, unsigned now_ms) {
+    if (!r || r->phase != BIGO_PHASE_PLAY) return;
+    const PlayerState *h = &s->players[0];
+    char buf[64];
+    int k = bigo_cars_driven(s);
+    begin2d();
+    if (k >= 0) {
+        const BuggyState *b = &s->buggies[k];
+        float hull = (float)b->health / 300.0f;
+        snprintf(buf, sizeof buf, "%d KM/H", bigo_cars_kmh(b));
+        text2d_c(buf, 640, 166, 3.2f, 1.0f, 1.0f, 1.0f);   /* over the hotbar: the corners are the old HUD's */
+        rect2d(538, 128, 204, 12, 0.0f, 0.0f, 0.0f, 0.6f);
+        rect2d(540, 130, 200.0f * (hull < 0.0f ? 0.0f : hull > 1.0f ? 1.0f : hull), 8, hull < 0.35f ? 1.0f : 0.4f, hull < 0.35f ? 0.3f : 0.9f, 0.3f, 0.95f);
+        text2d_c(hull < 0.35f && ((now_ms / 250u) & 1u) ? "GET OUT  F" : "F  OUT   SPACE  HANDBRAKE", 640, 112, 1.4f, 0.85f, 0.85f, 0.9f);
+    } else if (!h->in_vehicle) {
+        for (int i = 0; i < MAX_BUGGIES; i++) {
+            const BuggyState *b = &s->buggies[i];
+            if (!b->active || !b->susp || b->health <= 0) continue;
+            float dx = b->x - h->x, dy = b->y - h->y, dz = b->z - h->z;
+            if (dx * dx + dy * dy + dz * dz < 14.0f * 14.0f) { text2d_c("F  DRIVE", 640, 260, 2.4f, 1.0f, 1.0f, 1.0f); break; }
+        }
+    }
+    end2d();
+}
+
 void bigo_client_hud(const BigoRun *r, const BigoCity *c, const PlayerState *hero, unsigned now_ms) {
     if (!r) return;
     begin2d();
@@ -458,6 +516,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const PlayerState *her
         snprintf(buf, sizeof buf, "%s  %d,%d", bigo_city_district_name(bigo_city_district_of(c, bx, bz)), bx, bz);
         text2d_c(buf, 640, 630, 1.3f, 0.6f, 0.65f, 0.7f);
     }
+    draw_heat(r, now_ms);
     /* XP across the bottom */
     float need = (float)bigo_run_xp_needed(r), f = need > 0.0f ? (float)r->xp / need : 0.0f;
     if (f > 1.0f) f = 1.0f;
@@ -487,7 +546,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const PlayerState *her
     if (now_ms < r->will_until_ms) text2d_c("UNBREAKABLE", 640, 470, 2.0f, 1.0f, 0.95f, 0.6f);
     if (r->phase == BIGO_PHASE_DEAD) {
         rect2d(0, 0, 1280, 720, 0.12f, 0.0f, 0.0f, 0.6f);
-        text2d_c("THE CITY TOOK YOU", 640, 520, 4.5f, 1.0f, 0.35f, 0.3f);
+        text2d_c(r->hp_men ? "SILENCED BY THE MEN" : "THE CITY TOOK YOU", 640, 520, 4.5f, 1.0f, 0.35f, 0.3f);
         snprintf(buf, sizeof buf, "%02u:%02u   %d KILLS   LEVEL %d", t_ms / 60000u, (t_ms / 1000u) % 60u, r->kills, r->level + 1);
         text2d_c(buf, 640, 440, 2.4f, 1.0f, 1.0f, 1.0f);
         snprintf(buf, sizeof buf, "SCORE %d", r->score);
@@ -500,6 +559,9 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const PlayerState *her
         snprintf(buf, sizeof buf, "GIANT BUGS  %d CAME  %d KILLED  %d MOLTS  %d ZOMBIES EATEN", r->bugs_spawned, r->bugs_killed,
                  r->bug_molts, r->bug_meals);
         text2d_c(buf, 640, 282, 1.5f, 0.75f, 0.9f, 0.7f);
+        snprintf(buf, sizeof buf, "HOTTEST %d STARS   %d OF THE MEN   %d CITIZENS   %d RUN DOWN", r->stars_peak, r->men_killed, r->citizens_killed,
+                 r->cars.rammed);
+        text2d_c(buf, 640, 256, 1.5f, 1.0f, 0.75f, 0.45f);
         text2d_c("R  A NEW CITY        ESC  BACK", 640, 230, 2.2f, 1.0f, 1.0f, 1.0f);
     }
     end2d();

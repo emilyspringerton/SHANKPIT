@@ -15,6 +15,7 @@
     targeting primitive, BIG_O engine merge phase 5, no live consumer until this pass */
 #include "../reflux/reflux_runtime.h" /* REFLUX_ACTION_ZOMBIE_SPAWNED/HARVESTED/MOOD_ESCALATED, WITNESS_ESCALATED */
 #include "zombie_taxonomy.h" /* classes/levels: what kind of body this is, and what its DNA reads */
+#include "shield_regen.h"    /* shield_regen_note_damage */
 #include "bioslurry.h"       /* what a kill leaves on the ground */
 #include "citizen_life.h"
 #include "citizen_avatar.h"
@@ -51,6 +52,10 @@ typedef struct {
     int npc_index;   /* index into g_sim.n[] */
     NpcBrain brain;
     unsigned int last_melee_ms; /* The Men only: cooldown for fighting zombies off */
+    unsigned int dead_ms;        /* city orders: when it fell (0 = alive) */
+    unsigned int look_ms, eyes_ms, shot_ms, search_ms;   /* The Men hunting: next look, eyes on since (0 = none), last shot, next search leg */
+    float search_x, search_z;
+    int news;                    /* the last report this Man has acted on */
     CitizenLife life; /* this citizen's own persona/path/spy secret (citizen_life.h) */
     CitizenAvatar avatar; /* its body and wardrobe, derived from that persona (citizen_avatar.h) */
     int men_last_target_pid; /* The Men only (brain.archetype == NPC_ARCHETYPE_THE_MEN): the
@@ -147,6 +152,32 @@ static void wai_learn_reset(void);
 static void wai_learn_clear_near(float x, float z);
 static void wai_route_reset(void);
 static signed char g_wai_side[MAX_CLIENTS];
+/* city orders (witness_ai.h) */
+static unsigned int zrand(void);
+static WitnessCityOrders g_orders;
+static int g_orders_on;
+static unsigned int g_men_saw_ms;            /* the radio: when and where any Man last saw the hero */
+static float g_men_saw_x, g_men_saw_z;
+static int g_men_know;                       /* there is a place to go: seen, or rung in */
+static int g_civ_turn;
+void witness_ai_report_hero(const ServerState *s) { g_men_saw_x = s->players[0].x; g_men_saw_z = s->players[0].z; g_men_know++; if (g_men_know > 1000000) g_men_know = 1; }
+static unsigned char g_ai_killed[MAX_CLIENTS];
+#define WAI_SHOTS 16
+static WitnessManShot g_shots[WAI_SHOTS];
+static int g_shot_head, g_shot_n;
+void witness_ai_set_city_orders(const WitnessCityOrders *o) {
+    if (!o) { g_orders_on = 0; g_men_saw_ms = 0; g_men_know = 0; g_shot_n = 0; return; }
+    if (!o->hunt) { g_men_saw_ms = 0; g_men_know = 0; }          /* called off: the radio goes quiet */
+    g_orders = *o; g_orders_on = 1;
+}
+unsigned int witness_ai_men_saw_hero_ms(void) { return g_men_saw_ms; }
+int witness_ai_killed_by_ai(int pid) { return pid > 0 && pid < MAX_CLIENTS && g_ai_killed[pid]; }
+int witness_ai_poll_man_shot(WitnessManShot *out) {
+    if (g_shot_n <= 0) return 0;
+    *out = g_shots[(g_shot_head + WAI_SHOTS - g_shot_n) % WAI_SHOTS];
+    g_shot_n--;
+    return 1;
+}
 static unsigned int g_zlast_spawn_ms;
 static unsigned int g_zlast_civ_ms;    /* MODE_ZOMBIES: citizens/The Men spawn clock */
 static unsigned int g_zrun_start_ms;   /* MODE_ZOMBIES: when the current run (life) began -- the pressure ramp */
@@ -251,6 +282,7 @@ static int find_free_player_slot(ServerState *s) {
  * rather than assuming every field's zero value is a safe default. */
 static void init_bot_player(ServerState *s, int slot, float x, float y, float z) {
     PlayerState *p = &s->players[slot];
+    g_ai_killed[slot] = 0;
     p->active = 1;
     p->is_bot = 1;
     p->scene_id = s->scene_id;
@@ -293,11 +325,11 @@ static void witness_ai_hero_melee_hit(ServerState *s, PlayerState *hero_p, int d
        at 30, the same real "kill/high dmg" ceiling draw_hud's own hit-ring code (apps/lobby/src/
        main.c) already treats as its red-double-ring tier (>=25). */
     int raw_damage = damage;
-    hero_p->shield_regen_timer = SHIELD_REGEN_DELAY;
     if (hero_p->shield > 0) {
         if (hero_p->shield >= damage) { hero_p->shield -= damage; damage = 0; }
         else { damage -= hero_p->shield; hero_p->shield = 0; }
     }
+    shield_regen_note_damage(hero_p, now_ms);   /* after the absorb: without it the next regen tick put the whole shield back */
     hero_p->health -= damage;
     {
         int fb = raw_damage < 15 ? 15 : (raw_damage > 30 ? 30 : raw_damage);
@@ -392,6 +424,8 @@ void witness_ai_reset(unsigned int seed, unsigned int now_ms) {
                           found by the 2026-10-31 navigation test, which left a route half-walked
                           for a slot the next spawn then reused: the new zombie steered at the old
                           zombie's waypoints and never changed heading again. */
+    witness_ai_set_city_orders(NULL);
+    memset(g_ai_killed, 0, sizeof g_ai_killed);
     g_have_last_sim_tick = 0;
     g_zlast_spawn_ms = 0;
     zchunks_reset();          /* the director's chunk memory belongs to this world */
@@ -439,7 +473,18 @@ static int spawn_human(ServerState *s, NpcArchetype archetype, int zone, int bas
     if (!c) return -1;
 
     int npc_index = witness_sim_add_npc(&g_sim, zone, base_vigilance, arrogance);
-    if (npc_index < 0) return -1;
+    if (npc_index < 0) {   /* the sim's list only ever grows: past sixteen people a world got nobody new, ever (2026-12-21).
+                              Take the seat of someone who has gone. */
+        for (int n = 0; n < g_sim.nnpcs && npc_index < 0; n++) {
+            int held = 0;
+            for (int i = 0; i < WITNESS_AI_MAX_CITIZENS; i++) held |= g_citizens[i].active && g_citizens[i].npc_index == n;
+            if (!held) npc_index = n;
+        }
+        if (npc_index < 0 || zone < 0 || zone > 4) return -1;
+        WitnessNpc *wn = &g_sim.n[npc_index];
+        memset(wn, 0, sizeof *wn);
+        wn->zone = zone; wn->vigilance = base_vigilance; wn->arrogance = arrogance; wn->state = WS_UNAWARE;
+    }
 
     int slot = find_free_player_slot(s);
     if (slot < 0) return -1;
@@ -449,6 +494,8 @@ static int spawn_human(ServerState *s, NpcArchetype archetype, int zone, int bas
     c->player_id = slot;
     c->npc_index = npc_index;
     c->men_last_target_pid = -1;
+    c->last_melee_ms = c->dead_ms = c->look_ms = c->eyes_ms = c->shot_ms = c->search_ms = 0;
+    if (g_orders_on && archetype == NPC_ARCHETYPE_THE_MEN && g_orders.men_hp > 0) s->players[slot].health = g_orders.men_hp;
     npc_brain_init(&c->brain, archetype, now_ms);
     /* ...and a life of its own (citizen_life.h). Seeded from the slot and the archetype's own alertness
        so it is stable for the session: the same body is the same person, spy handle included. */
@@ -647,6 +694,7 @@ static int wai_npc_damage(ServerState *s, int victim_pid, int dmg, float away_x,
     if (v->health > 0) return 0;
     v->health = 0;
     v->state = STATE_DEAD;
+    g_ai_killed[victim_pid] = 1;
     v->in_shoot = v->in_reload = v->in_use = v->in_jump = v->in_ability = 0;
     v->is_shooting = 0;
     v->dash_timer = 0;
@@ -1033,6 +1081,99 @@ static int wai_point_blocked(float x, float y, float z) {
             z > b->z - b->d * 0.5f - WAI_BODY_R && z < b->z + b->d * 0.5f + WAI_BODY_R) return 1;
     }
     return 0;
+}
+
+/* a clear line from eye to eye: no box across it, sampled every 3 units (the horde's own honest model) */
+static int wai_line_clear(float x0, float y0, float z0, float x1, float y1, float z1) {
+    const WaiBox *mg; int mc = wai_map(&mg);
+    float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, d = sqrtf(dx * dx + dz * dz);
+    int n = (int)(d / 3.0f);
+    for (int i = 1; i < mc; i++) {
+        const WaiBox *b = &mg[i];
+        if (b->w <= 0.0f || b->h <= 0.0f || b->d <= 0.0f) continue;
+        float hw = b->w * 0.5f, hh = b->h * 0.5f, hd = b->d * 0.5f;
+        if ((x0 < b->x - hw && x1 < b->x - hw) || (x0 > b->x + hw && x1 > b->x + hw) ||
+            (z0 < b->z - hd && z1 < b->z - hd) || (z0 > b->z + hd && z1 > b->z + hd) || (y0 > b->y + hh && y1 > b->y + hh)) continue;
+        for (int k = 1; k <= n; k++) {
+            float t = (float)k / (float)(n + 1);
+            if (fabsf(x0 + dx * t - b->x) < hw && fabsf(y0 + dy * t - b->y) < hh && fabsf(z0 + dz * t - b->z) < hd) return 0;
+        }
+    }
+    return 1;
+}
+int witness_ai_witnesses(const ServerState *s, float x, float y, float z, float range) {
+    int n = 0;
+    for (int i = 0; i < WITNESS_AI_MAX_CITIZENS; i++) {
+        if (!g_citizens[i].active) continue;
+        const PlayerState *cp = &s->players[g_citizens[i].player_id];
+        if (cp->state == STATE_DEAD || cp->health <= 0) continue;
+        float dx = cp->x - x, dz = cp->z - z;
+        if (dx * dx + dz * dz > range * range) continue;
+        n += wai_line_clear(cp->x, cp->y + 5.0f, cp->z, x, y + 4.0f, z);
+    }
+    return n;
+}
+
+/* One Man on the hunt. He looks three times a second; what any of them sees goes over the radio. In sight and cleared to
+ * shoot he stands off and fires after a beat; otherwise he makes for the last place the hero was seen and searches there. */
+static void wai_man_hunt(ServerState *s, WitnessAiCitizen *man, PlayerState *mp, unsigned int now_ms) {
+    PlayerState *h = &s->players[0];
+    float dx = h->x - mp->x, dz = h->z - mp->z, d = sqrtf(dx * dx + dz * dz);
+    if (now_ms >= man->look_ms) {
+        man->look_ms = now_ms + 300u;
+        int see = h->scene_id == mp->scene_id && d <= g_orders.sight_m &&
+                  wai_line_clear(mp->x, mp->y + 5.0f, mp->z, h->x, h->y + 4.0f, h->z);
+        if (!see) man->eyes_ms = 0;
+        else if (!man->eyes_ms) man->eyes_ms = now_ms ? now_ms : 1u;
+    }
+    mp->in_strafe = 0.0f;
+    if (man->eyes_ms) {
+        g_men_saw_ms = now_ms;
+        witness_ai_report_hero(s);
+        man->news = g_men_know;
+        man->search_ms = 0;
+        if (g_orders.shoot && d <= g_orders.range_m) {
+            mp->yaw = atan2f(dx, dz) * (180.0f / 3.14159f);
+            mp->in_fwd = d > g_orders.range_m * 0.6f ? 0.6f : (d < 12.0f ? -0.5f : 0.0f);
+            mp->in_strafe = ((now_ms / 1100u + (unsigned)man->player_id) & 1u) ? 0.45f : -0.45f;
+            if (now_ms - man->eyes_ms >= (unsigned)g_orders.react_ms && now_ms - man->shot_ms >= (unsigned)g_orders.cooldown_ms) {
+                man->shot_ms = now_ms;
+                float v2 = h->vx * h->vx + h->vz * h->vz;
+                float pct = (float)g_orders.hit_pct * (1.0f - 0.5f * d / g_orders.range_m);
+                if (v2 > 0.15f * 0.15f || h->in_vehicle) pct *= 0.6f;      /* a moving mark */
+                int hit = (float)(zrand() % 100u) < pct;
+                float miss = hit ? 0.0f : 2.0f + (float)(zrand() % 300u) * 0.01f;
+                WitnessManShot *sh = &g_shots[g_shot_head];
+                g_shot_head = (g_shot_head + 1) % WAI_SHOTS;
+                if (g_shot_n < WAI_SHOTS) g_shot_n++;
+                float il = d > 0.1f ? 1.0f / d : 0.0f;
+                sh->x0 = mp->x + dx * il; sh->y0 = mp->y + 4.4f; sh->z0 = mp->z + dz * il;
+                sh->x1 = h->x - dz * il * miss; sh->y1 = h->y + 3.6f + miss * 0.3f; sh->z1 = h->z + dx * il * miss;
+                sh->hit = hit; sh->player_id = man->player_id;
+                mp->recoil_anim = 1.0f;
+                if (hit) witness_ai_hero_melee_hit(s, h, g_orders.damage, dx, dz, now_ms);
+            }
+            return;
+        }
+    }
+    if (!g_men_know) { mp->in_fwd = 0.0f; return; }
+    if (man->news != g_men_know) {   /* fresh news, somewhere else: drop the search and go */
+        float nx = g_men_saw_x - man->search_x, nz = g_men_saw_z - man->search_z;
+        if (nx * nx + nz * nz > 50.0f * 50.0f) man->search_ms = 0;
+        man->news = g_men_know;
+    }
+    float gx = g_men_saw_x - mp->x, gz = g_men_saw_z - mp->z;
+    if (gx * gx + gz * gz < 9.0f * 9.0f || man->search_ms) {   /* he was here: comb the streets round it */
+        if (!man->search_ms || now_ms >= man->search_ms) {
+            man->search_ms = now_ms + 4000u;
+            float a = (float)(zrand() % 6283u) * 0.001f, r = 15.0f + (float)(zrand() % 30u);
+            man->search_x = g_men_saw_x + sinf(a) * r; man->search_z = g_men_saw_z + cosf(a) * r;
+        }
+        gx = man->search_x - mp->x; gz = man->search_z - mp->z;
+        if (gx * gx + gz * gz < 4.0f * 4.0f) { mp->in_fwd = 0.0f; return; }
+    }
+    mp->yaw = wai_chase_bearing(mp, gx, gz);
+    mp->in_fwd = 0.95f;
 }
 
 static int wai_heading_clear(const PlayerState *p, float yaw_deg, float look) {
@@ -1860,6 +2001,10 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
             }
             if (d2 <= best_d2) { best_d2 = d2; away_dx = dx; away_dz = dz; fleeing = 1; }
         }
+        if (g_orders_on && g_orders.panic_m > 0.0f && hero_live && c->brain.archetype != NPC_ARCHETYPE_THE_MEN) {
+            float dx = cp->x - hero_p->x, dz = cp->z - hero_p->z, d2 = dx * dx + dz * dz;   /* you are the news */
+            if (d2 < g_orders.panic_m * g_orders.panic_m && (!fleeing || d2 < best_d2)) { away_dx = dx; away_dz = dz; fleeing = 1; }
+        }
 
         if (fleeing) {
             cp->yaw = atan2f(away_dx, away_dz) * (180.0f / 3.14159f);
@@ -2053,7 +2198,8 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
            closed on and hit in melee. Takes priority over the memory-wipe sweep below. The zombie
            is angered at the Man (grudge) so it fights back. */
         {
-            int zbest = -1; float zd2 = WITNESS_AI_MEN_FIGHT_RADIUS * WITNESS_AI_MEN_FIGHT_RADIUS;
+            int zbest = -1; float fr = g_orders_on && g_orders.hunt ? 6.0f : WITNESS_AI_MEN_FIGHT_RADIUS;   /* on the hunt: only what is on him */
+            float zd2 = fr * fr;
             for (int zi = 0; zi < WITNESS_AI_MAX_ZOMBIES; zi++) {
                 if (!g_zombies[zi].active) continue;
                 PlayerState *zq = &s->players[g_zombies[zi].player_id];
@@ -2083,6 +2229,9 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
                 continue;
             }
         }
+
+        if (g_orders_on) mp->in_strafe = 0.0f;
+        if (g_orders_on && g_orders.hunt && hero_live) { wai_man_hunt(s, man, mp, now_ms); continue; }
 
         int target_ci = -1;
         float best_d2 = WITNESS_AI_MEN_RESPONSE_RADIUS * WITNESS_AI_MEN_RESPONSE_RADIUS;
@@ -2359,6 +2508,21 @@ void witness_ai_zombies_tick(ServerState *s, unsigned int now_ms) {
         default:        want_c = 2; break; /* night */
     }
     if (want_z > WITNESS_AI_MAX_ZOMBIES) want_z = WITNESS_AI_MAX_ZOMBIES;
+    int want_m = 2;
+    if (g_orders_on) {
+        want_c = g_orders.citizens; want_m = g_orders.men;
+        /* the street is kept: bodies are cleared, and Men left far behind come round again */
+        for (int i = 0; i < WITNESS_AI_MAX_CITIZENS; i++) {
+            WitnessAiCitizen *c = &g_citizens[i];
+            if (!c->active) continue;
+            PlayerState *cp = &s->players[c->player_id];
+            float dx = cp->x - hero->x, dz = cp->z - hero->z, d2 = dx * dx + dz * dz;
+            if (cp->state == STATE_DEAD) {
+                if (!c->dead_ms) c->dead_ms = now_ms ? now_ms : 1u;
+                if (now_ms - c->dead_ms > 15000u || (d2 > 60.0f * 60.0f && now_ms - c->dead_ms > 1000u)) deactivate_managed_player(s, c->player_id);
+            } else if (d2 > 220.0f * 220.0f) deactivate_managed_player(s, c->player_id);
+        }
+    }
 
     int hcx, hcz;
     zchunk_coord(hero->x, hero->z, &hcx, &hcz);
@@ -2374,6 +2538,7 @@ void witness_ai_zombies_tick(ServerState *s, unsigned int now_ms) {
     }
     for (int i = 0; i < WITNESS_AI_MAX_CITIZENS; i++) {
         if (!g_citizens[i].active) continue;
+        if (g_orders_on && g_citizens[i].dead_ms) continue;   /* a body is not a witness */
         if (g_citizens[i].brain.archetype == NPC_ARCHETYPE_THE_MEN) nm++; else nc++;
     }
 
@@ -2402,6 +2567,13 @@ void witness_ai_zombies_tick(ServerState *s, unsigned int now_ms) {
         if (dx * dx + dz * dz > 70.0f * 70.0f) { deactivate_managed_player(s, g_citizens[i].player_id); nc--; }
     }
 
+    for (int i = 0; g_orders_on && i < WITNESS_AI_MAX_CITIZENS && nm > want_m; i++) {   /* stood down: out of sight only */
+        if (!g_citizens[i].active || g_citizens[i].dead_ms || g_citizens[i].brain.archetype != NPC_ARCHETYPE_THE_MEN) continue;
+        PlayerState *mp = &s->players[g_citizens[i].player_id];
+        float dx = mp->x - hero->x, dz = mp->z - hero->z;
+        if (dx * dx + dz * dz > 70.0f * 70.0f) { deactivate_managed_player(s, g_citizens[i].player_id); nm--; }
+    }
+
     /* zombies on the director's own pace; citizens and The Men on their own 2.5 s clock, so a refilling horde
        never starves the street of people (found in the real client: no citizen for the first minute) */
     int deficit = want_z - nz;
@@ -2414,11 +2586,11 @@ void witness_ai_zombies_tick(ServerState *s, unsigned int now_ms) {
             if (id > 0) { witness_ai_force_zombie_mood(id, ZOMBIE_MOOD_HUNTING); g_zdir_spawned++; }
         }
     }
-    if (now_ms - g_zlast_civ_ms < 2500u) return;
+    if (now_ms - g_zlast_civ_ms < (g_orders_on ? (unsigned int)g_orders.gap_ms : 2500u)) return;
     g_zlast_civ_ms = now_ms;
-    if (nc < want_c && zombies_ring_spot(hero, 60.0f, 150.0f, &x, &z)) {
+    if (nc < want_c && !(g_orders_on && g_orders.hunt && nm < want_m && (g_civ_turn++ & 1)) && zombies_ring_spot(hero, 60.0f, 150.0f, &x, &z)) {
         witness_ai_spawn_citizen(s, ZONE_PUBLIC, 30 + (int)(zrand() % 30u), 20 + (int)(zrand() % 30u), x, zdir_spawn_y(x, z), z, now_ms);
-    } else if (nm < 2 && zombies_ring_spot(hero, 80.0f, 160.0f, &x, &z)) {
+    } else if (nm < want_m && zombies_ring_spot(hero, 80.0f, 160.0f, &x, &z)) {
         witness_ai_spawn_the_men(s, ZONE_PUBLIC, 85, 15, x, zdir_spawn_y(x, z), z, now_ms);
     }
 }

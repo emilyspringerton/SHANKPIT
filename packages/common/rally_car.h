@@ -78,10 +78,27 @@ typedef struct PhysRallyRules {
     int (*clutch_release_milli)(void);
     int (*clutch_shift_pedal_permille)(void);
     int (*overrev_rpm)(void);
+    /* long-travel suspension (2026-12-21): world units in thousandths, per tick */
+    int (*susp_step_milli)(void);
+    int (*susp_travel_milli)(void);
+    int (*susp_sag_milli)(void);
+    int (*susp_spring_milli)(void);
+    int (*susp_damp_milli)(void);
+    int (*susp_bump_milli)(void);
 } PhysRallyRules;
 
 static const PhysRallyRules *g_phys_rally_rules = 0;
-static inline void phys_set_rally_rules(const PhysRallyRules *r) { g_phys_rally_rules = r; }
+static inline void phys_set_rally_rules(const PhysRallyRules *r) {
+    g_phys_rally_rules = r;
+    memset(&g_phys_susp, 0, sizeof g_phys_susp);
+    if (!r || !r->susp_step_milli) return;
+    g_phys_susp.step = (float)r->susp_step_milli() * 0.001f;
+    g_phys_susp.travel = (float)r->susp_travel_milli() * 0.001f;
+    g_phys_susp.sag = (float)r->susp_sag_milli() * 0.001f;
+    g_phys_susp.spring = (float)r->susp_spring_milli() * 0.001f;
+    g_phys_susp.damp = (float)r->susp_damp_milli() * 0.001f;
+    g_phys_susp.bump = (float)r->susp_bump_milli() * 0.001f;
+}
 static inline int rally_rules_installed(void) { return g_phys_rally_rules != 0; }
 
 /* The surface under a point (rally_rules' ids: 0 tarmac, 1 dirt, 2 gravel, 3 grass, 4 sand). The race host sets this

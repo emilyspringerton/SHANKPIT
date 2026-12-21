@@ -8,6 +8,7 @@
 #include "../../../packages/simulation/bigo_run.h"
 
 void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float hy, float hz, unsigned now_ms);
+void bigo_client_car_hud(const BigoRun *r, const ServerState *s, unsigned now_ms);   /* the speedo and the hull, or "F DRIVE" */
 void bigo_client_hud(const BigoRun *r, const BigoCity *c, const PlayerState *hero, unsigned now_ms);
 
 /* the machine in the hub, beside the TYLER cabinet: F starts a run through `launch` */

@@ -256,6 +256,33 @@ void witness_ai_set_floor_hook(WitnessFloorFn fn);
 typedef int (*WitnessRouteFn)(float fx, float fz, float tx, float tz, float *wx, float *wz);
 void witness_ai_set_route_hook(WitnessRouteFn fn);
 
+/* ---- a city that answers (BIG_O, founder 2026-12-21: "a GTA3 style city that responds to you ... the men should try to
+ * kill you if you cause too much chaos") -- the host's standing orders for the street. NULL = none: citizens and The Men
+ * behave as they always have. The numbers are the host's PARENA rules; this file only carries them out. */
+typedef struct {
+    int citizens, men;         /* how many of each to keep on the street */
+    int men_hp;
+    int gap_ms;                /* between arrivals */
+    int hunt;                  /* The Men look for the hero: share his last seen place by radio, search round it */
+    int shoot;                 /* ...and shoot on sight */
+    float sight_m, range_m;
+    int react_ms;              /* from first sight to the first shot */
+    int cooldown_ms, damage, hit_pct;
+    float panic_m;             /* citizens run from the hero inside this; 0 = they do not mind him */
+} WitnessCityOrders;
+void witness_ai_set_city_orders(const WitnessCityOrders *o);
+/* living people (citizens and The Men) within `range` of a point who have a clear line to it */
+int witness_ai_witnesses(const ServerState *s, float x, float y, float z, float range);
+/* somebody rings it in: The Men on the hunt make for where the hero is now */
+void witness_ai_report_hero(const ServerState *s);
+/* when a Man last had eyes on the hero; 0 = never */
+unsigned int witness_ai_men_saw_hero_ms(void);
+/* 1 if the last death of this slot was the AI's own work (a zombie's bite, a Man's fists), not the hero's */
+int witness_ai_killed_by_ai(int player_id);
+/* The Men's shots, oldest first: 1 and a shot, or 0 when there are no more (the host draws and hears them) */
+typedef struct { float x0, y0, z0, x1, y1, z1; int hit, player_id; } WitnessManShot;
+int witness_ai_poll_man_shot(WitnessManShot *out);
+
 /* The birds ("the birds should be there from day 1") -- BIG_O's avian coalition (avian_values.h)
  * as live, flying entities: they orbit the human, "observe the observer" (alarmed by hunting
  * zombies and wary citizens nearby), and a signaling flock's beacon wakes dormant zombies.

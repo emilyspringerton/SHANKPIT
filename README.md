@@ -176,6 +176,32 @@ be a power up").** No grid and no wiring. Each item has levels (1-5) shown as pi
   full value and reached 164 kills by 60 s; with an early Railgun an idle hero was never touched. Both were tuned down;
   the reasons are written next to the numbers in the .prn.
 
+**The city answers (founder: "this version is too easy lets evolve towards building this as a GTA3 style city that
+responds to you ... the men should try to kill you if you cause too much chaos").** Citizens and The Men walk the streets.
+What somebody **sees** you do is heat (within 60 m, nothing in the way): a zombie killed in public, a citizen, one of The
+Men, an Ultimate. Heat is up to five stars under the clock.
+- **One star:** The Men come looking. **Two or more:** they shoot on sight, and each star brings more of them (3 to 8),
+  faster and harder. Being seen again rings in where you are.
+- **Lying low:** out of their sight for 5 s, heat falls 4 a second; **H** quiets the backpack (it stops firing) and it
+  falls 14 a second. In their sight it does not fall. Running hot pays 15 % more XP per star.
+- The horde also hardens with time (twice the health at 3 minutes, four times at most).
+
+**Cars (founder: "the city should have the bedrock racer cars and it should let you drive them through the zombie
+horde").** BEDROCK RACERS cars are parked in the streets, always one near the start. **F** gets in and out, W/S/A/D drive,
+Space is the handbrake. Running things over scales with speed and counts as yours, heat included. The bodywork takes
+70 % of a hit on your health and wears out; a wreck throws you out. These cars have a long-travel **suspension** (`BuggyState.susp`,
+numbers in `rally_rules.prn`): they ride over bodies, kerbs and blocks up to about 1.2 m, and lean with the ground.
+Race cars are untouched by it.
+
+- **Fixed for every wheeled car:** a ramp box was a solid wall to vehicles. Wheels now read the ramp's real surface.
+- **Fixed for every mode with a shield: zombies, bugs and The Men could not hurt you.** The hit never told the shield's regen
+  clock, so the next tick put the whole shield back. The headless tests did not run the regen and never saw it.
+- **Tests:** `make test-bigo-heat` (22 checks), `make test-bigo-cars` (16, the real vehicle physics).
+  `SHANKPIT_BIGO_HEAT=n` starts a run hot (debug).
+- **Verified in the real client** under Xvfb: getting in, driving at 159 km/h over zombies and a Man, The Men hunting and
+  shooting; an idle hero at four stars dies at 26 s. **Not tested:** by hand, with sound, or on a gamepad. The other modes the
+  two fixes reach (nextown ZOMBIES, SURVIVAL) are harder now and have only been checked by their test suites.
+
 **The Giant Zombie Bugs (founder: "we have parena code for a nn for zombie bug brain for molt and everything can we add
 those enemies to the game give them a model that would fit the game").** These are witness_ai's own Giant Zombie Bugs.
 Every move is decided by the hand-written 8-input / 8-hidden network in `PARENA/stdlib/shankpit/giant_bug_brain.prn`
@@ -226,8 +252,8 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   This also changes nextown ZOMBIES, SURVIVAL and story citizens: they now come at you. Not yet played by hand there.
 - **The pack is loud:** each pack tick alerts the horde (`witness_ai_alert_horde`) within `bigo-pack-noise-m`:
   60 m at the start, +1 m a second, 220 m from minute 3. A cleared street refills after 25 s
-  (`bigo-director-kill-memory-ms`; the sandbox keeps 3 minutes). The director wants one more zombie every 15 s survived
-  (`bigo-director-bonus`, capped at the 40 slots). This pressure is unchanged since the build that was played.
+  (`bigo-director-kill-memory-ms`; the sandbox keeps 3 minutes). The director wants one more zombie every 10 s survived
+  (`bigo-director-bonus`, capped at the 40 slots). It was every 15 s in the build that was played.
 - **Tests:** `make test-bigo-city` (21 checks: the route guarantee over 300x300 crossings x 3 seeds, determinism,
   re-centring, every ramped street and 98 landmark roofs walked through the real `resolve_collision`, the street
   surface, the horde's route), `make test-bigo-run` (72 checks against real director zombies and bugs: draft, the starting

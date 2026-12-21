@@ -650,7 +650,9 @@ static inline int buggy_try_exit(PlayerState *p, BuggyState *b) {
         float px = b->x + offsets[i][0];
         float pz = b->z + offsets[i][1];
         float py = terrain_sample_height(&g_scene_terrain, px, pz);
+        float road = b->y - (BUGGY_WHEEL_RADIUS + BUGGY_CHASSIS_CLEARANCE);   /* a car on a deck or a terrace: out onto it, not under it */
         if (py < 0.0f) py = 0.0f;
+        if (py < road) py = road;
         if (!heli_point_collides(px, py + 1.0f, pz)) {
             p->x = px; p->z = pz; p->y = py;
             break;

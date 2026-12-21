@@ -53,6 +53,12 @@ int rally_clutch_press_milli();
 int rally_clutch_release_milli();
 int rally_clutch_shift_pedal_permille();
 int rally_overrev_rpm();
+int rally_susp_step_milli();
+int rally_susp_travel_milli();
+int rally_susp_sag_milli();
+int rally_susp_spring_milli();
+int rally_susp_damp_milli();
+int rally_susp_bump_milli();
 
 int rally_mass_kg(void) {
     return 1230;
@@ -385,5 +391,29 @@ int rally_clutch_shift_pedal_permille(void) {
 
 int rally_overrev_rpm(void) {
     return 9800;
+}
+
+int rally_susp_step_milli(void) {
+    return 2400;
+}
+
+int rally_susp_travel_milli(void) {
+    return 800;
+}
+
+int rally_susp_sag_milli(void) {
+    return 1000;
+}
+
+int rally_susp_spring_milli(void) {
+    return 150;
+}
+
+int rally_susp_damp_milli(void) {
+    return 450;
+}
+
+int rally_susp_bump_milli(void) {
+    return 900;
 }
 

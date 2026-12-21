@@ -5180,8 +5180,18 @@ static int bigo_floor_hook(float x, float z, float *y) { return bigo_city_street
 static int bigo_route_hook(float fx, float fz, float tx, float tz, float *wx, float *wz) {
     return bigo_city_route(&g_bigo_city, fx, fz, tx, tz, wx, wz);
 }
+static int bigo_bump_hook(float x, float y, float z) { return g_bigo_active && bigo_cars_bump(&local_state, x, y, z); }
+/* the car the hero is driving in the city, or NULL */
+static BuggyState *bigo_street_car(void) {
+    int k = (g_bigo_active && app_state == STATE_GAME_LOCAL) ? bigo_cars_driven(&local_state) : -1;
+    return k >= 0 ? &local_state.buggies[k] : NULL;
+}
 static void bigo_leave(void) {
     g_bigo_active = 0;
+    witness_ai_set_city_orders(NULL);
+    phys_set_vehicle_bump_fn(NULL);
+    race_client_street_audio(NULL, 0);
+    local_state.players[0].in_vehicle = 0; local_state.players[0].vehicle_type = VEH_NONE;
     witness_ai_set_floor_hook(NULL); witness_ai_set_route_hook(NULL); witness_ai_set_kill_memory_ms(0);
     witness_ai_set_target_bonus(0);
     witness_ai_set_bugs_unleashed(0); witness_ai_set_bug_perception(0.0f);
@@ -5196,8 +5206,10 @@ static int lobby_start_bigo_mode(unsigned seed) {
     if (!bigo_city_apply(0, 0)) { SDL_Log("BIG_O: city build failed"); return 0; }
     g_level_no_auto_traffic = 1;   /* the city's streets are the horde's */
     scene_load(SCENE_CUSTOM_LEVEL);
+    for (int bi = 0; bi < MAX_BUGGIES; bi++) local_state.buggies[bi].active = 0;   /* the garage's stock buggies: the run parks its own */
     PlayerState *hero = &local_state.players[0];
     hero->scene_id = SCENE_CUSTOM_LEVEL;
+    hero->in_vehicle = 0; hero->vehicle_type = VEH_NONE;   /* the last run may have ended at the wheel */
     local_state.story_phase = STORY_PHASE_PLAYING;
     phys_respawn(hero, SDL_GetTicks());
     bigo_city_spawn(&g_bigo_city, &hero->x, &hero->y, &hero->z);
@@ -5210,6 +5222,7 @@ static int lobby_start_bigo_mode(unsigned seed) {
     g_snap_zombies = 0;   /* a generated city is not a registry level */
     bigo_run_start(&g_bigo, seed, SDL_GetTicks(), bigo_best_load(), bigo_damage_hook);
     g_bigo_active = 1;
+    phys_set_vehicle_bump_fn(bigo_bump_hook);     /* the cars ride over what they knocked down */
     witness_ai_set_floor_hook(bigo_floor_hook);   /* the director spawns on the terraced streets, not at y = 0 */
     witness_ai_set_route_hook(bigo_route_hook);   /* ...and the horde comes along them, up the ramps */
     witness_ai_set_kill_memory_ms((unsigned)bigo_director_kill_memory_ms());   /* a cleared street refills: waves */
@@ -5229,7 +5242,13 @@ static void bigo_frame(unsigned now_ms) {
     if (!g_bigo_active) return;
     if (local_state.game_mode != MODE_ZOMBIES) { bigo_leave(); return; }
     int was_dead = g_bigo.phase == BIGO_PHASE_DEAD;
+    int shots_were = g_bigo.men_shots;
     bigo_run_tick(&g_bigo, &local_state, &g_bigo_city, now_ms);
+    if (g_bigo.men_shots != shots_were) {   /* The Men's guns, from where they stand */
+        const PlayerState *lp = &local_state.players[0];
+        const BigoFx *f = &g_bigo.fx[(g_bigo.fx_head + BIGO_FX_MAX - 1) % BIGO_FX_MAX];
+        audio_play_weapon(WPN_MAGNUM, f->x0, f->y0, f->z0, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f);
+    }
     if (!was_dead && g_bigo.phase == BIGO_PHASE_DEAD) {
         if (g_bigo.best_score > bigo_best_load()) bigo_best_save(g_bigo.best_score);
         SDL_Log("BIG_O: run over -- %u s, %d kills, level %d, score %d", (g_bigo.end_ms - g_bigo.start_ms) / 1000u,
@@ -5257,6 +5276,14 @@ static void bigo_frame(unsigned now_ms) {
                             zp->yaw, zp->in_fwd, zp->vx, zp->vz, zp->scene_id);
                     shown++;
                 }
+            {   int nc = 0, nm = 0, dv = bigo_cars_driven(&local_state), cars = 0;
+                for (int i = 1; i < MAX_CLIENTS; i++) { int tk = bigo_run_target_kind(&local_state, i); nc += tk == 3; nm += tk == 4; }
+                for (int i = 0; i < MAX_BUGGIES; i++) cars += local_state.buggies[i].active;
+                SDL_Log("BIG_O: heat %d stars %d wanted %d quiet %d; %d citizens %d men (%d/%d killed, %d shots at you); %d cars, driving %d %d km/h hull %d, %d run down",
+                        g_bigo.heat, g_bigo.stars, g_bigo.wanted, g_bigo.quiet, nc, nm, g_bigo.citizens_killed, g_bigo.men_killed,
+                        g_bigo.men_shots, cars, dv, dv >= 0 ? bigo_cars_kmh(&local_state.buggies[dv]) : 0,
+                        dv >= 0 ? local_state.buggies[dv].health : 0, g_bigo.cars.rammed);
+            }
             SDL_Log("BIG_O: t=%us hp %d zombies %d kills %d lvl %d xp %d/%d flow %d kit L%d R%d C%d +%d, fired %d/%d/%d bites %d at (%.0f,%.0f,%.0f)",
                     (now_ms - g_bigo.start_ms) / 1000u, h->health, z, g_bigo.kills, g_bigo.level + 1, g_bigo.xp,
                     bigo_run_xp_needed(&g_bigo), g_bigo.flow, g_bigo.have[BIGO_ITEM_LASER], g_bigo.have[BIGO_ITEM_RAIL],
@@ -5272,6 +5299,12 @@ static void bigo_frame(unsigned now_ms) {
             }
             next_log = now_ms + (getenv("SHANKPIT_BIGO_DEBUG") ? 3000u : 15000u);
         }
+    }
+    /* SHANKPIT_BIGO_HEAT=n (a debug view): the run starts with this much heat on you */
+    {
+        static int lit = 0;
+        const char *eh = getenv("SHANKPIT_BIGO_HEAT");
+        if (!lit && eh && g_bigo.phase == BIGO_PHASE_PLAY) { lit = 1; g_bigo.heat = atoi(eh); g_bigo.chaos_ms = now_ms; witness_ai_set_city_orders(NULL); witness_ai_report_hero(&local_state); }
     }
     /* SHANKPIT_BIGO_BUGSHOW=1 (a debug view): the three instars of the Giant Zombie Bug in front of you as the run starts */
     {
@@ -5312,7 +5345,8 @@ static int bigo_key(SDL_Keycode k) {
         }
         return 1;
     }
-    if (k == SDLK_q) { bigo_run_fire_ultimate(&g_bigo, &local_state, cam_yaw, now); return 1; }
+    if (k == SDLK_q) { bigo_run_fire_ultimate(&g_bigo, &local_state, cam_yaw + 180.0f, now); return 1; }   /* the run aims (sin, cos); the camera looks (-sin, -cos) */
+    if (k == SDLK_h) { bigo_run_toggle_quiet(&g_bigo, now); return 1; }
     return 0;
 }
 
@@ -8788,6 +8822,7 @@ static void draw_buggy_entity(const BuggyState *b) {
        The old 180 - yaw only agreed at yaw 0/180: driving along X the car drove tail-first, and turning swung the
        body the mirror way from the path. At yaw 0 both are equal, so the roll/pitch visuals below are unaffected. */
     glRotatef(180.0f + norm_yaw_deg(b->yaw), 0, 1, 0);
+    if (b->susp) { glRotatef(b->roll, 0, 0, 1); glRotatef(-b->pitch, 1, 0, 0); }   /* a street car leans with its springs (nose is +z) */
     if ((b->rally || race_client_active(SDL_GetTicks())) && race_client_draw_car(b, SDL_GetTicks())) { glPopMatrix(); return; }   /* BEDROCK RACERS rally car */
     glRotatef(b->roll, 0, 0, 1);
     glRotatef(b->pitch, 1, 0, 0);
@@ -13997,6 +14032,7 @@ void draw_hud(PlayerState *p) {
         const BuggyState *car = hud_driven_buggy(p);
         const int in_rocket = (car && car->rocket);
         glColor3f(0.0f, 1.0f, 0.0f);
+        if (!(car && car->susp))   /* BIG_O's street cars have a speedo */
         draw_string(p->vehicle_type == VEH_HELICOPTER ? "HELI ONLINE"
                                                       : (in_rocket ? "ROCKET CAR ONLINE" : "BUGGY ONLINE"),
                     50, 112, heli_online_scale);
@@ -17442,6 +17478,11 @@ void draw_scene(PlayerState *render_p) {
             race_cam = race_client_chase_cam(&local_state.buggies[rb], SDL_GetTicks(), race_eye, race_aim, &race_cam_yaw);
         if (race_cam) cam_yaw = race_cam_yaw;
     }
+    if (!g_cam_override.active && bigo_street_car()) {   /* BIG_O: at the wheel, the race's own chase camera */
+        const BuggyState *sc = bigo_street_car();
+        race_cam = race_client_street_cam(sc, bigo_cars_kmh(sc), SDL_GetTicks(), race_eye, race_aim, &race_cam_yaw);
+        if (race_cam) cam_yaw = race_cam_yaw;
+    }
 
     if (race_cam) {
         gluLookAt(race_eye[0], race_eye[1], race_eye[2], race_aim[0], race_aim[1], race_aim[2], 0.0f, 1.0f, 0.0f);
@@ -17905,6 +17946,7 @@ void draw_scene(PlayerState *render_p) {
     vip_client_hud(now_ms, SDL_GetKeyboardState(NULL)[SDL_SCANCODE_TAB]);   /* PROTECT THE VIP: score, roles, banners */
     vip_cabinet_hud(now_ms);     /* PROTECT THE VIP: the prompt at the machine */
     bigo_cabinet_hud();          /* BIG_O: the prompt at its machine */
+    if (g_bigo_active) bigo_client_car_hud(&g_bigo, &local_state, now_ms);
     if (g_bigo_active) bigo_client_hud(&g_bigo, &g_bigo_city, render_p, now_ms);   /* BIG_O: clock, XP, Flow, the pack, the cards */
     race_menu_hud(now_ms);       /* BEDROCK RACERS: the cabinet prompt and its race setup */
     draw_widget_affordances(render_p);
@@ -21699,6 +21741,17 @@ int main(int argc, char* argv[]) {
 #endif
                 /* the camera's heading is the race chase camera's (draw_scene, race_client_chase_cam) */
                 shoot = 0; secondary = 0; ability = 0; use = 0; crouch = 0;
+            }
+            {   /* BIG_O's street cars: the same pedals and wheel, F gets out */
+                BuggyState *sc = bigo_street_car();
+                PlayerState *dp = &local_state.players[0];
+                dp->in_drive_fwd = dp->in_drive_steer = 0.0f;
+                if (sc && !g_paused && !g_chat_open && level_shell_world_input()) {
+                    race_client_drive_input(ap_keyboard_state(), g_shank_pad, &fwd, &str, &jump, &reload);
+                    dp->in_drive_fwd = fwd; dp->in_drive_steer = str;
+                    shoot = 0; secondary = 0; ability = 0; crouch = 0; reload = 0;
+                }
+                if (g_bigo_active) race_client_street_audio(sc && !g_paused && !bigo_run_paused(&g_bigo) ? sc : NULL, sc ? bigo_cars_kmh(sc) : 0);
             }
             if (app_state == STATE_GAME_NET) vip_client_filter_input(SDL_GetTicks(), &fwd, &str, &jump, &shoot);   /* PROTECT THE VIP: the freeze */
             input_fwd = fwd; input_str = str;
