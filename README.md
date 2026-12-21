@@ -1203,6 +1203,23 @@ still see it only as the shooter's `is_shooting` animation.
 
 ## ZOMBIES sandbox (2026-10-02)
 
+**The director and the chunked city (2026-12-21).** The sandbox now plays like an action roguelike, not a stroll.
+The city is cut into **32 m chunks** as you walk (`packages/simulation/zombie_chunks.c`): a chunk record appears the
+first time the director looks at it, its built-up density is measured once against the level's boxes, and it
+remembers the kills made in it. The director keeps a target of living zombies within 4 chunks (128 m) of you --
+**14 by day, 18 at dawn, 24 at dusk, 34 at night, plus one per two minutes survived this life (up to +6)**, capped
+at 40 (was 2 by day, 12 at night, cap 16). It spawns them 2-4 chunks out (never your block or the next one), behind
+buildings where it can (open ground only 96 m+ out), weighted toward built-up blocks and away from streets you
+cleared in the last few minutes, and recycles zombies left more than 6 chunks behind that aren't chasing you, so
+the horde follows you across the map. Zombies are more aggressive: every one hears you from 38 m by day (55 m at
+night) whatever its mood, chases for 10-14 s after losing you (was 6 s), and the moment one locks on, every zombie
+within 28 m of it (40 m at night) comes too. Every number is PARENA (`PARENA/stdlib/shankpit/zombie_director_rules.prn`,
+`make regen-zombie-director`). Tests: `make test-zombie-chunks`, `make test-witness-ai-zombies` (pack alert, recycling
+on a cross-city move, hidden spawns). Verified in the real client under Xvfb on the live nextown level (2023 boxes):
+14 zombies within seconds of the 08:00 start, about 20 after a minute, a line of them running at the player.
+Limits: chunks only drive the population so far (level geometry is still loaded whole); a headless sim with 40
+zombies costs about 1.7 ms a tick (was 0.5 ms with 12); no wave or score loop yet.
+
 The ZOMBIES sandbox (`shank_lobby --zombies`; its menu tile is gone since 2026-12-21, menu ZOMBIES now means STORY) starts a local sandbox on a persistent level -- the
 zombies repository's default, else the registry's **nextown**, else `var/zombie/nextown_zombies.json`
 (`shank_lobby --zombies` goes straight in). A day/night clock drives a BIG_O-derived population

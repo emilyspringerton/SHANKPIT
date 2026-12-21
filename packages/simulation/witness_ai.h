@@ -144,7 +144,7 @@
 #include "dw_net.h"      /* the internet-of-SHANKPIT shim: publishing that ladder as JSON */
 
 #define WITNESS_AI_MAX_CITIZENS WITNESS_SIM_MAX_NPCS /* bounded by WitnessSim's own npc array */
-#define WITNESS_AI_MAX_ZOMBIES 16
+#define WITNESS_AI_MAX_ZOMBIES 40 /* was 16; the BIG_O sandbox director (2026-12-21) wants up to 40 near the player */
 
 /* Resets all population state (citizens, zombies, the owned WitnessSim instance) and deactivates
  * any player slot this module itself previously spawned into -- safe to call on any story-mode
@@ -178,15 +178,22 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms);
 int witness_ai_learned_cell(float x, float z);
 int witness_ai_learned_blocked_count(void);
 
-/* witness_ai_zombies_tick -- MODE_ZOMBIES day/night population lifecycle (founder real-time,
- * 2026-10-02). Reads s->story_clock's phase and steers the live population toward a per-phase
- * target: DAY many citizens / few zombie stragglers, DUSK zombies start rising, NIGHT a horde and
- * citizens mostly gone indoors (despawned out of sight), DAWN the horde burns off. Spawns happen
- * on a ring around the human (player 0) on open ground only (never inside a building box) and
- * never in view-distance pop-in range. Citizens wander; everything steers around walls
+/* witness_ai_zombies_tick -- MODE_ZOMBIES population: citizens by the day/night clock (2026-10-02), and
+ * since 2026-12-21 the BIG_O sandbox DIRECTOR for zombies: the map is cut into 32 m chunks as the player
+ * walks (zombie_chunks.h), a PARENA target (zombie_director_rules.prn: 14 by day up to 34 at night, plus a
+ * ramp for time survived this life) of living zombies is kept within 4 chunks of the player, spawned 2-4
+ * chunks out (never the player's own block or the next one), hidden behind buildings where possible,
+ * weighted toward built-up chunks and away from recently cleared ones; zombies left behind past 6 chunks and
+ * not chasing are recycled. Citizens and The Men spawn on a ring around the human (player 0) on open ground
+ * only (never inside a building box) and never in view-distance pop-in range. Citizens wander; everything steers around walls
  * (wai_avoid_walls). Calls nothing but witness_ai_* spawn/despawn, so it is safe to call every
  * tick alongside witness_ai_tick; a real no-op outside MODE_ZOMBIES. */
 void witness_ai_zombies_tick(ServerState *s, unsigned int now_ms);
+/* Director counters since witness_ai_reset (tests, debug HUD): zombies it spawned, zombies it recycled for
+ * falling behind, and zombies recruited by a pack alert (one locks on -> its neighbours lock on). */
+int witness_ai_director_spawned(void);
+int witness_ai_director_recycled(void);
+int witness_ai_pack_alerts(void);
 /* A managed zombie's current hunger meter (0..1), -1 if player_id isn't a zombie. */
 float witness_ai_zombie_hunger(int player_id);
 

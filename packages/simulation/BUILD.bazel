@@ -52,6 +52,8 @@ cc_library(
         "zombie_taxonomy.c",  # zombie classes/levels/stats/DNA
         "npc_archetype.c",
         "witness_ai.c",
+        "zombie_chunks.c",  # the sandbox director's 32 m chunk table (2026-12-21)
+        "zombie_director_rules.c",  # PARENA-generated (zombie_director_rules.prn) -- the director's numbers
         "witness_rules.c",
         "witness_sim.c",
         "zombie_values.c",

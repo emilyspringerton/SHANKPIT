@@ -34,6 +34,16 @@ void reflux_dispatch(int action_type, int a, int b, int c);
 int zombies_pheromone_should_steer_to_marker(int hero_has_target);
 int zombies_pheromone_should_hunt(int hunger_milli, int aggression_milli);
 int zombies_pheromone_spares_thrower(int grace_ms, int thrower_alive);
+/* The sandbox director (PARENA/stdlib/shankpit/zombie_director_rules.prn -> zombie_director_rules.c):
+   how many zombies near the player, how fast they refill, what a chunk holds, and how hard they hunt. */
+int zombie_director_target(int phase, int minutes_survived);
+int zombie_director_spawn_gap_ms(int deficit);
+int zombie_director_chunk_capacity(int density_pct, int recent_kills);
+int zombie_director_kill_memory_ms(int phase);
+int zombies_sense_floor_m(int phase);
+int zombies_lock_memory_ms(int phase);
+int zombies_pack_alert_m(int phase);
+#include "zombie_chunks.h"
 
 typedef struct {
     int active;
@@ -120,6 +130,10 @@ static void wai_learn_clear_near(float x, float z);
 static void wai_route_reset(void);
 static signed char g_wai_side[MAX_CLIENTS];
 static unsigned int g_zlast_spawn_ms;
+static unsigned int g_zlast_civ_ms;    /* MODE_ZOMBIES: citizens/The Men spawn clock */
+static unsigned int g_zrun_start_ms;   /* MODE_ZOMBIES: when the current run (life) began -- the pressure ramp */
+static int g_zrun_started;
+static int g_pack_alerts;             /* test/debug counter: zombies recruited by a pack alert */
 void witness_ai_set_wall_hit_hook(WitnessWallHitFn fn) { g_wall_hit_hook = fn; }
 static unsigned int g_zombie_claw_ms[MAX_CLIENTS];
 static unsigned char g_wai_breach[MAX_CLIENTS];
@@ -360,6 +374,9 @@ void witness_ai_reset(unsigned int seed, unsigned int now_ms) {
                           zombie's waypoints and never changed heading again. */
     g_have_last_sim_tick = 0;
     g_zlast_spawn_ms = 0;
+    zchunks_reset();          /* the director's chunk memory belongs to this world */
+    g_pack_alerts = 0;
+    g_zrun_start_ms = 0; g_zrun_started = 0; g_zlast_civ_ms = 0;
     g_player_zone = ZONE_PUBLIC; /* matches witness_sim_init's own player-0 default */
     g_have_last_player_zone_check = 0;
     g_carried_id = -1;
@@ -1314,6 +1331,28 @@ static WitnessAiZombie *wai_zombie_by_pid(int pid) {
     return NULL;
 }
 
+/* The pack (BIG_O sandbox director, 2026-12-21): the moment one zombie locks on to the hero, every living
+   zombie within radius of IT locks on too, for the same memory window. A horde comes as a horde. Zombies
+   already locked keep their own (longer or equal) window. */
+int witness_ai_pack_alerts(void) { return g_pack_alerts; }
+static void wai_pack_alert(ServerState *s, const PlayerState *caller, float radius, unsigned int until_ms, unsigned int now_ms) {
+    for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++) {
+        WitnessAiZombie *o = &g_zombies[i];
+        if (!o->active) continue;
+        PlayerState *op = &s->players[o->player_id];
+        if (op == caller || op->state == STATE_DEAD || op->scene_id != caller->scene_id) continue;
+        float dx = op->x - caller->x, dz = op->z - caller->z;
+        if (dx * dx + dz * dz > radius * radius) continue;
+        if (o->lock_until_ms != 0 && (int)(o->lock_until_ms - now_ms) > 0) continue;
+        o->lock_until_ms = until_ms;
+        /* called in by the pack it HUNTS at once -- agitated alone would stand and stare, because the chase
+           only runs from HUNTING up (found by the director's own pack test) */
+        zombie_get_agitated(&o->zstate, now_ms);
+        if (o->zstate.mood < ZOMBIE_MOOD_HUNTING) o->zstate.mood = ZOMBIE_MOOD_HUNTING;
+        g_pack_alerts++;
+    }
+}
+
 int witness_ai_zombie_has_prey(int player_id) {
     WitnessAiZombie *z = wai_zombie_by_pid(player_id);
     return z && z->prey_pid1 != 0;
@@ -1426,6 +1465,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
             zombie is a real, permanent kill, not a respawn-timer no-op. */
             zp->in_fwd = 0.0f;
             if (!z->harvested_reported) { /* fire exactly once per corpse, see this struct field's doc comment */
+                zchunk_note_kill(zp->x, zp->z, now_ms); /* the director's "this street was cleared" memory */
                 reflux_dispatch(REFLUX_ACTION_ZOMBIE_HARVESTED, z->player_id, (int)z->zstate.mood, 0);
                 /* BIOSLURRY: the body may leave a canister where it fell (bioslurry.h). Chances are
                    the body's own, and the roll is a function of it, so a kill is reproducible. */
@@ -1469,7 +1509,22 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
                 float sense = WITNESS_AI_ZOMBIE_SENSE_BASE +
                               WITNESS_AI_ZOMBIE_SENSE_PER_ALERTNESS * (float)zombie_effective_alertness(&z->zstate);
                 if (z->zstate.mood >= ZOMBIE_MOOD_HUNTING) sense *= 1.6f;
-                if (hdist <= sense) z->lock_until_ms = now_ms + WITNESS_AI_ZOMBIE_LOCK_MEMORY_MS;
+                unsigned int lock_mem = WITNESS_AI_ZOMBIE_LOCK_MEMORY_MS;
+                if (s->game_mode == MODE_ZOMBIES) {
+                    /* the BIG_O sandbox director (2026-12-21): a zombie hears you across a block whatever
+                       its mood, remembers you longer, and calls the pack (PARENA zombie_director_rules) */
+                    int ph = (int)day_night_clock_phase(&s->story_clock);
+                    float floor_m = (float)zombies_sense_floor_m(ph);
+                    if (sense < floor_m) sense = floor_m;
+                    lock_mem = (unsigned int)zombies_lock_memory_ms(ph);
+                }
+                if (hdist <= sense) {
+                    int was_locked = z->lock_until_ms != 0 && (int)(z->lock_until_ms - now_ms) > 0;
+                    z->lock_until_ms = now_ms + lock_mem;
+                    if (!was_locked && s->game_mode == MODE_ZOMBIES)
+                        wai_pack_alert(s, zp, (float)zombies_pack_alert_m((int)day_night_clock_phase(&s->story_clock)),
+                                       now_ms + lock_mem, now_ms);
+                }
                 has_target = (z->lock_until_ms != 0 && (int)(z->lock_until_ms - now_ms) > 0);
             } else {
                 has_target = hdist <= WITNESS_AI_ZOMBIE_PERCEPTION_RADIUS;
@@ -2146,6 +2201,84 @@ static int zombies_ring_spot(const PlayerState *hero, float rmin, float rmax, fl
     return zombies_ring_spot_ex(hero, rmin, rmax, 0, ox, oz);
 }
 
+/* --- the BIG_O sandbox director (founder 2026-12-21: "chunking the map so we can add more enemies closer
+   to the player ... more like an action roguelike ... more aggressive zombies and more of them") ---
+   The city is cut into 32 m chunks as the player walks (zombie_chunks.c). The director keeps a target number
+   of living zombies within ZDIR_REACH chunks of the player (PARENA: by phase, plus a ramp for every two
+   minutes this life has lasted), spawns into chunks ZDIR_SPAWN_MIN..ZDIR_SPAWN_MAX rings out -- never the
+   player's own block or the one next to it -- weighted by what each chunk can still hold (PARENA: built-up
+   blocks hold more, recent kills hold fewer), and recycles living zombies that fell behind past ZDIR_RECYCLE
+   rings and are not chasing anyone, so the slots follow the player through the city. */
+#define ZDIR_REACH 4
+#define ZDIR_SPAWN_MIN 2
+#define ZDIR_SPAWN_MAX 4
+#define ZDIR_RECYCLE 6
+static int zdir_blocked(float x, float z) { return wai_point_blocked(x, 2.0f, z) || wai_point_blocked(x, 8.0f, z); }
+static int g_zdir_spawned, g_zdir_recycled; /* test/debug counters */
+int witness_ai_director_spawned(void) { return g_zdir_spawned; }
+int witness_ai_director_recycled(void) { return g_zdir_recycled; }
+
+/* a spawn spot inside chunk (cx, cz): open ground; hidden from the hero unless allow_open */
+static int zdir_spot_in_chunk(const PlayerState *hero, int cx, int cz, int allow_open, float *ox, float *oz) {
+    float fx = 0, fz = 0; int have_open = 0;
+    for (int t = 0; t < 10; t++) {
+        float x = ((float)cx + (float)(zrand() % 1000u) * 0.001f) * ZCHUNK_SIZE;
+        float z = ((float)cz + (float)(zrand() % 1000u) * 0.001f) * ZCHUNK_SIZE;
+        if (zdir_blocked(x, z)) continue;
+        if (zombies_hidden_from(hero, x, z)) { *ox = x; *oz = z; return 1; }
+        if (!have_open) { fx = x; fz = z; have_open = 1; }
+    }
+    if (allow_open && have_open) { *ox = fx; *oz = fz; return 1; }
+    return 0;
+}
+
+/* Where the director puts the next zombie. Candidates are the chunks in the spawn band with room left
+   (PARENA capacity minus the living zombies already in them); a few weighted draws look for a spot behind a
+   building; only if none has cover does it accept open ground, and then only 3+ chunks (96 m+) out, so a
+   body never pops into view next to the player. */
+typedef struct { int cx, cz, room, ring; } ZdirCand;
+static int zdir_pick_spot(ServerState *s, const PlayerState *hero, int hcx, int hcz, int phase, unsigned int now_ms,
+                          float *ox, float *oz) {
+    enum { N = (2 * ZDIR_SPAWN_MAX + 1) * (2 * ZDIR_SPAWN_MAX + 1) };
+    ZdirCand cand[N];
+    int live_in[2 * ZDIR_SPAWN_MAX + 1][2 * ZDIR_SPAWN_MAX + 1];
+    memset(live_in, 0, sizeof live_in);
+    for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++) {
+        if (!g_zombies[i].active) continue;
+        PlayerState *zp = &s->players[g_zombies[i].player_id];
+        if (zp->state == STATE_DEAD) continue;
+        int zcx, zcz;
+        zchunk_coord(zp->x, zp->z, &zcx, &zcz);
+        int ix = zcx - hcx + ZDIR_SPAWN_MAX, iz = zcz - hcz + ZDIR_SPAWN_MAX;
+        if (ix >= 0 && iz >= 0 && ix <= 2 * ZDIR_SPAWN_MAX && iz <= 2 * ZDIR_SPAWN_MAX) live_in[ix][iz]++;
+    }
+    unsigned int kill_mem = (unsigned int)zombie_director_kill_memory_ms(phase);
+    int n = 0, total = 0;
+    for (int dx = -ZDIR_SPAWN_MAX; dx <= ZDIR_SPAWN_MAX; dx++)
+        for (int dz = -ZDIR_SPAWN_MAX; dz <= ZDIR_SPAWN_MAX; dz++) {
+            int ring = zchunk_ring(dx, dz, 0, 0);
+            if (ring < ZDIR_SPAWN_MIN) continue;
+            ZChunk *c = zchunk_get(hcx + dx, hcz + dz, now_ms);
+            zchunk_measure(c, zdir_blocked);
+            int room = zombie_director_chunk_capacity(c->density_pct, zchunk_recent_kills(c, now_ms, kill_mem)) -
+                       live_in[dx + ZDIR_SPAWN_MAX][dz + ZDIR_SPAWN_MAX];
+            if (room <= 0) continue;
+            cand[n].cx = hcx + dx; cand[n].cz = hcz + dz; cand[n].room = room; cand[n].ring = ring;
+            total += room; n++;
+        }
+    if (total == 0) return 0;
+    for (int draw = 0; draw < 6; draw++) {
+        int roll = (int)(zrand() % (unsigned int)total), k = 0;
+        while (k < n - 1 && roll >= cand[k].room) { roll -= cand[k].room; k++; }
+        if (zdir_spot_in_chunk(hero, cand[k].cx, cand[k].cz, 0, ox, oz)) return 1;
+    }
+    for (int k = 0; k < n; k++) {
+        int j = (int)(zrand() % (unsigned int)n);
+        if (cand[j].ring >= 3 && zdir_spot_in_chunk(hero, cand[j].cx, cand[j].cz, 1, ox, oz)) return 1;
+    }
+    return 0;
+}
+
 void witness_ai_zombies_tick(ServerState *s, unsigned int now_ms) {
     if (!s || s->game_mode != MODE_ZOMBIES) return;
     PlayerState *hero = &s->players[0];
@@ -2158,31 +2291,55 @@ void witness_ai_zombies_tick(ServerState *s, unsigned int now_ms) {
         if (witness_ai_spawn_bird(s, bx, hero->y + 30.0f, bz, now_ms) < 0) break;
     }
 
+    /* A run is one life: death restarts the pressure ramp. */
+    if (!g_zrun_started || hero->state == STATE_DEAD) { g_zrun_start_ms = now_ms; g_zrun_started = 1; }
+    int minutes = (int)((now_ms - g_zrun_start_ms) / 60000u);
+
     int phase = (int)day_night_clock_phase(&s->story_clock);
-    int want_z, want_c;
+    int want_z = zombie_director_target(phase, minutes);
+    int want_c;
     switch (phase) {
-        case DNC_DAWN:  want_z = 3;  want_c = 5; break;
-        case DNC_DAY:   want_z = 2;  want_c = 8; break;
-        case DNC_DUSK:  want_z = 6;  want_c = 5; break;
-        default:        want_z = 12; want_c = 2; break; /* night */
+        case DNC_DAWN:  want_c = 5; break;
+        case DNC_DAY:   want_c = 8; break;
+        case DNC_DUSK:  want_c = 5; break;
+        default:        want_c = 2; break; /* night */
     }
     if (want_z > WITNESS_AI_MAX_ZOMBIES) want_z = WITNESS_AI_MAX_ZOMBIES;
 
+    int hcx, hcz;
+    zchunk_coord(hero->x, hero->z, &hcx, &hcz);
+
     int nz = 0, nc = 0, nm = 0;
-    for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++) if (g_zombies[i].active && s->players[g_zombies[i].player_id].state != STATE_DEAD) nz++;
+    for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++) {
+        if (!g_zombies[i].active) continue;
+        PlayerState *zp = &s->players[g_zombies[i].player_id];
+        if (zp->state == STATE_DEAD) continue;
+        int zcx, zcz;
+        zchunk_coord(zp->x, zp->z, &zcx, &zcz);
+        if (zchunk_ring(zcx, zcz, hcx, hcz) <= ZDIR_REACH) nz++;
+    }
     for (int i = 0; i < WITNESS_AI_MAX_CITIZENS; i++) {
         if (!g_citizens[i].active) continue;
         if (g_citizens[i].brain.archetype == NPC_ARCHETYPE_THE_MEN) nm++; else nc++;
     }
 
-    /* Cull: corpses are cleaned up (slot freed) once the hero is well away; surplus zombies
-       "burn at dawn" and surplus citizens "go home" -- only ever out of the hero's sight. */
+    /* Cull: corpses are cleaned up (slot freed) once the hero is well away; zombies left behind past the
+       recycle ring and not chasing anyone are recycled; surplus zombies "burn at dawn" and surplus citizens
+       "go home" -- only ever out of the hero's sight. */
     for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++) {
         if (!g_zombies[i].active) continue;
         PlayerState *zp = &s->players[g_zombies[i].player_id];
         float dx = zp->x - hero->x, dz = zp->z - hero->z, d2 = dx * dx + dz * dz;
-        if (zp->state == STATE_DEAD && d2 > 40.0f * 40.0f) { deactivate_managed_player(s, g_zombies[i].player_id); continue; }
-        if (nz > want_z && d2 > 70.0f * 70.0f) { deactivate_managed_player(s, g_zombies[i].player_id); nz--; }
+        if (zp->state == STATE_DEAD) {
+            if (d2 > 40.0f * 40.0f) deactivate_managed_player(s, g_zombies[i].player_id);
+            continue;
+        }
+        int zcx, zcz;
+        zchunk_coord(zp->x, zp->z, &zcx, &zcz);
+        int ring = zchunk_ring(zcx, zcz, hcx, hcz);
+        int chasing = g_zombies[i].lock_until_ms != 0 && (int)(g_zombies[i].lock_until_ms - now_ms) > 0;
+        if (ring > ZDIR_RECYCLE && !chasing) { deactivate_managed_player(s, g_zombies[i].player_id); g_zdir_recycled++; continue; }
+        if (nz > want_z && d2 > 70.0f * 70.0f && ring <= ZDIR_REACH) { deactivate_managed_player(s, g_zombies[i].player_id); nz--; }
     }
     for (int i = 0; i < WITNESS_AI_MAX_CITIZENS && nc > want_c; i++) {
         if (!g_citizens[i].active || g_citizens[i].brain.archetype == NPC_ARCHETYPE_THE_MEN) continue;
@@ -2191,13 +2348,21 @@ void witness_ai_zombies_tick(ServerState *s, unsigned int now_ms) {
         if (dx * dx + dz * dz > 70.0f * 70.0f) { deactivate_managed_player(s, g_citizens[i].player_id); nc--; }
     }
 
-    if (now_ms - g_zlast_spawn_ms < 2500u) return;
-    g_zlast_spawn_ms = now_ms;
+    /* zombies on the director's own pace; citizens and The Men on their own 2.5 s clock, so a refilling horde
+       never starves the street of people (found in the real client: no citizen for the first minute) */
+    int deficit = want_z - nz;
     float x, z;
-    if (nz < want_z && zombies_ring_spot_ex(hero, 72.0f, 130.0f, 1, &x, &z)) {
-        int id = witness_ai_spawn_zombie(s, x, 8.0f, z, now_ms);
-        if (id > 0) witness_ai_force_zombie_mood(id, ZOMBIE_MOOD_HUNTING);
-    } else if (nc < want_c && zombies_ring_spot(hero, 60.0f, 150.0f, &x, &z)) {
+    if (deficit > 0 && hero->state != STATE_DEAD &&
+        now_ms - g_zlast_spawn_ms >= (unsigned int)zombie_director_spawn_gap_ms(deficit)) {
+        g_zlast_spawn_ms = now_ms;
+        if (zdir_pick_spot(s, hero, hcx, hcz, phase, now_ms, &x, &z)) {
+            int id = witness_ai_spawn_zombie(s, x, 8.0f, z, now_ms);
+            if (id > 0) { witness_ai_force_zombie_mood(id, ZOMBIE_MOOD_HUNTING); g_zdir_spawned++; }
+        }
+    }
+    if (now_ms - g_zlast_civ_ms < 2500u) return;
+    g_zlast_civ_ms = now_ms;
+    if (nc < want_c && zombies_ring_spot(hero, 60.0f, 150.0f, &x, &z)) {
         witness_ai_spawn_citizen(s, ZONE_PUBLIC, 30 + (int)(zrand() % 30u), 20 + (int)(zrand() % 30u), x, 8.0f, z, now_ms);
     } else if (nm < 2 && zombies_ring_spot(hero, 80.0f, 160.0f, &x, &z)) {
         witness_ai_spawn_the_men(s, ZONE_PUBLIC, 85, 15, x, 8.0f, z, now_ms);

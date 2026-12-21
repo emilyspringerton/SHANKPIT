@@ -72,17 +72,21 @@ int main(void) {
     for (int i = 0; i < 400; i++) { t += 3000; witness_ai_zombies_tick(&S, t); witness_ai_tick(&S, t); }
     int day_z = count_role(WITNESS_AI_ROLE_ZOMBIE), day_c = count_role(WITNESS_AI_ROLE_CITIZEN);
     assert(day_c >= 6);
-    assert(day_z <= 2);
+    /* the BIG_O director (2026-12-21): day is no longer a lull -- 14 by day plus the survival ramp (+6 after
+       12 minutes; this run is 20 minutes long), PARENA zombie_director_rules.prn */
+    assert(day_z >= 14 && day_z <= 20);
     day_night_clock_init(&S.story_clock, 1u, 23); /* 23:00, NIGHT */
     assert(day_night_clock_phase(&S.story_clock) == DNC_NIGHT);
     for (int i = 0; i < 400; i++) { t += 3000; witness_ai_zombies_tick(&S, t); witness_ai_tick(&S, t); }
     int night_z = count_role(WITNESS_AI_ROLE_ZOMBIE), night_c = count_role(WITNESS_AI_ROLE_CITIZEN);
-    assert(night_z >= 8);
+    assert(night_z >= 30);   /* night target 34 + ramp, capped at WITNESS_AI_MAX_ZOMBIES (40) */
     assert(night_c <= 3);
     printf("PASS: lifecycle day z=%d c=%d -> night z=%d c=%d\n", day_z, day_c, night_z, night_c);
     day_night_clock_init(&S.story_clock, 1u, 10);
     for (int i = 0; i < 600; i++) { t += 3000; witness_ai_zombies_tick(&S, t); witness_ai_tick(&S, t); }
-    assert(count_role(WITNESS_AI_ROLE_ZOMBIE) <= 2);
+    /* surplus burns off only out of sight (> 70 m); the director's day band is 64..160 m, so some of the
+       night horde stays -- but it must come back down toward the day target */
+    assert(count_role(WITNESS_AI_ROLE_ZOMBIE) < night_z && count_role(WITNESS_AI_ROLE_ZOMBIE) <= 26);
     printf("PASS: horde burned off at day (z=%d)\n", count_role(WITNESS_AI_ROLE_ZOMBIE));
 
     /* ---- wall awareness: a citizen fleeing a zombie behind a wall must not grind into it ---- */
@@ -282,6 +286,51 @@ int main(void) {
     assert(seen == 0 || seen * 4 < total);          /* the hidden-first spawner put (nearly) all of them behind the building */
     printf("PASS: %d/%d zombies spawned in the hero's open view (rest hidden behind the building)\n", seen, total);
     nboxes = 1;
+
+    /* ---- the BIG_O director (2026-12-21): the pack comes as a pack ---- */
+    memset(&S, 0, sizeof S);
+    S.game_mode = MODE_ZOMBIES;
+    S.players[0].active = 1; S.players[0].state = STATE_ALIVE; S.players[0].health = 100;
+    day_night_clock_init(&S.story_clock, 1u, 10);              /* day: sense floor 38 m, pack radius 28 m */
+    nboxes = 1;
+    witness_ai_reset(8u, 0);
+    int pa = witness_ai_spawn_zombie(&S, 30.0f, 0.0f, 0.0f, 0);   /* 30 m: hears the hero */
+    int pb = witness_ai_spawn_zombie(&S, 52.0f, 0.0f, 0.0f, 0);   /* 52 m: too far to hear, 22 m from A */
+    int pc = witness_ai_spawn_zombie(&S, 30.0f, 0.0f, 90.0f, 0);  /* 90 m from A: not in its pack */
+    assert(pa > 0 && pb > 0 && pc > 0);
+    t = 100000;
+    witness_ai_tick(&S, t);
+    assert(witness_ai_pack_alerts() == 1);
+    for (int i = 0; i < 4; i++) { t += 50; witness_ai_tick(&S, t); }
+    assert(S.players[pb].in_fwd > 0.0f);                       /* B is coming, without ever hearing the hero */
+    printf("PASS: one zombie locks on and its pack follows (alerts=%d, B in_fwd %.2f)\n",
+           witness_ai_pack_alerts(), S.players[pb].in_fwd);
+
+    /* ---- the BIG_O director: zombies follow the player through the chunks ---- */
+    memset(&S, 0, sizeof S);
+    S.game_mode = MODE_ZOMBIES;
+    S.players[0].active = 1; S.players[0].state = STATE_ALIVE;
+    day_night_clock_init(&S.story_clock, 1u, 10);
+    witness_ai_reset(9u, 0);
+    t = 1000;
+    for (int i = 0; i < 40; i++) { t += 1000; witness_ai_zombies_tick(&S, t); }
+    int before_move = count_role(WITNESS_AI_ROLE_ZOMBIE);
+    assert(before_move >= 14);
+    for (int i = 1; i < MAX_CLIENTS; i++)                        /* nobody spawns on top of the player */
+        if (S.players[i].active && witness_ai_role_for_player(i) == WITNESS_AI_ROLE_ZOMBIE)
+            assert(fabsf(S.players[i].x) >= 64.0f || fabsf(S.players[i].z) >= 64.0f);
+    S.players[0].x = 1000.0f; S.players[0].z = 400.0f;          /* the player crosses the city */
+    for (int i = 0; i < 40; i++) { t += 1000; witness_ai_zombies_tick(&S, t); }
+    int near_new = 0;
+    for (int i = 1; i < MAX_CLIENTS; i++) {
+        PlayerState *zp = &S.players[i];
+        if (!zp->active || witness_ai_role_for_player(i) != WITNESS_AI_ROLE_ZOMBIE) continue;
+        if (fabsf(zp->x - 1000.0f) <= 160.0f && fabsf(zp->z - 400.0f) <= 160.0f) near_new++;
+    }
+    assert(witness_ai_director_recycled() >= before_move - 1);
+    assert(near_new >= 14);
+    printf("PASS: director: %d zombies around the start, %d recycled after the move, %d around the player now\n",
+           before_move, witness_ai_director_recycled(), near_new);
 
     /* ---- cards #482/#488: MODE_SURVIVAL waves ---- */
     memset(&S, 0, sizeof S);
