@@ -50,6 +50,7 @@ At a high level, SHANKPIT currently includes:
 still asks for SURVIVAL or ZOMBIES starts STORY. CAVE-001, SOLO and the SURVIVAL -> MODES submenu are gone; TYLER is
 its cabinet in the CONSTRUCT. The dev flags still reach the old modes directly (`--zombies`, `--survival`, `--lab`,
 `--edit-map`). Verified in the real client under Xvfb (`--menu`, screenshot; STORY starts from the tile).
+**BIG_O**, the arcade roguelike, is the BIG O machine in the CONSTRUCT (or `--bigo`); see its section below.
 
 The modes below are the older list, kept for reference:
 
@@ -136,6 +137,71 @@ fighter). Seen in the real client under Xvfb; not played on Windows itself.
 `./bin/shank_lobby` has no title screen or main menu: it drops straight into a ZOMBIES game -- with **BRAWLPIT in
 front of it** since 2026-11-08 (next section; `--no-level` boots the world alone). Esc goes to the legacy menu (in the
 world view); `--menu` starts there instead. Explicit flags (`--survival`, `--lab`, `--city`, `--edit-map`) still win.
+
+## BIG_O: an arcade roguelike in an endless generated city (2026-12-21)
+
+Founder: "the megabonkification of shankpit ... the city ... all procedurally generated via seed ... like a biome that we
+are basically trapped in it can repeat forever in all directions ... terrainification like in megabonk ... they can
+always reach the top of the level ... slap deadweight 2 right into it as the roguelike upgrade element ... delivered as
+an arcade machine in the construct".
+
+**Play:** walk up to the **BIG O** machine in the CONSTRUCT hub (beside the TYLER cabinet, x 6.5 z 8) and press **F**, or
+`bin/shank_lobby --no-level --bigo` (`SHANKPIT_BIGO_SEED=0x5EED` fixes the city). Choose one of three Ultimates (1/2/3).
+The zombie director's horde comes for you. Your **backpack fires by itself** once a second. Kills give XP and Flow. Each
+level pauses the city on three D2 parts; the one you take is packed where D2's circuit uses it best. **Q** spends Flow on
+your Ultimate at tier 100/200/300. When you die you get the time, kills, level and score (best kept in
+`var/bigo_best.txt`); **R** gives a new city, **Esc** goes back to the CONSTRUCT.
+
+- **The city** (`packages/world/bigo_city.{h,c}`, numbers in `PARENA/stdlib/shankpit/bigo_city_rules.prn`): a seeded,
+  endless grid of 180 m blocks and 28 m streets in six districts (downtown, lofts, market, civic, park, industrial).
+  Height is value noise over the intersections, rounded to 14 m terraces (4 levels). **Route guarantee:** neighbouring
+  crossings never differ by more than one terrace, so every street is flat or one ramp, and every point is reachable on
+  foot. Landmark towers carry switchback ramps to a roof shrine. The founder's lofts (`build_loft_city`) and municipal
+  buildings are baked at phi^2 (`tools/bake_bigo_prefabs.py` -> `packages/world/bigo_prefabs_gen.h`) and stamped into
+  the lots near you, walk-in; farther blocks get shells. The city re-centres as you cross blocks.
+- **The run** (`packages/simulation/bigo_run.{h,c}`, numbers in `PARENA/stdlib/shankpit/bigo_run_rules.prn`): your pack is
+  a real D2 ship (`packages/d2`, D2's core vendored unchanged; see `packages/d2/VENDORED.md`). Every second the run calls
+  D2's own `dw2_ship_tick`, and each shot D2 fires becomes a shot in the city: a Pulse Laser hits the nearest zombie,
+  a Railgun slug pierces a line (D2's own 0.8 carry), a Siege Cannon shells the thickest crowd. Generators must feed
+  weapons (an unfed laser never fires), and lasers need a clear lane. A Mender heals you. A hit on you lands on the
+  pack's back row, where armour soaks part of it and parts can be torn off. Six of the DEADWEIGHT doc's 16 Flow
+  Ultimates: Final Spark, Glacial Prison, Unbreakable Will, Requiem, Wish, Monsoon. Crates give XP; rooftop shrines
+  give Flow and a part.
+- **Zombies on terraces:** `witness_ai_set_floor_hook` lets a level tell the director where its street surface is
+  (`bigo_city_street_y`, exact: 786/786 probe points land within 0.01 of it). Without it the director looked for
+  open ground at y = 2/8, found none on a raised terrace, and the first build spawned **zero zombies**.
+  `witness_ai_set_route_hook` routes chasers along the street grid (`bigo_city_route`). Every street is flat or one
+  ramp, so the grid is always a way up: 60/60 routed walkers reach the spawn through the real collision, against
+  56/60 walking straight. Nextown and other levels are unchanged (both hooks unset).
+- **Fixed for every mode: chasing zombies walked away from you.** witness_ai (and citizen_actor / citizen_life) steer
+  with a `(sin, cos)` heading (`atan2f(dx, dz)` at the target). The engine has moved bodies along `shared_movement.h`'s
+  `(-sin, -cos)` basis since February (`4dd03e4`). So in the real client a hunting zombie faced the player and walked
+  straight away. The headless tests integrate `(sin, cos)` and never saw it. Found by logging zombie velocity against
+  yaw in a BIG_O run. `witness_ai_move_yaw` turns a managed NPC's heading into the engine's yaw at the two movement
+  seams (`local_game.h`, the server's loop); `story_ai` (already on the engine's basis) is untouched. The new
+  `test-bigo-run` check moves zombies the engine's way and fails without the fix (150 -> 212 m, away).
+  This also changes nextown ZOMBIES, SURVIVAL and story citizens: they now come at you. Not yet played by hand there.
+- **The pack is loud:** each pack tick alerts the horde (`witness_ai_alert_horde`) within `bigo-pack-noise-m`:
+  60 m at the start, +1 m a second, 220 m from minute 3. A cleared street refills after 25 s
+  (`bigo-director-kill-memory-ms`; the sandbox keeps 3 minutes). The director wants one more zombie every 15 s survived
+  (`bigo-director-bonus`, capped at the 40 slots). Hits reach only the back half of the pack (rows 3-5), so the bow's
+  Generator can't be torn off.
+- **Tests:** `make test-bigo-city` (21 checks: the route guarantee over 300x300 crossings x 3 seeds, determinism,
+  re-centring, every ramped street and 98 landmark roofs walked through the real `resolve_collision`, the street
+  surface, the horde's route), `make test-bigo-run` (43 checks against real director zombies: draft, the pack's clock,
+  D2's circuit, offers, Mender, armour, the bow out of reach, all six Ultimates, a 90 s night, the loud pack moved the
+  engine's way, death).
+- **Verified in the real client** under Xvfb (seed 0x5EED, autopilot taking card 1 every 3 s, the hero standing still
+  and never shooting): the draft, the city, the HUD with the live pack, level-up offers, Q (Flow spent), the horde
+  arriving and surrounding you, the death screen (68 s, 50 kills, level 5, score 768), and the BIG O machine in the
+  CONSTRUCT launching a run on F. **Not played by hand yet**, so balance is first-pass: an idle hero dies in about a
+  minute, and a moving, shooting one should last much longer.
+- **Founder content, found and not patched:** many of the loft stair wells stack each flight in the same footprint,
+  so the flight above blocks your head at the top of the one below. 15 of 53 loft flights climb all the way at phi^2.
+  This is the same in nextown's lofts.
+- **Not yet:** STORY on the menu still plays Voxworld (making it the BIG_O run is the founder's call). There is no
+  online play. City rebuilds take 30-140 ms, one hitch each time you cross a block. Re-centring was verified by walking 1.4 km
+  down one street in the real client: 4 rebuilds, terraces climbed (y 14 -> 42), the pack and horde carried on.
 
 ## PROTECT THE VIP: 6v6 rounds on destructible maps (2026-12-20)
 

@@ -3063,7 +3063,12 @@ int main(int argc, char *argv[]) {
 
                 if (!(p->in_vehicle && p->vehicle_type == VEH_HELICOPTER) &&
                     !(p->in_vehicle && p->vehicle_type == VEH_BUGGY)) {
+                    /* a witness_ai NPC's yaw is a (sin, cos) heading; the move basis is the engine's (see
+                       witness_ai_move_yaw) -- turned for the step, put back for the snapshot and the AI */
+                    float npc_yaw = p->yaw;
+                    p->yaw = witness_ai_move_yaw(i, npc_yaw);
                     shankpit_simulate_movement_tick(p, now);
+                    p->yaw = npc_yaw;
                 }
             } else {
                 update_entity(p, SHANKPIT_NET_FIXED_DT, NULL, now);

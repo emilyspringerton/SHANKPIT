@@ -1,0 +1,128 @@
+/* bigo_city.h -- BIG_O's procedural city: an endless, seeded city on terraces, built as a real SHANKPIT level.
+ *
+ * Founder 2026-12-21: "it needs to be all procedurally generated via seed ... take the city that i as a human built and
+ * take some of the soul into your fractal algos ... a biome that we are basically trapped in it can repeat forever in
+ * all directions ... some terrainification like in megabonk they trace a route and then have the terrain go up or down
+ * so there is some verticality ... but they can always reach the top of the level still because of the way the routes
+ * are planned".
+ *
+ * THE CITY IS A FUNCTION. (seed, block bx, block bz) -> that block, forever in every direction. Nothing is stored but
+ * the seed; bigo_city_build() writes the 7 x 7 blocks (PARENA bigo-city-radius) around a centre block into an ordinary
+ * CustomLevelData, which goes through the same level_boxes_apply_to_physics as any NOCK level. When the player walks
+ * more than bigo-city-recenter blocks from the centre the host builds again around them: the same seed gives the same
+ * blocks, so the city they walked through is exactly where they left it.
+ *
+ * THE GRID. Streets bigo-city-street wide run between blocks bigo-city-block across. Every intersection sits on a
+ * terrace (level 0..bigo-city-levels, bigo-city-terrace high each) read off a smooth value noise.
+ *
+ * THE ROUTE GUARANTEE (the Megabonk rule: the terrain goes up and down, but you can always get to the top):
+ *   1. Neighbouring intersections differ by at most one level. The noise's lattice values span levels + 0.5 and its
+ *      period is bigo-city-noise-period intersections; a smoothstep value noise's slope is at most 1.5 x span / period
+ *      per intersection, which bigo_city_check_rules() requires to be < 1, so rounding can never jump two levels.
+ *   2. A street between two levels is [flat landing | ramp | flat landing]: a real ramp box (physics.h wedge) rising one
+ *      terrace, so every street is walkable both ways and every intersection is reachable from every other.
+ *   3. A block's ground sits at the level of its LOWEST corner, flush with that corner's low landings, so every block
+ *      opens onto the street network (there are no kerbs: the physics has no step-up, so the city has no lips).
+ *   4. A landmark (PARENA bigo-city-landmark) is a tower whose height is a whole number of terraces with a switchback of
+ *      ramps and landings up its side to the roof, where a SHRINE waits. bigo_city_landmark_route() hands the test the
+ *      waypoints, and bigo_city_test walks a real physics body up them.
+ *
+ * THE SOUL. Lofts and civic blocks get the founder's own buildings (tools/bake_bigo_prefabs.py -> bigo_prefabs_gen.h:
+ * the eight lofts and six municipal buildings, flattened by their own tools) at phi^2, turned to fit their lot. Within
+ * bigo-city-detail-ring blocks of the centre they are the real walk-in buildings; further out they are shells of the
+ * same footprint and height, which keeps the level under the engine's 2048-box cap.
+ *
+ * Every number and choice is PARENA: stdlib/shankpit/bigo_city_rules.prn -> packages/simulation/bigo_city_rules.c.
+ * Deterministic (integer hashing, no rand, no time). No GL. */
+#ifndef SHANKPIT_BIGO_CITY_H
+#define SHANKPIT_BIGO_CITY_H
+
+#include "level_boxes.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+enum { BIGO_DISTRICT_DOWNTOWN = 0, BIGO_DISTRICT_LOFTS, BIGO_DISTRICT_MARKET, BIGO_DISTRICT_CIVIC, BIGO_DISTRICT_PARK,
+       BIGO_DISTRICT_INDUSTRIAL, BIGO_DISTRICTS };
+
+enum { BIGO_PICKUP_CRATE = 0, BIGO_PICKUP_SHRINE = 1 };
+
+#define BIGO_CITY_MAX_PICKUPS   192
+#define BIGO_CITY_MAX_LANDMARKS 24
+#define BIGO_CITY_ROUTE_MAX     48
+#define BIGO_CITY_TAKEN_MAX     1024
+
+typedef struct {
+    unsigned id;          /* stable across rebuilds: hash(seed, block, index) */
+    float x, y, z;
+    int kind;             /* BIGO_PICKUP_* */
+    int taken;
+} BigoPickup;
+
+typedef struct {
+    float x[BIGO_CITY_ROUTE_MAX], y[BIGO_CITY_ROUTE_MAX], z[BIGO_CITY_ROUTE_MAX];
+    int n;
+    float roof_y;
+} BigoRoute;
+
+typedef struct {
+    unsigned seed;
+    int cbx, cbz;                       /* the centre block of the last build */
+    int built;
+    int block, street, pitch, terrace;  /* the PARENA grid, cached per build */
+    /* the last build's summary */
+    int boxes, prefab_buildings, shell_buildings, ramps, landmarks;
+    int district_count[BIGO_DISTRICTS];
+    BigoPickup pickups[BIGO_CITY_MAX_PICKUPS];
+    int pickup_count;
+    BigoRoute routes[BIGO_CITY_MAX_LANDMARKS];   /* one per landmark: the way to its roof */
+    int route_count;
+    /* pickups taken this run (ids), kept across rebuilds so a shrine you emptied stays empty */
+    unsigned taken[BIGO_CITY_TAKEN_MAX];
+    int taken_count;
+} BigoCity;
+
+/* 1 if the PARENA numbers keep the route guarantee (noise slope < 1 level per intersection), else 0 */
+int bigo_city_check_rules(void);
+
+/* A new city: forgets taken pickups. */
+void bigo_city_init(BigoCity *c, unsigned seed);
+
+/* Writes the blocks around (cbx, cbz) into lvl (which is cleared first). Returns the box count. */
+int bigo_city_build(BigoCity *c, CustomLevelData *lvl, int cbx, int cbz);
+
+/* The block a world position is in, and 1 if the player at (x, z) is far enough from the centre to build again. */
+int bigo_city_block_of(const BigoCity *c, float v);
+int bigo_city_needs_recenter(const BigoCity *c, float x, float z);
+
+/* The terrace level of intersection (i, j), and its world height. */
+int bigo_city_level(const BigoCity *c, int i, int j);
+float bigo_city_intersection_y(const BigoCity *c, int i, int j);
+/* The district of block (bx, bz). */
+int bigo_city_district_of(const BigoCity *c, int bx, int bz);
+
+/* Where a run starts: the middle of intersection (0, 0), on its surface. */
+/* The street surface under (x, z): 1 and *y when (x, z) is on a street or a crossing (the ramps included), 0 inside
+ * a block. Exact (the same numbers emit_street lays down); the zombie director's floor hook. */
+int bigo_city_street_y(const BigoCity *c, float x, float z, float *y);
+/* Where something on the streets at (fx, fz) should head next to reach (tx, tz): the next crossing along the street
+ * grid (a Manhattan route, which never meets a terrace wall), or 0 for "go straight" (close, off the street, or on
+ * the target's own street). The zombie director's route hook. */
+int bigo_city_route(const BigoCity *c, float fx, float fz, float tx, float tz, float *wx, float *wz);
+void bigo_city_spawn(const BigoCity *c, float *x, float *y, float *z);
+
+/* Pickups: mark taken (by id) so a rebuild does not bring it back. */
+void bigo_city_take(BigoCity *c, int pickup_index);
+
+const char *bigo_city_district_name(int district);
+
+/* The founder's building `prefab` (bigo_prefabs_gen.h), turned, scaled and stood at (cx, base, cz), appended to lvl.
+ * Returns the new box count. For the tests (and NOCK one day). */
+int bigo_city_stamp_prefab(CustomLevelData *lvl, int prefab, int quarter_turns, float cx, float cz, float base);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* SHANKPIT_BIGO_CITY_H */

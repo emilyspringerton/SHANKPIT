@@ -89,6 +89,7 @@ static int g_drawing_local_third_person = 0;
 #include "hamr_world_host.h" /* SURVIVAL = Hamr World: PARENA's survival game, native (hamr_world_host.c) */
 #include "race_client.h"   /* BEDROCK RACERS: HUD, rally car, sounds, the race cabinet (SECTION 656) */
 #include "race_host.h"     /* BEDROCK RACERS: the cabinet's local race server + bot processes */
+#include "bigo_client.h"   /* BIG_O: the run's HUD, effects, pickups and its CONSTRUCT machine */
 #include "vip_client.h"    /* PROTECT THE VIP: HUD, beacons, the VIP marker, the cabinet and its local server */
 #include "arcade_cabinet.h"
 #include "tyler_deck.h"   /* MODE_TYLER: the scene clock, speed slider, keep-pitch and the on-screen DJ deck */
@@ -4539,8 +4540,10 @@ static int lobby_tyler_launch_from_hub(void) {
     return 1;
 }
 
+static int bigo_launch_from_hub(void);   /* BIG_O: the machine in the hub (defined with the run, below) */
 static int lobby_start_construct_mode(void) {
     tyler_cabinet_set_launch(lobby_tyler_launch_from_hub);
+    bigo_cabinet_set_launch(bigo_launch_from_hub);
     local_init_match(1, MODE_TYLER);
     if (!lobby_tyler_load_scene(TYLER_SCENE_CONSTRUCT, SDL_GetTicks())) {
         SDL_Log("CONSTRUCT: could not load %s (run from the SHANKPIT repo root)", TYLER_CONSTRUCT_PATH);
@@ -5090,7 +5093,9 @@ static int lobby_start_editmap_mode(void) {
     return 1;
 }
 
+static void bigo_leave(void);
 static int lobby_start_zombies_mode(void) {
+    bigo_leave();   /* the plain sandbox: flat-city spawning */
     CustomLevelData *lvl = (CustomLevelData *)malloc(sizeof(CustomLevelData));
     if (!lvl) return 0;
     local_init_match(1, MODE_ZOMBIES);
@@ -5120,6 +5125,155 @@ static int lobby_start_zombies_mode(void) {
     SDL_Log("ZOMBIES: loaded '%s' (source id %d, %d boxes, %d damaged cells)", lvl->name, lvl->source_id, lvl->count, lvl->brick_damage_count);
     free(lvl);
     return 1;
+}
+
+/* ---- BIG_O: the arcade roguelike (2026-12-21) -------------------------------------------------------------------
+ * Founder: "the megabonkification of shankpit ... the city ... all procedurally generated via seed ... like a biome
+ * that we are basically trapped in it can repeat forever in all directions ... megabonk they trace a route and then
+ * have the terrain go up or down ... slap deadweight 2 right into it as the roguelike upgrade element ... delivered as
+ * an arcade machine in the construct". The city is packages/world/bigo_city.c (a seeded, endless, terraced grid with
+ * the founder's lofts and civic buildings stamped in), the run is packages/simulation/bigo_run.c (D2's own pack tick,
+ * XP, offers, Flow, the Ultimates), the screen is bigo_client.c. This block is only the host: build, apply, stream,
+ * tick, keys. The zombies are the ordinary MODE_ZOMBIES director. */
+static BigoRun g_bigo;
+static BigoCity g_bigo_city;
+static int g_bigo_active = 0;
+static unsigned g_bigo_rebuild_ms = 0;   /* how long the last re-centre took (logged) */
+
+static void bigo_damage_hook(ServerState *s, int slot, int amount, unsigned now_ms) {
+    katana_apply_damage(&s->players[0], &s->players[slot], amount, 0, now_ms, 3000u);
+}
+
+static int bigo_best_load(void) {
+    FILE *f = fopen("var/bigo_best.txt", "r");
+    int best = 0;
+    if (f) { if (fscanf(f, "%d", &best) != 1) best = 0; fclose(f); }
+    return best;
+}
+static void bigo_best_save(int best) {
+    FILE *f = fopen("var/bigo_best.txt", "w");
+    if (f) { fprintf(f, "%d\n", best); fclose(f); }
+}
+
+static int bigo_city_apply(int cbx, int cbz) {
+    static CustomLevelData lvl;
+    unsigned t0 = SDL_GetTicks();
+    int n = bigo_city_build(&g_bigo_city, &lvl, cbx, cbz);
+    if (n <= 0) return 0;
+    level_boxes_apply_to_physics(&lvl);
+    g_bigo_rebuild_ms = SDL_GetTicks() - t0;
+    SDL_Log("BIG_O: city seed %08x around block (%d,%d): %d boxes, %d pickups, %u ms", g_bigo_city.seed, cbx, cbz, n,
+            g_bigo_city.pickup_count, g_bigo_rebuild_ms);
+    return 1;
+}
+
+int bigo_director_kill_memory_ms(void);   /* PARENA, bigo_run_rules.c */
+static int bigo_floor_hook(float x, float z, float *y) { return bigo_city_street_y(&g_bigo_city, x, z, y); }
+static int bigo_route_hook(float fx, float fz, float tx, float tz, float *wx, float *wz) {
+    return bigo_city_route(&g_bigo_city, fx, fz, tx, tz, wx, wz);
+}
+static void bigo_leave(void) {
+    g_bigo_active = 0;
+    witness_ai_set_floor_hook(NULL); witness_ai_set_route_hook(NULL); witness_ai_set_kill_memory_ms(0);
+    witness_ai_set_target_bonus(0);
+}
+
+static int lobby_start_bigo_mode(unsigned seed) {
+    if (!seed) seed = (unsigned)time(NULL) ^ (SDL_GetTicks() * 2654435761u);
+    {   const char *es = getenv("SHANKPIT_BIGO_SEED"); if (es && *es) seed = (unsigned)strtoul(es, NULL, 0); }
+    local_init_match(1, MODE_ZOMBIES);
+    bigo_city_init(&g_bigo_city, seed);
+    if (!bigo_city_apply(0, 0)) { SDL_Log("BIG_O: city build failed"); return 0; }
+    g_level_no_auto_traffic = 1;   /* the city's streets are the horde's */
+    scene_load(SCENE_CUSTOM_LEVEL);
+    PlayerState *hero = &local_state.players[0];
+    hero->scene_id = SCENE_CUSTOM_LEVEL;
+    local_state.story_phase = STORY_PHASE_PLAYING;
+    phys_respawn(hero, SDL_GetTicks());
+    bigo_city_spawn(&g_bigo_city, &hero->x, &hero->y, &hero->z);
+    hero->health = BIGO_HERO_MAX_HEALTH;
+    {   const char *sp = getenv("SHANKPIT_START_POS"); float sx, sy, sz, syaw;
+        if (sp && sscanf(sp, "%f,%f,%f,%f", &sx, &sy, &sz, &syaw) == 4) {
+            hero->x = sx; hero->y = sy; hero->z = sz; hero->yaw = syaw; cam_yaw = norm_yaw_deg(syaw);
+        }
+    }
+    g_snap_zombies = 0;   /* a generated city is not a registry level */
+    bigo_run_start(&g_bigo, seed, SDL_GetTicks(), bigo_best_load(), bigo_damage_hook);
+    g_bigo_active = 1;
+    witness_ai_set_floor_hook(bigo_floor_hook);   /* the director spawns on the terraced streets, not at y = 0 */
+    witness_ai_set_route_hook(bigo_route_hook);   /* ...and the horde comes along them, up the ramps */
+    witness_ai_set_kill_memory_ms((unsigned)bigo_director_kill_memory_ms());   /* a cleared street refills: waves */
+    SDL_Log("BIG_O: run started, seed %08x", seed);
+    return 1;
+}
+
+static int bigo_launch_from_hub(void) {
+    if (!lobby_start_bigo_mode(0)) return 0;
+    app_state = STATE_GAME_LOCAL;
+    return 1;
+}
+
+/* per frame, after local_update: the run, then the city follows the hero */
+static void bigo_frame(unsigned now_ms) {
+    if (!g_bigo_active) return;
+    if (local_state.game_mode != MODE_ZOMBIES) { bigo_leave(); return; }
+    int was_dead = g_bigo.phase == BIGO_PHASE_DEAD;
+    bigo_run_tick(&g_bigo, &local_state, &g_bigo_city, now_ms);
+    if (!was_dead && g_bigo.phase == BIGO_PHASE_DEAD) {
+        if (g_bigo.best_score > bigo_best_load()) bigo_best_save(g_bigo.best_score);
+        SDL_Log("BIG_O: run over -- %u s, %d kills, level %d, score %d", (g_bigo.end_ms - g_bigo.start_ms) / 1000u,
+                g_bigo.kills, g_bigo.level + 1, g_bigo.score);
+    }
+    const PlayerState *h = &local_state.players[0];
+    {   static unsigned next_log = 0;   /* a line every 15 s: what the run is doing (headless verification reads it) */
+        if (g_bigo.phase == BIGO_PHASE_PLAY && now_ms >= next_log) {
+            int z = 0;
+            float nd = 1e9f, ndy = 0.0f;
+            for (int i = 1; i < MAX_CLIENTS; i++)
+                if (local_state.players[i].active && local_state.players[i].state != STATE_DEAD &&
+                    witness_ai_role_for_player(i) == WITNESS_AI_ROLE_ZOMBIE) {
+                    const PlayerState *zp = &local_state.players[i];
+                    float d = sqrtf((zp->x - h->x) * (zp->x - h->x) + (zp->z - h->z) * (zp->z - h->z));
+                    if (d < nd) { nd = d; ndy = zp->y - h->y; }
+                    z++;
+                }
+            SDL_Log("BIG_O: nearest zombie %.0f m away, %+.0f m up; hero shield %d", nd, ndy, h->shield);
+            if (getenv("SHANKPIT_BIGO_DEBUG"))
+                for (int i = 1, shown = 0; i < MAX_CLIENTS && shown < 6; i++) {
+                    const PlayerState *zp = &local_state.players[i];
+                    if (!zp->active || zp->state == STATE_DEAD || witness_ai_role_for_player(i) != WITNESS_AI_ROLE_ZOMBIE) continue;
+                    SDL_Log("BIG_O:   z%d at (%.0f,%.1f,%.0f) yaw %.0f fwd %.2f v (%.2f,%.2f) scene %d", i, zp->x, zp->y, zp->z,
+                            zp->yaw, zp->in_fwd, zp->vx, zp->vz, zp->scene_id);
+                    shown++;
+                }
+            SDL_Log("BIG_O: t=%us hp %d zombies %d kills %d lvl %d xp %d/%d flow %d pack %d parts, fired %d/%d/%d at (%.0f,%.0f,%.0f)",
+                    (now_ms - g_bigo.start_ms) / 1000u, h->health, z, g_bigo.kills, g_bigo.level + 1, g_bigo.xp,
+                    bigo_run_xp_needed(&g_bigo), g_bigo.flow, g_bigo.pack.placement_n, g_bigo.shots[1], g_bigo.shots[2],
+                    g_bigo.shots[3], h->x, h->y, h->z);
+            next_log = now_ms + (getenv("SHANKPIT_BIGO_DEBUG") ? 3000u : 15000u);
+        }
+    }
+    if (g_bigo.phase == BIGO_PHASE_PLAY && bigo_city_needs_recenter(&g_bigo_city, h->x, h->z))
+        bigo_city_apply(bigo_city_block_of(&g_bigo_city, h->x), bigo_city_block_of(&g_bigo_city, h->z));
+}
+
+/* the run's keys; 1 when the key was the run's */
+static int bigo_key(SDL_Keycode k) {
+    if (!g_bigo_active) return 0;
+    unsigned now = SDL_GetTicks();
+    if (g_bigo.phase == BIGO_PHASE_DRAFT || g_bigo.phase == BIGO_PHASE_OFFER) {
+        if (k == SDLK_1 || k == SDLK_KP_1) { bigo_run_choose(&g_bigo, 0, now); return 1; }
+        if (k == SDLK_2 || k == SDLK_KP_2) { bigo_run_choose(&g_bigo, 1, now); return 1; }
+        if (k == SDLK_3 || k == SDLK_KP_3) { bigo_run_choose(&g_bigo, 2, now); return 1; }
+        return k != SDLK_ESCAPE;   /* the cards own the keys; Esc still pauses */
+    }
+    if (g_bigo.phase == BIGO_PHASE_DEAD) {
+        if (k == SDLK_r) { lobby_start_bigo_mode(0); return 1; }
+        if (k == SDLK_ESCAPE) { bigo_leave(); lobby_start_construct_mode(); return 1; }
+        return 1;
+    }
+    if (k == SDLK_q) { bigo_run_fire_ultimate(&g_bigo, &local_state, cam_yaw, now); return 1; }
+    return 0;
 }
 
 /* ---- shared procedural zones (SHANKPIT ARCHIPELAGO) ------------------------------------------------
@@ -17659,6 +17813,10 @@ void draw_scene(PlayerState *render_p) {
         vip_cabinet_draw_world(SDL_GetTicks(),
             app_state == STATE_GAME_LOCAL && local_state.game_mode == MODE_TYLER && g_tyler_scene == TYLER_SCENE_CONSTRUCT,
             ah->x, ah->y, ah->z);   /* PROTECT THE VIP machine */
+        bigo_cabinet_draw_world(SDL_GetTicks(),
+            app_state == STATE_GAME_LOCAL && local_state.game_mode == MODE_TYLER && g_tyler_scene == TYLER_SCENE_CONSTRUCT,
+            ah->x, ah->y, ah->z);   /* BIG_O machine */
+        if (g_bigo_active) bigo_client_draw_world(&g_bigo, &g_bigo_city, ah->x, ah->y, ah->z, SDL_GetTicks());
     }
     race_client_draw_world(SDL_GetTicks());   /* BEDROCK RACERS: the start gantry, the edge posts */
     vip_client_draw_world(SDL_GetTicks());    /* PROTECT THE VIP: extraction beacons, the VIP marker, planted charges */
@@ -17696,6 +17854,8 @@ void draw_scene(PlayerState *render_p) {
     race_client_hud(now_ms);     /* BEDROCK RACERS: lights, laps, times, the dash, standings, results */
     vip_client_hud(now_ms, SDL_GetKeyboardState(NULL)[SDL_SCANCODE_TAB]);   /* PROTECT THE VIP: score, roles, banners */
     vip_cabinet_hud(now_ms);     /* PROTECT THE VIP: the prompt at the machine */
+    bigo_cabinet_hud();          /* BIG_O: the prompt at its machine */
+    if (g_bigo_active) bigo_client_hud(&g_bigo, &g_bigo_city, render_p, now_ms);   /* BIG_O: clock, XP, Flow, the pack, the cards */
     race_menu_hud(now_ms);       /* BEDROCK RACERS: the cabinet prompt and its race setup */
     draw_widget_affordances(render_p);
     draw_garage_overlay(render_p);
@@ -20013,6 +20173,7 @@ int main(int argc, char* argv[]) {
     zone_rules_install();   /* PARENA shared-zone lifecycle + procedural dungeon parameters */
     eu_rules_install();     /* PARENA EMPIRE unit archetypes, the human baseline, order priorities */
     int cli_start_zombies = 0;
+    int cli_start_bigo = 0;
     int cli_start_dungeon = 0;
     char cli_dungeon_zone[32] = "dungeon_1";
     int cli_start_lab = 0;
@@ -20054,6 +20215,8 @@ int main(int argc, char* argv[]) {
             g_dev_mode = 1; /* spin up a local development server (dev_server_start) */
         } else if(strcmp(argv[i], "--no-level") == 0) {
             cli_no_level = 1; /* T0: boot without BRAWLPIT in the foreground (Shift+M still loads it) */
+        } else if(strcmp(argv[i], "--bigo") == 0) {
+            cli_start_bigo = 1; /* straight into a BIG_O run (the CONSTRUCT machine's equivalent); SHANKPIT_BIGO_SEED fixes the city */
         } else if(strcmp(argv[i], "--zombies") == 0) {
             cli_start_zombies = 1; /* straight into the ZOMBIES sandbox (menu tile equivalent) */
         } else if(strcmp(argv[i], "--dungeon") == 0) {
@@ -20293,7 +20456,7 @@ int main(int argc, char* argv[]) {
        the BRAWLPIT arcade cabinet; F at the machine plays it). Founder 2026-11-29: the old ZOMBIES default opened on
        sirens with BRAWLPIT over the top and no way out. The hub holds the boot-time BRAWLPIT load back (world first).
        Esc leaves for the legacy menu (see the SDLK_ESCAPE branch in the game keydown). */
-    if (!cli_legacy_menu && !cli_start_zombies && !cli_start_lab && !cli_start_editmap && !cli_start_construct &&
+    if (!cli_legacy_menu && !cli_start_zombies && !cli_start_bigo && !cli_start_lab && !cli_start_editmap && !cli_start_construct &&
         !cli_start_survival && !cli_start_city && !cli_start_dungeon && !cli_coop_host &&
         !cli_coop_find) cli_start_construct = 1;
     if (cli_start_dungeon) {
@@ -20336,6 +20499,7 @@ int main(int argc, char* argv[]) {
      * The level loads on the first game frame; --no-level boots the world alone (Shift+M loads it). */
     level_shell_init(!cli_no_level, SDL_GetTicks());
     if (cli_start_zombies) { lobby_modes_bypass = 1; lobby_start_action(LOBBY_ZOMBIES); lobby_modes_bypass = 0; }
+    if (cli_start_bigo) { if (lobby_start_bigo_mode(0)) app_state = STATE_GAME_LOCAL; }
     if (cli_start_editmap) { lobby_modes_bypass = 1; lobby_start_action(LOBBY_EDITMAP); lobby_modes_bypass = 0; if (cli_edit_session[0]) es_start(strcmp(cli_edit_session, "new") ? cli_edit_session : NULL); }
     if (cli_start_lab) { lobby_modes_bypass = 1; lobby_start_action(LOBBY_LAB); lobby_modes_bypass = 0; }
     if (cli_start_construct) { lobby_modes_bypass = 1; lobby_start_action(LOBBY_CONSTRUCT); lobby_modes_bypass = 0; }
@@ -20762,6 +20926,9 @@ int main(int argc, char* argv[]) {
                     continue;
                 }
                 if (e.type == SDL_KEYDOWN) {
+                    /* BIG_O: 1/2/3 on the cards, Q the ultimate, R a new city, Esc back to CONSTRUCT after a run */
+                    if (app_state == STATE_GAME_LOCAL && !g_paused && !g_story_phone.open && !g_orb_open && !g_chat_open &&
+                        !e.key.repeat && bigo_key(e.key.keysym.sym)) continue;
                     /* TYLER cutscene advance — SPACE or ENTER while in cutscene */
                     if ((local_state.game_mode == MODE_STORY || local_state.game_mode == MODE_STORY_CAVE) &&
                         (local_state.story_phase == STORY_PHASE_CUTSCENE ||
@@ -21010,6 +21177,12 @@ int main(int argc, char* argv[]) {
                     if (app_state == STATE_GAME_LOCAL && !g_paused && !g_story_phone.open && !g_orb_open && !g_chat_open &&
                         !e.key.repeat && e.key.keysym.sym == SDLK_f &&
                         race_cabinet_use(local_state.game_mode == MODE_TYLER && g_tyler_scene == TYLER_SCENE_CONSTRUCT,
+                                         local_state.players[0].x, local_state.players[0].y, local_state.players[0].z)) {
+                        continue;
+                    }
+                    if (app_state == STATE_GAME_LOCAL && !g_paused && !g_story_phone.open && !g_orb_open && !g_chat_open &&
+                        !e.key.repeat && e.key.keysym.sym == SDLK_f &&
+                        bigo_cabinet_use(local_state.game_mode == MODE_TYLER && g_tyler_scene == TYLER_SCENE_CONSTRUCT,
                                          local_state.players[0].x, local_state.players[0].y, local_state.players[0].z)) {
                         continue;
                     }
@@ -21752,7 +21925,9 @@ int main(int argc, char* argv[]) {
                                                    : (roll_keys[SDL_SCANCODE_J] || roll_keys[SDL_SCANCODE_LEFT]) ? -1
                                                    : ((roll_keys[SDL_SCANCODE_L] || roll_keys[SDL_SCANCODE_RIGHT]) ? 1 : 0);
                 }
+                if (!(g_bigo_active && bigo_run_paused(&g_bigo)))   /* BIG_O: the city holds still on the cards */
                 local_update(input_fwd, input_str, local_aim_yaw, local_aim_pitch, input_shoot, wpn_req, input_jump, input_crouch, input_reload, input_ability, input_secondary, input_bike, NULL, now_ms);
+                bigo_frame(now_ms);
     {   /* vehicle salvage loot: walking over a part picks it up -- client-local, the same honest
            contract food_pickup.h and bioslurry.h already state (a networked player's drops are
            their own until a server-authoritative ground-item story exists). */

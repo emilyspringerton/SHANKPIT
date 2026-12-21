@@ -194,6 +194,15 @@ void witness_ai_zombies_tick(ServerState *s, unsigned int now_ms);
 int witness_ai_director_spawned(void);
 int witness_ai_director_recycled(void);
 int witness_ai_pack_alerts(void);
+/* A noise at player `who` (BIG_O: the backpack firing): every zombie within radius locks onto the hero and hunts until
+ * until_ms -- the pack-alert path, called by the host instead of a zombie. */
+/* Override how long a kill keeps its chunk quieter (zombie-director-kill-memory-ms): 0 = the PARENA rule. BIG_O sets
+ * its own (bigo-director-kill-memory-ms): in a run the city must not empty around a player holding a street. */
+void witness_ai_set_kill_memory_ms(unsigned int ms);
+/* Extra live zombies the director wants on top of its own target (still capped at WITNESS_AI_MAX_ZOMBIES). BIG_O sets it
+ * from the run clock every frame (bigo-director-bonus); 0 = none. */
+void witness_ai_set_target_bonus(int n);
+void witness_ai_alert_horde(ServerState *s, int who, float radius, unsigned int until_ms, unsigned int now_ms);
 /* A managed zombie's current hunger meter (0..1), -1 if player_id isn't a zombie. */
 float witness_ai_zombie_hunger(int player_id);
 
@@ -225,6 +234,18 @@ void witness_ai_set_wall_hit_hook(WitnessWallHitFn fn);
  * AI is wall-blind (no steering, no clawing). */
 typedef int (*WitnessMapFn)(const void **boxes);
 void witness_ai_set_map_hook(WitnessMapFn fn);
+
+/* Floor hook (optional; BIG_O 2026-12-21) -- for a level whose ground is not at y = 0 (BIG_O's terraced city). The
+ * host answers "is (x, z) open street, and at what height is its surface": 1 + *y, or 0 for "not a place to stand".
+ * With it set the zombie director and the citizen spawner look for spots at that surface (and spawn on it) and the
+ * "hidden from the player" test runs at eye height; without it nothing changes (the flat-city y = 0 / 8 probes). */
+typedef int (*WitnessFloorFn)(float x, float z, float *y);
+void witness_ai_set_floor_hook(WitnessFloorFn fn);
+/* Route hook (optional, same level): a chasing zombie at (fx, fz) bound for (tx, tz) asks the host where to head next;
+ * 1 + (*wx, *wz) for a waypoint, 0 to go straight. BIG_O's city answers with the next crossing along its streets (every
+ * street is flat or one ramp, so the street grid is always a way up a terrace). Unset: straight at the target, as ever. */
+typedef int (*WitnessRouteFn)(float fx, float fz, float tx, float tz, float *wx, float *wz);
+void witness_ai_set_route_hook(WitnessRouteFn fn);
 
 /* The birds ("the birds should be there from day 1") -- BIG_O's avian coalition (avian_values.h)
  * as live, flying entities: they orbit the human, "observe the observer" (alarmed by hunting
@@ -307,6 +328,13 @@ int witness_ai_citizen_zone(int player_id);
 #define WITNESS_AI_ROLE_GIANT_BUG 3
 #define WITNESS_AI_ROLE_BIRD 4
 int witness_ai_role_for_player(int player_id);
+/* The yaw to MOVE a slot by. witness_ai (and citizen_actor / citizen_life) steer with a heading whose forward is
+ * (sin yaw, cos yaw) -- atan2f(dx, dz) points at the target, and every wall probe here walks that way. The engine moves
+ * a body along shared_movement.h's basis, forward = (-sin yaw, -cos yaw) (story_ai's ai_angle_to is atan2f(-dx, -dz)
+ * for that reason). So a managed slot's heading is turned 180 degrees where the host integrates movement; any other
+ * slot's yaw passes through. Found 2026-12-21 (BIG_O): in the real client a chasing zombie faced the player and walked
+ * straight away from them -- the headless tests integrate (sin, cos) and never saw it. */
+float witness_ai_move_yaw(int player_id, float yaw);
 
 /* Is this citizen/The Men NPC in a fight right now? 1/0, and 0 for anything that is not one of
  * those two roles (a zombie is always a valid target and does not need asking).

@@ -117,6 +117,20 @@ typedef struct { float x, y, z, w, h, d; } WaiBox; /* layout-identical to physic
 #define WAI_PLAYER_HEIGHT 6.47f
 static WitnessMapFn g_map_hook;
 void witness_ai_set_map_hook(WitnessMapFn fn) { g_map_hook = fn; }
+static WitnessFloorFn g_floor_hook;
+void witness_ai_set_floor_hook(WitnessFloorFn fn) { g_floor_hook = fn; }
+static WitnessRouteFn g_route_hook;
+static unsigned int g_kill_mem_override;   /* witness_ai_set_kill_memory_ms; 0 = the PARENA rule */
+void witness_ai_set_kill_memory_ms(unsigned int ms) { g_kill_mem_override = ms; }
+static int g_target_bonus;   /* witness_ai_set_target_bonus */
+void witness_ai_set_target_bonus(int n) { g_target_bonus = n; }
+void witness_ai_set_route_hook(WitnessRouteFn fn) { g_route_hook = fn; }
+/* the bearing a chaser takes: straight at (dx, dz) away, or the host's next waypoint */
+static float wai_chase_bearing(const PlayerState *zp, float dx, float dz) {
+    float wx, wz;
+    if (g_route_hook && g_route_hook(zp->x, zp->z, zp->x + dx, zp->z + dz, &wx, &wz)) { dx = wx - zp->x; dz = wz - zp->z; }
+    return atan2f(dx, dz) * (180.0f / 3.14159f);
+}
 static int wai_map(const WaiBox **b) {
     const void *raw = NULL;
     if (!g_map_hook) { *b = NULL; return 0; }
@@ -455,6 +469,10 @@ int witness_ai_spawn_citizen(ServerState *s, int zone, int base_vigilance, int a
 int witness_ai_spawn_the_men(ServerState *s, int zone, int base_vigilance, int arrogance,
                               float x, float y, float z, unsigned int now_ms) {
     return spawn_human(s, NPC_ARCHETYPE_THE_MEN, zone, base_vigilance, arrogance, x, y, z, now_ms);
+}
+
+float witness_ai_move_yaw(int player_id, float yaw) {
+    return witness_ai_role_for_player(player_id) == WITNESS_AI_ROLE_NONE ? yaw : yaw + 180.0f;
 }
 
 int witness_ai_role_for_player(int player_id) {
@@ -1353,6 +1371,11 @@ static void wai_pack_alert(ServerState *s, const PlayerState *caller, float radi
     }
 }
 
+void witness_ai_alert_horde(ServerState *s, int who, float radius, unsigned int until_ms, unsigned int now_ms) {
+    if (!s || who < 0 || who >= MAX_CLIENTS || !s->players[who].active) return;
+    wai_pack_alert(s, &s->players[who], radius, until_ms, now_ms);
+}
+
 int witness_ai_zombie_has_prey(int player_id) {
     WitnessAiZombie *z = wai_zombie_by_pid(player_id);
     return z && z->prey_pid1 != 0;
@@ -1708,7 +1731,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
                    note for the measurement behind this split (fed raw, the net walks a zombie backwards). So
                    the heading stays the target bearing, which converges, and the net's yaw arrives as a
                    class-capped weave on top of it; its forward channel is a commitment in 0.55..1. */
-                zp->yaw = atan2f(hdx, hdz) * (180.0f / 3.14159f) + brain.yaw_delta_deg;
+                zp->yaw = wai_chase_bearing(zp, hdx, hdz) + brain.yaw_delta_deg;
                 zp->in_fwd = brain.fwd * class_speed;
                 zp->in_strafe = brain.strafe;
                 /* the net may commit from AGITATED, before the mood arc would have -- "already charging" is
@@ -1717,7 +1740,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
                     zombie_get_agitated(&z->zstate, now_ms);
                 }
             } else {
-                zp->yaw = atan2f(hdx, hdz) * (180.0f / 3.14159f);
+                zp->yaw = wai_chase_bearing(zp, hdx, hdz);
                 zp->in_fwd = ((z->zstate.mood == ZOMBIE_MOOD_FRENZIED) ? 1.0f : 0.7f) * class_speed;
             }
             g_wai_breach[z->player_id] = (unsigned char)wai_zombie_breach(s, zp, z->player_id, now_ms);
@@ -2179,8 +2202,9 @@ static unsigned int zrand(void) { g_zrng ^= g_zrng << 13; g_zrng ^= g_zrng >> 17
    level, same honest "boxes only, no real raycast" model the rest of this file uses. */
 static int zombies_hidden_from(const PlayerState *hero, float x, float z) {
     float dx = x - hero->x, dz = z - hero->z, d = sqrtf(dx * dx + dz * dz);
+    float eye = g_floor_hook ? hero->y + 4.0f : 0.0f;   /* a terraced level: the hero's own eye line */
     for (float t = 3.0f; t < d; t += 3.0f) {
-        if (wai_point_blocked(hero->x + dx * (t / d), 0.0f, hero->z + dz * (t / d))) return 1;
+        if (wai_point_blocked(hero->x + dx * (t / d), eye, hero->z + dz * (t / d))) return 1;
     }
     return 0;
 }
@@ -2191,7 +2215,8 @@ static int zombies_ring_spot_ex(const PlayerState *hero, float rmin, float rmax,
         float a = (float)(zrand() % 3600u) * (6.2831853f / 3600.0f);
         float r = rmin + (float)(zrand() % 1000u) * 0.001f * (rmax - rmin);
         float x = hero->x + sinf(a) * r, z = hero->z + cosf(a) * r;
-        if (wai_point_blocked(x, 8.0f, z) || wai_point_blocked(x, 0.0f, z)) continue;
+        if (g_floor_hook) { float fy; if (!g_floor_hook(x, z, &fy) || wai_point_blocked(x, fy + 2.0f, z)) continue; }
+        else if (wai_point_blocked(x, 8.0f, z) || wai_point_blocked(x, 0.0f, z)) continue;
         if (hide && !zombies_hidden_from(hero, x, z)) continue;
         *ox = x; *oz = z; return 1;
     }
@@ -2213,7 +2238,14 @@ static int zombies_ring_spot(const PlayerState *hero, float rmin, float rmax, fl
 #define ZDIR_SPAWN_MIN 2
 #define ZDIR_SPAWN_MAX 4
 #define ZDIR_RECYCLE 6
-static int zdir_blocked(float x, float z) { return wai_point_blocked(x, 2.0f, z) || wai_point_blocked(x, 8.0f, z); }
+static int zdir_blocked(float x, float z) {
+    if (g_floor_hook) {   /* a terraced level: open means the host's street, clear a body's height above its surface */
+        float fy;
+        return !g_floor_hook(x, z, &fy) || wai_point_blocked(x, fy + 2.0f, z) || wai_point_blocked(x, fy + 5.0f, z);
+    }
+    return wai_point_blocked(x, 2.0f, z) || wai_point_blocked(x, 8.0f, z);
+}
+static float zdir_spawn_y(float x, float z) { float fy; return (g_floor_hook && g_floor_hook(x, z, &fy)) ? fy + 1.0f : 8.0f; }
 static int g_zdir_spawned, g_zdir_recycled; /* test/debug counters */
 int witness_ai_director_spawned(void) { return g_zdir_spawned; }
 int witness_ai_director_recycled(void) { return g_zdir_recycled; }
@@ -2252,7 +2284,7 @@ static int zdir_pick_spot(ServerState *s, const PlayerState *hero, int hcx, int 
         int ix = zcx - hcx + ZDIR_SPAWN_MAX, iz = zcz - hcz + ZDIR_SPAWN_MAX;
         if (ix >= 0 && iz >= 0 && ix <= 2 * ZDIR_SPAWN_MAX && iz <= 2 * ZDIR_SPAWN_MAX) live_in[ix][iz]++;
     }
-    unsigned int kill_mem = (unsigned int)zombie_director_kill_memory_ms(phase);
+    unsigned int kill_mem = g_kill_mem_override ? g_kill_mem_override : (unsigned int)zombie_director_kill_memory_ms(phase);
     int n = 0, total = 0;
     for (int dx = -ZDIR_SPAWN_MAX; dx <= ZDIR_SPAWN_MAX; dx++)
         for (int dz = -ZDIR_SPAWN_MAX; dz <= ZDIR_SPAWN_MAX; dz++) {
@@ -2296,7 +2328,7 @@ void witness_ai_zombies_tick(ServerState *s, unsigned int now_ms) {
     int minutes = (int)((now_ms - g_zrun_start_ms) / 60000u);
 
     int phase = (int)day_night_clock_phase(&s->story_clock);
-    int want_z = zombie_director_target(phase, minutes);
+    int want_z = zombie_director_target(phase, minutes) + g_target_bonus;   /* + a host's pressure (BIG_O's run clock) */
     int want_c;
     switch (phase) {
         case DNC_DAWN:  want_c = 5; break;
@@ -2356,16 +2388,16 @@ void witness_ai_zombies_tick(ServerState *s, unsigned int now_ms) {
         now_ms - g_zlast_spawn_ms >= (unsigned int)zombie_director_spawn_gap_ms(deficit)) {
         g_zlast_spawn_ms = now_ms;
         if (zdir_pick_spot(s, hero, hcx, hcz, phase, now_ms, &x, &z)) {
-            int id = witness_ai_spawn_zombie(s, x, 8.0f, z, now_ms);
+            int id = witness_ai_spawn_zombie(s, x, zdir_spawn_y(x, z), z, now_ms);
             if (id > 0) { witness_ai_force_zombie_mood(id, ZOMBIE_MOOD_HUNTING); g_zdir_spawned++; }
         }
     }
     if (now_ms - g_zlast_civ_ms < 2500u) return;
     g_zlast_civ_ms = now_ms;
     if (nc < want_c && zombies_ring_spot(hero, 60.0f, 150.0f, &x, &z)) {
-        witness_ai_spawn_citizen(s, ZONE_PUBLIC, 30 + (int)(zrand() % 30u), 20 + (int)(zrand() % 30u), x, 8.0f, z, now_ms);
+        witness_ai_spawn_citizen(s, ZONE_PUBLIC, 30 + (int)(zrand() % 30u), 20 + (int)(zrand() % 30u), x, zdir_spawn_y(x, z), z, now_ms);
     } else if (nm < 2 && zombies_ring_spot(hero, 80.0f, 160.0f, &x, &z)) {
-        witness_ai_spawn_the_men(s, ZONE_PUBLIC, 85, 15, x, 8.0f, z, now_ms);
+        witness_ai_spawn_the_men(s, ZONE_PUBLIC, 85, 15, x, zdir_spawn_y(x, z), z, now_ms);
     }
 }
 

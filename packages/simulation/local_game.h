@@ -2862,7 +2862,7 @@ void local_update(float fwd, float str, float yaw, float pitch, int shoot, int w
                     MoveIntent bot_move_intent = {
                         .forward = p->in_fwd,
                         .strafe = p->in_strafe,
-                        .control_yaw_deg = p->yaw,
+                        .control_yaw_deg = witness_ai_move_yaw(i, p->yaw),   /* witness heading -> engine basis */
                         .wants_jump = p->in_jump,
                         .wants_sprint = 0
                     };
