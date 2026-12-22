@@ -221,6 +221,55 @@ static void glass_chunk_test(void) {
     }
 }
 
+/* A streamed refresh (BIG_O's city): the hole you shot is still in the wall, at the wall's new index, and a building that
+ * the load rules would bring down stays up until somebody hits it. */
+static void apply_level(const CustomLevelData *l) {
+    static float x[8], y[8], z[8], w[8], h[8], d[8], c[8]; static int mi[8];
+    for (int i = 0; i < l->count; i++) {
+        const LevelBox *b = &l->boxes[i];
+        x[i] = b->x; y[i] = b->y; z[i] = b->z; w[i] = b->w; h[i] = b->h; d[i] = b->d; c[i] = 0.6f; mi[i] = b->material_idx;
+    }
+    phys_set_custom_level(x, y, z, w, h, d, c, c, c, mi, l->count, 0, 1);
+    phys_set_scene(SCENE_CUSTOM_LEVEL);
+    brick_world_init_from_level(l);
+}
+static void stream_test(void) {
+    static CustomLevelData next;
+    load_level();
+    PlayerState p;
+    memset(&p, 0, sizeof p);
+    p.active = 1; p.scene_id = SCENE_CUSTOM_LEVEL; p.state = STATE_ALIVE;
+    p.x = 1.5f; p.y = 10.0f - EYE_HEIGHT; p.z = -40.0f; p.yaw = 180.0f;
+    for (int i = 0; i < 60 && solid_at(1.5f, 10.0f, -1.5f); i++) fire(&p, WPN_MAGNUM, 26);
+    CHECK(!solid_at(1.5f, 10.0f, -1.5f));
+    next = g_lvl;
+    next.door_count = 0;
+    next.boxes[0] = g_lvl.boxes[2]; next.boxes[2] = g_lvl.boxes[0];   /* the wall is now box 2 */
+    brick_world_stream_begin(&g_lvl, &next);
+    apply_level(&next);
+    brick_world_stream_end();
+    CHECK(next.brick_damage_count > 0);
+    CHECK(!solid_at(1.5f, 10.0f, -1.5f));          /* the hole */
+    CHECK(solid_at(-20.0f, 10.0f, -1.5f));         /* the rest of the wall */
+    CHECK(solid_at(80.0f, 10.0f, 0.0f));
+
+    load_struct_level(0, 0);                       /* a brick post: holds its deck */
+    next = g_lvl;
+    next.boxes[1].material_idx = 2;                /* the same post in wood cannot: as a LEVEL, it falls at load */
+    apply_level(&next);
+    CHECK(!solid_at(0.0f, 10.0f, 0.0f));
+    apply_level(&g_lvl);                           /* (whole again) */
+    CHECK(solid_at(0.0f, 10.0f, 0.0f) && g_brick.rec_count == 0);
+    brick_world_stream_begin(&g_lvl, &next);
+    apply_level(&next);
+    brick_world_stream_end();
+    CHECK(solid_at(0.0f, 10.0f, 0.0f) && solid_at(0.0f, 23.0f, 0.0f));   /* streamed in, it stands */
+    brick_world_on_blast(SCENE_CUSTOM_LEVEL, 0.0f, 10.0f, -2.0f, 12.0f, 4000, WPN_AR);
+    CHECK(!solid_at(0.0f, 10.0f, 0.0f));           /* the post is blown out... */
+    CHECK(!solid_at(0.0f, 23.0f, 0.0f));           /* ...and the deck, on nothing now, comes down */
+    printf("streaming: damage follows the wall, nothing collapses until it is hit\n");
+}
+
 int main(void) {
     load_level();
     CHECK(g_brick_active == 1);
@@ -456,6 +505,7 @@ int main(void) {
     }
 
     structure_collapse_test();
+    stream_test();
     glass_chunk_test();
     if (g_fail) { printf("brick_world_test: %d FAILED\n", g_fail); return 1; }
     printf("brick_world_test: all checks passed (magnum breach in %d bursts)\n", shots);

@@ -3918,7 +3918,7 @@ static void level_boxes_apply_to_physics(const CustomLevelData *lvl) {
             sight[si].solid = 1;
         }
         story_ai_set_sight(sight, sn);
-        SDL_Log("[LEVEL] %d solid box(es) federated to AI sight", sn);
+        if (!g_brick_streaming) SDL_Log("[LEVEL] %d solid box(es) federated to AI sight", sn);
     }
     /* PATROL LANES (founder: "add patrol lanes"): the automated cruisers drive the level's OWN authored
        nav graph -- the same waypoints the AI pathfinder uses -- instead of a circle drawn around their
@@ -3960,7 +3960,7 @@ static void level_boxes_apply_to_physics(const CustomLevelData *lvl) {
             }
         } else {
             for (int pi = 0; pi < POLICE_PATROL_MAX; pi++) police_patrol_clear_lane(pi);
-            SDL_Log("[LEVEL] patrol lanes: none authored, cruisers hold their ring");
+            if (!g_brick_streaming) SDL_Log("[LEVEL] patrol lanes: none authored, cruisers hold their ring");
         }
     }
     char mat_names[LEVEL_BOXES_MAX_MATERIALS][CUSTOM_LEVEL_MATERIAL_NAME_LEN];
@@ -3984,7 +3984,7 @@ static void level_boxes_apply_to_physics(const CustomLevelData *lvl) {
     g_city_ground_gpu_dirty = 1;
     {   /* TRAFFIC (traffic.h): the streets this level drives on -- "road"-material boxes, or detected slabs */
         int roads = level_traffic_build(lvl);
-        SDL_Log("[LEVEL] traffic: %d street(s) (%s), %d road node(s)", roads,
+        if (!g_brick_streaming) SDL_Log("[LEVEL] traffic: %d street(s) (%s), %d road node(s)", roads,
                 traffic_authored() ? "painted road" : "detected", traffic_node_count());
     }
     {   /* oriented boxes / ramps (obb.h): static scratch keeps the 4 extra arrays off the stack */
@@ -4035,7 +4035,7 @@ static void level_boxes_apply_to_physics(const CustomLevelData *lvl) {
         }
     }
     brick_world_init_from_level(lvl); // destructible brick: pick the carvable boxes, install the weapon/blast hooks
-    brick_debris_clear(&g_brick_debris);
+    if (!g_brick_streaming) brick_debris_clear(&g_brick_debris);
     g_level_source_id = lvl->source_id;                 // snapshots clone THIS registry level
     g_level_source_live = lvl->source_live;             // ... only when it IS a live registry id
     g_snap_zombies = 0;                                 // lobby_start_zombies_mode re-arms this after loading
@@ -5147,8 +5147,9 @@ static int lobby_start_zombies_mode(void) {
 static BigoRun g_bigo;
 static BigoCity g_bigo_city;
 static int g_bigo_active = 0;
-static unsigned g_bigo_rebuild_ms = 0;
-static int g_bigo_from_hub = 0;   /* started at the CONSTRUCT machine (Esc after a run goes back there) */   /* how long the last re-centre took (logged) */
+static int g_bigo_refreshes = 0;   /* city builds this run, and what they cost (logged) */
+static double g_bigo_refresh_ms = 0.0, g_bigo_refresh_worst_ms = 0.0;
+static int g_bigo_from_hub = 0;   /* started at the CONSTRUCT machine (Esc after a run goes back there) */
 
 static void bigo_damage_hook(ServerState *s, int slot, int amount, unsigned now_ms) {
     katana_apply_damage(&s->players[0], &s->players[slot], amount, 0, now_ms, 3000u);
@@ -5165,15 +5166,23 @@ static void bigo_best_save(int best) {
     if (f) { fprintf(f, "%d\n", best); fclose(f); }
 }
 
-static int bigo_city_apply(int cbx, int cbz) {
+/* the city around (x, z): the first build of a run loads it as a level; the rest stream it in around the fight */
+static int bigo_city_apply(float x, float z, int stream) {
     static CustomLevelData lvl;
-    unsigned t0 = SDL_GetTicks();
-    int n = bigo_city_build(&g_bigo_city, &lvl, cbx, cbz);
+    int was_x = g_bigo_city.cbx, was_z = g_bigo_city.cbz;
+    Uint64 t0 = SDL_GetPerformanceCounter();
+    int n = bigo_city_build_at(&g_bigo_city, &lvl, x, z);
     if (n <= 0) return 0;
+    if (stream) brick_world_stream_begin(g_play_lvl, &lvl);
     level_boxes_apply_to_physics(&lvl);
-    g_bigo_rebuild_ms = SDL_GetTicks() - t0;
-    SDL_Log("BIG_O: city seed %08x around block (%d,%d): %d boxes, %d pickups, %u ms", g_bigo_city.seed, cbx, cbz, n,
-            g_bigo_city.pickup_count, g_bigo_rebuild_ms);
+    brick_world_stream_end();
+    double ms = (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency();
+    g_bigo_refreshes++; g_bigo_refresh_ms += ms;
+    if (ms > g_bigo_refresh_worst_ms) g_bigo_refresh_worst_ms = ms;
+    if (!stream || was_x != g_bigo_city.cbx || was_z != g_bigo_city.cbz)
+        SDL_Log("BIG_O: city seed %08x around block (%d,%d): %d boxes, %d open, %d pickups, %.1f ms; %d refreshes so far, avg %.1f worst %.1f ms",
+                g_bigo_city.seed, g_bigo_city.cbx, g_bigo_city.cbz, n, g_bigo_city.open_count, g_bigo_city.pickup_count, ms,
+                g_bigo_refreshes, g_bigo_refresh_ms / g_bigo_refreshes, g_bigo_refresh_worst_ms);
     return 1;
 }
 
@@ -5205,7 +5214,8 @@ static int lobby_start_bigo_mode(unsigned seed) {
     local_init_match(1, MODE_ZOMBIES);
     g_bigo_from_hub = 0;
     bigo_city_init(&g_bigo_city, seed);
-    if (!bigo_city_apply(0, 0)) { SDL_Log("BIG_O: city build failed"); return 0; }
+    g_bigo_refreshes = 0; g_bigo_refresh_ms = g_bigo_refresh_worst_ms = 0.0;
+    if (!bigo_city_apply(0.0f, 0.0f, 0)) { SDL_Log("BIG_O: city build failed"); return 0; }
     g_level_no_auto_traffic = 1;   /* the city's streets are the horde's */
     scene_load(SCENE_CUSTOM_LEVEL);
     for (int bi = 0; bi < MAX_BUGGIES; bi++) local_state.buggies[bi].active = 0;   /* the garage's stock buggies: the run parks its own */
@@ -5322,8 +5332,8 @@ static void bigo_frame(unsigned now_ms) {
             }
         }
     }
-    if (g_bigo.phase == BIGO_PHASE_PLAY && bigo_city_needs_recenter(&g_bigo_city, h->x, h->z))
-        bigo_city_apply(bigo_city_block_of(&g_bigo_city, h->x), bigo_city_block_of(&g_bigo_city, h->z));
+    if (g_bigo.phase == BIGO_PHASE_PLAY && bigo_city_needs_refresh(&g_bigo_city, h->x, h->z))
+        bigo_city_apply(h->x, h->z, 1);
 }
 
 /* the run's keys; 1 when the key was the run's */

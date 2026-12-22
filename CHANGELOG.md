@@ -1,4 +1,10 @@
 ## 2026-12-22
+- feat(bigo): **the city no longer snaps detail in front of you.** Founder: "can we make the chunking a little more intelligent? right now it snaps in a lot of detailed geometry right in front of your face".
+  - It was not speed: detail reached one block, but the city was rebuilt only two blocks out, so a shell turned into a full building as you stood by it. Speed only made it happen more often.
+  - Now it refreshes every 16 m, and the box budget goes to what looks biggest from where you are: big walls and windows far away, the walk-in building about 130 m out, small things last. Nothing changes within 60 m (tested over 1074 refreshes). Numbers in PARENA `bigo_city_rules.prn`.
+  - perf: a refresh costs about 1 ms, was 30-140 ms. The brick support graph is indexed per piece (every level gains) and, when streaming, built on the first hit.
+  - fix: walls you shot open are no longer whole again after a refresh, and loose brick stays in the air.
+  - Tests: 4 new checks in `test-bigo-city` (25/25), a streaming test in `test-brick-world`; the run, heat, cars, brick and structure suites pass. Seen in the real client under Xvfb; not played by hand, GPU frame rate not measured.
 - fix(ci): **the no-Java Android APK and the Bazel packages build again.** `android-og/native/og_sdl.c` gains `SDL_WarpMouseInWindow` (the WoW mouse controls call it; our SDL stand-in did not have it). `shield_regen.h` includes `../common/protocol.h`, so `witness_ai.c` compiles without the Makefile's `-Ipackages/common`.
 
 ## 2026-12-21

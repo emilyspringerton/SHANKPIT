@@ -4,6 +4,7 @@
  *     more than one terrace apart;
  *   - one seed is one city: two builds are byte-identical, and a rebuild around another block agrees with the first
  *     wherever they overlap (the streets under your feet do not move when the city recentres);
+ *   - detail arrives far away: driving, no box comes or goes within 60 m, and no founder building that near is a shell;
  *   - every build fits the engine's 2048-box cap and has the founder's buildings near the player;
  *   - a body driven through physics.h's own resolve_collision walks up a ramped street onto the higher terrace, along a
  *     street across several terraces, and up EVERY landmark's switchback to its roof -- the "you can always reach the top"
@@ -23,7 +24,7 @@ void evolve_bot(PlayerState *a, PlayerState *b) { (void)a; (void)b; }
 static int g_fail = 0, g_checks = 0;
 #define CHECK(c, ...) do { g_checks++; if (!(c)) { printf("FAIL %s:%d  ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); g_fail++; } } while (0)
 
-static CustomLevelData g_lvl, g_lvl2;
+static CustomLevelData g_lvl, g_lvl2, g_lvl3;
 static BigoCity g_city, g_city2;
 
 static void load_physics(const CustomLevelData *lvl) {
@@ -139,6 +140,67 @@ int main(void) {
         printf("   districts:");
         for (int k = 0; k < BIGO_DISTRICTS; k++) printf(" %s %d", bigo_city_district_name(k), districts[k]);
         printf("\n");
+    }
+
+    printf("== the city dresses itself far from the player, never in their face ==\n");
+    {   /* drive 12 cities, refreshing as the host does. Any box that comes or goes is measured from the driver. */
+        int refreshes = 0, near = 0, shut = 0, most = 0;
+        float closest = 1e9f;
+        const float scale = (float)bigo_city_prefab_scale_permille_for_test() / 1000.0f;
+        for (unsigned s = 1; s <= 12; s++) {
+            CustomLevelData *was = &g_lvl2, *is = &g_lvl3;
+            unsigned rs = s * 77u;
+            float x = 0.0f, z = 0.0f;
+            bigo_city_init(&g_city2, s * 2654435761u);
+            bigo_city_build_at(&g_city2, was, x, z);
+            for (int leg = 0; leg < 8; leg++) {
+                rs = rs * 1664525u + 1013904223u;
+                int along_x = (int)(rs >> 9) & 1, dir = (rs >> 12) % 4u ? 1 : -1;
+                for (int m = 0; m < g_city2.pitch; m += 2) {
+                    if (along_x) x += 2.0f * (float)dir; else z += 2.0f * (float)dir;
+                    if (!bigo_city_needs_refresh(&g_city2, x, z)) continue;
+                    int n = bigo_city_build_at(&g_city2, is, x, z);
+                    if (n > most) most = n;
+                    refreshes++;
+                    for (int o = 0; o < 2; o++) {
+                        const CustomLevelData *a = o ? was : is, *b = o ? is : was;
+                        for (int k = 0; k < a->count; k++) {
+                            const LevelBox *q = &a->boxes[k];
+                            float dx = fabsf(q->x - x) - q->w * 0.5f, dz = fabsf(q->z - z) - q->d * 0.5f;
+                            if (dx < 0.0f) dx = 0.0f;
+                            if (dz < 0.0f) dz = 0.0f;
+                            float dist = sqrtf(dx * dx + dz * dz);
+                            if (dist > closest && dist > 60.0f) continue;
+                            int kept = 0;
+                            for (int j = 0; j < b->count && !kept; j++)
+                                kept = memcmp(&b->boxes[j].x, &q->x, sizeof(float) * 6) == 0;
+                            if (kept) continue;
+                            if (dist < closest) closest = dist;
+                            if (dist < 60.0f) near++;
+                        }
+                    }
+                    /* no shell stands where a founder building should be walk-in: 60 m is well inside open-m */
+                    for (int k = 0; k < is->count; k++) {
+                        const LevelBox *q = &is->boxes[k];
+                        for (int p = 0; p < BIGO_PREFAB_COUNT; p++) {
+                            float w = BIGO_PREFABS[p].w * scale - 2.0f, d = BIGO_PREFABS[p].d * scale - 2.0f, h = BIGO_PREFABS[p].h * scale - 1.0f;
+                            if (fabsf(q->h - h) > 0.01f || !((fabsf(q->w - w) < 0.01f && fabsf(q->d - d) < 0.01f) ||
+                                                              (fabsf(q->w - d) < 0.01f && fabsf(q->d - w) < 0.01f))) continue;
+                            float dx = fabsf(q->x - x) - q->w * 0.5f, dz = fabsf(q->z - z) - q->d * 0.5f;
+                            if (dx < 0.0f) dx = 0.0f;
+                            if (dz < 0.0f) dz = 0.0f;
+                            if (dx * dx + dz * dz < 60.0f * 60.0f) shut++;
+                        }
+                    }
+                    CustomLevelData *t = was; was = is; is = t;
+                }
+            }
+        }
+        CHECK(refreshes > 500, "only %d refreshes", refreshes);
+        CHECK(near == 0, "%d boxes changed within 60 m of the player", near);
+        CHECK(shut == 0, "%d times a founder building within 60 m was still a shell", shut);
+        CHECK(most <= LEVEL_BOXES_MAX - 4, "a refresh hit %d boxes", most);
+        printf("   %d refreshes: closest change %.0f m away, at most %d boxes\n", refreshes, (double)closest, most);
     }
 
     printf("== walking the city through the real physics ==\n");

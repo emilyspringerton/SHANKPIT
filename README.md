@@ -253,7 +253,13 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   crossings never differ by more than one terrace, so every street is flat or one ramp, and every point is reachable on
   foot. Landmark towers carry switchback ramps to a roof shrine. The founder's lofts (`build_loft_city`) and municipal
   buildings are baked at phi^2 (`tools/bake_bigo_prefabs.py` -> `packages/world/bigo_prefabs_gen.h`) and stamped into
-  the lots near you, walk-in; farther blocks get shells. The city re-centres as you cross blocks.
+  the lots near you, walk-in; farther ones are shells.
+- **Streaming (2026-12-22):** the city refreshes around you every 16 m you move, at any speed, and detail goes where it
+  shows. A founder building starts as a shell, wears its own big walls and windows as you approach (biggest on screen
+  first), opens up about 130 m out, and then gains its small things. `make test-bigo-city` drives 12 cities: no box comes
+  or goes within 60 m of you (before, a third of the rebuilds changed a building within 80 m, the closest at 24 m).
+  Brick you shot stays shot across a refresh while its wall is loaded. Limits: the engine's 2048-box cap is now often
+  full in loft districts (it was 1100-1800), so more is drawn; frame rate on a real GPU has not been measured.
 - **The run** (`packages/simulation/bigo_run.{h,c}`, numbers in `PARENA/stdlib/shankpit/bigo_run_rules.prn`): the
   backpack above, the bugs, and six of the DEADWEIGHT doc's 16 Flow Ultimates (Final Spark, Glacial Prison, Unbreakable
   Will, Requiem, Wish, Monsoon), which hit the bugs too. Crates give XP; rooftop shrines give Flow and a power-up.
@@ -294,7 +300,7 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   so the flight above blocks your head at the top of the one below. 15 of 53 loft flights climb all the way at phi^2.
   This is the same in nextown's lofts.
 - **Not yet:** there is no online play. The run's XP counts the zombies the director recycles far away as kills; that
-  was so in the build that was played and is part of its pace, so it was left alone (a bug's meals are not counted). City rebuilds take 30-140 ms, one hitch each time you cross a block. Re-centring was verified by walking 1.4 km
+  was so in the build that was played and is part of its pace, so it was left alone (a bug's meals are not counted). City refreshes cost about 1 ms in the real client (they were 30-140 ms, one hitch each time you crossed two blocks); the first build of a run is still 13-50 ms. Re-centring was verified by walking 1.4 km
   down one street in the real client: 4 rebuilds, terraces climbed (y 14 -> 42), the pack and horde carried on.
 
 ## PROTECT THE VIP: 6v6 rounds on destructible maps (2026-12-20)

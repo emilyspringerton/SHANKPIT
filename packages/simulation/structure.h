@@ -174,9 +174,15 @@ static inline int structure_add_joint(StructureGraph *g, int a, int b, unsigned 
 static inline int structure_build_joints(StructureGraph *g, float tol) {
     if (!g) return 0;
     g->joint_count = 0;
+    float x0[STRUCT_MAX_NODES], x1[STRUCT_MAX_NODES];   /* most pairs are nowhere near each other: x alone says so */
+    for (int i = 0; i < g->node_count; i++) {
+        x0[i] = g->node[i].x - g->node[i].w * 0.5f;
+        x1[i] = g->node[i].x + g->node[i].w * 0.5f;
+    }
     for (int i = 0; i < g->node_count; i++) {
         if (!g->node[i].active) continue;
         for (int k = i + 1; k < g->node_count; k++) {
+            if ((x1[i] < x1[k] ? x1[i] : x1[k]) - (x0[i] > x0[k] ? x0[i] : x0[k]) < -tol) continue;
             if (!g->node[k].active) continue;
             if (!structure_boxes_meet(&g->node[i], &g->node[k], tol)) continue;
             int ca = g->node[i].kind, cb = g->node[k].kind;
@@ -238,6 +244,17 @@ static inline void structure_evaluate(StructureGraph *g) {
     memset(g->load_kg, 0, sizeof g->load_kg);
     structure_flood_support(g);
 
+    /* the joints of each piece, in joint order (the graph does not change while it is evaluated) */
+    int first[STRUCT_MAX_NODES + 1], at[STRUCT_MAX_NODES];
+    unsigned short nb[2 * STRUCT_MAX_JOINTS];
+    memset(first, 0, sizeof first);
+    for (int jn = 0; jn < g->joint_count; jn++) { first[g->joint[jn].a + 1]++; first[g->joint[jn].b + 1]++; }
+    for (int i = 0; i < STRUCT_MAX_NODES; i++) { first[i + 1] += first[i]; at[i] = first[i]; }
+    for (int jn = 0; jn < g->joint_count; jn++) {
+        nb[at[g->joint[jn].a]++] = g->joint[jn].b;
+        nb[at[g->joint[jn].b]++] = g->joint[jn].a;
+    }
+
     int order[STRUCT_MAX_NODES];
     for (int round = 0; round < STRUCT_MAX_ROUNDS; round++) {
         int n = 0;
@@ -262,11 +279,9 @@ static inline void structure_evaluate(StructureGraph *g) {
             g->load_kg[i] = carried;
 
             int supporters = 0;
-            for (int jn = 0; jn < g->joint_count; jn++) {
-                int other = -1;
-                if (g->joint[jn].a == i) other = g->joint[jn].b;
-                else if (g->joint[jn].b == i) other = g->joint[jn].a;
-                if (other < 0 || !g->node[other].active || g->failed[other]) continue;
+            for (int jn = first[i]; jn < first[i + 1]; jn++) {
+                int other = nb[jn];
+                if (!g->node[other].active || g->failed[other]) continue;
                 if (structure_supported_neighbour(g, i, other)) supporters++;
             }
 
@@ -282,11 +297,9 @@ static inline void structure_evaluate(StructureGraph *g) {
 
             if (supporters > 0) {
                 int share = carried / supporters;
-                for (int jn = 0; jn < g->joint_count; jn++) {
-                    int other = -1;
-                    if (g->joint[jn].a == i) other = g->joint[jn].b;
-                    else if (g->joint[jn].b == i) other = g->joint[jn].a;
-                    if (other < 0 || !g->node[other].active || g->failed[other]) continue;
+                for (int jn = first[i]; jn < first[i + 1]; jn++) {
+                    int other = nb[jn];
+                    if (!g->node[other].active || g->failed[other]) continue;
                     if (!structure_supported_neighbour(g, i, other)) continue;
                     g->load_kg[other] += share;
                 }

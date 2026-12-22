@@ -16,8 +16,13 @@ int bigo_city_terrace(void);
 int bigo_city_levels(void);
 int bigo_city_noise_period(void);
 int bigo_city_radius(void);
-int bigo_city_detail_ring(void);
-int bigo_city_recenter(void);
+int bigo_city_refresh_m(void);
+int bigo_city_slack_m(void);
+int bigo_city_open_m(void);
+int bigo_city_keep_m(void);
+int bigo_city_core_size(void);
+int bigo_city_facade_size(void);
+int bigo_city_min_angle(void);
 int bigo_city_district(int);
 int bigo_city_district_period(void);
 int bigo_city_lots(int, int);
@@ -91,10 +96,10 @@ int bigo_city_block_of(const BigoCity *c, float v) {
     return (int)floorf((v - (float)c->street * 0.5f) / (float)c->pitch);
 }
 
-int bigo_city_needs_recenter(const BigoCity *c, float x, float z) {
+int bigo_city_needs_refresh(const BigoCity *c, float x, float z) {
     if (!c->built) return 1;
-    int bx = bigo_city_block_of(c, x), bz = bigo_city_block_of(c, z), r = bigo_city_recenter();
-    return abs(bx - c->cbx) > r || abs(bz - c->cbz) > r;
+    float dx = x - c->fx, dz = z - c->fz, r = (float)bigo_city_refresh_m();
+    return dx * dx + dz * dz > r * r;
 }
 
 void bigo_city_spawn(const BigoCity *c, float *x, float *y, float *z) {
@@ -120,10 +125,19 @@ void bigo_city_take(BigoCity *c, int k) {
 }
 
 /* ---- the level being written ---------------------------------------------------------------------------------------- */
+typedef struct {   /* one of the founder's buildings, waiting for its detail */
+    unsigned id;
+    int p, q, district, open;
+    float cx, cz, base, dist;
+} Founder;
+#define FOUNDERS_MAX 256
+
 typedef struct {
     BigoCity *c;
     CustomLevelData *lvl;
     int mat_concrete, mat_brick, mat_glass, mat_metal, mat_wood, mat_plaster, mat_light;
+    Founder *founders;
+    int founder_count;
 } Emit;
 
 static int add_material(CustomLevelData *lvl, const char *name, const char *shader, float spec, float shin, float fric) {
@@ -297,27 +311,27 @@ static int prefab_material(Emit *e, int k) {
     return add_material(e->lvl, n, shader, 0.1f, 16.0f, 0.3f);
 }
 
-/* the founder's building p, turned q quarter turns, scaled, standing on y = base at (cx, cz) */
+/* box k of the founder's building p, turned q quarter turns, scaled, the building standing on y = base at (cx, cz) */
+static void emit_prefab_box(Emit *e, int p, int k, int q, float cx, float cz, float base, float scale) {
+    const BigoPrefabBox *b = &BIGO_PREFAB_BOXES[BIGO_PREFABS[p].first + k];
+    float x, z, w = b->w * scale, d = b->d * scale;
+    rotate_q(b->x * scale, b->z * scale, q, &x, &z);
+    float rot = (float)b->rot_y;
+    /* a ramp keeps its extents and turns by rot_y; physics.h's rot_y = 90 sends local +z to world +x, while
+       rotate_q (IDUNA's rotate_y90) sends +z to -x, so the ramp turns the other way round to stay with its stairs */
+    if (b->ramp) rot = (float)((b->rot_y + 360 - 90 * (q & 3)) % 360);
+    else if (q & 1) { float t = w; w = d; d = t; }
+    float r, g, bl;
+    mat_color(BIGO_PREFAB_MATERIALS[b->mat], &r, &g, &bl);
+    box(e, cx + x, base + b->y * scale, cz + z, w, b->h * scale, d, r, g, bl, prefab_material(e, b->mat), b->ramp, rot);
+}
 static void emit_prefab(Emit *e, int p, int q, float cx, float cz, float base, float scale) {
-    const BigoPrefab *pf = &BIGO_PREFABS[p];
-    for (int k = 0; k < pf->count; k++) {
-        const BigoPrefabBox *b = &BIGO_PREFAB_BOXES[pf->first + k];
-        float x, z, w = b->w * scale, d = b->d * scale;
-        rotate_q(b->x * scale, b->z * scale, q, &x, &z);
-        float rot = (float)b->rot_y;
-        /* a ramp keeps its extents and turns by rot_y; physics.h's rot_y = 90 sends local +z to world +x, while
-           rotate_q (IDUNA's rotate_y90) sends +z to -x, so the ramp turns the other way round to stay with its stairs */
-        if (b->ramp) rot = (float)((b->rot_y + 360 - 90 * (q & 3)) % 360);
-        else if (q & 1) { float t = w; w = d; d = t; }
-        float r, g, bl;
-        mat_color(BIGO_PREFAB_MATERIALS[b->mat], &r, &g, &bl);
-        box(e, cx + x, base + b->y * scale, cz + z, w, b->h * scale, d, r, g, bl, prefab_material(e, b->mat), b->ramp, rot);
-    }
+    for (int k = 0; k < BIGO_PREFABS[p].count; k++) emit_prefab_box(e, p, k, q, cx, cz, base, scale);
 }
 
 int bigo_city_stamp_prefab(CustomLevelData *lvl, int prefab, int quarter_turns, float cx, float cz, float base) {
     static BigoCity scratch;
-    Emit e = { &scratch, lvl, 0, 0, 0, 0, 0, 0, 0 };
+    Emit e = { &scratch, lvl, 0, 0, 0, 0, 0, 0, 0, NULL, 0 };
     if (prefab < 0 || prefab >= BIGO_PREFAB_COUNT) return 0;
     e.mat_concrete = add_material(lvl, "concrete", "standard", 0.10f, 18.0f, 0.34f);
     emit_prefab(&e, prefab, quarter_turns, cx, cz, base, (float)bigo_city_prefab_scale_permille() / 1000.0f);
@@ -466,11 +480,6 @@ static int split_lots(Rect u, int n, float alley, unsigned h, Rect *out) {
     return 4;
 }
 
-static int ring_of(const BigoCity *c, int bx, int bz) {
-    int dx = abs(bx - c->cbx), dz = abs(bz - c->cbz);
-    return dx > dz ? dx : dz;
-}
-
 static void emit_block_ground(Emit *e, int bx, int bz) {
     BigoCity *c = e->c;
     int d = bigo_city_district_of(c, bx, bz);
@@ -484,9 +493,7 @@ static void emit_block_ground(Emit *e, int bx, int bz) {
     else slab(e, x0, z0, x0 + (float)c->block, z0 + (float)c->block, (float)(m * c->terrace), PAVEMENT);
 }
 
-typedef struct { int bx, bz, ring; } BlockRef;
-
-static void emit_block_buildings(Emit *e, int bx, int bz, int detail, int *prefab_budget) {
+static void emit_block_buildings(Emit *e, int bx, int bz) {
     BigoCity *c = e->c;
     int d = bigo_city_district_of(c, bx, bz);
     c->district_count[d]++;
@@ -520,16 +527,10 @@ static void emit_block_buildings(Emit *e, int bx, int bz, int detail, int *prefa
             int q = 0, p = pick_prefab(c, d, lots[k], scale, hl, &q);
             if (p >= 0) {
                 float cx = (lots[k].x0 + lots[k].x1) * 0.5f, cz = (lots[k].z0 + lots[k].z1) * 0.5f;
-                if (detail && BIGO_PREFABS[p].count <= *prefab_budget) {
-                    emit_prefab(e, p, q, cx, cz, base, scale);
-                    *prefab_budget -= BIGO_PREFABS[p].count;
-                    c->prefab_buildings++;
-                } else {   /* the same building, as a shell: its footprint, its height, a roof where its roof is */
-                    float w = BIGO_PREFABS[p].w * scale, dd = BIGO_PREFABS[p].d * scale, h = BIGO_PREFABS[p].h * scale;
-                    if (q & 1) { float t = w; w = dd; dd = t; }
-                    if (d == BIGO_DISTRICT_LOFTS) box(e, cx, base + h * 0.5f, cz, w, h, dd, 0.55f, 0.38f, 0.22f, e->mat_brick, 0, 0.0f);
-                    else box(e, cx, base + h * 0.5f, cz, w, h, dd, 0.82f, 0.78f, 0.68f, e->mat_plaster, 0, 0.0f);
-                    c->shell_buildings++;
+                if (e->founder_count < FOUNDERS_MAX) {
+                    Founder *f = &e->founders[e->founder_count++];
+                    f->id = hl; f->p = p; f->q = q; f->district = d; f->open = 0;
+                    f->cx = cx; f->cz = cz; f->base = base;
                 }
                 continue;
             }
@@ -554,19 +555,127 @@ static void emit_block_buildings(Emit *e, int bx, int bz, int detail, int *prefa
     }
 }
 
-int bigo_city_build(BigoCity *c, CustomLevelData *lvl, int cbx, int cbz) {
+/* ---- the founder's buildings: detail where it shows ---------------------------------------------------------------
+ * Every one starts as a shell. The near ones are OPEN: no shell, all their floors, walls and stairs. What is left of the
+ * box cap goes to the single boxes that look biggest from the focus: the small things of open buildings, and the big
+ * walls and windows of closed ones, worn over the shell (which stands a little inside them, so a wall that did not make
+ * the cut reads as wall). So a building is never swapped in front of you: it is dressed as you come, big things first. */
+#define SHELL_INSET 1.0f
+typedef struct { float score; int f, k; } DetailRef;
+
+static float prefab_box_size(const BigoPrefabBox *b, float scale) {
+    float a = b->w * b->h, t = b->w * b->d;
+    if (t > a) a = t;
+    t = b->h * b->d;
+    if (t > a) a = t;
+    return sqrtf(a) * scale;
+}
+static int is_core(const BigoPrefabBox *b, float scale) {   /* what an open building always has */
+    return b->ramp || prefab_box_size(b, scale) >= (float)bigo_city_core_size();
+}
+static float rect_dist(float fx, float fz, float cx, float cz, float w, float d) {
+    float dx = fabsf(fx - cx) - w * 0.5f, dz = fabsf(fz - cz) - d * 0.5f;
+    if (dx < 0.0f) dx = 0.0f;
+    if (dz < 0.0f) dz = 0.0f;
+    return sqrtf(dx * dx + dz * dz);
+}
+static int cmp_founder(const void *a, const void *b) {
+    const Founder *x = a, *y = b;
+    if (x->dist != y->dist) return x->dist < y->dist ? -1 : 1;
+    return x->id < y->id ? -1 : x->id > y->id;
+}
+static int cmp_detail(const void *a, const void *b) {
+    const DetailRef *x = a, *y = b;
+    if (x->score != y->score) return x->score > y->score ? -1 : 1;
+    return x->f != y->f ? x->f - y->f : x->k - y->k;
+}
+static int was_open(const BigoCity *c, unsigned id) {
+    for (int i = 0; i < c->open_count; i++) if (c->open[i] == id) return 1;
+    return 0;
+}
+
+static void emit_founders(Emit *e) {
+    static DetailRef refs[FOUNDERS_MAX * 64];
+    BigoCity *c = e->c;
+    const float scale = (float)bigo_city_prefab_scale_permille() / 1000.0f;
+    const float facade = (float)bigo_city_facade_size(), min_angle = (float)bigo_city_min_angle() * 0.001f;
+    const float open_m = (float)bigo_city_open_m(), keep_m = (float)bigo_city_keep_m();
+    int n = e->founder_count, nref = 0;
+    for (int i = 0; i < n; i++) {
+        Founder *f = &e->founders[i];
+        const BigoPrefab *pf = &BIGO_PREFABS[f->p];
+        f->dist = rect_dist(c->fx, c->fz, f->cx, f->cz, (f->q & 1 ? pf->d : pf->w) * scale, (f->q & 1 ? pf->w : pf->d) * scale);
+        if (was_open(c, f->id)) { f->open = 1; f->dist -= keep_m - open_m; }   /* (its place in the queue, too) */
+    }
+    qsort(e->founders, (size_t)n, sizeof *e->founders, cmp_founder);
+    int left = BOX_CAP - e->lvl->count - n;   /* a shell each, whatever happens */
+    int open_n = 0;
+    for (int i = 0; i < n; i++) {   /* nearest first: open what is near and fits */
+        Founder *f = &e->founders[i];
+        const BigoPrefab *pf = &BIGO_PREFABS[f->p];
+        int cores = 0;
+        for (int k = 0; k < pf->count; k++) cores += is_core(&BIGO_PREFAB_BOXES[pf->first + k], scale);
+        f->open = f->dist < open_m && cores <= left && open_n < BIGO_CITY_OPEN_MAX;
+        if (f->open) { left -= cores; open_n++; }
+    }
+    c->open_count = 0;
+    for (int i = 0; i < n; i++) {
+        const Founder *f = &e->founders[i];
+        const BigoPrefab *pf = &BIGO_PREFABS[f->p];
+        float w = pf->w * scale - 2.0f * SHELL_INSET, d = pf->d * scale - 2.0f * SHELL_INSET, h = pf->h * scale - SHELL_INSET;
+        if (f->q & 1) { float t = w; w = d; d = t; }
+        if (f->open) { c->open[c->open_count++] = f->id; c->prefab_buildings++; }
+        else {
+            if (f->district == BIGO_DISTRICT_LOFTS) box(e, f->cx, f->base + h * 0.5f, f->cz, w, h, d, 0.55f, 0.38f, 0.22f, e->mat_brick, 0, 0.0f);
+            else box(e, f->cx, f->base + h * 0.5f, f->cz, w, h, d, 0.82f, 0.78f, 0.68f, e->mat_plaster, 0, 0.0f);
+            c->shell_buildings++;
+        }
+        for (int k = 0; k < pf->count; k++) {
+            const BigoPrefabBox *b = &BIGO_PREFAB_BOXES[pf->first + k];
+            float size = prefab_box_size(b, scale), x, z;
+            if (f->open && is_core(b, scale)) { emit_prefab_box(e, f->p, k, f->q, f->cx, f->cz, f->base, scale); continue; }
+            if (!f->open && size < facade) continue;
+            rotate_q(b->x * scale, b->z * scale, f->q, &x, &z);
+            float dist = rect_dist(c->fx, c->fz, f->cx + x, f->cz + z, (f->q & 1 ? b->d : b->w) * scale, (f->q & 1 ? b->w : b->d) * scale);
+            float score = size / (dist > 1.0f ? dist : 1.0f);
+            if (score < min_angle || nref >= (int)(sizeof refs / sizeof refs[0])) continue;
+            refs[nref].score = score; refs[nref].f = i; refs[nref].k = k; nref++;
+        }
+    }
+    qsort(refs, (size_t)nref, sizeof refs[0], cmp_detail);
+    for (int r = 0; r < nref && e->lvl->count < BOX_CAP; r++) {
+        const Founder *f = &e->founders[refs[r].f];
+        emit_prefab_box(e, f->p, refs[r].k, f->q, f->cx, f->cz, f->base, scale);
+    }
+}
+
+int bigo_city_build(BigoCity *c, CustomLevelData *lvl, int cbx, int cbz) {   /* stood on the block's near crossing */
+    c->built = 0;
+    int pitch = bigo_city_block() + bigo_city_street();
+    c->cbx = cbx; c->cbz = cbz;
+    return bigo_city_build_at(c, lvl, (float)(cbx * pitch), (float)(cbz * pitch));
+}
+
+int bigo_city_build_at(BigoCity *c, CustomLevelData *lvl, float fx, float fz) {
     int R = bigo_city_radius();
     memset(lvl, 0, sizeof *lvl);
+    c->block = bigo_city_block(); c->street = bigo_city_street(); c->pitch = c->block + c->street; c->terrace = bigo_city_terrace();
+    if (c->built) {   /* the window moves when the focus is well out of its centre block */
+        float half = (float)c->pitch * 0.5f, reach = half + (float)bigo_city_slack_m(), s = (float)c->street * 0.5f;
+        if (fabsf(fx - ((float)(c->cbx * c->pitch) + s + half)) > reach) c->cbx = bigo_city_block_of(c, fx);
+        if (fabsf(fz - ((float)(c->cbz * c->pitch) + s + half)) > reach) c->cbz = bigo_city_block_of(c, fz);
+    }
+    int cbx = c->cbx, cbz = c->cbz;
+    c->fx = fx; c->fz = fz;
     snprintf(lvl->name, sizeof lvl->name, "bigo_%08x_%d_%d", c->seed, cbx, cbz);
     lvl->ground_plane_enabled = 1;
     lvl->ground_plane_squares = 400;
-    c->block = bigo_city_block(); c->street = bigo_city_street(); c->pitch = c->block + c->street; c->terrace = bigo_city_terrace();
-    c->cbx = cbx; c->cbz = cbz;
     c->boxes = c->prefab_buildings = c->shell_buildings = c->ramps = c->landmarks = 0;
     memset(c->district_count, 0, sizeof c->district_count);
     c->pickup_count = 0; c->route_count = 0;
 
-    Emit e = { c, lvl, 0, 0, 0, 0, 0, 0, 0 };
+    static Founder founders[FOUNDERS_MAX];
+    Emit e = { c, lvl, 0, 0, 0, 0, 0, 0, 0, founders, 0 };
     e.mat_concrete = add_material(lvl, "concrete", "standard", 0.10f, 18.0f, 0.34f);
     e.mat_brick = add_material(lvl, "brick", "standard", 0.06f, 8.0f, 0.30f);
     e.mat_glass = add_material(lvl, "glass", "glass", 0.6f, 90.0f, 0.2f);
@@ -585,23 +694,10 @@ int bigo_city_build(BigoCity *c, CustomLevelData *lvl, int cbx, int cbz) {
     for (int bx = cbx - R; bx <= cbx + R; bx++)
         for (int bz = cbz - R; bz <= cbz + R; bz++) emit_block_ground(&e, bx, bz);
 
-    /* 2. buildings, nearest block first, so the founder's buildings go where the player is */
-    BlockRef order[(2 * 8 + 1) * (2 * 8 + 1)];
-    int n = 0;
-    for (int bx = cbx - R; bx <= cbx + R && n < (int)(sizeof order / sizeof order[0]); bx++)
-        for (int bz = cbz - R; bz <= cbz + R && n < (int)(sizeof order / sizeof order[0]); bz++) {
-            order[n].bx = bx; order[n].bz = bz; order[n].ring = ring_of(c, bx, bz); n++;
-        }
-    for (int a = 1; a < n; a++) {   /* insertion sort by ring: stable, deterministic */
-        BlockRef t = order[a];
-        int b = a - 1;
-        while (b >= 0 && order[b].ring > t.ring) { order[b + 1] = order[b]; b--; }
-        order[b + 1] = t;
-    }
-    /* what is left once every block has its shells (~8 boxes a block, plus a landmark's ~30) is the founder's */
-    int prefab_budget = BOX_CAP - lvl->count - n * 10 - 120;
-    for (int k = 0; k < n; k++)
-        emit_block_buildings(&e, order[k].bx, order[k].bz, order[k].ring <= bigo_city_detail_ring(), &prefab_budget);
+    /* 2. buildings; the founder's last, with every box that is left */
+    for (int bx = cbx - R; bx <= cbx + R; bx++)
+        for (int bz = cbz - R; bz <= cbz + R; bz++) emit_block_buildings(&e, bx, bz);
+    emit_founders(&e);
 
     /* the run starts at intersection (0,0) */
     {

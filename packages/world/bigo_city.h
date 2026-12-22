@@ -8,9 +8,10 @@
  *
  * THE CITY IS A FUNCTION. (seed, block bx, block bz) -> that block, forever in every direction. Nothing is stored but
  * the seed; bigo_city_build() writes the 7 x 7 blocks (PARENA bigo-city-radius) around a centre block into an ordinary
- * CustomLevelData, which goes through the same level_boxes_apply_to_physics as any NOCK level. When the player walks
- * more than bigo-city-recenter blocks from the centre the host builds again around them: the same seed gives the same
- * blocks, so the city they walked through is exactly where they left it.
+ * CustomLevelData, which goes through the same level_boxes_apply_to_physics as any NOCK level. Every bigo-city-refresh-m
+ * the player moves, the host builds again around them: the same seed gives the same blocks, so the city they walked
+ * through is exactly where they left it, and the founder's buildings gain detail as they come nearer (bigo_city.c,
+ * emit_founders): big walls first, far away, small things last.
  *
  * THE GRID. Streets bigo-city-street wide run between blocks bigo-city-block across. Every intersection sits on a
  * terrace (level 0..bigo-city-levels, bigo-city-terrace high each) read off a smooth value noise.
@@ -52,6 +53,7 @@ enum { BIGO_PICKUP_CRATE = 0, BIGO_PICKUP_SHRINE = 1 };
 #define BIGO_CITY_MAX_LANDMARKS 24
 #define BIGO_CITY_ROUTE_MAX     48
 #define BIGO_CITY_TAKEN_MAX     1024
+#define BIGO_CITY_OPEN_MAX      32
 
 typedef struct {
     unsigned id;          /* stable across rebuilds: hash(seed, block, index) */
@@ -69,7 +71,10 @@ typedef struct {
 typedef struct {
     unsigned seed;
     int cbx, cbz;                       /* the centre block of the last build */
+    float fx, fz;                       /* where the last build was seen from */
     int built;
+    unsigned open[BIGO_CITY_OPEN_MAX];  /* the founder's buildings that are walk-in right now */
+    int open_count;
     int block, street, pitch, terrace;  /* the PARENA grid, cached per build */
     /* the last build's summary */
     int boxes, prefab_buildings, shell_buildings, ramps, landmarks;
@@ -91,10 +96,12 @@ void bigo_city_init(BigoCity *c, unsigned seed);
 
 /* Writes the blocks around (cbx, cbz) into lvl (which is cleared first). Returns the box count. */
 int bigo_city_build(BigoCity *c, CustomLevelData *lvl, int cbx, int cbz);
+/* The same, seen from (fx, fz): the window follows with some slack, and detail goes where it shows from there. */
+int bigo_city_build_at(BigoCity *c, CustomLevelData *lvl, float fx, float fz);
 
-/* The block a world position is in, and 1 if the player at (x, z) is far enough from the centre to build again. */
+/* The block a world position is in, and 1 if the player at (x, z) has moved far enough to build again. */
 int bigo_city_block_of(const BigoCity *c, float v);
-int bigo_city_needs_recenter(const BigoCity *c, float x, float z);
+int bigo_city_needs_refresh(const BigoCity *c, float x, float z);
 
 /* The terrace level of intersection (i, j), and its world height. */
 int bigo_city_level(const BigoCity *c, int i, int j);

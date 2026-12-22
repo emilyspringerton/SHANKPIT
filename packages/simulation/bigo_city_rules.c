@@ -13,8 +13,13 @@ int bigo_city_terrace();
 int bigo_city_levels();
 int bigo_city_noise_period();
 int bigo_city_radius();
-int bigo_city_detail_ring();
-int bigo_city_recenter();
+int bigo_city_refresh_m();
+int bigo_city_slack_m();
+int bigo_city_open_m();
+int bigo_city_keep_m();
+int bigo_city_core_size();
+int bigo_city_facade_size();
+int bigo_city_min_angle();
 int bigo_city_district_period();
 int bigo_city_district(int);
 int bigo_city_lots(int, int);
@@ -55,12 +60,32 @@ int bigo_city_radius(void) {
     return 3;
 }
 
-int bigo_city_detail_ring(void) {
-    return 1;
+int bigo_city_refresh_m(void) {
+    return 16;
 }
 
-int bigo_city_recenter(void) {
-    return 1;
+int bigo_city_slack_m(void) {
+    return 24;
+}
+
+int bigo_city_open_m(void) {
+    return 130;
+}
+
+int bigo_city_keep_m(void) {
+    return 165;
+}
+
+int bigo_city_core_size(void) {
+    return 12;
+}
+
+int bigo_city_facade_size(void) {
+    return 20;
+}
+
+int bigo_city_min_angle(void) {
+    return 40;
 }
 
 int bigo_city_district_period(void) {

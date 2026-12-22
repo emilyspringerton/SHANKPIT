@@ -49,6 +49,8 @@ static unsigned int g_brick_commit_serial = 0;   /* bumps whenever the committed
  * goes, instead of hanging in the air. Zero per-tick cost: it runs on load and on damage only. */
 static StructureGraph g_brick_struct;
 static int g_brick_struct_active = 0;
+static int g_brick_streaming = 0;   /* inside brick_world_stream_begin / _end */
+static const CustomLevelData *g_brick_struct_pending = NULL;   /* streamed level whose piece graph waits for the first hit */
 #define BRICK_STRUCTURE_WELD 0.05f   /* authored flush faces are joints; a real gap is not */
 /* Defined below, after the static-geometry probe (both are used by the match reset / flush above). */
 static int brick_world_structure_tick(void);
@@ -74,6 +76,7 @@ static inline float brick_world_rand01(void) {
 }
 
 static inline void brick_world_set_authority(int authoritative) { g_brick_authority = authoritative ? 1 : 0; }
+static inline int brick_world_export_damage(LevelBrickCell *out, int max);
 static inline int brick_world_is_active(void) { return g_brick_active; }
 static inline unsigned int brick_world_commit_serial(void) { return g_brick_commit_serial; }
 
@@ -313,6 +316,11 @@ static void brick_world_structure_sync(void) {
  * bigger than BF_CHUNK_CELLS) is left standing, exactly like the cell pass's own "too big to
  * animate" rule, rather than half-detached. */
 static int brick_world_structure_tick(void) {
+    if (g_brick_struct_pending && !g_brick_streaming) {
+        brick_world_structure_build(g_brick_struct_pending);
+        g_brick_struct_pending = NULL;
+        for (int i = 0; i < g_brick_struct.node_count; i++) if (g_brick_struct.failed[i]) g_brick_struct.dropped[i] = 1;
+    }
     if (!g_brick_struct_active) return 0;
     int total_dropped = 0;
     for (int pass = 0; pass < 3; pass++) {
@@ -349,13 +357,44 @@ static inline int brick_world_structure_is_active(void) { return g_brick_struct_
 static inline int brick_world_structure_unsupported(void) { return structure_unsupported_count(&g_brick_struct); }
 static inline int brick_world_structure_failed(void) { return structure_failed_count(&g_brick_struct); }
 
+/* brick_world_stream_begin / _end -- around level_boxes_apply_to_physics when a streamed world (BIG_O's city) refreshes
+ * the level AROUND a running game, instead of loading one. _begin carries the damage over to `next`: every carved wall
+ * that is still there, box for box, whatever its new index. Until _end, an init keeps the loose brick in the air and
+ * leaves the piece graph (most of the cost) to the first hit, which takes whatever the load rules would drop as
+ * standing: a building streamed in with part of its detail is not a ruin. `next` must outlive the refresh. */
+static inline void brick_world_stream_begin(const CustomLevelData *prev, CustomLevelData *next) {
+    g_brick_streaming = 1;
+    next->brick_damage_count = 0;
+    if (!prev || !g_brick_active) return;
+    static LevelBrickCell cells[LEVEL_BOXES_MAX_BRICK_CELLS];
+    static int to[LEVEL_BOXES_MAX];          /* old wall -> new wall + 1; -1 = gone; 0 = not looked up */
+    memset(to, 0, sizeof to);
+    int n = brick_world_export_damage(cells, LEVEL_BOXES_MAX_BRICK_CELLS);
+    for (int i = 0; i < n; i++) {
+        int w = cells[i].wall;
+        if (w < 0 || w >= prev->count) continue;
+        if (!to[w]) {
+            const LevelBox *a = &prev->boxes[w];
+            to[w] = -1;
+            for (int k = 0; k < next->count; k++) {
+                const LevelBox *b = &next->boxes[k];
+                if (a->x == b->x && a->y == b->y && a->z == b->z && a->w == b->w && a->h == b->h && a->d == b->d) { to[w] = k + 1; break; }
+            }
+        }
+        if (to[w] < 0) continue;
+        cells[i].wall = to[w] - 1;
+        next->brick_damage[next->brick_damage_count++] = cells[i];
+    }
+}
+static inline void brick_world_stream_end(void) { g_brick_streaming = 0; }
+
 static inline void brick_world_init_from_level(const CustomLevelData *lvl) {
     brick_world_install_ai_hooks();
     bf_reset(&g_brick);
     g_brick.static_probe = brick_world_static_probe;
     g_brick_static_n = 0;
     g_brick_active = 0;
-    if (g_brick_bodies_ready) bb_clear(&g_brick_bodies);
+    if (g_brick_bodies_ready && !g_brick_streaming) bb_clear(&g_brick_bodies);
     g_brick_resend_n = 0;
     g_brick_refresh_next_ms = 0;
     g_brick_commit_serial++;
@@ -399,7 +438,9 @@ static inline void brick_world_init_from_level(const CustomLevelData *lvl) {
     }
     /* the piece graph, and one load-time pass: a structure the rules say cannot hold itself comes down
        now (and is committed before the first frame) instead of hanging there until someone shoots it */
-    brick_world_structure_build(lvl);
+    g_brick_struct_pending = NULL;
+    if (g_brick_streaming) { g_brick_struct_active = 0; g_brick_struct_pending = lvl; }
+    else brick_world_structure_build(lvl);
     if (brick_world_structure_tick() > 0 && bf_rebuild(&g_brick)) brick_world_commit();
     g_brick.fresh_count = 0;
     g_phys_map_hitscan_hook = brick_world_on_hitscan;
