@@ -168,6 +168,8 @@ void SDL_SetModState(SDL_Keymod m) { g_mod = m; }
 Uint32 SDL_GetMouseState(int *x, int *y) { if (x) *x = g_mx; if (y) *y = g_my; return g_mbuttons; }
 int SDL_SetRelativeMouseMode(SDL_bool on) { g_rel_mouse = on ? 1 : 0; return 0; }
 SDL_bool SDL_GetRelativeMouseMode(void) { return g_rel_mouse ? SDL_TRUE : SDL_FALSE; }
+/* no pointer to move on a touch screen: only what SDL_GetMouseState reports changes */
+void SDL_WarpMouseInWindow(SDL_Window *w, int x, int y) { (void)w; g_mx = x; g_my = y; }
 void SDL_StartTextInput(void) { g_text_on = 1; if (g_app) ANativeActivity_showSoftInput(g_app->activity, ANATIVEACTIVITY_SHOW_SOFT_INPUT_IMPLICIT); }
 void SDL_StopTextInput(void) { g_text_on = 0; if (g_app) ANativeActivity_hideSoftInput(g_app->activity, 0); }
 

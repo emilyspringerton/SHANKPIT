@@ -27,7 +27,7 @@
  * sh_regen_delay_ticks()/sh_regen_interval_ticks(), which round up. */
 
 #include <stdio.h>
-#include "protocol.h"
+#include "../common/protocol.h"
 #include "shield_regen_rules.h"
 
 /* A host-installed curve for one body (a character mod's own tick value). Same shape as physics.h's

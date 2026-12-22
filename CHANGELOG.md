@@ -1,3 +1,6 @@
+## 2026-12-22
+- fix(ci): **the no-Java Android APK and the Bazel packages build again.** `android-og/native/og_sdl.c` gains `SDL_WarpMouseInWindow` (the WoW mouse controls call it; our SDL stand-in did not have it). `shield_regen.h` includes `../common/protocol.h`, so `witness_ai.c` compiles without the Makefile's `-Ipackages/common`.
+
 ## 2026-12-21
 - feat(camera): **WoW / GFD mouse controls and a much longer zoom.** Founder: "zoom out more with the mouse wheel and then move the camera with leftclick and move the char and camera with right click just like how GFD works in the survival wasm".
   - Left drag turns the camera, right drag the hero and the camera, both run; arrows turn; the wheel goes to 90 units (was 20). A click fires at the cursor, Shift+click holds the trigger. SURVIVAL's rules as a shared PARENA mod (`camera/mouse_drag_mod`).
