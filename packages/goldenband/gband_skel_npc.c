@@ -296,7 +296,7 @@ int gband_skel_npc_kit_ready(int kit_index) {
     return g_kits[kit_index].ready;
 }
 
-#define MAX_NPC_SLOTS 32
+#define MAX_NPC_SLOTS 256   /* player slots (MAX_CLIENTS, 70), then APOCALYPSE_CITY's bodies. At 32 a body in a higher slot was never drawn */
 static GSeqPlayer g_idle_players[MAX_NPC_SLOTS];
 static GSeqPlayer g_walk_players[MAX_NPC_SLOTS];
 static GSeqPlayer g_greet_players[MAX_NPC_SLOTS]; /* S470 -- only sampled when kit->has_greet */

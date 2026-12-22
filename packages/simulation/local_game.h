@@ -2568,7 +2568,7 @@ static void update_projectiles(unsigned int now_ms) {
 void local_update(float fwd, float str, float yaw, float pitch, int shoot, int weapon_req, int jump, int crouch, int reload, int ability, int ability2, int bike, void *server_context, unsigned int cmd_time) {
     PlayerState *p0 = &local_state.players[0];
     const float dt = SHANKPIT_NET_FIXED_DT;
-    if (local_state.game_mode == MODE_STORY || local_state.game_mode == MODE_STORY_CAVE || local_state.game_mode == MODE_ZOMBIES || local_state.game_mode == MODE_SURVIVAL) {
+    if (local_state.game_mode == MODE_STORY || local_state.game_mode == MODE_STORY_CAVE || local_state.game_mode == MODE_ZOMBIES || local_state.game_mode == MODE_SURVIVAL || local_state.game_mode == MODE_APOC) {
         /* EMILY/BACKLOG.md SECTION 536 follow-up ("server-authoritative day/night sync"): this IS
          * the authoritative tick for a local (non-networked) story match -- same real-time-to-sim-
          * minutes rate (DAY_NIGHT_MINUTES_PER_REAL_SEC) the old client-local render-loop tick used,
@@ -2859,7 +2859,8 @@ void local_update(float fwd, float str, float yaw, float pitch, int shoot, int w
         }
         if (i > 0 && p->active && p->state != STATE_DEAD) {
             if ((local_state.game_mode == MODE_STORY || local_state.game_mode == MODE_STORY_CAVE ||
-                 local_state.game_mode == MODE_TYLER || local_state.game_mode == MODE_ZOMBIES || local_state.game_mode == MODE_SURVIVAL) &&
+                 local_state.game_mode == MODE_TYLER || local_state.game_mode == MODE_ZOMBIES || local_state.game_mode == MODE_SURVIVAL ||
+                 local_state.game_mode == MODE_APOC) &&
                 local_state.story_phase == STORY_PHASE_PLAYING) {
                 if (!p->in_vehicle) {
                     MoveIntent bot_move_intent = {
@@ -3019,7 +3020,7 @@ void local_init_match(int num_players, int mode) {
      * entry is a deliberate change from an earlier "one persistent, whole-session instance"
      * exception this clock used to be -- now consistent with every other ServerState field this
      * function already resets (story_phase, story_boss, story_rift, ...). */
-    if (mode == MODE_STORY || mode == MODE_STORY_CAVE || mode == MODE_ZOMBIES || mode == MODE_SURVIVAL) {
+    if (mode == MODE_STORY || mode == MODE_STORY_CAVE || mode == MODE_ZOMBIES || mode == MODE_SURVIVAL || mode == MODE_APOC) {
         day_night_clock_init(&local_state.story_clock, (unsigned int)time(NULL), 8);
     }
     story_clear_swarm();

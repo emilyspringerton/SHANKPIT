@@ -1,5 +1,6 @@
 /* apps/lobby/src/bigo_client.c -- see bigo_client.h. Immediate-mode GL, the same 1280x720 HUD ortho as the race/VIP. */
 #include "bigo_client.h"
+#include "game_hud.h"
 
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_opengl.h>
@@ -498,24 +499,26 @@ static void star2d(float cx, float cy, float rad, float r, float g, float b, flo
     }
     glEnd();
 }
+const char *bigo_client_shield_note = "";     /* main.c says: the shield's own clock, the scent canister's */
+unsigned bigo_client_scent_ms = 0;
 int bigo_heat_cool_delay_ms(void);
 static void draw_heat(const BigoRun *r, unsigned now_ms) {
     int blink = (now_ms / 250u) & 1u;
     for (int k = 0; k < 5; k++) {
-        float x = 640.0f + ((float)k - 2.0f) * 34.0f, y = 600.0f;
+        float x = 640.0f + ((float)k - 2.0f) * 34.0f, y = 648.0f;
         int on = k < r->stars;
         star2d(x, y, 14.0f, 0.0f, 0.0f, 0.0f, 0.45f, 1);
         if (on && (r->wanted != BIGO_WANTED_COOLING || blink)) star2d(x, y, 13.0f, 1.0f, 0.82f, 0.2f, 1.0f, 1);
         star2d(x, y, 13.0f, on ? 1.0f : 0.6f, on ? 0.9f : 0.6f, on ? 0.5f : 0.65f, on ? 1.0f : 0.5f, 0);
     }
-    if (r->wanted == BIGO_WANTED_SEEN) text2d_c("THE MEN SEE YOU", 640, 572, 1.6f, 1.0f, blink ? 0.25f : 0.5f, 0.25f);
-    else if (r->wanted == BIGO_WANTED_CROWS) text2d_c("THE CROWS SEE YOU   GET UNDER COVER", 640, 572, 1.6f, 1.0f, blink ? 0.55f : 0.75f, 0.3f);
+    if (r->wanted == BIGO_WANTED_SEEN) text2d_c("THE MEN SEE YOU", 640, 626, 1.6f, 1.0f, blink ? 0.25f : 0.5f, 0.25f);
+    else if (r->wanted == BIGO_WANTED_CROWS) text2d_c("THE CROWS SEE YOU   GET UNDER COVER", 640, 626, 1.6f, 1.0f, blink ? 0.55f : 0.75f, 0.3f);
     else if (r->wanted == BIGO_WANTED_SEARCHING) {   /* the shield's countdown, for your good name */
         int left = bigo_heat_cool_delay_ms() - (int)(now_ms - r->chaos_ms);
         char buf[48];
         snprintf(buf, sizeof buf, "STAY OUT OF SIGHT  %.1f", (float)(left > 0 ? left : 0) / 1000.0f);
-        text2d_c(buf, 640, 572, 1.6f, 1.0f, 0.7f, 0.3f);
-    } else if (r->wanted == BIGO_WANTED_COOLING) text2d_c("THEY ARE LOSING YOU", 640, 572, 1.6f, 0.5f, 0.9f, 1.0f);
+        text2d_c(buf, 640, 626, 1.6f, 1.0f, 0.7f, 0.3f);
+    } else if (r->wanted == BIGO_WANTED_COOLING) text2d_c("THEY ARE LOSING YOU", 640, 626, 1.6f, 0.5f, 0.9f, 1.0f);
 }
 
 void bigo_client_car_hud(const BigoRun *r, const ServerState *s, unsigned now_ms) {
@@ -528,10 +531,10 @@ void bigo_client_car_hud(const BigoRun *r, const ServerState *s, unsigned now_ms
         const BuggyState *b = &s->buggies[k];
         float hull = (float)b->health / 300.0f;
         snprintf(buf, sizeof buf, "%d KM/H", bigo_cars_kmh(b));
-        text2d_c(buf, 640, 166, 3.2f, 1.0f, 1.0f, 1.0f);   /* over the hotbar: the corners are the old HUD's */
-        rect2d(538, 128, 204, 12, 0.0f, 0.0f, 0.0f, 0.6f);
-        rect2d(540, 130, 200.0f * (hull < 0.0f ? 0.0f : hull > 1.0f ? 1.0f : hull), 8, hull < 0.35f ? 1.0f : 0.4f, hull < 0.35f ? 0.3f : 0.9f, 0.3f, 0.95f);
-        text2d_c(hull <= 0.25f && ((now_ms / 250u) & 1u) ? "GET OUT  F   SHE IS GOING TO BLOW" : "F  OUT   SPACE  HANDBRAKE", 640, 112, 1.4f, 0.85f, 0.85f, 0.9f);
+        text2d_c(buf, 640, 196, 3.2f, 1.0f, 1.0f, 1.0f);   /* over the buttons */
+        rect2d(538, 158, 204, 12, 0.0f, 0.0f, 0.0f, 0.6f);
+        rect2d(540, 160, 200.0f * (hull < 0.0f ? 0.0f : hull > 1.0f ? 1.0f : hull), 8, hull < 0.35f ? 1.0f : 0.4f, hull < 0.35f ? 0.3f : 0.9f, 0.3f, 0.95f);
+        text2d_c(hull <= 0.25f && ((now_ms / 250u) & 1u) ? "GET OUT  F   SHE IS GOING TO BLOW" : "F  OUT   SPACE  HANDBRAKE", 640, 150, 1.4f, 0.85f, 0.85f, 0.9f);
     } else if (!h->in_vehicle) {
         for (int i = 0; i < MAX_BUGGIES; i++) {
             const BuggyState *b = &s->buggies[i];
@@ -550,37 +553,48 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
     unsigned t_ms = (r->phase == BIGO_PHASE_DEAD ? r->end_ms : now_ms) - r->start_ms;
     char buf[128];
     snprintf(buf, sizeof buf, "%02u:%02u", t_ms / 60000u, (t_ms / 1000u) % 60u);
-    text2d_c(buf, 640, 680, 3.2f, 1.0f, 1.0f, 1.0f);
-    snprintf(buf, sizeof buf, "KILLS %d   LEVEL %d   BEST %d", r->kills, r->level + 1, r->best_score);
-    text2d_c(buf, 640, 650, 1.6f, 0.85f, 0.85f, 0.9f);
-    if (c) {
-        int bx = bigo_city_block_of(c, hero->x), bz = bigo_city_block_of(c, hero->z);
-        snprintf(buf, sizeof buf, "%s  %d,%d", bigo_city_district_name(bigo_city_district_of(c, bx, bz)), bx, bz);
-        text2d_c(buf, 640, 630, 1.3f, 0.6f, 0.65f, 0.7f);
-    }
+    gh_panel(560, 672, 160, 34);
+    gh_text_c(buf, 640, 678, 3.0f, 1.0f, 1.0f, 1.0f);
     draw_heat(r, now_ms);
-    /* XP across the bottom */
-    float need = (float)bigo_run_xp_needed(r), f = need > 0.0f ? (float)r->xp / need : 0.0f;
-    if (f > 1.0f) f = 1.0f;
-    rect2d(340, 6, 600, 9, 0.0f, 0.0f, 0.0f, 0.6f);
-    rect2d(341, 7, 598.0f * f, 7, 0.35f, 0.7f, 1.0f, 0.95f);
-    /* Flow: a bar up the right edge, the three tiers marked */
-    {
-        float x = 1236.0f, y0 = 180.0f, h = 300.0f, ff = (float)r->flow / 300.0f;
+    {   /* the bar over the bar: XP. Q and G over it; E is the gun's own */
+        float need = (float)bigo_run_xp_needed(r);
         int tier = bigo_run_tier(r);
-        float pulse = 0.5f + 0.5f * sinf((float)now_ms * 0.01f);
-        rect2d(x - 3, y0 - 3, 22, h + 6, 0.0f, 0.0f, 0.0f, 0.6f);
-        rect2d(x, y0, 16, h * ff, tier ? 1.0f : 0.5f, tier ? 0.55f + 0.3f * pulse : 0.4f, tier ? 0.95f : 0.6f, 0.95f);
-        for (int k = 1; k < 3; k++) rect2d(x - 4, y0 + h * (float)k / 3.0f, 24, 2, 1.0f, 1.0f, 1.0f, 0.8f);
-        text2d_c("FLOW", x + 8, y0 - 22, 1.4f, 0.9f, 0.8f, 1.0f);
-        snprintf(buf, sizeof buf, "%d", r->flow);
-        text2d_c(buf, x + 8, y0 + h + 10, 1.6f, 1.0f, 1.0f, 1.0f);
-        const char *un = bigo_run_ult_name(r->ult);
-        text2d(un, 1222.0f - text_w(un, 1.5f), y0 + h + 34, 1.5f, 1.0f, 0.85f, 0.4f);
-        if (tier) {
-            snprintf(buf, sizeof buf, "Q  %d", tier * 100);
-            text2d(buf, 1222.0f - text_w(buf, 2.0f), y0 + h + 54, 2.0f, 1.0f, 0.55f + 0.3f * pulse, 0.95f);
+        unsigned cd = bigo_client_scent_ms;
+        gh_xp(need > 0.0f ? (float)r->xp / need : 0.0f);
+        float x = gh_slots_x(3), y = GH_SLOT_Y;
+        gh_slot(x, y, "Q", GH_ICON_ULT, tier ? 0.0f : 1.0f - (float)r->flow / 100.0f, 0.0f, tier, tier > 2 ? 1.0f : 0.8f, tier > 1 ? 0.8f : 0.4f, tier > 2 ? 0.3f : 1.0f);
+        if (tier) { snprintf(buf, sizeof buf, "%s %d", bigo_run_ult_name(r->ult), tier * 100); gh_text_r(buf, x - 10.0f, y + 18.0f, 1.5f, 1.0f, 0.82f, 0.25f); }
+        static int most = 1;
+        if (hero->ability_cooldown <= 0) most = 1; else if (hero->ability_cooldown > most) most = hero->ability_cooldown;
+        gh_slot(x + 54.0f, y, "E", GH_ICON_HAND, hero->ability_cooldown > 0 ? (float)hero->ability_cooldown / (float)most : 0.0f, (float)hero->ability_cooldown / 60.0f, 1, 0.35f, 0.8f, 1.0f);
+        gh_slot(x + 108.0f, y, "G", GH_ICON_SCENT, (float)cd / 2000.0f, (float)cd / 1000.0f, 1, 0.95f, 0.4f, 0.85f);
+    }
+    {   /* you */
+        GhUnit u = { "THE BIG O", 8, r->level + 1, hero->health, r->max_hp > 0 ? r->max_hp : 100, hero->shield, 100, bigo_client_shield_note, (float)r->flow / 300.0f, buf, { 0.62f, 0.50f, 0.28f }, 1.0f };
+        snprintf(buf, sizeof buf, "FLOW %d", r->flow);
+        gh_unit(&u, 14.0f, 706.0f);
+    }
+    if (c) {   /* where, and who else is */
+        char under[48];
+        int bx = bigo_city_block_of(c, hero->x), bz = bigo_city_block_of(c, hero->z);
+        gh_map_begin(c, hero->x, hero->z, hero->yaw, 260.0f);
+        for (int k = 0; k < c->pickup_count; k++) {
+            const BigoPickup *q = &c->pickups[k];
+            if (q->taken) continue;
+            if (q->kind == BIGO_PICKUP_CRATE) gh_map_dot(q->x, q->z, 1.6f, 0.75f, 0.60f, 0.35f, 0);
+            else if (q->kind == BIGO_PICKUP_SHRINE) gh_map_dot(q->x, q->z, 3.2f, 1.0f, 0.85f, 0.25f, 0);
+            else gh_map_dot(q->x, q->z, 2.6f, q->kind == BIGO_PICKUP_SHIELD ? 0.3f : 1.0f, q->kind == BIGO_PICKUP_SHIELD ? 0.6f : 0.45f, q->kind == BIGO_PICKUP_SHIELD ? 1.0f : 0.2f, 0);
         }
+        for (int i = 1; i < MAX_CLIENTS; i++) {
+            const PlayerState *q = &s->players[i];
+            int kind = q->active && q->state != STATE_DEAD ? bigo_run_target_kind(s, i) : 0;
+            if (kind == 1) gh_map_dot(q->x, q->z, 2.0f, 0.9f, 0.2f, 0.15f, 0);
+            else if (kind == 2) gh_map_dot(q->x, q->z, 3.6f, 0.6f, 0.95f, 0.3f, 1);
+            else if (kind == 4) gh_map_dot(q->x, q->z, 2.6f, 1.0f, 1.0f, 1.0f, r->stars > 0);
+        }
+        if (r->launcher_drop.strain) gh_map_dot(r->launcher_drop.x, r->launcher_drop.z, 3.2f, 1.0f, 0.45f, 0.2f, 1);
+        snprintf(under, sizeof under, "%s", bigo_city_district_name(bigo_city_district_of(c, bx, bz)));
+        gh_map_end(under);
     }
     /* what they did to you: the edges of the screen */
     if (now_ms < r->frost_until_ms || now_ms < r->rot_until_ms) {
@@ -591,24 +605,20 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         rect2d(0, 26, 26, 668, cr, cg, cb, 0.28f); rect2d(1254, 26, 26, 668, cr, cg, cb, 0.28f);
         text2d_c(cold && now_ms < r->rot_until_ms ? "SLOWED  ROTTING" : cold ? "SLOWED" : "ROTTING", 640, 180, 1.8f, cr, cg, cb);
     }
-    /* the harvest, left, under the cards and over the chat: a row a colour, what you have of the next splice, a mark per splice */
-    {
-        float y = 396.0f;
-        rect2d(16.0f, y - 98.0f, 270.0f, 122.0f, 0.0f, 0.0f, 0.0f, 0.45f);
-        text2d("DNA", 24.0f, y + 6.0f, 1.4f, 0.7f, 0.7f, 0.75f);
+    {   /* the harvest: what you have of each colour's next splice, a mark per splice */
+        char n[24];
+        float y = GH_TRACK_Y;
+        snprintf(n, sizeof n, "%d KILLS", r->kills);
+        y = gh_track_head("HARVEST", n, y);
         for (int k = 1; k < BIGO_STRAINS; k++) {
             float cr, cg, cb;
-            int need = bigo_run_dna_need(r, k);
-            y -= 18.0f;
             bigo_client_strain_rgb(k, &cr, &cg, &cb);
-            text2d(bigo_run_strain_name(k), 24.0f, y, 1.2f, cr, cg, cb);
-            for (int i = 0; i < need; i++) rect2d(104.0f + (float)i * 9.0f, y, 7, 9, i < r->dna[k] ? cr : 0.2f, i < r->dna[k] ? cg : 0.2f, i < r->dna[k] ? cb : 0.22f, 0.9f);
-            if (!need) text2d("FULL", 104.0f, y, 1.2f, cr, cg, cb);
-            for (int i = 0; i < r->spliced[k]; i++) rect2d(200.0f + (float)i * 12.0f, y, 9, 9, 1.0f, 1.0f, 1.0f, 0.95f);
+            y = gh_track_dna(bigo_run_strain_name(k), r->dna[k], bigo_run_dna_need(r, k), r->spliced[k], y, cr, cg, cb);
         }
+        snprintf(n, sizeof n, "%d", r->best_score);
+        gh_track_line("BEST SCORE", n, y - 4.0f, 0.8f, 0.8f, 0.85f);
     }
-    /* your cards, top left (the quest card owns the top right) */
-    draw_pack(r, s, 24.0f, 700.0f - 24.0f, now_ms);
+    draw_pack(r, s, 24.0f, 596.0f, now_ms);   /* your cards, under your portrait */
     if (now_ms < r->toast_until_ms) text2d_c(r->toast, 640, 520, 2.2f, k_gold[0], k_gold[1], k_gold[2]);
     if (r->borrowed_until_ms && r->phase == BIGO_PHASE_PLAY) {   /* Borrowed Time: the screen says how long */
         snprintf(buf, sizeof buf, "%.1f", (float)(r->borrowed_until_ms > now_ms ? r->borrowed_until_ms - now_ms : 0u) / 1000.0f);

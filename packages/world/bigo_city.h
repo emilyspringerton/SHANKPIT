@@ -73,6 +73,7 @@ typedef struct {
     int cbx, cbz;                       /* the centre block of the last build */
     float fx, fz;                       /* where the last build was seen from */
     int built;
+    int pinned;                         /* a fixed map: the window stays where it is, only the detail follows */
     unsigned open[BIGO_CITY_OPEN_MAX];  /* the founder's buildings that are walk-in right now */
     int open_count;
     int block, street, pitch, terrace;  /* the PARENA grid, cached per build */

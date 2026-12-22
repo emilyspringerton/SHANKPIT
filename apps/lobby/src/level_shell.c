@@ -614,6 +614,9 @@ static void draw_notice(void) {
     if (notice_live()) draw_text_centered(g_notice, LS_BANNER_Y - 56.0f, 2.0f, 0.9f, 0.9f, 0.95f);
 }
 
+static int g_quiet = 0;
+void level_shell_quiet(int on) { g_quiet = on; }
+
 void level_shell_draw(const level_shell_view *v) {
     int w = 0, h = 0, dirty = 0, banner, st;
     const uint8_t *fb;
@@ -674,7 +677,7 @@ void level_shell_draw(const level_shell_view *v) {
         return;
     }
     g_have_frame = 0;
-    banner = level_host_banner(&g_lh);
+    banner = g_quiet ? 0 : level_host_banner(&g_lh);
     if (!banner && !level_host_message(&g_lh)[0] && !notice_live() && !arcade_cabinet_prompt()) return;
     begin_2d();
     if (v) glViewport(v->vp_x, v->vp_y, v->vp_w, v->vp_h);

@@ -21,12 +21,12 @@
 typedef struct {
     int alive, side, strain, hp, max_hp;
     float x, y, z, yaw;
-    unsigned bite_ms, frost_until_ms, rot_until_ms, rot_ms;
+    unsigned bite_ms, frost_until_ms, rot_until_ms, rot_ms, stun_until_ms;
     int hurt;                     /* gathered during a tick, landed at its end: neither side strikes first */
     int hurt_frost, hurt_rot;
 } WarUnit;
 
-typedef struct { int active, side; float x, y, z; } WarHero;   /* the host fills these in before every tick */
+typedef struct { int active, side, hidden; float x, y, z; } WarHero;   /* the host fills these in before every tick */
 
 typedef struct {
     int core_hp;

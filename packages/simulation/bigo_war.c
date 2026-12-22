@@ -206,6 +206,7 @@ static void walk(BigoWar *w, WarUnit *u, float tx, float tz, float dt) {
 
 static void think(BigoWar *w, int i, float dt) {
     WarUnit *u = &w->units[i];
+    if (!due(w->now_ms, u->stun_until_ms)) return;
     float sight = (float)war_sight_units(), best = sight * sight;
     int foe = -1, hero = -1;
     for (int k = 0; k < WAR_UNITS_MAX; k++) {
@@ -216,7 +217,7 @@ static void think(BigoWar *w, int i, float dt) {
     }
     for (int h = 0; h < WAR_HEROES_MAX; h++) {
         const WarHero *p = &w->heroes[h];
-        if (!p->active || p->side == u->side) continue;
+        if (!p->active || p->hidden || p->side == u->side) continue;
         float dx = p->x - u->x, dz = p->z - u->z, dy = p->y - u->y, d = dx * dx + dz * dz + dy * dy;
         if (d < best) { best = d; foe = -1; hero = h; }
     }

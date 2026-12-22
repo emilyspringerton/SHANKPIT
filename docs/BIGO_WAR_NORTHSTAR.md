@@ -1,7 +1,6 @@
 # BIG_O WAR: your horde fights my horde
 
-*2026-12-22. Status: the rules exist, are tested and simulated headless (`packages/simulation/bigo_war.c`). Not in the game yet:
-no mode, no server, nothing on screen.*
+*2026-12-22. Status: playable offline against a bot as **APOCALYPSE_CITY**, the second tile on the menu. Not online yet.*
 
 Founder: "i mean its not pvp right now ... how do we evolve it into a multi player pvp wehere your horder fights my horde" ... "ok so there
 are 3 teams nueuteral and the pvpers it can be a bit like dota and bring in the rules of REDGARDEN". With it came pasted AI
@@ -53,12 +52,26 @@ hold it and a trainer can run many.
 - Later, if the match needs them: REDGARDEN's shop, the Kings, synergy decay, The Men sent at the leader, a wall that drops at 4:00.
 - Not planned: city blocks that change sides (REDGARDEN's card-game grid; the founder cancelled that game as boring).
 
+## APOCALYPSE_CITY: the first version you can play
+
+Founder: "i want a hybrid of both games i want the shooter but lets bring in the heroes too! adding 3 additional abilities ... call it
+APOCALPSE_CITY" (spelled APOCALYPSE_CITY on the menu).
+
+- `apoc.c` is one match: the war, up to 20 heroes, abilities, and a rival that only sets a player's inputs. A hero is an ordinary player
+  slot, so guns, shields and death are the engine's.
+- Ten kinds of ability (shot, charge, pull, ground, blast, heal, shield, to the front, unseen, bomb), three to a hero. Q, E, F because
+  W walks. Against a player an ability does 30 % of its power, so one key never kills from full.
+- The city does not move here: both cores and the avenue always stand, and only the detail follows you.
+- `make sim-apoc`, one opponent a hero from both sides: most matches run the full 10 minutes, and the cores rarely break. THE MORRIGAN, MICHAEL
+  and GUNNR won theirs, DOC WHEEL and BELETH lost theirs. Far too few matches to balance on, and the bots miss a lot.
+
 ## Order of work
 
 1. ~~Rules, tests, simulator.~~ Done.
-2. **Two people online.** Mode 113: the server owns the war and the city, the war packet, bodies drawn and shot at, cores, a HUD with
+2. ~~One player against a bot, with heroes.~~ Done (APOCALYPSE_CITY).
+3. **Two people online.** Mode 113: the server owns the war and the city, the war packet, bodies drawn and shot at, cores, a HUD with
    both next waves. Bots take empty seats. *The first version to play; decide here whether it is fun.*
-3. **Your BIG_O in it.** Cards without the pause, the pack, Ultimates, heat: lift `bigo_run` from one hero to one per player.
-4. **Teams**, up to 10v10, more avenues, and what is worth taking from REDGARDEN.
-5. **Trained bots.** The slow half (which colour, farm or push) first: it is a small discrete choice on this struct. Aim and movement stay
+4. **Your BIG_O in it.** Cards without the pause, the pack, Ultimates, heat: lift `bigo_run` from one hero to one per player.
+5. **Teams**, up to 10v10, more avenues, and what is worth taking from REDGARDEN.
+6. **Trained bots.** The slow half (which colour, farm or push) first: it is a small discrete choice on this struct. Aim and movement stay
    scripted until that works. The league of past versions (PFSP) comes after there is one bot worth beating.

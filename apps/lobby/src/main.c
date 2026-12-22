@@ -89,6 +89,9 @@ static int g_drawing_local_third_person = 0;
 #include "hamr_world_host.h" /* SURVIVAL = Hamr World: PARENA's survival game, native (hamr_world_host.c) */
 #include "race_client.h"   /* BEDROCK RACERS: HUD, rally car, sounds, the race cabinet (SECTION 656) */
 #include "race_host.h"     /* BEDROCK RACERS: the cabinet's local race server + bot processes */
+#include "game_hud.h"      /* the match HUD: portrait, map, tracker, buttons */
+static int hud_own(void);   /* PLAY or APOCALYPSE_CITY is on and draws its own HUD: the stock bars and prompts stay out */
+#include "apoc_client.h"   /* APOCALYPSE_CITY: its HUD, cores and effects */
 #include "bigo_client.h"   /* BIG_O: the run's HUD, effects, pickups and its CONSTRUCT machine */
 #include "vip_client.h"    /* PROTECT THE VIP: HUD, beacons, the VIP marker, the cabinet and its local server */
 #include "arcade_cabinet.h"
@@ -3105,6 +3108,7 @@ static void bigo_award_xp(int total, float kx, float kz, const char *what) {
         total = out[0];
     }
 say:;
+    if (hud_own()) return;   /* a run counts its own kills */
     char m[64]; snprintf(m, sizeof(m), "+%d XP (%s) total %d", total, what, g_xp);
     chat_pane_push(m);
 }
@@ -3487,6 +3491,7 @@ typedef enum {
     LOBBY_EDITMAP,   /* kanban #517/#530: EDIT MAP mode */
     LOBBY_CONSTRUCT, /* SECTION 638 ARCADE-0: the CONSTRUCT hub (the arcade cabinet), a top-level tile outside SURVIVAL */
     LOBBY_PLAY,      /* BIG_O 2026-12-21: the one button -- a BIG_O run */
+    LOBBY_APOC,      /* APOCALYPSE_CITY 2026-12-22: the second button -- heroes, your horde against theirs */
     LOBBY_COUNT
 } LobbyAction;
 
@@ -3518,7 +3523,8 @@ static const char *LOBBY_LABELS[LOBBY_COUNT] = {
     "LAB",
     "EDIT MAP",
     "CONSTRUCT",
-    "PLAY"
+    "PLAY",
+    "APOCALYPSE_CITY"
 };
 
 // APPS page -- founder real-time, 2026-09-22 (SHANKPIT_OS_NORTHSTAR.md): "we need the games
@@ -5157,11 +5163,15 @@ static void bigo_damage_hook(ServerState *s, int slot, int amount, unsigned now_
 
 /* the street cars and gunfire: chained behind the trees' and chests' shot hooks, so every gun, grenade and rocket of yours
    reaches a car. A wall in the way stops the shot. */
+static int apoc_on(void);   /* APOCALYPSE_CITY stands in the same city and takes the same shots (apoc_host.h) */
+static void apoc_on_hitscan(float ox, float oy, float oz, float dx, float dy, float dz, int weapon);
+static void apoc_on_blast(float x, float y, float z, float radius, int damage);
 static PhysMapHitscanHook g_bigo_prev_hitscan = NULL;
 static PhysMapBlastHook g_bigo_prev_blast = NULL;
 static int g_bigo_blasting = 0;   /* a car's own blast is on its way through the blast hook: the run already did the cars */
 static void bigo_on_hitscan(int scene_id, float ox, float oy, float oz, float dx, float dy, float dz, int weapon) {
     if (g_bigo_prev_hitscan) g_bigo_prev_hitscan(scene_id, ox, oy, oz, dx, dy, dz, weapon);
+    if (apoc_on()) { apoc_on_hitscan(ox, oy, oz, dx, dy, dz, weapon); return; }
     if (!g_bigo_active || weapon < 0 || weapon >= MAX_WEAPONS || WPN_STATS[weapon].dmg <= 0) return;
     if (weapon == WPN_KNIFE || weapon == WPN_KATANA || weapon == WPN_HAMMER || weapon == WPN_MISSILE) return;
     float range = 400.0f, hx, hy, hz, nx, ny, nz;
@@ -5177,6 +5187,7 @@ static void bigo_on_hitscan(int scene_id, float ox, float oy, float oz, float dx
 }
 static void bigo_on_blast(int scene_id, float x, float y, float z, float radius, int damage, int weapon) {
     if (g_bigo_prev_blast) g_bigo_prev_blast(scene_id, x, y, z, radius, damage, weapon);
+    if (apoc_on()) { apoc_on_blast(x, y, z, radius, damage); return; }
     if (g_bigo_active && !g_bigo_blasting) bigo_cars_splash(&g_bigo, &local_state, x, y, z, radius, damage);
 }
 static int bigo_vehicle_blast(int slot) { return g_bigo_active && slot >= 0 && slot < MAX_BUGGIES && g_bigo.cars.mine[slot]; }
@@ -5486,6 +5497,9 @@ static int bigo_key(SDL_Keycode k) {
     if (k == SDLK_q) { bigo_run_fire_ultimate(&g_bigo, &local_state, lobby_hero_yaw() + 180.0f, now); return 1; }   /* the run aims (sin, cos); the camera looks (-sin, -cos) */
     return 0;
 }
+
+#include "apoc_host.h"   /* APOCALYPSE_CITY: the second tile */
+static int hud_own(void) { return app_state == STATE_GAME_LOCAL && ((g_bigo_active && local_state.game_mode == MODE_ZOMBIES) || apoc_on()); }
 
 /* ---- shared procedural zones (SHANKPIT ARCHIPELAGO) ------------------------------------------------
  * Founder: "GFD server ... like diablo where we can travel to a map and do it as a dungeon it can be
@@ -6482,7 +6496,7 @@ static int lobby_menu_count() {
     if (ui_use_server && ui_state.entry_count > 0) {
         return ui_state.entry_count + 1;
     }
-    if (menu_play_only()) return 1;
+    if (menu_play_only()) return 2;   /* PLAY, APOCALYPSE_CITY */
     return GAMES_VIS_COUNT + 1;
 }
 
@@ -6520,7 +6534,7 @@ static const char *lobby_menu_label(int idx) {
         }
         return "";
     }
-    if (menu_play_only() && !ui_use_server) return idx == 0 ? "PLAY" : "";
+    if (menu_play_only() && !ui_use_server) return idx == 0 ? "PLAY" : idx == 1 ? "APOCALYPSE_CITY" : "";
     if (idx == last_idx) {
         return "CUSTOMIZE";
     }
@@ -7223,8 +7237,8 @@ static void lobby_start_action(int action) {
         }
         return;
     }
-    int play_tile = menu_play_only() && !ui_use_server && !lobby_modes_bypass && action == 0;   /* the one button */
-    if (play_tile) action = LOBBY_PLAY;
+    int play_tile = menu_play_only() && !ui_use_server && !lobby_modes_bypass && (action == 0 || action == 1);
+    if (play_tile) action = action ? LOBBY_APOC : LOBBY_PLAY;
     else if (action == lobby_menu_count() - 1) {
         lobby_page = LOBBY_PAGE_CUSTOMIZE;
         lobby_selection = 0;
@@ -7270,6 +7284,9 @@ static void lobby_start_action(int action) {
                 break;
             case LOBBY_PLAY:   /* BIG_O: a run in a new city */
                 if (!lobby_start_bigo_mode(0)) app_state = STATE_LOBBY;
+                break;
+            case LOBBY_APOC:
+                if (!lobby_start_apoc_mode(0)) app_state = STATE_LOBBY;
                 break;
             case LOBBY_SURVIVAL:
                 /* founder 2026-11-30: SURVIVAL is Hamr World (PARENA, the SHANKPHONE SURVIVAL pane's game) where this build
@@ -11214,7 +11231,8 @@ static int outline_mode_for(const PlayerState *p, int role) {
     if (role == WITNESS_AI_ROLE_NONE) {
         int mp = (local_state.game_mode == MODE_QUEUE || local_state.game_mode == MODE_DEATHMATCH || local_state.game_mode == MODE_TDM ||
                   local_state.game_mode == MODE_TDMB || local_state.game_mode == MODE_TDMO || local_state.game_mode == MODE_CTF ||
-                  local_state.game_mode == MODE_CTFB || local_state.game_mode == MODE_CTFO || local_state.game_mode == MODE_ODDBALL);
+                  local_state.game_mode == MODE_CTFB || local_state.game_mode == MODE_CTFO || local_state.game_mode == MODE_ODDBALL ||
+                  local_state.game_mode == MODE_APOC);
         rival_player = mp;
         /* teammate exemption only in real team modes: QUEUE/DM/ODDBALL players are never teamed, but their zeroed
          * team_id (0 == TDMB_RED_TEAM) reads as "valid and equal" for everyone, which hid every outline in QUEUE */
@@ -13158,7 +13176,7 @@ static void orb_text(const char *t) {
 
 /* the orb + machine bay, in world space, anchored ahead of the hero the first frame of each match/scene */
 static void draw_orb_world(unsigned int now_ms) {
-    if (!orb_available()) return;
+    if (!orb_available() || apoc_on()) return;   /* not on the avenue, between two cores */
     PlayerState *h = &local_state.players[0];
     if (!g_orb_anchor_ok || g_orb_anchor_scene != h->scene_id || g_orb_anchor_mode != local_state.game_mode) {
         float yr = norm_yaw_deg(h->yaw) * 0.0174533f;
@@ -13186,6 +13204,7 @@ static void draw_orb_world(unsigned int now_ms) {
 static void draw_orb_overlay(void) {
     if (!orb_available()) return;
     if (!g_orb_open) {
+        if (hud_own()) return;
         glColor3f(0.72f, 0.62f, 0.95f);
         draw_string("` ARCHITECT'S ORB", 12.0f, 56.0f, 3.2f);
         return;
@@ -13297,7 +13316,12 @@ static void draw_lab_hud(unsigned int now_ms) {
 
 static void draw_chat_pane(unsigned int now_ms) {
     lobby_chat_frame(now_ms);   /* chat channels: the hello, then any new lines from REFLUX */
-    const float SZ  = 3.5f;
+    if (hud_own() && !g_chat_open) {   /* nothing said: no box */
+        int any = 0;
+        for (int i = 0; i < CHAT_VISIBLE; i++) any |= g_chat.lines[(g_chat.head - CHAT_VISIBLE + i + CHAT_CAPACITY) % CHAT_CAPACITY][0];
+        if (!any) { glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); return; }   /* the shield flash leaves it additive, and the frame ends on it */
+    }
+    const float SZ  = hud_own() ? 1.6f : 3.5f;
     const float LH  = 18.0f;
     const float BX0 = 6.0f,  BX1 = 308.0f;
     const float BY0 = 74.0f;
@@ -13962,7 +13986,7 @@ void draw_hud(PlayerState *p) {
     else glColor3f(0, 1, 0);
     if (current_fov < 50.0f) { glBegin(GL_LINES); glVertex2f(0, 360); glVertex2f(1280, 360); glVertex2f(640, 0); glVertex2f(640, 720); glEnd(); } 
     else if (!lobby_cv_cursor_free()) {   /* a free cursor is its own crosshair */ glLineWidth(vs0_art_direction_enabled ? 1.4f : 2.0f); glBegin(GL_LINES); glVertex2f(632, 360); glVertex2f(648, 360); glVertex2f(640, 352); glVertex2f(640, 368); glEnd(); }
-    draw_groove_hud(p, now_ms);
+    if (!hud_own()) draw_groove_hud(p, now_ms);
 
     draw_shield_hud_flash(now_ms);
     // --- HIT INDICATORS ---
@@ -13972,12 +13996,15 @@ void draw_hud(PlayerState *p) {
         char pl[48];
         snprintf(pl, sizeof(pl), "PAINT %s  [ ]", spray_color_name(ci));
         glDisable(GL_TEXTURE_2D);
+        glPushMatrix();
+        if (hud_own()) glTranslatef(0.0f, 60.0f, 0.0f);   /* over the buttons */
         glColor3f(c[0], c[1], c[2]);
         glBegin(GL_QUADS);
         glVertex2f(560.0f, 78.0f); glVertex2f(588.0f, 78.0f); glVertex2f(588.0f, 106.0f); glVertex2f(560.0f, 106.0f);
         glEnd();
         glColor3f(1.0f, 1.0f, 1.0f);
         draw_string(pl, 596, 84, 2);
+        glPopMatrix();
     }
     if (p->hit_feedback > 0) {
         if (p->hit_feedback >= 25) glColor3f(1.0f, 0.0f, 0.0f); // RED (Kill/High Dmg)
@@ -14296,6 +14323,7 @@ void draw_hud(PlayerState *p) {
         }
     }
     draw_civic_boss_hud(p, now_ms);
+    if (!hud_own()) {
     float x0 = 50.0f, x1 = vs0_art_direction_enabled ? 220.0f : 250.0f;
     float y_health0 = 50.0f, y_health1 = vs0_art_direction_enabled ? 66.0f : 70.0f;
     float y_shield0 = vs0_art_direction_enabled ? 72.0f : 80.0f, y_shield1 = vs0_art_direction_enabled ? 88.0f : 100.0f;
@@ -14320,6 +14348,7 @@ void draw_hud(PlayerState *p) {
         /* To the RIGHT of and ABOVE the bars: captures showed it on the health bar when it sat under
            them, and clipping the orb prompt's own line when it sat level with the shield bar. */
         draw_string(regen_buf, (int)(x1 + 10.0f), (int)(y_shield1 + 8.0f), 3.5f);
+    }
     }
     draw_shield_regen_tags(p, now_ms);   /* every other body's clock, above its head */
     
@@ -14361,9 +14390,11 @@ void draw_hud(PlayerState *p) {
     /* Removed bottom-of-screen debug toggle readouts from player HUD.
        Debug toggles and key handling remain active for internal use. */
 
-    draw_ability_one_tile(p);
+    if (!hud_own()) draw_ability_one_tile(p);
 
-    if (p->current_weapon == WPN_KATANA) {
+    if (hud_own()) {
+        /* its buttons say it */
+    } else if (p->current_weapon == WPN_KATANA) {
         char katana_buf[64];
         if (p->dash_timer > 0) {
             snprintf(katana_buf, sizeof(katana_buf), "KATANA DASHING");
@@ -14386,7 +14417,9 @@ void draw_hud(PlayerState *p) {
         draw_string("STORM ARROWS READY", 132, 154, vs0_art_direction_enabled ? 3 : 4);
     }
     
-    draw_ammo_bars(p);
+    if (!hud_own()) draw_ammo_bars(p);
+    abh_set_icons(hud_own() ? gh_weapon_icon : NULL);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);   /* the shield flash leaves it additive: the bar went white */
 
     {   /* the optional ACTION BAR (bottom centre; `actionbar off` hides it, the hotkeys work either way) */
         int bar_ammo[10], w;
@@ -14395,8 +14428,10 @@ void draw_hud(PlayerState *p) {
         abh_draw((km & KMOD_SHIFT) != 0, (km & KMOD_CTRL) != 0, (km & KMOD_ALT) != 0, p->current_weapon, bar_ammo, p->reload_timer > 0);
     }
 
-    {
+    if (!hud_own() || g_overlay.mode != OVERLAY_OFF) {
         char overlay_buf[96];
+        glPushMatrix();
+        if (hud_own()) glTranslatef(0.0f, -590.0f, 0.0f);   /* the map is up there */
         snprintf(overlay_buf, sizeof(overlay_buf), "M OVERLAY: %s", overlay_mode_name(g_overlay.mode));
         glColor4f(0.06f, 0.08f, 0.10f, 0.72f);
         glRectf(980.0f, 680.0f, 1260.0f, 714.0f);
@@ -14406,6 +14441,7 @@ void draw_hud(PlayerState *p) {
         else if (g_overlay.mode == OVERLAY_COMBAT) glColor3f(1.0f, 0.42f, 0.34f);
         else glColor3f(0.62f, 0.92f, 1.0f);
         draw_string(overlay_buf, 992.0f, 692.0f, 3.4f);
+        glPopMatrix();
     }
 
     draw_chat_pane(SDL_GetTicks());
@@ -15477,6 +15513,7 @@ static void draw_editmap_hud(void) {
 // draw_survival_hud -- card #482: wave number and zombies left (alive + still to spawn), top centre;
 // "NEXT WAVE" between waves; "YOU SURVIVED TO WAVE n" once the hero is down.
 static void draw_wood_hud(void) {
+    if (hud_own()) return;
     if (local_state.game_mode != MODE_SURVIVAL && local_state.game_mode != MODE_ZOMBIES) return;
     if (trees_count() == 0) return;
     char line[32];
@@ -16188,7 +16225,7 @@ static void draw_devquest_hud(void) {
         }
     } else {
         int c = dq_current(&g_dq);
-        if (c >= 0) {
+        if (c >= 0 && !hud_own()) {   /* a match has its own things to say there */
             const DevQuest *q = &g_dq.q[c];
             glColor4f(0.04f, 0.04f, 0.06f, 0.70f);
             glRectf(828.0f, 548.0f, 1272.0f, 660.0f);
@@ -16219,6 +16256,7 @@ static void draw_devquest_hud(void) {
 }
 
 static void draw_zombies_awareness_hud(void) {
+    if (hud_own()) return;   /* the map shows them */
     if (local_state.game_mode != MODE_ZOMBIES && local_state.game_mode != MODE_SURVIVAL) return;
     int compass, intensity, action_type;
     if (!zombies_hud_bridge_current(SDL_GetTicks(), &compass, &intensity, &action_type)) return;
@@ -16338,6 +16376,7 @@ static void draw_pheromone_world(void) {
 
 /* draw_pheromone_hud -- G-key readiness, bottom centre: READY, or a cooldown bar filling up. */
 static void draw_pheromone_hud(void) {
+    if (hud_own()) return;   /* G has a button */
     if (local_state.game_mode != MODE_ZOMBIES && local_state.game_mode != MODE_SURVIVAL) return;
     unsigned int cd = witness_ai_pheromone_cooldown_ms(0, SDL_GetTicks());
     float frac = 1.0f - (float)cd / 2000.0f; if (frac < 0.0f) frac = 0.0f; if (frac > 1.0f) frac = 1.0f;
@@ -17872,7 +17911,7 @@ void draw_scene(PlayerState *render_p) {
            just above, so it's the real camera view matrix at this point) and strips its
            translation itself -- no explicit cam_x/y/z needed, unlike retro_sky_draw's old
            signature. */
-        int dnc_server_driven = (local_state.game_mode == MODE_STORY || local_state.game_mode == MODE_STORY_CAVE || local_state.game_mode == MODE_ZOMBIES || local_state.game_mode == MODE_SURVIVAL);
+        int dnc_server_driven = (local_state.game_mode == MODE_APOC || local_state.game_mode == MODE_STORY || local_state.game_mode == MODE_STORY_CAVE || local_state.game_mode == MODE_ZOMBIES || local_state.game_mode == MODE_SURVIVAL);
         if (!dnc_server_driven) {
             static Uint32 dnc_last_ms = 0;
             static float dnc_accum_minutes = 0.0f; /* real, found-live bug fix (2026-09-25): a bare
@@ -18243,6 +18282,7 @@ void draw_scene(PlayerState *render_p) {
         bigo_cabinet_draw_world(SDL_GetTicks(),
             app_state == STATE_GAME_LOCAL && local_state.game_mode == MODE_TYLER && g_tyler_scene == TYLER_SCENE_CONSTRUCT,
             ah->x, ah->y, ah->z);   /* BIG_O machine */
+        if (apoc_on()) apoc_client_draw_world(&g_apoc, &local_state, APOC_ME, SDL_GetTicks());
         if (g_bigo_active) bigo_client_draw_world(&g_bigo, &g_bigo_city, ah->x, ah->y, ah->z, SDL_GetTicks());
     }
     race_client_draw_world(SDL_GetTicks());   /* BEDROCK RACERS: the start gantry, the edge posts */
@@ -18262,6 +18302,7 @@ void draw_scene(PlayerState *render_p) {
         draw_flashlight_beam(p); /* other players' own beam cones are now visible too, not just yours */
         draw_spray_cone(p, 0);
     }
+    apoc_draw_bodies(render_p, SDL_GetTicks());   /* APOCALYPSE_CITY: both hordes */
     draw_verdict_scorches(now_ms);             /* the floor marks first: they sit under the ring */
     draw_civic_verdict_tell(render_p, now_ms); /* the magistrate's tell: cue + motes + shader ring, world pass */
     shield_fx_observe(render_p, now_ms);   /* #539-541: detect shield hits/breaks/pickups, then draw the effects over the players */
@@ -18282,8 +18323,25 @@ void draw_scene(PlayerState *render_p) {
     vip_client_hud(now_ms, SDL_GetKeyboardState(NULL)[SDL_SCANCODE_TAB]);   /* PROTECT THE VIP: score, roles, banners */
     vip_cabinet_hud(now_ms);     /* PROTECT THE VIP: the prompt at the machine */
     bigo_cabinet_hud();          /* BIG_O: the prompt at its machine */
+    level_shell_quiet(hud_own());
+    if (hud_own()) {   /* what the portrait and the buttons need from here */
+        static char note[24];
+        int tenths = render_p->shield < shield_max() ? shield_regen_counter_tenths(render_p, now_ms) : 0;
+        note[0] = 0;
+        if (tenths > 0) snprintf(note, sizeof note, "%d  BACK IN %d.%d", render_p->shield, tenths / 10, tenths % 10);
+        bigo_client_shield_note = note;
+        bigo_client_scent_ms = witness_ai_pheromone_cooldown_ms(0, SDL_GetTicks());
+        if (!(g_bigo_active && bigo_run_paused(&g_bigo)) && !apoc_paused()) {
+            static const char *const WN[] = { "KNIFE", "MAGNUM", "RIFLE", "SHOTGUN", "SNIPER", "KATANA", "LAUNCHER", "FLASHLIGHT", "HAMMER", "SPRAY CAN" };
+            int wp = render_p->current_weapon;
+            gh_begin();
+            if (wp >= 0 && wp < 10) gh_ammo(WN[wp], render_p->ammo[wp], wp == WPN_SPRAYCAN ? 0 : WPN_STATS[wp].ammo_max, render_p->reload_timer > 0);
+            gh_end();
+        }
+    }
     if (g_bigo_active) bigo_client_car_hud(&g_bigo, &local_state, now_ms);
     if (g_bigo_active) bigo_client_hud(&g_bigo, &g_bigo_city, &local_state, render_p, now_ms);   /* BIG_O: clock, XP, Flow, the pack, the cards */
+    if (apoc_on()) apoc_client_hud(&g_apoc, &local_state, APOC_ME, SDL_GetTicks());
     race_menu_hud(now_ms);       /* BEDROCK RACERS: the cabinet prompt and its race setup */
     draw_widget_affordances(render_p);
     draw_garage_overlay(render_p);
@@ -20629,6 +20687,7 @@ int main(int argc, char* argv[]) {
     eu_rules_install();     /* PARENA EMPIRE unit archetypes, the human baseline, order priorities */
     int cli_start_zombies = 0;
     int cli_start_bigo = 0;
+    int cli_start_apoc = 0;
     int cli_start_dungeon = 0;
     char cli_dungeon_zone[32] = "dungeon_1";
     int cli_start_lab = 0;
@@ -20672,6 +20731,8 @@ int main(int argc, char* argv[]) {
             cli_no_level = 1; /* T0: boot without BRAWLPIT in the foreground (Shift+M still loads it) */
         } else if(strcmp(argv[i], "--bigo") == 0) {
             cli_start_bigo = 1; /* straight into a BIG_O run (the CONSTRUCT machine's equivalent); SHANKPIT_BIGO_SEED fixes the city */
+        } else if(strcmp(argv[i], "--apoc") == 0) {
+            cli_start_apoc = 1; /* straight into APOCALYPSE_CITY (the second menu tile) */
         } else if(strcmp(argv[i], "--zombies") == 0) {
             cli_start_zombies = 1; /* straight into the ZOMBIES sandbox (menu tile equivalent) */
         } else if(strcmp(argv[i], "--dungeon") == 0) {
@@ -20911,7 +20972,7 @@ int main(int argc, char* argv[]) {
        the BRAWLPIT arcade cabinet; F at the machine plays it). Founder 2026-11-29: the old ZOMBIES default opened on
        sirens with BRAWLPIT over the top and no way out. The hub holds the boot-time BRAWLPIT load back (world first).
        Esc leaves for the legacy menu (see the SDLK_ESCAPE branch in the game keydown). */
-    if (!cli_legacy_menu && !cli_start_zombies && !cli_start_bigo && !cli_start_lab && !cli_start_editmap && !cli_start_construct &&
+    if (!cli_legacy_menu && !cli_start_zombies && !cli_start_bigo && !cli_start_apoc && !cli_start_lab && !cli_start_editmap && !cli_start_construct &&
         !cli_start_survival && !cli_start_city && !cli_start_dungeon && !cli_coop_host &&
         !cli_coop_find) {
         /* founder 2026-12-21: "just have 1 button for now play" -- boot onto that button (the menu, PLAY); the CONSTRUCT
@@ -20958,6 +21019,7 @@ int main(int argc, char* argv[]) {
      * The level loads on the first game frame; --no-level boots the world alone (Shift+M loads it). */
     level_shell_init(!cli_no_level, SDL_GetTicks());
     if (cli_start_zombies) { lobby_modes_bypass = 1; lobby_start_action(LOBBY_ZOMBIES); lobby_modes_bypass = 0; }
+    if (cli_start_apoc) { if (lobby_start_apoc_mode(0)) app_state = STATE_GAME_LOCAL; }
     if (cli_start_bigo) { if (lobby_start_bigo_mode(0)) app_state = STATE_GAME_LOCAL; }
     if (cli_start_editmap) { lobby_modes_bypass = 1; lobby_start_action(LOBBY_EDITMAP); lobby_modes_bypass = 0; if (cli_edit_session[0]) es_start(strcmp(cli_edit_session, "new") ? cli_edit_session : NULL); }
     if (cli_start_lab) { lobby_modes_bypass = 1; lobby_start_action(LOBBY_LAB); lobby_modes_bypass = 0; }
@@ -21387,7 +21449,7 @@ int main(int argc, char* argv[]) {
                 if (e.type == SDL_KEYDOWN) {
                     /* BIG_O: 1/2/3 on the cards, Q the ultimate, R a new city, Esc back to CONSTRUCT after a run */
                     if (app_state == STATE_GAME_LOCAL && !g_paused && !g_story_phone.open && !g_orb_open && !g_chat_open &&
-                        !e.key.repeat && bigo_key(e.key.keysym.sym)) continue;
+                        !e.key.repeat && (apoc_key(e.key.keysym.sym) || bigo_key(e.key.keysym.sym))) continue;
                     /* TYLER cutscene advance — SPACE or ENTER while in cutscene */
                     if ((local_state.game_mode == MODE_STORY || local_state.game_mode == MODE_STORY_CAVE) &&
                         (local_state.story_phase == STORY_PHASE_CUTSCENE ||
@@ -22119,6 +22181,7 @@ int main(int argc, char* argv[]) {
                     dp->in_drive_fwd = fwd; dp->in_drive_steer = str;
                     shoot = 0; secondary = 0; ability = 0; crouch = 0; reload = 0;
                 }
+                if (apoc_on()) ability = use = 0;   /* E and F are the hero's */
                 if (g_bigo_active) race_client_street_audio(sc && !g_paused && !bigo_run_paused(&g_bigo) ? sc : NULL, sc ? bigo_cars_kmh(sc) : 0);
             }
             if (app_state == STATE_GAME_NET) vip_client_filter_input(SDL_GetTicks(), &fwd, &str, &jump, &shoot);   /* PROTECT THE VIP: the freeze */
@@ -22398,6 +22461,10 @@ int main(int argc, char* argv[]) {
                     local_state.story_phase_start_ms == 0) {
                     local_state.story_phase_start_ms = now_ms;
                 }
+                if (apoc_pre(now_ms)) {
+                    const PlayerState *ap = &local_state.players[0];
+                    input_fwd = ap->in_fwd; input_str = ap->in_strafe; input_shoot = ap->in_shoot; input_reload = ap->in_reload; input_jump = input_crouch = 0;
+                }
                 float local_aim_yaw, local_aim_pitch;
                 float aim_fwd = input_fwd, aim_str = input_str;
                 lobby_cam_aim(&local_state.players[0], &local_aim_yaw, &local_aim_pitch, &aim_fwd, &aim_str);
@@ -22412,9 +22479,10 @@ int main(int argc, char* argv[]) {
                                                    : (roll_keys[SDL_SCANCODE_J] || roll_keys[SDL_SCANCODE_LEFT]) ? -1
                                                    : ((roll_keys[SDL_SCANCODE_L] || roll_keys[SDL_SCANCODE_RIGHT]) ? 1 : 0);
                 }
-                if (!(g_bigo_active && bigo_run_paused(&g_bigo)))   /* BIG_O: the city holds still on the cards */
+                if (!(g_bigo_active && bigo_run_paused(&g_bigo)) && !apoc_paused())   /* BIG_O: the city holds still on the cards */
                 local_update(aim_fwd, aim_str, local_aim_yaw, local_aim_pitch, input_shoot, wpn_req, input_jump, input_crouch, input_reload, input_ability, input_secondary, input_bike, NULL, now_ms);
                 bigo_frame(now_ms);
+                apoc_frame(now_ms);
     {   /* vehicle salvage loot: walking over a part picks it up -- client-local, the same honest
            contract food_pickup.h and bioslurry.h already state (a networked player's drops are
            their own until a server-authoritative ground-item story exists). */

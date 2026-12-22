@@ -18,4 +18,7 @@ void bigo_cabinet_draw_world(unsigned now_ms, int in_hub, float hx, float hy, fl
 int  bigo_cabinet_use(int in_hub, float hx, float hy, float hz);
 void bigo_cabinet_hud(void);
 
+/* the host fills these each frame for the portrait and the buttons */
+extern const char *bigo_client_shield_note;
+extern unsigned bigo_client_scent_ms;
 #endif

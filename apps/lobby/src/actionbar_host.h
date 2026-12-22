@@ -48,6 +48,9 @@ int abh_hit(float mx, float my);
 int abh_click(float mx, float my, int shift, int ctrl, int alt, int *wpn_req);
 
 /* Draw (GL immediate, caller has the 1280x720 ortho set). ammo[10] per weapon id, -1 = no ammo shown. */
+/* a picture for a weapon's slot instead of its name (NULL: names); returns 0 when it has none */
+typedef int (*abh_icon_fn)(int weapon, float x, float y, float size, float r, float g, float b);
+void abh_set_icons(abh_icon_fn fn);
 void abh_draw(int shift, int ctrl, int alt, int current_weapon, const int *ammo, int reloading);
 
 #endif

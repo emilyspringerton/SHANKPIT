@@ -72,3 +72,17 @@ sim-bigo-war: | $(BIN_DIR)
 	./$(BIN_DIR)/bigo_war_sim sim $(MATCHES) 1 > $(BIN_DIR)/bigo_war_sim.1 & ./$(BIN_DIR)/bigo_war_sim sim $(MATCHES) 2 > $(BIN_DIR)/bigo_war_sim.2; wait; cat $(BIN_DIR)/bigo_war_sim.1 $(BIN_DIR)/bigo_war_sim.2
 regen-bigo-war-rules:
 	./scripts/gen_bigo_war_rules.sh
+
+# APOCALYPSE_CITY: the war with guns and REDGARDEN's heroes (packages/simulation/apoc.c). Then rival against rival, every hero.
+APOC_SRC := packages/simulation/apoc.c packages/simulation/apoc_rules.c $(BIGO_WAR_SRC)
+APOC_N ?= 1
+.PHONY: test-apoc sim-apoc regen-apoc-rules
+test-apoc: | $(BIN_DIR)
+	$(CC) -std=gnu99 -O1 -g -Wall -Wextra -fsanitize=address,undefined $(BIGO_WAR_INC) packages/simulation/apoc_test.c $(APOC_SRC) $(BIGO_CITY_SRC) \
+	  -o $(BIN_DIR)/apoc_test $(LIBS_M)
+	./$(BIN_DIR)/apoc_test
+sim-apoc: | $(BIN_DIR)
+	$(CC) -std=gnu99 -O3 $(BIGO_WAR_INC) packages/simulation/apoc_test.c $(APOC_SRC) $(BIGO_CITY_SRC) -o $(BIN_DIR)/apoc_sim $(LIBS_M)
+	./$(BIN_DIR)/apoc_sim sim $(APOC_N) 1 > $(BIN_DIR)/apoc_sim.1 & ./$(BIN_DIR)/apoc_sim sim $(APOC_N) 2 > $(BIN_DIR)/apoc_sim.2; wait; cat $(BIN_DIR)/apoc_sim.1 $(BIN_DIR)/apoc_sim.2
+regen-apoc-rules:
+	./scripts/gen_apoc_rules.sh

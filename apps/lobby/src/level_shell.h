@@ -34,6 +34,8 @@ int level_shell_event(const SDL_Event *e, int text_focus, const level_shell_view
 
 void level_shell_frame(double frame_seconds);
 /* v: the same viewport the events were mapped through (the level fills its letterbox, bars black) */
+/* 1: a match has the top of the screen: no "SHIFT+M" line (the keys still work) */
+void level_shell_quiet(int on);
 void level_shell_draw(const level_shell_view *v);
 /* the game is leaving the world for its menu (net drop, Esc): the level steps back (LEVEL_HIDDEN, blur), the
  * source overlay closes -- PARENA lm-cmd-suspend */

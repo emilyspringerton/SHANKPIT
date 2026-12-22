@@ -134,8 +134,8 @@ fighter select, plus PARENA's per-slot behaviour test). Quest 13 is repeatable (
 fighter). Seen in the real client under Xvfb; not played on Windows itself.
 
 ## Boot behaviour (2026-10-16, 2026-11-08, 2026-12-21)
-**Since 2026-12-21 `./bin/shank_lobby` boots onto a one-button menu: PLAY**, which starts a BIG_O run (founder: "just
-have 1 button for now play thats all we need just play"). Click it or press Enter. Esc on the run's death screen comes
+**Since 2026-12-21 `./bin/shank_lobby` boots onto a bare menu: PLAY**, which starts a BIG_O run (founder: "just
+have 1 button for now play thats all we need just play"), and since 2026-12-22 **APOCALYPSE_CITY** beside it. Click one or press Enter. Esc on the run's death screen comes
 back to it. The old menu (QUEUE / STORY / TRAINING / CONSTRUCT, CUSTOMIZE, the LOGIN / SETTINGS / APPS corner buttons)
 and the old boot into the CONSTRUCT hub are kept behind `SHANKPIT_FULL_MENU=1`. Explicit flags (`--bigo`, `--construct`,
 `--survival`, `--lab`, `--city`, `--edit-map`, `--menu`) still win. Before that it booted into the CONSTRUCT hub, and
@@ -228,9 +228,25 @@ evened out, on the founder's word: alone in the bot's hands SHARK, BORROWED TIME
 The bot does not drive, climb or hide, so it says nothing about GETAWAY, CAR BOMB, CLIMBER DNA or losing your stars. None of
 this has been play-tested by hand.
 
-**BIG_O WAR, your horde against mine (rules only, not playable yet).** Two cores on one avenue, waves every 30 s, the city's own
-dead between them; what you kill walks in your next wave and the DNA you harvest decides what it is. `make test-bigo-war` checks the
-rules, `make sim-bigo-war` plays whole matches with scripted players. No mode, server or picture yet: `docs/BIGO_WAR_NORTHSTAR.md`.
+## APOCALYPSE_CITY: your horde against theirs, with heroes (2026-12-22)
+
+Founder: "i want a hybrid of both games i want the shooter but lets bring in the heroes too! ... add this to SHANKPIT as a second game
+mode after play". **Offline for now, against a bot.** The second tile on the menu, or `bin/shank_lobby --no-level --apoc`.
+
+- **The match:** two cores on one avenue of the BIG_O city. Every 30 s both sides send a wave. Whatever you kill walks in your next
+  one, and its DNA decides what your wave is made of. A core only takes damage while your horde is standing at it. After 10
+  minutes the healthier core wins.
+- **Heroes:** eight of REDGARDEN's (THE UNICORN, THE DUCK, DOC WHEEL, THE MORRIGAN, GARY, BELETH, MICHAEL, GUNNR), picked with 1 to 8.
+  Each has three abilities on **Q, E and F**, with REDGARDEN's names. Their reach and power are new, for a shooter. Every 15 kills is a level, and
+  levels make abilities stronger against the horde.
+- **Guns** are SHANKPIT's own. Die and you are back at your core in 6 s, and they get six bodies for it.
+- `packages/simulation/apoc.c` (no globals, so a server can own it), numbers in PARENA `shankpit/apoc_rules.prn`, the war in
+  `bigo_war.c`. `make test-apoc`, `make test-bigo-war`; `make sim-apoc` plays every hero, bot against bot.
+- **Limits:** not online yet, not play-tested by hand, heroes not balanced (THE MORRIGAN, MICHAEL and GUNNR win most in the bot matches, which are
+  few). Heroes look like the ordinary player. Plan: `docs/BIGO_WAR_NORTHSTAR.md`.
+
+**The match HUD** (PLAY and APOCALYPSE_CITY; founder: "less overlapping text more like wow"): a portrait with health and shield, a round
+minimap with a tracker under it, icon buttons with a cooldown sweep, pictures of the guns on the action bar. `apps/lobby/src/game_hud.c`.
 
 **The city answers (founder: "this version is too easy lets evolve towards building this as a GTA3 style city that
 responds to you ... the men should try to kill you if you cause too much chaos").** Citizens and The Men walk the streets.

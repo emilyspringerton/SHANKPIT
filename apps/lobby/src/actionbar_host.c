@@ -131,6 +131,9 @@ int abh_click(float mx, float my, int shift, int ctrl, int alt, int *wpn_req) {
     return 1;   /* the click was ours even on an empty slot -- never fall through to a shot */
 }
 
+static abh_icon_fn g_icons = 0;
+void abh_set_icons(abh_icon_fn fn) { g_icons = fn; }
+
 void abh_draw(int shift, int ctrl, int alt, int current_weapon, const int *ammo, int reloading) {
     int bank = ab_bank_for_mods(shift, ctrl, alt), i;
     static const char *const BANK_NAME[5] = {"", "", "SHIFT", "CTRL", "ALT"};
@@ -151,6 +154,7 @@ void abh_draw(int shift, int ctrl, int alt, int current_weapon, const int *ammo,
         glEnd();
         glColor3f(0.75f, 0.80f, 0.88f);
         draw_string(num, x + 4.0f, y + BAR_SLOT_W - 14.0f, 1.6f);
+        if (kind == AB_KIND_WEAPON && g_icons && g_icons(id, x + 6.0f, y + 8.0f, BAR_SLOT_W - 12.0f, cur ? 1.0f : 0.72f, cur ? 0.88f : 0.76f, cur ? 0.35f : 0.84f)) lab = "";
         if (lab[0]) {
             if (a) glColor3f(cur ? 1.0f : 0.92f, cur ? 0.9f : 0.94f, cur ? 0.4f : 1.0f);
             draw_string(lab, x + 4.0f, y + 20.0f, 1.5f);
@@ -159,7 +163,7 @@ void abh_draw(int shift, int ctrl, int alt, int current_weapon, const int *ammo,
             char buf[16];
             snprintf(buf, sizeof buf, "%d", ammo[id]);
             if (cur && reloading) glColor3f(0.95f, 0.45f, 0.20f); else glColor3f(1.0f, 0.9f, 0.2f);
-            draw_string(buf, x + 4.0f, y + 5.0f, 1.5f);
+            draw_string(buf, g_icons ? x + BAR_SLOT_W - 3.0f - 9.0f * (float)strlen(buf) : x + 4.0f, g_icons ? y + 13.0f : y + 5.0f, 1.5f);
         }
     }
     if (bank > 1) {
