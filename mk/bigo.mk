@@ -57,3 +57,18 @@ bigo-sim-build: | $(BIN_DIR)
 	  $(filter-out $(SERVER_SRC),$(BIGO_RUN_SRC) $(BIGO_CITY_SRC)) -o $(BIN_DIR)/bigo_sim $(LIBS_M)
 sim-bigo: bigo-sim-build
 	./$(BIN_DIR)/bigo_sim $(SEEDS) $(SECS) $(PICK)
+
+# BIG_O WAR: your horde against mine (packages/simulation/bigo_war.c). The rules, then scripted players over whole matches.
+BIGO_WAR_SRC := packages/simulation/bigo_war.c packages/simulation/bigo_war_rules.c packages/simulation/bigo_run_rules.c
+BIGO_WAR_INC := -Ipackages/common -Ipackages/simulation -Ipackages/world
+MATCHES ?= 4
+.PHONY: test-bigo-war sim-bigo-war regen-bigo-war-rules
+test-bigo-war: | $(BIN_DIR)
+	$(CC) -std=gnu99 -O1 -g -Wall -Wextra -fsanitize=address,undefined $(BIGO_WAR_INC) packages/simulation/bigo_war_test.c \
+	  $(BIGO_WAR_SRC) $(BIGO_CITY_SRC) -o $(BIN_DIR)/bigo_war_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_war_test
+sim-bigo-war: | $(BIN_DIR)
+	$(CC) -std=gnu99 -O3 $(BIGO_WAR_INC) packages/simulation/bigo_war_test.c $(BIGO_WAR_SRC) $(BIGO_CITY_SRC) -o $(BIN_DIR)/bigo_war_sim $(LIBS_M)
+	./$(BIN_DIR)/bigo_war_sim sim $(MATCHES) 1 > $(BIN_DIR)/bigo_war_sim.1 & ./$(BIN_DIR)/bigo_war_sim sim $(MATCHES) 2 > $(BIN_DIR)/bigo_war_sim.2; wait; cat $(BIN_DIR)/bigo_war_sim.1 $(BIN_DIR)/bigo_war_sim.2
+regen-bigo-war-rules:
+	./scripts/gen_bigo_war_rules.sh

@@ -228,6 +228,10 @@ evened out, on the founder's word: alone in the bot's hands SHARK, BORROWED TIME
 The bot does not drive, climb or hide, so it says nothing about GETAWAY, CAR BOMB, CLIMBER DNA or losing your stars. None of
 this has been play-tested by hand.
 
+**BIG_O WAR, your horde against mine (rules only, not playable yet).** Two cores on one avenue, waves every 30 s, the city's own
+dead between them; what you kill walks in your next wave and the DNA you harvest decides what it is. `make test-bigo-war` checks the
+rules, `make sim-bigo-war` plays whole matches with scripted players. No mode, server or picture yet: `docs/BIGO_WAR_NORTHSTAR.md`.
+
 **The city answers (founder: "this version is too easy lets evolve towards building this as a GTA3 style city that
 responds to you ... the men should try to kill you if you cause too much chaos").** Citizens and The Men walk the streets.
 What somebody **sees** you do is heat (within 60 m, nothing in the way): a zombie killed in public, a citizen, one of The

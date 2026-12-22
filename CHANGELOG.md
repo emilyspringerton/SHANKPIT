@@ -1,4 +1,7 @@
 ## 2026-12-22
+- feat(bigo): **BIG_O WAR, the rules: your horde fights my horde.** Founder: "how do we evolve it into a multi player pvp". Three
+  sides, waves, kills that march, DNA that decides what marches, cores (`packages/simulation/bigo_war.c`, rules in PARENA).
+  Headless only: no mode, server or rendering yet. `test-bigo-war` 49, `make sim-bigo-war`. Plan: `docs/BIGO_WAR_NORTHSTAR.md`.
 - feat(bigo): **heat heals like the shield, and the crows are eyes.** Founder: "it doesnt make sense that you have to hit H for laying low it should almost be like shield regen where when you arent 'seen' (cutting off LOS on the birds) your decorum fixes itself ... also just causing chaos firing off think about how the stars work in GTA 3".
   - 4 s unseen, then a tick a second that grows (4, 8, 12 ... 40). The Men, a crow with a clear line (35 m) or your own gunfire starts it over. A roof, a wall or a car above 70 km/h loses the crows.
   - Firing in front of people is heat by itself (2 a second at most). The H key is gone, and with it the pack's off switch.
