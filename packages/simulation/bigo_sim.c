@@ -6,8 +6,10 @@
  * reloads, picks up shield packs, spends Flow, and plays the card it holds the way that card asks. Three skills. Nothing in
  * it knows the future. It does not drive or climb, so it never picks GETAWAY or CAR BOMB and says nothing about them.
  *
- *   bigo_sim [seeds] [max seconds] [pick]     pick: -1 any card (default), 0-2 that slot, 100+n always card n when offered,
- *                                             -2 never take one
+ * It takes a part or a power at random.
+ *
+ *   bigo_sim [seeds] [max seconds] [pick]     pick: -1 any (default), 0-2 that slot, 100+n always power n when offered (113+n
+ *                                             part n), -2 no powers, parts only
  *   env GIVE=n (start holding card n and take no other: compare one card with none, GIVE=-1),
  *   SKILL=0|1|2 (one skill only), CSV=1 (a line per run), CARDS=1 (how runs with each card went), FIRST=seed */
 #include "../common/physics.h"
@@ -142,7 +144,7 @@ static void bot(Bot *b, const Skill *k, Pad *p, unsigned t) {
 }
 
 static long g_hot[8]; static float g_star_s;   /* frames with stars, by who has eyes on you */
-typedef struct { float secs; int kills, level, stars, packs, died; float lvl_s[24]; int k60, k120; int have[BIGO_CARD_COUNT], used[BIGO_CARD_COUNT]; int hurt[2], dna[BIGO_STRAINS], spl[BIGO_STRAINS], rockets; float low; } Out;
+typedef struct { float secs; int kills, level, stars, packs, died; float lvl_s[24]; int k60, k120; int have[BIGO_CARD_COUNT], used[BIGO_CARD_COUNT], part[BIGO_PART_COUNT], came, fell; int hurt[2], dna[BIGO_STRAINS], spl[BIGO_STRAINS], rockets; float low; } Out;
 
 static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
     memset(o, 0, sizeof *o);
@@ -200,6 +202,8 @@ static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
     o->secs = (float)played / 1000.0f; o->kills = R.kills; o->level = R.level; o->stars = R.stars_peak; o->packs = R.packs_taken;
     o->died = R.phase == BIGO_PHASE_DEAD; o->rockets = R.launcher;
     for (int i = 0; i < BIGO_STRAINS; i++) { o->dna[i] = R.harvested[i]; o->spl[i] = R.spliced[i]; }
+    for (int i = 0; i < BIGO_PART_COUNT; i++) o->part[i] = R.part[i];
+    o->came = R.rivals_came; o->fell = R.rivals_killed;
     for (int i = 0; i < BIGO_CARD_COUNT; i++) { o->have[i] = R.have[i]; o->used[i] = R.card_used[i]; }
 }
 
@@ -229,7 +233,7 @@ int main(int argc, char **argv) {
           memset(g_hot, 0, sizeof g_hot); g_star_s = 0; }
         printf("SKILL %-4s  lives %.0f s (quarter under %.0f, quarter over %.0f), %d of %d died, %d inside a minute; %ld%% of the damage from The Men\n",
                SKILLS[sk].name, m, q1, q3, dead, seeds, d60, hz + hm ? hm * 100 / (hz + hm) : 0);
-        printf("   card n at (s, runs that got it):");
+        printf("   offer n at (s, runs that got it):");
         for (int l = 0; l < 12; l++) { n = 0; for (int i = 0; i < seeds; i++) if (o[i].lvl_s[l] > 0) v[n++] = o[i].lvl_s[l]; if (n) { m = med(v, n); printf(" %d:%.0f(%d)", l + 1, m, n); } }
         n = 0; for (int i = 0; i < seeds; i++) if (o[i].k60) v[n++] = (float)o[i].k60;
         m = med(v, n); printf("\n   kills by 60 s %.0f", m);
@@ -238,6 +242,10 @@ int main(int argc, char **argv) {
         printf("   DNA a run:");
         for (int k = 1; k < BIGO_STRAINS; k++) { int u = 0, w = 0; for (int i = 0; i < seeds; i++) { u += o[i].dna[k]; w += o[i].spl[k]; } printf(" %s %.1f (%.1f spliced)", bigo_run_strain_name(k), (double)u / seeds, (double)w / seeds); }
         { int u = 0; for (int i = 0; i < seeds; i++) u += o[i].rockets; printf("; launcher found in %d\n", u); }
+        { int u = 0, w = 0, c = 0; for (int i = 0; i < seeds; i++) { u += o[i].came; w += o[i].fell; for (int k = 0; k < BIGO_CARD_COUNT; k++) c += o[i].have[k]; }
+          printf("   scientists a run: %.1f came, %.1f killed; powers held at the end %.1f; parts:", (double)u / seeds, (double)w / seeds, (double)c / seeds);
+          for (int k = 0; k < BIGO_PART_COUNT; k++) { int l = 0; for (int i = 0; i < seeds; i++) l += o[i].part[k]; printf(" %s %.1f", bigo_run_part_name(k), (double)l / seeds); }
+          printf("\n"); }
         if (getenv("GIVE")) { int g = atoi(getenv("GIVE")); long u = 0; for (int i = 0; g >= 0 && i < seeds; i++) u += o[i].used[g];
             printf("   GIVE %s: used %.1f times a run\n", bigo_run_card_name(g), (double)u / seeds); }
         if (getenv("CARDS"))

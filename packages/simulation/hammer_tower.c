@@ -79,6 +79,7 @@ static int tower_tier_for(ServerState *s, int player_id) {
     switch (witness_ai_role_for_player(player_id)) {
         case WITNESS_AI_ROLE_ZOMBIE:
         case WITNESS_AI_ROLE_GIANT_BUG:   /* a feral giant variant of the same population */
+        case WITNESS_AI_ROLE_SCIENTIST:   /* the one who leads them */
             return 0;
         case WITNESS_AI_ROLE_THE_MEN:
             return witness_ai_npc_in_combat(s, player_id) ? 1 : -1;

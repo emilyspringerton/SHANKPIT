@@ -75,6 +75,7 @@ typedef struct {
     int cls;
     int level;
     int strain;                  /* a host's specialisation on top of the body (witness_ai_set_strains), 0 = none */
+    int owner;                   /* whose horde it is in (witness_ai_order_horde), 0 = nobody's: wild */
     float climb_y;               /* a climber: how high it was when it last got higher... */
     unsigned int climb_ms;       /* ...and when */
     ZombieState zstate;
@@ -170,6 +171,8 @@ static void wai_route_reset(void);
 static signed char g_wai_side[MAX_CLIENTS];
 /* city orders (witness_ai.h) */
 static unsigned int zrand(void);
+static int wai_line_clear(float x0, float y0, float z0, float x1, float y1, float z1);
+static int wai_npc_damage(ServerState *s, int victim_pid, int dmg, float away_x, float away_z, unsigned int now_ms);
 static WitnessCityOrders g_orders;
 static int g_orders_on;
 static unsigned int g_men_saw_ms;            /* the radio: when and where any Man last saw the hero */
@@ -178,6 +181,10 @@ static int g_men_know;                       /* there is a place to go: seen, or
 static int g_civ_turn;
 void witness_ai_report_hero(const ServerState *s) { g_men_saw_x = s->players[0].x; g_men_saw_z = s->players[0].z; g_men_know++; if (g_men_know > 1000000) g_men_know = 1; }
 static unsigned char g_ai_killed[MAX_CLIENTS];
+/* the owned hordes (witness_ai.h): one standing order per owner, and the scientists' own bodies */
+typedef struct { int target; float x, z; } WaiHordeOrder;
+static WaiHordeOrder g_horde_orders[WITNESS_AI_OWNERS_MAX + 1];
+static int g_scientists[WITNESS_AI_OWNERS_MAX + 1];   /* by owner: the player slot, 0 = none */
 #define WAI_SHOTS 16
 static WitnessManShot g_shots[WAI_SHOTS];
 static int g_shot_head, g_shot_n;
@@ -447,6 +454,8 @@ void witness_ai_reset(unsigned int seed, unsigned int now_ms) {
                           zombie's waypoints and never changed heading again. */
     witness_ai_set_city_orders(NULL);
     memset(g_ai_killed, 0, sizeof g_ai_killed);
+    memset(g_scientists, 0, sizeof g_scientists);
+    for (int k = 0; k <= WITNESS_AI_OWNERS_MAX; k++) g_horde_orders[k] = (WaiHordeOrder){ -1, 0.0f, 0.0f };
     g_have_last_sim_tick = 0;
     g_zlast_spawn_ms = 0;
     zchunks_reset();          /* the director's chunk memory belongs to this world */
@@ -565,6 +574,7 @@ int witness_ai_role_for_player(int player_id) {
     for (int i = 0; i < WITNESS_AI_MAX_BIRDS; i++) {
         if (g_birds[i].active && g_birds[i].player_id == player_id) return WITNESS_AI_ROLE_BIRD;
     }
+    for (int k = 1; k <= WITNESS_AI_OWNERS_MAX; k++) if (player_id > 0 && g_scientists[k] == player_id) return WITNESS_AI_ROLE_SCIENTIST;
     return WITNESS_AI_ROLE_NONE;
 }
 
@@ -642,11 +652,71 @@ static void deactivate_managed_player(ServerState *s, int player_id) {
     for (int i = 0; i < WITNESS_AI_MAX_GIANT_BUGS; i++) {
         if (g_giant_bugs[i].active && g_giant_bugs[i].player_id == player_id) { g_giant_bugs[i].active = 0; break; }
     }
+    for (int k = 1; k <= WITNESS_AI_OWNERS_MAX; k++) if (g_scientists[k] == player_id) g_scientists[k] = 0;
     if (s && player_id > 0 && player_id < MAX_CLIENTS) s->players[player_id].active = 0;
 }
 
 void witness_ai_despawn_giant_bug(ServerState *s, int player_id) {
     if (witness_ai_role_for_player(player_id) == WITNESS_AI_ROLE_GIANT_BUG) deactivate_managed_player(s, player_id);
+}
+
+/* ---- the owned hordes ---- */
+int witness_ai_spawn_scientist(ServerState *s, int owner, float x, float y, float z, int hp) {
+    if (!s || owner < 1 || owner > WITNESS_AI_OWNERS_MAX || g_scientists[owner]) return -1;
+    int slot = find_free_player_slot(s);
+    if (slot < 0) return -1;
+    init_bot_player(s, slot, x, y, z);
+    s->players[slot].health = hp;
+    s->players[slot].current_weapon = WPN_MAGNUM;
+    g_scientists[owner] = slot;
+    return slot;
+}
+void witness_ai_despawn_body(ServerState *s, int player_id) { deactivate_managed_player(s, player_id); }
+int witness_ai_zombie_owner(int player_id) {
+    for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++)
+        if (g_zombies[i].active && g_zombies[i].player_id == player_id) return g_zombies[i].owner;
+    return 0;
+}
+void witness_ai_set_zombie_owner(int player_id, int owner) {
+    for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++)
+        if (g_zombies[i].active && g_zombies[i].player_id == player_id) {
+            g_zombies[i].owner = owner > 0 && owner <= WITNESS_AI_OWNERS_MAX ? owner : 0;
+            g_zombies[i].prey_pid1 = g_zombies[i].grudge_pid1 = 0;
+            g_zombies[i].lock_until_ms = 0;
+        }
+}
+void witness_ai_order_horde(int owner, int target_player_id, float x, float z) {
+    if (owner < 1 || owner > WITNESS_AI_OWNERS_MAX) return;
+    g_horde_orders[owner] = (WaiHordeOrder){ target_player_id, x, z };
+}
+/* whose side a body is on: an owner's number for a scientist and their horde, 0 for everybody else */
+static int wai_side_of(int pid) {
+    for (int k = 1; k <= WITNESS_AI_OWNERS_MAX; k++) if (pid > 0 && g_scientists[k] == pid) return k;
+    return witness_ai_zombie_owner(pid);
+}
+int witness_ai_npc_hit(ServerState *s, int victim, int damage, float away_x, float away_z, unsigned int now_ms) {
+    return wai_npc_damage(s, victim, damage, away_x, away_z, now_ms);
+}
+float witness_ai_bearing(const PlayerState *p, float dx, float dz) { return wai_chase_bearing(p, dx, dz); }
+int witness_ai_clear_between(const PlayerState *a, const PlayerState *b) {
+    return wai_line_clear(a->x, a->y + 5.0f, a->z, b->x, b->y + 4.0f, b->z);
+}
+/* an owned zombie's own quarrel: the nearest body of another side within 14 m of it (their scientist first), -1 none */
+static int wai_owned_quarrel(const ServerState *s, const WitnessAiZombie *z, const PlayerState *zp) {
+    int pick = -1; float best = 14.0f * 14.0f;
+    for (int k = 1; k <= WITNESS_AI_OWNERS_MAX; k++) {
+        if (!g_scientists[k] || k == z->owner) continue;
+        const PlayerState *o = &s->players[g_scientists[k]];
+        float dx = o->x - zp->x, dz = o->z - zp->z, d2 = (dx * dx + dz * dz) * 0.5f;
+        if (o->state != STATE_DEAD && d2 < best) { best = d2; pick = g_scientists[k]; }
+    }
+    for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++) {
+        if (!g_zombies[i].active || !g_zombies[i].owner || g_zombies[i].owner == z->owner) continue;
+        const PlayerState *o = &s->players[g_zombies[i].player_id];
+        float dx = o->x - zp->x, dz = o->z - zp->z, d2 = dx * dx + dz * dz;
+        if (o->state != STATE_DEAD && d2 < best) { best = d2; pick = g_zombies[i].player_id; }
+    }
+    return pick;
 }
 
 GiantBugState *witness_ai_bug_state(int player_id) {
@@ -864,6 +934,10 @@ int witness_ai_spawn_zombie(ServerState *s, float x, float y, float z, unsigned 
                                    the movement pass's own breach-vs-route test */
     zc->pher_owner_pid1 = 0;
     zc->pher_grace_until_ms = 0;
+    zc->owner = 0;
+    zc->prey_pid1 = zc->grudge_pid1 = 0;   /* 2026-12-22: a new body kept the last one's prey -- often its own reused slot, and
+                                              it bit itself to death ("zombie 10 bit 10") */
+    zc->prey_until_ms = zc->grudge_until_ms = zc->last_prey_bite_ms = 0;
     zombie_state_init(&zc->zstate, now_ms);
     /* A real body, not one monster: class and level rolled from the slot and the clock, weighted
        by whether it is night, and its health read straight off that profile -- which is what makes
@@ -1544,7 +1618,7 @@ static void wai_avoid_walls(PlayerState *p, int id, int relentless) {
  * Returns the victim's player_id or -1. */
 static int wai_find_prey(ServerState *s, int self_pid, int grudge_pid, float radius, int exempt_pid) {
     PlayerState *me = &s->players[self_pid];
-    float best = radius * radius; int pick = -1;
+    float best = radius * radius; int pick = -1, side = wai_side_of(self_pid);
     if (grudge_pid == exempt_pid) grudge_pid = -1; /* an old grudge is not a way round the grace window */
     if (grudge_pid > 0 && grudge_pid < MAX_CLIENTS) {
         PlayerState *g = &s->players[grudge_pid];
@@ -1553,6 +1627,7 @@ static int wai_find_prey(ServerState *s, int self_pid, int grudge_pid, float rad
     }
     for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++) {
         if (!g_zombies[i].active || g_zombies[i].player_id == self_pid || g_zombies[i].player_id == exempt_pid) continue;
+        if (side && g_zombies[i].owner == side) continue;   /* its own horde */
         PlayerState *o = &s->players[g_zombies[i].player_id];
         if (o->state == STATE_DEAD || o->scene_id != me->scene_id) continue;
         float dx = o->x - me->x, dz = o->z - me->z, d2 = dx * dx + dz * dz;
@@ -1581,7 +1656,7 @@ int witness_ai_pack_alerts(void) { return g_pack_alerts; }
 static void wai_pack_alert(ServerState *s, const PlayerState *caller, float radius, unsigned int until_ms, unsigned int now_ms) {
     for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++) {
         WitnessAiZombie *o = &g_zombies[i];
-        if (!o->active) continue;
+        if (!o->active || o->owner) continue;   /* somebody's horde does not come for noise, it comes when it is sent */
         PlayerState *op = &s->players[o->player_id];
         if (op == caller || op->state == STATE_DEAD || op->scene_id != caller->scene_id) continue;
         float dx = op->x - caller->x, dz = op->z - caller->z;
@@ -1794,7 +1869,24 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
         int grace_hero = zombies_pheromone_spares_thrower(grace_ms, z->pher_owner_pid1 == 1 && hero_live);
         if (grace_ms == 0) z->pher_owner_pid1 = 0;
         int wander_mode = (s->game_mode == MODE_ZOMBIES || s->game_mode == MODE_SURVIVAL);
-        if (hero_live && zp->scene_id == hero_p->scene_id && !grace_hero) {
+        if (z->owner) {
+            /* SOMEBODY'S: it does as it is told. Its order's target, or its place by its owner; the hero in its face, another
+               horde in its face, and whoever just bit it come before the order. A canister still pulls it (below). */
+            const WaiHordeOrder *o = &g_horde_orders[z->owner];
+            float mx = hero_p->x - zp->x, mz = hero_p->z - zp->z, md = sqrtf(mx * mx + mz * mz);
+            int hero_seen = hero_live && zp->scene_id == hero_p->scene_id && !(g_hero_hidden_m > 0.0f && md > g_hero_hidden_m);
+            int quarrel = wai_owned_quarrel(s, z, zp);
+            int prey = quarrel > 0 ? quarrel : o->target > 0 ? o->target : 0;
+            if (z->grudge_pid1 > 1 && (int)(z->grudge_until_ms - now_ms) > 0 && wai_side_of(z->grudge_pid1 - 1) != z->owner) prey = z->grudge_pid1 - 1;
+            if (prey && (!s->players[prey].active || s->players[prey].state == STATE_DEAD)) prey = 0;
+            z->prey_pid1 = 0;
+            if (hero_seen && !grace_hero && md < 26.0f && (!prey || quarrel <= 0)) { hdx = mx; hdz = mz; hdist = md; has_target = targeting_hero = 1; }
+            else if (prey) {
+                hdx = s->players[prey].x - zp->x; hdz = s->players[prey].z - zp->z; hdist = sqrtf(hdx * hdx + hdz * hdz);
+                has_target = 1; z->prey_pid1 = prey + 1;
+            } else if (o->target == 0 && hero_seen && !grace_hero) { hdx = mx; hdz = mz; hdist = md; has_target = targeting_hero = 1; }
+            if (has_target && z->zstate.mood < ZOMBIE_MOOD_HUNTING) z->zstate.mood = ZOMBIE_MOOD_HUNTING;
+        } else if (hero_live && zp->scene_id == hero_p->scene_id && !grace_hero) {
             hdx = hero_p->x - zp->x;
             hdz = hero_p->z - zp->z;
             hdist = sqrtf(hdx * hdx + hdz * hdz);
@@ -1872,7 +1964,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
            prey for up to 10 s, bites on contact (feeding itself), and the victim fights back. A
            prey inside arm's reach beats a pheromone pull -- a horde piled on a canister turns on
            itself. */
-        if (wander_mode && !targeting_hero) {
+        if (wander_mode && !targeting_hero && !z->owner) {
             /* "attack the player and the citizens when they are hungry or aggressive" -- one
                PARENA decision over both meters, so the aggression a pheromone canister feeds is a
                real targeting input and not just a number that sat there climbing. */
@@ -1956,6 +2048,16 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
             }
         }
 
+        if (z->owner && !has_target) {   /* at heel: a place of its own round where its owner wants it */
+            const WaiHordeOrder *o = &g_horde_orders[z->owner];
+            float a = (float)z->player_id * 2.399f, rr = 7.0f + (float)(z->player_id % 4) * 2.5f;
+            float gx = o->x + sinf(a) * rr - zp->x, gz = o->z + cosf(a) * rr - zp->z, gd = sqrtf(gx * gx + gz * gz);
+            z->target_dist = 500.0f;   /* it plans a way round walls, it does not claw through them */
+            g_wai_breach[z->player_id] = 0;
+            zp->in_strafe = 0.0f;
+            if (gd > 4.0f) { zp->yaw = wai_chase_bearing(zp, gx, gz); zp->in_fwd = gd > 20.0f ? 0.95f : 0.5f; } else zp->in_fwd = 0.0f;
+            continue;
+        }
         if (wander_mode && !has_target) {
             /* Wander legs of 3-7 s: a random heading, ~30% of them standing still (less when hungry);
                when hunger >= 0.4 a leg is aimed at the hero with probability = hunger. */
@@ -2482,6 +2584,11 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
         }
     for (int i = 0; i < WITNESS_AI_MAX_GIANT_BUGS; i++)
         if (g_giant_bugs[i].active) wai_avoid_walls(&s->players[g_giant_bugs[i].player_id], g_giant_bugs[i].player_id, 0);
+    for (int k = 1; k <= WITNESS_AI_OWNERS_MAX; k++) {
+        PlayerState *sp = g_scientists[k] ? &s->players[g_scientists[k]] : NULL;
+        if (sp && sp->state == STATE_DEAD) sp->in_fwd = sp->in_strafe = 0.0f;
+        else if (sp) wai_avoid_walls(sp, g_scientists[k], 0);
+    }
 }
 
 
@@ -2648,7 +2755,7 @@ void witness_ai_zombies_tick(ServerState *s, unsigned int now_ms) {
 
     int nz = 0, nc = 0, nm = 0;
     for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++) {
-        if (!g_zombies[i].active) continue;
+        if (!g_zombies[i].active || g_zombies[i].owner) continue;   /* an owned horde is on top of the city's own */
         PlayerState *zp = &s->players[g_zombies[i].player_id];
         if (zp->state == STATE_DEAD) continue;
         int zcx, zcz;
@@ -2672,6 +2779,7 @@ void witness_ai_zombies_tick(ServerState *s, unsigned int now_ms) {
             if (d2 > 40.0f * 40.0f) deactivate_managed_player(s, g_zombies[i].player_id);
             continue;
         }
+        if (g_zombies[i].owner) continue;   /* its owner keeps it (or lets it go) */
         int zcx, zcz;
         zchunk_coord(zp->x, zp->z, &zcx, &zcz);
         int ring = zchunk_ring(zcx, zcz, hcx, hcz);

@@ -178,20 +178,26 @@ machine in the CONSTRUCT hub (F; `SHANKPIT_FULL_MENU=1 bin/shank_lobby` boots th
 --bigo` (`SHANKPIT_BIGO_SEED=0x5EED` fixes the city). Choose one of three Ultimates (1/2/3). The zombie director's horde
 comes for you, and from 45 s the **Giant Zombie Bugs** come too. **Your backpack fires when you do**
 (2026-12-22): hold the trigger and each weapon in it fires on its own clock, at its own targets. In a car it fires by itself. Kills give XP and Flow. Each level pauses the city on three
-cards, and a card changes how you play (below). **Q** spends Flow on your Ultimate at tier 100/200/300. When you die you get the
+parts for the backpack, or on powers that change how you play (below). **Q** spends Flow on your Ultimate at tier 100/200/300. When you die you get the
 time, kills, level, score and the bug tally (best kept in `var/bigo_best.txt`). **R** gives a new city; **Esc** goes
 back to the menu, or to the CONSTRUCT if you started at the machine.
 
-**The backpack** is one laser (105 at the nearest zombie within 110 m, once a second). It grows by itself: every level it
-hits 7 % harder and fires a little faster, and every fifth adds a beam. A level also gives 25 health back.
+**The backpack (the old one, back; founder 2026-12-22: "bring back the old backpack system - allow the new one to still exist like
+these more powerful options").** You start with a level 1 Pulse Laser (105 at the nearest zombie within 110 m, once a second). An
+ordinary level offers three **parts**: a new one, or a level of one you have. The first comes at 20 XP. A level also gives 12
+health back and 4 % more damage.
 
-**The cards (founder 2026-12-22: "the choices are arbitrary and soulless we need to throw them all out and start from scratch
-they should impact how you play the game").** No percentages. Each card is a rule with a price, and an offer is one of each
-kind:
+- **Weapons**, each on its own clock: Pulse Laser (more beams), Railgun (through a line of them), Siege Cannon (into the crowd).
+- **Power-ups:** Generator (damage), Amplifier (fire rate), Titanium Beam (reach), Bulwark Plate (turns hits aside), Mender
+  (heals), Battery (Flow), Aether Ore (XP), Cryo-Vent (slows what you hit), Clone Vat (zombies of your own, three at most), Crypt
+  (your kills may rise for you). Five levels each, the Clone Vat three.
+
+**The powers.** Every fifth level, every rooftop shrine and every dead scientist offers two powers beside one part. A power is a
+rule with a price (founder: "they should impact how you play the game"). The part is how you say no.
 
 | Kind | Card | What it does | What it costs |
 |---|---|---|---|
-| How you fight (one at a time) | LAST ROUND | the last bullet in the magazine is a siege shell | no laser |
+| How you fight (one at a time) | LAST ROUND | the last bullet in the magazine is a siege shell | no laser (your other weapons stay) |
 | | DEADEYE | stand still a moment: the next shot is a slug through the whole line | silent while you move |
 | | SHARK | at a run the pack fires three times as fast | slow down and it stops |
 | | BUTCHER | a kill at arm's reach heals you and fills your gun | the pack only reaches 30 m |
@@ -205,27 +211,47 @@ kind:
 | | CAR BOMB | bail out: the car drives on and goes up where it hits | every car you leave goes up |
 | | METEOR | you land like a shell, the higher the harder | the pack is silent in the air |
 
-At the wheel the pack is always the plain laser.
+At the wheel the fighting power rests and the pack is what you built.
 
 **The strains (founder: "this is about collecting DNA from different zombie types").** From 25 s on, a growing part of the horde
 (20 % up to 60 %) is a coloured specialist. A dead one leaves a strand of DNA for 25 s; walk or drive over it to harvest it.
-Three strands of a colour splice it into you, then six, then nine.
+Three strands of a colour splice it into you, then six, then nine. Founder, the same day: "we cant tell". So each strain has a
+body of its own shape, its name over its head, its colour round its edge and on the map; its strands are labelled; the first one
+you meet gets a card saying what it does to you and what its DNA gives; and the harvest list says so all the time.
 
-| Strain | What it does to you | Spliced into you |
-|---|---|---|
-| FROST, blue | its bite slows you 40 % for 2.2 s | your pack slows them |
-| ROT, green | its bite rots you, 10 health over 4 s, through the shield | your pack rots them |
-| JITTER, yellow | 1.75 times as fast, frail | you run 8 % faster each time |
-| TITAN, orange, from 45 s | 1.8 times the size, four times the health, double bite, slow | +20 maximum health each time |
-| CLIMBER, red, from 60 s | goes up walls after you, tears through them when you are inside, never loses your trail | hold jump at a wall to climb it |
+| Strain | How to know it | What it does to you | Spliced into you |
+|---|---|---|---|
+| FROST | blue, ice on its back | its bite slows you 40 % for 2.2 s | your pack slows them |
+| ROT | green and swollen | its bite rots you, 10 health over 4 s, through the shield | your pack rots them |
+| JITTER | yellow, lean, on the run | 1.75 times as fast, frail | you run 8 % faster each time |
+| TITAN (from 45 s) | orange, huge | 1.8 times the size, four times the health, double bite, slow | +20 maximum health each time |
+| CLIMBER (from 60 s) | red, long arms and claws | goes up walls after you, tears through them when you are inside, never loses your trail | hold jump at a wall to climb it |
+
+**The enemy scientists (founder: "enemy scientists that have their own zombie hordes ... this is the multiplayer").** From 75 s one
+comes, a second may from 210 s, a third from 360 s, each with a horde of one strain. They do what you do: take DNA off the
+ground, turn wild zombies into theirs, hold more the more DNA they have (5 to 12), send them at you and at each other, and shoot
+a ray of their own. Killing one drops the DNA they carried, frees the horde and opens an offer of powers.
+- **An actor-level API** (`packages/simulation/bigo_rivals.h`): a seat is played only through `bigo_rival_observe` (plain numbers)
+  and `bigo_rival_act` (move, raise, harvest, ray, attack, guard); an action that is not allowed is refused with a reason and
+  changes nothing. `bigo_rivals_set_policy` puts any player in a seat. By default it is a PARENA rule
+  (`PARENA/stdlib/shankpit/bigo_rival_rules.prn`).
+- **Not online yet.** Nothing sends the views and actions over a network. Today the scientists are bots on your machine; the
+  interface is what a second person's client would use.
+
+**The bodies** (`apps/lobby/src/bigo_bodies.c`) are skins in SHANKPIT's skins system, not the mannequin: The Men (dark suit, hat,
+glasses, pistol), the wild horde by class (shambler, walker, runner, brute, alpha), the five strains, the scientist. Every mode with
+these people in it uses them; an NPC given a kit by its level's author keeps it, and citizens are still the mannequin. The dead fall over stiffly instead of using the ragdoll. `SHANKPIT_BIGO_STRAINSHOW=1` and
+`SHANKPIT_BIGO_CASTSHOW=1` (or `2`) with `--bigo` show the cast.
 
 **The rocket launcher** has to be found: on rooftops (the likeliest are the towers with stairs) or dropped, rarely, by the
 dead. It is then on **0**. **Shield packs** also wait on rooftops. Both have a column of light. Roofs without stairs need a jump or CLIMBER DNA.
 
 **Difficulty is measured** (founder: "run some simulations"): `make sim-bigo` (`SKILL=0|1|2`, `GIVE=n` holds one card) has a bot
-play the real game headless. Ten cities per skill, runs capped at 5 minutes: a good player lives 147 s (median; 73 s before), a
-fair one 106 s (48 s), a new one 107 s. The first card comes at about a minute (was 26 s), then every 30-40 s. The cards are not
-evened out, on the founder's word: alone in the bot's hands SHARK, BORROWED TIME and BREAKER live longest and DEADEYE shortest.
+play the real game headless. Fourteen cities per skill, runs capped at 5 minutes, before and after the backpack came back: a good
+player lives 140 s (median; 122 s before), a fair one 121 s (93 s). The first offer comes at 38-46 s (was 59-70 s), the
+second at 62-74 s. The weak end is about as it was (a quarter of the runs end by 77-97 s; 65-94 before), but the strong end is
+stronger: 10 of the 28 bots were still alive at 5 minutes, against 1 of 28. The
+powers are not evened out, on the founder's word.
 The bot does not drive, climb or hide, so it says nothing about GETAWAY, CAR BOMB, CLIMBER DNA or losing your stars. None of
 this has been play-tested by hand.
 
@@ -349,8 +375,8 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   (`bigo-director-bonus`, capped at the 40 slots). It was every 15 s in the build that was played.
 - **Tests:** `make test-bigo-city` (21 checks: the route guarantee over 300x300 crossings x 3 seeds, determinism,
   re-centring, every ramped street and 98 landmark roofs walked through the real `resolve_collision`, the street
-  surface, the horde's route), `make test-bigo-run` (152 checks against real director zombies and bugs: draft, the starting
-  laser's exact numbers and growth, every card's rule and price, the strains' bites, harvesting and splicing, climbing,
+  surface, the horde's route), `make test-bigo-rivals` (47: the scientists' API, owned hordes, the built-in brain), `make test-bigo-run` (191 checks against real director zombies and bugs: draft, every part
+  of the backpack, every power's rule and price, the strains' bites, harvesting and splicing, climbing,
   the launcher, the bugs, offers, all six Ultimates, a 90 s night with the gentle-curve guard, death).
 - **Verified in the real client** under Xvfb (seed 0x5EED, autopilot taking card 1 every 3 s, the hero standing still
   and never shooting): the draft, the city, the HUD with the live pack, level-up offers, Q (Flow spent), the horde

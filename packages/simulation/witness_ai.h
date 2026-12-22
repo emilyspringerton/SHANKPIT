@@ -295,6 +295,20 @@ int  witness_ai_zombie_strain(int player_id);          /* 0 = none, or not a zom
 void witness_ai_set_zombie_strain(ServerState *s, int player_id, int strain);   /* this one, now: a fresh body of it */
 int  witness_ai_take_strain_bites(int strain);         /* bites this strain landed on the hero since last asked */
 int  witness_ai_wall_ahead(const PlayerState *p, float yaw_deg, float reach);   /* a wall face within reach; (sin, cos) headings */
+/* OWNED HORDES (BIG_O's enemy scientists, 2026-12-22). A zombie can belong to an owner, 1..WITNESS_AI_OWNERS_MAX. An owned one
+ * is not the director's (it is neither counted nor recycled), does not come for noise or hunger, does not bite its own, and
+ * follows its owner's one standing order: go for a body, or stand round a spot. Another horde or the hero right in its face,
+ * and whoever just bit it, come first; a pheromone canister pulls it as it does any zombie. The owner's body is a player slot
+ * of its own (role SCIENTIST): the host fills in its yaw and in_fwd as a player's input would, and walls are walked round. */
+#define WITNESS_AI_OWNERS_MAX 3
+int  witness_ai_spawn_scientist(ServerState *s, int owner, float x, float y, float z, int hp);   /* the slot or -1 */
+void witness_ai_despawn_body(ServerState *s, int player_id);       /* any managed body: gone, its slot free */
+int  witness_ai_zombie_owner(int player_id);                        /* 0 = wild, or not a zombie */
+void witness_ai_set_zombie_owner(int player_id, int owner);         /* 0 lets it go */
+void witness_ai_order_horde(int owner, int target_player_id, float x, float z);   /* target 0 = the hero, -1 = stand round (x, z) */
+int  witness_ai_npc_hit(ServerState *s, int victim, int damage, float away_x, float away_z, unsigned int now_ms);   /* the AI's own hit on a body that is not the hero; 1 if it killed */
+float witness_ai_bearing(const PlayerState *p, float dx, float dz);  /* the heading to walk toward (dx, dz) from here, by the streets */
+int  witness_ai_clear_between(const PlayerState *a, const PlayerState *b);   /* a clear line, eye to chest */
 /* the horde and The Men do not perceive the hero farther off than m metres (BIG_O's COLD BLOOD); 0 = normal */
 void witness_ai_set_hero_hidden(float m);
 void witness_ai_fill_hero_shield(ServerState *s, unsigned int now_ms);   /* a shield pack: full, and the regen clock knows */
@@ -381,6 +395,7 @@ int witness_ai_citizen_zone(int player_id);
 #define WITNESS_AI_ROLE_ZOMBIE 2
 #define WITNESS_AI_ROLE_GIANT_BUG 3
 #define WITNESS_AI_ROLE_BIRD 4
+#define WITNESS_AI_ROLE_SCIENTIST 5
 int witness_ai_role_for_player(int player_id);
 /* The yaw to MOVE a slot by. witness_ai (and citizen_actor / citizen_life) steer with a heading whose forward is
  * (sin yaw, cos yaw) -- atan2f(dx, dz) points at the target, and every wall probe here walks that way. The engine moves

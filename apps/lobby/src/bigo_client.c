@@ -1,9 +1,16 @@
 /* apps/lobby/src/bigo_client.c -- see bigo_client.h. Immediate-mode GL, the same 1280x720 HUD ortho as the race/VIP. */
 #include "bigo_client.h"
 #include "game_hud.h"
+#include "../../../packages/simulation/bigo_rivals.h"
+#include "../../../packages/simulation/witness_ai.h"
 
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_opengl.h>
+#if defined(__ANDROID__)
+int gluProject(GLdouble ox, GLdouble oy, GLdouble oz, const GLdouble *model, const GLdouble *proj, const GLint *view, GLdouble *wx, GLdouble *wy, GLdouble *wz);
+#else
+#include <GL/glu.h>
+#endif
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -172,10 +179,12 @@ static void draw_bug(float x, float y, float z, float yaw, int instar, float mov
     glPopMatrix();
 }
 
-/* one of your zombies: a zombie's shape, violet (the Gravedigger's) */
+/* one of your zombies: a zombie's shape; the vat's green, the Crypt's and the Gravedigger's violet */
 static void draw_ally(const BigoClone *cl, int k, unsigned now_ms, float pulse) {
     float sway = sinf((float)now_ms * 0.012f + (float)k * 2.0f) * 0.25f;
     float cr = 0.42f, cg = 0.3f, cb = 0.62f, rr = 0.75f, rg = 0.45f, rb = 1.0f, a = 1.0f;
+    if (cl->kind == BIGO_ALLY_VAT) { cr = 0.28f; cg = 0.55f; cb = 0.30f; rr = 0.55f; rg = 1.0f; rb = 0.35f; }
+    if (cl->kind == BIGO_ALLY_RISEN && cl->until_ms > now_ms && cl->until_ms - now_ms < 2500u && (now_ms / 150u) % 2u) a = 0.4f;   /* about to crumble */
     float rise = cl->born_ms && now_ms - cl->born_ms < 600u ? (float)(now_ms - cl->born_ms) / 600.0f : 1.0f;   /* clawing up */
     glPushMatrix();
     glTranslatef(cl->x, cl->y - (1.0f - rise) * 4.5f, cl->z);
@@ -248,8 +257,15 @@ static void draw_roof_shield(float x, float y, float z, unsigned now_ms, float p
     glow_column(x, y, z, 1.0f, 60.0f, 0.25f, 0.6f, 1.0f, 0.14f + 0.1f * pulse);
 }
 
+/* the world's matrices, kept for the names over heads (the HUD pass projects with them) */
+static GLdouble g_wm[16], g_wp[16];
+static GLint g_wv[4];
+static int g_have_world = 0;
+
 void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float hy, float hz, unsigned now_ms) {
     if (!r) return;
+    glGetDoublev(GL_MODELVIEW_MATRIX, g_wm); glGetDoublev(GL_PROJECTION_MATRIX, g_wp); glGetIntegerv(GL_VIEWPORT, g_wv);
+    g_have_world = 1;
     (void)hy;
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_LINE_BIT | GL_DEPTH_BUFFER_BIT);
     glDisable(GL_TEXTURE_2D); glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE);
@@ -329,6 +345,22 @@ void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float
             glBegin(GL_LINES); glVertex3f(f->x0, f->y0, f->z0); glVertex3f(f->x1, f->y1, f->z1); glEnd();
             box3(f->x1, f->y1, f->z1, 1.5f, 1.5f, 1.5f, k_cyan[0], k_cyan[1], k_cyan[2], a * 0.6f);
             break;
+        case BIGO_FX_RAY: {   /* a scientist's: a crooked line of their colour */
+            float cr, cg, cb, dx = f->x1 - f->x0, dy = f->y1 - f->y0, dz = f->z1 - f->z0;
+            bigo_client_strain_rgb((int)f->radius, &cr, &cg, &cb);
+            for (int pass = 0; pass < 2; pass++) {
+                glLineWidth(pass ? 2.0f : 5.0f);
+                glColor4f(pass ? 1.0f : cr, pass ? 1.0f : cg, pass ? 1.0f : cb, a);
+                glBegin(GL_LINE_STRIP);
+                for (int i = 0; i <= 14; i++) {
+                    float u = (float)i / 14.0f, j = i == 0 || i == 14 ? 0.0f : 0.45f, q = (float)i * 2.4f + (float)now_ms * 0.05f;
+                    glVertex3f(f->x0 + dx * u + sinf(q) * j, f->y0 + dy * u + cosf(q * 1.3f) * j, f->z0 + dz * u + cosf(q) * j);
+                }
+                glEnd();
+            }
+            box3(f->x1, f->y1, f->z1, 1.3f, 1.3f, 1.3f, cr, cg, cb, a * 0.6f);
+            break;
+        }
         case BIGO_FX_SHOT:   /* a Man's bullet: hot white, the flash at his end */
             glLineWidth(2.5f);
             glColor4f(1.0f, 0.95f, 0.7f, a);
@@ -412,22 +444,57 @@ static void card_color(int card, float *r, float *g, float *b) {
     }
 }
 
-/* the cards you hold, each with what it is doing right now */
+static void part_color(int part, float *r, float *g, float *b) {
+    switch (part) {
+    case BIGO_PART_LASER: *r = 0.35f; *g = 0.95f; *b = 1.0f; return;
+    case BIGO_PART_RAIL: *r = 0.8f; *g = 0.55f; *b = 1.0f; return;
+    case BIGO_PART_CANNON: *r = 1.0f; *g = 0.5f; *b = 0.2f; return;
+    case BIGO_PART_GENERATOR: case BIGO_PART_AMPLIFIER: case BIGO_PART_BATTERY: *r = 1.0f; *g = 0.82f; *b = 0.2f; return;
+    case BIGO_PART_MENDER: *r = 0.4f; *g = 0.95f; *b = 0.45f; return;
+    case BIGO_PART_BULWARK: case BIGO_PART_TITANIUM: *r = 0.5f; *g = 0.65f; *b = 0.95f; return;
+    case BIGO_PART_CRYO: *r = 0.6f; *g = 0.9f; *b = 1.0f; return;
+    case BIGO_PART_CLONE_VAT: *r = 0.55f; *g = 1.0f; *b = 0.35f; return;
+    case BIGO_PART_CRYPT: *r = 0.75f; *g = 0.45f; *b = 1.0f; return;
+    default: *r = 0.75f; *g = 0.7f; *b = 0.95f; return;
+    }
+}
+/* level pips: filled up to lv of max */
+static void pips(float x, float y, int lv, int max, float r, float g, float b) {
+    for (int k = 0; k < max; k++) {
+        if (k < lv) rect2d(x + (float)k * 9.0f, y, 7.0f, 7.0f, r, g, b, 0.95f);
+        else frame2d(x + (float)k * 9.0f, y, 7.0f, 7.0f, r * 0.6f, g * 0.6f, b * 0.6f, 0.8f);
+    }
+}
+/* the backpack: its parts and their levels; under them the powers you hold, each with what it is doing right now */
 static void draw_pack(const BigoRun *r, const ServerState *s, float x0, float ytop, unsigned now_ms) {
-    int n = 0;
-    for (int i = 0; i < BIGO_CARD_COUNT; i++) n += r->have[i] > 0;
-    if (!n) return;
-    float row = 22.0f, w = 270.0f, h = row * (float)n + 30.0f;
+    int n = 0, c = 0;
+    for (int i = 0; i < BIGO_PART_COUNT; i++) n += r->part[i] > 0;
+    for (int i = 0; i < BIGO_CARD_COUNT; i++) c += r->have[i] > 0;
+    float row = 20.0f, w = 270.0f, h = row * (float)n + 36.0f + (c ? row * (float)c + 28.0f : 0.0f);
+    float y = ytop - 14.0f, pulse = 0.5f + 0.5f * sinf((float)now_ms * 0.008f);
+    int fresh = now_ms < r->toast_until_ms;
     rect2d(x0 - 8.0f, ytop - h, w, h + 6.0f, 0.0f, 0.0f, 0.0f, 0.5f);
-    text2d("YOU ARE", x0, ytop - 14.0f, 1.3f, 0.7f, 0.7f, 0.75f);
-    float y = ytop - 40.0f, pulse = 0.5f + 0.5f * sinf((float)now_ms * 0.008f);
+    text2d("BACKPACK", x0, y, 1.3f, 0.7f, 0.7f, 0.75f);
+    y -= 24.0f;
+    for (int i = 0; i < BIGO_PART_COUNT; i++) {
+        if (!r->part[i]) continue;
+        float cr, cg, cb, k = i == r->last_part && fresh ? 0.7f + 0.3f * pulse : 1.0f;
+        part_color(i, &cr, &cg, &cb);
+        text2d(bigo_run_part_name(i), x0, y, 1.5f, cr * k, cg * k, cb * k);
+        pips(x0 + 200.0f, y - 8.0f, r->part[i], bigo_run_part_max(i), cr, cg, cb);
+        y -= row;
+    }
+    if (!c) return;
+    y -= 4.0f;
+    text2d("POWERS", x0, y, 1.3f, 0.7f, 0.7f, 0.75f);
+    y -= 24.0f;
     for (int i = 0; i < BIGO_CARD_COUNT; i++) {
         if (!r->have[i]) continue;
         float cr, cg, cb;
         char st[32];
         int lit = bigo_run_card_status(r, s, i, now_ms, st, (int)sizeof st);
         card_color(i, &cr, &cg, &cb);
-        float k = i == r->last_card && now_ms < r->toast_until_ms ? 0.7f + 0.3f * pulse : 1.0f;
+        float k = i == r->last_card && fresh ? 0.7f + 0.3f * pulse : 1.0f;
         text2d(bigo_run_card_name(i), x0, y, 1.5f, cr * k, cg * k, cb * k);
         if (st[0]) text2d(st, x0 + 254.0f - text_w(st, 1.4f), y, 1.4f, lit ? 1.0f : 0.6f, lit ? 0.9f : 0.6f, lit ? 0.4f : 0.65f);
         y -= row;
@@ -454,9 +521,10 @@ static void wrap_text(const char *s, float cx, float y, float size, int width_ch
 static void draw_cards(const BigoRun *r, const ServerState *s, unsigned now_ms) {
     rect2d(0, 0, 1280, 720, 0.0f, 0.0f, 0.02f, 0.62f);
     int draft = r->phase == BIGO_PHASE_DRAFT;
-    text2d_c(draft ? "BIG O" : (r->offer_from_shrine ? "SHRINE" : "LEVEL UP"), 640, 640, 5.0f, k_gold[0], k_gold[1], k_gold[2]);
+    text2d_c(draft ? "BIG O" : r->offer_from == 1 ? "SHRINE" : r->offer_from == 2 ? "THEIR NOTES" : "LEVEL UP", 640, 640, 5.0f, k_gold[0], k_gold[1], k_gold[2]);
     text2d_c(draft ? "CHOOSE YOUR ULTIMATE. KILLS FILL FLOW: Q SPENDS IT AT 100 200 300"
-                   : "WHAT DO YOU BECOME?", 640, 596, 1.8f, 0.9f, 0.9f, 0.95f);
+                   : r->offer_powers ? "TWO POWERS, EACH WITH ITS PRICE. OR A PART, AND NO PRICE"
+                   : "A PART FOR THE BACKPACK. IT FIRES WHEN YOU DO", 640, 596, 1.8f, 0.9f, 0.9f, 0.95f);
     for (int k = 0; k < r->choice_count; k++) {
         float cx = 640.0f + (float)(k - 1) * 380.0f, w = 340.0f, h = 270.0f, y = 290.0f;
         float pulse = 0.5f + 0.5f * sinf((float)now_ms * 0.004f + (float)k);
@@ -468,11 +536,24 @@ static void draw_cards(const BigoRun *r, const ServerState *s, unsigned now_ms) 
         if (draft) {
             text2d_c(bigo_run_ult_name(r->choices[k]), cx, y + h - 80.0f, 2.4f, 1.0f, 1.0f, 1.0f);
             wrap_text(bigo_run_ult_blurb(r->choices[k]), cx, y + 90.0f, 1.6f, 30, 0.8f, 0.85f, 0.9f);
+        } else if (bigo_run_choice_part(r->choices[k]) >= 0) {
+            int it = bigo_run_choice_part(r->choices[k]), max = bigo_run_part_max(it);
+            float cr, cg, cb;
+            char st[32];
+            part_color(it, &cr, &cg, &cb);
+            text2d_c(it < BIGO_WEAPONS ? "WEAPON" : "POWER-UP", cx, y + h - 66.0f, 1.3f, 0.65f, 0.65f, 0.7f);
+            text2d_c(bigo_run_part_name(it), cx, y + h - 98.0f, 2.8f, cr, cg, cb);
+            wrap_text(bigo_run_part_blurb(it), cx, y + h - 134.0f, 1.7f, 28, 0.92f, 0.94f, 0.97f);
+            if (r->part[it]) snprintf(st, sizeof st, "LEVEL %d TO %d", r->part[it], r->part[it] + 1);
+            else snprintf(st, sizeof st, "NEW");
+            text2d_c(st, cx, y + 42.0f, 1.8f, r->part[it] ? 0.8f : k_gold[0], r->part[it] ? 0.85f : k_gold[1], r->part[it] ? 0.9f : k_gold[2]);
+            pips(cx - (float)max * 4.5f, y + 20.0f, r->part[it] + 1, max, cr, cg, cb);
         } else {
             static const char *const kinds[3] = { "HOW YOU FIGHT", "HOW YOU SURVIVE", "WHAT YOU ARE" };
             int it = r->choices[k], kind = bigo_run_card_kind(it), old = bigo_run_fight_card(r);
             float cr, cg, cb;
             card_color(it, &cr, &cg, &cb);
+            text2d_c("POWER", cx, y + h - 20.0f, 1.2f, k_gold[0], k_gold[1], k_gold[2]);
             text2d_c(kinds[kind], cx, y + h - 66.0f, 1.3f, 0.65f, 0.65f, 0.7f);
             text2d_c(bigo_run_card_name(it), cx, y + h - 98.0f, 2.8f, cr, cg, cb);
             wrap_text(bigo_run_card_rule(it), cx, y + h - 134.0f, 1.7f, 28, 0.92f, 0.94f, 0.97f);
@@ -484,7 +565,7 @@ static void draw_cards(const BigoRun *r, const ServerState *s, unsigned now_ms) 
             }
         }
     }
-    if (!draft) draw_pack(r, s, 24.0f, 270.0f, now_ms);
+    if (!draft) draw_pack(r, s, 24.0f, 270.0f + 20.0f, now_ms);
     text2d_c("PRESS 1 2 OR 3", 640, 40, 2.0f, 1.0f, 1.0f, 1.0f);
 }
 
@@ -546,10 +627,91 @@ void bigo_client_car_hud(const BigoRun *r, const ServerState *s, unsigned now_ms
     end2d();
 }
 
+/* ---- names over heads: which strain that is, whose horde, what lies there ---- */
+#define TAGS 14
+typedef struct { float x, y, z, d; int slot, strain, seat; } Tag;   /* slot 0 = a strand */
+static int tag_xy(float x, float y, float z, float *sx, float *sy) {
+    GLdouble a, b, c;
+    if (!g_have_world || gluProject(x, y, z, g_wm, g_wp, g_wv, &a, &b, &c) == GL_FALSE || c < 0.0 || c > 1.0 || g_wv[2] <= 0 || g_wv[3] <= 0) return 0;
+    *sx = (float)((a - g_wv[0]) * 1280.0 / g_wv[2]); *sy = (float)((b - g_wv[1]) * 720.0 / g_wv[3]);
+    return *sx > -60.0f && *sx < 1340.0f && *sy > 0.0f && *sy < 720.0f;
+}
+/* can you see it? asked of the city four times a second a body, not every frame */
+static int in_sight(const ServerState *s, int slot, unsigned now_ms) {
+    static unsigned at[MAX_CLIENTS];
+    static unsigned char yes[MAX_CLIENTS];
+    if (now_ms - at[slot] > 250u) { at[slot] = now_ms; yes[slot] = (unsigned char)witness_ai_clear_between(&s->players[0], &s->players[slot]); }
+    return yes[slot];
+}
+static void tag_add(Tag *t, int *n, Tag q) {   /* the nearest TAGS, in order */
+    int k = *n < TAGS ? (*n)++ : TAGS;
+    while (k > 0 && t[k - 1].d > q.d) { if (k < TAGS) t[k] = t[k - 1]; k--; }
+    if (k < TAGS) t[k] = q;
+}
+static void draw_tags(const BigoRun *r, const ServerState *s, unsigned now_ms) {
+    const PlayerState *h = &s->players[0];
+    Tag t[TAGS];
+    int n = 0;
+    for (int i = 1; i < MAX_CLIENTS; i++) {
+        const PlayerState *q = &s->players[i];
+        if (!q->active || q->state == STATE_DEAD) continue;
+        int seat = bigo_rival_seat_of(r, i), k = seat >= 0 ? r->rivals[seat].strain : witness_ai_zombie_strain(i);
+        if (k <= 0) continue;
+        float dx = q->x - h->x, dy = q->y - h->y, dz = q->z - h->z, d = sqrtf(dx * dx + dy * dy + dz * dz);
+        if (d > (seat >= 0 ? 260.0f : 75.0f)) continue;
+        tag_add(t, &n, (Tag){ q->x, q->y + 7.9f * (q->body_scale > 0.0f ? q->body_scale : 1.0f), q->z, seat >= 0 ? d * 0.2f : d, i, k, seat });
+    }
+    for (int k = 0; k < BIGO_STRANDS_MAX; k++) {
+        const BigoStrand *g = &r->strands[k];
+        if (!g->strain) continue;
+        float dx = g->x - h->x, dy = g->y - h->y, dz = g->z - h->z, d = sqrtf(dx * dx + dy * dy + dz * dz);
+        if (d < 45.0f) tag_add(t, &n, (Tag){ g->x, g->y + 5.2f, g->z, d, 0, g->strain, -1 });
+    }
+    for (int i = n - 1; i >= 0; i--) {   /* the nearest on top */
+        float sx, sy, cr, cg, cb;
+        char b[64];
+        if (!tag_xy(t[i].x, t[i].y, t[i].z, &sx, &sy) || (t[i].slot && !in_sight(s, t[i].slot, now_ms))) continue;
+        bigo_client_strain_rgb(t[i].strain, &cr, &cg, &cb);
+        if (t[i].seat >= 0) {
+            const BigoRival *v = &r->rivals[t[i].seat];
+            float f = v->max_hp > 0 ? (float)s->players[t[i].slot].health / (float)v->max_hp : 0.0f;
+            text2d_c(bigo_rival_name(v), sx, sy + 40.0f, 2.0f, 1.0f, 1.0f, 1.0f);
+            snprintf(b, sizeof b, "%s HORDE %d", bigo_run_strain_name(v->strain), v->horde);
+            text2d_c(b, sx, sy + 20.0f, 1.3f, cr, cg, cb);
+            rect2d(sx - 41.0f, sy - 1.0f, 82.0f, 8.0f, 0, 0, 0, 0.7f);
+            rect2d(sx - 40.0f, sy, 80.0f * (f < 0 ? 0 : f > 1 ? 1 : f), 6.0f, cr, cg, cb, 0.95f);
+        } else if (t[i].slot) {
+            int own = witness_ai_zombie_owner(t[i].slot);
+            const char *of = own > 0 && own <= BIGO_RIVALS_MAX && r->rivals[own - 1].slot ? bigo_rival_name(&r->rivals[own - 1]) + 3 : "";
+            text2d_c(bigo_run_strain_name(t[i].strain), sx, sy + 2.0f, t[i].d < 35.0f ? 1.8f : 1.4f, cr, cg, cb);
+            if (*of && t[i].d < 35.0f) { snprintf(b, sizeof b, "%s'S", of); text2d_c(b, sx, sy + 18.0f, 1.1f, 0.85f, 0.85f, 0.9f); }
+        } else {
+            snprintf(b, sizeof b, "%s DNA", bigo_run_strain_name(t[i].strain));
+            text2d_c(b, sx, sy, 1.4f, cr, cg, cb);
+        }
+    }
+}
+/* the first of a strain you meet: what it is, how to know it, what it does, what it is good for */
+static void draw_first_sight(const BigoRun *r, unsigned now_ms) {
+    int k = r->seen_strain;
+    if (k <= 0 || k >= BIGO_STRAINS || now_ms - r->strain_seen_ms[k] > 6000u) return;
+    float cr, cg, cb;
+    char b[96];
+    int need = bigo_run_dna_need(r, k) - r->dna[k];
+    bigo_client_strain_rgb(k, &cr, &cg, &cb);
+    rect2d(390, 548, 500, 72, 0, 0, 0, 0.62f); rect2d(390, 548, 5, 72, cr, cg, cb, 1.0f);
+    text2d(bigo_run_strain_name(k), 408, 598, 2.6f, cr, cg, cb);
+    text2d(bigo_run_strain_look(k), 408 + text_w(bigo_run_strain_name(k), 2.6f) + 10.0f, 598, 1.4f, 0.85f, 0.85f, 0.9f);
+    text2d(bigo_run_strain_text(k), 408, 577, 1.6f, 1.0f, 0.55f, 0.45f);
+    if (need > 0) snprintf(b, sizeof b, "TAKE ITS DNA. %d MORE: %s", need, bigo_run_splice_text(k)); else snprintf(b, sizeof b, "%s", bigo_run_splice_text(k));
+    text2d(b, 408, 557, 1.4f, 0.6f, 1.0f, 0.7f);
+}
+
 void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, const PlayerState *hero, unsigned now_ms) {
     if (!r) return;
     begin2d();
     if (r->phase == BIGO_PHASE_DRAFT || r->phase == BIGO_PHASE_OFFER) { draw_cards(r, s, now_ms); end2d(); return; }
+    if (r->phase == BIGO_PHASE_PLAY) { draw_tags(r, s, now_ms); draw_first_sight(r, now_ms); }
     unsigned t_ms = (r->phase == BIGO_PHASE_DEAD ? r->end_ms : now_ms) - r->start_ms;
     char buf[128];
     snprintf(buf, sizeof buf, "%02u:%02u", t_ms / 60000u, (t_ms / 1000u) % 60u);
@@ -588,7 +750,17 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         for (int i = 1; i < MAX_CLIENTS; i++) {
             const PlayerState *q = &s->players[i];
             int kind = q->active && q->state != STATE_DEAD ? bigo_run_target_kind(s, i) : 0;
-            if (kind == 1) gh_map_dot(q->x, q->z, 2.0f, 0.9f, 0.2f, 0.15f, 0);
+            if (kind == 1) {   /* a strain is a bigger dot of its colour */
+                int g = witness_ai_zombie_strain(i);
+                float cr = 0.62f, cg = 0.62f, cb = 0.58f;
+                if (g > 0) bigo_client_strain_rgb(g, &cr, &cg, &cb);
+                gh_map_dot(q->x, q->z, g > 0 ? 2.6f : 1.8f, cr, cg, cb, 0);
+            } else if (kind == 5) {
+                int k = bigo_rival_seat_of(r, i);
+                float cr = 1, cg = 1, cb = 1;
+                if (k >= 0) bigo_client_strain_rgb(r->rivals[k].strain, &cr, &cg, &cb);
+                gh_map_dot(q->x, q->z, 5.0f, cr, cg, cb, 1);
+            }
             else if (kind == 2) gh_map_dot(q->x, q->z, 3.6f, 0.6f, 0.95f, 0.3f, 1);
             else if (kind == 4) gh_map_dot(q->x, q->z, 2.6f, 1.0f, 1.0f, 1.0f, r->stars > 0);
         }
@@ -614,6 +786,9 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
             float cr, cg, cb;
             bigo_client_strain_rgb(k, &cr, &cg, &cb);
             y = gh_track_dna(bigo_run_strain_name(k), r->dna[k], bigo_run_dna_need(r, k), r->spliced[k], y, cr, cg, cb);
+            gh_rect(GH_TRACK_X, y + 1, GH_TRACK_W, 14, 0, 0, 0, 0.38f);   /* what it gives */
+            gh_text(bigo_run_splice_text(k), GH_TRACK_X + 10, y + 4, 1.1f, r->spliced[k] ? cr : 0.62f, r->spliced[k] ? cg : 0.62f, r->spliced[k] ? cb : 0.66f);
+            y -= 14.0f;
         }
         snprintf(n, sizeof n, "%d", r->best_score);
         gh_track_line("BEST SCORE", n, y - 4.0f, 0.8f, 0.8f, 0.85f);
@@ -643,6 +818,8 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         snprintf(buf, sizeof buf, "GIANT BUGS  %d CAME  %d KILLED  %d MOLTS  %d ZOMBIES EATEN", r->bugs_spawned, r->bugs_killed,
                  r->bug_molts, r->bug_meals);
         text2d_c(buf, 640, 282, 1.5f, 0.75f, 0.9f, 0.7f);
+        snprintf(buf, sizeof buf, "SCIENTISTS  %d CAME  %d KILLED", r->rivals_came, r->rivals_killed);
+        text2d_c(buf, 640, 204, 1.5f, 0.85f, 0.85f, 0.95f);
         snprintf(buf, sizeof buf, "HOTTEST %d STARS   %d OF THE MEN   %d CITIZENS   %d RUN DOWN", r->stars_peak, r->men_killed, r->citizens_killed,
                  r->cars.rammed);
         text2d_c(buf, 640, 256, 1.5f, 1.0f, 0.75f, 0.45f);

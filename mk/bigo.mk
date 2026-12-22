@@ -1,9 +1,9 @@
 # BIG_O -- the arcade roguelike (2026-12-21): the procedural city (packages/world/bigo_city.c) and the run with its
 # backpack that fires when you do (packages/simulation/bigo_run.c). Sources are on LOBBY_SRC in the Makefile.
-BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_cars.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
+BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
 BIGO_CITY_SRC := packages/world/bigo_city.c packages/simulation/bigo_city_rules.c packages/world/terrain.c
 
-.PHONY: test-bigo-city test-bigo-run test-bigo-heat test-bigo-cars test-bigo regen-bigo-rules bake-bigo-prefabs
+.PHONY: test-bigo-city test-bigo-rivals test-bigo-run test-bigo-heat test-bigo-cars test-bigo regen-bigo-rules bake-bigo-prefabs
 
 # The city through the real physics: the route guarantee, determinism, recentring, ramps and every landmark roof walked.
 test-bigo-city: | $(BIN_DIR)
@@ -35,12 +35,20 @@ test-bigo-cars: | $(BIN_DIR)
 	  $(BIGO_CITY_SRC) $(WAI_ASAN_OBJS) -o $(BIN_DIR)/bigo_car_test $(LIBS_M)
 	./$(BIN_DIR)/bigo_car_test
 
-test-bigo: test-bigo-city test-bigo-run test-bigo-heat test-bigo-cars
+# The enemy scientists: the actor interface, owned hordes, the built-in brain, what killing one gives. Seconds.
+test-bigo-rivals: | $(BIN_DIR)
+	$(MAKE) --no-print-directory $(WAI_ASAN_OBJS)
+	$(CC) $(WAI_ASAN_FLAGS) packages/simulation/bigo_rivals_test.c $(BIGO_RUN_SRC) \
+	  $(BIGO_CITY_SRC) $(WAI_ASAN_OBJS) -o $(BIN_DIR)/bigo_rivals_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_rivals_test
 
-# PARENA: stdlib/shankpit/bigo_city_rules.prn and bigo_run_rules.prn (needs ../PARENA)
+test-bigo: test-bigo-city test-bigo-run test-bigo-heat test-bigo-cars test-bigo-rivals
+
+# PARENA: stdlib/shankpit/bigo_city_rules.prn, bigo_run_rules.prn and bigo_rival_rules.prn (needs ../PARENA)
 regen-bigo-rules:
 	./scripts/gen_bigo_city_rules.sh
 	./scripts/gen_bigo_run_rules.sh
+	./scripts/gen_bigo_rival_rules.sh
 
 # The founder's lofts and municipal buildings -> packages/world/bigo_prefabs_gen.h
 bake-bigo-prefabs:

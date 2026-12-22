@@ -287,7 +287,7 @@ int main(void) {
     printf("== the cards at the wheel: GETAWAY and CAR BOMB ==\n");
     fresh_run(t, 0);
     c = put(0, 0, 0, 0); seat(c); c->health = 200;
-    bigo_run_give(&R, BIGO_CARD_GETAWAY); R.next_fire_ms = 0xFFFFFFFFu;   /* the bumper, not the pack */
+    bigo_run_give(&R, BIGO_CARD_GETAWAY); for (int w = 0; w < BIGO_WEAPONS; w++) R.next_fire_ms[w] = 0xFFFFFFFFu;   /* the bumper, not the pack */
     int zg = witness_ai_spawn_zombie(&S, 0, 0, -120, t);
     for (int k = 0; k < 500 && S.players[zg].state != STATE_DEAD; k++) { R.xp = 0; h->in_drive_fwd = 1; S.players[zg].x = 0; S.players[zg].z = -120; tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16); }
     CHECK(S.players[zg].state == STATE_DEAD && c->health > 200, "running one down mends the car (%d)", c->health);

@@ -1,4 +1,12 @@
 ## 2026-12-22
+- feat(bigo): **the old backpack is back, strains you can tell apart, a body for every enemy, enemy scientists with hordes.** Founder: "we need to bring back the old backpack system - allow the new one to still exist like these more powerful options; bring back the early progression ... we need enemies of those colors ... I think we already do but we cant tell ... separate character models for the men dont use the manechin ... enemy scientists that have their own zombie hordes".
+  - **Backpack:** three weapons and ten power-ups with levels, the first level at 20 XP. The thirteen cards stay as powers: two beside a part on every fifth level, at a shrine and from a dead scientist. LAST ROUND now drops only the laser.
+  - **Strains:** own shapes, names over heads, coloured edges and map dots, labelled DNA, a card the first time you meet one, and what each colour gives in the harvest list.
+  - **Bodies:** `bigo_bodies.c`, twelve models in the skins system, in every mode with these people. The dead fall stiffly instead of as ragdolls.
+  - **Scientists:** `bigo_rivals.c`, an actor-level API (observe, act, refusals with reasons, a policy per seat), rules in PARENA. Bots for now: nothing goes over a network.
+  - fix: a new zombie inherited the last body's prey and could bite itself to death.
+  - fix: citizens, zombies and The Men were drawn facing away from where they walked, in every mode.
+  - Tests: new `test-bigo-rivals` 47; `test-bigo-run` 191. Bot runs before and after are in the README. Seen in the real client under Xvfb; not played by hand.
 - feat(level): **BRAWLPIT starts minimized.** Founder: "SHANKPIT starts with brawlpit on top can we start with brawlpit minimized". It loads paused behind the world; Shift+M opens it at its title screen, Shift+X closes it. `--no-level` still skips loading it. The CONSTRUCT cabinet is unchanged.
   - New level manager state LOADING_MIN (PARENA `level_manager_rules.prn`). The first quest's text now says to open it, then put it away.
   - fix: `--zombies` starts the ZOMBIES sandbox again; since the one-button menu it opened the CUSTOMIZE page.

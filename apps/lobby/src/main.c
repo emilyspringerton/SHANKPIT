@@ -92,6 +92,8 @@ static int g_drawing_local_third_person = 0;
 #include "game_hud.h"      /* the match HUD: portrait, map, tracker, buttons */
 static int hud_own(void);   /* PLAY or APOCALYPSE_CITY is on and draws its own HUD: the stock bars and prompts stay out */
 #include "apoc_client.h"   /* APOCALYPSE_CITY: its HUD, cores and effects */
+#include "bigo_bodies.h"
+#include "../../../packages/simulation/bigo_rivals.h"
 #include "bigo_client.h"   /* BIG_O: the run's HUD, effects, pickups and its CONSTRUCT machine */
 #include "vip_client.h"    /* PROTECT THE VIP: HUD, beacons, the VIP marker, the cabinet and its local server */
 #include "arcade_cabinet.h"
@@ -2190,8 +2192,14 @@ typedef enum {
        clamp_skin_id/g_selected_skin's own real callers) -- forced onto story_ai-controlled NPCs
        in MODE_STORY only, see draw_player_3rd's own forced_skin logic. */
     SKIN_MANNEQUIN,
+    /* the enemies' own bodies (bigo_bodies.c, in its order): worn by witness_ai's role, class and strain, not in the menu */
+    SKIN_THE_MEN,
+    SKIN_SHAMBLER, SKIN_WALKER, SKIN_RUNNER, SKIN_BRUTE, SKIN_ALPHA,
+    SKIN_FROST, SKIN_ROT, SKIN_JITTER, SKIN_TITAN, SKIN_CLIMBER,
+    SKIN_SCIENTIST,
     SKIN_COUNT
 } PlayerSkin;
+#define SKIN_BODY(b) (SKIN_THE_MEN + (b))   /* a BIGO_BODY_* as a skin */
 
 static int g_selected_skin = SKIN_BAT;
 static const char *SKIN_LABELS[SKIN_COUNT] = {
@@ -2217,7 +2225,8 @@ static const char *SKIN_LABELS[SKIN_COUNT] = {
     "TREE",
     "PIZZA",
     "TYLER",
-    "MANNEQUIN"
+    "MANNEQUIN",
+    "THE MEN", "SHAMBLER", "WALKER", "RUNNER", "BRUTE", "ALPHA", "FROST", "ROT", "JITTER", "TITAN", "CLIMBER", "SCIENTIST"
 };
 static const char *SKIN_CONFIG_PATH = "shankpit_skin.cfg";
 static void ensure_skin_selection_visible(void);
@@ -5151,6 +5160,8 @@ static int lobby_start_zombies_mode(void) {
  * XP, offers, Flow, the Ultimates), the screen is bigo_client.c. This block is only the host: build, apply, stream,
  * tick, keys. The zombies are the ordinary MODE_ZOMBIES director. */
 static BigoRun g_bigo;
+static int bigo_castshow_still(const BigoRivalView *v, BigoRivalAction *out, void *user) { (void)v; (void)out; (void)user; return 0; }
+static unsigned char g_enemy_class_show[MAX_CLIENTS];   /* SHANKPIT_BIGO_CASTSHOW: draw this one as class n-1 */
 static BigoCity g_bigo_city;
 static int g_bigo_active = 0;
 static int g_bigo_refreshes = 0;   /* city builds this run, and what they cost (logged) */
@@ -5392,11 +5403,20 @@ static void bigo_frame(unsigned now_ms) {
                     SDL_Log("BIG_O: The Men's car %d: %.0f units off at (%.0f,%.0f), %d km/h, hull %d", k,
                             sqrtf((fb->x - h->x) * (fb->x - h->x) + (fb->z - h->z) * (fb->z - h->z)), fb->x, fb->z, bigo_cars_kmh(fb), fb->health);
                 }
-            SDL_Log("BIG_O: t=%us hp %d zombies %d kills %d lvl %d xp %d/%d flow %d kit L%d R%d C%d +%d, fired %d/%d/%d bites %d at (%.0f,%.0f,%.0f)",
+            SDL_Log("BIG_O: t=%us hp %d zombies %d kills %d lvl %d xp %d/%d flow %d fight %d last %d maxhp %d risen %d, fired %d/%d/%d bites %d at (%.0f,%.0f,%.0f)",
                     (now_ms - g_bigo.start_ms) / 1000u, h->health, z, g_bigo.kills, g_bigo.level + 1, g_bigo.xp,
                     bigo_run_xp_needed(&g_bigo), g_bigo.flow, bigo_run_fight_card(&g_bigo), g_bigo.last_card,
                     g_bigo.max_hp, g_bigo.risen, g_bigo.shots[0], g_bigo.shots[1], g_bigo.shots[2],
                     g_bigo.clone_bites, h->x, h->y, h->z);
+            {   char kit[160] = "";
+                for (int k = 0, n = 0; k < BIGO_PART_COUNT && n < 140; k++) if (g_bigo.part[k]) n += snprintf(kit + n, sizeof kit - (size_t)n, " %s %d", bigo_run_part_name(k), g_bigo.part[k]);
+                SDL_Log("BIG_O: pack:%s", kit);
+            }
+            for (int k = 0; k < BIGO_RIVALS_MAX; k++) {
+                const BigoRival *v = &g_bigo.rivals[k];
+                if (v->slot) SDL_Log("BIG_O:   %s (%s) %.0f m off, plan %d, horde %d/%d, dna %d, raised %d harvested %d rays %d%s", bigo_rival_name(v), bigo_run_strain_name(v->strain),
+                                     sqrtf((v->x - h->x) * (v->x - h->x) + (v->z - h->z) * (v->z - h->z)), v->plan, v->horde, v->cap, v->dna, v->raised, v->harvested, v->rays, v->dead_ms ? " DEAD" : "");
+            }
             for (int k = 0; k < BIGO_BUGS_MAX; k++) {
                 const BigoBug *b = &g_bigo.bugs[k];
                 if (!b->slot) continue;
@@ -5441,6 +5461,24 @@ static void bigo_frame(unsigned now_ms) {
             }
             g_bigo.launcher_drop = (BigoStrand){ 1, h->x + fx * 18.0f + rx * 12.0f, h->y, h->z + fz * 18.0f + rz * 12.0f, 0 };
             bigo_run_give(&g_bigo, BIGO_CARD_LAST_ROUND); bigo_run_give(&g_bigo, BIGO_CARD_BREAKER); bigo_run_give(&g_bigo, BIGO_CARD_GRAVEDIGGER);
+        }
+        /* SHANKPIT_BIGO_CASTSHOW=1: the wild classes in a row; =2: a scientist, one of The Men and a citizen */
+        const char *cast = getenv("SHANKPIT_BIGO_CASTSHOW");
+        if (!shown && g_bigo.phase == BIGO_PHASE_PLAY && now_ms - g_bigo.start_ms > 200u && cast) {
+            shown = 3;
+            float fx = -sinf(h->yaw * 0.0174533f), fz = -cosf(h->yaw * 0.0174533f), rx = -fz, rz = fx, y = h->y + 0.5f;
+#define AT(d, o) h->x + fx * (d) + rx * (o), y, h->z + fz * (d) + rz * (o)
+            if (cast[0] == '2') {
+                bigo_rival_spawn_at(&g_bigo, &local_state, 0, BIGO_STRAIN_FROST, AT(20.0f, 0.0f), now_ms);
+                for (int i = 1; i < MAX_CLIENTS; i++) if (witness_ai_zombie_owner(i)) witness_ai_despawn_body(&local_state, i);
+                bigo_rivals_set_policy(0, bigo_castshow_still, NULL);
+                witness_ai_spawn_the_men(&local_state, 0, 50, 50, AT(20.0f, 8.0f), now_ms);
+                witness_ai_spawn_citizen(&local_state, 0, 50, 50, AT(20.0f, -7.0f), now_ms);
+            } else for (int k = 0; k < 5; k++) {
+                int slot = witness_ai_spawn_zombie(&local_state, AT(32.0f, ((float)k - 2.0f) * 7.0f), now_ms + (unsigned)k * 7919u);
+                if (slot > 0) { witness_ai_set_zombie_strain(&local_state, slot, 0); g_enemy_class_show[slot] = (unsigned char)(k + 1); }
+            }
+#undef AT
         }
         if (shown == 1 && now_ms - at > 4000u) { shown = 2; g_bigo.xp += bigo_run_xp_needed(&g_bigo); }
     }
@@ -6305,7 +6343,7 @@ static void draw_bullet_holes(int scene_id) {
 }
 
 static int clamp_skin_id(int skin_id) {
-    if (skin_id < SKIN_BAT || skin_id >= SKIN_COUNT) return SKIN_BAT;
+    if (skin_id < SKIN_BAT || skin_id > SKIN_MANNEQUIN) return SKIN_BAT;   /* the enemies' bodies are not yours to wear */
     return skin_id;
 }
 
@@ -11135,7 +11173,7 @@ static void rd_frame(float dt_ms) {
         RagdollSpawn sp;
         memset(&sp, 0, sizeof sp);
         sp.x = p->x; sp.y = p->y; sp.z = p->z;
-        sp.facing_rad = (180.0f + norm_yaw_deg(p->yaw)) * 0.0174533f; /* #537: must match the living mesh */
+        sp.facing_rad = (180.0f + norm_yaw_deg(witness_ai_move_yaw(p->id, p->yaw))) * 0.0174533f; /* #537: must match the living mesh */
         sp.kind = RAGDOLL_KIND_BULLET;
         sp.damage = 100;
         sp.hit_type = RAGDOLL_HIT_BODY;
@@ -11193,11 +11231,29 @@ static int bigo_wear_tint(const PlayerState *p, int role) {
     return 1;
 }
 
+/* the skin this body wears for what it is: The Men, a zombie by its class or its strain, a scientist. -1 = none of those, or
+ * the level author gave it a kit of its own */
+static int enemy_skin_for(const PlayerState *p) {
+    if (p->id <= 0 || p->id >= MAX_CLIENTS || p->forced_kit != AI_KIT_AUTO) return -1;
+    switch (witness_ai_role_for_player(p->id)) {
+    case WITNESS_AI_ROLE_THE_MEN: return SKIN_BODY(BIGO_BODY_MEN);
+    case WITNESS_AI_ROLE_SCIENTIST: return SKIN_BODY(BIGO_BODY_SCIENTIST);
+    case WITNESS_AI_ROLE_ZOMBIE: {
+        int k = witness_ai_zombie_strain(p->id);
+        if (k > 0 && k < BIGO_STRAINS) return SKIN_BODY(BIGO_BODY_FROST + k - 1);
+        ZombieProfile z;
+        witness_ai_zombie_profile(p->id, &z);
+        if (g_enemy_class_show[p->id]) return SKIN_BODY(BIGO_BODY_SHAMBLER + g_enemy_class_show[p->id] - 1);
+        return SKIN_BODY(BIGO_BODY_SHAMBLER + (z.cls >= 0 && z.cls < ZCLASS_COUNT ? z.cls : 0)); }
+    default: return -1;
+    }
+}
+
 /* Draws player p's ragdoll corpse. Returns 1 if the player is (or was) a ragdoll corpse and was handled. */
 static int rd_draw_corpse(PlayerState *p) {
     if (!g_rd_ready || p->id <= 0 || p->id >= MAX_CLIENTS || p->state != STATE_DEAD) return 0;
     if (g_rd_slot[p->id] == -2) return 1; /* despawned corpse: nothing to draw */
-    if (g_rd_slot[p->id] < 0) return 0;
+    if (g_rd_slot[p->id] < 0 || enemy_skin_for(p) >= 0) return 0;   /* the enemies' own bodies fall by themselves */
     float skin[GSKEL_MAX_JOINTS][16];
     if (!ragdoll_pool_get_skin_matrices(&g_rd_pool, g_rd_slot[p->id], skin)) return 1;
     { /* #515: the sim runs in metres; scale the world-space skin matrices about the body's own position so corpses match the 4x live body */
@@ -11226,7 +11282,8 @@ static unsigned int g_combat_until_ms[MAX_CLIENTS];
 static int outline_mode_for(const PlayerState *p, int role) {
     if (!p || p->id < 0 || p->id >= MAX_CLIENTS) return 0;
     if (p->id == my_client_id) return 0;
-    int hostile_ai = (role == WITNESS_AI_ROLE_ZOMBIE || role == WITNESS_AI_ROLE_THE_MEN || role == WITNESS_AI_ROLE_GIANT_BUG);
+    int hostile_ai = (role == WITNESS_AI_ROLE_ZOMBIE || role == WITNESS_AI_ROLE_THE_MEN || role == WITNESS_AI_ROLE_GIANT_BUG ||
+                      role == WITNESS_AI_ROLE_SCIENTIST);
     int rival_player = 0;
     if (role == WITNESS_AI_ROLE_NONE) {
         int mp = (local_state.game_mode == MODE_QUEUE || local_state.game_mode == MODE_DEATHMATCH || local_state.game_mode == MODE_TDM ||
@@ -11248,6 +11305,30 @@ static int outline_mode_for(const PlayerState *p, int role) {
     int fighting = p->is_shooting > 0 || p->hit_feedback > 0 || p->recoil_anim > 0.05f || (role == WITNESS_AI_ROLE_ZOMBIE && p->anim_override == 1);
     if (fighting) g_combat_until_ms[p->id] = now + 1500u;
     return (g_combat_until_ms[p->id] > now) ? 2 : 1;
+}
+
+/* the enemies' own bodies (bigo_bodies.c). The rim is #538's, yellow and red in a fight; a strain's is its own colour, always:
+ * that is how you know which one is coming */
+static void draw_player_skin_enemy(PlayerState *p, int skin, float draw_pitch, float draw_recoil) {
+    int role = witness_ai_role_for_player(p->id), strain = witness_ai_zombie_strain(p->id), dead = p->state == STATE_DEAD;
+    unsigned now = SDL_GetTicks();
+    BigoBodyPose b;
+    memset(&b, 0, sizeof b);
+    b.id = p->id; b.x = p->x; b.y = p->y; b.z = p->z; b.now_ms = now;
+    b.pitch = draw_pitch; b.dead = dead; b.airborne = !p->on_ground && !dead;
+    b.scale = p->body_scale > 0.0f ? p->body_scale : 1.0f;
+    b.light = 0.95f;
+    b.attack = role == WITNESS_AI_ROLE_ZOMBIE ? (p->anim_override == 1 ? 0.5f + 0.5f * sinf((float)now * 0.02f) : 0.0f) : clamp01f(draw_recoil);
+    if (g_bigo_active && role == WITNESS_AI_ROLE_SCIENTIST) { int k = bigo_rival_seat_of(&g_bigo, p->id); strain = k >= 0 ? g_bigo.rivals[k].strain : 0; }
+    bigo_client_strain_rgb(strain, &b.mark[0], &b.mark[1], &b.mark[2]);
+    int mode = dead ? 0 : outline_mode_for(p, role);
+    if (mode) {
+        float em = env_outline_emissive_scale(), pulse = 0.8f + 0.2f * sinf((float)now * 0.014f);
+        const float yellow[3] = { 1.0f, 0.85f, 0.05f }, red[3] = { 1.0f, 0.10f * pulse, 0.08f * pulse };
+        for (int i = 0; i < 3; i++) b.rim[i] = (strain > 0 ? b.mark[i] : mode == 2 ? red[i] : yellow[i]) * em;
+        b.rim[3] = 1.0f;
+    }
+    bigo_body_draw(skin - SKIN_THE_MEN, &b);
 }
 
 static void draw_player_skin_mannequin(PlayerState *p, float draw_pitch, float draw_recoil) {
@@ -11326,7 +11407,7 @@ static void draw_player_skin_mannequin(PlayerState *p, float draw_pitch, float d
        this file uses except tyler_body's own specifically-calibrated exception, applied uniformly
        to all 5 kits since they share one glTF-family import pipeline, not confirmed frame-by-frame
        against a real screenshot the way tyler_body's own fix was. */
-    float draw_yaw = norm_yaw_deg(p->yaw);
+    float draw_yaw = norm_yaw_deg(witness_ai_move_yaw(p->id, p->yaw));   /* a citizen faces where it walks, not where it came from */
     float facing_rad = (180.0f + draw_yaw) * 0.0174533f; /* #537: see draw_player_3rd */
 
     int is_giant_bug = (role == WITNESS_AI_ROLE_GIANT_BUG);
@@ -11629,7 +11710,7 @@ void draw_player_3rd(PlayerState *p) {
     if (g_bigo_active && witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_GIANT_BUG) return;
     if (witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_BIRD) { draw_crow(p); return; }
     if (rd_draw_corpse(p)) return; /* rigid-body ragdoll corpse of a citizen / the men / a zombie */
-    float draw_yaw = norm_yaw_deg(p->yaw);
+    float draw_yaw = norm_yaw_deg(witness_ai_move_yaw(p->id, p->yaw));   /* it faces where it walks */
     float draw_pitch = clamp_pitch_deg(p->pitch);
     float draw_recoil = (p->is_shooting > 0) ? 1.0f : p->recoil_anim;
 
@@ -11672,10 +11753,11 @@ void draw_player_3rd(PlayerState *p) {
         float twist = death_pose_twist_degrees(p, now_ms);
         float twist_sign = (local_right >= 0.0f) ? 1.0f : -1.0f;
         glRotatef(twist * twist_sign, 0.0f, 1.0f, 0.0f);
-        glTranslatef(0.0f, 1.1f, 0.0f);
+        float hinge = enemy_skin_for(p) >= 0 ? 0.6f * (p->body_scale > 0.0f ? p->body_scale : 1.0f) : 1.1f;   /* how high it lies */
+        glTranslatef(0.0f, hinge, 0.0f);
         glRotatef(88.0f * fall, axis_x, 0.0f, axis_z);
         glRotatef(8.0f * fall * local_right, 0.0f, 0.0f, 1.0f);
-        glTranslatef(0.0f, -1.1f, 0.0f);
+        glTranslatef(0.0f, -hinge, 0.0f);
     }
     if (p->in_vehicle && p->vehicle_type == VEH_BUGGY) {
         /* Buggy is rendered from buggy world entities, not player pose. */
@@ -11707,6 +11789,7 @@ void draw_player_3rd(PlayerState *p) {
             int tyler_skin = tyler_forced_skin_for(p);
             if (tyler_skin >= 0) forced_skin = tyler_skin;
         }
+        if (p->is_bot && enemy_skin_for(p) >= 0) forced_skin = enemy_skin_for(p);   /* any mode with witness_ai's people in it */
         int draw_skin = (forced_skin >= 0) ? forced_skin : clamp_skin_id(g_selected_skin);
         const CharacterDefinition *def = character_definition_for_skin(draw_skin);
         glTranslatef(def->anim_root_offset[0], def->anim_root_offset[1], def->anim_root_offset[2]);
@@ -11777,6 +11860,10 @@ void draw_player_3rd(PlayerState *p) {
                 break;
             case SKIN_MANNEQUIN:
                 draw_player_skin_mannequin(p, draw_pitch, draw_recoil);
+                break;
+            case SKIN_THE_MEN: case SKIN_SHAMBLER: case SKIN_WALKER: case SKIN_RUNNER: case SKIN_BRUTE: case SKIN_ALPHA: case SKIN_FROST:
+            case SKIN_ROT: case SKIN_JITTER: case SKIN_TITAN: case SKIN_CLIMBER: case SKIN_SCIENTIST:
+                draw_player_skin_enemy(p, draw_skin, draw_pitch, draw_recoil);
                 break;
             case SKIN_BAT:
             default:
@@ -18662,7 +18749,7 @@ static int skin_menu_visible_count(void) {
    is the mode-forced NPC body, not a cosmetic. Imported sets appear after those rows instead, and
    selecting one pins the draw path to SKIN_MANNEQUIN internally while the set index picks the rig. */
 static int skin_menu_builtin_rows(void) {
-    return SKIN_COUNT - 1;
+    return SKIN_MANNEQUIN;
 }
 
 static int skin_menu_row_count(void) {
