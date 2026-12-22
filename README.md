@@ -176,31 +176,57 @@ an arcade machine in the construct".
 machine in the CONSTRUCT hub (F; `SHANKPIT_FULL_MENU=1 bin/shank_lobby` boots there) or `bin/shank_lobby --no-level
 --bigo` (`SHANKPIT_BIGO_SEED=0x5EED` fixes the city). Choose one of three Ultimates (1/2/3). The zombie director's horde
 comes for you, and from 45 s the **Giant Zombie Bugs** come too. **Your backpack fires when you do**
-(2026-12-22): hold the trigger and each weapon in it fires on its own clock, at its own targets. In a car it fires by itself. Kills give XP and Flow. Each level pauses the city on three power-ups (a new one, NEW, or the
-next level of one you carry, LV n). **Q** spends Flow on your Ultimate at tier 100/200/300. When you die you get the
+(2026-12-22): hold the trigger and each weapon in it fires on its own clock, at its own targets. In a car it fires by itself. Kills give XP and Flow. Each level pauses the city on three
+cards, and a card changes how you play (below). **Q** spends Flow on your Ultimate at tier 100/200/300. When you die you get the
 time, kills, level, score and the bug tally (best kept in `var/bigo_best.txt`). **R** gives a new city; **Esc** goes
 back to the menu, or to the CONSTRUCT if you started at the machine.
 
-**The backpack (founder, after the first build: "the backpack system doesnt totally make sense lets not have it do it
-spacially ... railgun gets powered automatically lazer powered automatically cannon automatically the generator etc can
-be a power up").** No grid and no wiring. Each item has levels (1-5) shown as pips on the HUD's loadout list:
-- **Weapons:** **Pulse Laser** (the start: 105 at the nearest zombie within 110 m, once a second, exactly what the D2
-  build fired; levels speed it up and add beams), **Railgun** (a slug through a line of them, 0.8 carry, every 3 s),
-  **Siege Cannon** (a shell into the thickest crowd, every 3 s).
-- **Power-ups (D2's other parts):** Generator +damage, Amplifier faster fire, Titanium Beam reach, Bulwark Plate turns
-  aside part of each hit, Mender heals, Battery more Flow, Aether Ore more XP, Cryo-Vent slows what you hit.
-- **Your zombies:** the **Clone Vat** grows clones that walk with you and bite (one per level, regrown when the horde
-  brings one down). The **CRYPT** raises the zombies you kill, yours for 20 s (18-50 % of kills within 60 m, up to two
-  per level at once). This is the first step toward the cloning / pets game. Your zombies are simulated and drawn by the
-  run (vat green, crypt violet), not physics bodies, and the horde and the bugs bite them back.
-- **Careful with the loop** (founder: "right now its fun we cant fuck that up"): the first levels are the laser alone
-  (Railgun offered from level 3, Cannon from 4), and the curve is checked against the build that was played. In
-  `make test-bigo-run`'s night sandbox that build made 65 kills by 60 s; this makes about 80. In the real client an idle
-  hero (seed 0x5EED, card 1 every 3 s) died at 68 s before and at 72-123 s now. The first cut made every pick count at
-  full value and reached 164 kills by 60 s; with an early Railgun an idle hero was never touched. Both were tuned down;
-  the reasons are written next to the numbers in the .prn.
-- **Levels come slower at the start** (founder 2026-12-22: "leveling up in the beginning of the game happens too
-  quickly"): the first takes 20 XP (was 6), and each one more. The same 90 s sandbox ends at level 5 (was 9).
+**The backpack** is one laser (105 at the nearest zombie within 110 m, once a second). It grows by itself: every level it
+hits 7 % harder and fires a little faster, and every fifth adds a beam. A level also gives 25 health back.
+
+**The cards (founder 2026-12-22: "the choices are arbitrary and soulless we need to throw them all out and start from scratch
+they should impact how you play the game").** No percentages. Each card is a rule with a price, and an offer is one of each
+kind:
+
+| Kind | Card | What it does | What it costs |
+|---|---|---|---|
+| How you fight (one at a time) | LAST ROUND | the last bullet in the magazine is a siege shell | no laser |
+| | DEADEYE | stand still a moment: the next shot is a slug through the whole line | silent while you move |
+| | SHARK | at a run the pack fires three times as fast | slow down and it stops |
+| | BUTCHER | a kill at arm's reach heals you and fills your gun | the pack only reaches 30 m |
+| How you survive | BORROWED TIME | death waits 6 s; four kills and it lets go | 20 maximum health each time |
+| | BREAKER | your shield breaking blasts everything near | it does not recharge; ten kills restore it |
+| | BLOOD PRICE | Q always works | 35 health when you have no Flow |
+| | COLD BLOOD | hold fire 3 s and they lose you; your next shot is an ambush | every shot wakes the street |
+| What you are to the city | GRAVEDIGGER | every fifth kill rises yours and goes for what you shoot at | anyone who sees them calls The Men |
+| | PUBLIC ENEMY | every heat star is one more beam | your heat never cools |
+| | GETAWAY | running them down mends the car, crashes barely hurt it | on foot you bleed, down to 25 |
+| | CAR BOMB | bail out: the car drives on and goes up where it hits | every car you leave goes up |
+| | METEOR | you land like a shell, the higher the harder | the pack is silent in the air |
+
+At the wheel the pack is always the plain laser.
+
+**The strains (founder: "this is about collecting DNA from different zombie types").** From 25 s on, a growing part of the horde
+(20 % up to 60 %) is a coloured specialist. A dead one leaves a strand of DNA for 25 s; walk or drive over it to harvest it.
+Three strands of a colour splice it into you, then six, then nine.
+
+| Strain | What it does to you | Spliced into you |
+|---|---|---|
+| FROST, blue | its bite slows you 40 % for 2.2 s | your pack slows them |
+| ROT, green | its bite rots you, 10 health over 4 s, through the shield | your pack rots them |
+| JITTER, yellow | 1.75 times as fast, frail | you run 8 % faster each time |
+| TITAN, orange, from 45 s | 1.8 times the size, four times the health, double bite, slow | +20 maximum health each time |
+| CLIMBER, red, from 60 s | goes up walls after you, tears through them when you are inside, never loses your trail | hold jump at a wall to climb it |
+
+**The rocket launcher** has to be found: on rooftops (the likeliest are the towers with stairs) or dropped, rarely, by the
+dead. It is then on **0**. **Shield packs** also wait on rooftops. Both have a column of light. Roofs without stairs need a jump or CLIMBER DNA.
+
+**Difficulty is measured** (founder: "run some simulations"): `make sim-bigo` (`SKILL=0|1|2`, `GIVE=n` holds one card) has a bot
+play the real game headless. Ten cities per skill, runs capped at 5 minutes: a good player lives 147 s (median; 73 s before), a
+fair one 106 s (48 s), a new one 107 s. The first card comes at about a minute (was 26 s), then every 30-40 s. The cards are not
+evened out, on the founder's word: alone in the bot's hands SHARK, BORROWED TIME and BREAKER live longest and DEADEYE shortest.
+The bot does not drive, climb or hide, so it says nothing about GETAWAY, CAR BOMB, CLIMBER DNA or losing your stars. None of
+this has been play-tested by hand.
 
 **The city answers (founder: "this version is too easy lets evolve towards building this as a GTA3 style city that
 responds to you ... the men should try to kill you if you cause too much chaos").** Citizens and The Men walk the streets.
@@ -210,9 +236,12 @@ Men, an Ultimate. Heat is up to five stars under the clock.
   faster and harder. Being seen again rings in where you are.
 - **Shield packs:** the queue mode's, dropped now and then by what you kill (zombies 4 %, The Men 25 %, giant bugs 40 %).
   Walk or drive over one to fill your shield.
-- **Lying low:** out of their sight for 5 s, heat falls 4 a second; **H** quiets the backpack (it stops firing) and it
-  falls 14 a second. In their sight it does not fall. Running hot pays 15 % more XP per star.
-- The horde also hardens with time (twice the health at 3 minutes, four times at most).
+- **It heals like your shield** (2026-12-22, no key to press): 4 s with nobody's eyes on you and heat starts to fall once a
+  second, 4, 8, 12 and up to 40 at a time. One star is gone in about 9 s, five in about 21. The Men seeing you, a **crow** seeing
+  you (35 m, in a clear line), or firing your gun starts it over. A roof, a wall or a doorway hides you from the crows; so
+  does a car above 70 km/h. Under the stars it says who sees you, or counts the 4 s down.
+- **Gunfire** in front of people is heat by itself, 2 a second. Running hot pays 15 % more XP per star.
+- The horde also hardens with time: from the first minute, 1 % more health a second, six times at most.
 
 **Cars (founder: "the city should have the bedrock racer cars and it should let you drive them through the zombie
 horde").** BEDROCK RACERS cars are parked in the streets, always one near the start. **F** gets in and out, W/S/A/D drive,
@@ -232,7 +261,7 @@ Race cars are untouched by it.
 - **Fixed for every wheeled car:** a ramp box was a solid wall to vehicles. Wheels now read the ramp's real surface.
 - **Fixed for every mode with a shield: zombies, bugs and The Men could not hurt you.** The hit never told the shield's regen
   clock, so the next tick put the whole shield back. The headless tests did not run the regen and never saw it.
-- **Tests:** `make test-bigo-heat` (22 checks), `make test-bigo-cars` (39, the real vehicle physics).
+- **Tests:** `make test-bigo-heat` (26 checks), `make test-bigo-cars` (43, the real vehicle physics).
   `SHANKPIT_BIGO_HEAT=n` starts a run hot (debug).
 - **Verified in the real client** under Xvfb: getting in, driving at 159 km/h over zombies and a Man, The Men hunting and
   shooting; an idle hero at four stars dies at 26 s; a parked car
@@ -275,7 +304,7 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   full in loft districts (it was 1100-1800), so more is drawn; frame rate on a real GPU has not been measured.
 - **The run** (`packages/simulation/bigo_run.{h,c}`, numbers in `PARENA/stdlib/shankpit/bigo_run_rules.prn`): the
   backpack above, the bugs, and six of the DEADWEIGHT doc's 16 Flow Ultimates (Final Spark, Glacial Prison, Unbreakable
-  Will, Requiem, Wish, Monsoon), which hit the bugs too. Crates give XP; rooftop shrines give Flow and a power-up.
+  Will, Requiem, Wish, Monsoon), which hit the bugs too. Crates give XP; rooftop shrines give Flow and an offer of cards.
   The first build ran a real D2 ship on a 6x6 grid (D2's core vendored as `packages/d2`). That is gone: it confused
   more than it added. Its numbers carry on: 105 a laser shot, the 3 s rail and cannon clocks, the 0.8 carry, the 0.5
   splash.
@@ -299,11 +328,9 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   (`bigo-director-bonus`, capped at the 40 slots). It was every 15 s in the build that was played.
 - **Tests:** `make test-bigo-city` (21 checks: the route guarantee over 300x300 crossings x 3 seeds, determinism,
   re-centring, every ramped street and 98 landmark roofs walked through the real `resolve_collision`, the street
-  surface, the horde's route), `make test-bigo-run` (86 checks against real director zombies and bugs: draft, the starting
-  laser's exact numbers, each weapon, every power-up's effect, the Clone Vat and the Crypt (rising, crumbling, bitten
-  down and regrown), the bugs (spawn, the network turning a hurt bug on you through the engine's movement, a meal,
-  the molt, the payout, the shell cleared), offers (maxed never offered), all six Ultimates, a 90 s night with the
-  gentle-curve guard, the loud pack moved the engine's way, death).
+  surface, the horde's route), `make test-bigo-run` (152 checks against real director zombies and bugs: draft, the starting
+  laser's exact numbers and growth, every card's rule and price, the strains' bites, harvesting and splicing, climbing,
+  the launcher, the bugs, offers, all six Ultimates, a 90 s night with the gentle-curve guard, death).
 - **Verified in the real client** under Xvfb (seed 0x5EED, autopilot taking card 1 every 3 s, the hero standing still
   and never shooting): the draft, the city, the HUD with the live pack, level-up offers, Q (Flow spent), the horde
   arriving and surrounding you, the death screen (68 s, 50 kills, level 5, score 768), and the BIG O machine in the
@@ -1293,6 +1320,12 @@ Limits, named: net clients still render no projectiles at all (pre-existing: pro
 the wire), so in a networked match the grenade is server-side only until that is built; and the look
 of the shader is unverified here (no display/GPU in this sandbox) -- `make test-ar-grenade` covers
 the numbers, not the pixels.
+
+## The spray can heals (2026-12-22)
+
+Holding the trigger with the spray can (**9**) gives 1 health every 125 ms, 8 a second, up to your own maximum, in every mode that
+lets you hold it. Health, not shield. Nothing else about the can changed. Rule: `spray-heal-*` in
+`PARENA/stdlib/shankpit/shield_regen_rules.prn`; `make test-spray-heal`. Not played by hand, and not tried online.
 
 ## Magnum spray: right click dumps the cylinder (2026-11-01)
 

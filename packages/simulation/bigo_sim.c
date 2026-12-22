@@ -1,0 +1,252 @@
+/* bigo_sim.c -- `make sim-bigo`: BIG_O played by a bot, headless, to tune it.
+ *
+ * The real game: the generated city through the real physics, local_update (movement, the guns, the horde, the cars, the
+ * shield), bigo_run_tick. Only brick damage, sound and drawing are missing. The bot plays with a person's limits: it sees
+ * what is in front of it, reacts late, turns at a hand's speed, aims with an error, backs away from the crowd,
+ * reloads, picks up shield packs, spends Flow, and plays the card it holds the way that card asks. Three skills. Nothing in
+ * it knows the future. It does not drive or climb, so it never picks GETAWAY or CAR BOMB and says nothing about them.
+ *
+ *   bigo_sim [seeds] [max seconds] [pick]     pick: -1 any card (default), 0-2 that slot, 100+n always card n when offered,
+ *                                             -2 never take one
+ *   env GIVE=n (start holding card n and take no other: compare one card with none, GIVE=-1),
+ *   SKILL=0|1|2 (one skill only), CSV=1 (a line per run), CARDS=1 (how runs with each card went), FIRST=seed */
+#include "../common/physics.h"
+#include "local_game.h"
+#include "bigo_run.h"
+#include "witness_ai.h"
+#include "shield_packs.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+int bigo_director_kill_memory_ms(void);
+int g_shankpit_is_server = 0, g_story_cutscene_done = 0, g_story_outro_requested = 0;   /* the host owns these */
+
+static CustomLevelData L;
+static BigoCity C;
+static BigoRun R;
+static unsigned g_rng = 1;
+static int g_trace;
+static float rnd(void) { g_rng ^= g_rng << 13; g_rng ^= g_rng >> 17; g_rng ^= g_rng << 5; return (float)(g_rng & 0xFFFFFF) / 16777216.0f; }
+static float rnds(void) { return rnd() * 2.0f - 1.0f; }
+static float wrap(float a) { while (a > 180.0f) a -= 360.0f; while (a < -180.0f) a += 360.0f; return a; }
+
+static void load(void) {
+    static float f[12][LEVEL_BOXES_MAX];
+    static int mi[LEVEL_BOXES_MAX];
+    static unsigned char rp[LEVEL_BOXES_MAX];
+    for (int i = 0; i < L.count; i++) {
+        const LevelBox *b = &L.boxes[i];
+        const float v[12] = { b->x, b->y, b->z, b->w, b->h, b->d, b->r, b->g, b->b, b->rot_x, b->rot_y, b->rot_z };
+        for (int k = 0; k < 12; k++) f[k][i] = v[k];
+        mi[i] = b->material_idx; rp[i] = (unsigned char)b->ramp;
+    }
+    phys_set_custom_level(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], mi, L.count, L.ground_plane_enabled, L.ground_plane_squares);
+    phys_set_custom_level_orient(f[9], f[10], f[11], rp, L.count);
+    phys_set_scene(SCENE_CUSTOM_LEVEL);
+}
+static int floor_hook(float x, float z, float *y) { return bigo_city_street_y(&C, x, z, y); }
+static int route_hook(float fx, float fz, float tx, float tz, float *wx, float *wz) { return bigo_city_route(&C, fx, fz, tx, tz, wx, wz); }
+static int bump_hook(float x, float y, float z) { return bigo_cars_bump(&local_state, x, y, z); }
+static void damage_hook(ServerState *s, int slot, int amount, unsigned now_ms) { katana_apply_damage(&s->players[0], &s->players[slot], amount, 0, now_ms, 3000u); }
+static int sees(const PlayerState *a, float x, float y, float z) {
+    float hx, hy, hz, nx, ny, nz;
+    return !trace_map(a->x, a->y + EYE_HEIGHT, a->z, x, y, z, &hx, &hy, &hz, &nx, &ny, &nz);
+}
+
+/* a player: how good */
+typedef struct { const char *name; int react_ms; float turn_deg_s, aim_err_deg; int look_m; } Skill;
+static const Skill SKILLS[3] = { { "new", 550, 200.0f, 5.0f, 60 }, { "fair", 350, 320.0f, 2.6f, 85 }, { "good", 230, 520.0f, 1.3f, 110 } };
+
+typedef struct { int target; unsigned seen_ms, next_think; float yaw, pitch, ex, ey, mvx, mvz; int stuck; float lx, lz; int crowd, touching; float near_m; } Bot;
+typedef struct { float fwd, str; int shoot, reload, jump, weapon; } Pad;
+
+static void bot(Bot *b, const Skill *k, Pad *p, unsigned t) {
+    PlayerState *h = &local_state.players[0];
+    float dt = 0.016f;
+    memset(p, 0, sizeof *p); p->weapon = -1;
+    if (h->current_weapon != WPN_MAGNUM) p->weapon = WPN_MAGNUM;
+    if (t >= b->next_think) {   /* eight times a second: whom, and which way */
+        b->next_think = t + 125u;
+        b->near_m = 999.0f; b->touching = 0;
+        int best = -1; float bd = (float)(k->look_m * k->look_m);
+        float push_x = 0, push_z = 0; int crowd = 0;
+        for (int i = 1; i < MAX_CLIENTS; i++) {
+            int kind = bigo_run_target_kind(&local_state, i);
+            if (!kind || kind == 3 || (kind == 4 && R.stars < 1)) continue;
+            const PlayerState *q = &local_state.players[i];
+            float dx = q->x - h->x, dz = q->z - h->z, d2 = dx * dx + dz * dz, d = sqrtf(d2) + 0.1f;
+            if (d < b->near_m) b->near_m = d;
+            if (d < 16.0f) b->touching++;
+            if (d < 45.0f) { push_x -= dx / d * (45.0f - d); push_z -= dz / d * (45.0f - d); crowd++; }
+            float off = fabsf(wrap(atan2f(-dx, -dz) * 57.29578f - b->yaw));
+            float cost = d2 * (off > 60.0f && d > 18.0f ? 4.0f : 1.0f) * (i == b->target ? 0.6f : 1.0f);
+            if (cost < bd && sees(h, q->x, q->y + 3.0f, q->z)) { bd = cost; best = i; }
+        }
+        if (best != b->target) { b->target = best; b->seen_ms = t; }
+        b->ex = b->ex * 0.6f + rnds() * k->aim_err_deg; b->ey = b->ey * 0.6f + rnds() * k->aim_err_deg * 0.6f;
+        b->crowd = crowd;
+        if (R.have[BIGO_CARD_BUTCHER] && h->health + h->shield > 70 && crowd < 9) { push_x = -push_x; push_z = -push_z; }   /* wade in */
+        /* go where it is open and away from them; with nobody near, stroll along the street */
+        float best_s = -1e9f; b->mvx = b->mvz = 0;
+        int pack = -1; float pd = 1600.0f;
+        for (int i = 0; i < SHIELD_PACK_MAX && h->shield < 70; i++) {
+            const ShieldPack *sp = shield_packs_get(i);
+            float d2 = (sp->x - h->x) * (sp->x - h->x) + (sp->z - h->z) * (sp->z - h->z);
+            if (sp->active && d2 < pd) { pd = d2; pack = i; }
+        }
+        int strand = -1; float sd = 1600.0f;
+        for (int i = 0; i < BIGO_STRANDS_MAX && b->touching < 3; i++) {
+            const BigoStrand *q = &R.strands[i];
+            float d2 = (q->x - h->x) * (q->x - h->x) + (q->z - h->z) * (q->z - h->z);
+            if (q->strain && d2 < sd) { sd = d2; strand = i; }
+        }
+        for (int a = 0; a < 12; a++) {
+            float ax = sinf((float)a * 0.5235988f), az = cosf((float)a * 0.5235988f), hx, hy, hz, nx, ny, nz, open = 24.0f;
+            if (trace_map(h->x, h->y + 3.0f, h->z, h->x + ax * 24.0f, h->y + 3.0f, h->z + az * 24.0f, &hx, &hy, &hz, &nx, &ny, &nz))
+                open = sqrtf((hx - h->x) * (hx - h->x) + (hz - h->z) * (hz - h->z));
+            float s = open * 0.6f + (crowd ? (ax * push_x + az * push_z) * 0.5f : 0.0f) + (ax * h->vx + az * h->vz) * 6.0f + rnd() * 2.0f;
+            if (open < 6.0f) s -= 60.0f;
+            if (pack >= 0) { const ShieldPack *sp = shield_packs_get(pack); float d = sqrtf(pd) + 0.1f; s += ((sp->x - h->x) * ax + (sp->z - h->z) * az) / d * 40.0f; }
+            if (strand >= 0 && pack < 0) { const BigoStrand *q = &R.strands[strand]; float d = sqrtf(sd) + 0.1f; s += ((q->x - h->x) * ax + (q->z - h->z) * az) / d * 22.0f; }
+            if (s > best_s) { best_s = s; b->mvx = ax; b->mvz = az; }
+        }
+        float mx = h->x - b->lx, mz = h->z - b->lz;
+        b->stuck = mx * mx + mz * mz < 0.5f ? b->stuck + 1 : 0; b->lx = h->x; b->lz = h->z;
+        if (b->stuck > 4) p->jump = 1;
+    }
+    float wy = atan2f(-b->mvx, -b->mvz) * 57.29578f, wp = 0.0f;
+    if (b->target > 0 && bigo_run_target_kind(&local_state, b->target)) {
+        const PlayerState *q = &local_state.players[b->target];
+        float dx = q->x - h->x, dz = q->z - h->z, d = sqrtf(dx * dx + dz * dz) + 0.1f;
+        wy = atan2f(-dx, -dz) * 57.29578f + b->ex;
+        wp = atan2f(q->y + 3.0f - (h->y + EYE_HEIGHT), d) * 57.29578f + b->ey;
+        float off = fabsf(wrap(wy - b->yaw));
+        if (t - b->seen_ms >= (unsigned)k->react_ms && off < 4.0f + 200.0f / d) p->shoot = 1;
+    } else if (h->ammo[WPN_MAGNUM] < 5) p->reload = 1;
+    int hold = 0, stand = 0;
+    if (R.have[BIGO_CARD_DEADEYE] && b->target > 0 && b->near_m > 22.0f) { stand = 1; hold = R.still_ms < 720.0f; }
+    if (R.have[BIGO_CARD_COLD_BLOOD]) hold |= R.hidden ? b->near_m > 45.0f : (h->shield < 30 && b->near_m > 14.0f);   /* slip away, come back */
+    if (R.have[BIGO_CARD_METEOR] && b->touching >= 2) p->jump = 1;
+    if (hold) p->shoot = 0;
+    float step = k->turn_deg_s * dt, dy = wrap(wy - b->yaw);
+    b->yaw = wrap(b->yaw + (dy > step ? step : dy < -step ? -step : dy));
+    b->pitch += (wp - b->pitch) * 0.2f;
+    /* the way it wants to go, in its own frame */
+    float r = -b->yaw * 0.0174533f, fx = sinf(r), fz = -cosf(r), rx = cosf(r), rz = sinf(r);
+    p->fwd = b->mvx * fx + b->mvz * fz; p->str = b->mvx * rx + b->mvz * rz;
+    if (stand) p->fwd = p->str = 0.0f;
+    if (R.have[BIGO_CARD_BLOOD_PRICE] && R.flow < 100 && h->health > 75 && b->touching >= 4) bigo_run_fire_ultimate(&R, &local_state, b->yaw + 180.0f, t);
+    if (R.phase == BIGO_PHASE_PLAY && bigo_run_tier(&R) >= 1 && (h->health < 45 || bigo_run_tier(&R) >= 2)) bigo_run_fire_ultimate(&R, &local_state, b->yaw + 180.0f, t);
+}
+
+static long g_hot[8]; static float g_star_s;   /* frames with stars, by who has eyes on you */
+typedef struct { float secs; int kills, level, stars, packs, died; float lvl_s[24]; int k60, k120; int have[BIGO_CARD_COUNT], used[BIGO_CARD_COUNT]; int hurt[2], dna[BIGO_STRAINS], spl[BIGO_STRAINS], rockets; float low; } Out;
+
+static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
+    memset(o, 0, sizeof *o);
+    g_rng = seed * 2654435761u | 1u;
+    srand(seed);
+    static unsigned t = 1000;
+    t += 100000u;
+    local_init_match(1, MODE_ZOMBIES);
+    bigo_city_init(&C, seed * 7919u); bigo_city_build(&C, &L, 0, 0); load();
+    g_level_no_auto_traffic = 1;
+    for (int i = 0; i < MAX_BUGGIES; i++) local_state.buggies[i].active = 0;
+    PlayerState *h = &local_state.players[0];
+    h->scene_id = SCENE_CUSTOM_LEVEL; h->in_vehicle = 0; h->vehicle_type = VEH_NONE;
+    local_state.scene_id = SCENE_CUSTOM_LEVEL;
+    local_state.story_phase = STORY_PHASE_PLAYING;
+    phys_respawn(h, t);
+    bigo_city_spawn(&C, &h->x, &h->y, &h->z);
+    h->health = BIGO_HERO_MAX_HEALTH;
+    witness_ai_reset(seed, t);
+    bigo_run_start(&R, seed, t, 0, damage_hook);
+    phys_set_vehicle_bump_fn(bump_hook);
+    witness_ai_set_floor_hook(floor_hook); witness_ai_set_route_hook(route_hook);
+    witness_ai_set_kill_memory_ms((unsigned)bigo_director_kill_memory_ms());
+    bigo_run_choose(&R, (int)(rnd() * 2.99f), t);
+    int give = getenv("GIVE") ? atoi(getenv("GIVE")) : -2;
+    if (give >= 0) bigo_run_give(&R, give);
+    Bot b; memset(&b, 0, sizeof b); b.target = -1; b.yaw = h->yaw;
+    unsigned played = 0; int hp = h->health + h->shield;
+    while (R.phase != BIGO_PHASE_DEAD && played < (unsigned)max_s * 1000u) {
+        if (R.phase == BIGO_PHASE_OFFER) {
+            int c = (int)(rnd() * (float)R.choice_count);
+            for (int n = 0; n < 8 && (R.choices[c] == BIGO_CARD_GETAWAY || R.choices[c] == BIGO_CARD_CAR_BOMB); n++) c = (c + 1) % R.choice_count;
+            if (pick >= 100) for (int i = 0; i < R.choice_count; i++) if (R.choices[i] == pick - 100) c = i;
+            if (pick >= 0 && pick < R.choice_count) c = pick;
+            if (!bigo_run_choose(&R, c, t)) { printf("RUN STUCK: count %d choices %d %d %d c %d\n", R.choice_count, R.choices[0], R.choices[1], R.choices[2], c); break; }
+            if (pick == -2 || give > -2) { memset(R.have, 0, sizeof R.have); if (give >= 0) bigo_run_give(&R, give); }
+            continue;
+        }
+        t += 16u; played += 16u;
+        if (g_trace && played % 10000u < 16u) printf("RUN %us hp %d+%d kills %d lvl %d wall %.1f\n", played / 1000u, h->health, h->shield, R.kills, R.level, (double)clock() / CLOCKS_PER_SEC);
+        Pad p; bot(&b, k, &p, t);
+        local_update(p.fwd, p.str, b.yaw, b.pitch, p.shoot, p.weapon, p.jump, 0, p.reload, 0, 0, 0, NULL, t);
+        int lv = R.level;
+        bigo_run_tick(&R, &local_state, &C, t);
+        for (; lv < R.level && lv < 24; lv++) o->lvl_s[lv] = (float)played / 1000.0f;
+        if (played == 60000u) o->k60 = R.kills;
+        if (played == 120000u) o->k120 = R.kills;
+        if (R.stars) { g_hot[R.wanted]++; g_star_s += (float)R.stars; }
+        int now = h->health + h->shield;
+        if (now < hp) o->hurt[R.hp_men ? 1 : 0] += hp - now;
+        if (h->health < 40) o->low += 0.016f;
+        hp = now;
+        if (bigo_city_needs_refresh(&C, h->x, h->z)) { bigo_city_build_at(&C, &L, h->x, h->z); load(); }
+    }
+    o->secs = (float)played / 1000.0f; o->kills = R.kills; o->level = R.level; o->stars = R.stars_peak; o->packs = R.packs_taken;
+    o->died = R.phase == BIGO_PHASE_DEAD; o->rockets = R.launcher;
+    for (int i = 0; i < BIGO_STRAINS; i++) { o->dna[i] = R.harvested[i]; o->spl[i] = R.spliced[i]; }
+    for (int i = 0; i < BIGO_CARD_COUNT; i++) { o->have[i] = R.have[i]; o->used[i] = R.card_used[i]; }
+}
+
+static int cmpf(const void *a, const void *b) { float x = *(const float *)a, y = *(const float *)b; return x < y ? -1 : x > y; }
+static float med(float *v, int n) { if (!n) return 0; qsort(v, (size_t)n, sizeof *v, cmpf); return v[n / 2]; }
+
+int main(int argc, char **argv) {
+    int seeds = argc > 1 ? atoi(argv[1]) : 12, max_s = argc > 2 ? atoi(argv[2]) : 420, pick = argc > 3 ? atoi(argv[3]) : -1;
+    int only = getenv("SKILL") ? atoi(getenv("SKILL")) : -1, first = getenv("FIRST") ? atoi(getenv("FIRST")) : 1;
+    if (seeds > 256) seeds = 256;
+    static Out o[256];
+    setvbuf(stdout, NULL, _IOLBF, 0);
+    int trace = getenv("TRACE") != NULL; g_trace = trace;
+    for (int sk = 0; sk < 3; sk++) {
+        if (only >= 0 && sk != only) continue;
+        for (int i = 0; i < seeds; i++) {
+            play((unsigned)(first + i), &SKILLS[sk], max_s, pick, &o[i]);
+            if (getenv("CSV")) printf("RUN %s seed %d: %.0f s%s, %d kills, level %d, first card %.0f s, second %.0f s, %d stars, hurt %d by the horde %d by The Men\n",
+                SKILLS[sk].name, first + i, o[i].secs, o[i].died ? "" : " (alive)", o[i].kills, o[i].level + 1, o[i].lvl_s[0], o[i].lvl_s[1], o[i].stars, o[i].hurt[0], o[i].hurt[1]);
+        }
+        float v[256]; int n = 0, dead = 0, d60 = 0; long hz = 0, hm = 0;
+        for (int i = 0; i < seeds; i++) { v[n++] = o[i].secs; dead += o[i].died; d60 += o[i].died && o[i].secs < 60.0f; hz += o[i].hurt[0]; hm += o[i].hurt[1]; }
+        float q1, q3, m = med(v, n); q1 = v[n / 4]; q3 = v[n * 3 / 4];
+        { long hot = 0; for (int w = 0; w < 8; w++) hot += g_hot[w];
+          if (hot) printf("   hot %.0f s a run at %.1f stars: The Men see you %ld%%, a crow %ld%%, 4 s clock %ld%%, cooling %ld%%\n", (float)hot * 0.016f / (float)seeds, g_star_s / (float)hot,
+                 100 * g_hot[BIGO_WANTED_SEEN] / hot, 100 * g_hot[BIGO_WANTED_CROWS] / hot, 100 * g_hot[BIGO_WANTED_SEARCHING] / hot, 100 * g_hot[BIGO_WANTED_COOLING] / hot);
+          memset(g_hot, 0, sizeof g_hot); g_star_s = 0; }
+        printf("SKILL %-4s  lives %.0f s (quarter under %.0f, quarter over %.0f), %d of %d died, %d inside a minute; %ld%% of the damage from The Men\n",
+               SKILLS[sk].name, m, q1, q3, dead, seeds, d60, hz + hm ? hm * 100 / (hz + hm) : 0);
+        printf("   card n at (s, runs that got it):");
+        for (int l = 0; l < 12; l++) { n = 0; for (int i = 0; i < seeds; i++) if (o[i].lvl_s[l] > 0) v[n++] = o[i].lvl_s[l]; if (n) { m = med(v, n); printf(" %d:%.0f(%d)", l + 1, m, n); } }
+        n = 0; for (int i = 0; i < seeds; i++) if (o[i].k60) v[n++] = (float)o[i].k60;
+        m = med(v, n); printf("\n   kills by 60 s %.0f", m);
+        n = 0; for (int i = 0; i < seeds; i++) if (o[i].k120) v[n++] = (float)o[i].k120;
+        m = med(v, n); printf(", by 120 s %.0f\n", m);
+        printf("   DNA a run:");
+        for (int k = 1; k < BIGO_STRAINS; k++) { int u = 0, w = 0; for (int i = 0; i < seeds; i++) { u += o[i].dna[k]; w += o[i].spl[k]; } printf(" %s %.1f (%.1f spliced)", bigo_run_strain_name(k), (double)u / seeds, (double)w / seeds); }
+        { int u = 0; for (int i = 0; i < seeds; i++) u += o[i].rockets; printf("; launcher found in %d\n", u); }
+        if (getenv("GIVE")) { int g = atoi(getenv("GIVE")); long u = 0; for (int i = 0; g >= 0 && i < seeds; i++) u += o[i].used[g];
+            printf("   GIVE %s: used %.1f times a run\n", bigo_run_card_name(g), (double)u / seeds); }
+        if (getenv("CARDS"))
+            for (int c = 0; c < BIGO_CARD_COUNT; c++) {
+                float w[256], x[256]; int a = 0, z = 0;
+                for (int i = 0; i < seeds; i++) if (o[i].have[c]) w[a++] = o[i].secs; else x[z++] = o[i].secs;
+                float mw = med(w, a), mx = med(x, z);
+                printf("   %-20s in %3d runs: lived %.0f s, without it %.0f s\n", bigo_run_card_name(c), a, mw, mx);
+            }
+    }
+    return 0;
+}

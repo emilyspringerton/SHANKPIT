@@ -3,7 +3,7 @@
  *   - the AI's own kills are never yours;
  *   - a wall between you and the witness hides it;
  *   - one star: The Men come looking; two: they shoot, and can kill you; under two they never fire;
- *   - out of their sight and quiet, heat cools and they stop; in their sight it does not;
+ *   - out of sight (The Men, the crows) it heals like the shield; gunfire starts the clock again;
  *   - each star keeps more Men on the street; past sixteen people a run still gets new ones (it did not before). */
 #include "bigo_run.h"
 #include "witness_ai.h"
@@ -124,7 +124,7 @@ int main(void) {
     citizen(30, 0, t);
     bigo_run_tick(&R, &S, NULL, t += 16);
     z = witness_ai_spawn_zombie(&S, 20, 0, 0, t);
-    R.heat = bigo_heat_star(2);
+    R.heat = bigo_heat_star(4);
     bigo_run_tick(&R, &S, NULL, t += 16);
     kill_it(z);
     for (int k = 0; k < 200; k++) { witness_ai_tick(&S, t += 50); walk(0.05f); bigo_run_tick(&R, &S, NULL, t); }
@@ -138,29 +138,48 @@ int main(void) {
     bigo_run_tick(&R, &S, NULL, t += 16);
     CHECK(R.kills == 0, "recycled: no credit (%d)", R.kills);
 
-    printf("== lying low ==\n");
-    world(t);
+    printf("== out of sight it heals like the shield: 4 s, then faster and faster ==\n");
+    world(t); S.players[0].in_shoot = 0;
     nbox = 2; boxes[1] = (TBox){ 30, 10, 0, 4, 40, 4000 };   /* a wall right across the world */
     m = man(80, 0, t);
+    R.heat = 130; R.chaos_ms = t; t0 = t;
+    int at[4] = { 0, 0, 0, 0 };
+    for (int k = 0; k < 400; k++) {
+        witness_ai_tick(&S, t += 50); bigo_run_tick(&R, &S, NULL, t);
+        if (t - t0 == 3950) at[0] = R.heat;
+        if (t - t0 == 4050) at[1] = R.heat;
+        if (t - t0 == 6050) at[2] = R.heat;
+        if (R.heat == 0 && !at[3]) at[3] = (int)(t - t0);
+    }
+    CHECK(at[0] == 130 && at[1] == 126 && at[2] == 106, "nothing for 4 s, then 4, 8, 12 (%d %d %d)", at[0], at[1], at[2]);
+    CHECK(at[3] >= 10500 && at[3] <= 12500 && R.stars == 0 && R.wanted == BIGO_WANTED_NO, "two stars gone in %.1f s, no key pressed", at[3] / 1000.0);
+
+    printf("== your gun starts the clock again, and in front of people it is heat ==\n");
+    world(t); S.players[0].in_shoot = 0;
     R.heat = 130; R.chaos_ms = t;
-    int loud, quiet;
-    for (int k = 0; k < 100; k++) { witness_ai_tick(&S, t += 50); bigo_run_tick(&R, &S, NULL, t); }
+    for (int k = 0; k < 90; k++) bigo_run_tick(&R, &S, NULL, t += 50);
     int h1 = R.heat;
-    for (int k = 0; k < 40; k++) { witness_ai_tick(&S, t += 50); bigo_run_tick(&R, &S, NULL, t); }
-    loud = h1 - R.heat; h1 = R.heat;
-    bigo_run_toggle_quiet(&R, t);
-    for (int k = 0; k < 40; k++) { witness_ai_tick(&S, t += 50); bigo_run_tick(&R, &S, NULL, t); }
-    quiet = h1 - R.heat;
-    CHECK(loud >= 6 && loud <= 9 && quiet >= 26 && quiet <= 29, "2 s unseen: loud -%d, quiet -%d", loud, quiet);
-    for (int k = 0; k < 400; k++) { witness_ai_tick(&S, t += 50); bigo_run_tick(&R, &S, NULL, t); }
-    CHECK(R.heat == 0 && R.stars == 0 && R.wanted == BIGO_WANTED_NO, "forgotten (heat %d)", R.heat);
-    R.have[BIGO_ITEM_LASER] = 1;
-    z = witness_ai_spawn_zombie(&S, 15, 0, 0, t); S.players[z].health = 100000;
-    for (int k = 0; k < 40; k++) bigo_run_tick(&R, &S, NULL, t += 50);
-    CHECK(R.shots[0] == 0, "a quiet pack does not fire");
-    bigo_run_toggle_quiet(&R, t);
-    for (int k = 0; k < 40; k++) bigo_run_tick(&R, &S, NULL, t += 50);
-    CHECK(R.shots[0] >= 1, "armed again, it does (%d)", R.shots[0]);
+    S.players[0].is_shooting = 5; bigo_run_tick(&R, &S, NULL, t += 50); S.players[0].is_shooting = 0;
+    for (int k = 0; k < 70; k++) bigo_run_tick(&R, &S, NULL, t += 50);
+    CHECK(h1 == 126 && R.heat == 126 && R.wanted == BIGO_WANTED_SEARCHING, "a shot nobody saw: no heat, but the clock starts over (%d, %d)", h1, R.heat);
+    world(t); S.players[0].in_shoot = 0;
+    citizen(30, 0, t);
+    for (int k = 0; k < 40; k++) { S.players[0].is_shooting = k % 4 == 0 ? 5 : 0; bigo_run_tick(&R, &S, NULL, t += 50); }
+    CHECK(R.heat == 4, "two seconds of firing in the street, seen: +%d", R.heat);
+
+    printf("== the crows are eyes: a roof hides you, a fast car loses them ==\n");
+    world(t); S.players[0].in_shoot = 0;
+    { int b = witness_ai_spawn_bird(&S, 30, 30, 0, t);
+      CHECK(b > 0 && witness_ai_bird_sees_hero(&S, 70.0f) && !witness_ai_bird_sees_hero(&S, 30.0f), "in the open it sees you, from as far as it can");
+      R.heat = 130; R.chaos_ms = t;
+      for (int k = 0; k < 200; k++) bigo_run_tick(&R, &S, NULL, t += 50);
+      CHECK(R.heat == 130 && R.wanted == BIGO_WANTED_CROWS, "10 s under its eye: nothing cools (%d)", R.heat);
+      nbox = 2; boxes[1] = (TBox){ 0, 12, 0, 40, 1, 40 };   /* a roof */
+      for (int k = 0; k < 280; k++) bigo_run_tick(&R, &S, NULL, t += 50);
+      CHECK(R.heat == 0, "under a roof it all goes (%d)", R.heat);
+      nbox = 1; R.heat = 30; R.chaos_ms = t;
+      for (int k = 0; k < 280; k++) bigo_run_tick(&R, &S, NULL, t += 50);
+      CHECK(R.heat == 0, "under one star nobody is looking (%d)", R.heat); }
 
     printf("== the street: more Men every star, and no end of people ==\n");
     world(t);
@@ -184,7 +203,7 @@ int main(void) {
     for (int i = 1; i < MAX_CLIENTS; i++) folk += bigo_run_target_kind(&S, i) >= 3;
     CHECK(fell > 40 && folk >= 6, "after %d deaths the street still has people (%d)", fell, folk);
 
-    CHECK(bigo_zombie_tough_pct(30) == 100 && bigo_zombie_tough_pct(180) == 200 && bigo_zombie_tough_pct(9999) == 400, "the horde hardens");
+    CHECK(bigo_zombie_tough_pct(60) == 100 && bigo_zombie_tough_pct(160) == 200 && bigo_zombie_tough_pct(9999) == 600, "the horde hardens");
     printf("\n%d checks, %d failures\n", g_checks, g_fail);
     return g_fail != 0;
 }

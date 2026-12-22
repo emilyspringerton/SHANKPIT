@@ -1,4 +1,21 @@
 ## 2026-12-22
+- feat(bigo): **heat heals like the shield, and the crows are eyes.** Founder: "it doesnt make sense that you have to hit H for laying low it should almost be like shield regen where when you arent 'seen' (cutting off LOS on the birds) your decorum fixes itself ... also just causing chaos firing off think about how the stars work in GTA 3".
+  - 4 s unseen, then a tick a second that grows (4, 8, 12 ... 40). The Men, a crow with a clear line (35 m) or your own gunfire starts it over. A roof, a wall or a car above 70 km/h loses the crows.
+  - Firing in front of people is heat by itself (2 a second at most). The H key is gone, and with it the pack's off switch.
+  - The HUD says who sees you, then counts the 4 s down.
+  - Measured with The Men away: two stars gone in about 11 s at 45 of 48 spots under cover and 39 of 48 in the open.
+  - fix: a sight line was sampled every 1.5 m and went through thin roofs and walls; it is exact now, for The Men and witnesses too.
+- feat(birds): **the birds are crows.** Founder: "the birds can we make them like crows or something instead of the same horde model". They were the humanoid, shrunk and black. Now a modelled crow: beak, fanned tail, spread flight feathers, wings that beat and glide (each on its own clock), banked into the circle. How they fly around and spot you is unchanged. Every mode with the birds.
+- feat(spray): **the spray can heals you while you spray.** Founder: "make it so that 9 (spray can) regenerates health when you spray change nothing about it besides that it now grants health when sprayed". 8 health a second, up to your own maximum, in every mode that lets you hold it; paint, colours and controls are untouched. `make test-spray-heal` 10/10.
+- feat(bigo): **new cards, zombie strains with DNA to harvest, a rocket launcher to find, a gentler start.** Founder: "the choices are arbitrary and soulless we need to throw them all out and start from scratch they should impact how you play the game"; "this is about collecting DNA from different zombie types"; "add the rocket launcher you have to find it and it binds to 0"; "shield powerups should also randomly spawn on rooftops".
+  - **Cards:** all thirteen power-ups are gone. Thirteen new cards, each a rule with a price; an offer is one of each kind (how you fight, how you survive, what you are to the city). The pack is one laser that grows with your level.
+  - **Strains:** FROST slows, ROT keeps hurting through the shield, JITTER is fast, TITAN is big, CLIMBER goes up walls and tears into buildings. Their DNA lies where they fall; 3, 6 and 9 strands splice it into you.
+  - **Rocket launcher:** on rooftops or a rare drop, then on 0. **Shield packs** on rooftops too.
+  - fix: a zombie's bite no longer lands through a floor in the wandering modes.
+  - **Difficulty, measured:** a bot in 10 cities per skill (runs capped at 5 minutes). Median life: good 147 s (73 with the old cards), fair 106 s (48), new 107 s. First card at 59-70 s (was 26 s). Two runs in 30 ended inside a minute.
+  - The cards are deliberately not evened out (founder: "leave it, dont rebalance").
+  - New `make sim-bigo`: a bot plays the real game headless over many cities (`SKILL`, `GIVE=n` holds one card).
+  - Tests: `test-bigo-run` 152, `test-bigo-cars` 43, city 25, heat 26, shield packs 53, witness zombies pass; lobby and server build. Seen in the real client under Xvfb; not played by hand. The bot neither drives nor climbs, so GETAWAY, CAR BOMB and CLIMBER DNA are tested by rule only. `SHANKPIT_BIGO_STRAINSHOW=1` shows the lot.
 - feat(bigo): **the backpack fires when you do, and enemies drop shield packs.** Founder: "can they sometimes drop shield powerups just like regular shankpit multiplayer queue mode? the backpack shouldnt auto fire unless you are in the car it should fire when you do".
   - On foot the pack fires only while you shoot (not while reloading); at the wheel it still fires by itself. **H** silences it in both, as before.
   - Shield packs: queue mode's pool, model and effect. Zombies 4 %, The Men 25 % (queue's own rate), giant bugs 40 %; fills the shield. When 16 are lying about, the farthest makes way.

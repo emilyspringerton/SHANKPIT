@@ -284,6 +284,33 @@ int main(void) {
     for (int k = 0; k < 900 && !R.cars.crashes; k++) { h->in_drive_fwd = 1; tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16); }
     CHECK(R.cars.crashes == 2 && c->health < 300 && S.buggies[1].health < 300 && S.buggies[1].vz < -0.1f, "both are hurt and the parked one is shoved (%d, %d at %d km/h)", c->health, S.buggies[1].health, R.cars.last_crash_kmh);
 
+    printf("== the cards at the wheel: GETAWAY and CAR BOMB ==\n");
+    fresh_run(t, 0);
+    c = put(0, 0, 0, 0); seat(c); c->health = 200;
+    bigo_run_give(&R, BIGO_CARD_GETAWAY); R.next_fire_ms = 0xFFFFFFFFu;   /* the bumper, not the pack */
+    int zg = witness_ai_spawn_zombie(&S, 0, 0, -120, t);
+    for (int k = 0; k < 500 && S.players[zg].state != STATE_DEAD; k++) { R.xp = 0; h->in_drive_fwd = 1; S.players[zg].x = 0; S.players[zg].z = -120; tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16); }
+    CHECK(S.players[zg].state == STATE_DEAD && c->health > 200, "running one down mends the car (%d)", c->health);
+    {
+        int plain = bigo_crash_damage(70), before = into_wall(70, &t);
+        flat(); add(0, 0, 900, 4, 2, 4); add(0, 10, -400, 80, 20, 4); load();
+        fresh_run(t, 0); bigo_run_give(&R, BIGO_CARD_GETAWAY);
+        c = put(0, 0, 0, 0); seat(c);
+        for (int k = 0; k < 1500 && !R.cars.crashes; k++) { h->in_drive_fwd = bigo_cars_kmh(c) < 70 ? 1.0f : 0.0f; tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16); }
+        CHECK(c->health > 240 && before < 200, "a 70 km/h wall costs it a quarter (hull %d, without the card %d, rule %d)", c->health, before, plain);
+    }
+    flat(); add(0, 0, 900, 4, 2, 4); load();
+    fresh_run(t, 0);
+    c = put(0, 0, 0, 0); seat(c);
+    bigo_run_give(&R, BIGO_CARD_CAR_BOMB);
+    for (int k = 0; k < 200; k++) { h->in_drive_fwd = 1; tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16); }
+    c->occupant_player_id = -1; h->in_vehicle = 0; h->x = c->x + 6.0f; h->z = c->z + 8.0f;   /* out you go */
+    float left = c->z;
+    int zc = witness_ai_spawn_zombie(&S, 0, 0, left - 70.0f, t); S.players[zc].health = 200;
+    for (int k = 0; k < 300 && !g_blasts; k++) { R.xp = 0; S.players[zc].x = c->x; S.players[zc].z = left - 70.0f; tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16); }
+    CHECK(g_blasts == 1 && c->z < left - 50.0f && S.players[zc].state == STATE_DEAD, "it drives on and goes up on the first one it meets (%.0f units on)", (double)(left - c->z));
+    CHECK(h->health > 60, "you are clear of it (%d)", h->health);
+
     printf("== The Men drive: standing in the open, at five stars ==\n");
     fresh_run(t, 0);
     unsigned t0 = t, first = 0;

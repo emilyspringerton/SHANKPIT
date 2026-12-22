@@ -11,38 +11,57 @@ int bigo_xp_per_crate();
 int bigo_flow_per_kill(int);
 int bigo_flow_max();
 int bigo_flow_per_shrine();
-int bigo_weapon_cooldown_ms(int, int);
-int bigo_weapon_damage(int, int);
-int bigo_weapon_range(int);
-int bigo_laser_beams(int);
-int bigo_rail_width();
-int bigo_rail_carry_pct();
-int bigo_cannon_radius(int);
-int bigo_cannon_shells(int);
-int bigo_cannon_splash_pct();
-int bigo_item_max_level(int);
-int bigo_generator_damage_pct(int);
-int bigo_amplifier_cooldown_pct(int);
-int bigo_titanium_range_pct(int);
-int bigo_bulwark_soak_pct(int);
-int bigo_mender_hp_per_s(int);
-int bigo_battery_flow_pct(int);
-int bigo_aether_xp_pct(int);
-int bigo_cryo_slow_pct(int);
-int bigo_cryo_ms();
-int bigo_clone_count(int);
-int bigo_clone_bite(int);
-int bigo_clone_bite_ms();
-int bigo_clone_reach();
-int bigo_clone_speed();
+int bigo_pack_cooldown_ms(int);
+int bigo_growth_pct(int);
+int bigo_pack_damage(int);
+int bigo_pack_beams(int);
+int bigo_pack_range();
+int bigo_level_heal();
+int bigo_card_kind(int);
+int bigo_shell_damage(int);
+int bigo_shell_radius();
+int bigo_shell_splash_pct();
+int bigo_shell_range();
+int bigo_still_ms();
+int bigo_slug_damage(int);
+int bigo_slug_width();
+int bigo_slug_carry_pct();
+int bigo_slug_range();
+int bigo_shark_cooldown_pct();
+int bigo_shark_kmh();
+int bigo_butcher_range();
+int bigo_butcher_cooldown_pct();
+int bigo_butcher_touch();
+int bigo_butcher_heal();
+int bigo_borrowed_ms();
+int bigo_borrowed_kills();
+int bigo_borrowed_cost();
+int bigo_breaker_radius();
+int bigo_breaker_damage(int);
+int bigo_breaker_kills();
+int bigo_blood_price();
+int bigo_blood_gap_ms();
+int bigo_cold_ms();
+int bigo_cold_touch();
+int bigo_ambush_beams();
+int bigo_ambush_damage_pct();
+int bigo_cold_noise_m();
+int bigo_grave_every();
+int bigo_grave_cap();
 int bigo_ally_hp();
-int bigo_ally_regrow_ms();
+int bigo_ally_bite(int);
+int bigo_ally_bite_ms();
+int bigo_ally_reach();
+int bigo_ally_speed();
 int bigo_ally_chew();
-int bigo_crypt_rise_pct(int);
-int bigo_crypt_cap(int);
-int bigo_crypt_life_ms();
-int bigo_crypt_hp();
-int bigo_crypt_bite(int);
+int bigo_getaway_hull();
+int bigo_getaway_crash_pct();
+int bigo_getaway_bleed_ms();
+int bigo_getaway_bleed_floor();
+int bigo_bomb_ms();
+int bigo_meteor_min_fall();
+int bigo_meteor_damage(int, int);
+int bigo_meteor_radius(int);
 int bigo_bug_start_s();
 int bigo_bug_max(int);
 int bigo_bug_gap_ms();
@@ -56,7 +75,6 @@ int bigo_bug_flow(int);
 int bigo_bug_perception_m();
 int bigo_bug_corpse_ms();
 int bigo_bug_ally_bite(int);
-int bigo_offer_weight(int, int, int);
 int bigo_ult_radius(int, int);
 int bigo_ult_damage(int, int);
 int bigo_ult_ms(int, int);
@@ -65,6 +83,7 @@ int bigo_pickup_radius();
 int bigo_pack_noise_m(int);
 int bigo_pack_noise_lock_ms();
 int bigo_shield_drop_pct(int);
+int bigo_launcher_drop_permille(int);
 int bigo_shield_reach_dm(int);
 int bigo_director_kill_memory_ms();
 int bigo_director_bonus(int);
@@ -76,7 +95,11 @@ int bigo_heat_man();
 int bigo_heat_ultimate(int);
 int bigo_heat_ally_seen();
 int bigo_heat_cool_delay_ms();
-int bigo_heat_cool_per_s(int);
+int bigo_heat_cool_tick_ms();
+int bigo_heat_cool_amount(int);
+int bigo_heat_gunfire();
+int bigo_crow_sight_m();
+int bigo_crow_lose_kmh();
 int bigo_heat_xp_pct(int);
 int bigo_witness_m();
 int bigo_men_count(int);
@@ -117,9 +140,32 @@ int bigo_men_cars(int);
 int bigo_men_car_gap_ms(int);
 int bigo_men_car_kmh(int);
 int bigo_men_car_ram_pct();
+int bigo_strains();
+int bigo_strain_share(int);
+int bigo_strain_weight(int, int);
+int bigo_strain_hp_pct(int);
+int bigo_strain_speed_pct(int);
+int bigo_strain_bite_pct(int);
+int bigo_strain_size_pct(int);
+int bigo_strain_xp(int);
+int bigo_frost_ms();
+int bigo_frost_slow_pct();
+int bigo_rot_ms();
+int bigo_rot_tick_ms();
+int bigo_dna_reach_dm(int);
+int bigo_dna_life_ms();
+int bigo_dna_need(int);
+int bigo_dna_max();
+int bigo_splice_frost_pct(int);
+int bigo_splice_frost_ms();
+int bigo_splice_rot(int, int);
+int bigo_splice_rot_s();
+int bigo_splice_speed_pct(int);
+int bigo_splice_health();
+int bigo_splice_climb_ms(int);
 
 int bigo_xp_to_next(int level __attribute__((unused))) {
-    return (20 + ((level * 4) + ((level * level) / 4)));
+    return (40 + ((level * 22) + ((level * level) * 2)));
 }
 
 int bigo_xp_per_kill(int zombie_class __attribute__((unused))) {
@@ -146,140 +192,224 @@ int bigo_flow_per_shrine(void) {
     return 50;
 }
 
-int bigo_weapon_cooldown_ms(int weapon __attribute__((unused)), int level __attribute__((unused))) {
-    return ((weapon == 0) ? (1075 - (level * 75)) : ((weapon == 1) ? (3300 - (level * 300)) : ((weapon == 2) ? (3200 - (level * 200)) : 1000)));
-}
-
-int bigo_weapon_damage(int weapon __attribute__((unused)), int level __attribute__((unused))) {
-    return ((weapon == 0) ? (95 + (level * 10)) : ((weapon == 1) ? (210 + (level * 30)) : ((weapon == 2) ? (110 + (level * 30)) : 0)));
-}
-
-int bigo_weapon_range(int weapon __attribute__((unused))) {
-    return ((weapon == 0) ? 110 : ((weapon == 1) ? 115 : ((weapon == 2) ? 110 : 0)));
-}
-
-int bigo_laser_beams(int level __attribute__((unused))) {
-    return ((level + 1) / 2);
-}
-
-int bigo_rail_width(void) {
-    return 4;
-}
-
-int bigo_rail_carry_pct(void) {
-    return 80;
-}
-
-int bigo_cannon_radius(int level __attribute__((unused))) {
-    return (16 + (level * 2));
-}
-
-int bigo_cannon_shells(int level __attribute__((unused))) {
-    if ((level >= 5)) {
-    return 2;
+int bigo_pack_cooldown_ms(int level __attribute__((unused))) {
+    if ((level > 16)) {
+    return 600;
     } else {
-    return 1;
+    return (1000 - (level * 25));
     }
 }
 
-int bigo_cannon_splash_pct(void) {
+int bigo_growth_pct(int level __attribute__((unused))) {
+    return (100 + (level * 7));
+}
+
+int bigo_pack_damage(int level __attribute__((unused))) {
+    return ((105 * bigo_growth_pct(level)) / 100);
+}
+
+int bigo_pack_beams(int level __attribute__((unused))) {
+    if ((level > 15)) {
+    return 4;
+    } else {
+    return (1 + (level / 5));
+    }
+}
+
+int bigo_pack_range(void) {
+    return 110;
+}
+
+int bigo_level_heal(void) {
+    return 25;
+}
+
+int bigo_card_kind(int card __attribute__((unused))) {
+    if ((card < 4)) {
+    return 0;
+    } else {
+    if ((card < 8)) {
+    return 1;
+    } else {
+    return 2;
+    }
+    }
+}
+
+int bigo_shell_damage(int level __attribute__((unused))) {
+    return ((260 * bigo_growth_pct(level)) / 100);
+}
+
+int bigo_shell_radius(void) {
+    return 24;
+}
+
+int bigo_shell_splash_pct(void) {
     return 50;
 }
 
-int bigo_item_max_level(int item __attribute__((unused))) {
-    if ((item == 11)) {
-    return 3;
-    } else {
-    return 5;
-    }
+int bigo_shell_range(void) {
+    return 110;
 }
 
-int bigo_generator_damage_pct(int level __attribute__((unused))) {
-    return (100 + (level * 12));
+int bigo_still_ms(void) {
+    return 700;
 }
 
-int bigo_amplifier_cooldown_pct(int level __attribute__((unused))) {
-    return (100 - (level * 8));
+int bigo_slug_damage(int level __attribute__((unused))) {
+    return ((300 * bigo_growth_pct(level)) / 100);
 }
 
-int bigo_titanium_range_pct(int level __attribute__((unused))) {
-    return (100 + (level * 10));
+int bigo_slug_width(void) {
+    return 4;
 }
 
-int bigo_bulwark_soak_pct(int level __attribute__((unused))) {
-    return (level * 12);
+int bigo_slug_carry_pct(void) {
+    return 80;
 }
 
-int bigo_mender_hp_per_s(int level __attribute__((unused))) {
-    return level;
+int bigo_slug_range(void) {
+    return 180;
 }
 
-int bigo_battery_flow_pct(int level __attribute__((unused))) {
-    return (100 + (level * 25));
+int bigo_shark_cooldown_pct(void) {
+    return 33;
 }
 
-int bigo_aether_xp_pct(int level __attribute__((unused))) {
-    return (100 + (level * 15));
+int bigo_shark_kmh(void) {
+    return 70;
 }
 
-int bigo_cryo_slow_pct(int level __attribute__((unused))) {
-    return (level * 10);
+int bigo_butcher_range(void) {
+    return 30;
 }
 
-int bigo_cryo_ms(void) {
-    return 1500;
+int bigo_butcher_cooldown_pct(void) {
+    return 60;
 }
 
-int bigo_clone_count(int level __attribute__((unused))) {
-    return level;
+int bigo_butcher_touch(void) {
+    return 14;
 }
 
-int bigo_clone_bite(int level __attribute__((unused))) {
-    return (50 + (level * 25));
+int bigo_butcher_heal(void) {
+    return 8;
 }
 
-int bigo_clone_bite_ms(void) {
-    return 900;
+int bigo_borrowed_ms(void) {
+    return 6000;
 }
 
-int bigo_clone_reach(void) {
+int bigo_borrowed_kills(void) {
+    return 4;
+}
+
+int bigo_borrowed_cost(void) {
+    return 20;
+}
+
+int bigo_breaker_radius(void) {
+    return 32;
+}
+
+int bigo_breaker_damage(int level __attribute__((unused))) {
+    return ((300 * bigo_growth_pct(level)) / 100);
+}
+
+int bigo_breaker_kills(void) {
+    return 10;
+}
+
+int bigo_blood_price(void) {
     return 35;
 }
 
-int bigo_clone_speed(void) {
-    return 16;
+int bigo_blood_gap_ms(void) {
+    return 1500;
 }
 
-int bigo_ally_hp(void) {
+int bigo_cold_ms(void) {
+    return 3000;
+}
+
+int bigo_cold_touch(void) {
+    return 12;
+}
+
+int bigo_ambush_beams(void) {
+    return 8;
+}
+
+int bigo_ambush_damage_pct(void) {
+    return 300;
+}
+
+int bigo_cold_noise_m(void) {
     return 220;
 }
 
-int bigo_ally_regrow_ms(void) {
-    return 8000;
+int bigo_grave_every(void) {
+    return 5;
+}
+
+int bigo_grave_cap(void) {
+    return 6;
+}
+
+int bigo_ally_hp(void) {
+    return 260;
+}
+
+int bigo_ally_bite(int level __attribute__((unused))) {
+    return ((80 * bigo_growth_pct(level)) / 100);
+}
+
+int bigo_ally_bite_ms(void) {
+    return 900;
+}
+
+int bigo_ally_reach(void) {
+    return 35;
+}
+
+int bigo_ally_speed(void) {
+    return 24;
 }
 
 int bigo_ally_chew(void) {
     return 10;
 }
 
-int bigo_crypt_rise_pct(int level __attribute__((unused))) {
-    return (10 + (level * 8));
+int bigo_getaway_hull(void) {
+    return 20;
 }
 
-int bigo_crypt_cap(int level __attribute__((unused))) {
-    return (level * 2);
+int bigo_getaway_crash_pct(void) {
+    return 25;
 }
 
-int bigo_crypt_life_ms(void) {
-    return 20000;
+int bigo_getaway_bleed_ms(void) {
+    return 2000;
 }
 
-int bigo_crypt_hp(void) {
-    return 140;
+int bigo_getaway_bleed_floor(void) {
+    return 25;
 }
 
-int bigo_crypt_bite(int level __attribute__((unused))) {
-    return (40 + (level * 10));
+int bigo_bomb_ms(void) {
+    return 3000;
+}
+
+int bigo_meteor_min_fall(void) {
+    return 8;
+}
+
+int bigo_meteor_damage(int fall __attribute__((unused)), int level __attribute__((unused))) {
+    return (((((fall > 60) ? 60 : fall) * 8) * bigo_growth_pct(level)) / 100);
+}
+
+int bigo_meteor_radius(int fall __attribute__((unused))) {
+    return (12 + (((fall > 60) ? 60 : fall) / 3));
 }
 
 int bigo_bug_start_s(void) {
@@ -346,14 +476,6 @@ int bigo_bug_ally_bite(int instar __attribute__((unused))) {
     return (instar * 30);
 }
 
-int bigo_offer_weight(int item __attribute__((unused)), int level __attribute__((unused)), int have __attribute__((unused))) {
-    if ((have >= bigo_item_max_level(item))) {
-    return 0;
-    } else {
-    return ((item == 0) ? 26 : ((item == 1) ? ((have == 0) ? ((level >= 2) ? 22 : 0) : 16) : ((item == 2) ? ((have == 0) ? ((level >= 3) ? 22 : 0) : 16) : ((item == 3) ? 18 : ((item == 4) ? 14 : ((item == 5) ? 10 : ((item == 6) ? 12 : ((item == 7) ? 10 : ((item == 8) ? 8 : ((item == 9) ? 8 : ((item == 10) ? ((level >= 2) ? 10 : 0) : ((item == 11) ? ((level >= 3) ? 12 : 0) : ((item == 12) ? ((level >= 3) ? 12 : 0) : 0)))))))))))));
-    }
-}
-
 int bigo_ult_radius(int ult __attribute__((unused)), int tier __attribute__((unused))) {
     return ((ult == 0) ? (tier * 8) : ((ult == 1) ? (30 + (tier * 30)) : ((ult == 3) ? ((tier == 3) ? 400 : (60 + (tier * 40))) : ((ult == 5) ? (30 + (tier * 25)) : 0))));
 }
@@ -402,6 +524,26 @@ int bigo_shield_drop_pct(int kind __attribute__((unused))) {
     }
 }
 
+int bigo_launcher_drop_permille(int kind __attribute__((unused))) {
+    if ((kind == 1)) {
+    return 4;
+    } else {
+    if ((kind == 2)) {
+    return 120;
+    } else {
+    if ((kind == 4)) {
+    return 40;
+    } else {
+    if ((kind == 5)) {
+    return 60;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+}
+
 int bigo_shield_reach_dm(int car __attribute__((unused))) {
     if ((car > 0)) {
     return 60;
@@ -415,7 +557,7 @@ int bigo_director_kill_memory_ms(void) {
 }
 
 int bigo_director_bonus(int seconds __attribute__((unused))) {
-    return (seconds / 10);
+    return ((seconds / 10) - 10);
 }
 
 int bigo_heat_star(int star __attribute__((unused))) {
@@ -455,15 +597,31 @@ int bigo_heat_ally_seen(void) {
 }
 
 int bigo_heat_cool_delay_ms(void) {
-    return 5000;
+    return 4000;
 }
 
-int bigo_heat_cool_per_s(int quiet __attribute__((unused))) {
-    if ((quiet > 0)) {
-    return 14;
+int bigo_heat_cool_tick_ms(void) {
+    return 1000;
+}
+
+int bigo_heat_cool_amount(int tick __attribute__((unused))) {
+    if ((tick > 8)) {
+    return 40;
     } else {
-    return 4;
+    return (4 * (tick + 1));
     }
+}
+
+int bigo_heat_gunfire(void) {
+    return 2;
+}
+
+int bigo_crow_sight_m(void) {
+    return 35;
+}
+
+int bigo_crow_lose_kmh(void) {
+    return 70;
 }
 
 int bigo_heat_xp_pct(int stars __attribute__((unused))) {
@@ -531,13 +689,13 @@ int bigo_panic_m(int stars __attribute__((unused))) {
 }
 
 int bigo_zombie_tough_pct(int seconds __attribute__((unused))) {
-    if ((seconds <= 30)) {
+    if ((seconds <= 60)) {
     return 100;
     } else {
-    if (((100 + (((seconds - 30) * 2) / 3)) > 400)) {
-    return 400;
+    if ((seconds > 560)) {
+    return 600;
     } else {
-    return (100 + (((seconds - 30) * 2) / 3));
+    return (100 + (seconds - 60));
     }
     }
 }
@@ -652,5 +810,197 @@ int bigo_men_car_kmh(int stars __attribute__((unused))) {
 
 int bigo_men_car_ram_pct(void) {
     return 70;
+}
+
+int bigo_strains(void) {
+    return 6;
+}
+
+int bigo_strain_share(int seconds __attribute__((unused))) {
+    if ((seconds < 25)) {
+    return 0;
+    } else {
+    if (((20 + (seconds / 5)) > 60)) {
+    return 60;
+    } else {
+    return (20 + (seconds / 5));
+    }
+    }
+}
+
+int bigo_strain_weight(int strain __attribute__((unused)), int seconds __attribute__((unused))) {
+    if ((strain == 1)) {
+    return 28;
+    } else {
+    if ((strain == 2)) {
+    return 26;
+    } else {
+    if ((strain == 3)) {
+    return 24;
+    } else {
+    if ((strain == 4)) {
+    if ((seconds < 45)) {
+    return 0;
+    } else {
+    return 10;
+    }
+    } else {
+    if ((strain == 5)) {
+    if ((seconds < 60)) {
+    return 0;
+    } else {
+    return 14;
+    }
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_strain_hp_pct(int strain __attribute__((unused))) {
+    if ((strain == 3)) {
+    return 60;
+    } else {
+    if ((strain == 4)) {
+    return 400;
+    } else {
+    if ((strain == 5)) {
+    return 120;
+    } else {
+    return 100;
+    }
+    }
+    }
+}
+
+int bigo_strain_speed_pct(int strain __attribute__((unused))) {
+    if ((strain == 3)) {
+    return 175;
+    } else {
+    if ((strain == 4)) {
+    return 80;
+    } else {
+    if ((strain == 5)) {
+    return 120;
+    } else {
+    return 100;
+    }
+    }
+    }
+}
+
+int bigo_strain_bite_pct(int strain __attribute__((unused))) {
+    if ((strain == 3)) {
+    return 70;
+    } else {
+    if ((strain == 4)) {
+    return 200;
+    } else {
+    if ((strain == 2)) {
+    return 60;
+    } else {
+    return 100;
+    }
+    }
+    }
+}
+
+int bigo_strain_size_pct(int strain __attribute__((unused))) {
+    if ((strain == 4)) {
+    return 180;
+    } else {
+    if ((strain == 3)) {
+    return 85;
+    } else {
+    return 100;
+    }
+    }
+}
+
+int bigo_strain_xp(int strain __attribute__((unused))) {
+    if ((strain == 4)) {
+    return 4;
+    } else {
+    if ((strain == 5)) {
+    return 2;
+    } else {
+    if ((strain > 0)) {
+    return 1;
+    } else {
+    return 0;
+    }
+    }
+    }
+}
+
+int bigo_frost_ms(void) {
+    return 2200;
+}
+
+int bigo_frost_slow_pct(void) {
+    return 40;
+}
+
+int bigo_rot_ms(void) {
+    return 4000;
+}
+
+int bigo_rot_tick_ms(void) {
+    return 400;
+}
+
+int bigo_dna_reach_dm(int car __attribute__((unused))) {
+    if ((car > 0)) {
+    return 60;
+    } else {
+    return 40;
+    }
+}
+
+int bigo_dna_life_ms(void) {
+    return 25000;
+}
+
+int bigo_dna_need(int spliced __attribute__((unused))) {
+    return (3 + (spliced * 3));
+}
+
+int bigo_dna_max(void) {
+    return 3;
+}
+
+int bigo_splice_frost_pct(int n __attribute__((unused))) {
+    if ((n > 0)) {
+    return (20 + (n * 15));
+    } else {
+    return 0;
+    }
+}
+
+int bigo_splice_frost_ms(void) {
+    return 2000;
+}
+
+int bigo_splice_rot(int n __attribute__((unused)), int level __attribute__((unused))) {
+    return (((n * 12) * bigo_growth_pct(level)) / 100);
+}
+
+int bigo_splice_rot_s(void) {
+    return 3;
+}
+
+int bigo_splice_speed_pct(int n __attribute__((unused))) {
+    return (n * 8);
+}
+
+int bigo_splice_health(void) {
+    return 20;
+}
+
+int bigo_splice_climb_ms(int n __attribute__((unused))) {
+    return (n * 1200);
 }
 

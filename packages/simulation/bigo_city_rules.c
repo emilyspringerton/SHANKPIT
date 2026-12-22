@@ -26,6 +26,8 @@ int bigo_city_lots(int, int);
 int bigo_city_height(int, int);
 int bigo_city_landmark(int, int);
 int bigo_city_crates(int, int);
+int bigo_city_roof_shield_pct(int);
+int bigo_city_roof_launcher_pct(int);
 int bigo_city_prefab_scale_permille();
 
 int bigo_city_block(void) {
@@ -110,6 +112,30 @@ int bigo_city_landmark(int district __attribute__((unused)), int roll __attribut
 
 int bigo_city_crates(int district __attribute__((unused)), int roll __attribute__((unused))) {
     return ((district == 2) ? ((roll < 60) ? 2 : 1) : ((district == 5) ? ((roll < 50) ? 2 : 1) : ((district == 4) ? ((roll < 50) ? 1 : 0) : ((roll < 30) ? 1 : 0))));
+}
+
+int bigo_city_roof_shield_pct(int way __attribute__((unused))) {
+    if ((way == 0)) {
+    return 60;
+    } else {
+    if ((way == 1)) {
+    return 45;
+    } else {
+    return 20;
+    }
+    }
+}
+
+int bigo_city_roof_launcher_pct(int way __attribute__((unused))) {
+    if ((way == 0)) {
+    return 30;
+    } else {
+    if ((way == 1)) {
+    return 12;
+    } else {
+    return 5;
+    }
+    }
 }
 
 int bigo_city_prefab_scale_permille(void) {

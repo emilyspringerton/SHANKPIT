@@ -20,6 +20,9 @@ int sh_regen_total(int);
 int sh_shield_at(int, int);
 int sh_regen_in_ms(int);
 int sh_regen_waiting_(int);
+int spray_heal_every_ms();
+int spray_heal_amount();
+int spray_heal_to(int, int);
 
 int shield_max(void) {
     return 100;
@@ -124,6 +127,30 @@ int sh_regen_waiting_(int since_ms __attribute__((unused))) {
     return 1;
     } else {
     return 0;
+    }
+}
+
+int spray_heal_every_ms(void) {
+    return 125;
+}
+
+int spray_heal_amount(void) {
+    return 1;
+}
+
+int spray_heal_to(int health __attribute__((unused)), int max_health __attribute__((unused))) {
+    if ((health <= 0)) {
+    return health;
+    } else {
+    if ((health >= max_health)) {
+    return health;
+    } else {
+    if (((health + spray_heal_amount()) > max_health)) {
+    return max_health;
+    } else {
+    return (health + spray_heal_amount());
+    }
+    }
     }
 }
 

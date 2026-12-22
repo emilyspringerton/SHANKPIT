@@ -2409,6 +2409,7 @@ void update_entity(PlayerState *p, float dt, void *server_context, unsigned int 
     if (p->recoil_anim < 0) p->recoil_anim = 0;
     if (p->hit_feedback > 0) p->hit_feedback--;
 
+    phys_set_spray_hook(spray_heal_tick);   /* the spray can heals, in every mode, here and on the server */
     update_weapons(p, local_state.players, local_state.projectiles, p->in_shoot > 0, p->in_reload > 0, p->in_ability > 0, p->in_ability2 > 0, cmd_time, mode_respawn_delay_ms(local_state.game_mode));
     scene_safety_check(p);
 }

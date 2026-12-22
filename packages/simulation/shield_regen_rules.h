@@ -26,5 +26,9 @@ int sh_shield_at(int shield, int since_ms);
 int sh_regen_in_ms(int since_ms);
 /* PARENA lowers the trailing '?' to '_': sh-regen-waiting? -> sh_regen_waiting_ */
 int sh_regen_waiting_(int since_ms);
+/* the spray can heals while you spray */
+int spray_heal_every_ms(void);
+int spray_heal_amount(void);
+int spray_heal_to(int health, int max_health);
 
 #endif /* SHIELD_REGEN_RULES_H */

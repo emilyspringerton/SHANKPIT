@@ -22,6 +22,12 @@ int anim_state_loops(int);
 int anim_state_additive(int);
 int anim_state_blend_ms(int);
 int anim_eye_height_mm(int);
+int crow_cycle_ms();
+int crow_beat_ms();
+int crow_glide_decideg();
+int crow_half_beat(int);
+int crow_wing_decideg(int);
+int crow_wingspan_dm();
 
 int anim_state_count(void) {
     return 13;
@@ -217,5 +223,39 @@ int anim_eye_height_mm(int crouching __attribute__((unused))) {
     } else {
     return 2590;
     }
+}
+
+int crow_cycle_ms(void) {
+    return 3600;
+}
+
+int crow_beat_ms(void) {
+    return 300;
+}
+
+int crow_glide_decideg(void) {
+    return 80;
+}
+
+int crow_half_beat(int t __attribute__((unused))) {
+    return (((t * (150 - t)) * 14) / 225);
+}
+
+int crow_wing_decideg(int ms __attribute__((unused))) {
+    int c __attribute__((unused)) = (ms % crow_cycle_ms());
+    int t __attribute__((unused)) = (c % crow_beat_ms());
+    if ((c >= 1800)) {
+    return crow_glide_decideg();
+    } else {
+    if ((t < 150)) {
+    return (crow_glide_decideg() + crow_half_beat(t));
+    } else {
+    return (crow_glide_decideg() - crow_half_beat((t - 150)));
+    }
+    }
+}
+
+int crow_wingspan_dm(void) {
+    return 24;
 }
 

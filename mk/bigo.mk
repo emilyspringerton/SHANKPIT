@@ -46,3 +46,14 @@ regen-bigo-rules:
 bake-bigo-prefabs:
 	python3 tools/bake_bigo_prefabs.py
 
+
+# A bot plays the real game headless over many cities, to tune it (packages/simulation/bigo_sim.c). SEEDS, SECS, PICK.
+SEEDS ?= 12
+SECS ?= 420
+PICK ?= -1
+.PHONY: sim-bigo bigo-sim-build
+bigo-sim-build: | $(BIN_DIR)
+	$(CC) -Ofast -march=native -g -w $(INCLUDES) packages/simulation/bigo_sim.c $(filter-out apps/server/src/main.c,$(SERVER_SRC)) \
+	  $(filter-out $(SERVER_SRC),$(BIGO_RUN_SRC) $(BIGO_CITY_SRC)) -o $(BIN_DIR)/bigo_sim $(LIBS_M)
+sim-bigo: bigo-sim-build
+	./$(BIN_DIR)/bigo_sim $(SEEDS) $(SECS) $(PICK)

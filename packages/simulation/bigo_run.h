@@ -18,7 +18,7 @@
  *            waits.
  *   HEAT     the city answers what it SEES you do (0..600, five stars). A zombie killed in front of people is a little, a
  *            citizen or a Man is a lot. At one star The Men look for you, from two they shoot on sight, and every star
- *            sends more. It cools only out of their sight after a quiet spell: H silences the pack so you can lie low.
+ *            sends more. It heals like the shield: 4 s with no eyes on you (The Men, the crows) and no gunfire, then faster and faster.
  *            Running hot pays more XP. (GTA3's loop on BIG_O's rule: "if they don't see it, it isn't real".)
  *   CARS     BEDROCK RACERS rally cars stand in the streets (F in and out): run the horde down; the bodywork takes most
  *            of what is thrown at you until it burns.
@@ -41,28 +41,31 @@ enum { BIGO_PHASE_DRAFT = 0, BIGO_PHASE_PLAY, BIGO_PHASE_OFFER, BIGO_PHASE_DEAD 
 enum { BIGO_ULT_FINAL_SPARK = 0, BIGO_ULT_GLACIAL_PRISON, BIGO_ULT_UNBREAKABLE_WILL, BIGO_ULT_REQUIEM, BIGO_ULT_WISH,
        BIGO_ULT_MONSOON, BIGO_ULT_COUNT };
 enum { BIGO_FX_LASER = 1, BIGO_FX_RAIL, BIGO_FX_SHELL, BIGO_FX_BEAM, BIGO_FX_RING, BIGO_FX_FREEZE, BIGO_FX_PICKUP, BIGO_FX_BITE, BIGO_FX_RISE, BIGO_FX_HUSK, BIGO_FX_SHOT };
-/* the backpack: three weapons, then D2's other parts as power-ups (the PARENA rules' item numbers) */
-enum { BIGO_ITEM_LASER = 0, BIGO_ITEM_RAIL, BIGO_ITEM_CANNON,
-       BIGO_ITEM_GENERATOR, BIGO_ITEM_AMPLIFIER, BIGO_ITEM_TITANIUM, BIGO_ITEM_BULWARK, BIGO_ITEM_MENDER,
-       BIGO_ITEM_BATTERY, BIGO_ITEM_AETHER, BIGO_ITEM_CRYO, BIGO_ITEM_CLONE_VAT, BIGO_ITEM_CRYPT, BIGO_ITEM_COUNT };
-#define BIGO_WEAPONS 3
-#define BIGO_CLONES_MAX 16   /* your zombies: three vat clones + the Crypt's risen */
+/* the cards (the PARENA rules' numbers; what each does and costs is written there). A card is a rule, not a stat. */
+enum { BIGO_CARD_LAST_ROUND = 0, BIGO_CARD_DEADEYE, BIGO_CARD_SHARK, BIGO_CARD_BUTCHER,          /* how you fight: one at a time */
+       BIGO_CARD_BORROWED_TIME, BIGO_CARD_BREAKER, BIGO_CARD_BLOOD_PRICE, BIGO_CARD_COLD_BLOOD,   /* how you survive */
+       BIGO_CARD_GRAVEDIGGER, BIGO_CARD_PUBLIC_ENEMY, BIGO_CARD_GETAWAY, BIGO_CARD_CAR_BOMB, BIGO_CARD_METEOR,   /* what you are to the city */
+       BIGO_CARD_COUNT };
+/* the strains (the PARENA rules' numbers) */
+enum { BIGO_STRAIN_NONE = 0, BIGO_STRAIN_FROST, BIGO_STRAIN_ROT, BIGO_STRAIN_JITTER, BIGO_STRAIN_TITAN, BIGO_STRAIN_CLIMBER, BIGO_STRAINS };
+#define BIGO_STRANDS_MAX 32
+typedef struct { int strain; float x, y, z; unsigned until_ms; } BigoStrand;   /* strain 0 = a free slot */
+enum { BIGO_SHOT_LASER = 0, BIGO_SHOT_SLUG, BIGO_SHOT_SHELL, BIGO_SHOT_KINDS };
+#define BIGO_CLONES_MAX 8   /* your zombies: the Gravedigger's risen */
 #define BIGO_BUGS_MAX 4
 
 #define BIGO_OFFERS 3
 #define BIGO_FX_MAX 96
 #define BIGO_HERO_MAX_HEALTH 100
 
-/* one of YOUR zombies -- grown in the Clone Vat, or risen from the Crypt: walks with the hero, bites what comes near,
- * is bitten back (simulated here, no physics slot) */
-enum { BIGO_ALLY_VAT = 0, BIGO_ALLY_RISEN = 1 };
+/* one of YOUR zombies, risen by the Gravedigger: walks with the hero, goes for what the hero aims at, bites what comes
+ * near, is bitten back (simulated here, no physics slot) */
 typedef struct {
-    int active, kind;          /* BIGO_ALLY_* */
+    int active;
     float x, y, z, yaw;
     int hp, max_hp;
     int target;                /* player slot it is going for, -1 none */
     unsigned next_bite_ms;
-    unsigned until_ms;         /* a risen one crumbles at this time (0 = stays) */
     unsigned born_ms;
 } BigoClone;
 
@@ -112,7 +115,7 @@ typedef struct {
 } BigoCars;
 
 /* what the city makes of you, on the HUD */
-enum { BIGO_WANTED_NO = 0, BIGO_WANTED_SEEN, BIGO_WANTED_SEARCHING, BIGO_WANTED_COOLING };
+enum { BIGO_WANTED_NO = 0, BIGO_WANTED_SEEN, BIGO_WANTED_SEARCHING, BIGO_WANTED_COOLING, BIGO_WANTED_CROWS };
 
 /* applies `amount` damage to player `slot` (from the hero), the way the host's weapons do (it may kill) */
 typedef void (*BigoDamageFn)(ServerState *s, int slot, int amount, unsigned now_ms);
@@ -125,45 +128,66 @@ typedef struct {
     unsigned start_ms, end_ms, now_ms;
     int kills, xp, level, flow, score, best_score;
     int ult;                                   /* BIGO_ULT_*, -1 until drafted */
-    int choices[BIGO_OFFERS];                  /* DRAFT: ultimates; OFFER: BIGO_ITEM_*; -1 = empty */
+    int choices[BIGO_OFFERS];                  /* DRAFT: ultimates; OFFER: BIGO_CARD_*; -1 = empty */
     int choice_count;
     int offer_from_shrine;
     int pending_levels;
-    int have[BIGO_ITEM_COUNT];                 /* the level of each item in the backpack, 0 = not carried */
-    int last_item;                             /* the newest pick (the HUD lights it) */
-    unsigned next_fire_ms[BIGO_WEAPONS];
-    unsigned next_beat_ms;                     /* the once-a-second beat: the pack's noise, the Mender */
-    int xp_c, flow_c;                          /* hundredths carried between kills (Aether Ore, Battery) */
+    unsigned char have[BIGO_CARD_COUNT];       /* the cards you hold, 0 / 1 */
+    int last_card;                             /* the newest (the HUD lights it) */
+    unsigned next_fire_ms, next_star_ms;       /* the pack's laser; the Public Enemy's own beams */
+    int max_hp;                                /* 100, until Borrowed Time takes its share */
+    /* the cards' own state */
+    int was_shooting, last_weapon, last_ammo;  /* the hero's gun last frame */
+    float still_ms;                            /* Deadeye: how long you have stood */
+    unsigned borrowed_until_ms; int borrowed_from;   /* Borrowed Time: the end of it, and your kills when it began */
+    int shield_was, breaker_kills;             /* Breaker */
+    unsigned blood_ms;                         /* Blood Price: when you last paid */
+    unsigned held_ms; int hidden;              /* Cold Blood: since when you have held fire; the horde has lost you */
+    int grave_count; int mark; unsigned mark_until_ms;   /* Gravedigger: kills since the last riser; what you aimed at */
+    unsigned bleed_ms;                         /* Getaway */
+    int bomb_car; unsigned bomb_ms[MAX_BUGGIES]; float bomb_vx[MAX_BUGGIES], bomb_vz[MAX_BUGGIES];   /* Car Bomb: the car you were in; cars on their way */
+    int airborne; float air_peak;              /* Meteor */
+    /* the harvest: strands on the ground, and what is in you, by strain (1..BIGO_STRAINS-1) */
+    BigoStrand strands[BIGO_STRANDS_MAX];
+    int dna[BIGO_STRAINS], spliced[BIGO_STRAINS], harvested[BIGO_STRAINS];
+    unsigned char strain_of[MAX_CLIENTS];
+    unsigned frost_until_ms, rot_until_ms, rot_ms;       /* on you */
+    unsigned z_frost_ms[MAX_CLIENTS], z_rot_ms[MAX_CLIENTS];   /* on them, until */
+    float hx, hz;                              /* the hero last tick */
+    int launcher;                              /* you found the rocket launcher (key 0) */
+    BigoStrand launcher_drop;                  /* one lying where somebody fell; strain 1 = it is there */
+    float climbed_ms;                          /* the CLIMBER in you: this climb so far */
+    int card_used[BIGO_CARD_COUNT];            /* how often each did its thing this run (tests, the simulator, the log) */
+    unsigned next_beat_ms;                     /* the once-a-second beat: the pack's noise */
+    int xp_c, flow_c;                          /* hundredths carried between kills (running hot pays more) */
     unsigned char alive[MAX_CLIENTS];
     int hero_hp_last;
     unsigned freeze_until_ms; int freeze_shatter;
     float frozen_x[MAX_CLIENTS], frozen_z[MAX_CLIENTS];
     unsigned char frozen[MAX_CLIENTS];
-    unsigned chill_until_ms[MAX_CLIENTS];      /* Cryo-Vent: slowed until */
     float last_x[MAX_CLIENTS], last_z[MAX_CLIENTS];
     unsigned will_until_ms; int will_tier; int will_hp;
     BigoClone clones[BIGO_CLONES_MAX];
-    int clone_n;                               /* vat clones grown (alive or regrowing) */
-    unsigned vat_regrow_ms;                    /* the vat's next clone */
     BigoBug bugs[BIGO_BUGS_MAX];
     unsigned next_bug_ms;
     int bugs_spawned, bugs_killed, bug_molts, bug_meals, risen;
     unsigned char kind[MAX_CLIENTS];           /* what each slot was last frame: 0 none, 1 zombie, 2 bug */
     unsigned last_tick_ms;
-    int shots[BIGO_WEAPONS];                   /* by weapon: shots that found a target this run */
-    int hits_soaked, clone_bites, crates, shrines;
+    int shots[BIGO_SHOT_KINDS];                /* what the pack fired that found a target this run */
+    int clone_bites, crates, shrines;
     BigoFx fx[BIGO_FX_MAX];
     int fx_head;
     char toast[96];
     unsigned toast_until_ms;
     BigoDamageFn damage;
     BigoBlastFn blast;                         /* set by the host after bigo_run_start; NULL = silent */
-    int heat, heat_c;                          /* 0..600, and hundredths being cooled off */
+    int heat;                                  /* 0..600 */
     int stars, stars_peak, wanted;             /* BIGO_WANTED_* */
-    int quiet;                                 /* the pack is switched off (H) */
+    int cool_ticks, crow_sees;                 /* ticks of cooling landed; a crow has you */
+    unsigned crow_look_ms, gunfire_ms;
     int packs_dropped, packs_taken;            /* shield packs (shield_packs.h): enemies leave them, they fill the shield */
     float pack_x, pack_y, pack_z;              /* where the last one was taken, for the client's effect */
-    unsigned chaos_ms;                         /* the last thing that made heat */
+    unsigned chaos_ms;                         /* the last eyes on you, shot fired or thing they saw: cooling counts from here */
     int citizens_killed, men_killed, men_shots;
     int hp_men;                                /* the hero's last hit was a Man's bullet */
     unsigned char person[MAX_CLIENTS];         /* last frame: 0 no, 1 citizen, 2 Man (alive) */
@@ -183,7 +207,6 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms);
 int  bigo_run_fire_ultimate(BigoRun *r, ServerState *s, float aim_yaw, unsigned now_ms);
 
 /* H: the backpack's weapons and its noise off / on. The new state */
-int  bigo_run_toggle_quiet(BigoRun *r, unsigned now_ms);
 /* bodies in the city: 1 zombie, 2 giant bug, 3 citizen, 4 Man, 0 nobody (dead, or not a body) */
 int  bigo_run_target_kind(const ServerState *s, int slot);
 /* the run's own hit on anybody (the pack, a car) */
@@ -210,10 +233,18 @@ const char *bigo_run_ult_name(int ult);
 const char *bigo_run_ult_blurb(int ult);
 /* puts a Giant Zombie Bug of this instar (1-3) at a spot now (tests, a debug view, the lab to come); its slot or -1 */
 int bigo_run_spawn_bug_at(BigoRun *r, ServerState *s, float x, float y, float z, int instar, unsigned now_ms);
-const char *bigo_run_item_name(int item);
-const char *bigo_run_item_blurb(int item);
-int  bigo_run_item_max_level(int item);
-int  bigo_run_is_weapon(int item);
+const char *bigo_run_card_name(int card);
+const char *bigo_run_card_rule(int card);          /* what it does */
+const char *bigo_run_card_price(int card);         /* what it costs */
+int  bigo_run_card_kind(int card);                 /* 0 how you fight, 1 how you survive, 2 what you are to the city */
+int  bigo_run_fight_card(const BigoRun *r);        /* the one FIGHT card held, -1 none */
+/* the card's state for the HUD: writes a few words, or "" ; returns 1 when it is ready / lit */
+int  bigo_run_card_status(const BigoRun *r, const ServerState *s, int card, unsigned now_ms, char *out, int n);
+void bigo_run_give(BigoRun *r, int card);          /* take a card now, no offer (tests, the simulator, a debug view) */
+const char *bigo_run_strain_name(int strain);
+const char *bigo_run_splice_text(int strain);      /* what it does in you */
+int  bigo_run_dna_need(const BigoRun *r, int strain);   /* strands to the next splice; 0 = no more */
+int  bigo_run_growth_pct(const BigoRun *r);
 
 #ifdef __cplusplus
 }

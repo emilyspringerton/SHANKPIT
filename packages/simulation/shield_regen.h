@@ -218,4 +218,12 @@ static inline int shield_regen_bar_permille(const PlayerState *p) {
     return m > 0 ? (p->shield * 1000) / m : 0;
 }
 
+/* The spray can heals its holder while it sprays: spray_heal_amount() health every spray_heal_every_ms(), never past
+ * max_health. physics.h's update_weapons calls it through g_phys_spray_hook on every tick the trigger is held. */
+static inline void spray_heal_tick(PlayerState *p, int max_health, unsigned int now_ms) {
+    if (now_ms >= p->spray_heal_ms && now_ms - p->spray_heal_ms < (unsigned int)spray_heal_every_ms()) return;
+    p->health = spray_heal_to(p->health, max_health);
+    p->spray_heal_ms = now_ms;
+}
+
 #endif /* SHIELD_REGEN_H */

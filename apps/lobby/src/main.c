@@ -5261,6 +5261,7 @@ static BuggyState *bigo_street_car(void) {
     return k >= 0 ? &local_state.buggies[k] : NULL;
 }
 static void bigo_leave(void) {
+    local_state.players[0].health_max = 0;
     if (g_bigo_active) shield_packs_reset();
     g_bigo_active = 0;
     g_vehicle_blast_hook = NULL;
@@ -5369,8 +5370,8 @@ static void bigo_frame(unsigned now_ms) {
             {   int nc = 0, nm = 0, dv = bigo_cars_driven(&local_state), cars = 0;
                 for (int i = 1; i < MAX_CLIENTS; i++) { int tk = bigo_run_target_kind(&local_state, i); nc += tk == 3; nm += tk == 4; }
                 for (int i = 0; i < MAX_BUGGIES; i++) cars += local_state.buggies[i].active;
-                SDL_Log("BIG_O: heat %d stars %d wanted %d quiet %d; %d citizens %d men (%d/%d killed, %d shots at you); %d cars, driving %d %d km/h hull %d, %d run down",
-                        g_bigo.heat, g_bigo.stars, g_bigo.wanted, g_bigo.quiet, nc, nm, g_bigo.citizens_killed, g_bigo.men_killed,
+                SDL_Log("BIG_O: heat %d stars %d wanted %d crow %d; %d citizens %d men (%d/%d killed, %d shots at you); %d cars, driving %d %d km/h hull %d, %d run down",
+                        g_bigo.heat, g_bigo.stars, g_bigo.wanted, g_bigo.crow_sees, nc, nm, g_bigo.citizens_killed, g_bigo.men_killed,
                         g_bigo.men_shots, cars, dv, dv >= 0 ? bigo_cars_kmh(&local_state.buggies[dv]) : 0,
                         dv >= 0 ? local_state.buggies[dv].health : 0, g_bigo.cars.rammed);
             }
@@ -5382,8 +5383,8 @@ static void bigo_frame(unsigned now_ms) {
                 }
             SDL_Log("BIG_O: t=%us hp %d zombies %d kills %d lvl %d xp %d/%d flow %d kit L%d R%d C%d +%d, fired %d/%d/%d bites %d at (%.0f,%.0f,%.0f)",
                     (now_ms - g_bigo.start_ms) / 1000u, h->health, z, g_bigo.kills, g_bigo.level + 1, g_bigo.xp,
-                    bigo_run_xp_needed(&g_bigo), g_bigo.flow, g_bigo.have[BIGO_ITEM_LASER], g_bigo.have[BIGO_ITEM_RAIL],
-                    g_bigo.have[BIGO_ITEM_CANNON], g_bigo.clone_n, g_bigo.shots[0], g_bigo.shots[1], g_bigo.shots[2],
+                    bigo_run_xp_needed(&g_bigo), g_bigo.flow, bigo_run_fight_card(&g_bigo), g_bigo.last_card,
+                    g_bigo.max_hp, g_bigo.risen, g_bigo.shots[0], g_bigo.shots[1], g_bigo.shots[2],
                     g_bigo.clone_bites, h->x, h->y, h->z);
             for (int k = 0; k < BIGO_BUGS_MAX; k++) {
                 const BigoBug *b = &g_bigo.bugs[k];
@@ -5412,6 +5413,26 @@ static void bigo_frame(unsigned now_ms) {
             shield_packs_drop(h->x + sinf(a) * 18.0f, h->y, h->z - cosf(a) * 18.0f, h->x, h->z);
         }
     }
+    /* SHANKPIT_BIGO_STRAINSHOW=1 (a debug view): one of each strain before you, a strand of each, a rocket launcher, three
+       cards held and an offer after 4 s */
+    {
+        static int shown = 0;
+        static unsigned at = 0;
+        if (!shown && g_bigo.phase == BIGO_PHASE_PLAY && now_ms - g_bigo.start_ms > 200u && getenv("SHANKPIT_BIGO_STRAINSHOW")) {
+            shown = 1; at = now_ms;
+            float fx = -sinf(h->yaw * 0.0174533f), fz = -cosf(h->yaw * 0.0174533f), rx = -fz, rz = fx;
+            for (int k = 1; k < BIGO_STRAINS; k++) {
+                float side = ((float)k - 3.0f) * 7.0f, x = h->x + fx * 30.0f + rx * side, z = h->z + fz * 30.0f + rz * side, y = h->y;
+                int slot = witness_ai_spawn_zombie(&local_state, x, y + 0.5f, z, now_ms);
+                if (slot > 0) witness_ai_set_zombie_strain(&local_state, slot, k);
+                g_bigo.strands[k] = (BigoStrand){ k, h->x + fx * 14.0f + rx * side * 0.6f, y, h->z + fz * 14.0f + rz * side * 0.6f, now_ms + 25000u };
+                g_bigo.dna[k] = k % 4;
+            }
+            g_bigo.launcher_drop = (BigoStrand){ 1, h->x + fx * 18.0f + rx * 12.0f, h->y, h->z + fz * 18.0f + rz * 12.0f, 0 };
+            bigo_run_give(&g_bigo, BIGO_CARD_LAST_ROUND); bigo_run_give(&g_bigo, BIGO_CARD_BREAKER); bigo_run_give(&g_bigo, BIGO_CARD_GRAVEDIGGER);
+        }
+        if (shown == 1 && now_ms - at > 4000u) { shown = 2; g_bigo.xp += bigo_run_xp_needed(&g_bigo); }
+    }
     /* SHANKPIT_BIGO_BUGSHOW=1 (a debug view): the three instars of the Giant Zombie Bug in front of you as the run starts */
     {
         static int shown = 0;
@@ -5429,6 +5450,17 @@ static void bigo_frame(unsigned now_ms) {
     if (g_bigo.phase == BIGO_PHASE_PLAY && bigo_city_needs_refresh(&g_bigo_city, h->x, h->z))
         bigo_city_apply(h->x, h->z, 1);
 }
+
+/* BIG_O on the action bar: 0 is the rocket launcher once you have found it; its usual slot says it is still to be found */
+#define BIGO_BAR_LOCKED 911
+static int bigo_bar_action(int bank, int slot) {
+    if (!g_bigo_active || bank != 1) return 0;
+    if (slot == 10 && g_bigo.launcher) return ab_pack(AB_KIND_WEAPON, WPN_MISSILE);
+    if (!g_bigo.launcher && ab_default(1, slot) == ab_pack(AB_KIND_WEAPON, WPN_MISSILE)) return ab_pack(AB_KIND_MOD, BIGO_BAR_LOCKED);
+    return 0;
+}
+static const char *bigo_bar_label(int id) { return id == BIGO_BAR_LOCKED ? "FIND" : ""; }
+static void bigo_bar_activate(int id) { if (id == BIGO_BAR_LOCKED) bigo_run_toast(&g_bigo, SDL_GetTicks(), "FIND THE ROCKET LAUNCHER: ROOFTOPS, OR THE DEAD"); }
 
 /* the run's keys; 1 when the key was the run's */
 static void setup_lobby_2d();
@@ -5452,7 +5484,6 @@ static int bigo_key(SDL_Keycode k) {
         return 1;
     }
     if (k == SDLK_q) { bigo_run_fire_ultimate(&g_bigo, &local_state, lobby_hero_yaw() + 180.0f, now); return 1; }   /* the run aims (sin, cos); the camera looks (-sin, -cos) */
-    if (k == SDLK_h) { bigo_run_toggle_quiet(&g_bigo, now); return 1; }
     return 0;
 }
 
@@ -9108,6 +9139,77 @@ static void draw_horse_pile(const HorsePile *p) {
     if (lit_was_on) glEnable(GL_LIGHTING); else glDisable(GL_LIGHTING);
 }
 
+/* A crow, for every bird (founder 2026-12-22: "can we make them like crows or something instead of the same horde model").
+ * Modelled facing +Z with a half-wing of 1; PARENA anim_rules.prn says how the wings beat and how big it is. */
+int crow_wing_decideg(int ms);
+int crow_wingspan_dm(void);
+static void draw_crow(const PlayerState *p) {
+    int ms = (int)(SDL_GetTicks() % 3600000u) + p->id * 1370;                         /* no two in step */
+    float arm = (float)crow_wing_decideg(ms) * 0.1f, tip = (float)crow_wing_decideg(ms + 3555) * 0.1f;   /* the tip trails by 45 ms */
+    float s = (float)crow_wingspan_dm() * 0.1f;                                       /* half the span in 0.5 m units */
+    const GLboolean lit_was_on = glIsEnabled(GL_LIGHTING), cull_was_on = glIsEnabled(GL_CULL_FACE);
+    glDisable(GL_LIGHTING);
+    glDisable(GL_TEXTURE_2D);
+    glDisable(GL_CULL_FACE);
+    glPushMatrix();
+    glTranslatef(p->x, p->y - (arm - 8.0f) * 0.004f * s, p->z);                       /* the body rides each beat */
+    glRotatef(p->yaw, 0, 1, 0);
+    glRotatef(-16.0f, 0, 0, 1);                                                       /* banked into the circle it flies */
+    glScalef(s, s, s);
+
+    glColor3f(0.055f, 0.055f, 0.075f);
+    draw_horse_box(0.0f, 0.00f, 0.00f, 0.17f, 0.16f, 0.46f);                          /* body */
+    draw_horse_box(0.0f, -0.01f, 0.20f, 0.14f, 0.14f, 0.16f);                         /* breast */
+    draw_horse_box(0.0f, 0.04f, 0.34f, 0.13f, 0.13f, 0.17f);                          /* head */
+    glColor3f(0.20f, 0.19f, 0.18f);
+    glBegin(GL_TRIANGLES);                                                            /* the beak: heavy, a little hooked */
+    glVertex3f(-0.035f, 0.07f, 0.42f); glVertex3f(0.035f, 0.07f, 0.42f); glVertex3f(0.0f, 0.00f, 0.60f);
+    glVertex3f(-0.035f, 0.01f, 0.42f); glVertex3f(-0.035f, 0.07f, 0.42f); glVertex3f(0.0f, 0.00f, 0.60f);
+    glVertex3f(0.035f, 0.07f, 0.42f); glVertex3f(0.035f, 0.01f, 0.42f); glVertex3f(0.0f, 0.00f, 0.60f);
+    glVertex3f(0.035f, 0.01f, 0.42f); glVertex3f(-0.035f, 0.01f, 0.42f); glVertex3f(0.0f, 0.00f, 0.60f);
+    glEnd();
+    glColor3f(0.75f, 0.72f, 0.62f);
+    draw_horse_box(-0.066f, 0.07f, 0.37f, 0.012f, 0.025f, 0.025f);                    /* eyes */
+    draw_horse_box( 0.066f, 0.07f, 0.37f, 0.012f, 0.025f, 0.025f);
+    glColor3f(0.040f, 0.040f, 0.055f);
+    glBegin(GL_TRIANGLE_FAN);                                                         /* the fanned tail */
+    glVertex3f(0.0f, 0.03f, -0.18f);
+    glVertex3f(-0.17f, 0.0f, -0.52f); glVertex3f(-0.09f, 0.0f, -0.58f); glVertex3f(0.0f, 0.0f, -0.60f);
+    glVertex3f(0.09f, 0.0f, -0.58f); glVertex3f(0.17f, 0.0f, -0.52f);
+    glEnd();
+
+    for (int side = -1; side <= 1; side += 2) {
+        float w = (float)side;
+        glPushMatrix();
+        glTranslatef(w * 0.07f, 0.05f, 0.06f);
+        glRotatef(w * arm, 0, 0, 1);
+        glColor3f(0.085f, 0.085f, 0.120f);                                            /* the arm: coverts, a blue-black sheen */
+        glBegin(GL_QUADS);
+        glVertex3f(0.0f, 0.0f, 0.14f); glVertex3f(w * 0.46f, 0.0f, 0.22f); glVertex3f(w * 0.46f, 0.0f, 0.02f); glVertex3f(0.0f, 0.0f, -0.04f);
+        glColor3f(0.050f, 0.050f, 0.070f);
+        glVertex3f(0.0f, 0.0f, -0.04f); glVertex3f(w * 0.46f, 0.0f, 0.02f); glVertex3f(w * 0.46f, 0.0f, -0.22f); glVertex3f(0.0f, 0.0f, -0.24f);
+        glEnd();
+        glTranslatef(w * 0.46f, 0.0f, 0.0f);
+        glRotatef(w * (tip * 0.8f - 6.0f), 0, 0, 1);
+        glColor3f(0.050f, 0.050f, 0.070f);                                            /* the hand, swept back */
+        glBegin(GL_QUADS);
+        glVertex3f(0.0f, 0.0f, 0.22f); glVertex3f(w * 0.24f, 0.0f, 0.13f); glVertex3f(w * 0.20f, 0.0f, -0.16f); glVertex3f(0.0f, 0.0f, -0.22f);
+        glEnd();
+        glColor3f(0.030f, 0.030f, 0.042f);
+        glBegin(GL_TRIANGLES);                                                        /* five spread flight feathers */
+        for (int f = 0; f < 5; f++) {
+            float a = (float)f / 4.0f, z0 = 0.13f - 0.29f * a, x0 = 0.24f - 0.04f * a;
+            glVertex3f(w * x0, 0.0f, z0); glVertex3f(w * (x0 - 0.02f), 0.0f, z0 - 0.09f);
+            glVertex3f(w * (0.50f - 0.16f * a), 0.0f, 0.02f - 0.40f * a);
+        }
+        glEnd();
+        glPopMatrix();
+    }
+    glPopMatrix();
+    if (cull_was_on) glEnable(GL_CULL_FACE);
+    if (lit_was_on) glEnable(GL_LIGHTING); else glDisable(GL_LIGHTING);
+}
+
 /* The tölt mount -- a REAL actor in the world, not scenery: four legs, a body, a neck, a head, a mane
  * and a tail, drawn from HorseState's own position, yaw, airborne hop and tolt_phase, so what the sim
  * says the horse is doing and what the screen shows cannot disagree. Every horse wears the unicorn
@@ -11063,6 +11165,17 @@ static void rd_frame(float dt_ms) {
  * bird 0.3x) stay relative to this. Draw-only: hitboxes/camera are unchanged. */
 #define MANNEQUIN_DRAW_SCALE 4.0f
 
+/* BIG_O: a strain wears its colour, alive or dead; the rest of the horde is ash. 1 if it set the tint */
+static int bigo_wear_tint(const PlayerState *p, int role) {
+    if (!g_bigo_active || role != WITNESS_AI_ROLE_ZOMBIE) return 0;
+    int k = witness_ai_zombie_strain(p->id);
+    bigo_client_strain_rgb(k, &g_skel_npc_tint_rgb[0], &g_skel_npc_tint_rgb[1], &g_skel_npc_tint_rgb[2]);
+    if (!k) g_skel_npc_tint_rgb[0] = g_skel_npc_tint_rgb[1] = g_skel_npc_tint_rgb[2] = 0.42f;
+    g_skel_npc_tint_rgb[3] = 1.0f;
+    g_skel_npc_tint_use = 1;
+    return 1;
+}
+
 /* Draws player p's ragdoll corpse. Returns 1 if the player is (or was) a ragdoll corpse and was handled. */
 static int rd_draw_corpse(PlayerState *p) {
     if (!g_rd_ready || p->id <= 0 || p->id >= MAX_CLIENTS || p->state != STATE_DEAD) return 0;
@@ -11080,8 +11193,10 @@ static int rd_draw_corpse(PlayerState *p) {
     }
     int role = witness_ai_role_for_player(p->id);
     g_skel_npc_evil_tint = local_state.game_mode == MODE_QUEUE ? 9 : role == WITNESS_AI_ROLE_ZOMBIE ? 2 : role == WITNESS_AI_ROLE_THE_MEN ? 3 : 5 + (p->id & 3);
+    bigo_wear_tint(p, role);
     gband_skel_npc_draw_skin(role == WITNESS_AI_ROLE_ZOMBIE && g_skel_npc_kit_zombie >= 0 ? g_skel_npc_kit_zombie : g_skel_npc_kit_mannequin,
                              (const float (*)[16])skin, &g_gband_frame_vp, skel_npc_draw_skinned);
+    g_skel_npc_tint_use = 0;
     g_skel_npc_evil_tint = 0;
     return 1;
 }
@@ -11163,8 +11278,6 @@ static void draw_player_skin_mannequin(PlayerState *p, float draw_pitch, float d
         kit_index = kits[0]; /* founder real-time, 2026-10-02: the men, citizens and zombies all use the UAL mannequin */
     } else if (role == WITNESS_AI_ROLE_ZOMBIE && (g_skel_npc_kit_zombie >= 0 || kits[0] >= 0)) {
         kit_index = (g_skel_npc_kit_zombie >= 0) ? g_skel_npc_kit_zombie : kits[0]; /* zombie_* clips, UAL-derived */
-    } else if (role == WITNESS_AI_ROLE_BIRD && kits[0] >= 0) {
-        kit_index = kits[0];
     } else if (role == WITNESS_AI_ROLE_CITIZEN && kits[0] >= 0) {
         kit_index = kits[0]; /* UAL1 idle/walk; per-citizen tint below gives them variety */
     }
@@ -11199,11 +11312,9 @@ static void draw_player_skin_mannequin(PlayerState *p, float draw_pitch, float d
     float facing_rad = (180.0f + draw_yaw) * 0.0174533f; /* #537: see draw_player_3rd */
 
     int is_giant_bug = (role == WITNESS_AI_ROLE_GIANT_BUG);
-    int is_bird = (role == WITNESS_AI_ROLE_BIRD);
     g_skel_npc_evil_tint = is_giant_bug ? 1 :
         role == WITNESS_AI_ROLE_ZOMBIE ? 2 :
         role == WITNESS_AI_ROLE_THE_MEN ? 3 :
-        is_bird ? 4 :
         role == WITNESS_AI_ROLE_CITIZEN ? 5 + (p->id & 3) : 0;
     if (queue_yellow) g_skel_npc_evil_tint = 9;
     /* A citizen wears its OWN generated body (citizen_avatar.h, built from its persona in
@@ -11221,7 +11332,8 @@ static void draw_player_skin_mannequin(PlayerState *p, float draw_pitch, float d
     }
     /* The skinned draw bakes the world transform into the vertices (vp only), so GL matrix calls
        around it do nothing -- gband_skel_npc_set_scale is the real scale hook. */
-    gband_skel_npc_set_scale(MANNEQUIN_DRAW_SCALE * (is_giant_bug ? 2.5f : is_bird ? 0.3f : 1.0f)
+    if (bigo_wear_tint(p, role) && p->body_scale > 0.0f) citizen_height_scale = p->body_scale;
+    gband_skel_npc_set_scale(MANNEQUIN_DRAW_SCALE * (is_giant_bug ? 2.5f : 1.0f)
                              * citizen_height_scale);
     g_outline_mode = outline_mode_for(p, role); /* #538: yellow enemy outline, red while it is fighting */
     /* An imported skin bundles all thirteen contract states, so drive the one the player is actually in
@@ -11497,6 +11609,7 @@ void draw_player_3rd(PlayerState *p) {
     /* BIG_O draws its Giant Zombie Bugs itself (bigo_client.c: a segmented insect that grows each molt), not as a
        scaled mannequin */
     if (g_bigo_active && witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_GIANT_BUG) return;
+    if (witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_BIRD) { draw_crow(p); return; }
     if (rd_draw_corpse(p)) return; /* rigid-body ragdoll corpse of a citizen / the men / a zombie */
     float draw_yaw = norm_yaw_deg(p->yaw);
     float draw_pitch = clamp_pitch_deg(p->pitch);
@@ -17004,6 +17117,7 @@ static void macro_load_startup(void) {
     FILE *f;
     int bad = 0, stored;
     abh_set_bind_fn(abh_macro_bind_cb);
+    abh_register_plugin(bigo_bar_action, bigo_bar_label, bigo_bar_activate);
     macro_book_clear(&g_macros);
     f = fopen(MACRO_FILE_PATH, "rb");
     if (!f) {   /* first run: a file the player can edit, plus two live binds on keys nothing else uses */
@@ -18169,7 +18283,7 @@ void draw_scene(PlayerState *render_p) {
     vip_cabinet_hud(now_ms);     /* PROTECT THE VIP: the prompt at the machine */
     bigo_cabinet_hud();          /* BIG_O: the prompt at its machine */
     if (g_bigo_active) bigo_client_car_hud(&g_bigo, &local_state, now_ms);
-    if (g_bigo_active) bigo_client_hud(&g_bigo, &g_bigo_city, render_p, now_ms);   /* BIG_O: clock, XP, Flow, the pack, the cards */
+    if (g_bigo_active) bigo_client_hud(&g_bigo, &g_bigo_city, &local_state, render_p, now_ms);   /* BIG_O: clock, XP, Flow, the pack, the cards */
     race_menu_hud(now_ms);       /* BEDROCK RACERS: the cabinet prompt and its race setup */
     draw_widget_affordances(render_p);
     draw_garage_overlay(render_p);

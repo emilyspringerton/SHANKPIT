@@ -284,6 +284,19 @@ typedef struct { float x0, y0, z0, x1, y1, z1; int hit, player_id; } WitnessManS
 int witness_ai_poll_man_shot(WitnessManShot *out);
 /* a host's own hit on the hero (a car, a blast), the way the AI's blows land: shield first, then health, then death */
 void witness_ai_hurt_hero(ServerState *s, int damage, float away_x, float away_z, unsigned int now_ms);
+void witness_ai_hold_hero_shield(ServerState *s, unsigned int now_ms);   /* call each tick: no recharge */
+/* STRAINS: specialisations a host lays over the horde's bodies (BIG_O). roll(seed) picks one per spawn, 0 = none; the table
+ * and the function must outlive the population. witness_ai_reset clears them, so no other mode has any. A strain that
+ * climbs goes up walls and through them after the hero, senses twice as far, never loses them and is not fooled by hiding. */
+#define WITNESS_AI_STRAINS_MAX 8
+typedef struct { int hp_pct, speed_pct, bite_pct, size_pct, climbs; } WitnessStrain;
+void witness_ai_set_strains(const WitnessStrain *table, int n, int (*roll)(unsigned int seed));
+int  witness_ai_zombie_strain(int player_id);          /* 0 = none, or not a zombie */
+void witness_ai_set_zombie_strain(ServerState *s, int player_id, int strain);   /* this one, now: a fresh body of it */
+int  witness_ai_take_strain_bites(int strain);         /* bites this strain landed on the hero since last asked */
+int  witness_ai_wall_ahead(const PlayerState *p, float yaw_deg, float reach);   /* a wall face within reach; (sin, cos) headings */
+/* the horde and The Men do not perceive the hero farther off than m metres (BIG_O's COLD BLOOD); 0 = normal */
+void witness_ai_set_hero_hidden(float m);
 void witness_ai_fill_hero_shield(ServerState *s, unsigned int now_ms);   /* a shield pack: full, and the regen clock knows */
 
 /* The birds ("the birds should be there from day 1") -- BIG_O's avian coalition (avian_values.h)
@@ -293,6 +306,8 @@ void witness_ai_fill_hero_shield(ServerState *s, unsigned int now_ms);   /* a sh
  * its very first call. Returns the player slot id or -1. */
 int witness_ai_spawn_bird(ServerState *s, float x, float y, float z, unsigned int now_ms);
 int witness_ai_bird_count(void);
+/* 1 when a crow within `range` units has a clear line to the hero (BIG_O: they keep the heat on you) */
+int witness_ai_bird_sees_hero(const ServerState *s, float range);
 
 /* witness_ai_sync_zones -- BIG_O engine merge phase 7c. Real, live consumer of
  * level_boxes_zone_for_position (packages/world/level_boxes.h): for every active citizen,

@@ -74,6 +74,9 @@ typedef struct {
        lab gets to it. */
     int cls;
     int level;
+    int strain;                  /* a host's specialisation on top of the body (witness_ai_set_strains), 0 = none */
+    float climb_y;               /* a climber: how high it was when it last got higher... */
+    unsigned int climb_ms;       /* ...and when */
     ZombieState zstate;
     unsigned int last_attack_ms; /* zombie perception/melee, see witness_ai.h's own doc comment */
     unsigned int last_tick_ms;   /* for zombie_tick_dt's real elapsed step (0 = first tick) */
@@ -129,6 +132,19 @@ static unsigned int g_kill_mem_override;   /* witness_ai_set_kill_memory_ms; 0 =
 void witness_ai_set_kill_memory_ms(unsigned int ms) { g_kill_mem_override = ms; }
 static int g_target_bonus;   /* witness_ai_set_target_bonus */
 void witness_ai_set_target_bonus(int n) { g_target_bonus = n; }
+static const WitnessStrain *g_strains; static int g_strain_n; static int (*g_strain_roll)(unsigned int seed);
+static int g_strain_bites[WITNESS_AI_STRAINS_MAX];
+void witness_ai_set_strains(const WitnessStrain *t, int n, int (*roll)(unsigned int seed)) {
+    g_strains = t; g_strain_n = n > WITNESS_AI_STRAINS_MAX ? WITNESS_AI_STRAINS_MAX : n; g_strain_roll = roll;
+}
+int witness_ai_take_strain_bites(int strain) {
+    if (strain < 0 || strain >= WITNESS_AI_STRAINS_MAX) return 0;
+    int n = g_strain_bites[strain];
+    g_strain_bites[strain] = 0;
+    return n;
+}
+static float g_hero_hidden_m;       /* witness_ai_set_hero_hidden: beyond this nobody perceives the hero; 0 = off */
+void witness_ai_set_hero_hidden(float m) { g_hero_hidden_m = m; }
 static int g_bugs_unleashed;        /* witness_ai_set_bugs_unleashed: a host's feral bugs (no keyholder) */
 static float g_bug_perception_m;    /* witness_ai_set_bug_perception: 0 = WITNESS_AI_BUG_PERCEPTION_RADIUS */
 void witness_ai_set_bugs_unleashed(int on) { g_bugs_unleashed = on; }
@@ -301,6 +317,7 @@ static void init_bot_player(ServerState *s, int slot, float x, float y, float z)
     p->yaw = 180.0f;
     p->pitch = 0.0f;
     p->carried_flag_team_id = -1;
+    p->body_scale = 0.0f;
 }
 
 /* witness_ai_hero_melee_hit -- shared shield-then-health hero damage + on-death entry, used by
@@ -384,6 +401,8 @@ static const char *wai_citizen_name(int player_id) {
 const char *witness_ai_citizen_name(int player_id) { return wai_citizen_name(player_id); }
 
 void witness_ai_reset(unsigned int seed, unsigned int now_ms) {
+    witness_ai_set_strains(NULL, 0, NULL); memset(g_strain_bites, 0, sizeof g_strain_bites);
+    g_hero_hidden_m = 0.0f;   /* a host's run asks for these again */
     citizen_actor_reset();   /* a new population must not inherit a dead body's jump cooldown */
 
     /* the DEADWEIGHT ladder starts empty with the world: citizens join it as they spawn, and it
@@ -590,6 +609,7 @@ int witness_ai_player_decorum_band(void) {
     return witness_sim_decorum_band(g_sim.p[0].decorum);
 }
 
+void witness_ai_hold_hero_shield(ServerState *s, unsigned int now_ms) { shield_regen_note_damage(&s->players[0], now_ms); }
 void witness_ai_fill_hero_shield(ServerState *s, unsigned int now_ms) {
     s->players[0].shield = 100;
     shield_regen_note_damage(&s->players[0], now_ms);   /* the new baseline, or the next tick puts the old shield back */
@@ -807,6 +827,21 @@ unsigned int witness_ai_pheromone_cooldown_ms(int player_id, unsigned int now_ms
     return now_ms < g_pheromone_next_throw_ms[player_id] ? g_pheromone_next_throw_ms[player_id] - now_ms : 0;
 }
 
+static ZombieProfile wai_zombie_profile_of(const WitnessAiZombie *z);
+int witness_ai_zombie_strain(int player_id) {
+    for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++)
+        if (g_zombies[i].active && g_zombies[i].player_id == player_id) return g_zombies[i].strain;
+    return 0;
+}
+static void wai_wear_strain(ServerState *s, WitnessAiZombie *z, int strain) {
+    z->strain = strain > 0 && strain < g_strain_n ? strain : 0;
+    s->players[z->player_id].health = wai_zombie_profile_of(z).max_health;
+    s->players[z->player_id].body_scale = z->strain ? (float)g_strains[z->strain].size_pct / 100.0f : 0.0f;
+}
+void witness_ai_set_zombie_strain(ServerState *s, int player_id, int strain) {
+    for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++)
+        if (g_zombies[i].active && g_zombies[i].player_id == player_id) wai_wear_strain(s, &g_zombies[i], strain);
+}
 int witness_ai_spawn_zombie(ServerState *s, float x, float y, float z, unsigned int now_ms) {
     if (!s) return -1;
 
@@ -839,7 +874,9 @@ int witness_ai_spawn_zombie(ServerState *s, float x, float y, float z, unsigned 
         zombie_taxonomy_roll(&prof, (uint32_t)(slot + 1) * 2654435761u ^ (uint32_t)now_ms, night);
         zc->cls = prof.cls;
         zc->level = prof.level;
-        s->players[slot].health = prof.max_health;
+        zc->climb_ms = 0; zc->climb_y = y;
+        int strain = g_strain_roll ? g_strain_roll((unsigned int)(slot + 1) * 40503u ^ now_ms * 2654435761u) : 0;
+        wai_wear_strain(s, zc, strain);
     }
     /* not every zombie starts equally hungry -- desynchronises the wander->scent turn */
     zc->zstate.hunger = (float)((((unsigned int)slot * 2654435761u) ^ now_ms) % 40u) / 100.0f;
@@ -1085,30 +1122,36 @@ static int wai_point_blocked(float x, float y, float z) {
     const WaiBox *mg; int mc = wai_map(&mg);
     for (int i = 1; i < mc; i++) {
         const WaiBox *b = &mg[i];
+        /* across first: in a city that turns away nearly every box, and this runs hundreds of times a frame */
+        if (fabsf(x - b->x) >= b->w * 0.5f + WAI_BODY_R || fabsf(z - b->z) >= b->d * 0.5f + WAI_BODY_R) continue;
         if (b->w <= 0.0f || b->h <= 0.0f || b->d <= 0.0f) continue;
         if (b->y + b->h * 0.5f < feet + 1.2f) continue;  /* floor / step: walkable */
         if (b->y - b->h * 0.5f > head) continue;          /* overhead */
-        if (x > b->x - b->w * 0.5f - WAI_BODY_R && x < b->x + b->w * 0.5f + WAI_BODY_R &&
-            z > b->z - b->d * 0.5f - WAI_BODY_R && z < b->z + b->d * 0.5f + WAI_BODY_R) return 1;
+        return 1;
     }
     return 0;
 }
 
-/* a clear line from eye to eye: no box across it, sampled every 3 units (the horde's own honest model) */
+/* where the part of a line still inside every slab so far (t0..t1) meets the next one; 0 when nothing is left */
+static int wai_slab(float a, float d, float c, float half, float *t0, float *t1) {
+    if (fabsf(d) < 1e-6f) return fabsf(a - c) < half;
+    float u = (c - half - a) / d, v = (c + half - a) / d;
+    if (u > v) { float w = u; u = v; v = w; }
+    if (u > *t0) *t0 = u;
+    if (v < *t1) *t1 = v;
+    return *t0 < *t1;
+}
+
+/* a clear line from eye to eye: no box across it, however thin (it was sampled every 3 units and saw through roofs) */
 static int wai_line_clear(float x0, float y0, float z0, float x1, float y1, float z1) {
     const WaiBox *mg; int mc = wai_map(&mg);
-    float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0, d = sqrtf(dx * dx + dz * dz);
-    int n = (int)(d / 3.0f);
+    float dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
     for (int i = 1; i < mc; i++) {
         const WaiBox *b = &mg[i];
         if (b->w <= 0.0f || b->h <= 0.0f || b->d <= 0.0f) continue;
-        float hw = b->w * 0.5f, hh = b->h * 0.5f, hd = b->d * 0.5f;
-        if ((x0 < b->x - hw && x1 < b->x - hw) || (x0 > b->x + hw && x1 > b->x + hw) ||
-            (z0 < b->z - hd && z1 < b->z - hd) || (z0 > b->z + hd && z1 > b->z + hd) || (y0 > b->y + hh && y1 > b->y + hh)) continue;
-        for (int k = 1; k <= n; k++) {
-            float t = (float)k / (float)(n + 1);
-            if (fabsf(x0 + dx * t - b->x) < hw && fabsf(y0 + dy * t - b->y) < hh && fabsf(z0 + dz * t - b->z) < hd) return 0;
-        }
+        float a = 0.01f, e = 0.99f;   /* not the very ends: an eye may touch what it leans on */
+        if (wai_slab(x0, dx, b->x, b->w * 0.5f, &a, &e) && wai_slab(z0, dz, b->z, b->d * 0.5f, &a, &e) &&
+            wai_slab(y0, dy, b->y, b->h * 0.5f, &a, &e)) return 0;
     }
     return 1;
 }
@@ -1125,6 +1168,17 @@ int witness_ai_witnesses(const ServerState *s, float x, float y, float z, float 
     return n;
 }
 
+int witness_ai_bird_sees_hero(const ServerState *s, float range) {
+    const PlayerState *h = &s->players[0];
+    for (int i = 0; i < WITNESS_AI_MAX_BIRDS; i++) {
+        if (!g_birds[i].active) continue;
+        const PlayerState *b = &s->players[g_birds[i].player_id];
+        float dx = b->x - h->x, dy = b->y - h->y - 4.0f, dz = b->z - h->z;
+        if (dx * dx + dy * dy + dz * dz <= range * range && wai_line_clear(b->x, b->y, b->z, h->x, h->y + 4.0f, h->z)) return 1;
+    }
+    return 0;
+}
+
 /* One Man on the hunt. He looks three times a second; what any of them sees goes over the radio. In sight and cleared to
  * shoot he stands off and fires after a beat; otherwise he makes for the last place the hero was seen and searches there. */
 static void wai_man_hunt(ServerState *s, WitnessAiCitizen *man, PlayerState *mp, unsigned int now_ms) {
@@ -1132,7 +1186,7 @@ static void wai_man_hunt(ServerState *s, WitnessAiCitizen *man, PlayerState *mp,
     float dx = h->x - mp->x, dz = h->z - mp->z, d = sqrtf(dx * dx + dz * dz);
     if (now_ms >= man->look_ms) {
         man->look_ms = now_ms + 300u;
-        int see = h->scene_id == mp->scene_id && d <= g_orders.sight_m &&
+        int see = h->scene_id == mp->scene_id && d <= g_orders.sight_m && !(g_hero_hidden_m > 0.0f && d > g_hero_hidden_m) &&
                   wai_line_clear(mp->x, mp->y + 5.0f, mp->z, h->x, h->y + 4.0f, h->z);
         if (!see) man->eyes_ms = 0;
         else if (!man->eyes_ms) man->eyes_ms = now_ms ? now_ms : 1u;
@@ -1574,6 +1628,12 @@ static int wai_nearest_marker_slot(float x, float z, float radius) {
 static ZombieProfile wai_zombie_profile_of(const WitnessAiZombie *z) {
     ZombieProfile p;
     zombie_taxonomy_profile(&p, z ? z->cls : ZCLASS_WALKER, z ? z->level : 1);
+    if (z && z->strain > 0 && z->strain < g_strain_n) {
+        const WitnessStrain *g = &g_strains[z->strain];
+        p.max_health = p.max_health * g->hp_pct / 100;
+        p.melee_damage = p.melee_damage * g->bite_pct / 100;
+        p.move_permille = p.move_permille * g->speed_pct / 100;
+    }
     return p;
 }
 
@@ -1582,7 +1642,7 @@ void witness_ai_zombie_profile(int player_id, ZombieProfile *out) {
     memset(out, 0, sizeof(*out));
     for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++) {
         if (!g_zombies[i].active || g_zombies[i].player_id != player_id) continue;
-        zombie_taxonomy_profile(out, g_zombies[i].cls, g_zombies[i].level);
+        *out = wai_zombie_profile_of(&g_zombies[i]);
         return;
     }
 }
@@ -1603,6 +1663,49 @@ const CitizenLife *witness_ai_citizen_life(int player_id) {
         return &g_citizens[i].life;
     }
     return NULL;
+}
+
+static int wai_climbs(const WitnessAiZombie *z) { return z->strain > 0 && z->strain < g_strain_n && g_strains[z->strain].climbs; }
+
+/* A climber after the hero: straight at them. A wall in the way: up it, while they are above; level with them it tears
+ * through instead (four times the horde's claws); a ceiling over it, the same. Where nothing can be torn it goes round. */
+static void wai_climb(ServerState *s, WitnessAiZombie *z, PlayerState *zp, PlayerState *h, float dx, float dz, unsigned int now_ms) {
+    int id = z->player_id;
+    float hx, hy, hz, nx, nz, yaw = atan2f(dx, dz) * (180.0f / 3.14159f), up = h->y - zp->y;
+    g_wai_breach[id] = 0;
+    if (zp->anim_override == 1) zp->anim_override = 0;
+    if (!wai_probe_wall(zp, yaw, WAI_BODY_R + 2.5f, &hx, &hy, &hz, &nx, &nz)) {
+        if (z->climb_ms && !zp->on_ground && up > -4.0f) zp->vy = 0.1f;   /* over the edge, not back down it */
+        else z->climb_ms = 0;
+        if (up < 6.0f || !zp->on_ground) { zp->yaw = yaw; zp->in_strafe = 0.0f; if (zp->in_fwd < 0.6f) zp->in_fwd = 0.6f; g_wai_breach[id] = zp->on_ground ? 0 : 1; }
+        return;
+    }
+    if (!z->climb_ms) { z->climb_ms = now_ms ? now_ms : 1u; z->climb_y = zp->y; }
+    if (zp->y > z->climb_y + 0.5f) { z->climb_y = zp->y; z->climb_ms = now_ms; }
+    int stopped = now_ms - z->climb_ms > 700u;
+    if (up > 1.5f && !stopped) {
+        zp->yaw = yaw; zp->in_fwd = 0.5f; zp->in_strafe = 0.0f;
+        zp->vy = 0.32f;
+        g_wai_breach[id] = 1;   /* the wall pass must not turn it away */
+        return;
+    }
+    if (!g_wall_hit_hook) { if (stopped && now_ms - z->climb_ms > 3000u) z->climb_ms = 0; return; }
+    zp->yaw = yaw; zp->in_fwd = 0.0f; zp->in_strafe = 0.0f;
+    if (!zp->on_ground) zp->vy = 0.0f;   /* it hangs there */
+    zp->anim_override = 1;
+    g_wai_breach[id] = 1;
+    if (now_ms - g_zombie_claw_ms[id] >= WAI_ZOMBIE_CLAW_COOLDOWN_MS) {
+        g_zombie_claw_ms[id] = now_ms;
+        g_wall_hit_hook(zp->scene_id, hx, hy, hz, nx, 0.0f, nz, WAI_ZOMBIE_CLAW_DAMAGE * 4);
+        wai_learn_clear_near(hx - nx * 1.0f, hz - nz * 1.0f);
+        if (stopped) z->climb_ms = 0;
+    }
+    (void)s;
+}
+
+int witness_ai_wall_ahead(const PlayerState *p, float yaw_deg, float reach) {
+    float a, b, c, d, e;
+    return wai_probe_wall(p, yaw_deg, reach, &a, &b, &c, &d, &e);
 }
 
 void witness_ai_tick(ServerState *s, unsigned int now_ms) {
@@ -1712,6 +1815,8 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
                     if (sense < floor_m) sense = floor_m;
                     lock_mem = (unsigned int)zombies_lock_memory_ms(ph);
                 }
+                if (wai_climbs(z)) { sense *= 2.0f; lock_mem = 60000u; }   /* it hunts you down */
+                else if (g_hero_hidden_m > 0.0f && hdist > g_hero_hidden_m) { sense = 0.0f; z->lock_until_ms = 0; }   /* lost him */
                 if (hdist <= sense) {
                     int was_locked = z->lock_until_ms != 0 && (int)(z->lock_until_ms - now_ms) > 0;
                     z->lock_until_ms = now_ms + lock_mem;
@@ -1833,7 +1938,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
             bctx.target_dist = has_target ? hdist : 1.0e9f;
             bctx.cls = z->cls;
             bctx.level = z->level;
-            brain = zombie_brain_think(&bctx);
+            if (has_target) brain = zombie_brain_think(&bctx);   /* everything below reads it only then */
         }
         z->target_dist = has_target ? hdist : 1.0e9f; /* see the movement pass's breach-vs-route test */
         {
@@ -1914,6 +2019,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
                 zp->yaw = wai_chase_bearing(zp, hdx, hdz);
                 zp->in_fwd = ((z->zstate.mood == ZOMBIE_MOOD_FRENZIED) ? 1.0f : 0.7f) * class_speed;
             }
+            if (wai_climbs(z) && targeting_hero) { wai_climb(s, z, zp, hero_p, hdx, hdz, now_ms); continue; }
             g_wai_breach[z->player_id] = (unsigned char)wai_zombie_breach(s, zp, z->player_id, now_ms);
             if (!g_wai_breach[z->player_id] && zp->anim_override == 1) zp->anim_override = 0;
         } else {
@@ -1931,13 +2037,15 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
            cooldown and damage are untouched: the net decides WHEN, the rules decide WHAT HAPPENS. */
         if (targeting_hero && has_target &&
             (z->zstate.mood == ZOMBIE_MOOD_HUNTING || z->zstate.mood == ZOMBIE_MOOD_FRENZIED || brain.attack) &&
-            hdist <= WITNESS_AI_ZOMBIE_MELEE_RANGE &&
+            hdist <= WITNESS_AI_ZOMBIE_MELEE_RANGE * (zp->body_scale > 1.0f ? zp->body_scale : 1.0f) &&
+            (!wander_mode || fabsf(hero_p->y - zp->y) < 7.0f) &&   /* not through the floor of the roof you are on */
             now_ms - z->last_attack_ms >= WITNESS_AI_ZOMBIE_ATTACK_COOLDOWN_MS) {
             z->last_attack_ms = now_ms;
             zombie_get_agitated(&z->zstate, now_ms); /* landing a hit is a real stimulus */
             z->zstate.hunger -= WITNESS_AI_ZOMBIE_FEED_HUNGER; /* ...and a feeding one */
             if (z->zstate.hunger < 0.0f) z->zstate.hunger = 0.0f;
             witness_ai_hero_melee_hit(s, hero_p, wai_zombie_profile_of(z).melee_damage, hdx, hdz, now_ms);
+            g_strain_bites[z->strain]++;
         }
     }
 

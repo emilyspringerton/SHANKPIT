@@ -36,3 +36,10 @@ test-shield-regen: | $(BIN_DIR)
 		packages/simulation/shield_regen_test.c packages/simulation/shield_regen_rules.c \
 		-o $(BIN_DIR)/shield_regen_test $(LIBS_M)
 	./$(BIN_DIR)/shield_regen_test
+
+# test-spray-heal -- the spray can (weapon 9) heals while it sprays, 8 a second, up to the body's own maximum.
+.PHONY: test-spray-heal
+test-spray-heal: | $(BIN_DIR)
+	$(CC) -std=gnu99 -O1 -g -w -fsanitize=address,undefined $(INCLUDES) packages/simulation/spray_heal_test.c \
+		packages/simulation/shield_regen_rules.c packages/world/terrain.c -o $(BIN_DIR)/spray_heal_test $(LIBS_M)
+	./$(BIN_DIR)/spray_heal_test

@@ -657,6 +657,10 @@ static inline void phys_set_map_damage_hooks(PhysMapHitscanHook hs, PhysMapBlast
 typedef int (*PhysPlayerStatsHook)(const PlayerState *p, int base_value);
 static PhysPlayerStatsHook g_phys_stats_health_hook = NULL;
 static PhysPlayerStatsHook g_phys_stats_rof_hook = NULL;
+/* what spraying does to the one holding the can: shield_regen.h's spray_heal_tick, installed by local_game.h */
+typedef void (*PhysSprayHook)(PlayerState *p, int max_health, unsigned int now_ms);
+static PhysSprayHook g_phys_spray_hook = NULL;
+static inline void phys_set_spray_hook(PhysSprayHook fn) { g_phys_spray_hook = fn; }
 static inline void phys_set_player_stats_hooks(PhysPlayerStatsHook health, PhysPlayerStatsHook rof) {
     g_phys_stats_health_hook = health; g_phys_stats_rof_hook = rof;
 }
@@ -3507,8 +3511,9 @@ static inline float phys_sample_ground_height(float x, float z, int *out_source_
 int check_hit_location(float ox, float oy, float oz, float dx, float dy, float dz, PlayerState *target) {
     if (!target->active) return 0;
     float tx = target->x; float tz = target->z;
-    float h_size = target->in_vehicle ? 4.0f : HEAD_SIZE;
-    float h_off = target->in_vehicle ? 2.0f : HEAD_OFFSET;
+    float big = target->body_scale > 0.0f && !target->in_vehicle ? target->body_scale : 1.0f;
+    float h_size = target->in_vehicle ? 4.0f : HEAD_SIZE * big;
+    float h_off = target->in_vehicle ? 2.0f : HEAD_OFFSET * big;
     float head_y = target->y + h_off;
     float vx = tx - ox, vy = head_y - oy, vz = tz - oz;
     float t = vx*dx + vy*dy + vz*dz;
@@ -3517,13 +3522,13 @@ int check_hit_location(float ox, float oy, float oz, float dx, float dy, float d
         float dist_sq = (tx-cx)*(tx-cx) + (head_y-cy)*(head_y-cy) + (tz-cz)*(tz-cz);
         if (dist_sq < (h_size*h_size)) return 2;
     }
-    float body_y = target->y + 2.0f;
+    float body_y = target->y + 2.0f * big;
     vx = tx - ox; vy = body_y - oy; vz = tz - oz;
     t = vx*dx + vy*dy + vz*dz;
     if (t > 0) {
         float cx = ox + dx*t, cy = oy + dy*t, cz = oz + dz*t;
         float dist_sq = (tx-cx)*(tx-cx) + (body_y-cy)*(body_y-cy) + (tz-cz)*(tz-cz);
-        if (dist_sq < 7.2f) return 1; 
+        if (dist_sq < 7.2f * big * big) return 1; 
     }
     return 0;
 }
@@ -4794,6 +4799,10 @@ void update_weapons(PlayerState *p, PlayerState *targets, Projectile *projectile
         if (rise & 2) c = (c + SPRAY_COLOR_COUNT - 1) % SPRAY_COLOR_COUNT;
         p->ammo[WPN_SPRAYCAN] = c;
         if (shoot) p->is_shooting = 3;
+        /* spraying heals (PARENA shield_regen_rules.prn: spray-heal-*), up to the body's own maximum */
+        if (shoot && g_phys_spray_hook && p->state != STATE_DEAD)
+            g_phys_spray_hook(p, p->health_max > 0 ? p->health_max :
+                                 g_phys_stats_health_hook ? g_phys_stats_health_hook(p, 100) : 100, now_ms);
         return;
     }
     if (w == WPN_FLASHLIGHT) return; /* pure utility slot -- no ammo/attack/reload/ability. The

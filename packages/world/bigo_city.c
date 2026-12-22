@@ -29,6 +29,8 @@ int bigo_city_lots(int, int);
 int bigo_city_height(int, int);
 int bigo_city_landmark(int, int);
 int bigo_city_crates(int, int);
+int bigo_city_roof_shield_pct(int);
+int bigo_city_roof_launcher_pct(int);
 int bigo_city_prefab_scale_permille(void);
 
 #define GROUND_BOTTOM (-30.0f)      /* every ground slab reaches down to here: no gaps under a terrace */
@@ -198,6 +200,12 @@ static void add_pickup(BigoCity *c, int bx, int bz, int k, float x, float y, flo
     p->id = hash4(c->seed, bx, bz, 0x9100u + (unsigned)k);
     p->x = x; p->y = y; p->z = z; p->kind = kind;
     p->taken = taken_has(c, p->id);
+}
+
+/* a shield pack or the rocket launcher on a roof, or nothing. way: how you get up (the PARENA rule) */
+static void roof_loot(BigoCity *c, int bx, int bz, int k, float x, float y, float z, int way) {
+    if (roll100(c->seed, bx, bz, 0x9001u + (unsigned)k) < bigo_city_roof_launcher_pct(way)) add_pickup(c, bx, bz, 110 + k, x, y, z, BIGO_PICKUP_LAUNCHER);
+    else if (roll100(c->seed, bx, bz, 0x5111u + (unsigned)k) < bigo_city_roof_shield_pct(way)) add_pickup(c, bx, bz, 120 + k, x, y, z, BIGO_PICKUP_SHIELD);
 }
 
 /* ---- streets ------------------------------------------------------------------------------------------------------ */
@@ -394,6 +402,7 @@ static void emit_landmark(Emit *e, int bx, int bz, Rect lot, float base, int lev
 #undef WP
     if (rt) rt->roof_y = base + H;
     add_pickup(c, bx, bz, 99, (tx0 + lot.x1) * 0.5f, base + H + 1.0f, (lot.z0 + lot.z1) * 0.5f + 12.0f, BIGO_PICKUP_SHRINE);
+    roof_loot(c, bx, bz, 9, (tx0 + lot.x1) * 0.5f, base + H + 1.0f, (lot.z0 + lot.z1) * 0.5f - 6.0f, 0);
     c->landmarks++;
 }
 
@@ -537,6 +546,12 @@ static void emit_block_buildings(Emit *e, int bx, int bz) {
         }
         float h = (float)bigo_city_height(d, (int)(hl % 100u));
         emit_generic(e, d, lots[k], base, h, hl);
+        if (d != BIGO_DISTRICT_PARK) {
+            float top = d == BIGO_DISTRICT_DOWNTOWN && (hl & 1u) ? h * 1.3f : h;
+            float back = d == BIGO_DISTRICT_MARKET ? 4.0f : d == BIGO_DISTRICT_CIVIC ? 6.0f : d == BIGO_DISTRICT_INDUSTRIAL ? 7.0f : 0.0f;
+            roof_loot(c, bx, bz, k, (lots[k].x0 + lots[k].x1) * 0.5f, base + top + 1.0f, (lots[k].z0 + lots[k].z1) * 0.5f + back,
+                      d == BIGO_DISTRICT_INDUSTRIAL ? 1 : 2);
+        }
         c->shell_buildings++;
     }
     /* scrap crates in the alleys and along the pavement */

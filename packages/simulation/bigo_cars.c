@@ -28,7 +28,9 @@ int bigo_car_wreck_ms(void);
 int bigo_car_eject_damage(void);
 int bigo_car_shot_pct(void);
 int bigo_car_soak_pct(void);
-int bigo_bulwark_soak_pct(int);
+int bigo_getaway_hull(void);
+int bigo_getaway_crash_pct(void);
+int bigo_bomb_ms(void);
 int bigo_crash_min_kmh(void);
 int bigo_crash_damage(int);
 int bigo_bump_share_pct(void);
@@ -146,7 +148,6 @@ void bigo_cars_splash(BigoRun *r, ServerState *s, float x, float y, float z, flo
 /* ---- going up ------------------------------------------------------------------------------------------------------- */
 static void hurt_hero(BigoRun *r, ServerState *s, int amount, float ax, float az, unsigned now_ms) {
     if (amount <= 0 || now_ms < r->will_until_ms) return;   /* Unbreakable Will */
-    amount -= amount * bigo_bulwark_soak_pct(r->have[BIGO_ITEM_BULWARK]) / 100;
     witness_ai_hurt_hero(s, amount, ax, az, now_ms);
 }
 
@@ -214,6 +215,7 @@ static void blow_up(BigoRun *r, ServerState *s, int k, unsigned now_ms) {
 static void crash(BigoRun *r, ServerState *s, int k, int kmh, int share) {
     BuggyState *b = &s->buggies[k];
     int d = bigo_crash_damage(kmh) * share / 100;
+    if (r->have[BIGO_CARD_GETAWAY] && b->occupant_player_id == 0) d = d * bigo_getaway_crash_pct() / 100;
     if (d <= 0) return;
     lose(b, d);
     r->cars.crashes++; r->cars.last_crash_kmh = kmh;
@@ -456,7 +458,43 @@ static void run_down(BigoRun *r, ServerState *s, int k, unsigned now_ms) {
         }
         float keep = (float)(100 - bigo_ram_slow_pct(kind)) / 100.0f;
         b->vx *= keep; b->vz *= keep;
-        lose(b, bigo_ram_hull(kind));
+        if (!foe && kind == 1 && r->have[BIGO_CARD_GETAWAY]) {   /* GETAWAY: the road mends her */
+            b->health += bigo_getaway_hull();
+            if (b->health > bigo_car_hull()) b->health = bigo_car_hull();
+            r->card_used[BIGO_CARD_GETAWAY]++;
+        } else lose(b, bigo_ram_hull(kind));
+    }
+}
+
+/* CAR BOMB: a car you leave goes on the way it was going until it meets something, and goes up there */
+static void bombs(BigoRun *r, ServerState *s, unsigned now_ms) {
+    int d = bigo_cars_driven(s), k = r->bomb_car;
+    if (r->have[BIGO_CARD_CAR_BOMB] && k >= 0 && d != k && r->cars.mine[k] && s->buggies[k].active && s->buggies[k].health > 0 &&
+        s->buggies[k].occupant_player_id < 0) {
+        r->bomb_ms[k] = now_ms ? now_ms : 1u;
+        r->bomb_vx[k] = r->cars.pvx[k]; r->bomb_vz[k] = r->cars.pvz[k];
+        r->card_used[BIGO_CARD_CAR_BOMB]++;
+        bigo_run_toast(r, now_ms, "GET CLEAR");
+    }
+    r->bomb_car = d;
+    for (k = 0; k < MAX_BUGGIES; k++) {
+        BuggyState *b = &s->buggies[k];
+        if (!r->bomb_ms[k]) continue;
+        if (!r->cars.mine[k] || !b->active || b->health <= 0 || b->occupant_player_id >= 0) { r->bomb_ms[k] = 0; continue; }
+        float v = sqrtf(r->bomb_vx[k] * r->bomb_vx[k] + r->bomb_vz[k] * r->bomb_vz[k]);
+        int met = now_ms - r->bomb_ms[k] >= (unsigned)bigo_bomb_ms();
+        if (now_ms - r->bomb_ms[k] > 100u && v > 0.15f && sqrtf(b->vx * b->vx + b->vz * b->vz) < v * 0.6f) met = 1;   /* a wall */
+        for (int i = 1; i < MAX_CLIENTS && !met && v > 0.15f; i++) {
+            const PlayerState *p = &s->players[i];
+            float dx = p->x - b->x, dz = p->z - b->z;
+            met = bigo_run_target_kind(s, i) && dx * dx + dz * dz < 36.0f && fabsf(p->y - b->y) < 8.0f;
+        }
+        for (int j = 0; j < MAX_BUGGIES && !met; j++) {
+            float dx = s->buggies[j].x - b->x, dz = s->buggies[j].z - b->z;
+            met = j != k && r->cars.mine[j] && s->buggies[j].active && dx * dx + dz * dz < 81.0f;
+        }
+        if (met) { b->health = 0; r->cars.yours[k] = 1; r->bomb_ms[k] = 0; continue; }
+        b->vx = r->bomb_vx[k]; b->vz = r->bomb_vz[k];
     }
 }
 
@@ -465,6 +503,7 @@ void bigo_cars_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned n
     PlayerState *h = &s->players[0];
 
     crashes(r, s);
+    bombs(r, s, now_ms);
     /* wrecks, and cars left far behind */
     for (int k = 0; k < MAX_BUGGIES; k++) {
         BuggyState *b = &s->buggies[k];
