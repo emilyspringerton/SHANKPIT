@@ -32,7 +32,7 @@ static void world(unsigned t) {
     memset(&S, 0, sizeof S);
     nbox = 1;
     S.game_mode = MODE_ZOMBIES;
-    S.players[0].active = 1; S.players[0].state = STATE_ALIVE; S.players[0].health = 100;
+    S.players[0].active = 1; S.players[0].state = STATE_ALIVE; S.players[0].health = 100; S.players[0].in_shoot = 1;
     day_night_clock_init(&S.story_clock, 7u, 10);
     witness_ai_reset(3u, 0);
     bigo_run_start(&R, 9u, t, 0, NULL);

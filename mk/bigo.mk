@@ -1,6 +1,6 @@
 # BIG_O -- the arcade roguelike (2026-12-21): the procedural city (packages/world/bigo_city.c) and the run with its
 # auto-firing backpack (packages/simulation/bigo_run.c). Sources are on LOBBY_SRC in the Makefile.
-BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_cars.c packages/simulation/bigo_run_rules.c
+BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_cars.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
 BIGO_CITY_SRC := packages/world/bigo_city.c packages/simulation/bigo_city_rules.c packages/world/terrain.c
 
 .PHONY: test-bigo-city test-bigo-run test-bigo-heat test-bigo-cars test-bigo regen-bigo-rules bake-bigo-prefabs
@@ -17,7 +17,7 @@ test-bigo-city: | $(BIN_DIR)
 # expands after parsing -- as a prerequisite the list would be empty and a stale witness_ai.o would link)
 test-bigo-run: | $(BIN_DIR)
 	$(MAKE) --no-print-directory $(WAI_ASAN_OBJS)
-	$(CC) $(WAI_ASAN_FLAGS) packages/simulation/bigo_run_test.c $(BIGO_RUN_SRC) \
+	$(CC) $(WAI_ASAN_FLAGS) packages/simulation/bigo_run_test.c $(BIGO_RUN_SRC) packages/simulation/shield_regen_rules.c \
 	  $(BIGO_CITY_SRC) $(WAI_ASAN_OBJS) -o $(BIN_DIR)/bigo_run_test $(LIBS_M)
 	./$(BIN_DIR)/bigo_run_test
 

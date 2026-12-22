@@ -284,6 +284,7 @@ typedef struct { float x0, y0, z0, x1, y1, z1; int hit, player_id; } WitnessManS
 int witness_ai_poll_man_shot(WitnessManShot *out);
 /* a host's own hit on the hero (a car, a blast), the way the AI's blows land: shield first, then health, then death */
 void witness_ai_hurt_hero(ServerState *s, int damage, float away_x, float away_z, unsigned int now_ms);
+void witness_ai_fill_hero_shield(ServerState *s, unsigned int now_ms);   /* a shield pack: full, and the regen clock knows */
 
 /* The birds ("the birds should be there from day 1") -- BIG_O's avian coalition (avian_values.h)
  * as live, flying entities: they orbit the human, "observe the observer" (alarmed by hunting

@@ -175,8 +175,8 @@ an arcade machine in the construct".
 **Play:** run `bin/shank_lobby` and press **PLAY** (the whole menu since 2026-12-21). You can also use the **BIG O**
 machine in the CONSTRUCT hub (F; `SHANKPIT_FULL_MENU=1 bin/shank_lobby` boots there) or `bin/shank_lobby --no-level
 --bigo` (`SHANKPIT_BIGO_SEED=0x5EED` fixes the city). Choose one of three Ultimates (1/2/3). The zombie director's horde
-comes for you, and from 45 s the **Giant Zombie Bugs** come too. **Your backpack fights by itself:** each weapon in it
-fires on its own clock. Kills give XP and Flow. Each level pauses the city on three power-ups (a new one, NEW, or the
+comes for you, and from 45 s the **Giant Zombie Bugs** come too. **Your backpack fires when you do**
+(2026-12-22): hold the trigger and each weapon in it fires on its own clock, at its own targets. In a car it fires by itself. Kills give XP and Flow. Each level pauses the city on three power-ups (a new one, NEW, or the
 next level of one you carry, LV n). **Q** spends Flow on your Ultimate at tier 100/200/300. When you die you get the
 time, kills, level, score and the bug tally (best kept in `var/bigo_best.txt`). **R** gives a new city; **Esc** goes
 back to the menu, or to the CONSTRUCT if you started at the machine.
@@ -208,6 +208,8 @@ What somebody **sees** you do is heat (within 60 m, nothing in the way): a zombi
 Men, an Ultimate. Heat is up to five stars under the clock.
 - **One star:** The Men come looking. **Two or more:** they shoot on sight, and each star brings more of them (3 to 8),
   faster and harder. Being seen again rings in where you are.
+- **Shield packs:** the queue mode's, dropped now and then by what you kill (zombies 4 %, The Men 25 %, giant bugs 40 %).
+  Walk or drive over one to fill your shield.
 - **Lying low:** out of their sight for 5 s, heat falls 4 a second; **H** quiets the backpack (it stops firing) and it
   falls 14 a second. In their sight it does not fall. Running hot pays 15 % more XP per star.
 - The horde also hardens with time (twice the health at 3 minutes, four times at most).

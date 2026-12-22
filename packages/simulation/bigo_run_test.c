@@ -14,6 +14,8 @@
  *   - with only the starting pack and a hero standing in the sandbox, the director's zombies come and the pack kills them;
  *   - death ends the run with a score. */
 #include "bigo_run.h"
+#include "shield_packs.h"
+#include "shield_regen.h"
 #include "witness_ai.h"
 #include "day_night_clock.h"
 #include "shared_movement.h"
@@ -59,6 +61,7 @@ static void fresh_world(int hour) {
     memset(&S, 0, sizeof S);
     S.game_mode = MODE_ZOMBIES;
     S.players[0].active = 1; S.players[0].state = STATE_ALIVE; S.players[0].health = 100;
+    S.players[0].in_shoot = 1;   /* the trigger is held: the pack fires when you do */
     day_night_clock_init(&S.story_clock, 7u, hour);
     witness_ai_reset(3u, 0);
 }
@@ -493,6 +496,74 @@ int main(void) {
     S.players[0].health = 0; S.players[0].state = STATE_DEAD;
     bigo_run_tick(&R, &S, NULL, t);
     CHECK(R.phase == BIGO_PHASE_DEAD && R.score > 0 && R.best_score >= R.score, "dead, scored (%d)", R.score);
+
+    printf("== the pack fires when you do ==\n");
+    {
+        static BigoRun F;
+        play_run(&F, 21u, t);
+        PlayerState *h = &S.players[0];
+        int z = zombie_at(30.0f, 0.0f, t); S.players[z].health = 100000;
+        h->in_shoot = 0;
+        unsigned ms = 0;
+        for (; ms <= 10000; ms += 16) bigo_run_tick(&F, &S, NULL, t + ms);
+        CHECK(F.shots[0] == 0 && S.players[z].health == 100000, "ten seconds with the trigger up: silent (%d)", F.shots[0]);
+        h->in_shoot = 1; h->reload_timer = 30;
+        for (int k = 0; k < 20; k++, ms += 16) bigo_run_tick(&F, &S, NULL, t + ms);
+        CHECK(F.shots[0] == 0, "nor while you reload (%d)", F.shots[0]);
+        h->reload_timer = 0;
+        bigo_run_tick(&F, &S, NULL, t + ms); ms += 16;
+        CHECK(F.shots[0] == 1, "you shoot, it shoots, at once (%d)", F.shots[0]);
+        for (int k = 0; k < 55; k++, ms += 16) bigo_run_tick(&F, &S, NULL, t + ms);
+        CHECK(F.shots[0] == 1, "having sat ready does not buy a second shot early (%d)", F.shots[0]);
+        for (int k = 0; k < 260; k++, ms += 16) bigo_run_tick(&F, &S, NULL, t + ms);
+        CHECK(F.shots[0] == 6, "held for 5 s: once a second (%d)", F.shots[0]);
+        h->in_shoot = 0;
+        BuggyState *b = &S.buggies[0];
+        memset(b, 0, sizeof *b); b->active = 1; b->rally = b->susp = 1; b->health = 300; b->occupant_player_id = 0;
+        h->in_vehicle = 1; h->vehicle_type = VEH_BUGGY;
+        int was = F.shots[0];
+        for (int k = 0; k < 313; k++, ms += 16) bigo_run_tick(&F, &S, NULL, t + ms);
+        CHECK(F.shots[0] - was >= 4, "at the wheel it fires by itself (%d in 5 s)", F.shots[0] - was);
+        bigo_run_toggle_quiet(&F, t + ms); was = F.shots[0];
+        for (int k = 0; k < 200; k++, ms += 16) bigo_run_tick(&F, &S, NULL, t + ms);
+        CHECK(F.shots[0] == was, "unless H has it quiet");
+        b->active = 0;
+    }
+
+    printf("== shield packs, the queue mode's ==\n");
+    {
+        static BigoRun D;
+        play_run(&D, 33u, t);
+        PlayerState *h = &S.players[0];
+        h->in_shoot = 0; h->shield = 100;
+        CHECK(shield_packs_active_count() == 0, "a run starts with none");
+        unsigned ms = 16;
+        for (int k = 0; k < 1500; k++) {   /* 1500 zombies, one at a time, far off */
+            int z = zombie_at(70.0f + (float)(k % 7), 0.0f, t + ms);
+            bigo_run_tick(&D, &S, NULL, t + (ms += 16));
+            S.players[z].health = 0; S.players[z].state = STATE_DEAD;
+            bigo_run_tick(&D, &S, NULL, t + (ms += 16));
+            S.players[z].active = 0;
+            D.xp = 0;   /* no level-up: it would pause the run */
+            if (k % 40 == 0) witness_ai_reset(3u, 0);
+        }
+        printf("   %d packs from %d kills, %d on the ground\n", D.packs_dropped, D.kills, shield_packs_active_count());
+        CHECK(D.kills >= 1500 && D.packs_dropped >= 35 && D.packs_dropped <= 90, "about 4 in 100 leave one (%d of %d)", D.packs_dropped, D.kills);
+        CHECK(shield_packs_active_count() == SHIELD_PACK_MAX, "the pool holds at its limit");
+        shield_packs_reset();
+        shield_packs_drop(1.0f, 0.0f, 0.0f, 0, 0);
+        bigo_run_tick(&D, &S, NULL, t + (ms += 16));
+        CHECK(D.packs_taken == 0 && shield_packs_active_count() == 1, "a full shield leaves it lying");
+        h->shield = 10; shield_regen_note_damage(h, t + ms);
+        bigo_run_tick(&D, &S, NULL, t + (ms += 16));
+        CHECK(D.packs_taken == 1 && h->shield == 100 && shield_packs_active_count() == 0, "a hurt one takes it: full (%d)", h->shield);
+        shield_regen_tick(h, t + ms + 16u);
+        CHECK(h->shield == 100, "and it stays full after the regen tick (%d)", h->shield);
+        h->shield = 0; h->state = STATE_DEAD;
+        shield_packs_drop(1.0f, 0.0f, 0.0f, 0, 0);
+        bigo_run_tick(&D, &S, NULL, t + (ms += 16));
+        CHECK(shield_packs_active_count() == 1, "the dead take nothing");
+    }
 
     printf("\n%d checks, %d failures\n", g_checks, g_fail);
     return g_fail ? 1 : 0;

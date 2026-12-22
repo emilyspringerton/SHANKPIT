@@ -590,6 +590,11 @@ int witness_ai_player_decorum_band(void) {
     return witness_sim_decorum_band(g_sim.p[0].decorum);
 }
 
+void witness_ai_fill_hero_shield(ServerState *s, unsigned int now_ms) {
+    s->players[0].shield = 100;
+    shield_regen_note_damage(&s->players[0], now_ms);   /* the new baseline, or the next tick puts the old shield back */
+}
+
 void witness_ai_hurt_hero(ServerState *s, int damage, float away_x, float away_z, unsigned int now_ms) {
     witness_ai_hero_melee_hit(s, &s->players[0], damage, away_x, away_z, now_ms);
 }

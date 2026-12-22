@@ -420,7 +420,7 @@ static void draw_cards(const BigoRun *r, unsigned now_ms) {
     int draft = r->phase == BIGO_PHASE_DRAFT;
     text2d_c(draft ? "BIG O" : (r->offer_from_shrine ? "SHRINE" : "LEVEL UP"), 640, 640, 5.0f, k_gold[0], k_gold[1], k_gold[2]);
     text2d_c(draft ? "CHOOSE YOUR ULTIMATE. KILLS FILL FLOW: Q SPENDS IT AT 100 200 300"
-                   : "CHOOSE A POWER-UP. THE BACKPACK FIRES ON ITS OWN", 640, 596, 1.8f, 0.9f, 0.9f, 0.95f);
+                   : "CHOOSE A POWER-UP. THE BACKPACK FIRES WHEN YOU DO", 640, 596, 1.8f, 0.9f, 0.9f, 0.95f);
     for (int k = 0; k < r->choice_count; k++) {
         float cx = 640.0f + (float)(k - 1) * 380.0f, w = 340.0f, h = 210.0f, y = 340.0f;
         float pulse = 0.5f + 0.5f * sinf((float)now_ms * 0.004f + (float)k);

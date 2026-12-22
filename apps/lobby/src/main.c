@@ -5261,6 +5261,7 @@ static BuggyState *bigo_street_car(void) {
     return k >= 0 ? &local_state.buggies[k] : NULL;
 }
 static void bigo_leave(void) {
+    if (g_bigo_active) shield_packs_reset();
     g_bigo_active = 0;
     g_vehicle_blast_hook = NULL;
     witness_ai_set_city_orders(NULL);
@@ -5315,13 +5316,20 @@ static int bigo_launch_from_hub(void) {
 }
 
 /* per frame, after local_update: the run, then the city follows the hero */
+static float g_pack_gone_x, g_pack_gone_y, g_pack_gone_z;   /* shield pickup effect, see shield_fx_observe */
+static unsigned int g_pack_gone_ms;
 static void bigo_frame(unsigned now_ms) {
     if (!g_bigo_active) return;
     if (local_state.game_mode != MODE_ZOMBIES) { bigo_leave(); return; }
     int was_dead = g_bigo.phase == BIGO_PHASE_DEAD;
     int shots_were = g_bigo.men_shots, crashes_were = g_bigo.cars.crashes, wrecks_were = g_bigo.cars.wrecked;
     if (!bigo_run_paused(&g_bigo)) bigo_projectiles_meet_cars(now_ms);
+    int packs_were = g_bigo.packs_taken;
     bigo_run_tick(&g_bigo, &local_state, &g_bigo_city, now_ms);
+    if (g_bigo.packs_taken > packs_were) {
+        g_pack_gone_x = g_bigo.pack_x; g_pack_gone_y = g_bigo.pack_y; g_pack_gone_z = g_bigo.pack_z; g_pack_gone_ms = SDL_GetTicks();
+        SDL_Log("BIG_O: shield pack taken (%d of %d dropped)", g_bigo.packs_taken, g_bigo.packs_dropped);
+    }
     if (g_bigo.men_shots != shots_were) {   /* The Men's guns, from where they stand */
         const PlayerState *lp = &local_state.players[0];
         const BigoFx *f = &g_bigo.fx[(g_bigo.fx_head + BIGO_FX_MAX - 1) % BIGO_FX_MAX];
@@ -5393,6 +5401,16 @@ static void bigo_frame(unsigned now_ms) {
         static int lit = 0;
         const char *eh = getenv("SHANKPIT_BIGO_HEAT");
         if (!lit && eh && g_bigo.phase == BIGO_PHASE_PLAY) { lit = 1; g_bigo.heat = atoi(eh); g_bigo.chaos_ms = now_ms; witness_ai_set_city_orders(NULL); witness_ai_report_hero(&local_state); }
+    }
+    /* SHANKPIT_BIGO_PACKSHOW=1 (a debug view): a shield pack where you stand and one ahead, as the run starts */
+    {
+        static int put = 0;
+        if (!put && g_bigo.phase == BIGO_PHASE_PLAY && getenv("SHANKPIT_BIGO_PACKSHOW")) {
+            float a = -h->yaw * 0.0174533f;
+            put = 1;
+            shield_packs_drop(h->x, h->y, h->z, h->x, h->z);
+            shield_packs_drop(h->x + sinf(a) * 18.0f, h->y, h->z - cosf(a) * 18.0f, h->x, h->z);
+        }
     }
     /* SHANKPIT_BIGO_BUGSHOW=1 (a debug view): the three instars of the Giant Zombie Bug in front of you as the run starts */
     {
@@ -13561,7 +13579,7 @@ static void draw_shield_bubbles(PlayerState *render_p, unsigned int now_ms) {
 
 /* Shield packs lying in the world (#541): a spinning blue crystal over a pulsing ground ring with a faint beacon so it
  * can be spotted down a street. Same additive, shader-free immediate-mode style as draw_gun_items. */
-static void draw_shield_packs(unsigned int now_ms) {
+static void draw_shield_packs(const PlayerState *render_p, unsigned int now_ms) {
     if (shield_packs_active_count() == 0) return;
     float t = (float)now_ms * 0.001f;
     glDisable(GL_TEXTURE_2D);
@@ -13569,8 +13587,11 @@ static void draw_shield_packs(unsigned int now_ms) {
         const ShieldPack *sp = shield_packs_get(i);
         if (!sp || !sp->active) continue;
         float bob = 0.35f * sinf(t * 2.4f + (float)i);
+        float ex = sp->x - render_p->x, ez = sp->z - render_p->z;
+        int inside = !render_p->third_person && !render_p->in_vehicle && ex * ex + ez * ez < 9.0f && fabsf(sp->y - render_p->y) < 6.0f;
         glPushMatrix();
         glTranslatef(sp->x, sp->y + 2.4f + bob, sp->z);
+        if (inside) glScalef(0.0f, 0.0f, 0.0f);   /* your eye is in the crystal (full shield, so it stays): only its ring shows */
         glRotatef(t * 80.0f, 0.0f, 1.0f, 0.0f);
         const float hw = 1.1f, up = 1.7f, dn = 1.2f;
         glBegin(GL_TRIANGLES);
@@ -18130,7 +18151,7 @@ void draw_scene(PlayerState *render_p) {
     draw_verdict_scorches(now_ms);             /* the floor marks first: they sit under the ring */
     draw_civic_verdict_tell(render_p, now_ms); /* the magistrate's tell: cue + motes + shader ring, world pass */
     shield_fx_observe(render_p, now_ms);   /* #539-541: detect shield hits/breaks/pickups, then draw the effects over the players */
-    draw_shield_packs(now_ms);
+    draw_shield_packs(render_p, now_ms);
     draw_shield_bubbles(render_p, now_ms);
     shard_step_and_draw(now_ms);
     /* Ground fog LAST in the world pass: it is the nearest thing to the camera and it must be faded

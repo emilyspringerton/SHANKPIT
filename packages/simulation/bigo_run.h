@@ -161,6 +161,8 @@ typedef struct {
     int heat, heat_c;                          /* 0..600, and hundredths being cooled off */
     int stars, stars_peak, wanted;             /* BIGO_WANTED_* */
     int quiet;                                 /* the pack is switched off (H) */
+    int packs_dropped, packs_taken;            /* shield packs (shield_packs.h): enemies leave them, they fill the shield */
+    float pack_x, pack_y, pack_z;              /* where the last one was taken, for the client's effect */
     unsigned chaos_ms;                         /* the last thing that made heat */
     int citizens_killed, men_killed, men_shots;
     int hp_men;                                /* the hero's last hit was a Man's bullet */

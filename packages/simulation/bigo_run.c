@@ -1,5 +1,8 @@
 /* bigo_run.c -- see bigo_run.h. */
 #include "bigo_run.h"
+#include "shield_packs.h"
+int bigo_shield_drop_pct(int);
+int bigo_shield_reach_dm(int);
 #include "witness_ai.h"
 
 #include <math.h>
@@ -537,8 +540,31 @@ static void open_offer(BigoRun *r, int from_shrine, unsigned now_ms) {
 }
 
 /* ---- the run ------------------------------------------------------------------------------------------------------- */
+/* one of them fell: maybe it leaves a shield pack (kind: 1 a zombie, 2 a bug, 4 one of The Men) */
+static void maybe_shield_pack(BigoRun *r, const ServerState *s, int kind, float x, float y, float z, int who, unsigned now_ms) {
+    if ((int)(h32(r->seed ^ 0x5111E1Du ^ (unsigned)who * 2654435761u ^ now_ms) % 100u) >= bigo_shield_drop_pct(kind)) return;
+    const PlayerState *h = &s->players[0];
+    for (int k = 0; k < MAX_BUGGIES; k++) {   /* he went with his car: beside the wreck, on your side */
+        const BuggyState *b = &s->buggies[k];
+        float dx = h->x - x, dz = h->z - z, d = sqrtf(dx * dx + dz * dz);
+        if (!b->active || (b->x - x) * (b->x - x) + (b->z - z) * (b->z - z) > 25.0f || d < 7.0f) continue;
+        x += dx / d * 7.0f; z += dz / d * 7.0f;
+        break;
+    }
+    shield_packs_drop(x, y, z, h->x, h->z);
+    r->packs_dropped++;
+}
+
+/* you shoot, the pack shoots (founder: "it should fire when you do"); at the wheel your hands are full and it fires alone */
+static int pack_triggered(const ServerState *s) {
+    const PlayerState *h = &s->players[0];
+    if (bigo_cars_driven(s) >= 0) return 1;
+    return h->state != STATE_DEAD && ((h->in_shoot && h->reload_timer == 0) || h->is_shooting >= 5);
+}
+
 void bigo_run_start(BigoRun *r, unsigned seed, unsigned now_ms, int best_score, BigoDamageFn damage) {
     memset(r, 0, sizeof *r);
+    shield_packs_reset();
     r->seed = seed ? seed : 1u;
     r->start_ms = now_ms; r->now_ms = now_ms;
     r->best_score = best_score;
@@ -672,6 +698,7 @@ static void heat_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt) {
         if (r->person[i] && p->active && (p->state == STATE_DEAD || p->health <= 0) && !witness_ai_killed_by_ai(i) && !r->cars.not_yours[i]) {
             if (r->person[i] == 2) {
                 r->men_killed++;
+                maybe_shield_pack(r, s, 4, p->x, p->y, p->z, i, now_ms);
                 chaos(r, s, bigo_heat_man(), now_ms);
                 r->xp += bigo_men_xp();
                 r->flow += bigo_men_flow();
@@ -777,8 +804,10 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
         if (r->next_beat_ms < now_ms) r->next_beat_ms = now_ms + 1000u;
     }
     /* each weapon on its own clock */
+    int trigger = pack_triggered(s);
     for (int w = 0; w < BIGO_WEAPONS; w++) {
-        if (!r->have[w] || now_ms < r->next_fire_ms[w]) continue;
+        if (!r->have[w] || now_ms < r->next_fire_ms[w] || !trigger) continue;
+        if (now_ms - r->next_fire_ms[w] > 100u) r->next_fire_ms[w] = now_ms;   /* it sat ready: one shot, not two */
         if (r->quiet) { r->next_fire_ms[w] = now_ms + 300u; continue; }   /* switched off (H): a beat to spin up again */
         if (fire_weapon(r, s, w, now_ms)) r->shots[w]++;
         r->next_fire_ms[w] += weapon_cooldown(r, w);
@@ -807,6 +836,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
                 r->flow_c += bigo_bug_flow(instar) * bigo_battery_flow_pct(r->have[BIGO_ITEM_BATTERY]);
                 r->flow += r->flow_c / 100; r->flow_c %= 100;
                 if (r->flow > bigo_flow_max()) r->flow = bigo_flow_max();
+                maybe_shield_pack(r, s, 2, r->last_x[i], h->y, r->last_z[i], i, now_ms);
                 toast(r, now_ms, "GIANT BUG DOWN");
             } else {
                 PlayerState *zp = &s->players[i];
@@ -815,6 +845,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
                     memset(&prof, 0, sizeof prof);
                     witness_ai_zombie_profile(i, &prof);
                     if (!r->cars.not_yours[i]) grant_kill(r, prof.cls);
+                    if (!witness_ai_killed_by_ai(i)) maybe_shield_pack(r, s, 1, zp->x, zp->y, zp->z, i, now_ms);
                     if (!r->cars.not_yours[i] && zp->state == STATE_DEAD && !witness_ai_killed_by_ai(i))   /* who saw you do it? */
                         chaos(r, s, bigo_heat_zombie_seen(witness_ai_witnesses(s, zp->x, zp->y, zp->z, (float)bigo_witness_m())), now_ms);
                     int lvl = r->have[BIGO_ITEM_CRYPT];
@@ -839,6 +870,17 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
     memset(r->cars.not_yours, 0, sizeof r->cars.not_yours);
 
     /* pickups */
+    if (h->state != STATE_DEAD && h->shield < 100) {
+        ShieldPack was[SHIELD_PACK_MAX];
+        for (int k = 0; k < SHIELD_PACK_MAX; k++) was[k] = *shield_packs_get(k);
+        if (shield_packs_take_within(h->x, h->y, h->z, (float)bigo_shield_reach_dm(bigo_cars_driven(s) >= 0) / 10.0f)) {
+            witness_ai_fill_hero_shield(s, now_ms);
+            for (int k = 0; k < SHIELD_PACK_MAX; k++)
+                if (was[k].active && !shield_packs_get(k)->active) { r->pack_x = was[k].x; r->pack_y = was[k].y; r->pack_z = was[k].z; }
+            r->packs_taken++;
+            toast(r, now_ms, "SHIELD FULL");
+        }
+    }
     if (city) {
         float pr = (float)bigo_pickup_radius();
         for (int k = 0; k < city->pickup_count; k++) {

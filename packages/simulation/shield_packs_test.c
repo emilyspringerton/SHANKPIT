@@ -105,6 +105,13 @@ int main(void) {
     CHECK(shield_packs_set_all(NULL, 5) == 0, "a null mirror should empty the set");
     CHECK(shield_packs_active_count() == 0, "a null mirror left packs behind");
 
+    /* a drop with no roll: into a free slot, and when the pool is full the farthest from the player makes way */
+    shield_packs_reset();
+    for (int i = 0; i < SHIELD_PACK_MAX; i++) shield_packs_drop((float)(i * 10), 0, 0, 0, 0);
+    CHECK(shield_packs_active_count() == SHIELD_PACK_MAX, "the drops did not fill the pool");
+    CHECK(shield_packs_drop(5, 0, 0, 0, 0) == SHIELD_PACK_MAX - 1, "the farthest should make way");
+    CHECK(shield_packs_take_within(5, 0, 6, 5.0f) == 0 && shield_packs_take_within(5, 0, 5.5f, 6.0f) == 1, "the wider reach");
+
     printf("shield_packs: %d checks, %d failed\n", checks, fails);
     if (fails) return 1;
     printf("shield_packs: all checks passed\n");

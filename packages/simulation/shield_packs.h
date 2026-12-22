@@ -30,6 +30,11 @@ int shield_packs_note_player(int slot, int alive, float x, float y, float z, int
 /* Collects the nearest active pack within reach of (px,py,pz); returns 1 if one was taken, else 0. The caller
  * decides who may pick up (the server skips players whose shield is already full) and applies the refill. */
 int shield_packs_take(float px, float py, float pz);
+int shield_packs_take_within(float px, float py, float pz, float radius);   /* the same with another reach (a car) */
+
+/* A pack at (x,y,z), no roll (BIG_O rolls its own chance per enemy). When the pool is full the one farthest from
+ * (rx,rz), the player, makes way. Returns the pack slot. */
+int shield_packs_drop(float x, float y, float z, float rx, float rz);
 
 int shield_packs_active_count(void);
 const ShieldPack *shield_packs_get(int slot);   /* NULL past the pool */

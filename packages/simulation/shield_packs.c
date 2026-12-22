@@ -28,8 +28,22 @@ int shield_packs_note_player(int slot, int alive, float x, float y, float z, int
     return -1;
 }
 
-int shield_packs_take(float px, float py, float pz) {
-    int best = -1; float best_d2 = SHIELD_PACK_RADIUS * SHIELD_PACK_RADIUS;
+int shield_packs_drop(float x, float y, float z, float rx, float rz) {
+    int at = 0; float far2 = -1.0f;
+    for (int i = 0; i < SHIELD_PACK_MAX; i++) {
+        if (!g_packs[i].active) { at = i; break; }
+        float dx = g_packs[i].x - rx, dz = g_packs[i].z - rz, d2 = dx * dx + dz * dz;
+        if (d2 > far2) { far2 = d2; at = i; }
+    }
+    g_packs[at].active = 1; g_packs[at].x = x; g_packs[at].y = y; g_packs[at].z = z;
+    g_version++;
+    return at;
+}
+
+int shield_packs_take(float px, float py, float pz) { return shield_packs_take_within(px, py, pz, SHIELD_PACK_RADIUS); }
+
+int shield_packs_take_within(float px, float py, float pz, float radius) {
+    int best = -1; float best_d2 = radius * radius;
     for (int i = 0; i < SHIELD_PACK_MAX; i++) {
         const ShieldPack *s = &g_packs[i];
         if (!s->active) continue;

@@ -1,4 +1,9 @@
 ## 2026-12-22
+- feat(bigo): **the backpack fires when you do, and enemies drop shield packs.** Founder: "can they sometimes drop shield powerups just like regular shankpit multiplayer queue mode? the backpack shouldnt auto fire unless you are in the car it should fire when you do".
+  - On foot the pack fires only while you shoot (not while reloading); at the wheel it still fires by itself. **H** silences it in both, as before.
+  - Shield packs: queue mode's pool, model and effect. Zombies 4 %, The Men 25 % (queue's own rate), giant bugs 40 %; fills the shield. When 16 are lying about, the farthest makes way.
+  - fix, queue mode too: standing in a pack with a full shield no longer fills the screen with blue.
+  - `test-bigo-run` 86/86 (was 72), `test-shield-packs` 53, heat, cars, city, witness pass. Seen in the real client under Xvfb; not played by hand. `SHANKPIT_BIGO_PACKSHOW=1` puts two packs at the start.
 - feat(bigo): **cars blow up, fly, corner, and The Men drive them; early levels come slower.** Founder: "make it so cars can blow up if you shoot them or if you drive them into things with too much force; lower the gravity when you are in a car so car jumps work better; ... it needs to be a little more curvy curvy; some enemies should drive cars and try to kill you (the men) leveling up in the beginning of the game happens too quikcly".
   - **Blowing up:** bullets, projectiles, blasts and crashes wear the hull; it burns, then explodes (24 units, chains to other cars, kills count as yours). Crash damage is (km/h lost - 35) x 4. New explosion sound (slot 30). Wrecks can't be entered.
   - **Jumps:** own gravity for sprung cars, 0.93-1.02 s off a ramp lip (was 0.22 s).

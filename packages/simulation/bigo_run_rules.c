@@ -64,6 +64,8 @@ int bigo_score(int, int, int);
 int bigo_pickup_radius();
 int bigo_pack_noise_m(int);
 int bigo_pack_noise_lock_ms();
+int bigo_shield_drop_pct(int);
+int bigo_shield_reach_dm(int);
 int bigo_director_kill_memory_ms();
 int bigo_director_bonus(int);
 int bigo_heat_star(int);
@@ -382,6 +384,30 @@ int bigo_pack_noise_m(int seconds __attribute__((unused))) {
 
 int bigo_pack_noise_lock_ms(void) {
     return 4000;
+}
+
+int bigo_shield_drop_pct(int kind __attribute__((unused))) {
+    if ((kind == 1)) {
+    return 4;
+    } else {
+    if ((kind == 2)) {
+    return 40;
+    } else {
+    if ((kind == 4)) {
+    return 25;
+    } else {
+    return 0;
+    }
+    }
+    }
+}
+
+int bigo_shield_reach_dm(int car __attribute__((unused))) {
+    if ((car > 0)) {
+    return 60;
+    } else {
+    return 25;
+    }
 }
 
 int bigo_director_kill_memory_ms(void) {
