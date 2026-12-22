@@ -299,7 +299,7 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   (`bigo-director-bonus`, capped at the 40 slots). It was every 15 s in the build that was played.
 - **Tests:** `make test-bigo-city` (21 checks: the route guarantee over 300x300 crossings x 3 seeds, determinism,
   re-centring, every ramped street and 98 landmark roofs walked through the real `resolve_collision`, the street
-  surface, the horde's route), `make test-bigo-run` (72 checks against real director zombies and bugs: draft, the starting
+  surface, the horde's route), `make test-bigo-run` (86 checks against real director zombies and bugs: draft, the starting
   laser's exact numbers, each weapon, every power-up's effect, the Clone Vat and the Crypt (rising, crumbling, bitten
   down and regrown), the bugs (spawn, the network turning a hurt bug on you through the engine's movement, a meal,
   the molt, the payout, the shell cleared), offers (maxed never offered), all six Ultimates, a 90 s night with the

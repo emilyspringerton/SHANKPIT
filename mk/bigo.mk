@@ -1,5 +1,5 @@
 # BIG_O -- the arcade roguelike (2026-12-21): the procedural city (packages/world/bigo_city.c) and the run with its
-# auto-firing backpack (packages/simulation/bigo_run.c). Sources are on LOBBY_SRC in the Makefile.
+# backpack that fires when you do (packages/simulation/bigo_run.c). Sources are on LOBBY_SRC in the Makefile.
 BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_cars.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
 BIGO_CITY_SRC := packages/world/bigo_city.c packages/simulation/bigo_city_rules.c packages/world/terrain.c
 

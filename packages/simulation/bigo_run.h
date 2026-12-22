@@ -1,4 +1,4 @@
-/* bigo_run.h -- BIG_O's run: the action-roguelike loop over the zombie city, with an auto-firing backpack.
+/* bigo_run.h -- BIG_O's run: the action-roguelike loop over the zombie city, with a backpack that fires when you do.
  *
  * Founder 2026-12-21: "this is the megabonkification of shankpit ... there needs to be powerups ... a backpack that has
  * lazers cannons generators". After the first build: "the backpack system doesnt totally make sense lets not have it do
