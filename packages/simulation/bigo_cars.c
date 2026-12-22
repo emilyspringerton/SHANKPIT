@@ -38,9 +38,7 @@ int bigo_blast_m(void);
 int bigo_blast_damage(void);
 int bigo_blast_hero_pct(void);
 int bigo_blast_car_pct(void);
-int bigo_heat_blast(void);
-int bigo_witness_m(void);
-int bigo_men_hp(void);
+int bigo_men_hp(int);
 int bigo_men_cars(int);
 int bigo_men_car_gap_ms(int);
 int bigo_men_car_kmh(int);
@@ -158,7 +156,6 @@ static void blow_up(BigoRun *r, ServerState *s, int k, unsigned now_ms) {
     float reach = (float)bigo_blast_m();
     int full = bigo_blast_damage(), rider = b->occupant_player_id, foe = c->foe[k];
     int yours = c->yours[k] || rider == 0;
-    int seen = witness_ai_witnesses(s, b->x, b->y, b->z, (float)bigo_witness_m()) > 0;
     b->occupant_player_id = -1;
     c->foe[k] = 0;
     c->foes_wrecked += foe > 0;
@@ -206,7 +203,6 @@ static void blow_up(BigoRun *r, ServerState *s, int k, unsigned now_ms) {
         q->vy += 0.2f * f;
         if (yours) c->yours[j] = 1;
     }
-    if (yours && seen) bigo_run_chaos(r, s, bigo_heat_blast(), now_ms);
     if (r->blast) r->blast(b->x, b->y + 1.0f, b->z, reach, now_ms);
     b->vy = 0.35f;   /* the shell jumps */
 }
@@ -313,7 +309,7 @@ static int foe_spawn(BigoRun *r, ServerState *s, const BigoCity *city, unsigned 
         BuggyState *b = &s->buggies[slot];
         b->occupant_player_id = man; b->livery = 1;
         p->in_vehicle = 1; p->vehicle_type = VEH_BUGGY;
-        p->health = bigo_men_hp() * 100 / (100 - bigo_car_soak_pct());   /* the bodywork is between you and him */
+        p->health = bigo_men_hp(r->men_level) * 100 / (100 - bigo_car_soak_pct());   /* the bodywork is between you and him */
         c->foe[slot] = man;
         c->foe_stuck_ms[slot] = now_ms; c->foe_back_ms[slot] = c->foe_run_ms[slot] = 0;
         if (!c->foes_came++) bigo_run_toast(r, now_ms, "THE MEN ARE DRIVING");
@@ -331,7 +327,7 @@ static void foe_drive(BigoRun *r, ServerState *s, const BigoCity *city, int k, u
     float rad = -b->yaw * 0.0174533f, fx = sinf(rad), fz = -cosf(rad), rx = cosf(rad), rz = sinf(rad);
     int kmh = bigo_cars_kmh(b);
     p->in_jump = 0; p->in_gear_up = p->in_gear_down = 0; p->in_clutch = 0.0f;
-    if (r->stars < 2 || b->health <= 75) {   /* called off, or on fire: pull up and get out */
+    if (b->health <= 75) {   /* on fire: pull up and get out */
         p->in_drive_fwd = kmh > 8 ? -1.0f : 0.0f; p->in_drive_steer = 0.0f;
         if (kmh <= 8) foe_out(c, s, k);
         return;
@@ -343,7 +339,7 @@ static void foe_drive(BigoRun *r, ServerState *s, const BigoCity *city, int k, u
     if (mine >= 0) { hvx = s->buggies[mine].vx; hvz = s->buggies[mine].vz; }
     float speed = sqrtf(b->vx * b->vx + b->vz * b->vz), lead = speed > 0.1f ? hd / speed * 0.6f : 0.0f;
     if (lead > 40.0f) lead = 40.0f;
-    float gx = h->x + hvx * lead, gz = h->z + hvz * lead, want = (float)bigo_men_car_kmh(r->stars);
+    float gx = h->x + hvx * lead, gz = h->z + hvz * lead, want = (float)bigo_men_car_kmh(r->men_level);
     float wx, wz;
     int routed = city && city->built && hd > 45.0f && bigo_city_route(city, b->x, b->z, h->x, h->z, &wx, &wz);
     if (routed) {
@@ -384,10 +380,10 @@ static void foes(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_
         }
         foe_drive(r, s, city, k, now_ms);
     }
-    if (r->stars < 2) { c->next_foe_ms = 0; return; }
+    if (!bigo_men_cars(r->men_level)) return;
     if (!c->next_foe_ms) c->next_foe_ms = now_ms + 3000u;
-    if (now_ms >= c->next_foe_ms && bigo_cars_foes(r) < bigo_men_cars(r->stars)) {
-        c->next_foe_ms = now_ms + (foe_spawn(r, s, city, now_ms) ? (unsigned)bigo_men_car_gap_ms(r->stars) : 1000u);
+    if (now_ms >= c->next_foe_ms && bigo_cars_foes(r) < bigo_men_cars(r->men_level)) {
+        c->next_foe_ms = now_ms + (foe_spawn(r, s, city, now_ms) ? (unsigned)bigo_men_car_gap_ms(r->men_level) : 1000u);
     }
 }
 

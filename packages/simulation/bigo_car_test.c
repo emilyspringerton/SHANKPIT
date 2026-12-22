@@ -3,7 +3,7 @@
  *   - the car climbs the city's ramps onto the next terrace (every wheeled car used to stop dead at a ramp);
  *   - the suspension: it settles level, rides over a 1 m block and over bodies without stopping, a wall still stops it,
  *     a race car (no long-travel springs) still treats that block as a wall;
- *   - driven through a crowd it kills, throws and keeps going, is heat when seen, and wears; a wreck throws you out. */
+ *   - driven through a crowd it kills, throws and keeps going, and wears; a wreck throws you out. */
 #include "../common/physics.h"
 #include "rally_rules_host.h"
 #include "bigo_run.h"
@@ -84,6 +84,7 @@ static void fresh_run(unsigned t, int hero_x) {
     memset(R.have, 0, sizeof R.have);
     R.blast = on_blast; g_blasts = 0;
 }
+static void clock_at(int secs, unsigned t) { R.start_ms = t - (unsigned)secs * 1000u; }
 static BuggyState *put(int k, float x, float z, float yaw) {
     car(&S.buggies[k], x, 0, z, yaw, 1); S.buggies[k].id = k; S.buggies[k].scene_id = SCENE_CUSTOM_LEVEL; R.cars.mine[k] = 1;
     return &S.buggies[k];
@@ -198,9 +199,8 @@ int main(void) {
     CHECK(dead == 12 && R.kills == 12, "twelve run down, twelve kills (%d, %d)", dead, R.kills);
     CHECK(c->z < -150 && slowest > 30, "and it kept going (z %.0f, slowest %.0f km/h)", c->z, slowest);
     CHECK(rise > 0.15f, "riding over them (%.2f)", rise);
-    CHECK(R.heat > 0, "someone saw (heat %d)", R.heat);
     CHECK(c->health < 300 && c->health > 200, "the bodywork wore (%d)", c->health);
-    printf("   twelve zombies: slowest %.0f km/h, body rose %.2f, hull %d, heat %d\n", slowest, rise, c->health, R.heat);
+    printf("   twelve zombies: slowest %.0f km/h, body rose %.2f, hull %d\n", slowest, rise, c->health);
     int hull = c->health; h->health -= 10;
     bigo_run_tick(&R, &S, NULL, t += 16);
     CHECK(h->health == 97 && c->health == hull - 7, "the car takes 7 of a 10 hit (%d, hull %d)", h->health, c->health);
@@ -311,11 +311,11 @@ int main(void) {
     CHECK(g_blasts == 1 && c->z < left - 50.0f && S.players[zc].state == STATE_DEAD, "it drives on and goes up on the first one it meets (%.0f units on)", (double)(left - c->z));
     CHECK(h->health > 60, "you are clear of it (%d)", h->health);
 
-    printf("== The Men drive: standing in the open, at five stars ==\n");
+    printf("== The Men drive: standing in the open, five minutes in ==\n");
     fresh_run(t, 0);
     unsigned t0 = t, first = 0;
     for (int k = 0; k < 4000 && R.phase == BIGO_PHASE_PLAY; k++) {
-        R.heat = 550; R.chaos_ms = t;
+        clock_at(305, t);
         tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16);
         for (int i = 1; i < MAX_CLIENTS; i++) if (S.players[i].active && !S.players[i].in_vehicle) S.players[i].active = 0;   /* only the drivers */
         if (R.cars.hero_hit_ms && !first) first = t;
@@ -323,20 +323,20 @@ int main(void) {
     CHECK(R.phase == BIGO_PHASE_DEAD && R.hp_men && first, "they run you over (first hit %.1f s, dead %.1f s, %d cars)", first ? (first - t0) / 1000.0 : -1.0, (t - t0) / 1000.0, R.cars.foes_came);
     printf("   first hit after %.1f s, dead after %.1f s\n", first ? (first - t0) / 1000.0 : -1.0, (t - t0) / 1000.0);
 
-    printf("== ...one star: none; the heat goes: they pull up and get out ==\n");
+    printf("== ...in their first minute: none; on fire they pull up and get out ==\n");
     CHECK(bigo_men_cars(1) == 0 && bigo_men_cars(2) == 1 && bigo_men_cars(5) == 3, "how many");
     fresh_run(t, 0);
-    for (int k = 0; k < 700; k++) { R.heat = 60; R.chaos_ms = t; tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16); }
-    CHECK(R.cars.foes_came == 0, "one star, no cars (%d)", R.cars.foes_came);
-    for (int k = 0; k < 300; k++) { R.heat = 130; R.chaos_ms = t; tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16); }
-    int man = 0; for (int k = 0; k < MAX_BUGGIES; k++) if (R.cars.foe[k]) man = R.cars.foe[k];
-    CHECK(man > 0 && S.players[man].in_vehicle, "two stars, one comes");
-    for (int k = 0; k < 600; k++) { R.heat = 0; h->health = R.hero_hp_last = 100; tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16); }
-    CHECK(bigo_cars_foes(&R) == 0 && !S.players[man].in_vehicle && S.players[man].health > 0, "called off: on foot again (hp %d)", S.players[man].health);
+    for (int k = 0; k < 700; k++) { clock_at(65, t); tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16); }
+    CHECK(R.cars.foes_came == 0, "no cars yet (%d)", R.cars.foes_came);
+    for (int k = 0; k < 300; k++) { clock_at(125, t); tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16); }
+    int man = 0, burn = -1; for (int k = 0; k < MAX_BUGGIES; k++) if (R.cars.foe[k]) { man = R.cars.foe[k]; burn = k; }
+    CHECK(man > 0 && S.players[man].in_vehicle, "their second, one comes");
+    for (int k = 0; k < 250 && burn >= 0 && S.players[man].in_vehicle; k++) { S.buggies[burn].health = 70; R.cars.next_foe_ms = t + 90000u; h->health = R.hero_hp_last = 100; tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16); }
+    CHECK(bigo_cars_foes(&R) == 0 && !S.players[man].in_vehicle && S.players[man].health > 0, "on foot, and still after you (hp %d)", S.players[man].health);
 
     printf("== shoot the driver's car out from under him ==\n");
     fresh_run(t, 0);
-    for (int k = 0; k < 300; k++) { R.heat = 130; R.chaos_ms = t; tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16); }
+    for (int k = 0; k < 300; k++) { clock_at(125, t); tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16); }
     int fk = -1; for (int k = 0; k < MAX_BUGGIES; k++) if (R.cars.foe[k]) fk = k;
     man = fk >= 0 ? R.cars.foe[fk] : 0;
     if (fk >= 0) bigo_cars_shoot(&R, &S, fk, 9999);
@@ -353,7 +353,7 @@ int main(void) {
             float hx = h->x, hy = h->y, hz = h->z, best = 999;
             unsigned a0 = t;
             for (int k = 0; k < 2200; k++) {   /* 35 s; the hero stands and cannot die */
-                R.heat = 130; R.chaos_ms = t; h->health = R.hero_hp_last = 100; h->x = hx; h->y = hy; h->z = hz; h->state = STATE_ALIVE;
+                clock_at(125, t); h->health = R.hero_hp_last = 100; h->x = hx; h->y = hy; h->z = hz; h->state = STATE_ALIVE;
                 tick_cars(); bigo_run_tick(&R, &S, &C, t += 16);
                 R.xp = 0;
                 for (int q = 0; q < MAX_BUGGIES; q++) if (R.cars.foe[q]) {

@@ -135,34 +135,22 @@ int bigo_pickup_radius(void);
 int bigo_pack_noise_m(int);
 int bigo_pack_noise_lock_ms(void);
 int bigo_director_bonus(int);
-int bigo_heat_star(int);
-int bigo_heat_max(void);
-int bigo_heat_zombie_seen(int);
-int bigo_heat_citizen(int);
-int bigo_heat_man(void);
-int bigo_heat_ultimate(int);
-int bigo_heat_ally_seen(void);
-int bigo_heat_cool_delay_ms(void);
-int bigo_heat_cool_tick_ms(void);
-int bigo_heat_cool_amount(int);
-int bigo_heat_gunfire(void);
-int bigo_crow_sight_m(void);
-int bigo_crow_lose_kmh(void);
-int bigo_heat_xp_pct(int);
-int bigo_witness_m(void);
-int bigo_men_count(int);
-int bigo_men_gap_ms(int);
-int bigo_men_hp(void);
+int bigo_men_level(int, int);
+int bigo_men_squad(int, int);
+int bigo_men_every_ms(int, int);
+int bigo_men_max(int);
+int bigo_men_gap_ms(void);
+int bigo_men_hp(int);
 int bigo_men_sight_m(void);
 int bigo_men_range_m(void);
 int bigo_men_cooldown_ms(int);
 int bigo_men_damage(int);
 int bigo_men_hit_pct(void);
 int bigo_men_react_ms(void);
-int bigo_men_xp(void);
+int bigo_men_xp(int);
 int bigo_men_flow(void);
+int bigo_public_beams(int);
 int bigo_citizens(void);
-int bigo_panic_m(int);
 int bigo_zombie_tough_pct(int);
 int bigo_car_soak_pct(void);
 
@@ -226,7 +214,7 @@ const char *bigo_run_card_rule(int c) {
         "Q ALWAYS WORKS",
         "HOLD YOUR FIRE 3 SECONDS AND THEY LOSE YOU. THEN AMBUSH",
         "EVERY FIFTH KILL RISES, YOURS. THEY GO FOR WHAT YOU SHOOT AT",
-        "EVERY STAR IS ONE MORE LASER BEAM",
+        "EVERY ONE OF THE MEN AFTER YOU IS ONE MORE LASER BEAM",
         "RUNNING THEM DOWN MENDS YOUR CAR. CRASHES BARELY HURT IT",
         "BAIL OUT AND THE CAR DRIVES ON UNTIL IT HITS SOMETHING",
         "YOU LAND LIKE A SHELL. THE HIGHER, THE HARDER" };
@@ -242,8 +230,8 @@ const char *bigo_run_card_price(int c) {
         "IT DOES NOT RECHARGE. TEN KILLS BRING IT BACK",
         "WITHOUT FLOW IT COSTS 35 HEALTH",
         "EVERY SHOT WAKES THE WHOLE STREET",
-        "ANYONE WHO SEES THEM CALLS THE MEN",
-        "YOUR HEAT NEVER COOLS",
+        "EVERY SQUAD OF THE MEN HAS ONE MORE",
+        "THE MEN COME NOW, AND TWICE AS OFTEN",
         "ON FOOT YOU BLEED",
         "EVERY CAR YOU LEAVE GOES UP",
         "THE PACK IS SILENT IN THE AIR" };
@@ -287,8 +275,7 @@ void bigo_run_fx(BigoRun *r, int kind, float x0, float y0, float z0, float x1, f
     fx(r, kind, x0, y0, z0, x1, y1, z1, radius, now_ms, ms);
 }
 
-/* what the pack, your zombies and the ultimates go for: the horde, the Giant Zombie Bugs, the enemy scientists. 1 zombie, 2
-   bug, 5 scientist, 0 none of them */
+/* the ones whose fall the run counts through `alive`: 1 zombie, 2 bug, 5 enemy scientist, 0 none of them */
 static int enemy_kind(const ServerState *s, int i) {
     if (i <= 0 || i >= MAX_CLIENTS) return 0;
     const PlayerState *p = &s->players[i];
@@ -296,7 +283,6 @@ static int enemy_kind(const ServerState *s, int i) {
     int role = witness_ai_role_for_player(i);
     return role == WITNESS_AI_ROLE_ZOMBIE ? 1 : role == WITNESS_AI_ROLE_GIANT_BUG ? 2 : role == WITNESS_AI_ROLE_SCIENTIST ? 5 : 0;
 }
-static int is_zombie_alive(const ServerState *s, int i) { return enemy_kind(s, i) != 0; }
 int bigo_run_target_kind(const ServerState *s, int i) {
     int k = enemy_kind(s, i);
     if (k || i <= 0 || i >= MAX_CLIENTS) return k;
@@ -305,11 +291,8 @@ int bigo_run_target_kind(const ServerState *s, int i) {
     int role = witness_ai_role_for_player(i);
     return role == WITNESS_AI_ROLE_CITIZEN ? 3 : role == WITNESS_AI_ROLE_THE_MEN ? 4 : 0;
 }
-/* an Ultimate is aimed: once you are wanted it takes The Men too */
-static int ult_takes(const BigoRun *r, const ServerState *s, int i) {
-    int k = bigo_run_target_kind(s, i);
-    return k == 1 || k == 2 || k == 5 || (k == 4 && r->stars > 0);
-}
+/* what the pack, your zombies and the ultimates go for: all of those and The Men; never a citizen */
+static int is_enemy(const ServerState *s, int i) { int k = bigo_run_target_kind(s, i); return k && k != 3; }
 
 static float dist2(const PlayerState *a, float x, float z) { float dx = a->x - x, dz = a->z - z; return dx * dx + dz * dz; }
 
@@ -353,7 +336,7 @@ static int fire_laser(BigoRun *r, ServerState *s, int beams, float range, int am
         int best = -1;
         float bd = range * range;
         for (int i = 1; i < MAX_CLIENTS; i++) {
-            if (!is_zombie_alive(s, i)) continue;
+            if (!is_enemy(s, i)) continue;
             int dup = 0;
             for (int k = 0; k < hit; k++) dup |= taken[k] == i;
             float d = dist2(&s->players[i], h->x, h->z);
@@ -392,7 +375,7 @@ static int on_aim(const ServerState *s, float range, float wide) {
     float ax, az, bd = 1e9f; int best = -1;
     aim_of(h, &ax, &az);
     for (int i = 1; i < MAX_CLIENTS; i++) {
-        if (!is_zombie_alive(s, i)) continue;
+        if (!is_enemy(s, i)) continue;
         float px = s->players[i].x - h->x, pz = s->players[i].z - h->z, a = px * ax + pz * az, off = fabsf(px * az - pz * ax);
         if (a < 0.0f || a > range || off > wide + a * 0.12f) continue;
         if (a + off * 4.0f < bd) { bd = a + off * 4.0f; best = i; }
@@ -448,7 +431,7 @@ static void fire_rail(BigoRun *r, ServerState *s, float range, unsigned now_ms) 
     int best = -1;
     float bd = range * range;
     for (int i = 1; i < MAX_CLIENTS; i++) {
-        if (!is_zombie_alive(s, i)) continue;
+        if (!is_enemy(s, i)) continue;
         float d = dist2(&s->players[i], h->x, h->z);
         if (d < bd) { bd = d; best = i; }
     }
@@ -465,10 +448,10 @@ static void fire_cannon(BigoRun *r, ServerState *s, float range, unsigned now_ms
     for (int sh = 0; sh < bigo_cannon_shells(r->part[BIGO_PART_CANNON]); sh++) {
         int best = -1, best_n = 0;
         for (int i = 1; i < MAX_CLIENTS; i++) {
-            if (!is_zombie_alive(s, i) || dist2(h, s->players[i].x, s->players[i].z) > range * range) continue;
+            if (!is_enemy(s, i) || dist2(h, s->players[i].x, s->players[i].z) > range * range) continue;
             if (sh && dist2(&s->players[i], ax, az) < rad * rad) continue;
             int c = 0;
-            for (int j = 1; j < MAX_CLIENTS; j++) c += is_zombie_alive(s, j) && dist2(&s->players[j], s->players[i].x, s->players[i].z) < rad * rad;
+            for (int j = 1; j < MAX_CLIENTS; j++) c += is_enemy(s, j) && dist2(&s->players[j], s->players[i].x, s->players[i].z) < rad * rad;
             if (c > best_n) { best_n = c; best = i; }
         }
         if (best < 0) return;
@@ -485,7 +468,6 @@ static int pack_triggered(const ServerState *s) {
     return h->state != STATE_DEAD && ((h->in_shoot && h->reload_timer == 0) || h->is_shooting >= 5);
 }
 
-static void chaos(BigoRun *r, const ServerState *s, int gain, unsigned now_ms);
 static void pack_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt) {
     PlayerState *h = &s->players[0];
     int driving = bigo_cars_driven(s) >= 0, trigger = pack_triggered(s), fight = driving ? -1 : bigo_run_fight_card(r);
@@ -493,14 +475,6 @@ static void pack_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt) {
     int shot = !driving && h->is_shooting >= 5 && r->was_shooting < 5;                    /* a bullet left the gun this frame */
     int last = shot && w == r->last_weapon && r->last_ammo == 1 && ammo == 0;             /* ...and it was the last one */
     r->was_shooting = h->is_shooting; r->last_weapon = w; r->last_ammo = ammo;
-
-    if (shot) {   /* gunfire: everybody hears it, and in front of people it is chaos */
-        r->chaos_ms = now_ms;
-        if (now_ms - r->gunfire_ms >= 1000u) {
-            r->gunfire_ms = now_ms;
-            if (witness_ai_witnesses(s, h->x, h->y, h->z, (float)bigo_witness_m()) > 0) chaos(r, s, bigo_heat_gunfire(), now_ms);
-        }
-    }
 
     /* COLD BLOOD: hold your fire and they lose you */
     if (HAS(COLD_BLOOD)) {
@@ -521,9 +495,9 @@ static void pack_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt) {
     if (fight == BIGO_CARD_LAST_ROUND && last) fire_shell(r, s, now_ms);
     if (fight == BIGO_CARD_DEADEYE && shot && r->still_ms >= (float)bigo_still_ms()) { fire_slug(r, s, now_ms); r->still_ms = 0.0f; }
     if (!trigger) return;
-    if (HAS(PUBLIC_ENEMY) && r->stars > 0 && now_ms >= r->next_star_ms) {
-        if (fire_laser(r, s, r->stars, weapon_range(r, 0), weapon_damage(r, 0), now_ms)) r->card_used[BIGO_CARD_PUBLIC_ENEMY]++;
-        r->next_star_ms = now_ms + (unsigned)weapon_cooldown(r, 0);
+    if (HAS(PUBLIC_ENEMY) && r->men_on > 0 && now_ms >= r->next_public_ms) {
+        if (fire_laser(r, s, bigo_public_beams(r->men_on), weapon_range(r, 0), weapon_damage(r, 0), now_ms)) r->card_used[BIGO_CARD_PUBLIC_ENEMY]++;
+        r->next_public_ms = now_ms + (unsigned)weapon_cooldown(r, 0);
     }
     if (fight == BIGO_CARD_SHARK && speed_of(h) * 112.5f < (float)bigo_shark_kmh()) return;
     if (fight == BIGO_CARD_DEADEYE && speed_of(h) >= 0.08f) return;
@@ -683,11 +657,11 @@ static void strains_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt, 
     /* yours, on them */
     float keep = 1.0f - (float)bigo_splice_frost_pct(r->spliced[BIGO_STRAIN_FROST]) / 100.0f;
     for (int i = 1; i < MAX_CLIENTS; i++) {
-        if (!is_zombie_alive(s, i)) { r->z_frost_ms[i] = r->z_rot_ms[i] = r->z_chill_ms[i] = 0; continue; }
+        if (!is_enemy(s, i)) { r->z_frost_ms[i] = r->z_rot_ms[i] = r->z_chill_ms[i] = 0; continue; }
         PlayerState *zp = &s->players[i];
         float k = now_ms < r->z_frost_ms[i] ? keep : 1.0f;
         if (now_ms < r->z_chill_ms[i]) k *= 1.0f - (float)bigo_cryo_slow_pct(r->part[BIGO_PART_CRYO]) / 100.0f;
-        if (k < 1.0f && r->alive[i]) {
+        if (k < 1.0f && !zp->in_vehicle && (r->alive[i] || r->person[i])) {
             float mx = zp->x - r->last_x[i], mz = zp->z - r->last_z[i];
             if (mx * mx + mz * mz < 64.0f) { zp->x = r->last_x[i] + mx * k; zp->z = r->last_z[i] + mz * k; }
         }
@@ -758,7 +732,7 @@ static void clones_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now
         int t = on_aim(s, 110.0f, 5.0f);
         if (t >= 0) { r->mark = t; r->mark_until_ms = now_ms + 4000u; }
     }
-    if (r->mark && (now_ms >= r->mark_until_ms || !is_zombie_alive(s, r->mark))) r->mark = 0;
+    if (r->mark && (now_ms >= r->mark_until_ms || !is_enemy(s, r->mark))) r->mark = 0;
     int n_ally = 0;
     for (int k = 0; k < BIGO_CLONES_MAX; k++) {
         BigoClone *c = &r->clones[k];
@@ -770,12 +744,12 @@ static void clones_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now
             c->x = h->x + 4.0f; c->z = h->z; c->y = h->y; c->target = -1;
         }
         if (r->mark) c->target = r->mark;   /* every one of yours, whoever raised it */
-        else if (c->target >= 0 && (!is_zombie_alive(s, c->target) || dist2(&s->players[c->target], h->x, h->z) > reach * reach))
+        else if (c->target >= 0 && (!is_enemy(s, c->target) || dist2(&s->players[c->target], h->x, h->z) > reach * reach))
             c->target = -1;
         if (c->target < 0) {   /* the nearest enemy to this one within reach of the hero, spreading out over them */
             float bd = 1e9f;
             for (int i = 1; i < MAX_CLIENTS; i++) {
-                if (!is_zombie_alive(s, i) || dist2(&s->players[i], h->x, h->z) > reach * reach) continue;
+                if (!is_enemy(s, i) || dist2(&s->players[i], h->x, h->z) > reach * reach) continue;
                 float d = dist2(&s->players[i], c->x, c->z);
                 for (int o = 0; o < BIGO_CLONES_MAX; o++)
                     if (o != k && r->clones[o].active && r->clones[o].target == i) d += 400.0f;   /* taken: look further */
@@ -1066,67 +1040,69 @@ int bigo_run_choose(BigoRun *r, int k, unsigned now_ms) {
     return 1;
 }
 
-/* XP and Flow for something you did, with what the Aether Ore, the Battery and running hot add (whole ones, the rest carried) */
+/* XP and Flow for something you did, with what the Aether Ore and the Battery add (whole ones, the rest carried) */
 static void pay(BigoRun *r, int xp, int flow) {
-    r->xp_c += pct(xp * bigo_aether_xp_pct(r->part[BIGO_PART_AETHER]), bigo_heat_xp_pct(r->stars));
+    r->xp_c += xp * bigo_aether_xp_pct(r->part[BIGO_PART_AETHER]);
     r->xp += r->xp_c / 100; r->xp_c %= 100;
     r->flow_c += flow * bigo_battery_flow_pct(r->part[BIGO_PART_BATTERY]);
     r->flow += r->flow_c / 100; r->flow_c %= 100;
     if (r->flow > bigo_flow_max()) r->flow = bigo_flow_max();
 }
 
-/* ---- heat: what the city has seen --------------------------------------------------------------------------------- */
-static void chaos(BigoRun *r, const ServerState *s, int gain, unsigned now_ms) {
-    if (gain <= 0) return;
-    witness_ai_report_hero(s);   /* they ring it in */
-    r->heat += gain;
-    if (r->heat > bigo_heat_max()) r->heat = bigo_heat_max();
-    r->chaos_ms = now_ms ? now_ms : 1u;
-}
-
-void bigo_run_chaos(BigoRun *r, const ServerState *s, int gain, unsigned now_ms) { chaos(r, s, gain, now_ms); }
-
-/* once a frame: cool, count the stars, and hand the street its orders */
-static void heat_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt) {
+/* ---- The Men: a hard enemy on the run's clock ----------------------------------------------------------------------- */
+/* once a frame: send the next squad when it is time, hand the street its orders, count who fell */
+static void men_tick(BigoRun *r, ServerState *s, unsigned now_ms) {
     const PlayerState *h = &s->players[0];
-    unsigned saw = witness_ai_men_saw_hero_ms();
-    int men = r->stars > 0 && saw && now_ms - saw < 600u;
-    if (now_ms - r->crow_look_ms >= 300u) {   /* the crows look three times a second, as The Men do */
-        int car = bigo_cars_driven(s);
-        r->crow_look_ms = now_ms;
-        r->crow_sees = r->stars > 0 && !r->hidden && !(car >= 0 && bigo_cars_kmh(&s->buggies[car]) >= bigo_crow_lose_kmh()) &&
-                       witness_ai_bird_sees_hero(s, (float)bigo_crow_sight_m() * 2.0f);
+    int secs = (int)((now_ms - r->start_ms) / 1000u), was = r->men_level;
+    r->men_level = bigo_men_level(secs, HAS(PUBLIC_ENEMY));
+    if (r->men_level > 0 && (!was || now_ms >= r->next_men_ms)) {
+        int squad = bigo_men_squad(r->men_level, HAS(GRAVEDIGGER)), room = bigo_men_max(r->men_level) - (r->men_on - bigo_cars_foes(r)) - r->men_due;
+        if (squad > room) squad = room;
+        if (squad > 0) {
+            r->men_due += squad;
+            r->men_squads++;
+            toast(r, now_ms, r->men_squads == 1 ? "THE MEN HAVE COME TO SILENCE YOU" : "MORE OF THE MEN ARE COMING");
+        }
+        r->next_men_ms = now_ms + (unsigned)bigo_men_every_ms(r->men_level, HAS(PUBLIC_ENEMY));
     }
-    int seen = men || (r->stars > 0 && r->crow_sees);
-    if (seen || HAS(PUBLIC_ENEMY)) r->chaos_ms = now_ms;   /* a Public Enemy is never forgotten */
-    int unseen = r->chaos_ms ? (int)(now_ms - r->chaos_ms) : bigo_heat_cool_delay_ms(), calm = unseen >= bigo_heat_cool_delay_ms();
-    if (!calm) r->cool_ticks = 0;
-    else while (r->heat > 0 && (unseen - bigo_heat_cool_delay_ms()) / bigo_heat_cool_tick_ms() >= r->cool_ticks) {
-        r->heat -= bigo_heat_cool_amount(r->cool_ticks++);
-        if (r->heat < 0) r->heat = 0;
+    if (r->men_level > 0 && HAS(PUBLIC_ENEMY)) {   /* taken between two squads: they do not wait out the old clock */
+        unsigned most = now_ms + (unsigned)bigo_men_every_ms(r->men_level, 1);
+        if (r->next_men_ms > most) r->next_men_ms = most;
     }
-    int was = r->stars, st = 0;
-    while (st < 5 && r->heat >= bigo_heat_star(st + 1)) st++;
-    r->stars = st;
-    if (st > r->stars_peak) r->stars_peak = st;
-    r->wanted = !st ? BIGO_WANTED_NO : men ? BIGO_WANTED_SEEN : seen ? BIGO_WANTED_CROWS : calm ? BIGO_WANTED_COOLING : BIGO_WANTED_SEARCHING;
-    if (st > was) toast(r, now_ms, st == 1 ? "THE MEN ARE LOOKING FOR YOU" : st == 2 ? "THE MEN WILL SHOOT ON SIGHT" : st == 5 ? "THE WHOLE CITY WANTS YOU DEAD" : "MORE OF THE MEN ARE COMING");
-    else if (was && !st) toast(r, now_ms, "THEY HAVE FORGOTTEN YOU");
+
+    /* who fell since last frame by your hand (the AI's own kills are not yours), who is new, who was left far behind */
+    r->men_on = 0;
+    for (int i = 1; i < MAX_CLIENTS; i++) {
+        const PlayerState *p = &s->players[i];
+        int k = bigo_run_target_kind(s, i), had = r->person[i], down = p->active && (p->state == STATE_DEAD || p->health <= 0);
+        if (had && down && !witness_ai_killed_by_ai(i) && !r->cars.not_yours[i]) {
+            if (had >= 2) {
+                r->men_killed++; r->kills++;
+                pay(r, bigo_men_xp(r->men_level), bigo_men_flow());
+                maybe_shield_pack(r, s, 4, p->x, p->y, p->z, i, now_ms);
+                maybe_launcher(r, 4, p->x, p->y, p->z, i, now_ms);
+            } else r->citizens_killed++;
+        }
+        if (k == 4) {
+            r->men_on++;
+            if (had < 2 && !p->in_vehicle && r->men_due > 0) r->men_due--;   /* one of the squad is here */
+        } else if (had == 2 && !down) r->men_due++;   /* you outran him: he comes round again */
+        r->person[i] = (unsigned char)(k == 3 ? 1 : k != 4 ? 0 : p->in_vehicle ? 3 : 2);
+    }
 
     WitnessCityOrders o;
     memset(&o, 0, sizeof o);
     o.citizens = bigo_citizens();
-    o.men = bigo_men_count(st) + bigo_cars_foes(r);   /* the drivers are extra to the Men on foot */
+    o.men = r->men_on + r->men_due;   /* nobody replaces the fallen before the next squad */
     if (o.citizens > WITNESS_AI_MAX_CITIZENS - o.men) o.citizens = WITNESS_AI_MAX_CITIZENS - o.men;   /* one pool of people: they clear the street */
-    o.men_hp = bigo_men_hp();
-    o.gap_ms = bigo_men_gap_ms(st);
-    o.hunt = st >= 1; o.shoot = st >= 2;
+    o.men_hp = bigo_men_hp(r->men_level);
+    o.gap_ms = bigo_men_gap_ms();
+    o.hunt = r->men_level > 0;
     o.sight_m = (float)bigo_men_sight_m(); o.range_m = (float)bigo_men_range_m();
     o.react_ms = bigo_men_react_ms();
-    o.cooldown_ms = bigo_men_cooldown_ms(st);
-    o.damage = bigo_men_damage(st);
+    o.cooldown_ms = bigo_men_cooldown_ms(r->men_level);
+    o.damage = bigo_men_damage(r->men_level);
     o.hit_pct = bigo_men_hit_pct();
-    o.panic_m = (float)bigo_panic_m(st);
     witness_ai_set_city_orders(&o);
 
     WitnessManShot sh;
@@ -1136,27 +1112,6 @@ static void heat_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt) {
         fx(r, BIGO_FX_SHOT, sh.x0, sh.y0, sh.z0, sh.x1, sh.y1, sh.z1, (float)sh.hit, now_ms, 160u);
         r->men_shots++;
         r->hp_men |= sh.hit;
-    }
-
-    /* people who fell since last frame, by your hand (the AI's own kills are not yours) */
-    for (int i = 1; i < MAX_CLIENTS; i++) {
-        const PlayerState *p = &s->players[i];
-        int k = bigo_run_target_kind(s, i);
-        if (r->person[i] && p->active && (p->state == STATE_DEAD || p->health <= 0) && !witness_ai_killed_by_ai(i) && !r->cars.not_yours[i]) {
-            if (r->person[i] == 2) {
-                r->men_killed++;
-                maybe_shield_pack(r, s, 4, p->x, p->y, p->z, i, now_ms);
-                maybe_launcher(r, 4, p->x, p->y, p->z, i, now_ms);
-                chaos(r, s, bigo_heat_man(), now_ms);
-                r->xp += bigo_men_xp();
-                r->flow += bigo_men_flow();
-                if (r->flow > bigo_flow_max()) r->flow = bigo_flow_max();
-            } else {
-                r->citizens_killed++;
-                chaos(r, s, bigo_heat_citizen(witness_ai_witnesses(s, p->x, p->y, p->z, (float)bigo_witness_m()) > 0), now_ms);
-            }
-        }
-        r->person[i] = (unsigned char)(k == 3 ? 1 : k == 4 ? 2 : 0);
     }
 }
 
@@ -1206,7 +1161,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
             if (h->state == STATE_DEAD) h->state = STATE_ALIVE;
             if (r->will_tier >= 3)   /* what hits you dies */
                 for (int i = 1; i < MAX_CLIENTS; i++)
-                    if (ult_takes(r, s, i) && dist2(&s->players[i], h->x, h->z) < 10.0f * 10.0f) hurt(r, s, i, 9999, now_ms);
+                    if (is_enemy(s, i) && dist2(&s->players[i], h->x, h->z) < 10.0f * 10.0f) hurt(r, s, i, 9999, now_ms);
         } else {
             int back = pct(hit, bigo_bulwark_soak_pct(r->part[BIGO_PART_BULWARK])), car = bigo_cars_driven(s);   /* the Bulwark */
             if (car >= 0) {   /* the bodywork takes it first, and wears */
@@ -1226,13 +1181,13 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
     if (r->freeze_until_ms) {
         if (now_ms < r->freeze_until_ms) {
             for (int i = 1; i < MAX_CLIENTS; i++)
-                if (r->frozen[i] && is_zombie_alive(s, i)) {
+                if (r->frozen[i] && is_enemy(s, i)) {
                     s->players[i].x = r->frozen_x[i]; s->players[i].z = r->frozen_z[i];
                     s->players[i].vx = s->players[i].vz = 0.0f; s->players[i].in_fwd = 0.0f;
                 }
         } else {
             for (int i = 1; i < MAX_CLIENTS; i++) {
-                if (r->frozen[i] && r->freeze_shatter && is_zombie_alive(s, i)) {
+                if (r->frozen[i] && r->freeze_shatter && is_enemy(s, i)) {
                     fx(r, BIGO_FX_SHELL, s->players[i].x, s->players[i].y + 3.0f, s->players[i].z, s->players[i].x,
                        s->players[i].y + 3.0f, s->players[i].z, 6.0f, now_ms, 400u);
                     hurt(r, s, i, 9999, now_ms);
@@ -1267,9 +1222,6 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
     bigo_rivals_tick(r, s, city, now_ms);
     bugs_tick(r, s, city, now_ms, dt);
     bigo_cars_tick(r, s, city, now_ms);
-    if (beat && allies_of(r, -1) > 0 &&
-        witness_ai_witnesses(s, h->x, h->y, h->z, (float)bigo_witness_m()) > 0)
-        chaos(r, s, bigo_heat_ally_seen(), now_ms);   /* you are walking a dead man down the street */
 
     /* kills: every enemy that went down since last frame, whoever dropped it. A zombie that vanished was
        eaten by a bug, or recycled by the director far behind you: no credit. (The recycled ones used to count; from a
@@ -1308,8 +1260,6 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
                     if (!witness_ai_killed_by_ai(i)) maybe_launcher(r, r->strain_of[i] == BIGO_STRAIN_TITAN ? 5 : 1, zp->x, zp->y, zp->z, i, now_ms);
                     if (r->strain_of[i]) { bigo_run_strand(r, zp->x, zp->y, zp->z, r->strain_of[i], now_ms); r->strain_of[i] = 0; }
                     if (!witness_ai_killed_by_ai(i)) maybe_shield_pack(r, s, 1, zp->x, zp->y, zp->z, i, now_ms);
-                    if (!r->cars.not_yours[i] && zp->state == STATE_DEAD && !witness_ai_killed_by_ai(i))   /* who saw you do it? */
-                        chaos(r, s, bigo_heat_zombie_seen(witness_ai_witnesses(s, zp->x, zp->y, zp->z, (float)bigo_witness_m())), now_ms);
                     if (!r->cars.not_yours[i] && !witness_ai_killed_by_ai(i)) {
                         r->breaker_kills++;
                         if (bigo_run_fight_card(r) == BIGO_CARD_BUTCHER && !h->in_vehicle && dist2(zp, h->x, h->z) < (float)(bigo_butcher_touch() * bigo_butcher_touch())) {
@@ -1343,7 +1293,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
     }
 
     body_tick(r, s, now_ms);
-    heat_tick(r, s, now_ms, dt);
+    men_tick(r, s, now_ms);
     memset(r->cars.not_yours, 0, sizeof r->cars.not_yours);
 
     /* pickups */
@@ -1431,12 +1381,11 @@ int bigo_run_fire_ultimate(BigoRun *r, ServerState *s, float aim_yaw, unsigned n
     int dmg = bigo_ult_damage(u, tier);
     unsigned ms = (unsigned)bigo_ult_ms(u, tier);
     r->flow = 0;
-    if (witness_ai_witnesses(s, h->x, h->y, h->z, (float)bigo_witness_m()) > 0) chaos(r, s, bigo_heat_ultimate(tier), now_ms);
     switch (u) {
     case BIGO_ULT_FINAL_SPARK: {
         float fx_ = sinf(aim_yaw * DEG2RAD), fz = cosf(aim_yaw * DEG2RAD), len = 4.0f * rad + 150.0f;
         for (int i = 1; i < MAX_CLIENTS; i++) {
-            if (!ult_takes(r, s, i)) continue;
+            if (!is_enemy(s, i)) continue;
             float px = s->players[i].x - h->x, pz = s->players[i].z - h->z, a = px * fx_ + pz * fz;
             if (a < 0.0f || a > len || fabsf(px * fz - pz * fx_) > rad + 2.0f) continue;
             hurt(r, s, i, dmg, now_ms);
@@ -1448,7 +1397,8 @@ int bigo_run_fire_ultimate(BigoRun *r, ServerState *s, float aim_yaw, unsigned n
         r->freeze_until_ms = now_ms + ms;
         r->freeze_shatter = tier >= 3;
         for (int i = 1; i < MAX_CLIENTS; i++) {
-            r->frozen[i] = (unsigned char)(is_zombie_alive(s, i) && dist2(&s->players[i], h->x, h->z) < rad * rad);
+            r->frozen[i] = (unsigned char)(is_enemy(s, i) && !s->players[i].in_vehicle && dist2(&s->players[i], h->x, h->z) < rad * rad);
+            if (r->frozen[i]) witness_ai_hold_man(i, r->freeze_until_ms);
             r->frozen_x[i] = s->players[i].x; r->frozen_z[i] = s->players[i].z;
         }
         fx(r, BIGO_FX_FREEZE, h->x, h->y + 1.0f, h->z, h->x, h->y + 1.0f, h->z, rad, now_ms, ms);
@@ -1462,7 +1412,7 @@ int bigo_run_fire_ultimate(BigoRun *r, ServerState *s, float aim_yaw, unsigned n
         break;
     case BIGO_ULT_REQUIEM:
         for (int i = 1; i < MAX_CLIENTS; i++)
-            if (ult_takes(r, s, i) && dist2(&s->players[i], h->x, h->z) < rad * rad) hurt(r, s, i, dmg, now_ms);
+            if (is_enemy(s, i) && dist2(&s->players[i], h->x, h->z) < rad * rad) hurt(r, s, i, dmg, now_ms);
         fx(r, BIGO_FX_RING, h->x, h->y + 1.0f, h->z, h->x, h->y + 1.0f, h->z, rad, now_ms, 900u);
         break;
     case BIGO_ULT_WISH:
@@ -1473,7 +1423,7 @@ int bigo_run_fire_ultimate(BigoRun *r, ServerState *s, float aim_yaw, unsigned n
         break;
     default:   /* MONSOON */
         for (int i = 1; i < MAX_CLIENTS; i++) {
-            if (!ult_takes(r, s, i)) continue;
+            if (!is_enemy(s, i)) continue;
             float dx = s->players[i].x - h->x, dz = s->players[i].z - h->z, d = sqrtf(dx * dx + dz * dz);
             if (d > rad || d < 0.01f) continue;
             float push = (rad - d) * 0.6f + 8.0f;
@@ -1517,7 +1467,7 @@ int bigo_run_card_status(const BigoRun *r, const ServerState *s, int c, unsigned
         { int left = bigo_cold_ms() - (int)(now_ms - r->held_ms); snprintf(out, (size_t)n, "HOLD %d", left > 0 ? left / 1000 + 1 : 0); }
         return 0;
     case BIGO_CARD_GRAVEDIGGER: snprintf(out, (size_t)n, "%d WALK", allies_of(r, BIGO_ALLY_GRAVE)); return allies_of(r, BIGO_ALLY_GRAVE) > 0;
-    case BIGO_CARD_PUBLIC_ENEMY: if (r->stars) snprintf(out, (size_t)n, "+%d", r->stars); return r->stars > 0;
+    case BIGO_CARD_PUBLIC_ENEMY: if (r->men_on) snprintf(out, (size_t)n, "+%d", bigo_public_beams(r->men_on)); return r->men_on > 0;
     case BIGO_CARD_GETAWAY: if (!h->in_vehicle && h->health > bigo_getaway_bleed_floor()) snprintf(out, (size_t)n, "BLEEDING"); return h->in_vehicle;
     case BIGO_CARD_CAR_BOMB: if (h->in_vehicle) snprintf(out, (size_t)n, "BAIL OUT"); return h->in_vehicle;
     default: return 0;

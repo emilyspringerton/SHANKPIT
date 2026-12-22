@@ -18,10 +18,8 @@
  *            The world waits.
  *   STRAINS  the horde's specialists. Each leaves its DNA; enough of one strain and it is spliced into you.
  *   RIVALS   enemy scientists do what you do: harvest DNA and breed hordes of their own (bigo_rivals.h).
- *   HEAT     the city answers what it SEES you do (0..600, five stars). A zombie killed in front of people is a little, a
- *            citizen or a Man is a lot. At one star The Men look for you, from two they shoot on sight, and every star
- *            sends more. It heals like the shield: 4 s with no eyes on you (The Men, the crows) and no gunfire, then faster and faster.
- *            Running hot pays more XP. (GTA3's loop on BIG_O's rule: "if they don't see it, it isn't real".)
+ *   THE MEN  come to silence you: from the first minute, in squads on the run's clock, more and quicker every minute. They
+ *            know where you are, shoot, and later drive. A hard enemy, no more: nothing calls them and nothing hides you.
  *   CARS     BEDROCK RACERS rally cars stand in the streets (F in and out): run the horde down; the bodywork takes most
  *            of what is thrown at you until it burns.
  *   DEAD     the run is over: time, kills, level, score, best. A new run is a new city seed.
@@ -140,7 +138,6 @@ typedef struct {
 } BigoRival;
 
 /* what the city makes of you, on the HUD */
-enum { BIGO_WANTED_NO = 0, BIGO_WANTED_SEEN, BIGO_WANTED_SEARCHING, BIGO_WANTED_COOLING, BIGO_WANTED_CROWS };
 
 /* applies `amount` damage to player `slot` (from the hero), the way the host's weapons do (it may kill) */
 typedef void (*BigoDamageFn)(ServerState *s, int slot, int amount, unsigned now_ms);
@@ -162,7 +159,7 @@ typedef struct {
     int last_part;                             /* the newest (the HUD lights it) */
     unsigned char have[BIGO_CARD_COUNT];       /* the cards you hold, 0 / 1 */
     int last_card;                             /* the newest (the HUD lights it) */
-    unsigned next_fire_ms[BIGO_WEAPONS], next_star_ms;   /* each weapon's clock; the Public Enemy's own beams */
+    unsigned next_fire_ms[BIGO_WEAPONS], next_public_ms;   /* each weapon's clock; the Public Enemy's own beams */
     unsigned vat_regrow_ms;                    /* the vat is growing one back until then */
     unsigned z_chill_ms[MAX_CLIENTS];          /* Cryo-Vent: slowed until */
     int max_hp;                                /* 100, until Borrowed Time takes its share */
@@ -215,16 +212,14 @@ typedef struct {
     unsigned toast_until_ms;
     BigoDamageFn damage;
     BigoBlastFn blast;                         /* set by the host after bigo_run_start; NULL = silent */
-    int heat;                                  /* 0..600 */
-    int stars, stars_peak, wanted;             /* BIGO_WANTED_* */
-    int cool_ticks, crow_sees;                 /* ticks of cooling landed; a crow has you */
-    unsigned crow_look_ms, gunfire_ms;
     int packs_dropped, packs_taken;            /* shield packs (shield_packs.h): enemies leave them, they fill the shield */
     float pack_x, pack_y, pack_z;              /* where the last one was taken, for the client's effect */
-    unsigned chaos_ms;                         /* the last eyes on you, shot fired or thing they saw: cooling counts from here */
+    int men_level;                             /* 0 not here yet, 1..5 with the clock */
+    int men_on, men_due, men_squads;           /* alive on the street (drivers too), still walking in, squads sent */
+    unsigned next_men_ms;
     int citizens_killed, men_killed, men_shots;
     int hp_men;                                /* the hero's last hit was a Man's bullet */
-    unsigned char person[MAX_CLIENTS];         /* last frame: 0 no, 1 citizen, 2 Man (alive) */
+    unsigned char person[MAX_CLIENTS];         /* last frame: 0 no, 1 citizen, 2 Man, 3 Man at the wheel (alive) */
     BigoCars cars;
 } BigoRun;
 
@@ -259,7 +254,6 @@ int  bigo_cars_ray(const BigoRun *r, const ServerState *s, float ox, float oy, f
 void bigo_cars_shoot(BigoRun *r, ServerState *s, int k, int amount);
 /* one of your explosions (a rocket, a grenade) near cars */
 void bigo_cars_splash(BigoRun *r, ServerState *s, float x, float y, float z, float radius, int amount);
-void bigo_run_chaos(BigoRun *r, const ServerState *s, int gain, unsigned now_ms);
 int  bigo_cars_bump(const ServerState *s, float x, float y, float z);   /* physics.h's bump hook: a body lies there */
 
 int  bigo_run_tier(const BigoRun *r);              /* 0..3: what Q would fire now */

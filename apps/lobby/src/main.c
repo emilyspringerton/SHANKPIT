@@ -5392,8 +5392,8 @@ static void bigo_frame(unsigned now_ms) {
             {   int nc = 0, nm = 0, dv = bigo_cars_driven(&local_state), cars = 0;
                 for (int i = 1; i < MAX_CLIENTS; i++) { int tk = bigo_run_target_kind(&local_state, i); nc += tk == 3; nm += tk == 4; }
                 for (int i = 0; i < MAX_BUGGIES; i++) cars += local_state.buggies[i].active;
-                SDL_Log("BIG_O: heat %d stars %d wanted %d crow %d; %d citizens %d men (%d/%d killed, %d shots at you); %d cars, driving %d %d km/h hull %d, %d run down",
-                        g_bigo.heat, g_bigo.stars, g_bigo.wanted, g_bigo.crow_sees, nc, nm, g_bigo.citizens_killed, g_bigo.men_killed,
+                SDL_Log("BIG_O: The Men level %d, %d squads, %d on the way; %d citizens %d men (%d/%d killed, %d shots at you); %d cars, driving %d %d km/h hull %d, %d run down",
+                        g_bigo.men_level, g_bigo.men_squads, g_bigo.men_due, nc, nm, g_bigo.citizens_killed, g_bigo.men_killed,
                         g_bigo.men_shots, cars, dv, dv >= 0 ? bigo_cars_kmh(&local_state.buggies[dv]) : 0,
                         dv >= 0 ? local_state.buggies[dv].health : 0, g_bigo.cars.rammed);
             }
@@ -5428,11 +5428,11 @@ static void bigo_frame(unsigned now_ms) {
             next_log = now_ms + (getenv("SHANKPIT_BIGO_DEBUG") ? 3000u : 15000u);
         }
     }
-    /* SHANKPIT_BIGO_HEAT=n (a debug view): the run starts with this much heat on you */
+    /* SHANKPIT_BIGO_CLOCK=s (a debug view): the run starts as if s seconds had gone by */
     {
-        static int lit = 0;
-        const char *eh = getenv("SHANKPIT_BIGO_HEAT");
-        if (!lit && eh && g_bigo.phase == BIGO_PHASE_PLAY) { lit = 1; g_bigo.heat = atoi(eh); g_bigo.chaos_ms = now_ms; witness_ai_set_city_orders(NULL); witness_ai_report_hero(&local_state); }
+        static int wound = 0;
+        const char *ec = getenv("SHANKPIT_BIGO_CLOCK");
+        if (!wound && ec && g_bigo.phase == BIGO_PHASE_PLAY) { wound = 1; g_bigo.start_ms -= (unsigned)atoi(ec) * 1000u; }
     }
     /* SHANKPIT_BIGO_PACKSHOW=1 (a debug view): a shield pack where you stand and one ahead, as the run starts */
     {

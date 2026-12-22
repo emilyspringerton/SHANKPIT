@@ -500,17 +500,15 @@ int main(void) {
         BigoRun P;   /* PUBLIC ENEMY */
         play_run(&P, 42u, t);
         bigo_run_give(&P, BIGO_CARD_PUBLIC_ENEMY);
-        P.stars = P.stars_peak = 2; P.heat = 400;
+        for (int k = 0; k < 2; k++) witness_ai_spawn_the_men(&S, ZONE_PUBLIC, 85, 15, -40.0f, 0.0f, (float)k * 6.0f, t);
+        bigo_run_tick(&P, &S, NULL, t + 50);   /* two of The Men are here */
         int zz[4], hit = 0;
         for (int k = 0; k < 4; k++) zz[k] = zombie_at(20.0f + (float)k, 0.0f, t);
         SETHP(5000);
+        P.shots[0] = 0; P.next_public_ms = 0;
         bigo_run_tick(&P, &S, NULL, t + 100);
         for (int k = 0; k < 4; k++) hit += S.players[zz[k]].health < 5000;
-        CHECK(hit == 2, "two stars, two beams of its own (%d)", hit);
-        int heat = P.heat;
-        h->in_shoot = 0;
-        for (unsigned q = 100; q < 60000; q += 100) bigo_run_tick(&P, &S, NULL, t + q);
-        CHECK(P.heat >= heat, "a minute lying low, and it has not cooled (%d -> %d)", heat, P.heat);
+        CHECK(P.men_on == 2 && hit == 2, "two of The Men, two beams of its own (%d, %d)", P.men_on, hit);
 
         BigoRun W;   /* GETAWAY, on foot */
         play_run(&W, 43u, t);

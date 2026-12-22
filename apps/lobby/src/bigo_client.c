@@ -569,39 +569,8 @@ static void draw_cards(const BigoRun *r, const ServerState *s, unsigned now_ms) 
     text2d_c("PRESS 1 2 OR 3", 640, 40, 2.0f, 1.0f, 1.0f, 1.0f);
 }
 
-/* five stars under the clock, what The Men know, and how to make it stop */
-static void star2d(float cx, float cy, float rad, float r, float g, float b, float a, int solid) {
-    glColor4f(r, g, b, a);
-    glBegin(solid ? GL_TRIANGLE_FAN : GL_LINE_LOOP);
-    if (solid) glVertex2f(cx, cy);
-    for (int i = 0; i <= (solid ? 10 : 9); i++) {
-        float q = (float)i * 0.6283185f, rr = (i & 1) ? rad * 0.42f : rad;
-        glVertex2f(cx + sinf(q) * rr, cy + cosf(q) * rr);
-    }
-    glEnd();
-}
 const char *bigo_client_shield_note = "";     /* main.c says: the shield's own clock, the scent canister's */
 unsigned bigo_client_scent_ms = 0;
-int bigo_heat_cool_delay_ms(void);
-static void draw_heat(const BigoRun *r, unsigned now_ms) {
-    int blink = (now_ms / 250u) & 1u;
-    for (int k = 0; k < 5; k++) {
-        float x = 640.0f + ((float)k - 2.0f) * 34.0f, y = 648.0f;
-        int on = k < r->stars;
-        star2d(x, y, 14.0f, 0.0f, 0.0f, 0.0f, 0.45f, 1);
-        if (on && (r->wanted != BIGO_WANTED_COOLING || blink)) star2d(x, y, 13.0f, 1.0f, 0.82f, 0.2f, 1.0f, 1);
-        star2d(x, y, 13.0f, on ? 1.0f : 0.6f, on ? 0.9f : 0.6f, on ? 0.5f : 0.65f, on ? 1.0f : 0.5f, 0);
-    }
-    if (r->wanted == BIGO_WANTED_SEEN) text2d_c("THE MEN SEE YOU", 640, 626, 1.6f, 1.0f, blink ? 0.25f : 0.5f, 0.25f);
-    else if (r->wanted == BIGO_WANTED_CROWS) text2d_c("THE CROWS SEE YOU   GET UNDER COVER", 640, 626, 1.6f, 1.0f, blink ? 0.55f : 0.75f, 0.3f);
-    else if (r->wanted == BIGO_WANTED_SEARCHING) {   /* the shield's countdown, for your good name */
-        int left = bigo_heat_cool_delay_ms() - (int)(now_ms - r->chaos_ms);
-        char buf[48];
-        snprintf(buf, sizeof buf, "STAY OUT OF SIGHT  %.1f", (float)(left > 0 ? left : 0) / 1000.0f);
-        text2d_c(buf, 640, 626, 1.6f, 1.0f, 0.7f, 0.3f);
-    } else if (r->wanted == BIGO_WANTED_COOLING) text2d_c("THEY ARE LOSING YOU", 640, 626, 1.6f, 0.5f, 0.9f, 1.0f);
-}
-
 void bigo_client_car_hud(const BigoRun *r, const ServerState *s, unsigned now_ms) {
     if (!r || r->phase != BIGO_PHASE_PLAY) return;
     const PlayerState *h = &s->players[0];
@@ -717,7 +686,6 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
     snprintf(buf, sizeof buf, "%02u:%02u", t_ms / 60000u, (t_ms / 1000u) % 60u);
     gh_panel(560, 672, 160, 34);
     gh_text_c(buf, 640, 678, 3.0f, 1.0f, 1.0f, 1.0f);
-    draw_heat(r, now_ms);
     {   /* the bar over the bar: XP. Q and G over it; E is the gun's own */
         float need = (float)bigo_run_xp_needed(r);
         int tier = bigo_run_tier(r);
@@ -762,7 +730,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
                 gh_map_dot(q->x, q->z, 5.0f, cr, cg, cb, 1);
             }
             else if (kind == 2) gh_map_dot(q->x, q->z, 3.6f, 0.6f, 0.95f, 0.3f, 1);
-            else if (kind == 4) gh_map_dot(q->x, q->z, 2.6f, 1.0f, 1.0f, 1.0f, r->stars > 0);
+            else if (kind == 4) gh_map_dot(q->x, q->z, 3.2f, 1.0f, 1.0f, 1.0f, 1);
         }
         if (r->launcher_drop.strain) gh_map_dot(r->launcher_drop.x, r->launcher_drop.z, 3.2f, 1.0f, 0.45f, 0.2f, 1);
         snprintf(under, sizeof under, "%s", bigo_city_district_name(bigo_city_district_of(c, bx, bz)));
@@ -820,7 +788,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         text2d_c(buf, 640, 282, 1.5f, 0.75f, 0.9f, 0.7f);
         snprintf(buf, sizeof buf, "SCIENTISTS  %d CAME  %d KILLED", r->rivals_came, r->rivals_killed);
         text2d_c(buf, 640, 204, 1.5f, 0.85f, 0.85f, 0.95f);
-        snprintf(buf, sizeof buf, "HOTTEST %d STARS   %d OF THE MEN   %d CITIZENS   %d RUN DOWN", r->stars_peak, r->men_killed, r->citizens_killed,
+        snprintf(buf, sizeof buf, "THE MEN  %d KILLED   CITIZENS  %d KILLED   %d RUN DOWN", r->men_killed, r->citizens_killed,
                  r->cars.rammed);
         text2d_c(buf, 640, 256, 1.5f, 1.0f, 0.75f, 0.45f);
         text2d_c("R  A NEW CITY        ESC  BACK", 640, 230, 2.2f, 1.0f, 1.0f, 1.0f);

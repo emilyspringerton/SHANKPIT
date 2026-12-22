@@ -256,27 +256,21 @@ void witness_ai_set_floor_hook(WitnessFloorFn fn);
 typedef int (*WitnessRouteFn)(float fx, float fz, float tx, float tz, float *wx, float *wz);
 void witness_ai_set_route_hook(WitnessRouteFn fn);
 
-/* ---- a city that answers (BIG_O, founder 2026-12-21: "a GTA3 style city that responds to you ... the men should try to
- * kill you if you cause too much chaos") -- the host's standing orders for the street. NULL = none: citizens and The Men
+/* ---- the street's standing orders from a host (BIG_O, founder 2026-12-22: "the men can just be a hard enemy that comes
+ * and tries to silence you") -- NULL = none: citizens and The Men
  * behave as they always have. The numbers are the host's PARENA rules; this file only carries them out. */
 typedef struct {
     int citizens, men;         /* how many of each to keep on the street */
     int men_hp;
     int gap_ms;                /* between arrivals */
-    int hunt;                  /* The Men look for the hero: share his last seen place by radio, search round it */
-    int shoot;                 /* ...and shoot on sight */
+    int hunt;                  /* The Men come for the hero: they know where he is, and shoot on sight */
     float sight_m, range_m;
     int react_ms;              /* from first sight to the first shot */
     int cooldown_ms, damage, hit_pct;
-    float panic_m;             /* citizens run from the hero inside this; 0 = they do not mind him */
 } WitnessCityOrders;
 void witness_ai_set_city_orders(const WitnessCityOrders *o);
-/* living people (citizens and The Men) within `range` of a point who have a clear line to it */
-int witness_ai_witnesses(const ServerState *s, float x, float y, float z, float range);
-/* somebody rings it in: The Men on the hunt make for where the hero is now */
-void witness_ai_report_hero(const ServerState *s);
-/* when a Man last had eyes on the hero; 0 = never */
-unsigned int witness_ai_men_saw_hero_ms(void);
+/* one of The Men can do nothing until then (frozen solid) */
+void witness_ai_hold_man(int player_id, unsigned int until_ms);
 /* 1 if the last death of this slot was the AI's own work (a zombie's bite, a Man's fists), not the hero's */
 int witness_ai_killed_by_ai(int player_id);
 /* The Men's shots, oldest first: 1 and a shot, or 0 when there are no more (the host draws and hears them) */
@@ -320,8 +314,6 @@ void witness_ai_fill_hero_shield(ServerState *s, unsigned int now_ms);   /* a sh
  * its very first call. Returns the player slot id or -1. */
 int witness_ai_spawn_bird(ServerState *s, float x, float y, float z, unsigned int now_ms);
 int witness_ai_bird_count(void);
-/* 1 when a crow within `range` units has a clear line to the hero (BIG_O: they keep the heat on you) */
-int witness_ai_bird_sees_hero(const ServerState *s, float range);
 
 /* witness_ai_sync_zones -- BIG_O engine merge phase 7c. Real, live consumer of
  * level_boxes_zone_for_position (packages/world/level_boxes.h): for every active citizen,

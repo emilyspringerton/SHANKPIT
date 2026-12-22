@@ -76,7 +76,7 @@ static void bot(Bot *b, const Skill *k, Pad *p, unsigned t) {
         float push_x = 0, push_z = 0; int crowd = 0;
         for (int i = 1; i < MAX_CLIENTS; i++) {
             int kind = bigo_run_target_kind(&local_state, i);
-            if (!kind || kind == 3 || (kind == 4 && R.stars < 1)) continue;
+            if (!kind || kind == 3) continue;
             const PlayerState *q = &local_state.players[i];
             float dx = q->x - h->x, dz = q->z - h->z, d2 = dx * dx + dz * dz, d = sqrtf(d2) + 0.1f;
             if (d < b->near_m) b->near_m = d;
@@ -143,8 +143,7 @@ static void bot(Bot *b, const Skill *k, Pad *p, unsigned t) {
     if (R.phase == BIGO_PHASE_PLAY && bigo_run_tier(&R) >= 1 && (h->health < 45 || bigo_run_tier(&R) >= 2)) bigo_run_fire_ultimate(&R, &local_state, b->yaw + 180.0f, t);
 }
 
-static long g_hot[8]; static float g_star_s;   /* frames with stars, by who has eyes on you */
-typedef struct { float secs; int kills, level, stars, packs, died; float lvl_s[24]; int k60, k120; int have[BIGO_CARD_COUNT], used[BIGO_CARD_COUNT], part[BIGO_PART_COUNT], came, fell; int hurt[2], dna[BIGO_STRAINS], spl[BIGO_STRAINS], rockets; float low; } Out;
+typedef struct { float secs; int kills, level, squads, men, packs, died; float lvl_s[24]; int k60, k120; int have[BIGO_CARD_COUNT], used[BIGO_CARD_COUNT], part[BIGO_PART_COUNT], came, fell; int hurt[2], dna[BIGO_STRAINS], spl[BIGO_STRAINS], rockets; float low; } Out;
 
 static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
     memset(o, 0, sizeof *o);
@@ -192,14 +191,13 @@ static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
         for (; lv < R.level && lv < 24; lv++) o->lvl_s[lv] = (float)played / 1000.0f;
         if (played == 60000u) o->k60 = R.kills;
         if (played == 120000u) o->k120 = R.kills;
-        if (R.stars) { g_hot[R.wanted]++; g_star_s += (float)R.stars; }
         int now = h->health + h->shield;
         if (now < hp) o->hurt[R.hp_men ? 1 : 0] += hp - now;
         if (h->health < 40) o->low += 0.016f;
         hp = now;
         if (bigo_city_needs_refresh(&C, h->x, h->z)) { bigo_city_build_at(&C, &L, h->x, h->z); load(); }
     }
-    o->secs = (float)played / 1000.0f; o->kills = R.kills; o->level = R.level; o->stars = R.stars_peak; o->packs = R.packs_taken;
+    o->secs = (float)played / 1000.0f; o->kills = R.kills; o->level = R.level; o->squads = R.men_squads; o->men = R.men_killed; o->packs = R.packs_taken;
     o->died = R.phase == BIGO_PHASE_DEAD; o->rockets = R.launcher;
     for (int i = 0; i < BIGO_STRAINS; i++) { o->dna[i] = R.harvested[i]; o->spl[i] = R.spliced[i]; }
     for (int i = 0; i < BIGO_PART_COUNT; i++) o->part[i] = R.part[i];
@@ -221,16 +219,14 @@ int main(int argc, char **argv) {
         if (only >= 0 && sk != only) continue;
         for (int i = 0; i < seeds; i++) {
             play((unsigned)(first + i), &SKILLS[sk], max_s, pick, &o[i]);
-            if (getenv("CSV")) printf("RUN %s seed %d: %.0f s%s, %d kills, level %d, first card %.0f s, second %.0f s, %d stars, hurt %d by the horde %d by The Men\n",
-                SKILLS[sk].name, first + i, o[i].secs, o[i].died ? "" : " (alive)", o[i].kills, o[i].level + 1, o[i].lvl_s[0], o[i].lvl_s[1], o[i].stars, o[i].hurt[0], o[i].hurt[1]);
+            if (getenv("CSV")) printf("RUN %s seed %d: %.0f s%s, %d kills, level %d, first card %.0f s, second %.0f s, %d squads (%d Men killed), hurt %d by the horde %d by The Men\n",
+                SKILLS[sk].name, first + i, o[i].secs, o[i].died ? "" : " (alive)", o[i].kills, o[i].level + 1, o[i].lvl_s[0], o[i].lvl_s[1], o[i].squads, o[i].men, o[i].hurt[0], o[i].hurt[1]);
         }
         float v[256]; int n = 0, dead = 0, d60 = 0; long hz = 0, hm = 0;
         for (int i = 0; i < seeds; i++) { v[n++] = o[i].secs; dead += o[i].died; d60 += o[i].died && o[i].secs < 60.0f; hz += o[i].hurt[0]; hm += o[i].hurt[1]; }
         float q1, q3, m = med(v, n); q1 = v[n / 4]; q3 = v[n * 3 / 4];
-        { long hot = 0; for (int w = 0; w < 8; w++) hot += g_hot[w];
-          if (hot) printf("   hot %.0f s a run at %.1f stars: The Men see you %ld%%, a crow %ld%%, 4 s clock %ld%%, cooling %ld%%\n", (float)hot * 0.016f / (float)seeds, g_star_s / (float)hot,
-                 100 * g_hot[BIGO_WANTED_SEEN] / hot, 100 * g_hot[BIGO_WANTED_CROWS] / hot, 100 * g_hot[BIGO_WANTED_SEARCHING] / hot, 100 * g_hot[BIGO_WANTED_COOLING] / hot);
-          memset(g_hot, 0, sizeof g_hot); g_star_s = 0; }
+        { float sq = 0, mk = 0; for (int i = 0; i < seeds; i++) { sq += (float)o[i].squads; mk += (float)o[i].men; }
+          printf("   The Men: %.1f squads a run, %.1f of them killed\n", sq / (float)seeds, mk / (float)seeds); }
         printf("SKILL %-4s  lives %.0f s (quarter under %.0f, quarter over %.0f), %d of %d died, %d inside a minute; %ld%% of the damage from The Men\n",
                SKILLS[sk].name, m, q1, q3, dead, seeds, d60, hz + hm ? hm * 100 / (hz + hm) : 0);
         printf("   offer n at (s, runs that got it):");

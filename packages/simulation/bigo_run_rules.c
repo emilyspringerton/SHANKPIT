@@ -113,34 +113,22 @@ int bigo_launcher_drop_permille(int);
 int bigo_shield_reach_dm(int);
 int bigo_director_kill_memory_ms();
 int bigo_director_bonus(int);
-int bigo_heat_star(int);
-int bigo_heat_max();
-int bigo_heat_zombie_seen(int);
-int bigo_heat_citizen(int);
-int bigo_heat_man();
-int bigo_heat_ultimate(int);
-int bigo_heat_ally_seen();
-int bigo_heat_cool_delay_ms();
-int bigo_heat_cool_tick_ms();
-int bigo_heat_cool_amount(int);
-int bigo_heat_gunfire();
-int bigo_crow_sight_m();
-int bigo_crow_lose_kmh();
-int bigo_heat_xp_pct(int);
-int bigo_witness_m();
-int bigo_men_count(int);
-int bigo_men_gap_ms(int);
-int bigo_men_hp();
+int bigo_men_level(int, int);
+int bigo_men_squad(int, int);
+int bigo_men_every_ms(int, int);
+int bigo_men_max(int);
+int bigo_men_gap_ms();
+int bigo_men_hp(int);
 int bigo_men_sight_m();
 int bigo_men_range_m();
 int bigo_men_cooldown_ms(int);
 int bigo_men_damage(int);
 int bigo_men_hit_pct();
 int bigo_men_react_ms();
-int bigo_men_xp();
+int bigo_men_xp(int);
 int bigo_men_flow();
+int bigo_public_beams(int);
 int bigo_citizens();
-int bigo_panic_m(int);
 int bigo_zombie_tough_pct(int);
 int bigo_ram_min_kmh();
 int bigo_ram_damage(int);
@@ -161,7 +149,6 @@ int bigo_blast_m();
 int bigo_blast_damage();
 int bigo_blast_hero_pct();
 int bigo_blast_car_pct();
-int bigo_heat_blast();
 int bigo_men_cars(int);
 int bigo_men_car_gap_ms(int);
 int bigo_men_car_kmh(int);
@@ -702,88 +689,28 @@ int bigo_director_bonus(int seconds __attribute__((unused))) {
     return ((seconds / 10) - 10);
 }
 
-int bigo_heat_star(int star __attribute__((unused))) {
-    return ((star <= 0) ? 0 : ((star == 1) ? 50 : ((star == 2) ? 120 : ((star == 3) ? 220 : ((star == 4) ? 350 : ((star == 5) ? 500 : 9999))))));
+int bigo_men_level(int seconds __attribute__((unused)), int public __attribute__((unused))) {
+    return ((seconds < 60) ? ((public > 0) ? 1 : 0) : ((seconds > 300) ? 5 : (seconds / 60)));
 }
 
-int bigo_heat_max(void) {
-    return 600;
+int bigo_men_squad(int level __attribute__((unused)), int graves __attribute__((unused))) {
+    return (((graves > 0) ? 1 : 0) + ((level <= 1) ? 1 : ((level <= 3) ? 2 : ((level == 4) ? 3 : 4))));
 }
 
-int bigo_heat_zombie_seen(int witnesses __attribute__((unused))) {
-    if ((witnesses > 3)) {
-    return 3;
-    } else {
-    return witnesses;
-    }
+int bigo_men_every_ms(int level __attribute__((unused)), int public __attribute__((unused))) {
+    return ((44000 - (level * 4000)) / ((public > 0) ? 2 : 1));
 }
 
-int bigo_heat_citizen(int seen __attribute__((unused))) {
-    if ((seen > 0)) {
-    return 45;
-    } else {
-    return 12;
-    }
+int bigo_men_max(int level __attribute__((unused))) {
+    return (level + 2);
 }
 
-int bigo_heat_man(void) {
-    return 50;
+int bigo_men_gap_ms(void) {
+    return 900;
 }
 
-int bigo_heat_ultimate(int tier __attribute__((unused))) {
-    return (tier * 12);
-}
-
-int bigo_heat_ally_seen(void) {
-    return 2;
-}
-
-int bigo_heat_cool_delay_ms(void) {
-    return 4000;
-}
-
-int bigo_heat_cool_tick_ms(void) {
-    return 1000;
-}
-
-int bigo_heat_cool_amount(int tick __attribute__((unused))) {
-    if ((tick > 8)) {
-    return 40;
-    } else {
-    return (4 * (tick + 1));
-    }
-}
-
-int bigo_heat_gunfire(void) {
-    return 2;
-}
-
-int bigo_crow_sight_m(void) {
-    return 35;
-}
-
-int bigo_crow_lose_kmh(void) {
-    return 70;
-}
-
-int bigo_heat_xp_pct(int stars __attribute__((unused))) {
-    return (100 + (stars * 15));
-}
-
-int bigo_witness_m(void) {
-    return 60;
-}
-
-int bigo_men_count(int stars __attribute__((unused))) {
-    return ((stars <= 1) ? 2 : ((stars == 2) ? 3 : ((stars == 3) ? 5 : ((stars == 4) ? 6 : 8))));
-}
-
-int bigo_men_gap_ms(int stars __attribute__((unused))) {
-    return (1500 - (stars * 120));
-}
-
-int bigo_men_hp(void) {
-    return 160;
+int bigo_men_hp(int level __attribute__((unused))) {
+    return (200 + (level * 40));
 }
 
 int bigo_men_sight_m(void) {
@@ -794,12 +721,12 @@ int bigo_men_range_m(void) {
     return 70;
 }
 
-int bigo_men_cooldown_ms(int stars __attribute__((unused))) {
-    return (1400 - (stars * 100));
+int bigo_men_cooldown_ms(int level __attribute__((unused))) {
+    return (1400 - (level * 100));
 }
 
-int bigo_men_damage(int stars __attribute__((unused))) {
-    return (4 + stars);
+int bigo_men_damage(int level __attribute__((unused))) {
+    return (4 + level);
 }
 
 int bigo_men_hit_pct(void) {
@@ -810,24 +737,24 @@ int bigo_men_react_ms(void) {
     return 700;
 }
 
-int bigo_men_xp(void) {
-    return 5;
+int bigo_men_xp(int level __attribute__((unused))) {
+    return (6 + (level * 2));
 }
 
 int bigo_men_flow(void) {
-    return 15;
+    return 25;
+}
+
+int bigo_public_beams(int men __attribute__((unused))) {
+    if ((men > 5)) {
+    return 5;
+    } else {
+    return men;
+    }
 }
 
 int bigo_citizens(void) {
     return 8;
-}
-
-int bigo_panic_m(int stars __attribute__((unused))) {
-    if ((stars > 0)) {
-    return 30;
-    } else {
-    return 0;
-    }
 }
 
 int bigo_zombie_tough_pct(int seconds __attribute__((unused))) {
@@ -934,20 +861,16 @@ int bigo_blast_car_pct(void) {
     return 100;
 }
 
-int bigo_heat_blast(void) {
-    return 15;
+int bigo_men_cars(int level __attribute__((unused))) {
+    return ((level <= 1) ? 0 : ((level <= 3) ? 1 : ((level == 4) ? 2 : 3)));
 }
 
-int bigo_men_cars(int stars __attribute__((unused))) {
-    return ((stars <= 1) ? 0 : ((stars <= 3) ? 1 : ((stars == 4) ? 2 : 3)));
+int bigo_men_car_gap_ms(int level __attribute__((unused))) {
+    return (22000 - (level * 3000));
 }
 
-int bigo_men_car_gap_ms(int stars __attribute__((unused))) {
-    return (22000 - (stars * 3000));
-}
-
-int bigo_men_car_kmh(int stars __attribute__((unused))) {
-    return (65 + (stars * 9));
+int bigo_men_car_kmh(int level __attribute__((unused))) {
+    return (65 + (level * 9));
 }
 
 int bigo_men_car_ram_pct(void) {

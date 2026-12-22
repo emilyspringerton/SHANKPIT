@@ -205,8 +205,8 @@ rule with a price (founder: "they should impact how you play the game"). The par
 | | BREAKER | your shield breaking blasts everything near | it does not recharge; ten kills restore it |
 | | BLOOD PRICE | Q always works | 35 health when you have no Flow |
 | | COLD BLOOD | hold fire 3 s and they lose you; your next shot is an ambush | every shot wakes the street |
-| What you are to the city | GRAVEDIGGER | every fifth kill rises yours and goes for what you shoot at | anyone who sees them calls The Men |
-| | PUBLIC ENEMY | every heat star is one more beam | your heat never cools |
+| What you are to the city | GRAVEDIGGER | every fifth kill rises yours and goes for what you shoot at | every squad of The Men has one more |
+| | PUBLIC ENEMY | each of The Men after you is one more beam (five at most) | they come now, and twice as often |
 | | GETAWAY | running them down mends the car, crashes barely hurt it | on foot you bleed, down to 25 |
 | | CAR BOMB | bail out: the car drives on and goes up where it hits | every car you leave goes up |
 | | METEOR | you land like a shell, the higher the harder | the pack is silent in the air |
@@ -252,7 +252,7 @@ player lives 140 s (median; 122 s before), a fair one 121 s (93 s). The first of
 second at 62-74 s. The weak end is about as it was (a quarter of the runs end by 77-97 s; 65-94 before), but the strong end is
 stronger: 10 of the 28 bots were still alive at 5 minutes, against 1 of 28. The
 powers are not evened out, on the founder's word.
-The bot does not drive, climb or hide, so it says nothing about GETAWAY, CAR BOMB, CLIMBER DNA or losing your stars. None of
+The bot does not drive, climb or hide, so it says nothing about GETAWAY, CAR BOMB or CLIMBER DNA. None of
 this has been play-tested by hand.
 
 ## APOCALYPSE_CITY: your horde against theirs, with heroes (2026-12-22)
@@ -275,24 +275,22 @@ mode after play". **Offline for now, against a bot.** The second tile on the men
 **The match HUD** (PLAY and APOCALYPSE_CITY; founder: "less overlapping text more like wow"): your portrait with health and shield just left
 of the crosshair (your rival's on the right), a round minimap with a tracker under it, icon buttons with a cooldown sweep, pictures of the guns on the action bar. `apps/lobby/src/game_hud.c`.
 
-**The city answers (founder: "this version is too easy lets evolve towards building this as a GTA3 style city that
-responds to you ... the men should try to kill you if you cause too much chaos").** Citizens and The Men walk the streets.
-What somebody **sees** you do is heat (within 60 m, nothing in the way): a zombie killed in public, a citizen, one of The
-Men, an Ultimate. Heat is up to five stars under the clock.
-- **One star:** The Men come looking. **Two or more:** they shoot on sight, and each star brings more of them (3 to 8),
-  faster and harder. Being seen again rings in where you are.
+**The Men (founder 2026-12-22: "this isnt a stealth game it turns out the men can just be a hard enemy that comes and tries to
+silence you").** Heat, stars, witnesses and the crows' eyes are gone. Nothing you do calls The Men and nothing hides you.
+- **They come on the clock:** the first after a minute, then a squad every 40 s, sooner and bigger every minute, up to four every 24 s
+  after five minutes. The ones you kill are not replaced before the next squad.
+- **They know where you are,** walk to you by the streets and shoot on sight from 70 m, harder and faster every minute. A zombie has about 60 health;
+  a Man has 240 at first, 400 later.
+- **They are enemies like the rest:** your pack, your zombies and your Ultimates go for them, frost slows them, Glacial Prison holds them.
+  One pays 8 to 16 XP and 25 Flow. They used to be left alone by the pack.
+- **Citizens** still walk the streets. Killing one costs nothing. Crows are scenery.
 - **Shield packs:** the queue mode's, dropped now and then by what you kill (zombies 4 %, The Men 25 %, giant bugs 40 %).
   Walk or drive over one to fill your shield.
-- **It heals like your shield** (2026-12-22, no key to press): 4 s with nobody's eyes on you and heat starts to fall once a
-  second, 4, 8, 12 and up to 40 at a time. One star is gone in about 9 s, five in about 21. The Men seeing you, a **crow** seeing
-  you (35 m, in a clear line), or firing your gun starts it over. A roof, a wall or a doorway hides you from the crows; so
-  does a car above 70 km/h. Under the stars it says who sees you, or counts the 4 s down.
-- **Gunfire** in front of people is heat by itself, 2 a second. Running hot pays 15 % more XP per star.
 - The horde also hardens with time: from the first minute, 1 % more health a second, six times at most.
 
 **Cars (founder: "the city should have the bedrock racer cars and it should let you drive them through the zombie
 horde").** BEDROCK RACERS cars are parked in the streets, always one near the start. **F** gets in and out, W/S/A/D drive,
-Space is the handbrake. Running things over scales with speed and counts as yours, heat included. The bodywork takes
+Space is the handbrake. Running things over scales with speed and counts as yours. The bodywork takes
 70 % of a hit on your health and wears out. These cars have a long-travel **suspension** (`BuggyState.susp`,
 numbers in `rally_rules.prn`): they ride over bodies, kerbs and blocks up to about 1.2 m, and lean with the ground.
 Race cars are untouched by it.
@@ -302,16 +300,16 @@ Race cars are untouched by it.
   120 destroys it, throws you out and takes 45 health.
 - **They fly and they corner.** Sprung cars have their own low gravity: about 1 s in the air off a ramp that gave 0.2 s
   before. On the throttle they turn 15-40 % tighter between 20 and 100 km/h; top speed is about the same.
-- **The Men drive** from two stars: one black car, two at four stars, three at five. They follow the streets, slow for corners, run
-  you over, and come round again. Shoot the car out from under them, or lose the heat and they pull up and get out.
+- **The Men drive** from the second minute: one black car, two in the fourth, three from the fifth. They follow the streets, slow for
+  corners, run you over, and come round again. Shoot the car out from under them; when it burns they get out and walk.
 
 - **Fixed for every wheeled car:** a ramp box was a solid wall to vehicles. Wheels now read the ramp's real surface.
 - **Fixed for every mode with a shield: zombies, bugs and The Men could not hurt you.** The hit never told the shield's regen
   clock, so the next tick put the whole shield back. The headless tests did not run the regen and never saw it.
-- **Tests:** `make test-bigo-heat` (26 checks), `make test-bigo-cars` (43, the real vehicle physics).
-  `SHANKPIT_BIGO_HEAT=n` starts a run hot (debug).
+- **Tests:** `make test-bigo-men` (25 checks), `make test-bigo-cars` (42, the real vehicle physics).
+  `SHANKPIT_BIGO_CLOCK=s` starts a run as if s seconds had gone by (debug).
 - **Verified in the real client** under Xvfb: getting in, driving at 159 km/h over zombies and a Man, The Men hunting and
-  shooting; an idle hero at four stars dies at 26 s; a parked car
+  shooting; a parked car
   shot until it blew up; a car driven into walls until it did; The Men's car reaching the hero through the streets. **Not tested:** by hand, with sound, or on a gamepad. The other modes the
   two fixes reach (nextown ZOMBIES, SURVIVAL) are harder now and have only been checked by their test suites.
 
