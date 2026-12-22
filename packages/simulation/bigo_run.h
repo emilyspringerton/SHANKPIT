@@ -18,7 +18,7 @@
  *            The world waits.
  *   STRAINS  the horde's specialists. Each leaves its DNA; enough of one strain and it is spliced into you.
  *   RIVALS   enemy scientists do what you do: harvest DNA and breed hordes of their own (bigo_rivals.h).
- *   THE MEN  come to silence you: from the first minute, in squads on the run's clock, more and quicker every minute. They
+ *   THE MEN  come to silence you: from 1:30, in squads on the run's clock, more and quicker every minute. They
  *            know where you are, shoot, and later drive. A hard enemy, no more: nothing calls them and nothing hides you.
  *   CARS     BEDROCK RACERS rally cars stand in the streets (F in and out): run the horde down; the bodywork takes most
  *            of what is thrown at you until it burns.

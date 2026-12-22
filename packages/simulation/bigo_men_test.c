@@ -65,14 +65,14 @@ int main(void) {
 
     printf("== nothing you do calls them: the clock does ==\n");
     world(t);
-    for (int k = 0; k < 1100; k++) {   /* 55 s of murder in broad daylight */
+    for (int k = 0; k < 1700; k++) {   /* 85 s of murder in broad daylight */
         whole(); no_horde();
         if (k % 100 == 50) for (int i = 1; i < MAX_CLIENTS; i++) if (bigo_run_target_kind(&S, i) == 3) { kill_it(i); break; }
         bigo_run_tick(&R, &S, NULL, t += 50); witness_ai_zombies_tick(&S, t);
     }
     CHECK(R.citizens_killed >= 9 && men_alive() == 0 && R.men_squads == 0, "%d citizens dead in the street and nobody came (%d Men)", R.citizens_killed, men_alive());
     for (int k = 0; k < 160; k++) { whole(); no_horde(); bigo_run_tick(&R, &S, NULL, t += 50); witness_ai_zombies_tick(&S, t); }
-    CHECK(R.men_squads == 1 && R.men_level == 1 && men_alive() == bigo_men_squad(1, 0), "a minute in, the first squad (%d alive)", men_alive());
+    CHECK(R.men_squads == 1 && R.men_level == 1 && men_alive() == bigo_men_squad(1, 0), "a minute and a half in, the first squad (%d alive)", men_alive());
 
     printf("== the fallen are not replaced before the next squad ==\n");
     for (int i = 1; i < MAX_CLIENTS; i++) if (bigo_run_target_kind(&S, i) == 4) kill_it(i);
@@ -84,18 +84,19 @@ int main(void) {
 
     printf("== more of them every minute, up to a point ==\n");
     for (int lv = 1; lv <= 5; lv += 2) {
-        world(t); at(lv * 60 + 1, t);
+        world(t); at(lv * 60 + 31, t);
         for (int k = 0; k < 4000; k++) {   /* 200 s of not fighting back, the clock held */
-            whole(); no_horde(); at(lv * 60 + 1, t);
+            whole(); no_horde(); at(lv * 60 + 31, t);
+            for (int i = 1; i < MAX_CLIENTS && k % 200 == 0; i++) if (bigo_run_target_kind(&S, i) == 3) { kill_it(i); break; }   /* citizens die here; they share the pool of sixteen */
             bigo_run_tick(&R, &S, NULL, t += 50); witness_ai_zombies_tick(&S, t);
         }
         int drivers = bigo_cars_foes(&R);
         CHECK(R.men_level == lv && men_alive() - drivers <= bigo_men_max(lv) && men_alive() - drivers >= bigo_men_max(lv) - 1 && (drivers > 0) == (lv >= 2),
-              "minute %d: %d on foot (at most %d), %d driving", lv, men_alive() - drivers, bigo_men_max(lv), drivers);
+              "level %d: %d on foot (at most %d), %d driving", lv, men_alive() - drivers, bigo_men_max(lv), drivers);
     }
 
     printf("== he knows where you are: from 160 m off, round a wall ==\n");
-    world(t); at(65, t);
+    world(t); at(95, t);
     nbox = 2; boxes[1] = (TBox){ 80, 10, 0, 4, 40, 60 };
     int m = man(160, 0, t);
     unsigned t0 = t, first = 0;
@@ -103,7 +104,7 @@ int main(void) {
     CHECK(first, "he came and opened fire after %.1f s (x %.0f z %.0f)", first ? (first - t0) / 1000.0 : -1.0, (double)S.players[m].x, (double)S.players[m].z);
 
     printf("== and can kill you ==\n");
-    world(t); at(305, t);
+    world(t); at(335, t);
     man(60, 0, t); man(-50, 0, t); man(0, 50, t); man(0, -50, t);
     S.players[0].in_shoot = 0; t0 = t;
     for (int k = 0; k < 1200 && R.phase == BIGO_PHASE_PLAY; k++) { witness_ai_tick(&S, t += 50); walk(0.05f); bigo_run_tick(&R, &S, NULL, t); }
@@ -111,7 +112,7 @@ int main(void) {
     printf("   dead in %.1f s, %d shots\n", (t - t0) / 1000.0, R.men_shots);
 
     printf("== an enemy like the others: the pack shoots him, he is worth more than a zombie ==\n");
-    world(t); at(125, t);
+    world(t); at(155, t);
     bigo_run_tick(&R, &S, NULL, t += 16);
     m = man(30, 0, t);
     CHECK(S.players[m].health == bigo_men_hp(2), "tough (%d)", S.players[m].health);
@@ -124,7 +125,7 @@ int main(void) {
     CHECK(S.players[c].health == chp, "and left the citizen beside him alone (%d)", S.players[c].health);
 
     printf("== frozen solid he does not shoot ==\n");
-    world(t); at(125, t);
+    world(t); at(155, t);
     m = man(30, 0, t);
     bigo_run_tick(&R, &S, NULL, t += 16);
     R.ult = BIGO_ULT_GLACIAL_PRISON; R.flow = 100;
@@ -141,7 +142,7 @@ int main(void) {
     bigo_run_tick(&R, &S, NULL, t += 16);
     CHECK(R.men_squads == 1 && R.next_men_ms - t <= (unsigned)bigo_men_every_ms(1, 0) / 2u, "PUBLIC ENEMY: ten seconds in and they are on their way, twice as often");
     CHECK(bigo_men_squad(1, 1) == bigo_men_squad(1, 0) + 1 && bigo_men_squad(5, 1) == bigo_men_squad(5, 0) + 1, "GRAVEDIGGER: one more in every squad");
-    world(t); at(200, t); R.next_men_ms = t + 30000u; R.men_level = 3;
+    world(t); at(215, t); R.next_men_ms = t + 30000u; R.men_level = 3;
     bigo_run_give(&R, BIGO_CARD_PUBLIC_ENEMY);
     bigo_run_tick(&R, &S, NULL, t += 16);
     CHECK(R.next_men_ms <= t + (unsigned)bigo_men_every_ms(3, 1), "taken between two squads, the wait is cut");
@@ -165,7 +166,7 @@ int main(void) {
     S.players[z].active = 0;
     bigo_run_tick(&R, &S, NULL, t += 16);
     CHECK(R.kills == 0, "a zombie recycled: no credit (%d)", R.kills);
-    world(t); at(65, t); R.men_level = 1; R.next_men_ms = t + 900000u;
+    world(t); at(95, t); R.men_level = 1; R.next_men_ms = t + 900000u;
     m = man(100, 0, t);
     bigo_run_tick(&R, &S, NULL, t += 16);
     CHECK(R.men_on == 1 && R.men_due == 0, "one Man (%d, %d due)", R.men_on, R.men_due);
@@ -186,7 +187,7 @@ int main(void) {
     CHECK(fell > 40 && folk >= 6, "after %d deaths the street still has people (%d)", fell, folk);
 
     CHECK(bigo_zombie_tough_pct(60) == 100 && bigo_zombie_tough_pct(160) == 200 && bigo_zombie_tough_pct(9999) == 600, "the horde hardens");
-    CHECK(bigo_men_level(59, 0) == 0 && bigo_men_level(60, 0) == 1 && bigo_men_level(9999, 0) == 5, "their clock");
+    CHECK(bigo_men_level(89, 0) == 0 && bigo_men_level(90, 0) == 1 && bigo_men_level(150, 0) == 2 && bigo_men_level(9999, 0) == 5, "their clock");
     printf("\n%d checks, %d failures\n", g_checks, g_fail);
     return g_fail != 0;
 }

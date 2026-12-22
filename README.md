@@ -247,10 +247,11 @@ these people in it uses them; an NPC given a kit by its level's author keeps it,
 dead. It is then on **0**. **Shield packs** also wait on rooftops. Both have a column of light. Roofs without stairs need a jump or CLIMBER DNA.
 
 **Difficulty is measured** (founder: "run some simulations"): `make sim-bigo` (`SKILL=0|1|2`, `GIVE=n` holds one card) has a bot
-play the real game headless. Fourteen cities per skill, runs capped at 5 minutes, before and after the backpack came back: a good
-player lives 140 s (median; 122 s before), a fair one 121 s (93 s). The first offer comes at 38-46 s (was 59-70 s), the
-second at 62-74 s. The weak end is about as it was (a quarter of the runs end by 77-97 s; 65-94 before), but the strong end is
-stronger: 10 of the 28 bots were still alive at 5 minutes, against 1 of 28. The
+play the real game headless. Fourteen cities per skill, runs capped at 5 minutes, with heat and then with The Men on the clock: a
+good player lives 180 s (median; 140 s with heat), a fair one 92 s (121 s). 10 of the 28 bots died within 90 s (8 with heat), all
+before a Man came; 8 were still alive at 5 minutes (10). The Men deal about 30 % of the damage (42-54 %). Runs differ a lot from city to city, so read
+these as "about as hard as before". The first offer comes at 37-45 s, the second at 62-71 s. The Men first came at 1:00, on top of the
+first scientist at 1:15, and 15 of 28 runs ended between 73 and 90 s; at 1:30 it is 7. The
 powers are not evened out, on the founder's word.
 The bot does not drive, climb or hide, so it says nothing about GETAWAY, CAR BOMB or CLIMBER DNA. None of
 this has been play-tested by hand.
@@ -277,8 +278,8 @@ of the crosshair (your rival's on the right), a round minimap with a tracker und
 
 **The Men (founder 2026-12-22: "this isnt a stealth game it turns out the men can just be a hard enemy that comes and tries to
 silence you").** Heat, stars, witnesses and the crows' eyes are gone. Nothing you do calls The Men and nothing hides you.
-- **They come on the clock:** the first after a minute, then a squad every 40 s, sooner and bigger every minute, up to four every 24 s
-  after five minutes. The ones you kill are not replaced before the next squad.
+- **They come on the clock:** the first after a minute and a half, then a squad every 40 s, sooner and bigger every minute, up to four every 24 s
+  after five and a half minutes. The ones you kill are not replaced before the next squad.
 - **They know where you are,** walk to you by the streets and shoot on sight from 70 m, harder and faster every minute. A zombie has about 60 health;
   a Man has 240 at first, 400 later.
 - **They are enemies like the rest:** your pack, your zombies and your Ultimates go for them, frost slows them, Glacial Prison holds them.
@@ -300,7 +301,7 @@ Race cars are untouched by it.
   120 destroys it, throws you out and takes 45 health.
 - **They fly and they corner.** Sprung cars have their own low gravity: about 1 s in the air off a ramp that gave 0.2 s
   before. On the throttle they turn 15-40 % tighter between 20 and 100 km/h; top speed is about the same.
-- **The Men drive** from the second minute: one black car, two in the fourth, three from the fifth. They follow the streets, slow for
+- **The Men drive** from 2:30: one black car, two from 4:30, three from 5:30. They follow the streets, slow for
   corners, run you over, and come round again. Shoot the car out from under them; when it burns they get out and walk.
 
 - **Fixed for every wheeled car:** a ramp box was a solid wall to vehicles. Wheels now read the ramp's real surface.

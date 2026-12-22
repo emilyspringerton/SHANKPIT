@@ -690,7 +690,7 @@ int bigo_director_bonus(int seconds __attribute__((unused))) {
 }
 
 int bigo_men_level(int seconds __attribute__((unused)), int public __attribute__((unused))) {
-    return ((seconds < 60) ? ((public > 0) ? 1 : 0) : ((seconds > 300) ? 5 : (seconds / 60)));
+    return ((seconds < 90) ? ((public > 0) ? 1 : 0) : ((seconds > 330) ? 5 : ((seconds - 30) / 60)));
 }
 
 int bigo_men_squad(int level __attribute__((unused)), int graves __attribute__((unused))) {
