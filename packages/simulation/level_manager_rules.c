@@ -11,6 +11,7 @@ int lm_st_fg();
 int lm_st_bg();
 int lm_st_source();
 int lm_st_source_none();
+int lm_st_loading_min();
 int lm_cmd_toggle();
 int lm_cmd_source();
 int lm_cmd_close();
@@ -33,11 +34,13 @@ int lm_chord(int, int, int, int, int, int, int, int);
 int lm_loaded(int);
 int lm_next_none(int);
 int lm_next_loading(int);
+int lm_next_loading_min(int);
 int lm_next_fg(int);
 int lm_next_bg(int);
 int lm_next(int, int);
 int lm_announce(int, int);
 int lm_close_reason(int);
+int lm_loading(int);
 int lm_ticks(int);
 int lm_owns_input(int);
 int lm_world_input(int);
@@ -88,6 +91,10 @@ int lm_st_source(void) {
 
 int lm_st_source_none(void) {
     return 5;
+}
+
+int lm_st_loading_min(void) {
+    return 6;
 }
 
 int lm_cmd_toggle(void) {
@@ -186,6 +193,10 @@ int lm_next_loading(int cmd __attribute__((unused))) {
     return ((cmd == lm_cmd_load_ok()) ? lm_st_fg() : ((cmd == lm_cmd_load_fail()) ? lm_st_none() : ((cmd == lm_cmd_arcade_enter()) ? lm_st_none() : lm_st_loading())));
 }
 
+int lm_next_loading_min(int cmd __attribute__((unused))) {
+    return ((cmd == lm_cmd_load_ok()) ? lm_st_bg() : ((cmd == lm_cmd_load_fail()) ? lm_st_none() : ((cmd == lm_cmd_arcade_enter()) ? lm_st_none() : (((cmd == lm_cmd_toggle()) || (cmd == lm_cmd_arcade_play())) ? lm_st_loading() : lm_st_loading_min()))));
+}
+
 int lm_next_fg(int cmd __attribute__((unused))) {
     return (((cmd == lm_cmd_toggle()) || ((cmd == lm_cmd_suspend()) || (cmd == lm_cmd_arcade_enter()))) ? lm_st_bg() : ((cmd == lm_cmd_source()) ? lm_st_source() : lm_st_fg()));
 }
@@ -195,7 +206,7 @@ int lm_next_bg(int cmd __attribute__((unused))) {
 }
 
 int lm_next(int s __attribute__((unused)), int cmd __attribute__((unused))) {
-    return (((cmd == lm_cmd_trap()) && (lm_loaded(s) == 1)) ? lm_st_none() : ((s == lm_st_none()) ? lm_next_none(cmd) : ((s == lm_st_loading()) ? lm_next_loading(cmd) : ((s == lm_st_fg()) ? lm_next_fg(cmd) : ((s == lm_st_bg()) ? lm_next_bg(cmd) : ((s == lm_st_source()) ? ((cmd == lm_cmd_overlay_closed()) ? lm_st_fg() : ((cmd == lm_cmd_suspend()) ? lm_st_bg() : s)) : ((s == lm_st_source_none()) ? (((cmd == lm_cmd_overlay_closed()) || (cmd == lm_cmd_suspend())) ? lm_st_none() : s) : s)))))));
+    return (((cmd == lm_cmd_trap()) && (lm_loaded(s) == 1)) ? lm_st_none() : ((s == lm_st_none()) ? lm_next_none(cmd) : ((s == lm_st_loading()) ? lm_next_loading(cmd) : ((s == lm_st_loading_min()) ? lm_next_loading_min(cmd) : ((s == lm_st_fg()) ? lm_next_fg(cmd) : ((s == lm_st_bg()) ? lm_next_bg(cmd) : ((s == lm_st_source()) ? ((cmd == lm_cmd_overlay_closed()) ? lm_st_fg() : ((cmd == lm_cmd_suspend()) ? lm_st_bg() : s)) : ((s == lm_st_source_none()) ? (((cmd == lm_cmd_overlay_closed()) || (cmd == lm_cmd_suspend())) ? lm_st_none() : s) : s))))))));
 }
 
 int lm_announce(int old __attribute__((unused)), int new __attribute__((unused))) {
@@ -204,6 +215,14 @@ int lm_announce(int old __attribute__((unused)), int new __attribute__((unused))
 
 int lm_close_reason(int cmd __attribute__((unused))) {
     if ((cmd == lm_cmd_trap())) {
+    return 1;
+    } else {
+    return 0;
+    }
+}
+
+int lm_loading(int s __attribute__((unused))) {
+    if (((s == lm_st_loading()) || (s == lm_st_loading_min()))) {
     return 1;
     } else {
     return 0;
@@ -227,7 +246,7 @@ int lm_owns_input(int s __attribute__((unused))) {
 }
 
 int lm_world_input(int s __attribute__((unused))) {
-    if (((s == lm_st_none()) || (s == lm_st_bg()))) {
+    if (((s == lm_st_none()) || ((s == lm_st_bg()) || (s == lm_st_loading_min())))) {
     return 1;
     } else {
     return 0;
@@ -327,7 +346,7 @@ int lm_arcade_near(int dx_cm __attribute__((unused)), int dy_cm __attribute__((u
 }
 
 int lm_arcade_prompt(int in_hub __attribute__((unused)), int near __attribute__((unused)), int state __attribute__((unused)), int failed __attribute__((unused))) {
-    return (((in_hub == 0) || (near == 0)) ? 0 : ((state == lm_st_loading()) ? 2 : ((state == lm_st_bg()) ? 4 : (((state == lm_st_none()) && (failed != 0)) ? 3 : ((state == lm_st_none()) ? 1 : 0)))));
+    return (((in_hub == 0) || (near == 0)) ? 0 : ((lm_loading(state) == 1) ? 2 : ((state == lm_st_bg()) ? 4 : (((state == lm_st_none()) && (failed != 0)) ? 3 : ((state == lm_st_none()) ? 1 : 0)))));
 }
 
 int lm_arcade_use_cmd(int in_hub __attribute__((unused)), int near __attribute__((unused)), int state __attribute__((unused)), int failed __attribute__((unused))) {
@@ -340,7 +359,7 @@ int lm_arcade_use_cmd(int in_hub __attribute__((unused)), int near __attribute__
 }
 
 int lm_arcade_screen(int state __attribute__((unused)), int failed __attribute__((unused))) {
-    return ((state == lm_st_loading()) ? 1 : ((state == lm_st_bg()) ? 3 : ((state == lm_st_fg()) ? 4 : (((state == lm_st_none()) && (failed != 0)) ? 2 : 0))));
+    return ((lm_loading(state) == 1) ? 1 : ((state == lm_st_bg()) ? 3 : ((state == lm_st_fg()) ? 4 : (((state == lm_st_none()) && (failed != 0)) ? 2 : 0))));
 }
 
 int lm_arcade_light(int state __attribute__((unused)), int failed __attribute__((unused))) {

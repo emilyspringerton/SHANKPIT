@@ -32,7 +32,7 @@ void draw_string(const char *str, float x, float y, float size);
 #define LS_VIRTUAL_H 720.0f
 #define LS_BANNER_Y 700.0f /* glyphs hang down from y: 7 rows * size */
 /* The levels this shell can host, one at a time in the same slot (the world keeps running underneath either):
- * BRAWLPIT, the arcade game (boots in front by default), and BIG_O's forest, which the lab's FOREST GATE opens
+ * BRAWLPIT, the arcade game (boots minimized, behind the world), and BIG_O's forest, which the lab's FOREST GATE opens
  * (quest bigo.200). Per level: its build manifest inside the PARENA checkout ($PARENA_DIR, default ../PARENA),
  * whose `entry` line is the file view-source opens (contract D11; decision B: source and compile are dev-box
  * features), and where a save -> compile writes its module, log and exit code. */
@@ -105,8 +105,8 @@ static void notice(const char *text) {
 static int in_source(int st) { return st == lm_st_source() || st == lm_st_source_none(); }
 
 static const char *state_name(int s) {
-    static const char *names[] = {"NONE", "LOADING", "FG", "BG", "SOURCE", "SOURCE_NONE"};
-    return (s >= 0 && s < 6) ? names[s] : "BOOT";
+    static const char *names[] = {"NONE", "LOADING", "FG", "BG", "SOURCE", "SOURCE_NONE", "LOADING_MIN"};
+    return (s >= 0 && s < 7) ? names[s] : "BOOT";
 }
 
 /* one line per transition, and with SHANKPIT_LEVEL_TRACE every lifecycle / BRAWLPIT row as it lands: what
@@ -173,7 +173,7 @@ static void slot_init(int which, int boot_state) {
 
 void level_shell_init(int boot_level, unsigned int seed) {
     g_seed = seed;
-    slot_init(LS_LEVEL_BRAWLPIT, boot_level ? lm_st_loading() : lm_st_none());
+    slot_init(LS_LEVEL_BRAWLPIT, boot_level ? lm_st_loading_min() : lm_st_none());
     g_inited = 1;
     g_last_msg[0] = 0;
     g_trace = getenv("SHANKPIT_LEVEL_TRACE") != NULL;
@@ -555,7 +555,7 @@ void level_shell_frame(double frame_seconds) {
     }
     watch_tick();
     dt_us = frame_seconds <= 0.0 ? 0 : frame_seconds >= 1.0 ? 1000000 : (int)(frame_seconds * 1.0e6);
-    if (old == lm_st_loading()) g_have_frame = 0;
+    if (lm_loading(old)) g_have_frame = 0;
     level_host_frame(&g_lh, dt_us);
     after_transition(old);
     note();

@@ -10,7 +10,7 @@
 #                             assets, the fixed step, every load failure, traps (the committed module + fixtures)
 #   make test-level-manager   the level manager's decisions (PARENA level_manager_rules.prn, generated C)
 #   make regen-level-manager  PARENA/stdlib/shankpit/level_manager_rules.prn -> packages/simulation/level_manager_rules.c
-#   make level-smoke          the real lobby under Xvfb, real X key events: boot in front, Shift+M, keys reach
+#   make level-smoke          the real lobby under Xvfb, real X key events: boot minimized, Shift+M, keys reach
 #                             BRAWLPIT, Shift+X closes, Shift+M reloads (needs Xvfb + python-xlib + Pillow)
 #   make check-strict-t0      every new T0 host file at the doctrine bar, gcc and (if present) mingw
 #   make regen-wasm-surface   PARENA/stdlib/wasm/surface.prn -> packages/wasm_host/wasm_surface_gen.c

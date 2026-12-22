@@ -1,4 +1,8 @@
 ## 2026-12-22
+- feat(level): **BRAWLPIT starts minimized.** Founder: "SHANKPIT starts with brawlpit on top can we start with brawlpit minimized". It loads paused behind the world; Shift+M opens it at its title screen, Shift+X closes it. `--no-level` still skips loading it. The CONSTRUCT cabinet is unchanged.
+  - New level manager state LOADING_MIN (PARENA `level_manager_rules.prn`). The first quest's text now says to open it, then put it away.
+  - fix: `--zombies` starts the ZOMBIES sandbox again; since the one-button menu it opened the CUSTOMIZE page.
+  - fix(test): `make level-smoke` runs `--zombies`; since the one-button menu the bare binary stops at the menu, where no level loads.
 - feat(apoc): **APOCALYPSE_CITY, the second tile on the menu.** Founder: "i want a hybrid of both games i want the shooter but lets bring in the heroes too! ... add this to SHANKPIT as a second game mode after play". Your horde against a rival's in the BIG_O city, first person, eight REDGARDEN heroes with three abilities each on Q, E and F. Offline against a bot. `--apoc`.
   - `packages/simulation/apoc.c`, PARENA `apoc_rules.prn`, `MODE_APOC` 113; `make test-apoc` 216 checks, `make sim-apoc`.
   - fix: skinned bodies in slots 32 and up were never drawn (BIG_O's horde uses them too).

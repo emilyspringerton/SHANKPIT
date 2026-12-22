@@ -7,14 +7,14 @@ author: engine
 event: 1002
 event_a: 1
 # a = level id: 1 is BRAWLPIT (REFLUX_LEVEL_BRAWLPIT). Hiding the forest (level 2) is not this lesson.
-hint: BRAWLPIT runs in front of the world. Shift+M puts it away; the zombie sandbox keeps running underneath.
+hint: BRAWLPIT starts minimized. Shift+M opens it, Shift+M again puts it away; the world keeps running underneath.
 ---
 The game is layers. The zombie sandbox (BIG_O's world) is always running; other games open in front of it.
-BRAWLPIT boots in front by default. It is a WASM module compiled from PARENA, hosted by apps/lobby/src/level_shell.c.
+BRAWLPIT loads minimized: paused behind the world until you open it. It is a WASM module compiled from PARENA, hosted by apps/lobby/src/level_shell.c.
 
   Shift+M   toggle BRAWLPIT in front of / behind the world   (REFLUX 1001 LEVEL_SHOWN / 1002 LEVEL_HIDDEN)
   Shift+X   close it                                           (REFLUX 1003 LEVEL_CLOSED)
 
-Boot straight into the world with: bin/shank_lobby --zombies --no-level
+Boot without loading it at all: bin/shank_lobby --zombies --no-level
 
 This is the same pattern GoblinFoxDragon will use as the tablet layer.

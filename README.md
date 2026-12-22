@@ -139,7 +139,8 @@ have 1 button for now play thats all we need just play"), and since 2026-12-22 *
 back to it. The old menu (QUEUE / STORY / TRAINING / CONSTRUCT, CUSTOMIZE, the LOGIN / SETTINGS / APPS corner buttons)
 and the old boot into the CONSTRUCT hub are kept behind `SHANKPIT_FULL_MENU=1`. Explicit flags (`--bigo`, `--construct`,
 `--survival`, `--lab`, `--city`, `--edit-map`, `--menu`) still win. Before that it booted into the CONSTRUCT hub, and
-before that straight into a ZOMBIES game with BRAWLPIT in front of it (`--no-level` boots the world alone).
+before that straight into a ZOMBIES game with BRAWLPIT in front of it. BRAWLPIT now loads minimized behind any world
+(**Shift+M** opens it; `--no-level` does not load it at all).
 
 ## Camera and mouse: World of Warcraft / GFD controls (2026-12-21)
 
@@ -504,12 +505,12 @@ scripts/race_bot_pool.sh 6977 5
 ## BRAWLPIT runs inside the world as a WASM level (T0, 2026-11-08)
 
 Founder: *"Boot the SHANKPIT world plus BRAWLPIT as WASM, BRAWLPIT in the foreground. Shift+M toggles to the world
-view and pauses BRAWLPIT."* The same BRAWLPIT WOTAN serves on the web, compiled from PARENA to an 87 KB wasm32 module
+view and pauses BRAWLPIT."* Since 2026-12-22 it starts minimized (*"can we start with brawlpit minimized"*). The same BRAWLPIT WOTAN serves on the web, compiled from PARENA to an 87 KB wasm32 module
 (`assets/levels/brawlpit/brawlpit_level.wasm`, with WOTAN's `sprites.png`/`duck.png`), runs inside the game process:
 
 | Keys | What happens |
 |---|---|
-| (boot) | BRAWLPIT loads in front of the ZOMBIES world, at its title screen |
+| (entering a world) | BRAWLPIT loads minimized: paused behind the world, at its title screen. PLAY and APOCALYPSE_CITY hide the "Shift+M" hint; the key still works |
 | **Shift+M** | BRAWLPIT <-> the world. Leaving mid-fight opens BRAWLPIT's own pause menu; the world shows a "resume / close" hint |
 | **Shift+X** (world view) | closes BRAWLPIT; **Shift+M** then loads a fresh one |
 | **Ctrl+Shift+J** (Cmd+Option+J on macOS) | BRAWLPIT's PARENA source (`bp_level.prn`) in the editor overlay; Escape goes back into the game. Dev boxes only: needs `../PARENA` |
@@ -521,7 +522,7 @@ attract mode, a BRAWLPIT / WOTAN marquee, a status light (green ready, amber loa
 (within ~3 m), **F: PLAY BRAWLPIT** loads the WASM level in front; **Shift+M** brings you back to the hub with the game
 paused (F resumes it), **Shift+X** closes it. If the module can't load the cabinet's screen and light go red and say so
 with the host's reason; F retries. The decisions are PARENA (`lm-arcade-*` in `level_manager_rules.prn`), the object and
-the glue are `apps/lobby/src/arcade_cabinet.c`. Status: logic tested (`make test-level-manager`, 61 checks); the drawn
+the glue are `apps/lobby/src/arcade_cabinet.c`. Status: logic tested (`make test-level-manager`, 64 checks); the drawn
 cabinet and the F flow are verified only as far as noted in the CHANGELOG -- not run on Windows or a real GPU. Open (not
 built): WOTAN-side score/stat upload from the cabinet.
 
@@ -541,8 +542,8 @@ can still be attacked -- the contract's choice, flagged for review). How it fits
 - **Rebuild the module:** `make brawlpit-level` (needs `../PARENA` and LLVM 18, MONOREPO `BOOTSTRAP.md`);
   `make check-brawlpit-level` fails if the committed module or art is stale (the build is byte-reproducible).
 - **Tests:** `make test-wasm-host test-level-abi test-level-host test-level-manager` (headless: the real module driven
-  like a player, every load failure, traps, the refused dispatches, all 48 state x command cases), `make level-smoke`
-  (the real lobby under Xvfb with real X key events -- boot, Shift+M, keys reaching BRAWLPIT, Shift+X, reload,
+  like a player, every load failure, traps, the refused dispatches, all 77 state x command cases), `make level-smoke`
+  (the real lobby under Xvfb with real X key events -- the minimized boot, Shift+M, keys reaching BRAWLPIT, Shift+X, reload,
   Ctrl+Shift+J; needs python-xlib and Pillow), `make check-strict-t0` (the new C at `-std=c99 -pedantic -Werror`, gcc
   and mingw, -O1 and -O2).
 

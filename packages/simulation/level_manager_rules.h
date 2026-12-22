@@ -7,11 +7,12 @@
 
 /* states */
 int lm_st_none(void);          /* 0: nothing loaded */
-int lm_st_loading(void);       /* 1: the host instantiates this frame (boot starts here) */
+int lm_st_loading(void);       /* 1: the host instantiates this frame (asked for: it lands in FG) */
 int lm_st_fg(void);            /* 2: the level in the foreground, running */
 int lm_st_bg(void);            /* 3: the world in the foreground, the level suspended */
 int lm_st_source(void);        /* 4: the view-source overlay over a suspended level */
 int lm_st_source_none(void);   /* 5: the overlay, no level */
+int lm_st_loading_min(void);   /* 6: the host instantiates this frame, minimized: it lands in BG (boot starts here) */
 
 /* commands */
 int lm_cmd_toggle(void);         /* 1: Shift+M */
@@ -34,9 +35,10 @@ int lm_next(int state, int cmd);        /* the state after cmd; an inapplicable 
 int lm_announce(int old_state, int new_state); /* the lifecycle action type to dispatch, 0 none */
 int lm_close_reason(int cmd);           /* LEVEL_CLOSED payload b: 1 trap, 0 the player */
 int lm_loaded(int state);               /* 1: an instance exists (FG, BG, SOURCE) */
+int lm_loading(int state);              /* 1: the host instantiates the level this frame (LOADING, LOADING_MIN) */
 int lm_ticks(int state);                /* 1: step the level this frame */
 int lm_owns_input(int state);           /* 1: keyboard/mouse go to the level, the world gets none */
-int lm_world_input(int state);          /* 1: the world reads its keys/mouse/pad and may grab the mouse (NONE, BG) */
+int lm_world_input(int state);          /* 1: the world reads its keys/mouse/pad and may grab the mouse (NONE, BG, LOADING_MIN) */
 int lm_banner(int state);               /* 0 none, 1 "Shift+M resume / Shift+X close", 2 "Shift+M play" */
 
 /* the fixed 60 Hz step, in microseconds */

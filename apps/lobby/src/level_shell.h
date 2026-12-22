@@ -1,6 +1,7 @@
 /* apps/lobby/src/level_shell.h -- the lobby's level shell: SDL events in, one GL quad out (T0 step 4,
  * docs/T0_LEVEL_WASM_CONTRACT.md). Founder real-time 2026-11-08: "Boot the SHANKPIT world plus BRAWLPIT as WASM,
- * BRAWLPIT in the foreground. Shift+M toggles to the world view and pauses BRAWLPIT."
+ * BRAWLPIT in the foreground. Shift+M toggles to the world view and pauses BRAWLPIT." Since 2026-12-22 it boots
+ * minimized instead ("can we start with brawlpit minimized"): loaded, suspended behind the world, Shift+M opens it.
  *
  * Everything that happens to the level -- load, the Shift+M / Shift+X chords, the pause on hide, close, reload,
  * traps, the fixed step, the lifecycle rows in REFLUX -- is packages/wasm_host/level_host (no SDL, tested
@@ -25,7 +26,7 @@ typedef struct {
     int win_w, win_h;
 } level_shell_view;
 
-/* boot_level = 1: BRAWLPIT loads on the first game frame, in the foreground (the T0 default);
+/* boot_level = 1: BRAWLPIT loads on the first game frame, minimized behind the world (the default);
  * 0: nothing loaded until Shift+M (--no-level). */
 void level_shell_init(int boot_level, unsigned int seed);
 
@@ -56,7 +57,7 @@ int level_shell_load_failed(void);
 const char *level_shell_message(void);
 void level_shell_arcade_command(int cmd);
 
-/* The levels the shell hosts, one at a time in the same slot. BRAWLPIT boots by default; the lab's FOREST GATE
+/* The levels the shell hosts, one at a time in the same slot. BRAWLPIT boots by default, minimized; the lab's FOREST GATE
  * opens the forest (quest bigo.200). */
 enum { LS_LEVEL_BRAWLPIT = 0, LS_LEVEL_FOREST = 1, LS_LEVEL_COUNT = 2 };
 /* Bring `which` to the front: another level in the slot is closed first (LEVEL_CLOSED), then `which` loads

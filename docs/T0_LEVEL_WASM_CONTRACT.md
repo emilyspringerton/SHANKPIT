@@ -113,6 +113,7 @@ All I32, total, no state; the host holds the state and calls these (Root I, INV-
 | `lm-next` | `(state, cmd) -> I32` | state machine below; an inapplicable command returns `state`, and the host then passes the key on to whoever owns input |
 | `lm-announce` | `(old, new) -> I32` | the lifecycle action type a transition dispatches (SHOWN into FG, HIDDEN out of FG, CLOSED when a loaded level goes), 0 = none. LOADED / LOAD_FAILED / SWAPPED carry loader-only payloads, so the loader dispatches those itself |
 | `lm-close-reason` | `(cmd) -> I32` | LEVEL_CLOSED payload b: 1 trap, 0 the player |
+| `lm-loading` | `(state) -> I32` | 1 = the host instantiates the level this frame (LOADING, LOADING_MIN) |
 | `lm-loaded` / `lm-ticks` / `lm-owns-input` | `(state) -> I32` | 1 = an instance exists (FG, BG, SOURCE) / step the level this frame / keyboard and mouse go to the level and the world gets none (FG only) |
 | `lm-banner` | `(state) -> I32` | which world-view hint to draw: 0 none, 1 "Shift+M resume · Shift+X close", 2 "Shift+M play BRAWLPIT" |
 | `lm-max-steps` / `lm-tick-us` / `lm-dt-cap-us` | `() -> I32` | 2 steps per display frame / 16667 µs / one frame's dt cap (250 ms) |
@@ -124,7 +125,9 @@ States: 0 NONE (nothing loaded), 1 LOADING (host instantiates this frame), 2 FG 
 level). Commands: 1 TOGGLE, 2 SOURCE, 3 CLOSE, 4 LOAD_OK, 5 LOAD_FAIL, 6 TRAP, 7 OVERLAY_CLOSED.
 NONE+TOGGLE→LOADING; LOADING+LOAD_OK→FG; LOADING+LOAD_FAIL→NONE; FG+TOGGLE→BG; BG+TOGGLE→FG; BG+CLOSE→NONE;
 FG|BG+SOURCE→SOURCE; NONE+SOURCE→SOURCE_NONE; SOURCE+OVERLAY_CLOSED→FG (an entry: a newer compiled module swaps in
-here); SOURCE_NONE+OVERLAY_CLOSED→NONE; any loaded state+TRAP→NONE. Boot = LOADING (BRAWLPIT in the foreground).
+here); SOURCE_NONE+OVERLAY_CLOSED→NONE; any loaded state+TRAP→NONE. 6 LOADING_MIN = the same load, minimized:
+LOAD_OK→BG, LOAD_FAIL|ARCADE_ENTER→NONE, TOGGLE|ARCADE_PLAY→LOADING; the world keeps its input through it. Boot =
+LOADING_MIN since 2026-12-22 (founder: "can we start with brawlpit minimized"); it was LOADING, BRAWLPIT in front.
 
 ### Host C API (`packages/wasm_host/wasm_host.h`, strict C99; the wasm3 backend is the labeled STOPGAP)
 

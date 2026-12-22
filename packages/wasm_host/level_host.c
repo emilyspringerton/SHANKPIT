@@ -272,7 +272,7 @@ int level_host_command(level_host *h, int cmd) { return apply(h, cmd); }
 void level_host_frame(level_host *h, int dt_us) {
     int32_t arg;
     int n, i;
-    if (h->state == lm_st_loading()) {
+    if (lm_loading(h->state)) {
         int stage = 0, status = 0;
         if (load(h, &stage, &status)) {
             reflux_host_dispatch(REFLUX_ACTION_LEVEL_LOADED, h->desc.level_id, LEVEL_ABI_API, h->generation);

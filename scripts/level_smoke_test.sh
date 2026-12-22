@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # scripts/level_smoke_test.sh -- `make level-smoke`: T0 end to end, in the real lobby binary, under Xvfb, driven by
 # real X key events (XTEST, so SDL sees exactly what a keyboard sends). Founder real-time 2026-11-08: "Boot the
-# SHANKPIT world plus BRAWLPIT as WASM, BRAWLPIT in the foreground. Shift+M toggles to the world view and pauses
-# BRAWLPIT." The run, and what each step must produce:
-#   boot                 [level] BRAWLPIT LOADING -> FG; LEVEL_LOADED (1, 1, 1); the screen is not black
-#   Shift+M              FG -> BG; LEVEL_HIDDEN; the world differs from the level; the yellow resume/close hint
+# SHANKPIT world plus BRAWLPIT as WASM ... Shift+M toggles to the world view and pauses BRAWLPIT."; 2026-12-22:
+# "SHANKPIT starts with brawlpit on top can we start with brawlpit minimized". It runs --zombies (the bare binary
+# opens on the menu, where no level loads). The run, and what each step must produce:
+#   boot                 [level] BRAWLPIT LOADING_MIN -> BG; LEVEL_LOADED (1, 1, 1), no LEVEL_SHOWN; the world is on
+#                        screen with the yellow resume/close hint
+#   Shift+M              BG -> FG; LEVEL_SHOWN; the level differs from the world
+#   Shift+M              FG -> BG; LEVEL_HIDDEN
 #   Shift+M              BG -> FG; LEVEL_SHOWN
 #   1, Enter, Enter      BP_MATCH_STARTED (1100, mode 0 VS CPU, 2 fighters) -- keys reach the level as DOM codes
 #   Shift+M              FG -> BG again (BRAWLPIT pauses its match: proven headless by make test-level-host)
@@ -52,7 +55,7 @@ if [ -f "$REAL_PARENA/stdlib/brawlpit/level.manifest" ]; then
   rm -rf "$SCRATCH" && mkdir -p "$SCRATCH"
   (cd "$REAL_PARENA" && tar --exclude=.git -cf - .) | (cd "$SCRATCH" && tar xpf -)
 fi
-PARENA_DIR="${SCRATCH:-$REAL_PARENA}" SHANKPIT_LEVEL_TRACE=1 "$BIN" > "$LOG" 2>&1 &
+PARENA_DIR="${SCRATCH:-$REAL_PARENA}" SHANKPIT_LEVEL_TRACE=1 "$BIN" --zombies > "$LOG" 2>&1 &
 LOBBY_PID=$!
 
 fail=0
@@ -74,20 +77,32 @@ expect() {  # $1 pattern, $2 count, $3 timeout, $4 description
   if wait_log "$1" "$2" "$3"; then pass "$4"; else bad "$4 (no '$1' x$2 in $LOG)"; fi
 }
 
-expect "[level] BRAWLPIT LOADING -> FG" 1 90 "boot: BRAWLPIT loads in the foreground"
+expect "[level] BRAWLPIT LOADING_MIN -> BG" 1 90 "boot: BRAWLPIT loads minimized, behind the world"
+if [ $fail -ne 0 ]; then $DRIVE shot "$OUT/0_no_boot.png"; echo "level-smoke: FAILED at boot, nothing further can pass (screen: $OUT/0_no_boot.png, log: $LOG)"; exit 1; fi
 expect "[level] reflux 1000 (1, 1, 1)" 1 5 "LEVEL_LOADED (level 1, api 1, generation 1)"
 sleep 2
+if grep -qF "[level] reflux 1001" "$LOG"; then bad "BRAWLPIT came to the front by itself"; else pass "nothing brought BRAWLPIT to the front"; fi
 $DRIVE move 640 700
-$DRIVE shot "$OUT/1_boot.png"
+# the world's first frame takes a few seconds under software GL, with or without a level: wait for a picture
+for i in $(seq 1 15); do
+  $DRIVE shot "$OUT/1_world.png"
+  $DRIVE nonblack "$OUT/1_world.png" >/dev/null 2>&1 && break
+  sleep 1
+done
 
 $DRIVE key shift+m
-expect "[level] BRAWLPIT FG -> BG" 1 10 "Shift+M: the world comes to the front"
-expect "[level] reflux 1002 (1, 0, 0)" 1 5 "LEVEL_HIDDEN (1)"
+expect "[level] BRAWLPIT BG -> FG" 1 10 "Shift+M: BRAWLPIT opens"
+expect "[level] reflux 1001 (1, 0, 0)" 1 5 "LEVEL_SHOWN (1)"
 sleep 1.5
-$DRIVE shot "$OUT/2_world.png"
+$DRIVE shot "$OUT/2_level.png"
 
 $DRIVE key shift+m
-expect "[level] BRAWLPIT BG -> FG" 1 10 "Shift+M again: BRAWLPIT comes back"
+expect "[level] BRAWLPIT FG -> BG" 1 10 "Shift+M again: the world comes to the front"
+expect "[level] reflux 1002 (1, 0, 0)" 1 5 "LEVEL_HIDDEN (1)"
+sleep 1
+
+$DRIVE key shift+m
+expect "[level] BRAWLPIT BG -> FG" 2 10 "Shift+M once more: BRAWLPIT comes back"
 expect "[level] reflux 1001 (1, 0, 0)" 2 5 "LEVEL_SHOWN (1)"
 sleep 1
 
@@ -109,7 +124,7 @@ sleep 1.5
 $DRIVE shot "$OUT/4_closed.png"
 
 $DRIVE key shift+m
-expect "[level] BRAWLPIT LOADING -> FG" 2 60 "Shift+M with nothing loaded: a fresh BRAWLPIT"
+expect "[level] BRAWLPIT LOADING -> FG" 1 60 "Shift+M with nothing loaded: a fresh BRAWLPIT"
 expect "[level] reflux 1000 (1, 1, 2)" 1 5 "LEVEL_LOADED generation 2"
 sleep 2
 $DRIVE shot "$OUT/5_reloaded.png"
@@ -147,7 +162,7 @@ if [ -n "$SCRATCH" ]; then
     expect "compile failed (the running BRAWLPIT is kept): compile error at stdlib/brawlpit/bp_level.prn:" 1 240 \
       "a save that does not compile: the error is located at bp_level.prn:LINE, the old build is kept"
     $DRIVE key shift+m
-    expect "[level] BRAWLPIT BG -> FG" 2 10 "Shift+M back: the level is still there"
+    expect "[level] BRAWLPIT BG -> FG" 3 10 "Shift+M back: the level is still there"
     sleep 1
     if [ "$(grep -cF "[level] reflux 1005" "$LOG")" -eq 1 ]; then pass "no swap after the failed build"; else bad "a failed build swapped something in"; fi
     $DRIVE shot "$OUT/8_after_swap.png"
@@ -162,12 +177,12 @@ fi
 
 if kill -0 "$LOBBY_PID" 2>/dev/null; then pass "the lobby is still running"; else bad "the lobby exited (see $LOG)"; fi
 
-shots=("$OUT"/1_boot.png "$OUT"/2_world.png "$OUT"/3_match.png "$OUT"/4_closed.png "$OUT"/5_reloaded.png "${SOURCE_SHOTS[@]}")
+shots=("$OUT"/1_world.png "$OUT"/2_level.png "$OUT"/3_match.png "$OUT"/4_closed.png "$OUT"/5_reloaded.png "${SOURCE_SHOTS[@]}")
 if $DRIVE nonblack "${shots[@]}"; then pass "no screenshot is black"; else bad "a screenshot is black"; fi
-if $DRIVE differ "$OUT/1_boot.png" "$OUT/2_world.png" >/dev/null; then pass "the world view is not the level view"; else bad "Shift+M changed nothing on screen"; fi
-if $DRIVE banner "$OUT/2_world.png" 1.0,0.85,0.2 >/dev/null; then pass "the resume/close hint is drawn over the world"; else bad "no resume/close hint in $OUT/2_world.png"; fi
+if $DRIVE differ "$OUT/1_world.png" "$OUT/2_level.png" >/dev/null; then pass "the world view is not the level view"; else bad "Shift+M changed nothing on screen"; fi
+if $DRIVE banner "$OUT/1_world.png" 1.0,0.85,0.2 >/dev/null; then pass "the resume/close hint is drawn over the world"; else bad "no resume/close hint in $OUT/1_world.png"; fi
 if $DRIVE banner "$OUT/4_closed.png" 0.6,0.9,1.0 >/dev/null; then pass "the play hint is drawn once BRAWLPIT is closed"; else bad "no play hint in $OUT/4_closed.png"; fi
-if $DRIVE banner "$OUT/1_boot.png" 1.0,0.85,0.2 >/dev/null; then bad "a hint is drawn over BRAWLPIT in the foreground"; else pass "nothing is drawn over BRAWLPIT in the foreground"; fi
+if $DRIVE banner "$OUT/2_level.png" 1.0,0.85,0.2 >/dev/null; then bad "a hint is drawn over BRAWLPIT in the foreground"; else pass "nothing is drawn over BRAWLPIT in the foreground"; fi
 if [ ${#SOURCE_SHOTS[@]} -gt 0 ]; then
   if $DRIVE differ "$OUT/5_reloaded.png" "$OUT/6_source.png" >/dev/null; then pass "the source overlay is on screen"; else bad "Ctrl+Shift+J changed nothing on screen"; fi
   if $DRIVE editor "$OUT/6_source.png" >/dev/null; then pass "the overlay is the editor's panel (its background fills the panel)"; else bad "no editor panel in $OUT/6_source.png"; fi

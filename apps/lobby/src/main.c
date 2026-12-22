@@ -7239,7 +7239,7 @@ static void lobby_start_action(int action) {
     }
     int play_tile = menu_play_only() && !ui_use_server && !lobby_modes_bypass && (action == 0 || action == 1);
     if (play_tile) action = action ? LOBBY_APOC : LOBBY_PLAY;
-    else if (action == lobby_menu_count() - 1) {
+    else if (!lobby_modes_bypass && action == lobby_menu_count() - 1) {   /* a CLI flag passes an action, not a tile: --zombies is 1, the one-button menu's last */
         lobby_page = LOBBY_PAGE_CUSTOMIZE;
         lobby_selection = 0;
         return;
@@ -20728,7 +20728,7 @@ int main(int argc, char* argv[]) {
         } else if(strcmp(argv[i], "--dev") == 0) {
             g_dev_mode = 1; /* spin up a local development server (dev_server_start) */
         } else if(strcmp(argv[i], "--no-level") == 0) {
-            cli_no_level = 1; /* T0: boot without BRAWLPIT in the foreground (Shift+M still loads it) */
+            cli_no_level = 1; /* T0: boot without loading BRAWLPIT at all (Shift+M still loads it) */
         } else if(strcmp(argv[i], "--bigo") == 0) {
             cli_start_bigo = 1; /* straight into a BIG_O run (the CONSTRUCT machine's equivalent); SHANKPIT_BIGO_SEED fixes the city */
         } else if(strcmp(argv[i], "--apoc") == 0) {
@@ -21016,6 +21016,7 @@ int main(int argc, char* argv[]) {
         net_connect();
     }
     /* T0, founder real-time 2026-11-08: "Boot the SHANKPIT world plus BRAWLPIT as WASM, BRAWLPIT in the foreground."
+     * Founder 2026-12-22: "can we start with brawlpit minimized" -- it loads behind the world, Shift+M opens it.
      * The level loads on the first game frame; --no-level boots the world alone (Shift+M loads it). */
     level_shell_init(!cli_no_level, SDL_GetTicks());
     if (cli_start_zombies) { lobby_modes_bypass = 1; lobby_start_action(LOBBY_ZOMBIES); lobby_modes_bypass = 0; }
@@ -22583,7 +22584,7 @@ int main(int argc, char* argv[]) {
                 if (!race_client_active(SDL_GetTicks())) level_shell_draw(&lv_draw_view);   /* a race keeps its screen */
             }
             draw_lab_term();       /* the LAB terminal, when open */
-            if (!race_client_active(SDL_GetTicks())) draw_devquest_hud();   /* DEVQUEST: over every layer, BRAWLPIT included -- the first quest is putting it away */
+            if (!race_client_active(SDL_GetTicks())) draw_devquest_hud();   /* DEVQUEST: over every layer, BRAWLPIT included -- the first quest is opening it and putting it away */
             draw_dev_server_banner(); /* --dev */
 #ifdef __ANDROID__
             android_touch_draw(g_win_w, g_win_h);

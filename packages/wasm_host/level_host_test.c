@@ -230,6 +230,32 @@ static void test_brawlpit_life(void) {
     CHECK(level_host_state(&h) == lm_st_none() && level_host_memory(&h, NULL) == NULL, "shutdown frees the instance");
 }
 
+/* the boot: BRAWLPIT loads minimized, behind the world, and Shift+M opens it at its title screen */
+static void test_boot_minimized(void) {
+    level_host h;
+    level_desc d = brawlpit_desc(BRAWLPIT_WASM);
+    int i, before;
+    reflux_host_reset();
+    level_host_init(&h, &d, lm_st_loading_min(), 4242);
+    level_host_frame(&h, 16667);
+    CHECK(level_host_state(&h) == lm_st_bg() && !level_host_owns_input(&h) && level_host_banner(&h) == 1,
+          "a minimized boot: one frame later BRAWLPIT is loaded behind the world, which owns input");
+    if (level_host_state(&h) != lm_st_bg()) { printf("  %s\n", level_host_message(&h)); return; }
+    CHECK(reflux_host_log_size() == 1 && last_is(REFLUX_ACTION_LEVEL_LOADED, 1, 1, 1),
+          "the log reads LEVEL_LOADED only: no SHOWN, no HIDDEN");
+    before = gw(&h, G_LV_TICKS);
+    for (i = 0; i < 30; i++) level_host_frame(&h, 16667);
+    CHECK(gw(&h, G_LV_TICKS) == before, "it runs no step while minimized");
+    CHECK(shift_m(&h) == 1 && level_host_state(&h) == lm_st_fg() && last_is(REFLUX_ACTION_LEVEL_SHOWN, 1, 0, 0),
+          "Shift+M: BRAWLPIT in front, LEVEL_SHOWN, no second load");
+    level_host_frame(&h, 16667);
+    CHECK(h.generation == 1 && gw(&h, G_PHASE) == 0 && gw(&h, G_PAUSED) == 0 && gw(&h, G_LV_TICKS) == before + 1,
+          "it opens running at its title screen");
+    press(&h, '1');
+    CHECK(gw(&h, G_PHASE) == 1, "and takes keys: '1' reaches fighter select");
+    level_host_shutdown(&h);
+}
+
 static const char *tmp_module(const char *nm, const unsigned char *b, size_t n) {
     static char path[512];
     const char *dir = getenv("TMPDIR");
@@ -381,6 +407,7 @@ static void test_swap(void) {
 
 int main(void) {
     test_brawlpit_life();
+    test_boot_minimized();
     test_failures();
     test_overlay_and_suspend();
     test_swap();

@@ -3,8 +3,8 @@
  * (docs/T0_LEVEL_WASM_CONTRACT.md section 2, "Level manager mod" and "Shortcuts"):
  *   - chords: exactly Shift+M, Shift+X, Ctrl+Shift+J (Cmd+Option+J on macOS); never with text focus or on a
  *     key-repeat; any extra modifier and it is not the chord;
- *   - the whole state machine, all 6 states x 8 commands (0 = none), against the table written out by hand;
- *   - the lifecycle row for all 36 (old, new) pairs;
+ *   - the whole state machine, all 7 states x 11 commands (0 = none), against the table written out by hand;
+ *   - the lifecycle row for all 49 (old, new) pairs;
  *   - who ticks, who owns input, the banner;
  *   - the fixed step: 60 Hz is one step a frame, 144 Hz averages out to 60/s, 30 Hz runs two, 20 Hz is capped
  *     at two and drops whole steps but keeps the fraction, a stall cannot overflow;
@@ -45,33 +45,34 @@ static void test_chords(void) {
 
 static void test_state_machine(void) {
     /* expect[state][cmd], cmd 0 = none .. 7 = OVERLAY_CLOSED, 8 = SUSPEND, 9 = ARCADE_PLAY, 10 = ARCADE_ENTER */
-    static const int expect[6][11] = {
+    static const int expect[7][11] = {
         /* NONE        */ {0, 1, 5, 0, 0, 0, 0, 0, 0, 1, 0},
         /* LOADING     */ {1, 1, 1, 1, 2, 0, 1, 1, 1, 1, 0},
         /* FG          */ {2, 3, 4, 2, 2, 2, 0, 2, 3, 2, 3},
         /* BG          */ {3, 2, 4, 0, 3, 3, 0, 3, 3, 2, 3},
         /* SOURCE      */ {4, 4, 4, 4, 4, 4, 0, 2, 3, 4, 4},
         /* SOURCE_NONE */ {5, 5, 5, 5, 5, 5, 5, 0, 0, 5, 5},
+        /* LOADING_MIN */ {6, 1, 6, 6, 3, 0, 6, 6, 6, 1, 0},
     };
     int s, c, bad = 0;
     CHECK(lm_st_none() == 0 && lm_st_loading() == 1 && lm_st_fg() == 2 && lm_st_bg() == 3 && lm_st_source() == 4 &&
-              lm_st_source_none() == 5,
+              lm_st_source_none() == 5 && lm_st_loading_min() == 6,
           "state numbering is the contract's");
     CHECK(lm_cmd_toggle() == 1 && lm_cmd_source() == 2 && lm_cmd_close() == 3 && lm_cmd_load_ok() == 4 &&
               lm_cmd_load_fail() == 5 && lm_cmd_trap() == 6 && lm_cmd_overlay_closed() == 7 && lm_cmd_suspend() == 8 &&
               lm_cmd_arcade_play() == 9 && lm_cmd_arcade_enter() == 10,
           "command numbering is the contract's");
-    for (s = 0; s < 6; s++)
+    for (s = 0; s < 7; s++)
         for (c = 0; c < 11; c++)
             if (lm_next(s, c) != expect[s][c]) {
                 printf("  lm_next(%d, %d) = %d, expected %d\n", s, c, lm_next(s, c), expect[s][c]);
                 bad++;
             }
-    CHECK(bad == 0, "lm_next matches the contract's table in all 66 cases (incl. the arcade commands)");
+    CHECK(bad == 0, "lm_next matches the contract's table in all 77 cases (incl. the arcade commands)");
     CHECK(lm_announce(lm_st_fg(), lm_next(lm_st_fg(), lm_cmd_suspend())) == 1002 &&
               lm_announce(lm_st_source(), lm_next(lm_st_source(), lm_cmd_suspend())) == 0,
           "SUSPEND from the foreground announces HIDDEN; from the overlay (already hidden) nothing");
-    for (s = 0, bad = 0; s < 6; s++) {
+    for (s = 0, bad = 0; s < 7; s++) {
         int t = s, steps;
         for (steps = 0; steps < 3 && (t == lm_st_source() || t == lm_st_source_none()); steps++) t = lm_next(t, lm_cmd_overlay_closed());
         if (t == lm_st_source() || t == lm_st_source_none()) bad++;
@@ -81,13 +82,18 @@ static void test_state_machine(void) {
     CHECK(lm_next(99, 1) == 99 && lm_next(2, 99) == 2, "an unknown state or command changes nothing");
     CHECK(lm_next(lm_next(lm_st_loading(), lm_cmd_load_ok()), lm_cmd_toggle()) == lm_st_bg() &&
               lm_next(lm_st_bg(), lm_cmd_toggle()) == lm_st_fg(),
-          "boot: LOADING -> FG on load, Shift+M -> BG, Shift+M -> FG");
+          "an asked-for load: LOADING -> FG, Shift+M -> BG, Shift+M -> FG");
+    CHECK(lm_next(lm_st_loading_min(), lm_cmd_load_ok()) == lm_st_bg() &&
+              lm_next(lm_next(lm_st_loading_min(), lm_cmd_load_ok()), lm_cmd_toggle()) == lm_st_fg(),
+          "boot: LOADING_MIN -> BG on load (minimized), Shift+M -> FG");
+    CHECK(lm_next(lm_next(lm_st_loading_min(), lm_cmd_arcade_enter()), lm_cmd_arcade_play()) == lm_st_loading(),
+          "a boot load the hub cancelled does not stay minimized: F at the machine loads it in front");
 }
 
 static void test_announce(void) {
     int o, n, bad = 0;
-    for (o = 0; o < 6; o++)
-        for (n = 0; n < 6; n++) {
+    for (o = 0; o < 7; o++)
+        for (n = 0; n < 7; n++) {
             int want = 0;
             if (o == n) want = 0;
             else if (n == 2) want = 1001;                         /* SHOWN from anywhere */
@@ -98,13 +104,17 @@ static void test_announce(void) {
                 bad++;
             }
         }
-    CHECK(bad == 0, "lm_announce: SHOWN into FG, HIDDEN out of FG, CLOSED when a loaded level goes (36 pairs)");
+    CHECK(bad == 0, "lm_announce: SHOWN into FG, HIDDEN out of FG, CLOSED when a loaded level goes (49 pairs)");
     CHECK(lm_announce(1, 0) == 0 && lm_announce(5, 0) == 0 && lm_announce(0, 1) == 0,
           "a failed load and the no-level overlay announce nothing here (the loader reports LOAD_FAILED)");
     CHECK(lm_close_reason(lm_cmd_trap()) == 1 && lm_close_reason(lm_cmd_close()) == 0,
           "LEVEL_CLOSED reason: 1 trap, 0 the player");
-    CHECK(lm_loaded(2) && lm_loaded(3) && lm_loaded(4) && !lm_loaded(0) && !lm_loaded(1) && !lm_loaded(5),
+    CHECK(lm_loaded(2) && lm_loaded(3) && lm_loaded(4) && !lm_loaded(0) && !lm_loaded(1) && !lm_loaded(5) &&
+              !lm_loaded(6),
           "an instance exists in FG, BG and SOURCE only");
+    CHECK(lm_loading(1) && lm_loading(6) && !lm_loading(0) && !lm_loading(2) && !lm_loading(3) && !lm_loading(4) &&
+              !lm_loading(5) && !lm_ticks(6) && !lm_owns_input(6) && lm_world_input(6) && lm_banner(6) == 0,
+          "LOADING and LOADING_MIN instantiate; the minimized load never takes the world's input");
     CHECK(lm_ticks(2) && !lm_ticks(3) && !lm_ticks(4) && lm_owns_input(2) && !lm_owns_input(3) && !lm_owns_input(0),
           "only FG ticks and owns input");
     CHECK(lm_world_input(0) && lm_world_input(3) && !lm_world_input(1) && !lm_world_input(2) && !lm_world_input(4) &&
