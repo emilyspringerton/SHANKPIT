@@ -570,9 +570,9 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         gh_slot(x + 108.0f, y, "G", GH_ICON_SCENT, (float)cd / 2000.0f, (float)cd / 1000.0f, 1, 0.95f, 0.4f, 0.85f);
     }
     {   /* you */
-        GhUnit u = { "THE BIG O", 8, r->level + 1, hero->health, r->max_hp > 0 ? r->max_hp : 100, hero->shield, 100, bigo_client_shield_note, (float)r->flow / 300.0f, buf, { 0.62f, 0.50f, 0.28f }, 1.0f };
+        GhUnit u = { "THE BIG O", 8, r->level + 1, hero->health, r->max_hp > 0 ? r->max_hp : 100, hero->shield, 100, bigo_client_shield_note, (float)r->flow / 300.0f, buf, { 0.62f, 0.50f, 0.28f }, GH_UNIT_SCALE };
         snprintf(buf, sizeof buf, "FLOW %d", r->flow);
-        gh_unit(&u, 14.0f, 706.0f);
+        gh_unit(&u, GH_YOU_X, GH_UNIT_Y);
     }
     if (c) {   /* where, and who else is */
         char under[48];
@@ -618,7 +618,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         snprintf(n, sizeof n, "%d", r->best_score);
         gh_track_line("BEST SCORE", n, y - 4.0f, 0.8f, 0.8f, 0.85f);
     }
-    draw_pack(r, s, 24.0f, 596.0f, now_ms);   /* your cards, under your portrait */
+    draw_pack(r, s, 24.0f, 700.0f, now_ms);   /* your cards, top left */
     if (now_ms < r->toast_until_ms) text2d_c(r->toast, 640, 520, 2.2f, k_gold[0], k_gold[1], k_gold[2]);
     if (r->borrowed_until_ms && r->phase == BIGO_PHASE_PLAY) {   /* Borrowed Time: the screen says how long */
         snprintf(buf, sizeof buf, "%.1f", (float)(r->borrowed_until_ms > now_ms ? r->borrowed_until_ms - now_ms : 0u) / 1000.0f);

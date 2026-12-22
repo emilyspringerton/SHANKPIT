@@ -195,13 +195,13 @@ void apoc_client_hud(const ApocMatch *m, const ServerState *s, int me, unsigned 
     if (bigo_war_sieged(&m->war, mine)) gh_text_c("THEY ARE AT YOUR CORE", 640, 638, 2.0f, 1.0f, blink ? 0.3f : 0.6f, 0.2f);
     else if (bigo_war_sieged(&m->war, 1 - mine)) gh_text_c("YOUR HORDE IS AT THEIR CORE: SHOOT IT", 640, 638, 1.8f, 0.4f, 1.0f, blink ? 0.4f : 0.7f);
     /* you, and them */
-    GhUnit u = { APOC_NAMES[a->hero].name, a->hero, apoc_level(m, me) + 1, p->health, 100, p->shield, 100, bigo_client_shield_note, -1.0f, NULL, { ca[0], ca[1], ca[2] }, 1.0f };
-    gh_unit(&u, 14.0f, 706.0f);
+    GhUnit u = { APOC_NAMES[a->hero].name, a->hero, apoc_level(m, me) + 1, p->health, 100, p->shield, 100, bigo_client_shield_note, -1.0f, NULL, { ca[0], ca[1], ca[2] }, GH_UNIT_SCALE };
+    gh_unit(&u, GH_YOU_X, GH_UNIT_Y);
     for (int h = 0; h < m->hero_count; h++) {
         const PlayerState *q = &s->players[m->heroes[h].slot];
         if (h == me || m->war.heroes[h].side == mine || m->heroes[h].hero < 0) continue;
-        GhUnit f = { APOC_NAMES[m->heroes[h].hero].name, m->heroes[h].hero, apoc_level(m, h) + 1, q->state == STATE_DEAD ? 0 : q->health, 100, q->shield, 100, NULL, -1.0f, NULL, { cb[0], cb[1], cb[2] }, 0.72f };
-        gh_unit(&f, 44.0f, 612.0f);
+        GhUnit f = { APOC_NAMES[m->heroes[h].hero].name, m->heroes[h].hero, apoc_level(m, h) + 1, q->state == STATE_DEAD ? 0 : q->health, 100, q->shield, 100, NULL, -1.0f, NULL, { cb[0], cb[1], cb[2] }, GH_UNIT_SCALE };
+        gh_unit(&f, GH_THEM_X, GH_UNIT_Y);
         break;
     }
     /* the map: both cores, both hordes, them */

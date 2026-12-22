@@ -2,6 +2,7 @@
 - feat(apoc): **APOCALYPSE_CITY, the second tile on the menu.** Founder: "i want a hybrid of both games i want the shooter but lets bring in the heroes too! ... add this to SHANKPIT as a second game mode after play". Your horde against a rival's in the BIG_O city, first person, eight REDGARDEN heroes with three abilities each on Q, E and F. Offline against a bot. `--apoc`.
   - `packages/simulation/apoc.c`, PARENA `apoc_rules.prn`, `MODE_APOC` 113; `make test-apoc` 216 checks, `make sim-apoc`.
   - fix: skinned bodies in slots 32 and up were never drawn (BIG_O's horde uses them too).
+- fix(hud): your health and shield sit just left of the crosshair, the rival's on the right (founder: "notice where the player's health is"); they were in the top left corner.
 - feat(hud): **a WoW-like match HUD for PLAY and APOCALYPSE_CITY.** Founder: "can you make the hud nicer? like less overlapping text more like wow?" Portrait with health, shield and Flow; round minimap; tracker; icon buttons with cooldown sweeps; gun pictures on the action bar; ammunition beside it. The old bars, storm arrow text, quest card, orb hint and level hint stay out of these two modes. Other modes are unchanged.
 - feat(bigo): **BIG_O WAR, the rules: your horde fights my horde.** Founder: "how do we evolve it into a multi player pvp". Three
   sides, waves, kills that march, DNA that decides what marches, cores (`packages/simulation/bigo_war.c`, rules in PARENA).

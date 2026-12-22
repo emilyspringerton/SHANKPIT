@@ -245,8 +245,8 @@ mode after play". **Offline for now, against a bot.** The second tile on the men
 - **Limits:** not online yet, not play-tested by hand, heroes not balanced (THE MORRIGAN, MICHAEL and GUNNR win most in the bot matches, which are
   few). Heroes look like the ordinary player. Plan: `docs/BIGO_WAR_NORTHSTAR.md`.
 
-**The match HUD** (PLAY and APOCALYPSE_CITY; founder: "less overlapping text more like wow"): a portrait with health and shield, a round
-minimap with a tracker under it, icon buttons with a cooldown sweep, pictures of the guns on the action bar. `apps/lobby/src/game_hud.c`.
+**The match HUD** (PLAY and APOCALYPSE_CITY; founder: "less overlapping text more like wow"): your portrait with health and shield just left
+of the crosshair (your rival's on the right), a round minimap with a tracker under it, icon buttons with a cooldown sweep, pictures of the guns on the action bar. `apps/lobby/src/game_hud.c`.
 
 **The city answers (founder: "this version is too easy lets evolve towards building this as a GTA3 style city that
 responds to you ... the men should try to kill you if you cause too much chaos").** Citizens and The Men walk the streets.

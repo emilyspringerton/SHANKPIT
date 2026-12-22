@@ -1,10 +1,11 @@
-/* apps/lobby/src/game_hud.h -- the match HUD's parts, laid out like WoW's: a portrait with its bars (top left), a round
+/* apps/lobby/src/game_hud.h -- the match HUD's parts, laid out like WoW's: a portrait with its bars beside the
+ * crosshair (yours left, your rival's right: health is where you are looking), a round
  * minimap (top right) with a tracker list under it, icon buttons with a cooldown sweep over the action bar.
  * Founder 2026-12-22: "can you make the hud nicer? like less overlapping text more like wow?"
  * PLAY (bigo_client.c) and APOCALYPSE_CITY (apoc_client.c) are built from these; main.c leaves its own bars and prompts out
  * while one of them is on (hud_own). 1280x720, y up, inside gh_begin/gh_end. Text sits ON its y (draw_string hangs from it).
  *
- *   who owns what:  0..310 x 560..720 portrait     400..880 x 560..720 the match     1030..1280 the map, the tracker
+ *   who owns what:  250..476 x 280..350 you, 804..1030 them     400..880 x 560..720 the match     1030..1280 the map, the tracker
  *                   0..310 x 74..200 chat          340..940 x 0..130 the bars        940..1080 x 0..70 ammunition */
 #ifndef SHANKPIT_GAME_HUD_H
 #define SHANKPIT_GAME_HUD_H
@@ -22,6 +23,10 @@ void gh_bar(float x, float y, float w, float h, float frac, float r, float g, fl
 /* a portrait and its bars; (x, y) is the frame's top left. face 0..7 a hero (apoc_names.h), 8 the BIG_O. `third` < 0: two bars */
 typedef struct { const char *name; int face, level, hp, hp_max, shield, shield_max; const char *shield_note; float third; const char *third_note; float ring[3]; float scale; } GhUnit;
 void gh_unit(const GhUnit *u, float x, float y);
+#define GH_YOU_X 250.0f
+#define GH_THEM_X 804.0f
+#define GH_UNIT_Y 350.0f
+#define GH_UNIT_SCALE 0.8f
 /* the map: north up, you in the middle. Dots go on between gh_map_begin and gh_map_end */
 #define GH_MAP_X 1180.0f
 #define GH_MAP_Y 624.0f
