@@ -1,4 +1,5 @@
 ## 2026-12-22
+- fix(apoc): **the Windows client builds again.** A variable named `near` in `apoc.c`, which `windows.h` defines away, had failed every Windows build and so every release since APOCALYPSE_CITY (445414f). Repeated here with CI's own compile and link lines; the .exe was not run.
 - feat(bigo): **BIG_O is not a stealth game: heat is out, The Men are a hard enemy.** Founder: "take out the whole the men part this isnt a stealth game it turns out the men can just be a hard enemy that comes and tries to silence you not this stealth based system".
   - **Gone:** heat, the five stars, witnesses, gunfire as a crime, the crows' eyes, the "stay out of sight" clock, the XP bonus for running hot. Citizens no longer run from you, only from zombies.
   - **The Men** come on the run's clock: one after a minute and a half, then bigger squads sooner, up to four every 24 s. They know where you are, shoot on sight and drive from 2:30. 240 to 400 health (was 160). The pack, your zombies and every Ultimate go for them, and they pay 8 to 16 XP.
