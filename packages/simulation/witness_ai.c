@@ -296,6 +296,8 @@ static void init_bot_player(ServerState *s, int slot, float x, float y, float z)
     p->vx = p->vy = p->vz = 0.0f;
     p->in_fwd = p->in_strafe = 0.0f;   /* a reused slot must not carry the last body's walk (2026-12-21) */
     p->in_jump = 0;
+    p->in_vehicle = 0; p->vehicle_type = VEH_NONE;   /* ...nor his car (BIG_O: The Men drive, 2026-12-22) */
+    p->in_drive_fwd = p->in_drive_steer = 0.0f;
     p->yaw = 180.0f;
     p->pitch = 0.0f;
     p->carried_flag_team_id = -1;
@@ -586,6 +588,10 @@ int witness_ai_player_decorum(void) {
 
 int witness_ai_player_decorum_band(void) {
     return witness_sim_decorum_band(g_sim.p[0].decorum);
+}
+
+void witness_ai_hurt_hero(ServerState *s, int damage, float away_x, float away_z, unsigned int now_ms) {
+    witness_ai_hero_melee_hit(s, &s->players[0], damage, away_x, away_z, now_ms);
 }
 
 /* Real despawn of one managed citizen/zombie -- same "only touch what I spawned" discipline
@@ -2520,7 +2526,7 @@ void witness_ai_zombies_tick(ServerState *s, unsigned int now_ms) {
             if (cp->state == STATE_DEAD) {
                 if (!c->dead_ms) c->dead_ms = now_ms ? now_ms : 1u;
                 if (now_ms - c->dead_ms > 15000u || (d2 > 60.0f * 60.0f && now_ms - c->dead_ms > 1000u)) deactivate_managed_player(s, c->player_id);
-            } else if (d2 > 220.0f * 220.0f) deactivate_managed_player(s, c->player_id);
+            } else if (d2 > (cp->in_vehicle ? 420.0f * 420.0f : 220.0f * 220.0f)) deactivate_managed_player(s, c->player_id);
         }
     }
 
@@ -2571,7 +2577,7 @@ void witness_ai_zombies_tick(ServerState *s, unsigned int now_ms) {
         if (!g_citizens[i].active || g_citizens[i].dead_ms || g_citizens[i].brain.archetype != NPC_ARCHETYPE_THE_MEN) continue;
         PlayerState *mp = &s->players[g_citizens[i].player_id];
         float dx = mp->x - hero->x, dz = mp->z - hero->z;
-        if (dx * dx + dz * dz > 70.0f * 70.0f) { deactivate_managed_player(s, g_citizens[i].player_id); nm--; }
+        if (!mp->in_vehicle && dx * dx + dz * dz > 70.0f * 70.0f) { deactivate_managed_player(s, g_citizens[i].player_id); nm--; }
     }
 
     /* zombies on the director's own pace; citizens and The Men on their own 2.5 s clock, so a refilling horde

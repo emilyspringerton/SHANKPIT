@@ -1,4 +1,12 @@
 ## 2026-12-22
+- feat(bigo): **cars blow up, fly, corner, and The Men drive them; early levels come slower.** Founder: "make it so cars can blow up if you shoot them or if you drive them into things with too much force; lower the gravity when you are in a car so car jumps work better; ... it needs to be a little more curvy curvy; some enemies should drive cars and try to kill you (the men) leveling up in the beginning of the game happens too quikcly".
+  - **Blowing up:** bullets, projectiles, blasts and crashes wear the hull; it burns, then explodes (24 units, chains to other cars, kills count as yours). Crash damage is (km/h lost - 35) x 4. New explosion sound (slot 30). Wrecks can't be entered.
+  - **Jumps:** own gravity for sprung cars, 0.93-1.02 s off a ramp lip (was 0.22 s).
+  - **Steering:** more grip up to 50 km/h, fading by 120. Full lock on the throttle for 1 s: 40 km/h bends 58 degrees (was 44), 60 47 (34), 100 25 (21.5). Race cars and race timing are untouched.
+  - **The Men's cars:** 1 at two stars, 2 at four, 3 at five. In six test cities each reached the player in 8-13 s.
+  - **Levels:** the first costs 20 XP (was 6); the 90 s sandbox ends at level 5 (was 9).
+  - `BuggyState.livery` is new, appended. Autopilot's `mdown:` now holds the trigger too.
+  - Tests: `test-bigo-cars` 39/39 (was 16), heat, run, city, rally-car, race, traffic, brick, vehicle-burn, witness and zombie-chunk suites pass; lobby and server build. Seen in the real client under Xvfb; not played by hand, sound not heard.
 - feat(bigo): **the city no longer snaps detail in front of you.** Founder: "can we make the chunking a little more intelligent? right now it snaps in a lot of detailed geometry right in front of your face".
   - It was not speed: detail reached one block, but the city was rebuilt only two blocks out, so a shell turned into a full building as you stood by it. Speed only made it happen more often.
   - Now it refreshes every 16 m, and the box budget goes to what looks biggest from where you are: big walls and windows far away, the walk-in building about 130 m out, small things last. Nothing changes within 60 m (tested over 1074 refreshes). Numbers in PARENA `bigo_city_rules.prn`.

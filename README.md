@@ -195,10 +195,12 @@ be a power up").** No grid and no wiring. Each item has levels (1-5) shown as pi
   run (vat green, crypt violet), not physics bodies, and the horde and the bugs bite them back.
 - **Careful with the loop** (founder: "right now its fun we cant fuck that up"): the first levels are the laser alone
   (Railgun offered from level 3, Cannon from 4), and the curve is checked against the build that was played. In
-  `make test-bigo-run`'s night sandbox that build made 65 kills by 60 s; this makes 80. In the real client an idle
+  `make test-bigo-run`'s night sandbox that build made 65 kills by 60 s; this makes about 80. In the real client an idle
   hero (seed 0x5EED, card 1 every 3 s) died at 68 s before and at 72-123 s now. The first cut made every pick count at
   full value and reached 164 kills by 60 s; with an early Railgun an idle hero was never touched. Both were tuned down;
   the reasons are written next to the numbers in the .prn.
+- **Levels come slower at the start** (founder 2026-12-22: "leveling up in the beginning of the game happens too
+  quickly"): the first takes 20 XP (was 6), and each one more. The same 90 s sandbox ends at level 5 (was 9).
 
 **The city answers (founder: "this version is too easy lets evolve towards building this as a GTA3 style city that
 responds to you ... the men should try to kill you if you cause too much chaos").** Citizens and The Men walk the streets.
@@ -213,17 +215,26 @@ Men, an Ultimate. Heat is up to five stars under the clock.
 **Cars (founder: "the city should have the bedrock racer cars and it should let you drive them through the zombie
 horde").** BEDROCK RACERS cars are parked in the streets, always one near the start. **F** gets in and out, W/S/A/D drive,
 Space is the handbrake. Running things over scales with speed and counts as yours, heat included. The bodywork takes
-70 % of a hit on your health and wears out; a wreck throws you out. These cars have a long-travel **suspension** (`BuggyState.susp`,
+70 % of a hit on your health and wears out. These cars have a long-travel **suspension** (`BuggyState.susp`,
 numbers in `rally_rules.prn`): they ride over bodies, kerbs and blocks up to about 1.2 m, and lean with the ground.
 Race cars are untouched by it.
+- **They blow up** (2026-12-22). Bullets, rockets, blasts and hard crashes all wear the hull (300). At a quarter it burns, with
+  a 5 s fuse and a GET OUT warning; at nothing it explodes. A blast hurts everything within 12 m, sets off cars beside it
+  and pays you for what it kills. Five magnum rounds do it. Into a wall: 30 km/h is free, 70 costs about half the car,
+  120 destroys it, throws you out and takes 45 health.
+- **They fly and they corner.** Sprung cars have their own low gravity: about 1 s in the air off a ramp that gave 0.2 s
+  before. On the throttle they turn 15-40 % tighter between 20 and 100 km/h; top speed is about the same.
+- **The Men drive** from two stars: one black car, two at four stars, three at five. They follow the streets, slow for corners, run
+  you over, and come round again. Shoot the car out from under them, or lose the heat and they pull up and get out.
 
 - **Fixed for every wheeled car:** a ramp box was a solid wall to vehicles. Wheels now read the ramp's real surface.
 - **Fixed for every mode with a shield: zombies, bugs and The Men could not hurt you.** The hit never told the shield's regen
   clock, so the next tick put the whole shield back. The headless tests did not run the regen and never saw it.
-- **Tests:** `make test-bigo-heat` (22 checks), `make test-bigo-cars` (16, the real vehicle physics).
+- **Tests:** `make test-bigo-heat` (22 checks), `make test-bigo-cars` (39, the real vehicle physics).
   `SHANKPIT_BIGO_HEAT=n` starts a run hot (debug).
 - **Verified in the real client** under Xvfb: getting in, driving at 159 km/h over zombies and a Man, The Men hunting and
-  shooting; an idle hero at four stars dies at 26 s. **Not tested:** by hand, with sound, or on a gamepad. The other modes the
+  shooting; an idle hero at four stars dies at 26 s; a parked car
+  shot until it blew up; a car driven into walls until it did; The Men's car reaching the hero through the streets. **Not tested:** by hand, with sound, or on a gamepad. The other modes the
   two fixes reach (nextown ZOMBIES, SURVIVAL) are harder now and have only been checked by their test suites.
 
 **The Giant Zombie Bugs (founder: "we have parena code for a nn for zombie bug brain for molt and everything can we add

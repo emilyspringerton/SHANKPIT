@@ -27,6 +27,10 @@ void audio_play_weapon(int weapon_idx,
                        float lx, float ly, float lz,
                        float lyaw);
 
+/* A car blowing up (BIG_O), same listener conventions as audio_play_weapon. */
+void audio_play_explosion(float sx, float sy, float sz,
+                          float lx, float ly, float lz, float lyaw);
+
 /* Play a melodic footstep note at the given world position.
  * step_index cycles through the pentatonic scale. */
 void audio_play_footstep(float sx, float sy, float sz,

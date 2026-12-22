@@ -81,10 +81,15 @@ typedef struct PhysRallyRules {
     /* long-travel suspension (2026-12-21): world units in thousandths, per tick */
     int (*susp_step_milli)(void);
     int (*susp_travel_milli)(void);
-    int (*susp_sag_milli)(void);
+    int (*susp_gravity_milli)(void);
+    int (*susp_droop_milli)(void);
     int (*susp_spring_milli)(void);
     int (*susp_damp_milli)(void);
     int (*susp_bump_milli)(void);
+    /* the street setup (2026-12-22): what a sprung car uses instead of the race car's grip, headroom and power cost */
+    int (*street_grip_permille)(int kmh, int surface);
+    int (*street_headroom_permille)(int kmh);
+    int (*street_power_cost_permille)(void);
 } PhysRallyRules;
 
 static const PhysRallyRules *g_phys_rally_rules = 0;
@@ -94,7 +99,8 @@ static inline void phys_set_rally_rules(const PhysRallyRules *r) {
     if (!r || !r->susp_step_milli) return;
     g_phys_susp.step = (float)r->susp_step_milli() * 0.001f;
     g_phys_susp.travel = (float)r->susp_travel_milli() * 0.001f;
-    g_phys_susp.sag = (float)r->susp_sag_milli() * 0.001f;
+    g_phys_susp.gravity = (float)r->susp_gravity_milli() * 0.001f;
+    g_phys_susp.droop = (float)r->susp_droop_milli() * 0.001f;
     g_phys_susp.spring = (float)r->susp_spring_milli() * 0.001f;
     g_phys_susp.damp = (float)r->susp_damp_milli() * 0.001f;
     g_phys_susp.bump = (float)r->susp_bump_milli() * 0.001f;
@@ -409,8 +415,9 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     float omega = v_new * tanf(delta) / RALLY_WHEELBASE_M;          /* rad/s, positive = turning right */
     /* slow corners get extra sideways grip (only sideways: the drive and the brakes keep mu), so a slow hairpin is not
        a boat; it fades out by 70 km/h (rally-low-speed-grip-permille) */
-    float mu_side = mu * (float)R->low_speed_grip_permille((int)(fabsf(v_new) * 3.6f), b->surface) * 0.001f;
-    float headroom = (float)R->yaw_headroom_permille((int)(fabsf(v_new) * 3.6f)) * 0.001f;
+    const int street = buggy_sprung(b), kmh_i = (int)(fabsf(v_new) * 3.6f);
+    float mu_side = mu * (float)(street ? R->street_grip_permille(kmh_i, b->surface) : R->low_speed_grip_permille(kmh_i, b->surface)) * 0.001f;
+    float headroom = (float)(street ? R->street_headroom_permille(kmh_i) : R->yaw_headroom_permille(kmh_i)) * 0.001f;
     float omega_cap = headroom * (mu_side * RALLY_G) / (fabsf(v_new) > 3.0f ? fabsf(v_new) : 3.0f);
     if (omega > omega_cap) omega = omega_cap;
     if (omega < -omega_cap) omega = -omega_cap;
@@ -429,7 +436,7 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     /* traction circle: what the drive and brakes spend is not there for the sides */
     float used = grip_n > 1.0f ? (fabsf(drive) + brake_f) / grip_n : 1.0f;
     if (used > 1.0f) used = 1.0f;
-    float side_frac = sqrtf(1.0f - (float)R->power_side_cost_permille() * 0.001f * used * used);
+    float side_frac = sqrtf(1.0f - (float)(street ? R->street_power_cost_permille() : R->power_side_cost_permille()) * 0.001f * used * used);
     float rear = in->handbrake ? (float)R->handbrake_rear_grip_permille() * 0.001f : 1.0f;
     float side_grip = mu_side * RALLY_G * side_frac * (0.5f + 0.5f * rear);   /* m/s^2 the tyres can take out sideways */
     float kill = side_grip * dt * (1.0f + (float)R->slide_recovery_permille() * 0.001f);

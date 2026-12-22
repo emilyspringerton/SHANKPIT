@@ -684,6 +684,10 @@ static void (*g_local_match_reset_hook)(void) __attribute__((unused)) = NULL;
  * with nothing to draw) = exactly the old behaviour. */
 typedef void (*PhysExplosionFxHook)(float x, float y, float z, float radius, int weapon);
 static PhysExplosionFxHook g_fx_explosion_hook __attribute__((unused)) = NULL;
+/* g_vehicle_blast_hook -- a car's burn ladder ran out (local_game.h buggy_tick_all). 1 = the host blows this one up itself
+ * (BIG_O's street cars: bigo_cars.c), 0 / NULL = the ordinary explode_splash. */
+typedef int (*PhysVehicleBlastHook)(int slot);
+static PhysVehicleBlastHook g_vehicle_blast_hook __attribute__((unused)) = NULL;
 
 // phys_set_custom_level_materials loads the level's own small material-shading table (S459-16) --
 // call this BEFORE phys_set_custom_level so material_idx values passed to that call can already be
@@ -3816,7 +3820,7 @@ static inline float buggy_lateral_grip(float abs_norm) {
    rally-susp-*, read once by phys_set_rally_rules); with none installed, or on a car without the flag, every wheeled car
    keeps the old rigid ride. The bump hook is what lies in the road that is not a box (BIG_O's bodies): it returns 1 when
    something is under (x, z) at ground height y. */
-typedef struct { float step, travel, sag, spring, damp, bump; } PhysSusp;
+typedef struct { float step, travel, gravity, droop, spring, damp, bump; } PhysSusp;
 static PhysSusp g_phys_susp;
 typedef int (*VehicleBumpFn)(float x, float y, float z);
 static VehicleBumpFn g_vehicle_bump_fn = NULL;
@@ -4206,12 +4210,16 @@ static inline void buggy_settle_on_springs(BuggyState *b, float dt_scale) {
     buggy_sample_wheel_heights(b, h);
     float front = 0.5f * (h[0] + h[1]), rear = 0.5f * (h[2] + h[3]), left = 0.5f * (h[0] + h[2]), right = 0.5f * (h[1] + h[3]);
     float ride = 0.5f * (front + rear) + BUGGY_WHEEL_RADIUS + BUGGY_CHASSIS_CLEARANCE;   /* where the body stands at rest */
-    b->vy -= BUGGY_GRAVITY * dt_scale;
-    float squash = ride + S->sag - b->y;                    /* how far the springs are compressed (the sag at rest) */
-    b->grounded = squash > 0.0f ? 1 : 0;                    /* past full droop the wheels are off the road */
-    if (b->grounded) {
+    b->vy -= S->gravity * dt_scale;
+    float squash = ride + S->gravity / S->spring - b->y;    /* how far the springs are compressed (a little, at rest) */
+    b->grounded = squash + S->droop > 0.0f ? 1 : 0;         /* past full droop the wheels are off the road */
+    if (squash > 0.0f) {
+        /* the damper works between the body and the ROAD: over a crest the body keeps the climb it had, and flies */
+        float r = -b->yaw * (3.14159265358979323846f / 180.0f);
+        float climb = (front - rear) / BUGGY_WHEELBASE * (b->vx * sinf(r) - b->vz * cosf(r));
+        climb = climb > 0.6f ? 0.6f : (climb < -0.6f ? -0.6f : climb);
         b->vy += S->spring * squash * dt_scale;
-        b->vy -= b->vy * S->damp * dt_scale;
+        b->vy -= (b->vy - climb) * S->damp * dt_scale;
     }
     b->y += b->vy * dt_scale;
     if (b->y < ride - S->travel) { b->y = ride - S->travel; if (b->vy < 0.0f) b->vy = 0.0f; }   /* the bump stops */

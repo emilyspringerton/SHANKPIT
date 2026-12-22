@@ -22,7 +22,7 @@
 #define NUM_CHANNELS   2        /* stereo */
 #define BUFFER_FRAMES  512
 
-#define MAX_SOUNDS     30       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step */
+#define MAX_SOUNDS     31       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up */
 #define MAX_MIX        16       /* simultaneous effect voices */
 #define MAX_CLIP_VOICES 4       /* spoken clips (TYLER VO) have their own pool, never stolen by effects */
 #define NUM_VOICES     (MAX_MIX + MAX_CLIP_VOICES)
@@ -647,6 +647,14 @@ void audio_init(void) {
     for (int tv = 0; tv < THUNDER_VARIANTS; tv++)
         g_snd[16 + tv] = synth_thunder(0x9E3779B9u * (unsigned int)(tv + 1) + 0x7A11B00Bu);
 
+    /* 30: a car blowing up -- the crack, a long low drop under it, and the rubble falling back */
+    {
+        SoundBuf body  = synth_kick(140.0f, 18.0f, 0.95f, 1.0f);
+        SoundBuf crack = synth_noise(0.75f, 0.85f, 5.0f);
+        g_snd[30] = synth_layer(&body, &crack);
+        free(body.buf); free(crack.buf);
+    }
+
     {
         const char *chain = getenv("SHANKPIT_SOUND_CHAIN");
         if (chain && *chain) {
@@ -755,6 +763,13 @@ void audio_play_magistrate(int kind, float sx, float sy, float sz,
     float lgain, rgain;
     spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
     play_sound(14 + kind, lgain, rgain);
+}
+
+void audio_play_explosion(float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {
+    if (!g_dev || !g_mutex) return;
+    float lgain, rgain;
+    spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
+    play_sound(30, lgain, rgain);
 }
 
 /* The wind bed. Called every frame with numbers PARENA's weather rules already resolved (gain 0..1,

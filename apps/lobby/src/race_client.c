@@ -366,7 +366,10 @@ int race_client_draw_car(const BuggyState *b, unsigned int now_ms) {
     if (!b || (!racing && !b->susp)) return 0;   /* susp: a street car (BIG_O), no race behind it */
     const NetRaceCar *row = racing && b->occupant_player_id >= 0 ? row_for_player(b->occupant_player_id) : NULL;
     int liv = (b->occupant_player_id >= 0 ? b->occupant_player_id : b->id) & 7;
+    static const float k_men[6] = { 0.05f, 0.05f, 0.06f, 0.16f, 0.16f, 0.18f }, k_burnt[6] = { 0.07f, 0.06f, 0.05f, 0.10f, 0.07f, 0.05f };
     const float *L = k_livery[liv];
+    if (!racing && b->livery == 1) L = k_men;        /* The Men drive black */
+    if (!racing && b->health <= 0) L = k_burnt;      /* a wreck */
     int braking = row ? (row->flags & RACE_CARF_BRAKING) != 0 : (!racing && b->occupant_player_id >= 0 && b->braking);
     int mine_car = row && row->player_id == g_my_id;
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);

@@ -58,6 +58,49 @@ static void add(float x, float y, float z, float w, float h, float d) {
     b->x = x; b->y = y; b->z = z; b->w = w; b->h = h; b->d = d;
 }
 
+int bigo_crash_damage(int);
+int bigo_men_cars(int);
+static int g_blasts;
+static void on_blast(float x, float y, float z, float rad, unsigned now) { (void)x; (void)y; (void)z; (void)rad; (void)now; g_blasts++; }
+/* the vehicle tick the client runs: whoever is in the seat drives */
+static void tick_cars(void) {
+    for (int k = 0; k < MAX_BUGGIES; k++) {
+        BuggyState *b = &S.buggies[k];
+        if (!b->active) continue;
+        PlayerState *o = b->occupant_player_id >= 0 ? &S.players[b->occupant_player_id] : NULL;
+        RallyInput in = rally_input_from_axes(o ? o->in_drive_fwd : 0, o ? o->in_drive_steer : 0, o ? o->in_jump : 0, 0, 0);
+        simulate_rally_car_state(b, &in, 0.016f);
+        if (o) { o->x = b->x; o->y = b->y; o->z = b->z; o->vx = o->vy = o->vz = 0; }
+    }
+}
+static void fresh_run(unsigned t, int hero_x) {
+    memset(&S, 0, sizeof S);
+    S.game_mode = MODE_ZOMBIES; S.scene_id = SCENE_CUSTOM_LEVEL;
+    PlayerState *h = &S.players[0];
+    h->active = 1; h->state = STATE_ALIVE; h->health = 100; h->scene_id = SCENE_CUSTOM_LEVEL; h->x = (float)hero_x;
+    day_night_clock_init(&S.story_clock, 7u, 10);
+    witness_ai_reset(3u, 0);
+    bigo_run_start(&R, 5u, t, 0, NULL); bigo_run_choose(&R, 0, t);
+    memset(R.have, 0, sizeof R.have);
+    R.blast = on_blast; g_blasts = 0;
+}
+static BuggyState *put(int k, float x, float z, float yaw) {
+    car(&S.buggies[k], x, 0, z, yaw, 1); S.buggies[k].id = k; S.buggies[k].scene_id = SCENE_CUSTOM_LEVEL; R.cars.mine[k] = 1;
+    return &S.buggies[k];
+}
+static void seat(BuggyState *b) { b->occupant_player_id = 0; S.players[0].in_vehicle = 1; S.players[0].vehicle_type = VEH_BUGGY; }
+/* the hero drives into a wall at about kmh; the hull that is left */
+static int into_wall(int kmh, unsigned *t) {
+    flat(); add(0, 0, 900, 4, 2, 4); add(0, 10, -400, 80, 20, 4); load();
+    fresh_run(*t, 0);
+    BuggyState *c = put(0, 0, 0, 0); seat(c);
+    for (int k = 0; k < 1500 && !R.cars.crashes && !(c->z < -390 && c->vz > -0.05f); k++) {
+        S.players[0].in_drive_fwd = bigo_cars_kmh(c) < kmh ? 1.0f : 0.0f;
+        tick_cars(); bigo_run_tick(&R, &S, NULL, *t += 16);
+    }
+    return c->health;
+}
+
 int main(void) {
     rally_rules_install();
     witness_ai_set_map_hook(map_cb);
@@ -163,7 +206,7 @@ int main(void) {
     CHECK(h->health == 97 && c->health == hull - 7, "the car takes 7 of a 10 hit (%d, hull %d)", h->health, c->health);
     c->vx = c->vz = 0; c->health = 0;
     bigo_run_tick(&R, &S, NULL, t += 16);
-    CHECK(!h->in_vehicle && c->occupant_player_id < 0 && h->health < 97 && h->state != STATE_DEAD, "a wreck throws you clear");
+    CHECK(!h->in_vehicle && c->occupant_player_id < 0 && h->health == 52 && h->state != STATE_DEAD, "a wreck throws you clear");
     for (int k = 0; k < 800; k++) bigo_run_tick(&R, &S, NULL, t += 16);
     CHECK(!c->active, "and is cleared away");
 
@@ -185,6 +228,118 @@ int main(void) {
         if (h->shield < low) low = h->shield;
     }
     CHECK(low < 60, "bites add up on the shield (lowest %d, health %d)", low, h->health);
+
+    printf("== cars blow up: driven into a wall ==\n");
+    int h30 = into_wall(30, &t), h70 = into_wall(70, &t), k70 = R.cars.last_crash_kmh;
+    CHECK(h30 == 300, "a 30 km/h bump is a scrape (hull %d)", h30);
+    CHECK(h70 > 110 && h70 < 200 && S.players[0].in_vehicle, "70 km/h: half a car left (%d, read as %d km/h)", h70, k70);
+    int h120 = into_wall(120, &t);
+    bigo_run_tick(&R, &S, NULL, t += 16);
+    CHECK(h120 == 0 && g_blasts == 1 && !S.players[0].in_vehicle && R.cars.wrecked == 1, "120: it goes up (hull %d, %d blasts)", h120, g_blasts);
+    CHECK(S.players[0].health == 55, "and you are thrown clear (%d)", S.players[0].health);
+    printf("   hull left after a wall: 30 -> %d, 70 -> %d, 120 -> %d\n", h30, h70, h120);
+
+    printf("== hard driving is not a crash ==\n");
+    flat(); add(0, 0, 900, 4, 2, 4); load();
+    fresh_run(t, 0);
+    c = put(0, 0, 0, 0); seat(c);
+    for (int k = 0; k < 2500; k++) {   /* full throttle, full lock, handbrake turns, stamping on the brakes */
+        h->in_drive_fwd = (k / 200) % 3 == 2 ? -1.0f : 1.0f; h->in_drive_steer = (k / 90) % 3 - 1.0f; h->in_jump = (k / 150) % 4 == 3;
+        tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16);
+    }
+    CHECK(R.cars.crashes == 0 && c->health == 300, "40 s of it: %d crashes, hull %d", R.cars.crashes, c->health);
+
+    printf("== shot ==\n");
+    fresh_run(t, 0);
+    c = put(0, 0, -40, 90);                      /* side on, 40 units off */
+    put(1, 0, -52, 90);                          /* and another parked behind it */
+    float at = 0;
+    CHECK(bigo_cars_ray(&R, &S, 0, 4, 0, 0, -0.05f, -0.99875f, 400, &at) == 0 && at > 36 && at < 40, "the ray finds the near one (%.1f)", at);
+    CHECK(bigo_cars_ray(&R, &S, 0, 4, 0, 0, -0.05f, -0.99875f, 20, &at) == -1, "not through a wall at 20");
+    CHECK(bigo_cars_ray(&R, &S, 0, 8, 0, 0, 0, -1, 400, &at) == -1, "nor over its roof");
+    int zn = witness_ai_spawn_zombie(&S, 8, 0, -44, t), zf = witness_ai_spawn_zombie(&S, 60, 0, -44, t);
+    bigo_run_tick(&R, &S, NULL, t += 16);
+    int shots = 0;
+    while (c->health > 0 && shots < 50) { bigo_cars_shoot(&R, &S, 0, 45); shots++; }
+    CHECK(shots == 5, "five magnum rounds (%d)", shots);
+    bigo_run_tick(&R, &S, NULL, t += 16);
+    CHECK(g_blasts == 1 && S.players[zn].state == STATE_DEAD && S.players[zf].state != STATE_DEAD, "the blast takes the zombie beside it, not the one 60 off");
+    CHECK(R.kills == 1, "your kill (%d)", R.kills);
+    CHECK(h->health == 100, "you were 40 off: not a scratch (%d)", h->health);
+    for (int k = 0; k < 3; k++) bigo_run_tick(&R, &S, NULL, t += 16);
+    printf("   the car 12 behind it: hull %d, %d blasts\n", S.buggies[1].health, g_blasts);
+    CHECK(S.buggies[1].health < 100, "the next one along is burning or gone (%d)", S.buggies[1].health);
+    fresh_run(t, 0);
+    c = put(0, 0, -7, 90); bigo_cars_shoot(&R, &S, 0, 9999);
+    bigo_run_tick(&R, &S, NULL, t += 16);
+    CHECK(h->health < 40 && h->state != STATE_DEAD, "stood next to it: it hurts (%d)", h->health);
+    fresh_run(t, 0);
+    c = put(0, 0, -7, 90); R.will_until_ms = t + 5000; bigo_cars_shoot(&R, &S, 0, 9999);
+    bigo_run_tick(&R, &S, NULL, t += 16);
+    CHECK(h->health == 100, "Unbreakable Will holds (%d)", h->health);
+
+    printf("== car against car ==\n");
+    fresh_run(t, 0);
+    c = put(0, 0, 0, 0); seat(c); put(1, 0, -200, 0);
+    for (int k = 0; k < 900 && !R.cars.crashes; k++) { h->in_drive_fwd = 1; tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16); }
+    CHECK(R.cars.crashes == 2 && c->health < 300 && S.buggies[1].health < 300 && S.buggies[1].vz < -0.1f, "both are hurt and the parked one is shoved (%d, %d at %d km/h)", c->health, S.buggies[1].health, R.cars.last_crash_kmh);
+
+    printf("== The Men drive: standing in the open, at five stars ==\n");
+    fresh_run(t, 0);
+    unsigned t0 = t, first = 0;
+    for (int k = 0; k < 4000 && R.phase == BIGO_PHASE_PLAY; k++) {
+        R.heat = 550; R.chaos_ms = t;
+        tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16);
+        for (int i = 1; i < MAX_CLIENTS; i++) if (S.players[i].active && !S.players[i].in_vehicle) S.players[i].active = 0;   /* only the drivers */
+        if (R.cars.hero_hit_ms && !first) first = t;
+    }
+    CHECK(R.phase == BIGO_PHASE_DEAD && R.hp_men && first, "they run you over (first hit %.1f s, dead %.1f s, %d cars)", first ? (first - t0) / 1000.0 : -1.0, (t - t0) / 1000.0, R.cars.foes_came);
+    printf("   first hit after %.1f s, dead after %.1f s\n", first ? (first - t0) / 1000.0 : -1.0, (t - t0) / 1000.0);
+
+    printf("== ...one star: none; the heat goes: they pull up and get out ==\n");
+    CHECK(bigo_men_cars(1) == 0 && bigo_men_cars(2) == 1 && bigo_men_cars(5) == 3, "how many");
+    fresh_run(t, 0);
+    for (int k = 0; k < 700; k++) { R.heat = 60; R.chaos_ms = t; tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16); }
+    CHECK(R.cars.foes_came == 0, "one star, no cars (%d)", R.cars.foes_came);
+    for (int k = 0; k < 300; k++) { R.heat = 130; R.chaos_ms = t; tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16); }
+    int man = 0; for (int k = 0; k < MAX_BUGGIES; k++) if (R.cars.foe[k]) man = R.cars.foe[k];
+    CHECK(man > 0 && S.players[man].in_vehicle, "two stars, one comes");
+    for (int k = 0; k < 600; k++) { R.heat = 0; h->health = R.hero_hp_last = 100; tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16); }
+    CHECK(bigo_cars_foes(&R) == 0 && !S.players[man].in_vehicle && S.players[man].health > 0, "called off: on foot again (hp %d)", S.players[man].health);
+
+    printf("== shoot the driver's car out from under him ==\n");
+    fresh_run(t, 0);
+    for (int k = 0; k < 300; k++) { R.heat = 130; R.chaos_ms = t; tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16); }
+    int fk = -1; for (int k = 0; k < MAX_BUGGIES; k++) if (R.cars.foe[k]) fk = k;
+    man = fk >= 0 ? R.cars.foe[fk] : 0;
+    if (fk >= 0) bigo_cars_shoot(&R, &S, fk, 9999);
+    bigo_run_tick(&R, &S, NULL, t += 16); bigo_run_tick(&R, &S, NULL, t += 16);
+    CHECK(fk >= 0 && g_blasts == 1 && S.players[man].state == STATE_DEAD && R.men_killed == 1 && R.cars.foes_wrecked == 1, "he goes with it (men killed %d)", R.men_killed);
+
+    printf("== The Men drive: through the city to you ==\n");
+    {
+        int came = 0, reached = 0, blown = 0, stuck = 0;
+        for (unsigned seed = 1; seed <= 6; seed++) {
+            bigo_city_init(&C, seed * 7919u); bigo_city_build(&C, &L, 0, 0); load();
+            fresh_run(t, 0); R.seed = seed;
+            bigo_city_spawn(&C, &h->x, &h->y, &h->z);
+            float hx = h->x, hy = h->y, hz = h->z, best = 999;
+            unsigned a0 = t;
+            for (int k = 0; k < 2200; k++) {   /* 35 s; the hero stands and cannot die */
+                R.heat = 130; R.chaos_ms = t; h->health = R.hero_hp_last = 100; h->x = hx; h->y = hy; h->z = hz; h->state = STATE_ALIVE;
+                tick_cars(); bigo_run_tick(&R, &S, &C, t += 16);
+                R.xp = 0;
+                for (int q = 0; q < MAX_BUGGIES; q++) if (R.cars.foe[q]) {
+                    float d = sqrtf((S.buggies[q].x - hx) * (S.buggies[q].x - hx) + (S.buggies[q].z - hz) * (S.buggies[q].z - hz));
+                    if (d < best) best = d;
+                }
+                if (R.cars.hero_hit_ms) break;
+            }
+            came += R.cars.foes_came > 0; reached += best < 12.0f || R.cars.hero_hit_ms; blown += R.cars.foes_wrecked; stuck += best > 60.0f;
+            printf("   seed %u: %d came, nearest %.0f, %s after %.0f s, %d crashed to bits\n", seed, R.cars.foes_came, best, R.cars.hero_hit_ms ? "hit you" : "no hit", (t - a0) / 1000.0, R.cars.foes_wrecked);
+        }
+        CHECK(came == 6 && reached >= 5 && stuck == 0, "in 6 cities: %d sent one, %d reached you, %d wrecked, %d stuck", came, reached, blown, stuck);
+    }
 
     printf("\n%d checks, %d failures\n", g_checks, g_fail);
     return g_fail != 0;

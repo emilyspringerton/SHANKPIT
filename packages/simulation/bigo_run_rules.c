@@ -102,9 +102,22 @@ int bigo_car_block_pct();
 int bigo_car_max();
 int bigo_car_wreck_ms();
 int bigo_car_eject_damage();
+int bigo_car_shot_pct();
+int bigo_crash_min_kmh();
+int bigo_crash_damage(int);
+int bigo_bump_share_pct();
+int bigo_blast_m();
+int bigo_blast_damage();
+int bigo_blast_hero_pct();
+int bigo_blast_car_pct();
+int bigo_heat_blast();
+int bigo_men_cars(int);
+int bigo_men_car_gap_ms(int);
+int bigo_men_car_kmh(int);
+int bigo_men_car_ram_pct();
 
 int bigo_xp_to_next(int level __attribute__((unused))) {
-    return (6 + ((level * 3) + ((level * level) / 4)));
+    return (20 + ((level * 4) + ((level * level) / 4)));
 }
 
 int bigo_xp_per_kill(int zombie_class __attribute__((unused))) {
@@ -556,6 +569,62 @@ int bigo_car_wreck_ms(void) {
 }
 
 int bigo_car_eject_damage(void) {
-    return 25;
+    return 45;
+}
+
+int bigo_car_shot_pct(void) {
+    return 150;
+}
+
+int bigo_crash_min_kmh(void) {
+    return 35;
+}
+
+int bigo_crash_damage(int kmh __attribute__((unused))) {
+    if ((kmh < 35)) {
+    return 0;
+    } else {
+    return ((kmh - 35) * 4);
+    }
+}
+
+int bigo_bump_share_pct(void) {
+    return 60;
+}
+
+int bigo_blast_m(void) {
+    return 24;
+}
+
+int bigo_blast_damage(void) {
+    return 320;
+}
+
+int bigo_blast_hero_pct(void) {
+    return 35;
+}
+
+int bigo_blast_car_pct(void) {
+    return 100;
+}
+
+int bigo_heat_blast(void) {
+    return 15;
+}
+
+int bigo_men_cars(int stars __attribute__((unused))) {
+    return ((stars <= 1) ? 0 : ((stars <= 3) ? 1 : ((stars == 4) ? 2 : 3)));
+}
+
+int bigo_men_car_gap_ms(int stars __attribute__((unused))) {
+    return (22000 - (stars * 3000));
+}
+
+int bigo_men_car_kmh(int stars __attribute__((unused))) {
+    return (65 + (stars * 9));
+}
+
+int bigo_men_car_ram_pct(void) {
+    return 70;
 }
 

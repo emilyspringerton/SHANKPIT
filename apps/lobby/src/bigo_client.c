@@ -489,7 +489,7 @@ void bigo_client_car_hud(const BigoRun *r, const ServerState *s, unsigned now_ms
         text2d_c(buf, 640, 166, 3.2f, 1.0f, 1.0f, 1.0f);   /* over the hotbar: the corners are the old HUD's */
         rect2d(538, 128, 204, 12, 0.0f, 0.0f, 0.0f, 0.6f);
         rect2d(540, 130, 200.0f * (hull < 0.0f ? 0.0f : hull > 1.0f ? 1.0f : hull), 8, hull < 0.35f ? 1.0f : 0.4f, hull < 0.35f ? 0.3f : 0.9f, 0.3f, 0.95f);
-        text2d_c(hull < 0.35f && ((now_ms / 250u) & 1u) ? "GET OUT  F" : "F  OUT   SPACE  HANDBRAKE", 640, 112, 1.4f, 0.85f, 0.85f, 0.9f);
+        text2d_c(hull <= 0.25f && ((now_ms / 250u) & 1u) ? "GET OUT  F   SHE IS GOING TO BLOW" : "F  OUT   SPACE  HANDBRAKE", 640, 112, 1.4f, 0.85f, 0.85f, 0.9f);
     } else if (!h->in_vehicle) {
         for (int i = 0; i < MAX_BUGGIES; i++) {
             const BuggyState *b = &s->buggies[i];

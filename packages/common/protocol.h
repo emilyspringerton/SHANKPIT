@@ -1263,6 +1263,7 @@ typedef struct {
     /* LONG-TRAVEL SUSPENSION (2026-12-21, BIG_O's street cars): susp != 0 puts the body on springs (physics.h
        buggy_settle_on_springs) that climb kerbs, crates and bodies. Appended last, local sim only, as above. */
     int susp;
+    int livery;           /* BIG_O: 0 = by id, 1 = The Men's black (drawing only) */
 } BuggyState;
 
 /* ---- VESSEL (SP-ARCH-VES-001) ---------------------------------------------------------------------------------

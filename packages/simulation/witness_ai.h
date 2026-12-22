@@ -282,6 +282,8 @@ int witness_ai_killed_by_ai(int player_id);
 /* The Men's shots, oldest first: 1 and a shot, or 0 when there are no more (the host draws and hears them) */
 typedef struct { float x0, y0, z0, x1, y1, z1; int hit, player_id; } WitnessManShot;
 int witness_ai_poll_man_shot(WitnessManShot *out);
+/* a host's own hit on the hero (a car, a blast), the way the AI's blows land: shield first, then health, then death */
+void witness_ai_hurt_hero(ServerState *s, int damage, float away_x, float away_z, unsigned int now_ms);
 
 /* The birds ("the birds should be there from day 1") -- BIG_O's avian coalition (avian_values.h)
  * as live, flying entities: they orbit the human, "observe the observer" (alarmed by hunting

@@ -171,7 +171,8 @@ int main(void) {
             for (int i = 1; i < MAX_CLIENTS; i++) if (bigo_run_target_kind(&S, i) == 1) S.players[i].active = 0;
             bigo_run_tick(&R, &S, NULL, t += 50); witness_ai_zombies_tick(&S, t);
         }
-        CHECK(men_alive() == bigo_men_count(st), "%d stars: %d Men, want %d", st, men_alive(), bigo_men_count(st));
+        int drivers = bigo_cars_foes(&R);   /* The Men at the wheel are extra */
+        CHECK(men_alive() - drivers == bigo_men_count(st) && (drivers > 0) == (st >= 2), "%d stars: %d Men on foot (want %d), %d driving", st, men_alive() - drivers, bigo_men_count(st), drivers);
     }
     int fell = 0;
     for (int k = 0; k < 6000; k++) {

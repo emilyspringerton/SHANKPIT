@@ -50,10 +50,14 @@ int rally_clutch_shift_pedal_permille(void);
 int rally_overrev_rpm(void);
 int rally_susp_step_milli(void);
 int rally_susp_travel_milli(void);
-int rally_susp_sag_milli(void);
+int rally_susp_gravity_milli(void);
+int rally_susp_droop_milli(void);
 int rally_susp_spring_milli(void);
 int rally_susp_damp_milli(void);
 int rally_susp_bump_milli(void);
+int rally_street_grip_permille(int kmh, int surface);
+int rally_street_headroom_permille(int kmh);
+int rally_street_power_cost_permille(void);
 
 static const PhysRallyRules g_phys_rally_rules_parena = {
     rally_mass_kg, rally_wheel_radius_mm, rally_final_drive_milli, rally_gear_count, rally_gear_ratio_milli,
@@ -65,8 +69,8 @@ static const PhysRallyRules g_phys_rally_rules_parena = {
     rally_engine_drag_nm, rally_engine_inertia_gm2, rally_idle_assist_nm, rally_stall_rpm, rally_crank_ticks,
     rally_crank_pedal_permille, rally_bump_start_rpm, rally_clutch_capacity_nm, rally_clutch_engage_permille,
     rally_clutch_press_milli, rally_clutch_release_milli, rally_clutch_shift_pedal_permille, rally_overrev_rpm,
-    rally_susp_step_milli, rally_susp_travel_milli, rally_susp_sag_milli, rally_susp_spring_milli, rally_susp_damp_milli,
-    rally_susp_bump_milli,
+    rally_susp_step_milli, rally_susp_travel_milli, rally_susp_gravity_milli, rally_susp_droop_milli, rally_susp_spring_milli, rally_susp_damp_milli,
+    rally_susp_bump_milli, rally_street_grip_permille, rally_street_headroom_permille, rally_street_power_cost_permille,
 };
 
 static inline void rally_rules_install(void) { phys_set_rally_rules(&g_phys_rally_rules_parena); }

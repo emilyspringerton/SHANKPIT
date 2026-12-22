@@ -96,6 +96,19 @@ typedef struct {
     int spent_head;
     unsigned ram_until_ms[MAX_CLIENTS];
     int rammed, wrecked;
+    /* blowing up (2026-12-22) */
+    unsigned char yours[MAX_BUGGIES];    /* you did this to it (shot it, drove it into something): the blast is yours */
+    unsigned char seen_v[MAX_BUGGIES];
+    float pvx[MAX_BUGGIES], pvz[MAX_BUGGIES];   /* its speed at the end of the last tick: what is missing now, it crashed off */
+    int shot, crashes;
+    int last_crash_kmh;
+    unsigned char not_yours[MAX_CLIENTS];       /* run down by The Men: no kill, no XP */
+    /* The Men at the wheel: the driver's slot, 0 = not one of theirs */
+    int foe[MAX_BUGGIES];
+    unsigned foe_stuck_ms[MAX_BUGGIES], foe_back_ms[MAX_BUGGIES], foe_run_ms[MAX_BUGGIES];
+    unsigned next_foe_ms;
+    int foes_came, foes_wrecked;
+    unsigned hero_hit_ms;                       /* one of them ran you down */
 } BigoCars;
 
 /* what the city makes of you, on the HUD */
@@ -103,6 +116,8 @@ enum { BIGO_WANTED_NO = 0, BIGO_WANTED_SEEN, BIGO_WANTED_SEARCHING, BIGO_WANTED_
 
 /* applies `amount` damage to player `slot` (from the hero), the way the host's weapons do (it may kill) */
 typedef void (*BigoDamageFn)(ServerState *s, int slot, int amount, unsigned now_ms);
+/* a car went up here: the host draws the fireball, breaks the brick and plays it (the run did the damage) */
+typedef void (*BigoBlastFn)(float x, float y, float z, float radius, unsigned now_ms);
 
 typedef struct {
     int phase;
@@ -142,6 +157,7 @@ typedef struct {
     char toast[96];
     unsigned toast_until_ms;
     BigoDamageFn damage;
+    BigoBlastFn blast;                         /* set by the host after bigo_run_start; NULL = silent */
     int heat, heat_c;                          /* 0..600, and hundredths being cooled off */
     int stars, stars_peak, wanted;             /* BIGO_WANTED_* */
     int quiet;                                 /* the pack is switched off (H) */
@@ -176,6 +192,14 @@ void bigo_run_toast(BigoRun *r, unsigned now_ms, const char *msg);
 void bigo_cars_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms);
 int  bigo_cars_driven(const ServerState *s);           /* the car the hero is driving, -1 none */
 int  bigo_cars_kmh(const BuggyState *b);
+int  bigo_cars_foes(const BigoRun *r);                /* The Men's cars on the street */
+/* a ray (unit direction) against the cars: the first within max_dist, its slot and *dist, or -1. The hero's own is skipped */
+int  bigo_cars_ray(const BigoRun *r, const ServerState *s, float ox, float oy, float oz, float dx, float dy, float dz, float max_dist, float *dist);
+/* you hit car k for this much on a body (a gun, a rocket) */
+void bigo_cars_shoot(BigoRun *r, ServerState *s, int k, int amount);
+/* one of your explosions (a rocket, a grenade) near cars */
+void bigo_cars_splash(BigoRun *r, ServerState *s, float x, float y, float z, float radius, int amount);
+void bigo_run_chaos(BigoRun *r, const ServerState *s, int gain, unsigned now_ms);
 int  bigo_cars_bump(const ServerState *s, float x, float y, float z);   /* physics.h's bump hook: a body lies there */
 
 int  bigo_run_tier(const BigoRun *r);              /* 0..3: what Q would fire now */

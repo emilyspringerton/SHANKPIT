@@ -611,6 +611,8 @@ static void chaos(BigoRun *r, const ServerState *s, int gain, unsigned now_ms) {
     r->chaos_ms = now_ms ? now_ms : 1u;
 }
 
+void bigo_run_chaos(BigoRun *r, const ServerState *s, int gain, unsigned now_ms) { chaos(r, s, gain, now_ms); }
+
 int bigo_run_toggle_quiet(BigoRun *r, unsigned now_ms) {
     if (r->phase != BIGO_PHASE_PLAY) return r->quiet;
     r->quiet = !r->quiet;
@@ -641,7 +643,8 @@ static void heat_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt) {
     WitnessCityOrders o;
     memset(&o, 0, sizeof o);
     o.citizens = bigo_citizens();
-    o.men = bigo_men_count(st);
+    o.men = bigo_men_count(st) + bigo_cars_foes(r);   /* the drivers are extra to the Men on foot */
+    if (o.citizens > WITNESS_AI_MAX_CITIZENS - o.men) o.citizens = WITNESS_AI_MAX_CITIZENS - o.men;   /* one pool of people: they clear the street */
     o.men_hp = bigo_men_hp();
     o.gap_ms = bigo_men_gap_ms(st);
     o.hunt = st >= 1; o.shoot = st >= 2;
@@ -655,6 +658,7 @@ static void heat_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt) {
 
     WitnessManShot sh;
     if (r->hero_hp_last > h->health) r->hp_men = 0;   /* a fresh wound: a bullet, or the horde? */
+    if (r->cars.hero_hit_ms == now_ms) r->hp_men = 1;   /* ...or one of their cars */
     while (witness_ai_poll_man_shot(&sh)) {
         fx(r, BIGO_FX_SHOT, sh.x0, sh.y0, sh.z0, sh.x1, sh.y1, sh.z1, (float)sh.hit, now_ms, 160u);
         r->men_shots++;
@@ -665,7 +669,7 @@ static void heat_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt) {
     for (int i = 1; i < MAX_CLIENTS; i++) {
         const PlayerState *p = &s->players[i];
         int k = bigo_run_target_kind(s, i);
-        if (r->person[i] && p->active && (p->state == STATE_DEAD || p->health <= 0) && !witness_ai_killed_by_ai(i)) {
+        if (r->person[i] && p->active && (p->state == STATE_DEAD || p->health <= 0) && !witness_ai_killed_by_ai(i) && !r->cars.not_yours[i]) {
             if (r->person[i] == 2) {
                 r->men_killed++;
                 chaos(r, s, bigo_heat_man(), now_ms);
@@ -810,8 +814,8 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
                     ZombieProfile prof;
                     memset(&prof, 0, sizeof prof);
                     witness_ai_zombie_profile(i, &prof);
-                    grant_kill(r, prof.cls);
-                    if (zp->state == STATE_DEAD && !witness_ai_killed_by_ai(i))   /* who saw you do it? */
+                    if (!r->cars.not_yours[i]) grant_kill(r, prof.cls);
+                    if (!r->cars.not_yours[i] && zp->state == STATE_DEAD && !witness_ai_killed_by_ai(i))   /* who saw you do it? */
                         chaos(r, s, bigo_heat_zombie_seen(witness_ai_witnesses(s, zp->x, zp->y, zp->z, (float)bigo_witness_m())), now_ms);
                     int lvl = r->have[BIGO_ITEM_CRYPT];
                     if (lvl && (zp->state == STATE_DEAD || zp->health <= 0) && dist2(zp, h->x, h->z) < 60.0f * 60.0f &&
@@ -832,6 +836,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
     }
 
     heat_tick(r, s, now_ms, dt);
+    memset(r->cars.not_yours, 0, sizeof r->cars.not_yours);
 
     /* pickups */
     if (city) {

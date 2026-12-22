@@ -895,7 +895,7 @@ static inline void buggy_tick_all(unsigned int now_ms) {
                warning to live with. The ladder now runs on the shadow, re-seeded whenever something
                else changed the hull (a shot, a repair), and the hull is written back as whole points. */
             if ((int)ceilf(vb->hull) != b->health) vb->hull = (float)b->health;
-            if (vehicle_burn_tick(vb, &vb->hull)) {
+            if (vehicle_burn_tick(vb, &vb->hull) && !(g_vehicle_blast_hook && g_vehicle_blast_hook(i))) {
                 const VehicleBurnRules *br = vehicle_burn_rules();
                 explode_splash(b->x, b->y + 1.0f, b->z, (unsigned char)b->scene_id, -1,
                                br->blast_damage, (float)br->blast_radius_milli / 1000.0f,

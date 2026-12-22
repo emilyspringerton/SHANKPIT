@@ -5155,6 +5155,68 @@ static void bigo_damage_hook(ServerState *s, int slot, int amount, unsigned now_
     katana_apply_damage(&s->players[0], &s->players[slot], amount, 0, now_ms, 3000u);
 }
 
+/* the street cars and gunfire: chained behind the trees' and chests' shot hooks, so every gun, grenade and rocket of yours
+   reaches a car. A wall in the way stops the shot. */
+static PhysMapHitscanHook g_bigo_prev_hitscan = NULL;
+static PhysMapBlastHook g_bigo_prev_blast = NULL;
+static int g_bigo_blasting = 0;   /* a car's own blast is on its way through the blast hook: the run already did the cars */
+static void bigo_on_hitscan(int scene_id, float ox, float oy, float oz, float dx, float dy, float dz, int weapon) {
+    if (g_bigo_prev_hitscan) g_bigo_prev_hitscan(scene_id, ox, oy, oz, dx, dy, dz, weapon);
+    if (!g_bigo_active || weapon < 0 || weapon >= MAX_WEAPONS || WPN_STATS[weapon].dmg <= 0) return;
+    if (weapon == WPN_KNIFE || weapon == WPN_KATANA || weapon == WPN_HAMMER || weapon == WPN_MISSILE) return;
+    float range = 400.0f, hx, hy, hz, nx, ny, nz;
+    if (trace_map(ox, oy, oz, ox + dx * range, oy + dy * range, oz + dz * range, &hx, &hy, &hz, &nx, &ny, &nz))
+        range = sqrtf((hx - ox) * (hx - ox) + (hy - oy) * (hy - oy) + (hz - oz) * (hz - oz));
+    float at = 0.0f;
+    int k = bigo_cars_ray(&g_bigo, &local_state, ox, oy, oz, dx, dy, dz, range, &at);
+    if (k < 0) return;
+    int dmg = WPN_STATS[weapon].dmg;
+    if (weapon == WPN_SHOTGUN && at > 25.0f) dmg = (int)((float)dmg * 25.0f / at);   /* the spread: a few pellets find it far off */
+    bigo_cars_shoot(&g_bigo, &local_state, k, dmg);
+    local_state.players[0].hit_feedback = 10;
+}
+static void bigo_on_blast(int scene_id, float x, float y, float z, float radius, int damage, int weapon) {
+    if (g_bigo_prev_blast) g_bigo_prev_blast(scene_id, x, y, z, radius, damage, weapon);
+    if (g_bigo_active && !g_bigo_blasting) bigo_cars_splash(&g_bigo, &local_state, x, y, z, radius, damage);
+}
+static int bigo_vehicle_blast(int slot) { return g_bigo_active && slot >= 0 && slot < MAX_BUGGIES && g_bigo.cars.mine[slot]; }
+static void bigo_install_hooks(void) {   /* after every city refresh: loading brick puts its own hooks back at the front */
+    if (g_phys_map_hitscan_hook != bigo_on_hitscan) {
+        g_bigo_prev_hitscan = g_phys_map_hitscan_hook; g_bigo_prev_blast = g_phys_map_blast_hook;
+        g_phys_map_hitscan_hook = bigo_on_hitscan; g_phys_map_blast_hook = bigo_on_blast;
+    }
+    g_vehicle_blast_hook = bigo_vehicle_blast;
+}
+/* a car went up: the fireball, the hole in the wall, the bang */
+static void bigo_blast_fx(float x, float y, float z, float radius, unsigned now_ms) {
+    const PlayerState *lp = &local_state.players[0];
+    (void)now_ms;
+    g_bigo_blasting = 1;
+    if (g_phys_map_blast_hook) g_phys_map_blast_hook(SCENE_CUSTOM_LEVEL, x, y, z, 8.0f, 250, WPN_MISSILE);
+    g_bigo_blasting = 0;
+    if (g_fx_explosion_hook) {
+        g_fx_explosion_hook(x, y + 1.5f, z, radius * 0.5f, WPN_MISSILE);
+        g_fx_explosion_hook(x, y + 5.0f, z, radius * 0.32f, WPN_MISSILE);
+    }
+    audio_play_explosion(x, y, z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f);
+}
+/* rockets and grenades fly through bodies' world only: one that meets a car goes off there */
+static void bigo_projectiles_meet_cars(unsigned now_ms) {
+    for (int i = 0; i < MAX_PROJECTILES; i++) {
+        Projectile *q = &local_state.projectiles[i];
+        if (!q->active || q->owner_id != 0) continue;
+        float v = sqrtf(q->vx * q->vx + q->vy * q->vy + q->vz * q->vz), at = 0.0f;
+        if (v < 0.001f) continue;
+        float ux = q->vx / v, uy = q->vy / v, uz = q->vz / v;
+        int k = bigo_cars_ray(&g_bigo, &local_state, q->x - q->vx, q->y - q->vy, q->z - q->vz, ux, uy, uz, v, &at);
+        if (k < 0) continue;
+        q->active = 0;
+        if (q->splash_radius > 0.0f)
+            explode_splash(q->x - q->vx + ux * at, q->y - q->vy + uy * at, q->z - q->vz + uz * at, q->scene_id, 0, q->damage, q->splash_radius, q->weapon, now_ms);
+        else bigo_cars_shoot(&g_bigo, &local_state, k, q->damage);
+    }
+}
+
 static int bigo_best_load(void) {
     FILE *f = fopen("var/bigo_best.txt", "r");
     int best = 0;
@@ -5176,6 +5238,7 @@ static int bigo_city_apply(float x, float z, int stream) {
     if (stream) brick_world_stream_begin(g_play_lvl, &lvl);
     level_boxes_apply_to_physics(&lvl);
     brick_world_stream_end();
+    bigo_install_hooks();
     double ms = (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency();
     g_bigo_refreshes++; g_bigo_refresh_ms += ms;
     if (ms > g_bigo_refresh_worst_ms) g_bigo_refresh_worst_ms = ms;
@@ -5199,6 +5262,7 @@ static BuggyState *bigo_street_car(void) {
 }
 static void bigo_leave(void) {
     g_bigo_active = 0;
+    g_vehicle_blast_hook = NULL;
     witness_ai_set_city_orders(NULL);
     phys_set_vehicle_bump_fn(NULL);
     race_client_street_audio(NULL, 0);
@@ -5233,6 +5297,7 @@ static int lobby_start_bigo_mode(unsigned seed) {
     }
     g_snap_zombies = 0;   /* a generated city is not a registry level */
     bigo_run_start(&g_bigo, seed, SDL_GetTicks(), bigo_best_load(), bigo_damage_hook);
+    g_bigo.blast = bigo_blast_fx;
     g_bigo_active = 1;
     phys_set_vehicle_bump_fn(bigo_bump_hook);     /* the cars ride over what they knocked down */
     witness_ai_set_floor_hook(bigo_floor_hook);   /* the director spawns on the terraced streets, not at y = 0 */
@@ -5254,13 +5319,18 @@ static void bigo_frame(unsigned now_ms) {
     if (!g_bigo_active) return;
     if (local_state.game_mode != MODE_ZOMBIES) { bigo_leave(); return; }
     int was_dead = g_bigo.phase == BIGO_PHASE_DEAD;
-    int shots_were = g_bigo.men_shots;
+    int shots_were = g_bigo.men_shots, crashes_were = g_bigo.cars.crashes, wrecks_were = g_bigo.cars.wrecked;
+    if (!bigo_run_paused(&g_bigo)) bigo_projectiles_meet_cars(now_ms);
     bigo_run_tick(&g_bigo, &local_state, &g_bigo_city, now_ms);
     if (g_bigo.men_shots != shots_were) {   /* The Men's guns, from where they stand */
         const PlayerState *lp = &local_state.players[0];
         const BigoFx *f = &g_bigo.fx[(g_bigo.fx_head + BIGO_FX_MAX - 1) % BIGO_FX_MAX];
         audio_play_weapon(WPN_MAGNUM, f->x0, f->y0, f->z0, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f);
     }
+    if (getenv("SHANKPIT_BIGO_DEBUG") && (g_bigo.cars.crashes != crashes_were || g_bigo.cars.wrecked != wrecks_were))
+        SDL_Log("BIG_O: cars: %d crashes (last %d km/h), %d blown up, %d hits by you, The Men's %d came %d gone, hero hp %d",
+                g_bigo.cars.crashes, g_bigo.cars.last_crash_kmh, g_bigo.cars.wrecked, g_bigo.cars.shot, g_bigo.cars.foes_came,
+                g_bigo.cars.foes_wrecked, local_state.players[0].health);
     if (!was_dead && g_bigo.phase == BIGO_PHASE_DEAD) {
         if (g_bigo.best_score > bigo_best_load()) bigo_best_save(g_bigo.best_score);
         SDL_Log("BIG_O: run over -- %u s, %d kills, level %d, score %d", (g_bigo.end_ms - g_bigo.start_ms) / 1000u,
@@ -5296,6 +5366,12 @@ static void bigo_frame(unsigned now_ms) {
                         g_bigo.men_shots, cars, dv, dv >= 0 ? bigo_cars_kmh(&local_state.buggies[dv]) : 0,
                         dv >= 0 ? local_state.buggies[dv].health : 0, g_bigo.cars.rammed);
             }
+            for (int k = 0; k < MAX_BUGGIES; k++)
+                if (g_bigo.cars.foe[k]) {
+                    const BuggyState *fb = &local_state.buggies[k];
+                    SDL_Log("BIG_O: The Men's car %d: %.0f units off at (%.0f,%.0f), %d km/h, hull %d", k,
+                            sqrtf((fb->x - h->x) * (fb->x - h->x) + (fb->z - h->z) * (fb->z - h->z)), fb->x, fb->z, bigo_cars_kmh(fb), fb->health);
+                }
             SDL_Log("BIG_O: t=%us hp %d zombies %d kills %d lvl %d xp %d/%d flow %d kit L%d R%d C%d +%d, fired %d/%d/%d bites %d at (%.0f,%.0f,%.0f)",
                     (now_ms - g_bigo.start_ms) / 1000u, h->health, z, g_bigo.kills, g_bigo.level + 1, g_bigo.xp,
                     bigo_run_xp_needed(&g_bigo), g_bigo.flow, g_bigo.have[BIGO_ITEM_LASER], g_bigo.have[BIGO_ITEM_RAIL],
@@ -14865,6 +14941,7 @@ static void vehicle_burn_client(const BuggyState *b) {
     /* the sim's hull is the truth: follow it when it changes (a crash, a repair), and let the fire
        itself burn the copy down while the car is alight */
     if (b->health > g_vehicle_burn_hp[slot]) g_vehicle_burn_hp[slot] = b->health;
+    if (b->health < (int)g_vehicle_burn_hp[slot]) g_vehicle_burn_hp[slot] = (float)b->health;   /* shot or crashed: it smokes and burns too */
     int blast = vehicle_burn_tick(v, &g_vehicle_burn_hp[slot]);
     if (blast) fx_spawn_explosion(b->x, b->y + 0.6f, b->z, 3.2f, WPN_MISSILE);
     if (v->fire_fx > 0.02f) {
@@ -15335,6 +15412,7 @@ static unsigned g_ap_t0 = 0;
 static SDL_Keycode g_ap_release_key = 0;
 static Uint16 g_ap_release_mod = 0;
 static unsigned g_ap_release_at = 0;
+static Uint32 g_ap_mouse = 0;   /* buttons an mdown: step is holding: the gun reads the live mouse, not the event */
 
 static void autopilot_init(void) {
     const char *env = getenv("SHANKPIT_AUTOPILOT");
@@ -15470,6 +15548,8 @@ static int autopilot_frame(void) {
             else if (st->act[1] != 'o') {
                 if (st->act[0] == 'm' && !strcmp(st->act, "mdown")) { ev.type = SDL_MOUSEBUTTONDOWN; ev.button.state = SDL_PRESSED; }
                 if (!strcmp(st->act, "mup")) ev.type = SDL_MOUSEBUTTONUP;
+                { Uint32 bit = SDL_BUTTON(!strcmp(st->arg, "right") ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT);
+                  if (ev.type == SDL_MOUSEBUTTONDOWN) g_ap_mouse |= bit; else g_ap_mouse &= ~bit; }
                 { ev.button.button = !strcmp(st->arg, "right") ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT; ev.button.x = g_wm_x; ev.button.y = g_wm_y; }
             } else { ev.type = SDL_MOUSEMOTION; ev.motion.x = g_wm_x + a; ev.motion.y = g_wm_y + b; ev.motion.xrel = a; ev.motion.yrel = b; }
             SDL_PushEvent(&ev);
@@ -21767,7 +21847,7 @@ int main(int argc, char* argv[]) {
                 shoot = (g_wm_shift & 1) || (int)(g_wm_fire_until - SDL_GetTicks()) > 0;
                 mouse_rmb = (g_wm_shift >> 1) & 1;
             } else {
-                Uint32 mb = SDL_GetMouseState(NULL, NULL);
+                Uint32 mb = SDL_GetMouseState(NULL, NULL) | g_ap_mouse;
                 shoot = (mb & SDL_BUTTON(SDL_BUTTON_LEFT)) && !(g_wm_swallow & 1);
                 mouse_rmb = (mb & SDL_BUTTON(SDL_BUTTON_RIGHT)) && !(g_wm_swallow & 2);
             }
@@ -22126,7 +22206,7 @@ int main(int argc, char* argv[]) {
                         } else if (near_d && near_d->occupant_player_id < 0) {
                             drone_try_enter(p0, near_d);
                             p0->vehicle_cooldown = 30;
-                        } else if (near_b && near_b->occupant_player_id < 0) {
+                        } else if (near_b && near_b->occupant_player_id < 0 && !(g_bigo_active && near_b->health <= 0)) {
                             buggy_try_enter(p0, near_b);
                             p0->vehicle_cooldown = 30;
                         }

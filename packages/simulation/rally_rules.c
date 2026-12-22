@@ -55,10 +55,14 @@ int rally_clutch_shift_pedal_permille();
 int rally_overrev_rpm();
 int rally_susp_step_milli();
 int rally_susp_travel_milli();
-int rally_susp_sag_milli();
+int rally_susp_gravity_milli();
+int rally_susp_droop_milli();
 int rally_susp_spring_milli();
 int rally_susp_damp_milli();
 int rally_susp_bump_milli();
+int rally_street_grip_permille(int, int);
+int rally_street_headroom_permille(int);
+int rally_street_power_cost_permille();
 
 int rally_mass_kg(void) {
     return 1230;
@@ -401,8 +405,12 @@ int rally_susp_travel_milli(void) {
     return 800;
 }
 
-int rally_susp_sag_milli(void) {
-    return 1000;
+int rally_susp_gravity_milli(void) {
+    return 12;
+}
+
+int rally_susp_droop_milli(void) {
+    return 350;
 }
 
 int rally_susp_spring_milli(void) {
@@ -415,5 +423,34 @@ int rally_susp_damp_milli(void) {
 
 int rally_susp_bump_milli(void) {
     return 900;
+}
+
+int rally_street_grip_permille(int kmh __attribute__((unused)), int surface __attribute__((unused))) {
+    int peak __attribute__((unused)) = ((surface == 0) ? 1400 : ((surface < 3) ? 1550 : 1300));
+    if ((kmh <= 50)) {
+    return peak;
+    } else {
+    if ((kmh >= 120)) {
+    return 1100;
+    } else {
+    return rally_lerp(peak, 1100, kmh, 50, 120);
+    }
+    }
+}
+
+int rally_street_headroom_permille(int kmh __attribute__((unused))) {
+    if ((kmh <= 45)) {
+    return 1500;
+    } else {
+    if ((kmh >= 100)) {
+    return 1200;
+    } else {
+    return rally_lerp(1500, 1200, kmh, 45, 100);
+    }
+    }
+}
+
+int rally_street_power_cost_permille(void) {
+    return 200;
 }
 
