@@ -1,6 +1,6 @@
 # BIG_O -- the arcade roguelike (2026-12-21): the procedural city (packages/world/bigo_city.c) and the run with its
 # backpack that fires when you do (packages/simulation/bigo_run.c). Sources are on LOBBY_SRC in the Makefile.
-BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_rig.c packages/simulation/bigo_rig_rules.c packages/simulation/sword_rules.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
+BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_rig.c packages/simulation/bigo_rig_rules.c packages/simulation/bigo_duck.c packages/simulation/bigo_duck_rules.c packages/simulation/sword_rules.c packages/simulation/sword_legend_rules.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
 BIGO_TAPE_SRC := packages/simulation/run_tape.c packages/simulation/bigo_tape.c packages/simulation/run_tape_rules.c
 BIGO_CITY_SRC := packages/world/bigo_city.c packages/simulation/bigo_city_rules.c packages/world/terrain.c
 
@@ -144,3 +144,14 @@ sim-apoc: | $(BIN_DIR)
 	./$(BIN_DIR)/apoc_sim sim $(APOC_N) 1 > $(BIN_DIR)/apoc_sim.1 & ./$(BIN_DIR)/apoc_sim sim $(APOC_N) 2 > $(BIN_DIR)/apoc_sim.2; wait; cat $(BIN_DIR)/apoc_sim.1 $(BIN_DIR)/apoc_sim.2
 regen-apoc-rules:
 	./scripts/gen_apoc_rules.sh
+
+# THE DUCK, the raid boss (bigo_duck.c, PARENA bigo_duck_rules): when he comes, his eggs, the quack, the yank, what hatches, the three katanas
+.PHONY: test-bigo-duck regen-bigo-duck-rules regen-sword-legend-rules
+test-bigo-duck: | $(BIN_DIR)
+	$(CC) -O1 -g -fsanitize=address,undefined -fno-sanitize=alignment -w $(INCLUDES) packages/simulation/bigo_duck_test.c $(filter-out apps/server/src/main.c,$(SERVER_SRC)) \
+	  $(filter-out $(SERVER_SRC),$(BIGO_RUN_SRC) $(BIGO_CITY_SRC) $(GROOVE_RULES)) -o $(BIN_DIR)/bigo_duck_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_duck_test
+regen-bigo-duck-rules:
+	scripts/gen_bigo_duck_rules.sh
+regen-sword-legend-rules:
+	scripts/gen_sword_legend_rules.sh

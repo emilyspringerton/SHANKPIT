@@ -22,7 +22,7 @@
 #define NUM_CHANNELS   2        /* stereo */
 #define BUFFER_FRAMES  512
 
-#define MAX_SOUNDS     42       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
+#define MAX_SOUNDS     50       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
 #define MAX_MIX        16       /* simultaneous effect voices */
 #define MAX_CLIP_VOICES 4       /* spoken clips (TYLER VO) have their own pool, never stolen by effects */
 #define NUM_VOICES     (MAX_MIX + MAX_CLIP_VOICES)
@@ -482,6 +482,33 @@ static void play_sound(int snd_id, float lgain, float rgain) {
 /* 6-10 = pentatonic footstep notes (C4 D4 E4 G4 A4) */
 
 /* a blade through air: noise through a band that rises and falls with it */
+/* A quack: a buzz (a duck's syrinx, every harmonic) through a throat that opens and shuts -- two formants gliding down -- and,
+ * for one this size, the same an octave under it, a little torn at the edges, and the street answering */
+static SoundBuf synth_quack(float dur, float hz0, float hz1, float amp, float tear, float echo) {
+    int n = (int)(SAMPLE_RATE * dur), voice = (int)((float)n * (echo > 0 ? 0.62f : 1.0f));
+    SoundBuf b = buf_alloc(n);
+    float *dry = (float *)calloc((size_t)n, sizeof *dry), ph = 0, ph2 = 0, lo[2] = { 0, 0 }, bd[2] = { 0, 0 };
+    if (!dry) return b;
+    for (int i = 0; i < voice; i++) {
+        float u = (float)i / (float)voice, hz = hz0 + (hz1 - hz0) * u + 9.0f * sinf(u * 60.0f) * u;
+        ph += hz / SAMPLE_RATE; if (ph >= 1) ph -= 1;
+        ph2 += hz * 0.502f / SAMPLE_RATE; if (ph2 >= 1) ph2 -= 1;
+        float saw = (2 * ph - 1) * 0.75f + (ph < 0.18f ? 0.9f : -0.2f) + (2 * ph2 - 1) * 0.55f * tear, open = sinf(3.14159f * powf(u, 0.55f)), out = 0;
+        const float f[2] = { 720.0f + 620.0f * open, 1500.0f + 900.0f * open }, g[2] = { 1.0f, 0.62f };
+        for (int k = 0; k < 2; k++) { float c = 2.0f * sinf(3.14159f * f[k] / SAMPLE_RATE); lo[k] += c * bd[k]; float hi = saw - lo[k] - 0.22f * bd[k]; bd[k] += c * hi; out += bd[k] * g[k]; }
+        float env = (u < 0.03f ? u / 0.03f : 1.0f) * (u > 0.72f ? (1.0f - u) / 0.28f : 1.0f);
+        dry[i] = tanhf(out * (0.8f + 1.2f * tear)) * env;
+    }
+    for (float x = 0, y = 0, *p = dry; p < dry + n; p++) { float in = *p; y = in - x + 0.985f * y; x = in; *p = y; }      /* what the tearing left leaning */
+    for (int i = 0; i < n; i++) {
+        float s = dry[i];
+        for (int e = 1; e <= 5 && echo > 0; e++) { int at = i - (int)(SAMPLE_RATE * (0.061f + 0.053f * (float)e + 0.007f * (float)(e * e))); if (at >= 0) s += dry[at] * echo * powf(0.62f, (float)e); }
+        s = fclampf(s * amp, -1.0f, 1.0f);
+        buf_write(&b, i, s, s);
+    }
+    free(dry);
+    return b;
+}
 static SoundBuf synth_swish(float dur, float amp) {
     int n = (int)(SAMPLE_RATE * dur);
     SoundBuf b = buf_alloc(n);
@@ -729,6 +756,27 @@ void audio_init(void) {
         g_snd[41] = synth_layer(&a, &b); free(a.buf); free(b.buf);
     }
 
+    /* 42-48: THE DUCK. The quack; him drawing breath for it (the same, small, and backwards); shell cracking; something new being
+       cross about it; the yank; the smoke bomb; and a legendary katana leaving its chair */
+    {
+        g_snd[42] = synth_quack(1.5f, 214.0f, 128.0f, 0.62f, 1.0f, 0.55f);
+        SoundBuf in = synth_quack(0.9f, 150.0f, 96.0f, 0.42f, 0.4f, 0.0f);
+        for (int i = 0; i < in.len / 2; i++) for (int c = 0; c < 2; c++) { int16_t q = in.buf[i * 2 + c]; in.buf[i * 2 + c] = in.buf[(in.len - 1 - i) * 2 + c]; in.buf[(in.len - 1 - i) * 2 + c] = q; }
+        g_snd[43] = in;
+        SoundBuf a = synth_noise(0.05f, 0.7f, 26.0f), b = synth_tone(1180.0f, 0.07f, 0.35f, 24.0f);
+        g_snd[44] = synth_layer(&a, &b); free(a.buf); free(b.buf);
+        a = synth_quack(0.42f, 620.0f, 980.0f, 0.55f, 0.7f, 0.0f); b = synth_noise(0.20f, 0.20f, 12.0f);
+        g_snd[45] = synth_layer(&a, &b); free(a.buf); free(b.buf);
+        a = synth_kick(90.0f, 520.0f, 0.42f, 0.50f); b = synth_swish(0.45f, 0.62f);
+        g_snd[46] = synth_layer(&a, &b); free(a.buf); free(b.buf);
+        a = synth_kick(160.0f, 40.0f, 0.30f, 0.70f); b = synth_noise(0.95f, 0.42f, 4.5f);
+        g_snd[47] = synth_layer(&a, &b); free(a.buf); free(b.buf);
+        a = synth_tone(1318.5f, 1.8f, 0.24f, 2.6f); b = synth_tone(1975.5f, 1.7f, 0.18f, 3.0f); SoundBuf two = synth_layer(&a, &b), c = synth_tone(2637.0f, 1.5f, 0.14f, 3.6f);
+        g_snd[48] = synth_layer(&two, &c); free(a.buf); free(b.buf); free(c.buf); free(two.buf);
+        a = synth_swish(0.34f, 0.40f); b = synth_quack(0.12f, 520.0f, 300.0f, 0.34f, 0.3f, 0.0f);      /* 49: a small cough, with fire in it */
+        g_snd[49] = synth_layer(&a, &b); free(a.buf); free(b.buf);
+    }
+
     {
         const char *chain = getenv("SHANKPIT_SOUND_CHAIN");
         if (chain && *chain) {
@@ -862,6 +910,13 @@ void audio_play_rig(int kind, float sx, float sy, float sz, float lx, float ly, 
     float lgain, rgain, k = 0.4f;   /* there is a great deal of him: he carries two and a half times as far as a gun */
     spatial_gains(lx + (sx - lx) * k, ly + (sy - ly) * k, lz + (sz - lz) * k, lx, ly, lz, lyaw, &lgain, &rgain);
     play_sound(32 + kind, lgain, rgain);
+}
+
+void audio_play_duck(int kind, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {
+    if (!g_dev || !g_mutex || kind < 0 || kind > 7) return;
+    float lgain, rgain, k = kind < 2 ? 0.35f : 0.8f;   /* "not raising its voice, which somehow carries anyway" */
+    spatial_gains(lx + (sx - lx) * k, ly + (sy - ly) * k, lz + (sz - lz) * k, lx, ly, lz, lyaw, &lgain, &rgain);
+    play_sound(42 + kind, lgain, rgain);
 }
 
 /* The wind bed. Called every frame with numbers PARENA's weather rules already resolved (gain 0..1,

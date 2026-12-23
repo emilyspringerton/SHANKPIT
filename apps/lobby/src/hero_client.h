@@ -8,6 +8,9 @@
  * hand: the gun hand (glMultMatrixf), may be NULL */
 void hero_client_draw(int hero, const HeroPose *p, float yaw, float light, const float rim[4], float hand[16]);
 
+/* how thick the outline is, in body units (0.13): a body drawn three times the size wants less. Put it back */
+void hero_client_rim(float w);
+
 /* on the 1280x720 HUD: a face in a circle, and a whole figure standing at x, y, h pixels tall for a 7 unit body */
 void hero_client_portrait(int hero, float x, float y, float r, const float team[3], unsigned now_ms, int dead);
 void hero_client_figure(int hero, float x, float y, float h, const float team[3], unsigned now_ms);

@@ -1012,6 +1012,7 @@ typedef struct {
     unsigned char hit[16];                  /* who this cut has had, one bit a slot */
     short bodies;                           /* and how many */
     unsigned char scraped;                  /* it has struck sparks off a wall already */
+    unsigned char legend, fed;              /* 0, or which legendary katana (sword_legend_rules.prn); this swing has drawn blood */
     unsigned char seen;                     /* sword_pack of all this, each tick: what a recording and the others get */
     unsigned char grade, tap, extra;        /* the swing timer: how near the line this cut was played (2 dead on), the last press was; a second cut to come */
     short t, len, press;                    /* ticks into the phase, its length, ticks since the press */

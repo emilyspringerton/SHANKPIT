@@ -283,6 +283,7 @@ void witness_ai_set_city_orders(const WitnessCityOrders *o);
 /* teeth are about to land on the hero: 1 = they do not (a guard kept them off) */
 typedef int (*WitnessGuardFn)(ServerState *s, int by, int damage, unsigned int now_ms);
 void witness_ai_set_guard_hook(WitnessGuardFn fn);
+int  witness_ai_guard_keeps(ServerState *s, int by, int damage, unsigned int now_ms);   /* the same, for what bodies do that is not a bite */
 /* one of The Men can do nothing until then (frozen solid) */
 void witness_ai_hold_man(int player_id, unsigned int until_ms);
 /* 1 if the last death of this slot was the AI's own work (a zombie's bite, a Man's fists), not the hero's */
@@ -311,6 +312,7 @@ int  witness_ai_wall_ahead(const PlayerState *p, float yaw_deg, float reach);   
 #define WITNESS_AI_OWNERS_MAX 3
 int  witness_ai_spawn_scientist(ServerState *s, int owner, float x, float y, float z, int hp);   /* the slot or -1 */
 int  witness_ai_spawn_rig(ServerState *s, float x, float y, float z);   /* the boss's slot, or -1 */
+int  witness_ai_spawn_duck(ServerState *s, float x, float y, float z);  /* the other one's */
 void witness_ai_despawn_body(ServerState *s, int player_id);       /* any managed body: gone, its slot free */
 int  witness_ai_zombie_owner(int player_id);                        /* 0 = wild, or not a zombie */
 void witness_ai_set_zombie_owner(int player_id, int owner);         /* 0 lets it go */
@@ -402,6 +404,7 @@ int witness_ai_citizen_zone(int player_id);
 #define WITNESS_AI_ROLE_BIRD 4
 #define WITNESS_AI_ROLE_SCIENTIST 5
 #define WITNESS_AI_ROLE_RIG 6          /* BIG_O's boss (bigo_rig.h): a slot and nothing else; he walks himself */
+#define WITNESS_AI_ROLE_DUCK 7         /* and its raid boss (bigo_duck.h), the same */
 int witness_ai_role_for_player(int player_id);
 /* The yaw to MOVE a slot by. witness_ai (and citizen_actor / citizen_life) steer with a heading whose forward is
  * (sin yaw, cos yaw) -- atan2f(dx, dz) points at the target, and every wall probe here walks that way. The engine moves

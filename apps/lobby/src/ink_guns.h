@@ -8,6 +8,7 @@ typedef struct {
     int hands;          /* draw the hands that hold it; 2: without their arms (ink_gun_arm draws those) */
     float spray[3];     /* the spray can's paint */
     float flash;        /* 0..1: fire at the muzzle */
+    int legend;         /* the katana: which of the three, 0 = none of them (sword_legend_rules.prn) */
     float push[3];      /* the first-person view only: moved right, up, towards the eye */
     float tip, turn, roll;   /* and turned about the grip: degrees muzzle up, muzzle left, clockwise */
 } InkGunPose;

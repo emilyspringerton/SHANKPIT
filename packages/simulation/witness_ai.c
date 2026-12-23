@@ -186,7 +186,7 @@ static unsigned char g_ai_killed[MAX_CLIENTS];
 typedef struct { int target; float x, z; } WaiHordeOrder;
 static WaiHordeOrder g_horde_orders[WITNESS_AI_OWNERS_MAX + 1];
 static int g_scientists[WITNESS_AI_OWNERS_MAX + 1];   /* by owner: the player slot, 0 = none */
-static int g_rig;                                     /* BIG_O's boss: his slot, 0 = none */
+static int g_rig, g_duck;                             /* BIG_O's bosses: their slots, 0 = none */
 #define WAI_SHOTS 16
 static WitnessManShot g_shots[WAI_SHOTS];
 static int g_shot_head, g_shot_n;
@@ -458,7 +458,7 @@ void witness_ai_reset(unsigned int seed, unsigned int now_ms) {
     witness_ai_set_city_orders(NULL);
     memset(g_ai_killed, 0, sizeof g_ai_killed);
     memset(g_scientists, 0, sizeof g_scientists);
-    g_rig = 0;
+    g_rig = g_duck = 0;
     for (int k = 0; k <= WITNESS_AI_OWNERS_MAX; k++) g_horde_orders[k] = (WaiHordeOrder){ -1, 0.0f, 0.0f };
     g_have_last_sim_tick = 0;
     g_zlast_spawn_ms = 0;
@@ -615,6 +615,7 @@ int witness_ai_role_for_player(int player_id) {
     }
     for (int k = 1; k <= WITNESS_AI_OWNERS_MAX; k++) if (player_id > 0 && g_scientists[k] == player_id) return WITNESS_AI_ROLE_SCIENTIST;
     if (player_id > 0 && g_rig == player_id) return WITNESS_AI_ROLE_RIG;
+    if (player_id > 0 && g_duck == player_id) return WITNESS_AI_ROLE_DUCK;
     return WITNESS_AI_ROLE_NONE;
 }
 
@@ -694,6 +695,7 @@ static void deactivate_managed_player(ServerState *s, int player_id) {
     }
     for (int k = 1; k <= WITNESS_AI_OWNERS_MAX; k++) if (g_scientists[k] == player_id) g_scientists[k] = 0;
     if (g_rig == player_id) g_rig = 0;
+    if (g_duck == player_id) g_duck = 0;
     if (s && player_id > 0 && player_id < MAX_CLIENTS) s->players[player_id].active = 0;
 }
 
@@ -719,6 +721,14 @@ int witness_ai_spawn_rig(ServerState *s, float x, float y, float z) {
     init_bot_player(s, slot, x, y, z);
     s->players[slot].current_weapon = 0;
     return g_rig = slot;
+}
+int witness_ai_spawn_duck(ServerState *s, float x, float y, float z) {
+    if (!s || g_duck) return -1;
+    int slot = find_free_player_slot(s);
+    if (slot < 0) return -1;
+    init_bot_player(s, slot, x, y, z);
+    s->players[slot].current_weapon = 0;
+    return g_duck = slot;
 }
 void witness_ai_despawn_body(ServerState *s, int player_id) { deactivate_managed_player(s, player_id); }
 void witness_ai_hold(int player_id, unsigned int until_ms) {
@@ -1289,6 +1299,7 @@ static int wai_line_clear(float x0, float y0, float z0, float x1, float y1, floa
 }
 static WitnessGuardFn g_guard_hook = NULL;
 void witness_ai_set_guard_hook(WitnessGuardFn fn) { g_guard_hook = fn; }
+int witness_ai_guard_keeps(ServerState *s, int by, int damage, unsigned int now_ms) { return g_guard_hook && g_guard_hook(s, by, damage, now_ms); }
 
 /* A swordsman who has got to you: 1 while it is swords. He keeps a blade's length off and goes round you; he winds up where you
  * can see it, and sometimes holds it there; when you wind up he needs a moment to read the side of it, and is not always right.

@@ -26,6 +26,7 @@
  *   CARS     BEDROCK RACERS rally cars stand in the streets (F in and out): run the horde down; the bodywork takes most
  *            of what is thrown at you until it burns.
  *   BIG RIG  a boss to every parking lot (bigo_rig.h): fifty metres of truck. He keeps to it.
+ *   THE DUCK the raid boss (bigo_duck.h): the first time your horde is full, somebody arrives. Eggs, fear, and a legendary katana.
  *   DEAD     the run is over: time, kills, level, score, best. A new run is a new city seed.
  *
  * The host (apps/lobby) owns the world: it pauses the simulation while bigo_run_paused(), applies damage through the
@@ -37,6 +38,7 @@
 #include "../common/protocol.h"
 #include "../world/bigo_city.h"
 #include "bigo_rig.h"
+#include "bigo_duck.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -45,7 +47,8 @@ extern "C" {
 enum { BIGO_PHASE_DRAFT = 0, BIGO_PHASE_PLAY, BIGO_PHASE_OFFER, BIGO_PHASE_DEAD };
 enum { BIGO_ULT_FINAL_SPARK = 0, BIGO_ULT_GLACIAL_PRISON, BIGO_ULT_UNBREAKABLE_WILL, BIGO_ULT_REQUIEM, BIGO_ULT_WISH,
        BIGO_ULT_MONSOON, BIGO_ULT_COUNT };
-enum { BIGO_FX_LASER = 1, BIGO_FX_RAIL, BIGO_FX_SHELL, BIGO_FX_BEAM, BIGO_FX_RING, BIGO_FX_FREEZE, BIGO_FX_PICKUP, BIGO_FX_BITE, BIGO_FX_RISE, BIGO_FX_HUSK, BIGO_FX_SHOT, BIGO_FX_RAY, BIGO_FX_SLAM /* a body lands: radius; x1 = its strain */ };   /* RAY: a scientist's, radius = their strain */
+enum { BIGO_FX_LASER = 1, BIGO_FX_RAIL, BIGO_FX_SHELL, BIGO_FX_BEAM, BIGO_FX_RING, BIGO_FX_FREEZE, BIGO_FX_PICKUP, BIGO_FX_BITE, BIGO_FX_RISE, BIGO_FX_HUSK, BIGO_FX_SHOT, BIGO_FX_RAY, BIGO_FX_SLAM /* a body lands: radius; x1 = its strain */,
+       BIGO_FX_SPLAT /* an egg: x1 0 broken, 1 hatched, 2 gone */, BIGO_FX_QUACK, BIGO_FX_YANK /* radius 1: it got you */, BIGO_FX_FIRE /* a baby dragon's breath */ };   /* RAY: a scientist's, radius = their strain */
 /* the backpack's parts (the PARENA rules' numbers): three weapons, then the power-ups. They have levels. */
 enum { BIGO_PART_LASER = 0, BIGO_PART_RAIL, BIGO_PART_CANNON, BIGO_PART_GENERATOR, BIGO_PART_AMPLIFIER, BIGO_PART_TITANIUM,
        BIGO_PART_BULWARK, BIGO_PART_MENDER, BIGO_PART_BATTERY, BIGO_PART_AETHER, BIGO_PART_CRYO, BIGO_PART_CLONE_VAT,
@@ -268,6 +271,8 @@ typedef struct {
     unsigned char person[MAX_CLIENTS];         /* last frame: 0 no, 1 citizen, 2 Man, 3 Man at the wheel (alive) */
     BigoCars cars;
     BigoRig rig; unsigned rig_hit_ms;          /* the boss of the nearest parking lot (bigo_rig.h); when he last hurt you */
+    BigoDuck duck; unsigned duck_hit_ms;       /* the raid boss (bigo_duck.h); when he or his last hurt you */
+    int legend;                                /* the katana you were owed: BIGO_BLADE_*, 0 the plain one */
 } BigoRun;
 
 /* A new run (draft first). seed also seeds the city; best_score is carried in by the host. */
@@ -282,13 +287,18 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms);
 /* Q: spend all Flow on the drafted Ultimate (tier = flow / 100). aim_yaw in degrees. 1 if it fired */
 int  bigo_run_fire_ultimate(BigoRun *r, ServerState *s, float aim_yaw, unsigned now_ms);
 
-/* bodies in the city: 1 zombie, 2 giant bug, 3 citizen, 4 Man, 5 enemy scientist, 6 BIG RIG, 0 nobody (dead, or not a body) */
+/* bodies in the city: 1 zombie, 2 giant bug, 3 citizen, 4 Man, 5 enemy scientist, 6 BIG RIG, 7 THE DUCK, 0 nobody (dead, or not a body) */
 int  bigo_run_target_kind(const ServerState *s, int slot);
 /* the run's own hit on anybody (the pack, a car) */
 void bigo_run_hit(BigoRun *r, ServerState *s, int slot, int amount, unsigned now_ms);
 void bigo_run_toast(BigoRun *r, unsigned now_ms, const char *msg);
 void bigo_run_pay(BigoRun *r, int xp, int flow);   /* for something you did */
 void bigo_rig_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt);   /* bigo_rig.c; by bigo_run_tick */
+/* bigo_duck.c: by bigo_run_tick; and what of yours meets an egg (its number, bigo_duck_egg_ray's) */
+void bigo_duck_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt);
+int  bigo_duck_drives(BigoRun *r, const BigoCity *city, int k, unsigned now_ms, float dt);   /* clone k is afraid: it was moved */
+void bigo_duck_hit_egg(BigoRun *r, int egg, int amount, unsigned now_ms);
+void bigo_duck_splash(BigoRun *r, float x, float y, float z, float radius, int amount, unsigned now_ms);
 void bigo_run_fx(BigoRun *r, int kind, float x0, float y0, float z0, float x1, float y1, float z1, float radius, unsigned now_ms, unsigned ms);
 void bigo_run_strand(BigoRun *r, float x, float y, float z, int strain, unsigned now_ms);   /* a strand of DNA on the ground */
 

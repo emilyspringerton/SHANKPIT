@@ -171,6 +171,8 @@ int bigo_zombie_tough_pct(int);
 int bigo_car_soak_pct(void);
 int rig_hit_cap(void);   /* bigo_rig_rules.c */
 int rig_score(void);
+int duck_hit_cap(void);   /* bigo_duck_rules.c */
+int duck_score(void);
 
 #define DEG2RAD 0.0174533f
 
@@ -293,13 +295,13 @@ void bigo_run_fx(BigoRun *r, int kind, float x0, float y0, float z0, float x1, f
     fx(r, kind, x0, y0, z0, x1, y1, z1, radius, now_ms, ms);
 }
 
-/* the ones whose fall the run counts through `alive`: 1 zombie, 2 bug, 5 enemy scientist, 6 BIG RIG (who counts his own), 0 none of them */
+/* the ones whose fall the run counts through `alive`: 1 zombie, 2 bug, 5 enemy scientist, 6 BIG RIG and 7 THE DUCK (who count their own), 0 none of them */
 static int enemy_kind(const ServerState *s, int i) {
     if (i <= 0 || i >= MAX_CLIENTS) return 0;
     const PlayerState *p = &s->players[i];
     if (!p->active || p->state == STATE_DEAD || p->health <= 0) return 0;
     int role = witness_ai_role_for_player(i);
-    return role == WITNESS_AI_ROLE_ZOMBIE ? 1 : role == WITNESS_AI_ROLE_GIANT_BUG ? 2 : role == WITNESS_AI_ROLE_SCIENTIST ? 5 : role == WITNESS_AI_ROLE_RIG ? 6 : 0;
+    return role == WITNESS_AI_ROLE_ZOMBIE ? 1 : role == WITNESS_AI_ROLE_GIANT_BUG ? 2 : role == WITNESS_AI_ROLE_SCIENTIST ? 5 : role == WITNESS_AI_ROLE_RIG ? 6 : role == WITNESS_AI_ROLE_DUCK ? 7 : 0;
 }
 int bigo_run_target_kind(const ServerState *s, int i) {
     int k = enemy_kind(s, i);
@@ -313,12 +315,13 @@ int bigo_run_target_kind(const ServerState *s, int i) {
 static int is_enemy(const ServerState *s, int i) { int k = bigo_run_target_kind(s, i); return k && k != 3; }
 
 /* where a beam or a bite meets a body: its chest, and his is a long way up */
-static float chest(const BigoRun *r, const ServerState *s, int i) { return s->players[i].y + (i == r->rig.slot ? 26.0f - 9.0f * r->rig.crouch : 3.0f); }
+static float chest(const BigoRun *r, const ServerState *s, int i) { return s->players[i].y + (i == r->rig.slot ? 26.0f - 9.0f * r->rig.crouch : i == r->duck.slot ? 9.0f : r->duck.whelp[i] ? 2.2f : 3.0f); }
 static float dist2(const PlayerState *a, float x, float z) { float dx = a->x - x, dz = a->z - z; return dx * dx + dz * dz; }
 
 void bigo_run_hit(BigoRun *r, ServerState *s, int slot, int amount, unsigned now_ms) {
     if (amount <= 0 || !bigo_run_target_kind(s, slot)) return;
     if (slot == r->rig.slot && amount > rig_hit_cap()) amount = rig_hit_cap();   /* what kills anything does not kill him */
+    if (slot == r->duck.slot && amount > duck_hit_cap()) amount = duck_hit_cap();   /* nor him */
     if (r->damage) r->damage(s, slot, amount, now_ms);
     else {
         s->players[slot].health -= amount;
@@ -766,6 +769,7 @@ static void clones_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now
         if (c->until_ms && now_ms >= c->until_ms) { ally_fall(r, c, now_ms); continue; }   /* the Crypt's crumble */
         if (c->hp <= 0) { ally_fall(r, c, now_ms); continue; }   /* a foot came down on it (bigo_rig.c) */
         if (now_ms < c->held_ms) continue;   /* in somebody's hands, in the air, or on its back (bigo_throw.c) */
+        if (bigo_duck_drives(r, city, k, now_ms, dt)) continue;   /* THE DUCK has quacked */
         int me = n_ally++;
         float reach = reach_all * (float)bigo_brood_reach_pct(c->strain) / 100.0f, speed = speed_all * (float)bigo_strain_speed_pct(c->strain) / 100.0f;
         float hx = c->x - h->x, hz = c->z - h->z;
@@ -1047,6 +1051,7 @@ static void music(BigoRun *r, const ServerState *s, int secs) {
         if (is_enemy(s, i) && dist2(&s->players[i], h->x, h->z) < m * m) close_by++;
     if (!r->music_going && bigo_music_going(secs, close_by, r->kills, r->men_on)) r->music_going = 1;
     r->music_chase = bigo_music_chase(close_by, r->men_on, r->kills - r->music_kills);
+    if (bigo_duck_fighting(&r->duck)) r->music_going = r->music_chase = 1;   /* he gets the drums */
     r->music_kills = r->kills;
 }
 
@@ -1222,7 +1227,7 @@ static int borrowed(BigoRun *r, ServerState *s, unsigned now_ms) {
 static void end_run(BigoRun *r, unsigned now_ms) {
     r->phase = BIGO_PHASE_DEAD;
     r->end_ms = now_ms;
-    r->score = bigo_score((int)((now_ms - r->start_ms) / 1000u), r->kills, r->level) + r->rig.killed * rig_score();
+    r->score = bigo_score((int)((now_ms - r->start_ms) / 1000u), r->kills, r->level) + r->rig.killed * rig_score() + r->duck.killed * duck_score();
     if (r->score > r->best_score) r->best_score = r->score;
 }
 
@@ -1310,6 +1315,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
     bigo_cars_tick(r, s, city, now_ms);
     bigo_throw_cars(r, s, city, now_ms);
     bigo_rig_tick(r, s, city, now_ms, dt);
+    bigo_duck_tick(r, s, city, now_ms, dt);
 
     /* kills: every enemy that went down since last frame, whoever dropped it. A zombie that vanished was
        eaten by a bug, or recycled by the director far behind you: no credit. (The recycled ones used to count; from a
@@ -1340,7 +1346,9 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
                         maybe_launcher(r, 4, s->players[i].x, s->players[i].y, s->players[i].z, i, now_ms);
                     }
                 }
-            } else if (r->kind[i] != 6) {
+            } else if (r->duck.whelp[i]) {   /* a baby dragon pays nothing: you should not have trodden on it */
+                if (s->players[i].state == STATE_DEAD || s->players[i].health <= 0) r->kills++;
+            } else if (r->kind[i] != 6 && r->kind[i] != 7) {
                 PlayerState *zp = &s->players[i];
                 if (zp->state == STATE_DEAD || zp->health <= 0) {
                     ZombieProfile prof;

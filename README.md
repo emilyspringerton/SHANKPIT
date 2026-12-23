@@ -313,6 +313,32 @@ a side; one run in four starts beside one). He kneels in the middle until you ar
 - `packages/simulation/bigo_rig.c` walks him, places his feet and tests hits on the joints that `apps/lobby/src/bigo_rig_draw.c` draws. Rules: PARENA
   `bigo_rig_rules.prn` (`make regen-bigo-rig-rules`). `make test-bigo-rig`. `SHANKPIT_BIGO_RIG=50` with `--bigo`: he gets up half dead and you do not die.
 
+**THE DUCK** (founder, 2026-12-23: "bring in DUCK the hero from apocalpyse city ... as a raid boss ... both hordes are feared by duck
+periodically and he walks around putting down dragon eggs so he is trying to basically fear you into the eggs to hatch the baby dragons
+... have it drop one of the three legendary katanas", "the first time you max your horde that should trigger duck") comes once a run, six
+seconds after your horde is first full. He is three times your size, walks, never hurries, and has 36,000 health plus 90 for each
+second the run has lasted (90,000 at most). Nothing takes more than 700 off him at a time.
+
+- **The eggs:** he puts two down every few seconds, later three, one of them behind you. Tread on one, or have anybody afraid tread on
+  one, and it hatches in three quarters of a second. Shoot it (50 health) and it does not, even while it cracks.
+- **The quack:** a violet ring says how far, a strip on the ground says which way you will run, red if there is an egg on it. Then
+  both hordes run and so do you, for two seconds and a bit, without your hands. Your own steering still counts for something: lean away
+  from the eggs. Out of the ring, or with a katana raised towards him in the last two thirds of a second, it goes past you.
+- **The yank:** step off the line, or you are beside him. **The bill:** do not stand beside him.
+- **At 65% and 30%** there is smoke, eggs where he was, and he is somewhere else. Under 30% every egg goes up and comes down in a ring
+  round you, with the quack to follow: break a gap in it.
+- **A baby dragon** keeps a little off, breathes on you up close and spits fire from further away, at where you were going. A raised katana
+  turns it. It pays nothing.
+- **He pays** two and a half levels, full Flow, four shield packs, 4,000 score, and one katana, left on a folding chair. It is yours for
+  the rest of the run: **MASAMUNE** (a quarter more damage, gives back 15% of it as health), **MURAMASA** (double and a bit, but a cut that
+  meets nobody costs you 4 health), **MIKAZUKI** (winds up a third quicker, and on the beat its cut reaches twice as far).
+- Who he is comes from TYLER `multiverse_heroes.md` (103) and the episodes he is in. Code: `packages/simulation/bigo_duck.c`,
+  `apps/lobby/src/bigo_duck_draw.c`; rules: PARENA `bigo_duck_rules.prn`, `sword_legend_rules.prn` (`make regen-bigo-duck-rules
+  regen-sword-legend-rules`). `make test-bigo-duck`. `HORDE=2 DUCK=1 make sim-bigo`: fair bots lose 6 fights in 15, good ones 1 in 8, about
+  two and a half minutes each. `SHANKPIT_BIGO_DUCK=30` with `--bigo`: he comes at once with that much left and you do not die;
+  `SHANKPIT_BIGO_LEGEND=1|2|3` hands you a blade.
+- Seen in the Linux client only. Not played by hand, not heard, not run on a tablet or on Windows.
+
 **Every run is recorded** (founder, 2026-12-23: "so we can watch them again in the client ... as data for ML ... clips for the
 trailer"). **RUNS** on the menu lists them, newest first; click one and it plays. **SPACE** holds it, **ESC** goes back, the wheel zooms
 (Android: a tap, and the Back key). **F3** gives you the broadcast cameras, **F2** films through them into an mp4 beside the recording

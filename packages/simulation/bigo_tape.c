@@ -48,7 +48,7 @@ static const TapeField HERO[] = {
     I(in_vehicle), I(vehicle_type), SHS(in_drive_fwd), SHS(in_drive_steer), I(storm_charges), I(katana_slash_timer), I(dash_timer), I(hammer_cast_ticks),
     MS(last_hit_time), MS(death_time_ms), MS(death_duration_ms), SHS(death_dir_x), SHS(death_dir_z), MS(stunned_until_ms), MS(spray_heal_ms),
     I(combat_text_damage), MS(combat_text_time), F_(S, 0, combat_text_type, TAPE_U8, 0, 0, 0), I(anim_override), I(weapon_gated), F_(S, 0, weapon_owned_mask, TAPE_I32, 0, 0, 0), SHS(body_scale),
-    F_(S, 0, sword.seen, TAPE_U8, 0, 0, 0), F_(S, 0, sword.grade, TAPE_U8, 0, 0, 0), I(sword.tired),
+    F_(S, 0, sword.seen, TAPE_U8, 0, 0, 0), F_(S, 0, sword.grade, TAPE_U8, 0, 0, 0), F_(S, 0, sword.legend, TAPE_U8, 0, 0, 0), I(sword.tired),
 };
 #undef S1
 typedef struct { WitnessAiPuppet is; unsigned down_ms, frost_ms, rot_ms; } BodyMore;
@@ -116,6 +116,20 @@ static const TapeField RIG[] = {
 };
 #undef F2
 #undef S
+#define S BigoDuck
+static const TapeField DUCK[] = {
+    AT(x), AT(y), AT(z), ANG(yaw), I(hp), I(act), AT(line_x), AT(line_z), I(state), I(phase), I(slot), I(max_hp), MS(state_ms), MS(act_ms), MS(act_end_ms), MS(quack_ms), MS(pull_until_ms),
+    MS(fear_until_ms), SHS(fear_dx), SHS(fear_dz), SHS(would_dx), SHS(would_dz), MS(resist_ms), MS(quacked_ms), U8N(whelp, MAX_CLIENTS), MSN(breath_ms, MAX_CLIENTS),
+    MS(smoke_ms), PUT(smoke_x), PUT(smoke_y), PUT(smoke_z), I(blade), PUT(chair_x), PUT(chair_y), PUT(chair_z), MS(hurt_ms), MS(dead_ms), I(came), I(killed),
+    I(laid), I(hatched), I(broken), I(quacks), I(resisted), I(yanks), I(pulled), I(pecks), I(lifts), I(spat),
+};
+#undef S
+#define S BigoEgg
+static const TapeField EGG[] = { I(state), I(hp), PUT(x), PUT(y), PUT(z), PUT(x0), PUT(y0), PUT(z0), MS(at_ms), MS(end_ms) };
+#undef S
+#define S BigoSpit
+static const TapeField SPIT[] = { I(on), AT(x), AT(y), AT(z), SHS(vx), SHS(vz) };
+#undef S
 typedef struct { int on; WitnessAiPheromoneView v; } Scent;
 #define S Scent
 static const TapeField SCENT[] = { AT(v.x), AT(v.y), AT(v.z), SHS(v.spin), I(on), I(v.landed), SHS(v.age_s), SHS(v.detect_radius) };
@@ -135,13 +149,13 @@ static const TapeField RUN[] = {
     I(launcher), I(launcher_drop.strain), PUT(launcher_drop.x), PUT(launcher_drop.y), PUT(launcher_drop.z), SHS(climbed_ms), INTS(card_used, BIGO_CARD_COUNT),
     MS(freeze_until_ms), MS(will_until_ms), I(will_tier), I(will_hp), I(bugs_spawned), I(bugs_killed), I(bug_molts), I(bug_meals), I(risen),
     INTS(shots, BIGO_SHOT_KINDS), I(clone_bites), I(crates), I(shrines), I(fx_head), MS(toast_until_ms), I(packs_dropped), I(packs_taken), PUT(pack_x), PUT(pack_y), PUT(pack_z),
-    I(music_going), I(music_chase), I(men_level), I(men_on), I(men_due), I(men_squads), I(citizens_killed), I(men_killed), I(men_shots), I(hp_men), MS(rig_hit_ms),
+    I(music_going), I(music_chase), I(men_level), I(men_on), I(men_due), I(men_squads), I(citizens_killed), I(men_killed), I(men_shots), I(hp_men), MS(rig_hit_ms), MS(duck_hit_ms), I(legend),
     { "cars_rammed", offsetof(S, cars.rammed), 0, TAPE_I32, 0, 0, 0 }, { "cars_wrecked", offsetof(S, cars.wrecked), 0, TAPE_I32, 0, 0, 0 },
     { "toast", offsetof(S, toast), 0, TAPE_U8, 0, 0, 80 },
 };
 #undef S
 #define N(a) (int)(sizeof a / sizeof *a)
-enum { T_HERO, T_BODY, T_CAR, T_SHOT, T_RUN, T_ALLY, T_BUG, T_RIVAL, T_STRAND, T_LUMP, T_THROW, T_TOSS, T_FX, T_PACK, T_SCENT, T_SKY, T_RIG, T_ALL };
+enum { T_HERO, T_BODY, T_CAR, T_SHOT, T_RUN, T_ALLY, T_BUG, T_RIVAL, T_STRAND, T_LUMP, T_THROW, T_TOSS, T_FX, T_PACK, T_SCENT, T_SKY, T_RIG, T_DUCK, T_EGG, T_SPIT, T_ALL };
 static const TapeTable TABLES[T_ALL] = {
     { "hero", 1, 1, HERO, N(HERO), NULL },             { "body", MAX_CLIENTS, 0, BODY, N(BODY), "active" },
     { "car", MAX_BUGGIES, 0, CAR, N(CAR), "active" },  { "shot", MAX_PROJECTILES, 0, SHOT, N(SHOT), "active" },
@@ -152,6 +166,8 @@ static const TapeTable TABLES[T_ALL] = {
     { "fx", BIGO_FX_MAX, 0, FX, N(FX), "kind" },       { "pack", SHIELD_PACK_MAX, 0, PACK, N(PACK), "active" },
     { "scent", 4, 0, SCENT, N(SCENT), "on" },          { "sky", 1, 0, SKY, N(SKY), NULL },
     { "rig", 1, 0, RIG, N(RIG), "state" },
+    { "duck", 1, 0, DUCK, N(DUCK), "state" },          { "egg", BIGO_EGGS_MAX, 0, EGG, N(EGG), "state" },
+    { "spit", BIGO_SPITS_MAX, 0, SPIT, N(SPIT), "on" },
 };
 enum { E_BUILT, E_HIT, E_BLAST, E_BOOM, E_TOOK, E_REFLUX, E_ALL };
 #define P TAPE_PLACE
@@ -262,6 +278,9 @@ void bigo_tape_world(const ServerState *s, const BigoRun *r, const BigoCity *c, 
     for (int i = 0; i < 4; i++) { Scent v; memset(&v, 0, sizeof v); v.on = witness_ai_pheromone_view(i, &v.v); ROW(T_SCENT, i, &v, NULL); }
     ROW(T_SKY, 0, &s->story_clock, NULL);
     ROW(T_RIG, 0, &r->rig, NULL);
+    ROW(T_DUCK, 0, &r->duck, NULL);
+    for (int i = 0; i < BIGO_EGGS_MAX; i++) ROW(T_EGG, i, &r->duck.eggs[i], NULL);
+    for (int i = 0; i < BIGO_SPITS_MAX; i++) ROW(T_SPIT, i, &r->duck.spits[i], NULL);
 #undef ROW
     if (r->phase != BIGO_PHASE_DEAD) R.dead_ms = 0; else if (!R.dead_ms) R.dead_ms = R.now_ms;
     if (o->failed) { bigo_tape_stop(r, BIGO_TAPE_DISK); return; }
@@ -341,7 +360,7 @@ int bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoC
         p->id = i;
         if (p->current_weapon < 0 || p->current_weapon >= MAX_WEAPONS) p->current_weapon = 0;
         if (!i) continue;
-        if (m.is.role1 < 0 || m.is.role1 > WITNESS_AI_ROLE_RIG + 1) m.is.role1 = 0;
+        if (m.is.role1 < 0 || m.is.role1 > WITNESS_AI_ROLE_DUCK + 1) m.is.role1 = 0;
         if (m.is.strain < 0 || m.is.strain >= BIGO_STRAINS) m.is.strain = 0;
         if (m.is.cls < 0 || m.is.cls >= ZCLASS_COUNT) m.is.cls = 0;
         *witness_ai_puppet(i) = m.is;
@@ -376,6 +395,14 @@ int bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoC
     if (r->rig.slot < 0 || r->rig.slot >= MAX_CLIENTS) r->rig.slot = 0;
     if (r->rig.state < 0 || r->rig.state > BIGO_RIG_DOWN) r->rig.state = BIGO_RIG_NONE;
     if (r->rig.clears < 0) r->rig.clears = 0;
+    ROW(T_DUCK, 0, &r->duck, NULL);
+    if (r->duck.slot < 0 || r->duck.slot >= MAX_CLIENTS) r->duck.slot = 0;
+    if (r->duck.state < 0 || r->duck.state > BIGO_DUCK_GONE) r->duck.state = BIGO_DUCK_NONE;
+    if (r->duck.blade < 0 || r->duck.blade >= BIGO_BLADES) r->duck.blade = 0;
+    if (r->legend < 0 || r->legend >= BIGO_BLADES) r->legend = 0;
+    if (s->players[0].sword.legend >= BIGO_BLADES) s->players[0].sword.legend = 0;
+    for (int i = 0; i < BIGO_EGGS_MAX; i++) { BigoEgg *e = &r->duck.eggs[i]; ROW(T_EGG, i, e, NULL); if (e->state < 0 || e->state > BIGO_EGG_CRACKS) e->state = 0; }
+    for (int i = 0; i < BIGO_SPITS_MAX; i++) ROW(T_SPIT, i, &r->duck.spits[i], NULL);
 #undef ROW
     return !tape_in_over(&Q);
 }

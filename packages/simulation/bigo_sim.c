@@ -10,7 +10,8 @@
  *
  *   bigo_sim [seeds] [max seconds] [pick]     pick: -1 any (default), 0-2 that slot, 100+n always power n when offered (113+n
  *                                             part n), -2 no powers, parts only
- *   env SWORD=1 (it plays with the katana: closes in, lets go near the beat, guards the side it reads), BLADES=pct (how many of The Men carry one; -1 nobody), HORDE=1 (it raises its horde whenever its biomatter pays for four),
+ *   env HORDE=1 raises four at a time, HORDE=2 whenever it can (that is what brings THE DUCK), DUCK=1 (a line for each time he came),
+ *   SWORD=1 (it plays with the katana: closes in, lets go near the beat, guards the side it reads), BLADES=pct (how many of The Men carry one; -1 nobody), HORDE=1 (it raises its horde whenever its biomatter pays for four),
  *   GIVE=n (start holding card n and take no other: compare one card with none, GIVE=-1),
  *   SKILL=0|1|2 (one skill only), TAPE=dir (every run on tape, as the client records yours: bigo_tape.h), CSV=1 (a line per run), CARDS=1 (how runs with each card went), FIRST=seed */
 #include "../common/physics.h"
@@ -175,7 +176,7 @@ static void bot(Bot *b, const Skill *k, Pad *p, unsigned t) {
     if (R.phase == BIGO_PHASE_PLAY && bigo_run_tier(&R) >= 1 && (h->health < 45 || bigo_run_tier(&R) >= 2)) bigo_run_fire_ultimate(&R, &local_state, b->yaw + 180.0f, t);
 }
 
-typedef struct { float secs; int rigs, rigs_down, rig_hurt, rig_died; float rig_s; int kills, level, squads, men, packs, died; float lvl_s[24], night_s, drums_s; int k60, k120; int have[BIGO_CARD_COUNT], used[BIGO_CARD_COUNT], part[BIGO_PART_COUNT], came, fell; int brood, thrown[4]; long matter; int hurt[2], dna[BIGO_STRAINS], spl[BIGO_STRAINS], rockets; float low; } Out;
+typedef struct { int d_hurt, d_his, d_h0, d_h1, d_raised, d_came, d_down, d_hatched, d_broken, d_quacks, d_by; float d_at, d_s; int d_hp, d_max; float secs; int rigs, rigs_down, rig_hurt, rig_died; float rig_s; int kills, level, squads, men, packs, died; float lvl_s[24], night_s, drums_s; int k60, k120; int have[BIGO_CARD_COUNT], used[BIGO_CARD_COUNT], part[BIGO_PART_COUNT], came, fell; int brood, thrown[4]; long matter; int hurt[2], dna[BIGO_STRAINS], spl[BIGO_STRAINS], rockets; float low; } Out;
 
 static int generator(void) { return R.part[BIGO_PART_GENERATOR]; }
 static void floored(int slot, float dx, float dz, float push, unsigned until_ms) { bigo_throw_floor(&R, slot, dx, dz, push, until_ms); }
@@ -228,9 +229,10 @@ static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
         int flow_was = R.flow;
         Pad p; bot(&b, k, &p, t);
         if (flow_was >= 100 && R.flow <= flow_was - 100) hand.ult = flow_was / 100;
+        if (bigo_duck_fear_pad(&R.duck, t, b.yaw, &p.fwd, &p.str)) p.shoot = p.jump = p.guard = p.reload = 0;
         local_update(p.fwd, p.str, b.yaw, b.pitch, p.shoot, p.weapon, p.jump, 0, p.reload, 0, p.guard, 0, NULL, t);
         int lv = R.level, had = R.biomatter, rise = 0;
-        if (g_horde && played % 480u < 16u && (bigo_run_raise_check(&R, &local_state, &rise), rise >= 4)) { bigo_run_raise_horde(&R, &local_state, t); had = R.biomatter; }
+        if (g_horde && played % 480u < 16u && (bigo_run_raise_check(&R, &local_state, &rise), rise >= (g_horde > 1 ? 1 : 4))) { bigo_run_raise_horde(&R, &local_state, t); had = R.biomatter; }
         if (g_trace && g_blade) {   /* what the blade did */
             static unsigned at; for (; at != g_sword.ev_n; at++) { const SwordEvent *e = &g_sword.ev[at % SWORD_EVENTS]; static const char *const N[9] = { "", "swing", "flesh", "guarded", "parry", "wall", "broken", "kept", "wind" };
                 if (e->kind == SWORD_EV_SWING && b.target > 0) { const PlayerState *q = &local_state.players[b.target]; float dx = q->x - h->x, dz = q->z - h->z;
@@ -247,6 +249,8 @@ static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
         if (now < hp) { if (R.rig_hit_ms == t) o->rig_hurt += hp - now; else o->hurt[R.hp_men ? 1 : 0] += hp - now; }
         if (bigo_rig_fighting(&R.rig)) o->rig_s += 0.016f;
         if (h->health < 40) o->low += 0.016f;
+        if (R.duck.came && !o->d_came) { o->d_came = 1; o->d_at = (float)played / 1000.0f; }
+        if (bigo_duck_fighting(&R.duck)) { if (!o->d_max) { o->d_h0 = bigo_run_horde(&R); o->d_raised = -R.brood_raised; } o->d_h1 = bigo_run_horde(&R); if (now < hp) { o->d_hurt += hp - now; if (R.duck_hit_ms == t) o->d_his += hp - now; } o->d_s += 0.016f; o->d_hp = R.duck.hp; o->d_max = R.duck.max_hp; }
         hp = now;
         if (R.music_going && o->night_s <= 0) o->night_s = (float)played / 1000.0f;
         if (R.music_going && R.music_chase) o->drums_s += 0.016f;
@@ -261,6 +265,7 @@ static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
     for (int i = 0; i < BIGO_STRAINS; i++) { o->dna[i] = R.harvested[i]; o->spl[i] = R.spliced[i]; }
     for (int i = 0; i < BIGO_PART_COUNT; i++) o->part[i] = R.part[i];
     o->brood = R.brood_raised; o->thrown[0] = R.throws_yours; o->thrown[1] = R.bowled; o->thrown[2] = R.throws_theirs; o->thrown[3] = R.throws_spoiled;
+    o->d_down = R.duck.killed; o->d_hatched = R.duck.hatched; o->d_broken = R.duck.broken; o->d_quacks = R.duck.quacks; o->d_by = o->died && bigo_duck_fighting(&R.duck);
     o->rigs = R.rig.woken; o->rigs_down = R.rig.killed; o->rig_died = o->died && R.rig_hit_ms && R.end_ms - R.rig_hit_ms < 1200u;
     o->came = R.rivals_came; o->fell = R.rivals_killed;
     for (int i = 0; i < BIGO_CARD_COUNT; i++) { o->have[i] = R.have[i]; o->used[i] = R.card_used[i]; }
@@ -276,7 +281,7 @@ int main(int argc, char **argv) {
     static Out o[256];
     setvbuf(stdout, NULL, _IOLBF, 0);
     rally_rules_install();   /* without them The Men's cars never leave the kerb */
-    int trace = getenv("TRACE") != NULL; g_trace = trace; g_horde = getenv("HORDE") != NULL; g_blade = getenv("SWORD") != NULL;
+    int trace = getenv("TRACE") != NULL; g_trace = trace; g_horde = getenv("HORDE") ? atoi(getenv("HORDE")) : 0; g_blade = getenv("SWORD") != NULL;
     if (g_blade) { groove_host_install(local_state.players, sword_combo_phase); groove_host_set_enabled(1); sword_combo_install(); }
     sword_world_install(&local_state); g_sword_world.down = sword_combo_down;
     g_sword_world.hurt = &R.blade_hurt; g_sword_world.generator = generator; g_sword_world.floor_ = floored;
@@ -315,6 +320,10 @@ int main(int argc, char **argv) {
           for (int k = 0; k < 4; k++) { float v2 = 0; for (int i = 0; i < seeds; i++) v2 += (float)o[i].thrown[k]; printf("%s %.1f%s", k ? "," : "; throws:", v2 / (float)seeds, k == 0 ? " yours" : k == 1 ? " bowled over" : k == 2 ? " theirs" : " spoiled\n"); } }
         { int w = 0, d = 0, h = 0, k = 0, m2 = 0; float sec = 0; for (int i = 0; i < seeds; i++) { w += o[i].rigs; m2 += o[i].rigs > 0; d += o[i].rigs_down; h += o[i].rig_hurt; k += o[i].rig_died; sec += o[i].rig_s; }
           printf("   BIG RIG: woken in %d of %d runs, scrapped %d, killed the player %d; %.0f s of fight and %.0f damage for each one woken\n", m2, seeds, d, k, sec / (float)(w ? w : 1), (float)h / (float)(w ? w : 1)); }
+        { int c = 0, w = 0, by = 0, e = 0, q = 0; float sec = 0, at = 0, left = 0; int nl = 0;
+          for (int i = 0; i < seeds; i++) if (o[i].d_came) { c++; w += o[i].d_down; by += o[i].d_by; e += o[i].d_hatched; q += o[i].d_quacks; sec += o[i].d_s; at += o[i].d_at; if (!o[i].d_down && o[i].d_max) { left += (float)o[i].d_hp / (float)o[i].d_max; nl++; } }
+          if (c) printf("   THE DUCK: came in %d of %d runs (at %.0f s), beaten %d, the run ended with him there %d (he had %.0f%% left); %.0f s of fight, %.1f quacks and %.1f dragons each time\n", c, seeds, at / (float)c, w, by, nl ? 100.0f * left / (float)nl : 0.0f, sec / (float)c, (float)q / (float)c, (float)e / (float)c);
+          if (getenv("DUCK")) for (int i = 0; i < seeds; i++) if (o[i].d_came) printf("   duck seed %d: at %.0f s, %.0f s of it, %d/%d, %s, %d quacks, %d dragons; you lost %d (%d to him); your horde %d to %d; run %.0f s level %d\n", first + i, o[i].d_at, o[i].d_s, o[i].d_hp, o[i].d_max, o[i].d_down ? "beaten" : o[i].d_by ? "died to him" : "?", o[i].d_quacks, o[i].d_hatched, o[i].d_hurt, o[i].d_his, o[i].d_h0, o[i].d_h1, o[i].secs, o[i].level + 1); }
         if (getenv("GIVE")) { int g = atoi(getenv("GIVE")); long u = 0; for (int i = 0; g >= 0 && i < seeds; i++) u += o[i].used[g];
             printf("   GIVE %s: used %.1f times a run\n", bigo_run_card_name(g), (double)u / seeds); }
         if (getenv("CARDS"))

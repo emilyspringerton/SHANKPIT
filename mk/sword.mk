@@ -2,7 +2,7 @@
 .PHONY: test-sword regen-sword-rules
 test-sword: | $(BIN_DIR)
 	$(CC) -std=gnu99 -g -O1 -fsanitize=address,undefined -Wall -Wno-unused-function -Ipackages/common -Ipackages/simulation -Ipackages/world \
-	  packages/simulation/sword_test.c packages/simulation/sword_rules.c packages/simulation/shield_regen_rules.c packages/world/terrain.c -o $(BIN_DIR)/sword_test $(LIBS_M)
+	  packages/simulation/sword_test.c packages/simulation/sword_rules.c packages/simulation/sword_legend_rules.c packages/simulation/shield_regen_rules.c packages/world/terrain.c -o $(BIN_DIR)/sword_test $(LIBS_M)
 	./$(BIN_DIR)/sword_test
 regen-sword-rules:
 	scripts/gen_sword_rules.sh

@@ -3,6 +3,7 @@
 #include "game_hud.h"
 #include "bigo_bodies.h"
 #include "bigo_rig_draw.h"
+#include "bigo_duck_draw.h"
 #include "../../../packages/simulation/bigo_rivals.h"
 #include "../../../packages/simulation/witness_ai.h"
 
@@ -24,10 +25,12 @@ static const float k_cyan[3] = { 0.35f, 0.95f, 1.0f };
 
 /* ---- 2D ------------------------------------------------------------------------------------------------------------- */
 static void text2d(const char *s, float x, float y, float size, float r, float g, float b) {
-    glColor3f(0.0f, 0.0f, 0.0f);
+    glDisable(GL_BLEND);                /* words are words, whatever was drawn before them */
+    glColor4f(0.0f, 0.0f, 0.0f, 1.0f);
     draw_string(s, x + size * 0.7f, y - size * 0.7f, size);
-    glColor3f(r, g, b);
+    glColor4f(r, g, b, 1.0f);
     draw_string(s, x, y, size);
+    glEnable(GL_BLEND);
 }
 static float text_w(const char *s, float size) { return (float)strlen(s) * 6.0f * size; }
 static void text2d_c(const char *s, float cx, float y, float size, float r, float g, float b) {
@@ -399,6 +402,7 @@ void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float
     /* BIG RIG, and what he does to the ground */
     bigo_rig_draw(&r->rig, now_ms);
     bigo_rig_draw_ground(&r->rig, c, now_ms);
+    bigo_duck_draw(r, hx, hy, hz, now_ms);
     /* the pack's shots and the ultimates */
     glDepthMask(GL_FALSE);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE);
@@ -794,6 +798,45 @@ static void draw_rig_bar(const BigoRun *r, unsigned now_ms) {
     if (!g->mad) rect2d(414.0f + 226.0f, 630, 2, 11, 1.0f, 1.0f, 1.0f, 0.55f);
 }
 
+/* THE DUCK: his bar with the two notches where he changes his mind; what he is about to do; and what it is like */
+int duck_quack_m(void); int duck_warn_ms(void);
+static void draw_duck_hud(const BigoRun *r, const PlayerState *h, unsigned now_ms) {
+    const BigoDuck *d = &r->duck;
+    char buf[64];
+    if (r->phase != BIGO_PHASE_PLAY || !h) return;
+    if (d->state == BIGO_DUCK_FIGHT && d->max_hp > 0) {
+        static const char *const HOW[3] = { "THE DUCK", "THE DUCK  IS CONCENTRATING", "THE DUCK  IS THE CHOSEN ONE" };
+        float f = (float)d->hp / (float)d->max_hp, rise = (float)(now_ms - d->state_ms) / 1600.0f, hit = now_ms - d->hurt_ms < 90u ? 0.22f : 0.0f;
+        int p = d->phase < 0 ? 0 : d->phase > 2 ? 2 : d->phase, eggs = bigo_duck_eggs(d), babies = bigo_duck_whelps(d);
+        f = f < 0 ? 0 : f > 1 ? 1 : f; if (rise < 1.0f) f *= rise;
+        gh_panel(340, 620, 600, 48);
+        text2d_c(HOW[p], 640, 662, 2.2f, 0.97f, 0.96f - 0.22f * (float)p, 0.93f - 0.36f * (float)p);
+        rect2d(352, 626, 576, 13, 0.0f, 0.0f, 0.0f, 0.8f);
+        rect2d(354, 628, 572.0f * f, 9, 0.62f + 0.18f * (float)p + hit, 0.36f - 0.12f * (float)p + hit, 0.95f - 0.35f * (float)p + hit, 0.98f);
+        rect2d(354.0f + 572.0f * 0.65f, 626, 2, 13, 1, 1, 1, 0.6f); rect2d(354.0f + 572.0f * 0.30f, 626, 2, 13, 1, 1, 1, 0.6f);
+        if (eggs || babies) { snprintf(buf, sizeof buf, "%d EGG%s   %d DRAGON%s", eggs, eggs == 1 ? "" : "S", babies, babies == 1 ? "" : "S"); text2d_c(buf, 640, 608, 1.5f, 1.0f, 0.74f, 0.32f); }
+        float dx = h->x - d->x, dz = h->z - d->z; int in = dx * dx + dz * dz < (float)(duck_quack_m() * duck_quack_m());
+        if (d->act == BIGO_DUCK_QUACK) {
+            float b = 0.88f + 0.12f * sinf((float)now_ms * 0.02f);
+            rect2d(640 - (in && d->quacks < 3 ? 366.0f : in ? 170.0f : 292.0f), in && d->quacks < 3 ? 542 : 566, in && d->quacks < 3 ? 732.0f : in ? 340.0f : 584.0f, in && d->quacks < 3 ? 54 : 28, 0.04f, 0.02f, 0.08f, 0.62f);
+            text2d_c(in ? "HE IS ABOUT TO QUACK" : "HE IS ABOUT TO QUACK.  YOU ARE CLEAR", 640, 571, 2.6f, (in ? 0.92f : 0.75f) * b, (in ? 0.72f : 1.0f) * b, 1.0f * b);
+            if (in && d->quacks < 3) text2d_c("OUT OF THE RING, OR CLEAN GROUND BEHIND YOU, OR A SWORD UP AT THE LAST MOMENT", 640, 548, 1.5f, 0.92f, 0.90f, 0.98f);
+        } else if (d->act == BIGO_DUCK_YANK && d->yanks < 3) text2d_c("STEP OFF THE LINE", 640, 572, 2.2f, 0.55f, 0.92f, 1.0f);
+        else if (d->act == BIGO_DUCK_LIFT) text2d_c("TOTAL TELEKINESIS", 640, 572, 2.6f, 0.62f, 0.94f, 1.0f);
+        else if (d->phase == 2 && d->lifts && (int)(d->quack_ms - now_ms) > 0 && (int)(d->quack_ms - now_ms) < 2700) text2d_c("BREAK A GAP IN THE EGGS", 640, 572, 2.2f, 1.0f, 0.62f, 0.28f);
+        if (d->resist_ms && now_ms - d->resist_ms < 900u) text2d_c("NOT YOU", 640, 420, 3.0f, 0.70f, 0.96f, 1.0f);
+    }
+    if (d->fear_until_ms && (int)(d->fear_until_ms - now_ms) > 0) {      /* the edges go, and there is a way you are going */
+        float a = 0.40f + 0.12f * sinf((float)now_ms * 0.03f);
+        for (int i = 0; i < 6; i++) {
+            float w = 34.0f * (float)(i + 1), q = a * (1.0f - (float)i / 6.0f) * 0.5f;
+            rect2d(0, 0, w, 720, 0.26f, 0.06f, 0.42f, q); rect2d(1280 - w, 0, w, 720, 0.26f, 0.06f, 0.42f, q); rect2d(0, 0, 1280, w * 0.6f, 0.26f, 0.06f, 0.42f, q); rect2d(0, 720 - w * 0.6f, 1280, w * 0.6f, 0.26f, 0.06f, 0.42f, q);
+        }
+        text2d_c("AFRAID", 640, 446, 4.2f, 0.80f, 0.58f, 1.0f);
+        text2d_c("STEER: LEAN AWAY FROM THE EGGS", 640, 408, 1.8f, 0.95f, 0.90f, 1.0f);
+    }
+}
+
 void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, const PlayerState *hero, unsigned now_ms) {
     if (!r) return;
     begin2d();
@@ -866,11 +909,15 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
             int up = bigo_rig_fighting(&r->rig);
             gh_map_dot(r->rig.x, r->rig.z, 7.0f, 1.0f, 0.42f, 0.08f, 1); gh_map_dot(r->rig.x, r->rig.z, 3.0f, up ? 1.0f : 0.25f, up ? 0.1f + 0.8f * (float)((now_ms / 300u) & 1u) : 0.1f, 0.05f, 1);
         }
+        for (int k = 0; k < BIGO_EGGS_MAX; k++) if (r->duck.eggs[k].state) gh_map_dot(r->duck.eggs[k].x, r->duck.eggs[k].z, 2.4f, 1.0f, 0.55f, 0.15f, 0);
+        if (bigo_duck_fighting(&r->duck)) { gh_map_dot(r->duck.x, r->duck.z, 7.0f, 0.10f, 0.10f, 0.14f, 1); gh_map_dot(r->duck.x, r->duck.z, 4.6f, 0.97f, 0.96f, 0.92f, 1); }
+        if (r->duck.blade) { float cr, cg, cb; bigo_blade_rgb(r->duck.blade, &cr, &cg, &cb); gh_map_dot(r->duck.chair_x, r->duck.chair_z, 5.0f, cr, cg, cb, 1); }
         if (r->launcher_drop.strain) gh_map_dot(r->launcher_drop.x, r->launcher_drop.z, 3.2f, 1.0f, 0.45f, 0.2f, 1);
         snprintf(under, sizeof under, "%s", bigo_city_district_name(bigo_city_district_of(c, bx, bz)));
         gh_map_end(under);
     }
-    draw_rig_bar(r, now_ms);
+    if (!bigo_duck_fighting(&r->duck)) draw_rig_bar(r, now_ms);
+    draw_duck_hud(r, hero, now_ms);
     /* what they did to you: the edges of the screen */
     if (now_ms < r->frost_until_ms || now_ms < r->rot_until_ms) {
         int cold = now_ms < r->frost_until_ms;
@@ -915,7 +962,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
     if (now_ms < r->will_until_ms) text2d_c("UNBREAKABLE", 640, 470, 2.0f, 1.0f, 0.95f, 0.6f);
     if (r->phase == BIGO_PHASE_DEAD) {
         rect2d(0, 0, 1280, 720, 0.12f, 0.0f, 0.0f, 0.6f);
-        text2d_c(r->rig_hit_ms && r->end_ms - r->rig_hit_ms < 1200u ? "FLATTENED BY BIG RIG" : r->hp_men ? "SILENCED BY THE MEN" : "THE CITY TOOK YOU", 640, 520, 4.5f, 1.0f, 0.35f, 0.3f);
+        text2d_c(r->duck_hit_ms && r->end_ms - r->duck_hit_ms < 1200u ? "THE DUCK TAKES THE DAY" : r->rig_hit_ms && r->end_ms - r->rig_hit_ms < 1200u ? "FLATTENED BY BIG RIG" : r->hp_men ? "SILENCED BY THE MEN" : "THE CITY TOOK YOU", 640, 520, 4.5f, 1.0f, 0.35f, 0.3f);
         snprintf(buf, sizeof buf, "%02u:%02u   %d KILLS   LEVEL %d", t_ms / 60000u, (t_ms / 1000u) % 60u, r->kills, r->level + 1);
         text2d_c(buf, 640, 440, 2.4f, 1.0f, 1.0f, 1.0f);
         snprintf(buf, sizeof buf, "SCORE %d", r->score);
@@ -934,6 +981,11 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
                  r->cars.rammed);
         text2d_c(buf, 640, 256, 1.5f, 1.0f, 0.75f, 0.45f);
         if (r->rig.killed) { snprintf(buf, sizeof buf, "BIG RIG  %d SCRAPPED", r->rig.killed); text2d_c(buf, 640, 334, 1.5f, 1.0f, 0.55f, 0.2f); }
+        if (r->duck.came) {
+            if (r->legend) snprintf(buf, sizeof buf, "THE DUCK  SATISFIED   %d DRAGONS HATCHED   YOU HAD %s", r->duck.hatched, bigo_blade_name(r->legend));
+            else snprintf(buf, sizeof buf, "THE DUCK  %d%% LEFT   %d DRAGONS HATCHED   %d EGGS BROKEN", r->duck.killed || r->duck.max_hp <= 0 ? 0 : (int)((long long)r->duck.hp * 100 / r->duck.max_hp), r->duck.hatched, r->duck.broken);
+            text2d_c(buf, 640, 178, 1.5f, 0.86f, 0.72f, 1.0f);
+        }
         text2d_c("R  A NEW CITY        ESC  BACK", 640, 230, 2.2f, 1.0f, 1.0f, 1.0f);
     }
     end2d();

@@ -31,6 +31,7 @@ static void pen_draw(void *ctx, int shape, const float m[16], const float rgb[3]
 }
 
 static float g_rim_w = 0.13f;     /* body units: thicker on the HUD, where a body is small */
+void hero_client_rim(float w) { g_rim_w = w; }
 void hero_client_draw(int hero, const HeroPose *p, float yaw, float light, const float rim[4], float hand[16]) {
     float r = yaw * 0.0174533f, wx = -0.38f, wz = 0.55f;
     Pen q;

@@ -29,7 +29,9 @@ static void sword_at(const SwordAxes *a, const float base[3], const SwordPose *q
 /* the air behind a cut: the way the blade came, brightest where it is */
 static void sword_trail(const SwordAxes *a, const float base[3], const SwordState *w, float hold, float push, float r0, float r1) {
     if (w->phase != SWORD_CUT || w->len < 1) return;
-    float f1 = ((float)w->t) / (float)w->len, gold = w->grade == 2 ? 1.0f : 0.0f;
+    float f1 = ((float)w->t) / (float)w->len, gold = w->grade == 2 ? 1.0f : 0.0f, lit[3], own = w->legend ? 1.0f : 0.0f;
+    bigo_blade_rgb(w->legend, &lit[0], &lit[1], &lit[2]);
+    r1 = r0 + (r1 - r0) * (1.0f + ((float)legend_reach_pct(w->legend, w->grade) * 0.01f - 1.0f) * 1.25f);      /* MIKAZUKI's crescent */
     if (f1 > 1) f1 = 1;
     glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT | GL_DEPTH_BUFFER_BIT | GL_LIGHTING_BIT);
     glDisable(GL_TEXTURE_2D); glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE); glDisable(GL_ALPHA_TEST); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE); glDepthMask(GL_FALSE); glShadeModel(GL_SMOOTH);
@@ -40,8 +42,8 @@ static void sword_trail(const SwordAxes *a, const float base[3], const SwordStat
         if (f < 0) break;
         sword_cut_pose(w->side, f, &q); sword_at(a, base, &q, hold, push, o, d, e);
         c = c * c * sinf(3.14159f * (0.12f + 0.88f * f1) * 0.96f);
-        glColor4f(0.55f + 0.45f * gold, 0.75f + 0.05f * gold, 1.0f - 0.75f * gold, 0.0f); glVertex3f(o[0] + d[0] * r0, o[1] + d[1] * r0, o[2] + d[2] * r0);
-        glColor4f(0.85f + 0.15f * gold, 0.93f - 0.05f * gold, 1.0f - 0.55f * gold, 0.75f * c); glVertex3f(o[0] + d[0] * r1, o[1] + d[1] * r1, o[2] + d[2] * r1);
+        glColor4f(own ? lit[0] : 0.55f + 0.45f * gold, own ? lit[1] : 0.75f + 0.05f * gold, own ? lit[2] : 1.0f - 0.75f * gold, 0.0f); glVertex3f(o[0] + d[0] * r0, o[1] + d[1] * r0, o[2] + d[2] * r0);
+        glColor4f(own ? lit[0] : 0.85f + 0.15f * gold, own ? lit[1] : 0.93f - 0.05f * gold, own ? lit[2] : 1.0f - 0.55f * gold, (own ? 0.95f : 0.75f) * c); glVertex3f(o[0] + d[0] * r1, o[1] + d[1] * r1, o[2] + d[2] * r1);
     }
     glEnd();
     glPopAttrib();
@@ -62,7 +64,7 @@ static void sword_view_draw(const PlayerState *p, float bob, float dash) {
     sword_at(&eye, base, &q, 0.42f, 0.30f, o, d, e);
     if (o[2] > -0.42f) o[2] = -0.42f - (o[2] + 0.42f) * 0.25f;       /* wound up, the hands stay where you can see them */
     InkGunPose g = gun_pose(0.0f);
-    g.hands = 2;
+    g.hands = 2; g.legend = w->legend;
     {   /* the arms come up from under the picture, whichever way the hands have gone */
         static const float from[2][3] = { { 0.62f, -1.25f, 0.10f }, { -0.42f, -1.30f, 0.10f } };
         for (int i = 0; i < 2; i++) { float h[3], back = i ? 0.50f : 0.17f; for (int k = 0; k < 3; k++) h[k] = o[k] - d[k] * back; ink_gun_arm(h, from[i], 0.42f, g.light); }
@@ -86,7 +88,7 @@ static void sword_body_draw(const PlayerState *p, float up) {
     SwordAxes a;
     sword_body_axes(clamp_pitch_deg(p->pitch), &a);
     sword_body_grip(p, up, o, d, e);
-    InkGunPose g = gun_pose(0.0f);
+    InkGunPose g = gun_pose(0.0f); g.legend = p->sword.legend;
     glPushMatrix(); sword_frame(o, d, e, 1.18f); ink_gun_draw(WPN_KATANA, &g); glPopMatrix();
     sword_trail(&a, base, &p->sword, 1.35f, 0.55f, 0.9f, 2.8f);
 }

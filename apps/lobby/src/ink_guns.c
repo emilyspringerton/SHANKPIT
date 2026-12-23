@@ -180,15 +180,19 @@ static void knife(const InkGunPose *p) {
 }
 
 static void katana(const InkGunPose *p) {
+    static const float EDGE[4][3] = { { 0.30f, 0.90f, 1.0f }, { 1.0f, 0.84f, 0.38f }, { 1.0f, 0.12f, 0.16f }, { 0.74f, 0.84f, 1.0f } };      /* the light in it */
+    static const float BODY[4][3] = { { 0.56f, 0.58f, 0.62f }, { 0.86f, 0.84f, 0.78f }, { 0.27f, 0.22f, 0.25f }, { 0.62f, 0.68f, 0.84f } };   /* MASAMUNE bright, MURAMASA dark, MIKAZUKI blue */
+    static const float WRAP[4][3] = { { 0.24f, 0.11f, 0.12f }, { 0.88f, 0.85f, 0.76f }, { 0.14f, 0.05f, 0.07f }, { 0.16f, 0.20f, 0.42f } };
+    const int own = p->legend > 0 && p->legend < 4 ? p->legend : 0;
     static const float at[6][3] = { { 0.10f, 0.000f, 0.17f }, { 0.60f, -0.030f, 0.165f }, { 1.10f, -0.035f, 0.155f }, { 1.60f, -0.010f, 0.145f }, { 2.05f, 0.045f, 0.13f }, { 2.36f, 0.140f, 0.02f } };   /* z, sag, depth: it bends up */
-    rod(0, 0, -0.98f, 0.04f, 0.12f, 0.17f, 0.12f, 0.17f, 0.6f, CELLS(INK_CHECKER, INK_CHECKER, INK_CHECKER, INK_BRASS), (Rgb){ 0.24f, 0.11f, 0.12f }); ROD(0, 0, -1.05f, -0.96f, 0.14f, 0.19f, 0.6f, INK_BRASS, INK_BRASS, BRASS);
+    rod(0, 0, -0.98f, 0.04f, 0.12f, 0.17f, 0.12f, 0.17f, 0.6f, CELLS(INK_CHECKER, INK_CHECKER, INK_CHECKER, INK_BRASS), WRAP[own]); ROD(0, 0, -1.05f, -0.96f, 0.14f, 0.19f, 0.6f, INK_BRASS, INK_BRASS, BRASS);
     ROD(0, 0, 0.03f, 0.09f, 0.32f, 0.38f, 1.0f, INK_BRASS, INK_BRASS, BRASS);
     for (int i = 0; i < 5; i++) {
         ink_light(g_light);
-        ink_bar(2, 0, at[i][1], at[i][0], at[i + 1][0], 0.045f, at[i][2], i == 4 ? 0.01f : 0.045f, at[i + 1][2], 0, at[i + 1][1] - at[i][1], 0, CELLS(INK_SMOOTH, INK_STEEL, INK_SMOOTH, INK_STEEL), STEEL);
+        ink_bar(2, 0, at[i][1], at[i][0], at[i + 1][0], 0.045f, at[i][2], i == 4 ? 0.01f : 0.045f, at[i + 1][2], 0, at[i + 1][1] - at[i][1], 0, CELLS(INK_SMOOTH, INK_STEEL, INK_SMOOTH, INK_STEEL), BODY[own]);
         if (i == 4) continue;
         ink_light(-1.0f);
-        ink_bar(2, 0, at[i][1] - at[i][2] * 0.5f - 0.012f, at[i][0], at[i + 1][0], 0.02f, 0.028f, 0.02f, 0.028f, 0, at[i + 1][1] - at[i][1] - (at[i + 1][2] - at[i][2]) * 0.5f, 0, CELLS(INK_SMOOTH, INK_SMOOTH, INK_SMOOTH, INK_SMOOTH), (Rgb){ 0.30f, 0.90f, 1.0f });   /* the cyan edge */
+        ink_bar(2, 0, at[i][1] - at[i][2] * 0.5f - 0.012f, at[i][0], at[i + 1][0], own ? 0.034f : 0.02f, own ? 0.050f : 0.028f, own ? 0.034f : 0.02f, own ? 0.050f : 0.028f, 0, at[i + 1][1] - at[i][1] - (at[i + 1][2] - at[i][2]) * 0.5f, 0, CELLS(INK_SMOOTH, INK_SMOOTH, INK_SMOOTH, INK_SMOOTH), EDGE[own]);   /* the edge: cyan, or its own */
         ink_light(g_light);
     }
     if (p->hands) { glPushMatrix(); glRotatef(90.0f, 1, 0, 0); fist(0, -0.26f, 0.0f, 0.12f, 1.0f, 100.0f, 0.0f); fist(0, -0.76f, 0.0f, 0.12f, -1.0f, 100.0f, 0.0f); glPopMatrix(); }

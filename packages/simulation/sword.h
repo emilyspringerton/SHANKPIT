@@ -122,7 +122,7 @@ static inline int sword_lands(PlayerState *p, PlayerState *t, const float c[3], 
     SwordState *w = &p->sword;
     int pct = (g_sword.pct ? g_sword.pct(p) : 100) * (w->pct ? w->pct : 100) / 100;
     int spd = sword_speed_pct((int)speed, sword_ref_speed(w->side));
-    int dmg = sword_base(w->side) * spd / 100 * sword_zone_pct(zone) / 100 * pct / 100 * w->power / 1000;
+    int dmg = sword_base(w->side) * spd / 100 * sword_zone_pct(zone) / 100 * pct / 100 * w->power / 1000 * legend_damage_pct(w->legend) / 100;
     float il = sqrtf((t->x - p->x) * (t->x - p->x) + (t->z - p->z) * (t->z - p->z)), away_x = il > 0.01f ? (t->x - p->x) / il : 0, away_z = il > 0.01f ? (t->z - p->z) / il : 1;
     int stops = 0;
     if (t->current_weapon == WPN_KATANA && t->sword.phase == SWORD_GUARD && sword_before(t, p->x, p->z)) {
@@ -145,6 +145,11 @@ static inline int sword_lands(PlayerState *p, PlayerState *t, const float c[3], 
     sword_note(p, w->bodies++ ? SWORD_NOTE_MORE : SWORD_NOTE_CUT, now_ms);
     if (zone == 2) sword_note(p, SWORD_NOTE_HEAD, now_ms);
     sword_note(t, SWORD_NOTE_HURT, now_ms);
+    w->fed = 1;
+    if (legend_steal_pct(w->legend) && p->health > 0) {        /* MASAMUNE: some of it comes back to you */
+        int most = p->health_max > 0 ? p->health_max : 100, back = dmg * legend_steal_pct(w->legend) / 100;
+        if (p->health < most) p->health = p->health + back > most ? most : p->health + back;
+    }
     int hp = t->health;
     if (!g_sword.hurt || !g_sword.hurt(p, t, dmg, away_x, away_z, now_ms)) {
         katana_apply_damage(p, t, dmg, zone == 2 ? 20 : 12, now_ms, respawn_ms);
@@ -168,6 +173,7 @@ static inline void sword_sweep(PlayerState *p, PlayerState *all, unsigned now_ms
     enum { STEPS = 5 };
     float at0[3] = { w->ox, w->oy, w->oz }, at1[3] = { p->x, p->y + sword_shoulder(p), p->z }, yaw1 = sword_facing(p), pitch1 = p->pitch, f1 = (float)w->t / (float)w->len;
     float dyaw = yaw1 - w->oyaw, r0 = (float)sword_from_dm() * 0.1f, r1 = (float)sword_tip_dm() * 0.1f, body = (float)sword_body_dm() * 0.1f;
+    float r2 = r1 * (float)legend_reach_pct(w->legend, w->grade) * 0.01f;      /* MIKAZUKI on the beat: past the tip, a crescent of light */
     dyaw = sword_turn(dyaw);
     if (fabsf(at1[0] - at0[0]) + fabsf(at1[1] - at0[1]) + fabsf(at1[2] - at0[2]) > 6.0f) for (int i = 0; i < 3; i++) at0[i] = at1[i];   /* put somewhere else, not walked */
     float po[3], pd[3], bvx = (at1[0] - at0[0]) / 0.016f, bvz = (at1[2] - at0[2]) / 0.016f;
@@ -186,12 +192,12 @@ static inline void sword_sweep(PlayerState *p, PlayerState *all, unsigned now_ms
             float r = r1, c[3]; int zone = 1;
             if (t->body_scale < 0.0f) {                       /* a shape of the host's own */
                 float at_r = 0; int part = g_phys_body_ray_hook ? g_phys_body_ray_hook(t, o[0], o[1], o[2], d[0], d[1], d[2], &at_r) : 0;
-                if (!part || at_r > r1) continue;
+                if (!part || at_r > r2) continue;
                 r = at_r; zone = part == 2 ? 2 : 1;
             } else {
                 float big = t->body_scale > 0.0f && !t->in_vehicle ? t->body_scale : 1.0f;
                 if (t->in_vehicle) continue;                  /* the bodywork takes it */
-                if (sword_near(o, d, r0, r1, t->x, t->z, t->y + 0.4f, t->y + 6.1f * big, &r) > body * (0.6f + 0.4f * big)) continue;
+                if (sword_near(o, d, r0, r2, t->x, t->z, t->y + 0.4f, t->y + 6.1f * big, &r) > body * (0.6f + 0.4f * big)) continue;
                 float h = (o[1] + d[1] * r - t->y) / big;
                 zone = p->sword.npc ? 1 : h >= 4.7f ? 2 : h < 1.5f ? 0 : 1;
             }
@@ -238,8 +244,8 @@ static inline void sword_mark(PlayerState *p) {
 }
 static inline void sword_wind(PlayerState *p, int side) {
     SwordState *w = &p->sword;
-    int ms = sword_wind_ms(side) * (w->slow ? w->slow : 100) / 100 * (g_sword.wind_pct ? g_sword.wind_pct(p) : 100) / 100;
-    w->grade = w->tap; w->tap = 0; w->extra = 0;
+    int ms = sword_wind_ms(side) * (w->slow ? w->slow : 100) / 100 * (g_sword.wind_pct ? g_sword.wind_pct(p) : 100) / 100 * legend_wind_pct(w->legend) / 100;
+    w->grade = w->tap; w->tap = 0; w->extra = w->fed = 0;
     if (w->grade && ms > sword_timer_snap_ms()) ms = sword_timer_snap_ms();   /* clicked on the line */
     if (w->riposte > 0) { ms = ms * sword_riposte_pct() / 100; w->riposte = 0; }
     sword_go(p, SWORD_WIND, ms);
@@ -268,7 +274,7 @@ static int sword_step(PlayerState *p, PlayerState *all, int weapon, int shoot, i
     SwordState *w = &p->sword;
     g_sword_now = now_ms;
     if (weapon != WPN_KATANA || p->state == STATE_DEAD || p->in_vehicle) {
-        if (w->live || w->phase) { int npc = w->npc, pct = w->pct, slow = w->slow, tired = w->tired, cuts = w->cuts; memset(w, 0, sizeof *w); w->npc = (unsigned char)npc; w->pct = (short)pct; w->slow = (short)slow; w->tired = tired; w->cuts = cuts; }
+        if (w->live || w->phase) { int legend = w->legend, npc = w->npc, pct = w->pct, slow = w->slow, tired = w->tired, cuts = w->cuts; memset(w, 0, sizeof *w); w->legend = (unsigned char)legend; w->npc = (unsigned char)npc; w->pct = (short)pct; w->slow = (short)slow; w->tired = tired; w->cuts = cuts; }
         if (w->tired > 0) w->tired -= sword_rest_rate() * 100 * SWORD_TICK_MS / 1000;
         if (w->tired < 0) w->tired = 0;
         return 0;
@@ -317,7 +323,7 @@ static int sword_step(PlayerState *p, PlayerState *all, int weapon, int shoot, i
             if (w->t * SWORD_TICK_MS < sword_hold_ms()) break;
             w->queued = 1;
         }
-        w->extra = (unsigned char)sword_extra(w->grade);
+        w->extra = (unsigned char)sword_extra(w->grade >= legend_extra_grade(w->legend) ? 2 : w->grade);
         sword_begin(p, w->side, sword_cut_ms(w->side), 1000, now_ms);
         sword_mark(p);
         break;
@@ -328,7 +334,13 @@ static int sword_step(PlayerState *p, PlayerState *all, int weapon, int shoot, i
         }
         sword_sweep(p, all, now_ms, respawn_ms);
         sword_mark(p);
-        if (w->phase == SWORD_CUT && w->t >= w->len) sword_go(p, SWORD_RECOVER, sword_recover_ms(0));
+        if (w->phase == SWORD_CUT && w->t >= w->len) {
+            sword_go(p, SWORD_RECOVER, sword_recover_ms(0));
+            if (legend_thirst(w->legend) && !w->fed && !w->extra && p->health > legend_thirst_floor()) {   /* MURAMASA: then yours */
+                p->health -= legend_thirst(w->legend);
+                if (p->health < legend_thirst_floor()) p->health = legend_thirst_floor();
+            }
+        }
         if (w->phase == SWORD_RECOVER && w->extra && w->how < 2) {   /* dead on the line: back the other way, for nothing */
             w->extra = 0;
             sword_begin(p, sword_extra_side(w->side), sword_extra_ms(), sword_extra_power(), now_ms);

@@ -20,6 +20,7 @@ int sword_foe_pct(int); int sword_foe_damage_pct(int); int sword_foe_wind_pct(in
 int sword_foe_rest_ms(int, int); int sword_foe_hold_ms(int, int); int sword_foe_side(int); int sword_gen_pct(int);
 int sword_combo_style(int, int, int); int sword_combo_grows(int); int sword_combo_wind_pct(int); int sword_combo_hold_ms(void); int sword_combo_floors(int); int sword_combo_lost(void);
 int sword_timer_beats(int); int sword_timer_grade(int); int sword_timer_snap_ms(void); int sword_timer_scale_pct(int);
+int legend_damage_pct(int); int legend_steal_pct(int); int legend_thirst(int); int legend_thirst_floor(void); int legend_wind_pct(int); int legend_reach_pct(int, int); int legend_extra_grade(int);   /* sword_legend_rules.prn */
 int sword_extra(int); int sword_extra_side(int); int sword_extra_ms(void); int sword_extra_power(void);
 
 #define SWORD_TICK_MS 16

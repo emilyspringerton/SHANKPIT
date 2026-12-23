@@ -100,6 +100,7 @@ static int hud_own(void);   /* PLAY or APOCALYPSE_CITY is on and draws its own H
 #include "bigo_music.h"
 #include "../../../packages/simulation/bigo_tape.h"   /* every BIG_O run is recorded, and can be watched again */
 #include "bigo_client.h"
+#include "bigo_duck_draw.h"
 #include "bigo_rig_draw.h"   /* BIG_O: the run's HUD, effects, pickups and its CONSTRUCT machine */
 #include "vip_client.h"    /* PROTECT THE VIP: HUD, beacons, the VIP marker, the cabinet and its local server */
 #include "arcade_cabinet.h"
@@ -5204,12 +5205,16 @@ static void bigo_on_hitscan(int scene_id, float ox, float oy, float oz, float dx
     if (g_bigo_prev_hitscan) g_bigo_prev_hitscan(scene_id, ox, oy, oz, dx, dy, dz, weapon);
     if (apoc_on()) { apoc_on_hitscan(ox, oy, oz, dx, dy, dz, weapon); return; }
     if (!g_bigo_active || weapon < 0 || weapon >= MAX_WEAPONS || WPN_STATS[weapon].dmg <= 0) return;
-    if (weapon == WPN_KNIFE || weapon == WPN_KATANA || weapon == WPN_HAMMER || weapon == WPN_MISSILE) return;
-    float range = 400.0f, hx, hy, hz, nx, ny, nz;
+    int blade = weapon == WPN_KNIFE || weapon == WPN_KATANA || weapon == WPN_HAMMER;
+    if (weapon == WPN_MISSILE) return;
+    float range = blade ? 7.5f : 400.0f, hx, hy, hz, nx, ny, nz;
     if (trace_map(ox, oy, oz, ox + dx * range, oy + dy * range, oz + dz * range, &hx, &hy, &hz, &nx, &ny, &nz))
         range = sqrtf((hx - ox) * (hx - ox) + (hy - oy) * (hy - oy) + (hz - oz) * (hz - oz));
     float at = 0.0f;
-    int k = bigo_cars_ray(&g_bigo, &local_state, ox, oy, oz, dx, dy, dz, range, &at);
+    int egg = bigo_duck_egg_ray(&g_bigo.duck, SDL_GetTicks(), ox, oy, oz, dx, dy, dz, range, &at);      /* an egg of THE DUCK's */
+    if (egg) range = at;
+    int k = blade ? -1 : bigo_cars_ray(&g_bigo, &local_state, ox, oy, oz, dx, dy, dz, range, &at);
+    if (k < 0 && egg) { bigo_duck_hit_egg(&g_bigo, egg, WPN_STATS[weapon].dmg, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; }
     if (k < 0) return;
     int dmg = WPN_STATS[weapon].dmg;
     if (weapon == WPN_SHOTGUN && at > 25.0f) dmg = (int)((float)dmg * 25.0f / at);   /* the spread: a few pellets find it far off */
@@ -5224,6 +5229,7 @@ static void bigo_on_blast(int scene_id, float x, float y, float z, float radius,
         const PlayerState *lp = &local_state.players[0];
         audio_play_explosion(x, y, z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f);   /* a rocket, a grenade (a car's own blast plays itself) */
         bigo_cars_splash(&g_bigo, &local_state, x, y, z, radius, damage);
+        bigo_duck_splash(&g_bigo, x, y, z, radius, damage, SDL_GetTicks());
         int rig = bigo_rig_splash(&g_bigo.rig, x, y, z, radius, damage);
         if (rig > 0 && g_bigo.rig.slot) { bigo_run_hit(&g_bigo, &local_state, g_bigo.rig.slot, rig, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; }
     }
@@ -5274,10 +5280,13 @@ static void bigo_projectiles_meet_cars(unsigned now_ms) {
             int part = g_bigo.rig.slot ? bigo_rig_ray(&g_bigo.rig, q->x - q->vx, q->y - q->vy, q->z - q->vz, ux, uy, uz, k < 0 ? v : at, &to) : 0;
             if (part) { rig = part; at = to; k = -1; }
         }
-        if (k < 0 && !rig) continue;
+        int egg = bigo_duck_egg_ray(&g_bigo.duck, now_ms, q->x - q->vx, q->y - q->vy, q->z - q->vz, ux, uy, uz, k < 0 && !rig ? v : at, &at);
+        if (egg) { k = -1; rig = 0; }
+        if (k < 0 && !rig && !egg) continue;
         q->active = 0;
         if (q->splash_radius > 0.0f)
             explode_splash(q->x - q->vx + ux * at, q->y - q->vy + uy * at, q->z - q->vz + uz * at, q->scene_id, 0, q->damage, q->splash_radius, q->weapon, now_ms);
+        else if (egg) bigo_duck_hit_egg(&g_bigo, egg, q->damage, now_ms);
         else if (rig) bigo_run_hit(&g_bigo, &local_state, g_bigo.rig.slot, q->damage * (rig == 2 ? 3 : 1), now_ms);
         else bigo_cars_shoot(&g_bigo, &local_state, k, q->damage);
     }
@@ -5449,6 +5458,26 @@ static void bigo_frame_heard(unsigned now_ms, int shots_were, int packs_were) {
         if (g->bursts != bursts && (g->bursts & 1)) audio_play_weapon(WPN_AR, lp->x + (g->x - lp->x) * 0.6f, g->y, lp->z + (g->z - lp->z) * 0.6f, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f);
         steps = g->steps; slams = s; bursts = g->bursts; horn = g->horn_ms;
     }
+    {   /* THE DUCK: what he says, and what comes of it */
+        static int quacks, yanks, broken, hatched, killed, cracking; static unsigned smoke, act; static int legend;
+        const BigoDuck *d = &g_bigo.duck;
+        const PlayerState *lp = &local_state.players[0];
+        #define DUCK_SAYS(k, X, Y, Z) audio_play_duck(k, X, Y, Z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f)
+        int crack = 0; float ex = 0, ey = 0, ez = 0;
+        for (int k = 0; k < BIGO_EGGS_MAX; k++) if (d->eggs[k].state == BIGO_EGG_CRACKS) { crack++; ex = d->eggs[k].x; ey = d->eggs[k].y; ez = d->eggs[k].z; }
+        if (d->quacks == quacks + 1) DUCK_SAYS(0, d->x, d->y, d->z);
+        if (d->act_ms != act && d->state == BIGO_DUCK_FIGHT && (d->act == BIGO_DUCK_QUACK || d->act == BIGO_DUCK_LIFT)) DUCK_SAYS(1, d->x, d->y, d->z);
+        if (d->yanks == yanks + 1) DUCK_SAYS(4, lp->x + (d->x - lp->x) * 0.4f, d->y, lp->z + (d->z - lp->z) * 0.4f);
+        if (crack > cracking) DUCK_SAYS(2, ex, ey, ez);
+        if (d->broken > broken || d->hatched > hatched) for (int k = 0; k < BIGO_FX_MAX; k++) { const BigoFx *f = &g_bigo.fx[k]; if (f->kind == BIGO_FX_SPLAT && now_ms - f->start_ms < 60u && f->x1 < 1.5f) { DUCK_SAYS(f->x1 > 0.5f ? 3 : 2, f->x0, f->y0, f->z0); break; } }
+        if (d->smoke_ms != smoke && d->smoke_ms && now_ms - d->smoke_ms < 300u) DUCK_SAYS(5, d->smoke_x, d->smoke_y, d->smoke_z);
+        static int spat;
+        if (d->spat > spat) for (int k = 0; k < BIGO_SPITS_MAX; k++) if (d->spits[k].on && (d->spits[k].end_ms == 0 || (int)(d->spits[k].end_ms - now_ms) > 1840)) { DUCK_SAYS(7, d->spits[k].x, d->spits[k].y, d->spits[k].z); break; }
+        spat = d->spat;
+        if (g_bigo.legend && !legend) { DUCK_SAYS(6, lp->x, lp->y, lp->z); wpn_req = WPN_KATANA; }      /* and it is in your hands, and stays there */
+        #undef DUCK_SAYS
+        quacks = d->quacks; yanks = d->yanks; broken = d->broken; hatched = d->hatched; killed = d->killed; cracking = crack; smoke = d->smoke_ms; act = d->act_ms; legend = g_bigo.legend; (void)killed;
+    }
     if (g_bigo.men_shots != shots_were) {   /* The Men's guns, from where they stand */
         const PlayerState *lp = &local_state.players[0];
         const BigoFx *f = &g_bigo.fx[(g_bigo.fx_head + BIGO_FX_MAX - 1) % BIGO_FX_MAX];
@@ -5557,6 +5586,32 @@ static void bigo_frame(unsigned now_ms) {
             if (local_state.players[0].health < 60) local_state.players[0].health = 100;
         }
     }
+    /* SHANKPIT_BIGO_DUCK=pct (a debug view): THE DUCK comes at once, with this much of him left, and you do not die. SHANKPIT_BIGO_LEGEND=n: katana n is yours */
+    {
+        const char *ed = getenv("SHANKPIT_BIGO_DUCK"), *el = getenv("SHANKPIT_BIGO_LEGEND");
+        if (ed && g_bigo.phase == BIGO_PHASE_PLAY) {
+            static int was = 0;
+            BigoDuck *d = &g_bigo.duck;
+            if (!d->came) d->due = 1;
+            if (d->state == BIGO_DUCK_FIGHT && was != BIGO_DUCK_FIGHT && d->slot) local_state.players[d->slot].health = d->last_hp = d->max_hp * atoi(ed) / 100 + 1;
+            was = d->state;
+            if (local_state.players[0].health < 60) local_state.players[0].health = 100;
+            const char *ew = getenv("SHANKPIT_BIGO_DUCK_WATCH");      /* 1: him and nobody else, and you face him (2: what hatched; 3: the nearest egg; 4: what hatched, held thirty metres off, where it spits) */
+            if (ew) {
+                PlayerState *me = &local_state.players[0];
+                float tx = d->state == BIGO_DUCK_GONE ? d->chair_x : d->x, tz = d->state == BIGO_DUCK_GONE ? d->chair_z : d->z, best = 1e9f;
+                for (int i = 1; i < MAX_CLIENTS; i++) {
+                    PlayerState *q = &local_state.players[i]; int role = witness_ai_role_for_player(i); float dx = q->x - me->x, dz = q->z - me->z;
+                    if (!d->whelp[i]) { if (role == WITNESS_AI_ROLE_ZOMBIE || role == WITNESS_AI_ROLE_GIANT_BUG) witness_ai_despawn_body(&local_state, i); continue; }
+                    if (atoi(ew) == 4 && q->state != STATE_DEAD && dx * dx + dz * dz < 900.0f) { float l = sqrtf(dx * dx + dz * dz) + 0.1f; q->x = me->x + dx / l * 30.0f; q->z = me->z + dz / l * 30.0f; }
+                    if (!(atoi(ew) & 1) && q->state != STATE_DEAD && dx * dx + dz * dz < best) { best = dx * dx + dz * dz; tx = q->x; tz = q->z; }
+                }
+                if (atoi(ew) == 3) for (int k = 0; k < BIGO_EGGS_MAX; k++) if (d->eggs[k].state) { float dx = d->eggs[k].x - me->x, dz = d->eggs[k].z - me->z; if (dx * dx + dz * dz < best) { best = dx * dx + dz * dz; tx = d->eggs[k].x; tz = d->eggs[k].z; } }
+                if (d->came && (d->state != BIGO_DUCK_GONE || d->blade)) cam_yaw = atan2f(me->x - tx, me->z - tz) * 57.29578f;
+            }
+        }
+        if (el && g_bigo.phase == BIGO_PHASE_PLAY && !g_bigo.legend && atoi(el) > 0 && atoi(el) < BIGO_BLADES) g_bigo.legend = atoi(el);
+    }
     /* SHANKPIT_BIGO_CLOCK=s (a debug view): the run starts as if s seconds had gone by */
     {
         static int wound = 0;
@@ -5589,11 +5644,11 @@ static void bigo_frame(unsigned now_ms) {
         }
     }
     /* SHANKPIT_BIGO_HORDESHOW=1 (a debug view): rich, and DNA of every strain collected; =2: mostly CLIMBER, for the throws; =3: the launcher and its jets; =4: you
-       in a car, and a TITAN beside it a second later */
+       in a car, and a TITAN beside it a second later; =5: enough to fill your horde, which brings THE DUCK */
     {
         static int given = 0;
         if (!given && g_bigo.phase == BIGO_PHASE_PLAY && getenv("SHANKPIT_BIGO_HORDESHOW")) {
-            given = 1; g_bigo.biomatter = 60;
+            given = 1; g_bigo.biomatter = atoi(getenv("SHANKPIT_BIGO_HORDESHOW")) == 5 ? 120 : 60;
             for (int k = 1; k < BIGO_STRAINS; k++) g_bigo.harvested[k] = 6 - k;
             if (atoi(getenv("SHANKPIT_BIGO_HORDESHOW")) == 2) g_bigo.harvested[BIGO_STRAIN_CLIMBER] = 9;
             if (atoi(getenv("SHANKPIT_BIGO_HORDESHOW")) == 3) { g_bigo.launcher = 1; g_bigo.jet_fuel = 161800.0f; local_state.players[0].ammo[WPN_MISSILE] = 3; }
@@ -11659,6 +11714,14 @@ void draw_player_3rd(PlayerState *p) {
        scaled mannequin */
     if (g_bigo_active && witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_GIANT_BUG) return;
     if (g_bigo_active && witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_RIG) return;   /* BIG RIG: bigo_rig_draw.c */
+    if (g_bigo_active && witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_DUCK) return;  /* THE DUCK: bigo_duck_draw.c */
+    if (g_bigo_active && p->id > 0 && p->id < MAX_CLIENTS && g_bigo.duck.whelp[p->id]) {     /* and what hatched */
+        int dead = p->state == STATE_DEAD, mode = dead ? 0 : outline_mode_for(p, WITNESS_AI_ROLE_ZOMBIE);
+        float em = env_outline_emissive_scale(), rim[4] = { em, (mode == 2 ? 0.12f : 0.62f) * em, 0.06f * em, mode ? 1.0f : 0.0f };
+        bigo_whelp_draw(p->id, p->x, p->y, p->z, p->yaw, (p->body_scale > 0 ? p->body_scale : 0.66f) * 1.36f, clamp01f(sqrtf(p->vx * p->vx + p->vz * p->vz) * 2.4f),
+                        (float)bigo_duck_throat_permille(&g_bigo, p->id, SDL_GetTicks()) * 0.001f, dead, rim, SDL_GetTicks());
+        return;
+    }
     if (witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_BIRD) { draw_crow(p); return; }
     if (rd_draw_corpse(p)) return; /* rigid-body ragdoll corpse of a citizen / the men / a zombie */
     float draw_yaw = norm_yaw_deg(witness_ai_move_yaw(p->id, p->yaw));   /* it faces where it walks */
@@ -18404,7 +18467,7 @@ void draw_scene(PlayerState *render_p) {
             static const char *const WN[] = { "KNIFE", "MAGNUM", "RIFLE", "SHOTGUN", "SNIPER", "KATANA", "LAUNCHER", "FLASHLIGHT", "HAMMER", "SPRAY CAN" };
             int wp = render_p->current_weapon;
             gh_begin();
-            if (wp >= 0 && wp < 10) gh_ammo(WN[wp], render_p->ammo[wp], wp == WPN_SPRAYCAN ? 0 : WPN_STATS[wp].ammo_max, render_p->reload_timer > 0);
+            if (wp >= 0 && wp < 10) gh_ammo(wp == WPN_KATANA && render_p->sword.legend ? bigo_blade_name(render_p->sword.legend) : WN[wp], render_p->ammo[wp], wp == WPN_SPRAYCAN ? 0 : WPN_STATS[wp].ammo_max, render_p->reload_timer > 0);
             gh_end();
         }
     }
@@ -22599,7 +22662,9 @@ int main(int argc, char* argv[]) {
                 {
                     GunWas guns[MAX_CLIENTS];
                     offline_guns_before(guns);
-                    local_update(aim_fwd, aim_str, local_aim_yaw, local_aim_pitch, input_shoot, wpn_req, input_jump, input_crouch, input_reload, input_ability, input_secondary, input_bike, NULL, now_ms);
+                    float pad_fwd = aim_fwd, pad_str = aim_str;
+                    int afraid = g_bigo_active && bigo_duck_fear_pad(&g_bigo.duck, now_ms, local_aim_yaw, &pad_fwd, &pad_str);      /* THE DUCK has quacked: your legs, and your hands, are not yours */
+                    local_update(pad_fwd, pad_str, local_aim_yaw, local_aim_pitch, afraid ? 0 : input_shoot, wpn_req, afraid ? 0 : input_jump, afraid ? 0 : input_crouch, afraid ? 0 : input_reload, afraid ? 0 : input_ability, afraid ? 0 : input_secondary, input_bike, NULL, now_ms);
                     offline_guns_heard(guns);
                 }
                 bigo_frame(now_ms);
