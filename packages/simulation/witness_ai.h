@@ -303,8 +303,6 @@ void witness_ai_order_horde(int owner, int target_player_id, float x, float z); 
 int  witness_ai_npc_hit(ServerState *s, int victim, int damage, float away_x, float away_z, unsigned int now_ms);   /* the AI's own hit on a body that is not the hero; 1 if it killed */
 float witness_ai_bearing(const PlayerState *p, float dx, float dz);  /* the heading to walk toward (dx, dz) from here, by the streets */
 int  witness_ai_clear_between(const PlayerState *a, const PlayerState *b);   /* a clear line, eye to chest */
-/* the horde and The Men do not perceive the hero farther off than m metres (BIG_O's COLD BLOOD); 0 = normal */
-void witness_ai_set_hero_hidden(float m);
 void witness_ai_fill_hero_shield(ServerState *s, unsigned int now_ms);   /* a shield pack: full, and the regen clock knows */
 
 /* The birds ("the birds should be there from day 1") -- BIG_O's avian coalition (avian_values.h)

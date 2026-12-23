@@ -68,7 +68,6 @@ int bigo_breaker_kills();
 int bigo_blood_price();
 int bigo_blood_gap_ms();
 int bigo_cold_ms();
-int bigo_cold_touch();
 int bigo_ambush_beams();
 int bigo_ambush_damage_pct();
 int bigo_cold_noise_m();
@@ -459,10 +458,6 @@ int bigo_blood_gap_ms(void) {
 
 int bigo_cold_ms(void) {
     return 3000;
-}
-
-int bigo_cold_touch(void) {
-    return 12;
 }
 
 int bigo_ambush_beams(void) {

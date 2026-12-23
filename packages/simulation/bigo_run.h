@@ -169,7 +169,7 @@ typedef struct {
     unsigned borrowed_until_ms; int borrowed_from;   /* Borrowed Time: the end of it, and your kills when it began */
     int shield_was, breaker_kills;             /* Breaker */
     unsigned blood_ms;                         /* Blood Price: when you last paid */
-    unsigned held_ms; int hidden;              /* Cold Blood: since when you have held fire; the horde has lost you */
+    unsigned held_ms; int ambush;              /* Cold Blood: since when you have held fire; the next shot is an ambush */
     int grave_count; int mark; unsigned mark_until_ms;   /* Gravedigger: kills since the last riser; what you aimed at */
     unsigned bleed_ms;                         /* Getaway */
     int bomb_car; unsigned bomb_ms[MAX_BUGGIES]; float bomb_vx[MAX_BUGGIES], bomb_vz[MAX_BUGGIES];   /* Car Bomb: the car you were in; cars on their way */

@@ -85,7 +85,7 @@ int bigo_rival_observe(const BigoRun *r, const ServerState *s, int seat, unsigne
     o->noise_x = h->x; o->noise_z = h->z;
     /* whom they mind: you, or a scientist who is nearer by enough */
     float best = 1e9f;
-    if (standing(s, 0) && !r->hidden) { best = sqrtf(d2_of(p->x, p->z, h->x, h->z)); if (best < (float)rival_see_m()) o->foe = 0; else best = 1e9f; }
+    if (standing(s, 0)) { best = sqrtf(d2_of(p->x, p->z, h->x, h->z)); if (best < (float)rival_see_m()) o->foe = 0; else best = 1e9f; }
     for (int k = 0; k < BIGO_RIVALS_MAX; k++) {
         if (k == seat || !standing(s, r->rivals[k].slot) || !r->rivals[k].slot) continue;
         const PlayerState *q = &s->players[r->rivals[k].slot];
@@ -335,7 +335,7 @@ void bigo_rivals_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_m
                 for (int i = 0; i < n && i < BIGO_RIVAL_ACTS; i++) if (bigo_rival_act(r, s, k, &act[i], now_ms) != BIGO_ACT_OK) v->rejected++;
             }
         }
-        if (v->order >= 0 && (!standing(s, v->order) || (v->order == 0 && r->hidden))) v->order = -1;
+        if (v->order >= 0 && !standing(s, v->order)) v->order = -1;
         walk(v, p, s);
         witness_ai_order_horde(OWNER(k), v->order, p->x, p->z);
         v->x = p->x; v->y = p->y; v->z = p->z;

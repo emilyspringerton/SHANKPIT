@@ -452,19 +452,27 @@ int main(void) {
         for (int k = 0; k < 6; k++) zz[k] = zombie_at(25.0f + (float)k, 0.0f, t);
         SETHP(5000);
         bigo_run_tick(&C, &S, NULL, t + 1000);
-        CHECK(!C.hidden, "not yet");
+        CHECK(!C.ambush, "not yet");
         bigo_run_tick(&C, &S, NULL, t + 3100);
-        CHECK(C.hidden, "three quiet seconds: gone");
+        CHECK(C.ambush, "three quiet seconds: the ambush is ready");
         h->in_shoot = 1;
         bigo_run_tick(&C, &S, NULL, t + 3200);
         int hit = 0;
         for (int k = 0; k < 6; k++) hit += S.players[zz[k]].health <= 5000 - 315;
-        CHECK(hit == 6 && !C.hidden, "the ambush: all six, three times as hard (%d)", hit);
+        CHECK(hit == 6 && !C.ambush, "the ambush: all six, three times as hard (%d)", hit);
         h->in_shoot = 0; h->health = 100;
         bigo_run_tick(&C, &S, NULL, t + 6500);
-        CHECK(C.hidden, "gone again");
-        for (int k = 0; k < 200; k++) witness_ai_tick(&S, t + 6500u + 61000u + (unsigned)k * 50u);   /* their memory has run out */
-        CHECK(h->health == 100, "they stand there and do not see you");
+        CHECK(C.ambush, "ready again");
+        int coming = 0;   /* nobody moves the bodies here: do they set off? */
+        for (int k = 0; k < 40; k++) {
+            witness_ai_tick(&S, t + 6500u + (unsigned)k * 50u);
+            for (int q = 0; q < 6; q++) {
+                const PlayerState *z = &S.players[zz[q]];
+                float off = fabsf(remainderf(z->yaw - witness_ai_bearing(z, h->x - z->x, h->z - z->z), 360.0f));
+                if (z->in_fwd > 0.0f && off < 20.0f) coming |= 1 << q;
+            }
+        }
+        CHECK(coming == 63, "holding your fire hides you from nobody: all six come (%d)", coming);
     }
 
     printf("== what you ARE to the city ==\n");

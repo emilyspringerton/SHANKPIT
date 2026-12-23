@@ -75,7 +75,6 @@ int bigo_breaker_kills(void);
 int bigo_blood_price(void);
 int bigo_blood_gap_ms(void);
 int bigo_cold_ms(void);
-int bigo_cold_touch(void);
 int bigo_ambush_beams(void);
 int bigo_ambush_damage_pct(void);
 int bigo_cold_noise_m(void);
@@ -212,7 +211,7 @@ const char *bigo_run_card_rule(int c) {
         "DEATH WAITS 6 SECONDS. KILL FOUR AND IT LETS GO",
         "WHEN YOUR SHIELD BREAKS IT TAKES EVERYTHING NEAR WITH IT",
         "Q ALWAYS WORKS",
-        "HOLD YOUR FIRE 3 SECONDS AND THEY LOSE YOU. THEN AMBUSH",
+        "HOLD FIRE 3 SECONDS. THE NEXT SHOT IS 8 BEAMS, TRIPLE DAMAGE",
         "EVERY FIFTH KILL RISES, YOURS. THEY GO FOR WHAT YOU SHOOT AT",
         "EVERY ONE OF THE MEN AFTER YOU IS ONE MORE LASER BEAM",
         "RUNNING THEM DOWN MENDS YOUR CAR. CRASHES BARELY HURT IT",
@@ -476,18 +475,17 @@ static void pack_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt) {
     int last = shot && w == r->last_weapon && r->last_ammo == 1 && ammo == 0;             /* ...and it was the last one */
     r->was_shooting = h->is_shooting; r->last_weapon = w; r->last_ammo = ammo;
 
-    /* COLD BLOOD: hold your fire and they lose you */
+    /* COLD BLOOD: hold your fire and the next shot is an ambush */
     if (HAS(COLD_BLOOD)) {
         if (trigger || driving) {
-            if (r->hidden && !driving) {   /* the ambush */
+            if (r->ambush && !driving) {
                 fire_laser(r, s, bigo_ambush_beams(), weapon_range(r, 0), pct(weapon_damage(r, 0), bigo_ambush_damage_pct()), now_ms);
                 r->card_used[BIGO_CARD_COLD_BLOOD]++;
             }
             if (!driving) witness_ai_alert_horde(s, 0, (float)bigo_cold_noise_m(), now_ms + (unsigned)bigo_pack_noise_lock_ms(), now_ms);
-            r->hidden = 0; r->held_ms = now_ms;
-        } else if (!r->hidden && now_ms - r->held_ms >= (unsigned)bigo_cold_ms()) { r->hidden = 1; toast(r, now_ms, "THEY HAVE LOST YOU"); }
-    } else r->hidden = 0;
-    witness_ai_set_hero_hidden(r->hidden ? (float)bigo_cold_touch() : 0.0f);
+            r->ambush = 0; r->held_ms = now_ms;
+        } else if (!r->ambush && now_ms - r->held_ms >= (unsigned)bigo_cold_ms()) { r->ambush = 1; toast(r, now_ms, "AMBUSH READY"); }
+    } else r->ambush = 0;
 
     if (speed_of(h) < 0.08f && !driving) r->still_ms += dt * 1000.0f; else r->still_ms = 0.0f;
     if (HAS(METEOR) && r->airborne && !driving) return;   /* the price of the Meteor */
@@ -1207,7 +1205,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
     /* the beat, once a second: the pack is loud (the horde within earshot locks on), the Mender heals */
     if (now_ms >= r->next_beat_ms) {
         beat = 1;
-        if (!r->hidden) witness_ai_alert_horde(s, 0, (float)bigo_pack_noise_m((int)secs), now_ms + (unsigned)bigo_pack_noise_lock_ms(), now_ms);
+        witness_ai_alert_horde(s, 0, (float)bigo_pack_noise_m((int)secs), now_ms + (unsigned)bigo_pack_noise_lock_ms(), now_ms);
         if (r->part[BIGO_PART_MENDER] && h->state != STATE_DEAD && h->health > 0 && !r->borrowed_until_ms) {
             h->health += bigo_mender_hp_per_s(r->part[BIGO_PART_MENDER]);
             if (h->health > r->max_hp) h->health = r->max_hp;
@@ -1463,7 +1461,7 @@ int bigo_run_card_status(const BigoRun *r, const ServerState *s, int c, unsigned
         return 0;
     case BIGO_CARD_BLOOD_PRICE: { int ok = r->flow < 100 && h->health > bigo_blood_price(); if (ok) snprintf(out, (size_t)n, "Q  %d HP", bigo_blood_price()); return ok; }
     case BIGO_CARD_COLD_BLOOD:
-        if (r->hidden) { snprintf(out, (size_t)n, "UNSEEN"); return 1; }
+        if (r->ambush) { snprintf(out, (size_t)n, "AMBUSH"); return 1; }
         { int left = bigo_cold_ms() - (int)(now_ms - r->held_ms); snprintf(out, (size_t)n, "HOLD %d", left > 0 ? left / 1000 + 1 : 0); }
         return 0;
     case BIGO_CARD_GRAVEDIGGER: snprintf(out, (size_t)n, "%d WALK", allies_of(r, BIGO_ALLY_GRAVE)); return allies_of(r, BIGO_ALLY_GRAVE) > 0;

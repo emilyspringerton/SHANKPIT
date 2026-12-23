@@ -129,7 +129,7 @@ static void bot(Bot *b, const Skill *k, Pad *p, unsigned t) {
     } else if (h->ammo[WPN_MAGNUM] < 5) p->reload = 1;
     int hold = 0, stand = 0;
     if (R.have[BIGO_CARD_DEADEYE] && b->target > 0 && b->near_m > 22.0f) { stand = 1; hold = R.still_ms < 720.0f; }
-    if (R.have[BIGO_CARD_COLD_BLOOD]) hold |= R.hidden ? b->near_m > 45.0f : (h->shield < 30 && b->near_m > 14.0f);   /* slip away, come back */
+    if (R.have[BIGO_CARD_COLD_BLOOD]) hold |= R.ambush ? b->near_m > 45.0f : (h->shield < 30 && b->near_m > 14.0f);   /* step back, ready the ambush, come back */
     if (R.have[BIGO_CARD_METEOR] && b->touching >= 2) p->jump = 1;
     if (hold) p->shoot = 0;
     float step = k->turn_deg_s * dt, dy = wrap(wy - b->yaw);

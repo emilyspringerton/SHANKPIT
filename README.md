@@ -204,7 +204,7 @@ rule with a price (founder: "they should impact how you play the game"). The par
 | How you survive | BORROWED TIME | death waits 6 s; four kills and it lets go | 20 maximum health each time |
 | | BREAKER | your shield breaking blasts everything near | it does not recharge; ten kills restore it |
 | | BLOOD PRICE | Q always works | 35 health when you have no Flow |
-| | COLD BLOOD | hold fire 3 s and they lose you; your next shot is an ambush | every shot wakes the street |
+| | COLD BLOOD | hold fire 3 s and your next shot is an ambush: eight beams at triple damage | every shot wakes the street |
 | What you are to the city | GRAVEDIGGER | every fifth kill rises yours and goes for what you shoot at | every squad of The Men has one more |
 | | PUBLIC ENEMY | each of The Men after you is one more beam (five at most) | they come now, and twice as often |
 | | GETAWAY | running them down mends the car, crashes barely hurt it | on foot you bleed, down to 25 |

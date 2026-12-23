@@ -172,18 +172,15 @@ int main(void) {
         int all = 1;
         for (int i = 1; i < MAX_CLIENTS; i++) if (witness_ai_zombie_owner(i) == 1) all &= S.players[i].health == hp0[i];
         CHECK(all, "and never each other");
-        witness_ai_set_hero_hidden(6.0f);
         act(0, BIGO_ACT_GUARD, 0, 0, 0, t);
-        for (int k = 0; k < 400; k++) { t += 50; witness_ai_set_hero_hidden(6.0f); S.players[0].x = -80.0f; witness_ai_order_horde(1, -1, S.players[R.rivals[0].slot].x, S.players[R.rivals[0].slot].z); witness_ai_tick(&S, t); walk(0.05f); }
+        for (int k = 0; k < 400; k++) { t += 50; S.players[0].x = -900.0f;   /* far away, or they would mind you first */ witness_ai_order_horde(1, -1, S.players[R.rivals[0].slot].x, S.players[R.rivals[0].slot].z); witness_ai_tick(&S, t); walk(0.05f); }
         CHECK(horde(1, &d) == 3 && d > 90.0f, "called back, they go back (%.0f m)", (double)d);
-        witness_ai_set_hero_hidden(0.0f);
     }
 
     printf("== two scientists go to war ==\n");
     {
         fresh(14u, t);
         S.players[0].x = 5000.0f;   /* you are elsewhere */
-        R.hidden = 1;
         bigo_rival_spawn_at(&R, &S, 0, BIGO_STRAIN_ROT, 0.0f, 0.0f, 0.0f, t);
         bigo_rival_spawn_at(&R, &S, 1, BIGO_STRAIN_FROST, 70.0f, 0.0f, 0.0f, t);
         int fell = 0;

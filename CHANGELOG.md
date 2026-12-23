@@ -1,4 +1,5 @@
 ## 2026-12-22
+- feat(bigo): **COLD BLOOD no longer hides you.** Hold fire three seconds and the next shot is an ambush, eight beams at triple damage; the horde, the scientists and The Men come for you all the while. `witness_ai_set_hero_hidden` is gone. The old test for the hiding could not fail; the new one checks that they set off toward you.
 - fix(apoc): **the Windows client builds again.** A variable named `near` in `apoc.c`, which `windows.h` defines away, had failed every Windows build and so every release since APOCALYPSE_CITY (445414f). Repeated here with CI's own compile and link lines; the .exe was not run.
 - feat(bigo): **BIG_O is not a stealth game: heat is out, The Men are a hard enemy.** Founder: "take out the whole the men part this isnt a stealth game it turns out the men can just be a hard enemy that comes and tries to silence you not this stealth based system".
   - **Gone:** heat, the five stars, witnesses, gunfire as a crime, the crows' eyes, the "stay out of sight" clock, the XP bonus for running hot. Citizens no longer run from you, only from zombies.

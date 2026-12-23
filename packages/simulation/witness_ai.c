@@ -143,8 +143,6 @@ int witness_ai_take_strain_bites(int strain) {
     g_strain_bites[strain] = 0;
     return n;
 }
-static float g_hero_hidden_m;       /* witness_ai_set_hero_hidden: beyond this nobody perceives the hero; 0 = off */
-void witness_ai_set_hero_hidden(float m) { g_hero_hidden_m = m; }
 static int g_bugs_unleashed;        /* witness_ai_set_bugs_unleashed: a host's feral bugs (no keyholder) */
 static float g_bug_perception_m;    /* witness_ai_set_bug_perception: 0 = WITNESS_AI_BUG_PERCEPTION_RADIUS */
 void witness_ai_set_bugs_unleashed(int on) { g_bugs_unleashed = on; }
@@ -174,7 +172,7 @@ static int wai_line_clear(float x0, float y0, float z0, float x1, float y1, floa
 static int wai_npc_damage(ServerState *s, int victim_pid, int dmg, float away_x, float away_z, unsigned int now_ms);
 static WitnessCityOrders g_orders;
 static int g_orders_on;
-static float g_men_goal_x, g_men_goal_z;     /* where The Men are making for: the hero, or where he was when they lost him */
+static float g_men_goal_x, g_men_goal_z;     /* where The Men are making for: the hero */
 static int g_civ_turn;
 static unsigned int g_man_held_ms[MAX_CLIENTS];
 void witness_ai_hold_man(int pid, unsigned int until_ms) { if (pid > 0 && pid < MAX_CLIENTS) g_man_held_ms[pid] = until_ms; }
@@ -406,7 +404,6 @@ const char *witness_ai_citizen_name(int player_id) { return wai_citizen_name(pla
 void witness_ai_reset(unsigned int seed, unsigned int now_ms) {
     witness_ai_set_strains(NULL, 0, NULL); memset(g_strain_bites, 0, sizeof g_strain_bites);
     memset(g_man_held_ms, 0, sizeof g_man_held_ms);
-    g_hero_hidden_m = 0.0f;   /* a host's run asks for these again */
     citizen_actor_reset();   /* a new population must not inherit a dead body's jump cooldown */
 
     /* the DEADWEIGHT ladder starts empty with the world: citizens join it as they spawn, and it
@@ -1233,10 +1230,10 @@ static void wai_man_hunt(ServerState *s, WitnessAiCitizen *man, PlayerState *mp,
     float dx = h->x - mp->x, dz = h->z - mp->z, d = sqrtf(dx * dx + dz * dz);
     mp->in_strafe = 0.0f;
     if ((int)(g_man_held_ms[man->player_id] - now_ms) > 0 && g_man_held_ms[man->player_id]) { mp->in_fwd = 0.0f; man->eyes_ms = 0; return; }
-    if (g_hero_hidden_m <= 0.0f || d <= g_hero_hidden_m) { g_men_goal_x = h->x; g_men_goal_z = h->z; }
+    g_men_goal_x = h->x; g_men_goal_z = h->z;
     if (now_ms >= man->look_ms) {
         man->look_ms = now_ms + 300u;
-        int see = h->scene_id == mp->scene_id && d <= g_orders.sight_m && !(g_hero_hidden_m > 0.0f && d > g_hero_hidden_m) &&
+        int see = h->scene_id == mp->scene_id && d <= g_orders.sight_m &&
                   wai_line_clear(mp->x, mp->y + 5.0f, mp->z, h->x, h->y + 4.0f, h->z);
         if (!see) man->eyes_ms = 0;
         else if (!man->eyes_ms) man->eyes_ms = now_ms ? now_ms : 1u;
@@ -1840,7 +1837,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
                horde in its face, and whoever just bit it come before the order. A canister still pulls it (below). */
             const WaiHordeOrder *o = &g_horde_orders[z->owner];
             float mx = hero_p->x - zp->x, mz = hero_p->z - zp->z, md = sqrtf(mx * mx + mz * mz);
-            int hero_seen = hero_live && zp->scene_id == hero_p->scene_id && !(g_hero_hidden_m > 0.0f && md > g_hero_hidden_m);
+            int hero_seen = hero_live && zp->scene_id == hero_p->scene_id;
             int quarrel = wai_owned_quarrel(s, z, zp);
             int prey = quarrel > 0 ? quarrel : o->target > 0 ? o->target : 0;
             if (z->grudge_pid1 > 1 && (int)(z->grudge_until_ms - now_ms) > 0 && wai_side_of(z->grudge_pid1 - 1) != z->owner) prey = z->grudge_pid1 - 1;
@@ -1874,7 +1871,6 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
                     lock_mem = (unsigned int)zombies_lock_memory_ms(ph);
                 }
                 if (wai_climbs(z)) { sense *= 2.0f; lock_mem = 60000u; }   /* it hunts you down */
-                else if (g_hero_hidden_m > 0.0f && hdist > g_hero_hidden_m) { sense = 0.0f; z->lock_until_ms = 0; }   /* lost him */
                 if (hdist <= sense) {
                     int was_locked = z->lock_until_ms != 0 && (int)(z->lock_until_ms - now_ms) > 0;
                     z->lock_until_ms = now_ms + lock_mem;
