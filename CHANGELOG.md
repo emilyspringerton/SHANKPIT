@@ -1,4 +1,5 @@
 ## 2026-12-23
+- fix(ci): the release build of REDGARDEN's arena takes its file list from REDGARDEN (`scripts/print_arena_src.sh`), not a copy. The copy lacked `hero_bodies.c`, so the release run failed.
 - feat(apoc): **the heroes are ultra low poly.** Founder: "LOW POLY / ULTRA LOW POLY". 278 to 394 triangles each, was 1,800 to 4,500; big flat facets, and two-triangle cards for eyes and markings. Same poses, colours and skins. `make test-hero-bodies` (151) holds each one under 400.
 - feat(apoc): **the eight heroes have bodies of their own.** Founder: "hero looks do a full treatment clone down REDGARDEN and work on those models and then port them over to shankpit using the skins system check TYLER hero bible for the lore".
   - `packages/render/hero_bodies.c`: one model file, byte for byte the same in REDGARDEN (its home) and here (`scripts/sync_hero_bodies.sh`, `check` to compare). Plain C, no GL; `hero_client.c` draws it.

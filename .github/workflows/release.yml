@@ -401,32 +401,12 @@ jobs:
           echo "== REDGARDEN red_garden_arena.exe =="
           ( cd os_apps/REDGARDEN
             test -f apps/arena/src/main.c
+            # the file list is REDGARDEN's own (scripts/print_arena_src.sh reads its build_arena.sh): a
+            # hand-kept copy here broke this step when hero_bodies.c was added (2026-12-23)
+            files="$(bash scripts/print_arena_src.sh files)"; incs="$(bash scripts/print_arena_src.sh includes | sed 's/^/-include /')"
+            test -n "$files" && test -n "$incs"
             x86_64-w64-mingw32-gcc -std=c99 -D_DEFAULT_SOURCE -O2 -I./packages -I"$SDLW/include" \
-              -include ./packages/simulation/bloodflower_mod_host.h \
-              -include ./packages/simulation/tree_passive_mod_host.h \
-              -include ./packages/simulation/build_template_mod_host.h \
-              -include ./packages/simulation/item_curriculum_mod_host.h \
-              -include ./packages/simulation/duck_smoke_bomb_mod_host.h \
-              -include ./packages/simulation/abraham_fireball_mod_host.h \
-              -include ./packages/simulation/bacon_puck_intangible_speed_mod_host.h \
-              ./apps/arena/src/main.c \
-              ./packages/simulation/arena_game.c \
-              ./packages/simulation/arena_replay.c \
-              ./packages/simulation/arena_ai_bridge.c \
-              ./packages/simulation/bloodflower_mod.c \
-              ./packages/simulation/tree_passive_mod.c \
-              ./packages/simulation/build_template_mod.c \
-              ./packages/simulation/item_curriculum_mod.c \
-              ./packages/simulation/duck_smoke_bomb_mod.c \
-              ./packages/simulation/abraham_fireball_mod.c \
-              ./packages/simulation/bacon_puck_intangible_speed_mod.c \
-              ./packages/simulation/camera_unify_mod.c \
-              ./packages/common/mlp_infer.c \
-              ./packages/goldenband/gband.c \
-              ./packages/goldenband/gband_rig.c \
-              ./packages/goldenband/gskel.c \
-              ./packages/goldenband/gmesh.c \
-              ./packages/goldenband/gband_mesh_rig.c \
+              $incs $files \
               -o red_garden_arena.exe \
               -L"$SDLW/lib" -lmingw32 -lSDL2main -lSDL2 -lopengl32 -lws2_32 -lm )
           cp os_apps/REDGARDEN/red_garden_arena.exe bundled/
