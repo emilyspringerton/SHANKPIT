@@ -22,7 +22,7 @@
 #define NUM_CHANNELS   2        /* stereo */
 #define BUFFER_FRAMES  512
 
-#define MAX_SOUNDS     31       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up */
+#define MAX_SOUNDS     32       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher */
 #define MAX_MIX        16       /* simultaneous effect voices */
 #define MAX_CLIP_VOICES 4       /* spoken clips (TYLER VO) have their own pool, never stolen by effects */
 #define NUM_VOICES     (MAX_MIX + MAX_CLIP_VOICES)
@@ -422,6 +422,9 @@ static void spatial_gains(float sx, float sy, float sz,
     float rel = angle_src - lyaw;
     /* pan: +1.0 = source is to listener's right */
     float pan = sinf(rel);
+    /* what is on top of you has no side: your own gun is in both ears, whichever way you face */
+    float flat = sqrtf(dx*dx + dz*dz);
+    if (flat < 6.0f) pan *= flat / 6.0f;
 
     /* Linear pan: left gain drops as pan increases; right drops as pan decreases */
     *out_l = vol * (1.0f - (pan > 0.0f ? pan : 0.0f));
@@ -654,6 +657,13 @@ void audio_init(void) {
         g_snd[30] = synth_layer(&body, &crack);
         free(body.buf); free(crack.buf);
     }
+    /* 31: the rocket launcher -- the thump of it leaving, and the motor's hiss going away */
+    {
+        SoundBuf thump = synth_kick(150.0f, 45.0f, 0.18f, 0.80f);
+        SoundBuf motor = synth_noise(0.45f, 0.55f, 7.0f);
+        g_snd[31] = synth_layer(&thump, &motor);
+        free(thump.buf); free(motor.buf);
+    }
 
     {
         const char *chain = getenv("SHANKPIT_SOUND_CHAIN");
@@ -712,7 +722,10 @@ void audio_play_weapon(int weapon_idx,
                        float lx, float ly, float lz,
                        float lyaw) {
     if (!g_dev || !g_mutex) return;
-    if (weapon_idx < 0 || weapon_idx > 5) return;
+    /* weapon ids (protocol.h): 0-5 have their own sound; the launcher (6) is 31; the hammer (8) swings like the katana */
+    if (weapon_idx == 6) weapon_idx = 31;
+    else if (weapon_idx == 8) weapon_idx = 5;
+    else if (weapon_idx < 0 || weapon_idx > 5) return;
     float lgain, rgain;
     spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
     play_sound(weapon_idx, lgain, rgain);

@@ -5205,7 +5205,11 @@ static void bigo_on_hitscan(int scene_id, float ox, float oy, float oz, float dx
 static void bigo_on_blast(int scene_id, float x, float y, float z, float radius, int damage, int weapon) {
     if (g_bigo_prev_blast) g_bigo_prev_blast(scene_id, x, y, z, radius, damage, weapon);
     if (apoc_on()) { apoc_on_blast(x, y, z, radius, damage); return; }
-    if (g_bigo_active && !g_bigo_blasting) bigo_cars_splash(&g_bigo, &local_state, x, y, z, radius, damage);
+    if (g_bigo_active && !g_bigo_blasting) {
+        const PlayerState *lp = &local_state.players[0];
+        audio_play_explosion(x, y, z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f);   /* a rocket, a grenade (a car's own blast plays itself) */
+        bigo_cars_splash(&g_bigo, &local_state, x, y, z, radius, damage);
+    }
 }
 static int bigo_vehicle_blast(int slot) { return g_bigo_active && slot >= 0 && slot < MAX_BUGGIES && g_bigo.cars.mine[slot]; }
 static void bigo_install_hooks(void) {   /* after every city refresh: loading brick puts its own hooks back at the front */
@@ -5343,6 +5347,29 @@ static int bigo_launch_from_hub(void) {
     g_bigo_from_hub = 1;
     app_state = STATE_GAME_LOCAL;
     return 1;
+}
+
+/* The guns, offline. Online a shot is heard off the server's snapshot; here nobody sends one, so it is read off the simulation:
+ * update_weapons sets is_shooting to 5 on the tick a round leaves (or a blade swings) and counts it down from there. Two shots
+ * leave no such mark: the sniper's storm charges and the AR's grenade. */
+typedef struct { int storm, cooldown; } GunWas;
+static void offline_guns_before(GunWas *w) {
+    for (int i = 0; i < MAX_CLIENTS; i++) { w[i].storm = local_state.players[i].storm_charges; w[i].cooldown = local_state.players[i].ability_cooldown; }
+}
+static void offline_guns_heard(const GunWas *w) {
+    static int prev[MAX_CLIENTS];
+    const PlayerState *lp = &local_state.players[0];
+    for (int i = 0; i < MAX_CLIENTS; i++) {
+        const PlayerState *p = &local_state.players[i];
+        int was = prev[i], now = p->active && p->state != STATE_DEAD ? p->is_shooting : 0, gun = p->current_weapon;
+        prev[i] = now;
+        if (i && (g_bigo_active || witness_ai_role_for_player(i) == WITNESS_AI_ROLE_ZOMBIE)) continue;   /* BIG_O plays its own people's; teeth are not a gun */
+        int fired = now >= 5 && was < 5;
+        if (!p->active || p->in_vehicle) continue;
+        if (gun == WPN_SNIPER && p->storm_charges < w[i].storm) fired = 1;
+        if (gun == WPN_AR && w[i].cooldown == 0 && p->ability_cooldown >= AR_GRENADE_COOLDOWN - 1) { fired = 1; gun = WPN_MISSILE; }
+        if (fired) audio_play_weapon(gun, p->x, p->y, p->z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f);
+    }
 }
 
 /* per frame, after local_update: the run, then the city follows the hero */
@@ -19907,7 +19934,7 @@ void net_process_snapshot(char *buffer, int len) {
             if (my_client_id >= 0 && my_client_id < MAX_CLIENTS) {
                 PlayerState *lp = &local_state.players[my_client_id];
                 float lyaw_rad = cam_yaw * 0.0174533f;
-                audio_play_weapon(p->current_weapon == WPN_HAMMER ? WPN_KATANA : p->current_weapon,
+                audio_play_weapon(p->current_weapon,
                                   np->x, np->y, np->z,
                                   lp->x, lp->y, lp->z,
                                   lyaw_rad);
@@ -22685,7 +22712,12 @@ int main(int argc, char* argv[]) {
                                                    : ((roll_keys[SDL_SCANCODE_L] || roll_keys[SDL_SCANCODE_RIGHT]) ? 1 : 0);
                 }
                 if (!(g_bigo_active && bigo_run_paused(&g_bigo)) && !apoc_paused())   /* BIG_O: the city holds still on the cards */
-                local_update(aim_fwd, aim_str, local_aim_yaw, local_aim_pitch, input_shoot, wpn_req, input_jump, input_crouch, input_reload, input_ability, input_secondary, input_bike, NULL, now_ms);
+                {
+                    GunWas guns[MAX_CLIENTS];
+                    offline_guns_before(guns);
+                    local_update(aim_fwd, aim_str, local_aim_yaw, local_aim_pitch, input_shoot, wpn_req, input_jump, input_crouch, input_reload, input_ability, input_secondary, input_bike, NULL, now_ms);
+                    offline_guns_heard(guns);
+                }
                 bigo_frame(now_ms);
                 apoc_frame(now_ms);
     {   /* vehicle salvage loot: walking over a part picks it up -- client-local, the same honest

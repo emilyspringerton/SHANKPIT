@@ -1,4 +1,7 @@
 ## 2026-12-23
+- fix(audio): **the guns are heard offline, BIG_O included.** Founder: "the guns right now arent making their noises". A shot was only played off a server's snapshot; offline there is none. Now it is read off the simulation (`offline_guns_heard`, main.c), the storm rounds and the AR's grenade too.
+  - The rocket launcher has a sound (it never had one), and rockets and grenades are heard going off in BIG_O.
+  - Your own gun is in both ears: a sound on top of you was panned by the way you faced.
 - feat(bigo): **music: GFD's Meadow, then Zombie Night.** Founder: "can we steal some of the music from GFD it should start playing the meadow theme and then when it gets going transition to the zombie night music it should be in PARENA shakpit survival".
   - The PARENA soundtrack Hamr World plays, built alone (`packages/kikoryu_music/`), on Windows, Linux and Android. About 2% of a core.
   - It changes at the next bar once the run has gotten going (`bigo-music-going`), and the drums follow the fight (`bigo-music-chase`).
