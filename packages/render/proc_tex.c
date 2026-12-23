@@ -101,11 +101,54 @@ void proc_tex_destroy(ProcTexture *t) {
     memset(t, 0, sizeof(*t));
 }
 
+/* Mipmaps, so a wall far away is an average of its bricks and not a few of them picked at random (the wavy moire the
+ * city's brick had). Averaged here on the CPU: this build links GL 1.1, which has no glGenerateMipmap, and gl4es gets
+ * the same levels. Needs power-of-two sizes; 0 = not one, and the texture keeps plain GL_LINEAR. */
+static int proc_tex_build_mips(const ProcTexture *t) {
+    int w = t->width, h = t->height;
+    if ((w & (w - 1)) || (h & (h - 1))) return 0;
+    unsigned char *a = (unsigned char *)malloc((size_t)w * (size_t)h * 4u);
+    if (!a) return 0;
+    memcpy(a, t->pixels, (size_t)w * (size_t)h * 4u);
+    for (int level = 1; w > 1 || h > 1; level++) {
+        int nw = w > 1 ? w / 2 : 1, nh = h > 1 ? h / 2 : 1, sx = w > 1, sy = h > 1;
+        for (int y = 0; y < nh; y++) for (int x = 0; x < nw; x++) for (int c = 0; c < 4; c++) {
+            int x0 = x << sx, y0 = y << sy;   /* in place: a level is never read behind where it is written */
+            int sum = a[(y0 * w + x0) * 4 + c] + a[(y0 * w + x0 + sx) * 4 + c] + a[((y0 + sy) * w + x0) * 4 + c] + a[((y0 + sy) * w + x0 + sx) * 4 + c];
+            a[(y * nw + x) * 4 + c] = (unsigned char)((sum + 2) / 4);
+        }
+        w = nw; h = nh;
+        glTexImage2D(GL_TEXTURE_2D, level, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, a);
+    }
+    free(a);
+    return 1;
+}
+
+/* Anisotropic filtering keeps a street sharp along its length. 8x, or what the card has; 1 = it has none. */
+#define PROC_TEX_ANISO 0x84FE       /* GL_TEXTURE_MAX_ANISOTROPY_EXT */
+#define PROC_TEX_MAX_ANISO 0x84FF   /* GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT */
+static float proc_tex_anisotropy(void) {
+    static float have = -1.0f;
+    if (have < 0.0f) {
+        const char *ext = (const char *)glGetString(GL_EXTENSIONS);
+        have = 1.0f;
+        if (ext && strstr(ext, "texture_filter_anisotropic")) glGetFloatv(PROC_TEX_MAX_ANISO, &have);
+        if (have > 8.0f) have = 8.0f;
+        if (have < 1.0f) have = 1.0f;
+    }
+    return have;
+}
+
 void proc_tex_upload(ProcTexture *t) {
     if (!t || t->tex_id == 0 || !t->pixels) return;
     glBindTexture(GL_TEXTURE_2D, t->tex_id);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, t->width, t->height, 0, GL_RGBA, GL_UNSIGNED_BYTE, t->pixels);
+    if (proc_tex_build_mips(t)) {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        float aniso = proc_tex_anisotropy();
+        if (aniso > 1.0f) glTexParameterf(GL_TEXTURE_2D, PROC_TEX_ANISO, aniso);
+    }
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
@@ -580,5 +623,149 @@ void proc_tex_fill_emily_vibe(ProcTexture *t, float seed, float t_sec) {
             t->pixels[idx + 2] = (unsigned char)(b * 255.0f);
             t->pixels[idx + 3] = 255;
         }
+    }
+}
+
+/* ---- the BIG_O city's surfaces (city_look.h draws them) -------------------------------------------------------------
+ * Bigger and dirtier than the level defaults above, all tiling. Weathering that must not repeat every few metres is not in
+ * here: it is the two `grime` textures, multiplied over everything at a much larger scale. */
+static unsigned char city_u8(float v) { return (unsigned char)(v < 0.0f ? 0.0f : v > 255.0f ? 255.0f : v); }
+static void city_put(ProcTexture *t, int x, int y, float r, float g, float b) {
+    unsigned char *p = &t->pixels[((size_t)y * (size_t)t->width + (size_t)x) * 4u];
+    p[0] = city_u8(r); p[1] = city_u8(g); p[2] = city_u8(b); p[3] = 255;
+}
+static float city_step(float a, float b, float v) {
+    float t = (v - a) / (b - a);
+    return smoothstep01(t < 0.0f ? 0.0f : t > 1.0f ? 1.0f : t);
+}
+
+/* running bond, `cols` bricks across (even) and `rows` courses up (even) */
+void proctex_make_city_brick_rgba(ProcTexture *t, int w, int h, uint32_t seed, int cols, int rows) {
+    if (!t || !t->pixels || t->width != w || t->height != h || cols <= 0 || rows <= 0) return;
+    float bw = (float)w / (float)cols, bh = (float)h / (float)rows;   /* a brick, in texels */
+    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+        float u = (float)x / (float)w, v = (float)y / (float)h;
+        int row = (int)(v * (float)rows);
+        float cx = u * (float)cols + ((row & 1) ? 0.5f : 0.0f);
+        int col = (int)cx % cols;
+        float ex = fracf(cx) * bw, ey = fracf(v * (float)rows) * bh;   /* texels into the brick */
+        float wob = value_noise_2d_tiled(u * 64.0f, v * 64.0f, 64, (int)seed + 5) - 0.5f;
+        float edge = fminf(fminf(ex, bw - ex), fminf(ey, bh - ey)) + wob * 1.2f;
+        float face = city_step(0.7f, 2.1f, edge);
+        float a = hash_2d(col, row, (int)seed), b = hash_2d(col, row, (int)seed + 31), k = hash_2d(col, row, (int)seed + 77);
+        float grain = hash_2d(x, y, (int)seed + 9) - 0.5f, pit = value_noise_2d_tiled(u * 128.0f, v * 128.0f, 128, (int)seed + 3) - 0.5f;
+        float lum = 0.80f + 0.26f * a + 0.14f * pit + 0.10f * grain;
+        if (k > 0.96f) lum *= 0.74f;                 /* an overburnt one, here and there */
+        if (ey > bh - 3.2f) lum *= 1.08f;            /* its upper edge takes the light, its lower one is in shade */
+        if (ey < 3.2f) lum *= 0.86f;
+        float br = (146.0f + 14.0f * (b - 0.5f)) * lum, bg = (100.0f + 18.0f * (b - 0.5f)) * lum, bb = (84.0f + 12.0f * (b - 0.5f)) * lum;
+        float m = 96.0f + 26.0f * pit + 18.0f * grain;
+        city_put(t, x, y, m * 1.02f + (br - m * 1.02f) * face, m * 0.97f + (bg - m * 0.97f) * face, m * 0.90f + (bb - m * 0.90f) * face);
+    }
+}
+
+/* cast concrete: panels with open joints, the tie holes, pores, rust and water below them */
+void proctex_make_city_concrete_rgba(ProcTexture *t, int w, int h, uint32_t seed, int across, int up) {
+    if (!t || !t->pixels || t->width != w || t->height != h || across <= 0 || up <= 0) return;
+    float pw = (float)w / (float)across, ph = (float)h / (float)up;
+    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+        float u = (float)x / (float)w, v = (float)y / (float)h;
+        int px = (int)((float)x / pw), py = (int)((float)y / ph);
+        float ex = (float)x - (float)px * pw, ey = (float)y - (float)py * ph;
+        float cloud = fbm_2d_tiled(u * 6.0f, v * 6.0f, 6, (int)seed) / 0.875f - 0.5f;
+        float fine = value_noise_2d_tiled(u * 96.0f, v * 96.0f, 96, (int)seed + 11) - 0.5f, grain = hash_2d(x, y, (int)seed + 71) - 0.5f;
+        float lum = 1.0f + 0.34f * cloud + 0.10f * fine + 0.07f * grain + 0.10f * (hash_2d(px, py, (int)seed + 2) - 0.5f);
+        float run = value_noise_2d_tiled(u * 48.0f, v * 2.0f, 48, (int)seed + 19);      /* water marks: narrow, long, from the joint down */
+        lum -= 0.16f * city_step(0.62f, 0.95f, run) * (ey / ph);
+        if (value_noise_2d_tiled(u * 128.0f, v * 128.0f, 128, (int)seed + 23) > 0.90f) lum *= 0.84f;   /* pores */
+        float joint = fminf(fminf(ex, pw - ex), fminf(ey, ph - ey));
+        lum *= 0.52f + 0.48f * city_step(0.2f, 2.2f, joint);
+        if (ey > ph - 4.5f && ey < ph - 1.5f) lum *= 1.06f;
+        float hx = fabsf(fabsf(ex - pw * 0.5f) - pw * 0.27f), hy = fabsf(fabsf(ey - ph * 0.5f) - ph * 0.27f), hd = sqrtf(hx * hx + hy * hy);
+        lum *= 0.45f + 0.55f * city_step(1.6f, 3.2f, hd);
+        city_put(t, x, y, 154.0f * lum, 154.0f * lum, 151.0f * lum);
+    }
+}
+
+/* distance to the nearest edge of a tiling field of cells: the cracks */
+static float city_cell_edge(float x, float y, int period, int seed) {
+    int xi = (int)floorf(x), yi = (int)floorf(y);
+    float d1 = 9.0f, d2 = 9.0f;
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+        int cx = xi + i, cy = yi + j, wx = ((cx % period) + period) % period, wy = ((cy % period) + period) % period;
+        float dx = (float)cx + 0.15f + 0.7f * hash_2d(wx, wy, seed) - x, dy = (float)cy + 0.15f + 0.7f * hash_2d(wx, wy, seed + 1) - y;
+        float d = sqrtf(dx * dx + dy * dy);
+        if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+    }
+    return d2 - d1;
+}
+
+/* asphalt (slabs = 0), or a pavement of `slabs` flags across; both cracked */
+void proctex_make_city_ground_rgba(ProcTexture *t, int w, int h, uint32_t seed, int slabs) {
+    if (!t || !t->pixels || t->width != w || t->height != h) return;
+    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+        float u = (float)x / (float)w, v = (float)y / (float)h;
+        float wx = value_noise_2d_tiled(u * 16.0f, v * 16.0f, 16, (int)seed + 41) - 0.5f, wy = value_noise_2d_tiled(u * 16.0f, v * 16.0f, 16, (int)seed + 42) - 0.5f;
+        float jx = value_noise_2d_tiled(u * 64.0f, v * 64.0f, 64, (int)seed + 43) - 0.5f, jy = value_noise_2d_tiled(u * 64.0f, v * 64.0f, 64, (int)seed + 44) - 0.5f;
+        float cloud = fbm_2d_tiled(u * 5.0f, v * 5.0f, 5, (int)seed) / 0.875f - 0.5f;
+        float grain = hash_2d(x, y, (int)seed + 71) - 0.5f, chip = hash_2d(x / 2, y / 2, (int)seed + 72);
+        float lum = 1.0f + 0.22f * cloud + (slabs ? 0.12f : 0.24f) * grain;
+        if (!slabs && chip > 0.93f) lum *= 1.22f;      /* stones in the tar */
+        if (!slabs && chip < 0.06f) lum *= 0.80f;
+        /* a few long cracks, and crazing where the surface has given way */
+        float big = city_cell_edge(u * 3.0f + wx * 0.7f + jx * 0.07f, v * 3.0f + wy * 0.7f + jy * 0.07f, 3, (int)seed + 50);
+        float where = value_noise_2d_tiled(u * 5.0f, v * 5.0f, 5, (int)seed + 61);
+        float crack = (1.0f - city_step(0.002f, 0.016f, big)) * city_step(0.40f, 0.62f, where);
+        float net = city_cell_edge(u * 14.0f + wx * 1.2f + jx * 0.12f, v * 14.0f + wy * 1.2f + jy * 0.12f, 14, (int)seed + 52);
+        float give = value_noise_2d_tiled(u * 4.0f, v * 4.0f, 4, (int)seed + 62);
+        float craze = (1.0f - city_step(0.01f, 0.06f, net)) * city_step(slabs ? 0.80f : 0.66f, 0.86f, give);
+        float open = crack > craze ? crack : craze;
+        if (slabs) {
+            float sw = (float)w / (float)slabs, ex = fmodf((float)x, sw), ey = fmodf((float)y, sw);
+            float joint = fminf(fminf(ex, sw - ex), fminf(ey, sw - ey));
+            lum *= 0.62f + 0.38f * city_step(0.3f, 2.4f, joint);
+            lum *= 1.0f + 0.14f * (hash_2d((int)((float)x / sw), (int)((float)y / sw), (int)seed + 8) - 0.5f);
+        }
+        lum *= 1.0f - 0.50f * open;
+        if (slabs) city_put(t, x, y, 150.0f * lum, 149.0f * lum, 145.0f * lum);
+        else       city_put(t, x, y, 112.0f * lum, 112.0f * lum, 113.0f * lum);
+    }
+}
+
+/* painted steel siding, near white so a tint gives it its colour: `ribs` across, `sheets` up, rust at the laps and screws */
+void proctex_make_city_siding_rgba(ProcTexture *t, int w, int h, uint32_t seed, int ribs, int sheets) {
+    if (!t || !t->pixels || t->width != w || t->height != h || ribs <= 0 || sheets <= 0) return;
+    float rw = (float)w / (float)ribs, sh = (float)h / (float)sheets;
+    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+        float u = (float)x / (float)w, v = (float)y / (float)h, r = fmodf((float)x, rw) / rw, ey = fmodf((float)y, sh);
+        float cloud = fbm_2d_tiled(u * 5.0f, v * 5.0f, 5, (int)seed) / 0.875f, fine = value_noise_2d_tiled(u * 96.0f, v * 96.0f, 96, (int)seed + 11) - 0.5f;
+        float grain = hash_2d(x, y, (int)seed + 71) - 0.5f, lum = r < 0.42f ? 1.0f : r < 0.56f ? 0.66f : r < 0.88f ? 0.84f : 1.12f;   /* crest, shaded side, pan, lit side */
+        lum *= 0.90f + 0.20f * cloud + 0.05f * fine + 0.05f * grain;
+        if (ey > sh - 2.5f) lum *= 0.55f;
+        float down = 1.0f - ey / sh;                                                    /* 0 at the lap above, 1 at the sheet's foot */
+        float run = value_noise_2d_tiled(u * 32.0f, v * 2.0f, 32, (int)seed + 19), patch = fbm_2d_tiled(u * 9.0f, v * 9.0f, 9, (int)seed + 33) / 0.875f;
+        float rust = city_step(0.62f, 0.92f, run) * (1.0f - 0.8f * down) * 0.75f + city_step(0.62f, 0.78f, patch + 0.12f * fine + (down > 0.9f ? 0.10f : 0.0f)) * 0.85f;
+        if (rust > 0.9f) rust = 0.9f;
+        float pr = 200.0f * lum, pg = 202.0f * lum, pb = 204.0f * lum, k = 0.55f + 0.6f * lum;
+        city_put(t, x, y, pr + (124.0f * k - pr) * rust, pg + (76.0f * k - pg) * rust, pb + (50.0f * k - pb) * rust);
+    }
+}
+
+/* what years do, as a multiplier: walls = streaks from the top, blotches; ground = stains and worn patches */
+void proctex_make_city_grime_rgba(ProcTexture *t, int w, int h, uint32_t seed, int ground) {
+    if (!t || !t->pixels || t->width != w || t->height != h) return;
+    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+        float u = (float)x / (float)w, v = (float)y / (float)h;
+        float blot = fbm_2d_tiled(u * 4.0f, v * 4.0f, 4, (int)seed) / 0.875f, small = fbm_2d_tiled(u * 16.0f, v * 16.0f, 16, (int)seed + 9) / 0.875f;
+        float k = 1.0f - 0.44f * city_step(0.36f, 0.80f, blot) - 0.16f * city_step(0.45f, 0.85f, small);
+        if (!ground) {
+            float s1 = value_noise_2d_tiled(u * 40.0f, v * 2.0f, 40, (int)seed + 21), s2 = value_noise_2d_tiled(u * 96.0f, v * 4.0f, 96, (int)seed + 22);
+            k -= 0.24f * city_step(0.55f, 0.95f, s1) + 0.12f * city_step(0.6f, 0.95f, s2);
+        } else {
+            float oil = value_noise_2d_tiled(u * 20.0f, v * 20.0f, 20, (int)seed + 31);
+            k -= 0.20f * city_step(0.80f, 1.0f, oil) * city_step(0.3f, 0.6f, small);
+        }
+        if (k < 0.32f) k = 0.32f;
+        city_put(t, x, y, 255.0f * k, 253.0f * k, 249.0f * k);
     }
 }

@@ -56,6 +56,13 @@ void proctex_make_hps_bulb_rgba(ProcTexture *t, int w, int h, uint32_t seed);
  * material names would all fall back to material_texture_for_name's brick default, which is the silent
  * version of "the material exists in the file and nowhere on screen". `planks`/`rings` <= 0 fall back
  * to sane values rather than producing an empty texture. */
+/* The BIG_O city's own surfaces (apps/lobby/src/city_look.h): 512 x 512, tiling. */
+void proctex_make_city_brick_rgba(ProcTexture *t, int w, int h, uint32_t seed, int cols, int rows);
+void proctex_make_city_concrete_rgba(ProcTexture *t, int w, int h, uint32_t seed, int across, int up);
+void proctex_make_city_ground_rgba(ProcTexture *t, int w, int h, uint32_t seed, int slabs);   /* slabs 0 = asphalt */
+void proctex_make_city_siding_rgba(ProcTexture *t, int w, int h, uint32_t seed, int ribs, int sheets);
+void proctex_make_city_grime_rgba(ProcTexture *t, int w, int h, uint32_t seed, int ground);   /* a multiplier */
+
 void proctex_make_institutional_tile_rgba(ProcTexture *t, int w, int h, uint32_t seed);
 void proctex_make_plaster_rgba(ProcTexture *t, int w, int h, uint32_t seed);
 void proctex_make_marble_rgba(ProcTexture *t, int w, int h, uint32_t seed);

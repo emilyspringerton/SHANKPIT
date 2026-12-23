@@ -7533,6 +7533,8 @@ void draw_grid() {
 }
 
 // --- NEON BRUTALIST BLOCK RENDERER ---
+#include "city_look.h"
+
 void draw_map(const RetroLightingState *lighting) {
     if (!vs0_art_direction_enabled) {
         for(int i=1; i<map_count; i++) {
@@ -7689,6 +7691,12 @@ void draw_map(const RetroLightingState *lighting) {
         float base_r = lerpf(0.62f, 0.78f, style);
         float base_g = lerpf(0.68f, 0.82f, style);
         float base_b = lerpf(0.75f, 0.90f, style);
+        float city_density = 0.0f;
+        const int city = city_look_surface(i, &b, bo);   /* BIG_O's own brick, concrete and asphalt; 0 everywhere else */
+        GLuint city_tex = 0;
+        if (city) { float cc[3]; Box whole = b;   /* a piece of a broken wall keeps the wall's colour */
+            if (is_fracture_piece) { whole.x -= g_custom_level_uv_off[i][0]; whole.z -= g_custom_level_uv_off[i][2]; }
+            city_tex = city_look_base(city, i, &whole, &city_density, cc); base_r = cc[0]; base_g = cc[1]; base_b = cc[2]; }
         float top_r = base_r * 1.12f, top_g = base_g * 1.12f, top_b = base_b * 1.12f;
         float side_r = base_r * 0.82f, side_g = base_g * 0.84f, side_b = base_b * 0.90f;
         float back_r = base_r * 0.73f, back_g = base_g * 0.77f, back_b = base_b * 0.84f;
@@ -7824,15 +7832,17 @@ void draw_map(const RetroLightingState *lighting) {
             int mi = g_custom_level_material_idx[i];
             if (mi >= 0 && mi < g_custom_level_material_count) box_tex = material_texture_for_name(g_custom_level_material_name[mi]);
         }
+        if (city) box_tex = city_tex;
         glBindTexture(GL_TEXTURE_2D, box_tex);
-        const float wall_uv_density = 0.6f;
+        const float wall_uv_density = city ? city_density : 0.6f;
         const float uw = b.w * wall_uv_density, uh = b.h * wall_uv_density, ud = b.d * wall_uv_density;
         /* texture-phase offset of a fracture piece within its parent (0 for every ordinary box):
            u/v are +x/+z on top and bottom, +x/+y on front and rear, +z/+y on left and right, so
            uw/uh/ud (the x/y/z extents) each take their own axis' offset wherever they appear. */
-        const float ou = is_fracture_piece ? g_custom_level_uv_off[i][0] * wall_uv_density : 0.0f;
-        const float ov = is_fracture_piece ? g_custom_level_uv_off[i][1] * wall_uv_density : 0.0f;
-        const float ow = is_fracture_piece ? g_custom_level_uv_off[i][2] * wall_uv_density : 0.0f;
+        const int city_world_uv = city && !bo;   /* laid out in the world, so two slabs of one street meet */
+        const float ou = city_world_uv ? b.x * wall_uv_density : is_fracture_piece ? g_custom_level_uv_off[i][0] * wall_uv_density : 0.0f;
+        const float ov = city_world_uv ? b.y * wall_uv_density : is_fracture_piece ? g_custom_level_uv_off[i][1] * wall_uv_density : 0.0f;
+        const float ow = city_world_uv ? b.z * wall_uv_density : is_fracture_piece ? g_custom_level_uv_off[i][2] * wall_uv_density : 0.0f;
 
         if (box_litbox) {
             gl_use_program(g_litbox_program);
@@ -7923,7 +7933,7 @@ void draw_map(const RetroLightingState *lighting) {
         glBindTexture(GL_TEXTURE_2D, 0);
         glDisable(GL_TEXTURE_2D);
 
-        if (!is_fracture_piece && !(bo && bo->ramp)) {
+        if (!is_fracture_piece && !(bo && bo->ramp) && !city) {
         glLineWidth(1.2f);
         glColor3f(rear_r * 0.76f, rear_g * 0.80f, rear_b * 0.84f);
         glBegin(GL_LINE_LOOP);
@@ -7964,6 +7974,8 @@ void draw_map(const RetroLightingState *lighting) {
             }
         }
     }
+
+    if (g_bigo_active) { const float eye[3] = { rp->x, rp->y + EYE_HEIGHT, rp->z }; city_look_decor(lighting, eye); }
 
     /* SHADER_GLASS boxes collected above: farthest first (simple painter's sort on centre
        distance to the camera), alpha-blended, depth-write off. GL state is the stock fixed-
@@ -21164,6 +21176,7 @@ int main(int argc, char* argv[]) {
     proc_tex_create(&g_wall_wood_mahogany_tex, 128, 128);
     proctex_make_wood_variant_rgba(&g_wall_wood_mahogany_tex, 128, 128, 0x6f33u, 7, 14, 0.42f, 0.22f, 0.16f);
     proctex_upload_to_gl(&g_wall_wood_mahogany_tex);
+    city_look_init();
     retro_sky_init(&g_retro_sky);
     sky_weather_init(&g_sky_weather);
     {
