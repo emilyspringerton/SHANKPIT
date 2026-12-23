@@ -14,6 +14,7 @@
  *   GIVE=n (start holding card n and take no other: compare one card with none, GIVE=-1),
  *   SKILL=0|1|2 (one skill only), TAPE=dir (every run on tape, as the client records yours: bigo_tape.h), CSV=1 (a line per run), CARDS=1 (how runs with each card went), FIRST=seed */
 #include "../common/physics.h"
+#include "rally_rules_host.h"
 #include "local_game.h"
 #include "bigo_run.h"
 #include "witness_ai.h"
@@ -234,6 +235,7 @@ int main(int argc, char **argv) {
     if (seeds > 256) seeds = 256;
     static Out o[256];
     setvbuf(stdout, NULL, _IOLBF, 0);
+    rally_rules_install();   /* without them The Men's cars never leave the kerb */
     int trace = getenv("TRACE") != NULL; g_trace = trace; g_horde = getenv("HORDE") != NULL;
     for (int sk = 0; sk < 3; sk++) {
         if (only >= 0 && sk != only) continue;

@@ -47,6 +47,13 @@ test-bigo-cars: | $(BIN_DIR)
 	  $(BIGO_CITY_SRC) $(WAI_ASAN_OBJS) -o $(BIN_DIR)/bigo_car_test $(LIBS_M)
 	./$(BIN_DIR)/bigo_car_test
 
+# A car slot used again gives a new car: through the real vehicle tick, in any mode and in BIG_O run after run.
+.PHONY: test-vehicle-slots
+test-vehicle-slots: | $(BIN_DIR)
+	$(CC) -g -O1 -fsanitize=address,undefined -Wall -Wno-unused-function $(INCLUDES) packages/simulation/vehicle_slots_test.c $(filter-out apps/server/src/main.c,$(SERVER_SRC)) \
+	  $(filter-out $(SERVER_SRC),$(BIGO_RUN_SRC) $(BIGO_CITY_SRC)) -o $(BIN_DIR)/vehicle_slots_test $(LIBS_M)
+	./$(BIN_DIR)/vehicle_slots_test > $(BIN_DIR)/vehicle_slots_test.log; s=$$?; grep -v '^\[' $(BIN_DIR)/vehicle_slots_test.log; exit $$s
+
 # The enemy scientists: the actor interface, owned hordes, the built-in brain, what killing one gives. Seconds.
 test-bigo-rivals: | $(BIN_DIR)
 	$(MAKE) --no-print-directory $(WAI_ASAN_OBJS)
@@ -78,7 +85,7 @@ test-bigo-throw: | $(BIN_DIR)
 	  $(BIGO_CITY_SRC) $(WAI_ASAN_OBJS) -o $(BIN_DIR)/bigo_throw_test $(LIBS_M)
 	./$(BIN_DIR)/bigo_throw_test
 
-test-bigo: test-bigo-rig test-bigo-throw test-bigo-horde test-bigo-city test-bigo-run test-bigo-men test-bigo-cars test-bigo-rivals
+test-bigo: test-vehicle-slots test-bigo-rig test-bigo-throw test-bigo-horde test-bigo-city test-bigo-run test-bigo-men test-bigo-cars test-bigo-rivals
 
 # PARENA: stdlib/shankpit/bigo_city_rules.prn, bigo_run_rules.prn and bigo_rival_rules.prn (needs ../PARENA)
 regen-bigo-rules:

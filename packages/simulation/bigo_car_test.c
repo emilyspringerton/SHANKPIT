@@ -126,6 +126,14 @@ int main(void) {
     car(&b, 0, 0, 0, 0, 1);
     for (int k = 0; k < 500; k++) drive(&b, 1, 0);
     CHECK(b.z > -99, "a wall is a wall (z %.0f)", b.z);
+    /* a raised street and the lower block beside it, as bigo_city.c builds them: the wall is the street's own side, and the
+       ground stops where it starts. Nosed into it, square and at a slant, the car stays on the ground it stands on */
+    flat(); add(0, 6, -114, 6000, 72, 28); add(0, -1, 0, 6000, 58, 200); load();
+    for (int way = 0; way < 6; way++) {
+        car(&b, 0, 28, 0, (float)way * 14.0f, 1); lo = 99;
+        for (int k = 0; k < 900; k++) { drive(&b, 1, 0); if (b.y < lo) lo = b.y; }
+        CHECK(b.z < -90 && b.z > -100 && lo > 29.0f, "against the street above (at %d degrees): z %.0f, lowest %.1f of 30", way * 14, b.z, lo);
+    }
 
     printf("== the city: parked cars, and up the ramps ==\n");
     bigo_city_init(&C, 0x5EEDu);

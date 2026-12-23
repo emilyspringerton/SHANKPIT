@@ -3849,6 +3849,7 @@ static inline void buggy_sample_wheel_heights(const BuggyState *b, float heights
     const float half_tw = BUGGY_TRACK_WIDTH * 0.5f;
     const float ox[4] = { half_wb,  half_wb, -half_wb, -half_wb };
     const float oz[4] = { -half_tw, half_tw, -half_tw,  half_tw };
+    int walled = 0;   /* wheels the sample put inside a wall */
     for (int i = 0; i < 4; i++) {
         float wx = b->x + fwd_x * ox[i] + right_x * oz[i];
         float wz = b->z + fwd_z * ox[i] + right_z * oz[i];
@@ -3866,15 +3867,26 @@ static inline void buggy_sample_wheel_heights(const BuggyState *b, float heights
             const BoxOrient *bo = phys_box_orient(bi);
             if (bo) {   /* a ramp or a turned box: its real surface under the wheel, not its bounding slab */
                 if (top + bx.w + bx.d <= h || !obb_ground_y(bx.x, bx.y, bx.z, bx.w, bx.h, bx.d, bo, wx, wz, &top)) continue;
+                if (top > reach && top - bx.h * 1.5f <= reach) walled |= 1 << i;
                 if (top > h && top <= reach) h = top;
                 continue;
             }
-            if (top > reach || top <= h) continue;
+            if (top <= h) continue;
             if (fabsf(wx - bx.x) > bx.w / 2 || fabsf(wz - bx.z) > bx.d / 2) continue;
+            if (top > reach) { if (bx.y - bx.h / 2 <= reach) walled |= 1 << i; continue; }
             h = top;
         }
         if (buggy_sprung(b) && g_vehicle_bump_fn && g_vehicle_bump_fn(wx, h, wz)) h += g_phys_susp.bump;
         heights[i] = h;
+    }
+    if (walled) {
+        /* The nose reaches further than the body is stopped at, so against a wall the front wheels sample inside it. A
+           building stands on the ground and that is still the answer; a terrace's retaining wall IS the ground of the
+           street above, nothing lies under it, and the wheels read the bottom of the world: the car sank through the
+           road it stood on (2026-12-23). A wheel in a wall stands as low as the car's other wheels, no lower. */
+        float low = b->y - (BUGGY_WHEEL_RADIUS + BUGGY_CHASSIS_CLEARANCE);
+        for (int i = 0, any = 0; i < 4; i++) if (!(walled >> i & 1)) { if (!any || heights[i] < low) low = heights[i]; any = 1; }
+        for (int i = 0; i < 4; i++) if ((walled >> i & 1) && heights[i] < low) heights[i] = low;
     }
 }
 

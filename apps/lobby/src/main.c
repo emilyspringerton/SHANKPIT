@@ -15100,7 +15100,7 @@ static void vehicle_burn_client(const BuggyState *b) {
     int slot = b->id % MAX_BUGGIES;
     if (slot < 0) slot = 0;
     VehicleBurn *v = &g_vehicle_burn[slot];
-    if (!v->active || v->seed != (unsigned int)b->id + 1u) {
+    if (!v->active || v->seed != (unsigned int)b->id + 1u || (v->state == 3 && b->health > 0)) {   /* the last: a wreck's slot has a new car in it */
         vehicle_burn_reset(v, 0, (unsigned int)b->id + 1u);
         g_vehicle_burn_hp[slot] = b->health;
     }
@@ -18229,6 +18229,7 @@ void draw_scene(PlayerState *render_p) {
     draw_garage_portal_frame();
     for (int bi = 0; bi < MAX_BUGGIES; bi++) {
         BuggyState *b = &local_state.buggies[bi];
+        if (!b->active) g_vehicle_burn[bi].active = 0;   /* its flames went with it: the slot's next car starts cold */
         if (!b->active || b->scene_id != render_p->scene_id) continue;
         draw_buggy_entity(b);
         vehicle_burn_client(b);

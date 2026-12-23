@@ -141,6 +141,10 @@ jobs:
           make test-bigo-tape
           # BIG RIG, the parking lots' boss: his lot, his feet, every attack and the way out of it, what he pays
           make test-bigo-rig
+          # a car slot used again gives a new car (not the last one's wreck), in any mode and in BIG_O run after run; and
+          # the cars against the city: ramps, walls, the retaining wall of a raised street
+          make test-vehicle-slots
+          make test-bigo-cars
           make test-stream-out
           # vehicle salvage: the five components sum to the hull, every hit is conserved across 400
           # random hits, and the salvage table is hand-derived (plain gcc + libm, ASan+UBSan)

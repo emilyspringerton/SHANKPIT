@@ -1267,6 +1267,10 @@ typedef struct {
        buggy_settle_on_springs) that climb kerbs, crates and bodies. Appended last, local sim only, as above. */
     int susp;
     int livery;           /* BIG_O: 0 = by id, 1 = The Men's black (drawing only) */
+    /* 0 on a car just put down (every spawn zeroes the struct). Its parts and its fire live beside this array, by slot, and
+       a slot is used again and again: buggy_tick_all (local_game.h) gives a car with fitted == 0 whole parts and a cold fire
+       before anything else, then sets it. Appended last, local sim only, as above. */
+    int fitted;
 } BuggyState;
 
 /* ---- VESSEL (SP-ARCH-VES-001) ---------------------------------------------------------------------------------

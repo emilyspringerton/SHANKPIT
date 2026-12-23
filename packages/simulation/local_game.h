@@ -798,12 +798,14 @@ static inline void buggy_tick_all(unsigned int now_ms) {
     for (int i = 0; i < MAX_BUGGIES; i++) {
         BuggyState *b = &local_state.buggies[i];
         if (!b->active) continue;
-        /* Adopt this car's component state on first sight (and on a respawn/replacement, detected by
-           identity rather than by being told). A car first seen already at 240 hull has genuinely lost
-           parts, but nobody SAW them go, so its detach bits throw no shards. */
+        /* Adopt this car's component state on first sight. b->fitted is what says "a new car": the id is
+           the slot's, so the next car in a wreck's slot has the wreck's id, and going by the id alone gave
+           it the wreck's parts -- none, a hull of 0 -- and it blew up the moment it was parked (2026-12-23).
+           A car first seen already at 240 hull has genuinely lost parts, but nobody SAW them go, so its
+           detach bits throw no shards. */
         SalvageVehicle *sv = &g_local_buggy_salvage[i];
         int adopted = 0;
-        if (!sv->active || sv->entity_id != b->id + 1 || sv->kind != (b->rocket ? 1 : 0)) {
+        if (!b->fitted || !sv->active || sv->entity_id != b->id + 1 || sv->kind != (b->rocket ? 1 : 0)) {
             vehicle_salvage_reset(sv, b->rocket ? 1 : 0, b->id + 1);
             adopted = 1;
         }
@@ -886,10 +888,11 @@ static inline void buggy_tick_all(unsigned int now_ms) {
             /* Seeded from the car's own id, so its flicker and fuse are that car's on every host.
                Reset on a respawned/replacement car rather than inheriting a dead one's burn. */
             VehicleBurn *vb = &g_local_buggy_burn[i];
-            if (!vb->active || vb->seed != (unsigned int)b->id + 1u) {
+            if (!b->fitted || !vb->active || vb->seed != (unsigned int)b->id + 1u) {
                 vehicle_burn_reset(vb, 0, (unsigned int)b->id + 1u);
                 vb->hull = (float)b->health;
             }
+            b->fitted = 1;   /* its parts (above) and its fire are its own now */
             /* The buggy's hull is an int; the burn ladder works in float. This used to pass
                `&b->health` to a `float *` -- a real type error (float bits written into an int), not a
                warning to live with. The ladder now runs on the shadow, re-seeded whenever something
