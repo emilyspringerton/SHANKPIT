@@ -64,6 +64,11 @@ static const char *play(Shot *last) {
         Projectile *q = &S.projectiles[5]; q->active = (k / 100) & 1; q->weapon = WPN_MISSILE; q->x = (float)(k % 100) * 0.9f; q->y = 2.0f;
         if (k == 400) { R.throws[2] = (BigoThrow){ BIGO_THROW_FLY, 4, 5, -1, 3, 0, 6, 1, 2, 3, 40, 5, 6, t, t + 900u }; R.z_down_ms[9] = t + 5000u; bigo_run_toast(&R, t, "WHAT A THROW"); }
         if (k == 460) R.throws[2].state = 0;
+        if (k >= 200) {   /* the boss (there is no city here to keep him in: put where he is by hand) */
+            BigoRig *g = &R.rig;
+            g->state = BIGO_RIG_FIGHT; g->act = BIGO_RIG_STOMP; g->hp = 9000 - k; g->max_hp = 14000; g->mad = k > 600; g->x = 50.0f + 0.3f * (float)k * 0.016f * 20.0f; g->z = wob(7, 0.4f, 30.0f); g->yaw = 170.0f + wob(8, 0.5f, 20.0f);
+            g->foot_x[0] = g->x - 7.5f; g->foot_x[1] = g->x + 7.5f; g->foot_y[1] = 8.0f + wob(9, 1.0f, 8.0f); g->crouch = 0.25f; g->mark_ms = t + 700u; g->ring_ms = 0; g->cleared[1][0] = -2; g->clears = 2;
+        }
         if (k % 90 == 0) bigo_tape_hit(1.5f, 2.25f, -3.5f, 0.6f, 0.0f, -0.8f, WPN_MAGNUM);
         if (k == 500) { bigo_tape_blast(1, 2, 3, 8, 250, WPN_MISSILE, 0); bigo_tape_boom(1, 2, 3, 4, WPN_MISSILE); C.taken[C.taken_count++] = 0xDEADBEEFu; C.pickups[0].taken = 1; }
         if (k == 520) shield_packs_drop(5, 0, 5, 0, 0);
@@ -145,6 +150,10 @@ int main(void) {
             CHECK(V.buggies[3].active && fabsf(V.buggies[3].x - w->b[3].x) < 0.05f && turn_gap(V.buggies[3].yaw, w->b[3].yaw) < 0.8f && U.cars.mine[3], "the car (%.2f, was %.2f)", V.buggies[3].x, w->b[3].x);
             CHECK(abs(U.kills - w->r.kills) <= 1 && U.phase == w->r.phase && U.ult == w->r.ult && !memcmp(U.part, w->r.part, sizeof U.part), "the run: %d kills, was %d", U.kills, w->r.kills);
             CHECK(U.start_ms - w->r.start_ms == shift, "its times are on my clock");
+            {   const BigoRig *a = &w->r.rig, *b = &U.rig;
+                CHECK(b->state == a->state, "BIG RIG is there when he was (%d, was %d)", b->state, a->state);
+                if (a->state && b->state) CHECK(abs(a->hp - b->hp) <= 4 && b->act == a->act && fabsf(a->x - b->x) < 0.4f && fabsf(a->foot_x[1] - b->foot_x[1]) < 0.4f && fabsf(a->foot_y[1] - b->foot_y[1]) < 0.6f && turn_gap(a->yaw, b->yaw) < 1.5f && b->cleared[1][0] == -2 &&
+                      abs((int)(b->mark_ms - a->mark_ms - shift)) <= 60, "and as he was: %d hp (%d), at %.1f (%.1f), a foot %.1f up (%.1f)", b->hp, a->hp, b->x, a->x, b->foot_y[1], a->foot_y[1]); }
             if (w->r.throws[2].state) CHECK(U.throws[2].state == BIGO_THROW_FLY && U.throws[2].t1 - w->r.throws[2].t1 == shift && fabsf(U.throws[2].x1 - 40.0f) < 0.01f && !strcmp(U.toast, "WHAT A THROW"), "the throw and the toast");
         }
         CHECK(s == nshots && bodies > 200, "%d looks, %d bodies", s, bodies);

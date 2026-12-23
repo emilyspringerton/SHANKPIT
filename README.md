@@ -289,6 +289,19 @@ dead. It is then on **0**, and it comes with **jets**: hold the right mouse butt
 is Pharah's hover jets from Overwatch times 1.618 (founder): 3.2 s of thrust, about 60 units up, and it fills only while you stand
 on the ground, in 3.6 s. Empty, they still slow your fall. **Shield packs** also wait on rooftops. Both have a column of light. Roofs without stairs need a jump or CLIMBER DNA.
 
+**BIG RIG** (founder, 2026-12-23: "a giant stompy trucky boss for the giant open parkinglot area ... a ton of HP but he shouldnt really
+chase you out of his area too far but his area is huge") is a semi fifty units tall, one to each parking lot (the PARK district, 624
+a side; one run in four starts beside one). He kneels in the middle until you are within 120 or shoot him. The map shows him in orange.
+
+- **The stomp:** a ring closes on where the foot will land. Run, then jump the shockwave. **The gun:** its fire follows you slower than you run;
+  walls stop it. **The leap**, below half health: he comes down where you stood when he took off.
+- **His windscreen** takes triple. No single hit takes more than 900, so an Ultimate does not finish him. He has 14,000 health plus 50 for every second the run has lasted, 40,000 at most.
+- **He keeps to his lot** and the street round it. Leave it by 150 and he goes home and mends.
+- **He flattens** whatever he steps on, whoever's it is: lead the horde under him.
+- **He pays** two and a half levels, full Flow, three shield packs, the launcher, a choice of two powers and 2,500 score, once for each lot.
+- `packages/simulation/bigo_rig.c` walks him, places his feet and tests hits on the joints that `apps/lobby/src/bigo_rig_draw.c` draws. Rules: PARENA
+  `bigo_rig_rules.prn` (`make regen-bigo-rig-rules`). `make test-bigo-rig`. `SHANKPIT_BIGO_RIG=50` with `--bigo`: he gets up half dead and you do not die.
+
 **Every run is recorded** (founder, 2026-12-23: "so we can watch them again in the client ... as data for ML ... clips for the
 trailer"). **RUNS** on the menu lists them, newest first; click one and it plays. **SPACE** holds it, **ESC** goes back, the wheel zooms
 (Android: a tap, and the Back key). **F3** gives you the broadcast cameras, **F2** films through them into an mp4 beside the recording

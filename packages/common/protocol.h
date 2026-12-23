@@ -1153,7 +1153,7 @@ typedef struct {
     int combat_text_damage;
     unsigned int combat_text_time;
     unsigned char combat_text_type; /* 0 = damage, 1 = heal, 2 = shield */
-    float body_scale; /* how big a target this body is; 0 = the ordinary size (BIG_O's titans are bigger) */
+    float body_scale; /* how big a target this body is; 0 = the ordinary size (BIG_O's titans are bigger); below 0 = the host says what hits it (physics.h g_phys_body_ray_hook) */
     int health_max;             /* this body's own maximum health; 0 = the ordinary one (BIG_O's hero has his own) */
     unsigned int spray_heal_ms; /* when the spray can last gave health */
 } PlayerState;

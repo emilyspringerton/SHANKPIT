@@ -99,7 +99,8 @@ static int hud_own(void);   /* PLAY or APOCALYPSE_CITY is on and draws its own H
 #include "../../../packages/simulation/bigo_rivals.h"
 #include "bigo_music.h"
 #include "../../../packages/simulation/bigo_tape.h"   /* every BIG_O run is recorded, and can be watched again */
-#include "bigo_client.h"   /* BIG_O: the run's HUD, effects, pickups and its CONSTRUCT machine */
+#include "bigo_client.h"
+#include "bigo_rig_draw.h"   /* BIG_O: the run's HUD, effects, pickups and its CONSTRUCT machine */
 #include "vip_client.h"    /* PROTECT THE VIP: HUD, beacons, the VIP marker, the cabinet and its local server */
 #include "arcade_cabinet.h"
 #include "tyler_deck.h"   /* MODE_TYLER: the scene clock, speed slider, keep-pitch and the on-screen DJ deck */
@@ -5221,7 +5222,20 @@ static void bigo_on_blast(int scene_id, float x, float y, float z, float radius,
         const PlayerState *lp = &local_state.players[0];
         audio_play_explosion(x, y, z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f);   /* a rocket, a grenade (a car's own blast plays itself) */
         bigo_cars_splash(&g_bigo, &local_state, x, y, z, radius, damage);
+        int rig = bigo_rig_splash(&g_bigo.rig, x, y, z, radius, damage);
+        if (rig > 0 && g_bigo.rig.slot) { bigo_run_hit(&g_bigo, &local_state, g_bigo.rig.slot, rig, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; }
     }
+}
+/* what hits BIG RIG (physics.h g_phys_body_ray_hook): his own shape, this side of any wall. From too far off it only pings */
+static int bigo_body_ray(const PlayerState *t, float ox, float oy, float oz, float dx, float dy, float dz, float *dist) {
+    float l = sqrtf(dx * dx + dy * dy + dz * dz), at = 0.0f, hx, hy, hz, nx, ny, nz;
+    if (!g_bigo_active || t != &local_state.players[g_bigo.rig.slot] || l < 0.001f) return 0;
+    dx /= l; dy /= l; dz /= l;                          /* a spread shot's direction is a little long */
+    int part = bigo_rig_ray(&g_bigo.rig, ox, oy, oz, dx, dy, dz, 320.0f, &at);
+    if (!part) return 0;
+    if (trace_map(ox, oy, oz, ox + dx * at, oy + dy * at, oz + dz * at, &hx, &hy, &hz, &nx, &ny, &nz)) return 0;
+    *dist = at;
+    return part;
 }
 static int bigo_vehicle_blast(int slot) { return g_bigo_active && slot >= 0 && slot < MAX_BUGGIES && g_bigo.cars.mine[slot]; }
 static void bigo_install_hooks(void) {   /* after every city refresh: loading brick puts its own hooks back at the front */
@@ -5230,6 +5244,7 @@ static void bigo_install_hooks(void) {   /* after every city refresh: loading br
         g_phys_map_hitscan_hook = bigo_on_hitscan; g_phys_map_blast_hook = bigo_on_blast;
     }
     g_vehicle_blast_hook = bigo_vehicle_blast;
+    g_phys_body_ray_hook = bigo_body_ray;
 }
 /* a car went up: the fireball, the hole in the wall, the bang */
 static void bigo_blast_fx(float x, float y, float z, float radius, unsigned now_ms) {
@@ -5252,11 +5267,16 @@ static void bigo_projectiles_meet_cars(unsigned now_ms) {
         float v = sqrtf(q->vx * q->vx + q->vy * q->vy + q->vz * q->vz), at = 0.0f;
         if (v < 0.001f) continue;
         float ux = q->vx / v, uy = q->vy / v, uz = q->vz / v;
-        int k = bigo_cars_ray(&g_bigo, &local_state, q->x - q->vx, q->y - q->vy, q->z - q->vz, ux, uy, uz, v, &at);
-        if (k < 0) continue;
+        int k = bigo_cars_ray(&g_bigo, &local_state, q->x - q->vx, q->y - q->vy, q->z - q->vz, ux, uy, uz, v, &at), rig = 0;
+        {   float to = 0.0f;   /* BIG RIG */
+            int part = g_bigo.rig.slot ? bigo_rig_ray(&g_bigo.rig, q->x - q->vx, q->y - q->vy, q->z - q->vz, ux, uy, uz, k < 0 ? v : at, &to) : 0;
+            if (part) { rig = part; at = to; k = -1; }
+        }
+        if (k < 0 && !rig) continue;
         q->active = 0;
         if (q->splash_radius > 0.0f)
             explode_splash(q->x - q->vx + ux * at, q->y - q->vy + uy * at, q->z - q->vz + uz * at, q->scene_id, 0, q->damage, q->splash_radius, q->weapon, now_ms);
+        else if (rig) bigo_run_hit(&g_bigo, &local_state, g_bigo.rig.slot, q->damage * (rig == 2 ? 3 : 1), now_ms);
         else bigo_cars_shoot(&g_bigo, &local_state, k, q->damage);
     }
 }
@@ -5311,7 +5331,7 @@ static void bigo_leave(void) {
     if (g_bigo_active) shield_packs_reset();
     bigo_horde_forget();
     g_bigo_active = 0;
-    g_vehicle_blast_hook = NULL;
+    g_vehicle_blast_hook = NULL; g_phys_body_ray_hook = NULL;
     witness_ai_set_city_orders(NULL);
     phys_set_vehicle_bump_fn(NULL);
     race_client_street_audio(NULL, 0);
@@ -5407,6 +5427,17 @@ static void bigo_frame_heard(unsigned now_ms, int shots_were, int packs_were) {
             if (now_ms - f->start_ms < 200u) audio_play_explosion(f->x0, f->y0, f->z0, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f);
         }
     }
+    {   /* BIG RIG: his feet, his horn, his gun */
+        static int steps, slams, bursts; static unsigned horn;
+        const BigoRig *g = &g_bigo.rig;
+        const PlayerState *lp = &local_state.players[0];
+        int s = g->stomps + g->leaps + (g->shook == 1400);
+        if (g->steps == steps + 1) audio_play_rig(0, g->x, g->y, g->z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f);
+        if (s == slams + 1) audio_play_rig(1, g->x, g->y, g->z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f);
+        if (g->horn_ms != horn && g->horn_ms && now_ms - g->horn_ms < 300u) { if (now_ms - horn > 400u) audio_play_rig(2, g->x, g->y, g->z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f); }
+        if (g->bursts != bursts && (g->bursts & 1)) audio_play_weapon(WPN_AR, lp->x + (g->x - lp->x) * 0.6f, g->y, lp->z + (g->z - lp->z) * 0.6f, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f);
+        steps = g->steps; slams = s; bursts = g->bursts; horn = g->horn_ms;
+    }
     if (g_bigo.men_shots != shots_were) {   /* The Men's guns, from where they stand */
         const PlayerState *lp = &local_state.players[0];
         const BigoFx *f = &g_bigo.fx[(g_bigo.fx_head + BIGO_FX_MAX - 1) % BIGO_FX_MAX];
@@ -5491,6 +5522,8 @@ static void bigo_frame(unsigned now_ms) {
                 if (v->slot) SDL_Log("BIG_O:   %s (%s) %.0f m off, plan %d, horde %d/%d, dna %d, raised %d harvested %d rays %d%s", bigo_rival_name(v), bigo_run_strain_name(v->strain),
                                      sqrtf((v->x - h->x) * (v->x - h->x) + (v->z - h->z) * (v->z - h->z)), v->plan, v->horde, v->cap, v->dna, v->raised, v->harvested, v->rays, v->dead_ms ? " DEAD" : "");
             }
+            if (g_bigo.rig.state) SDL_Log("BIG_O:   BIG RIG state %d act %d hp %d/%d%s at (%.0f,%.0f) %.0f m off; %d steps %d stomps %d rounds %d leaps", g_bigo.rig.state, g_bigo.rig.act, g_bigo.rig.hp, g_bigo.rig.max_hp, g_bigo.rig.mad ? " MAD" : "", g_bigo.rig.x, g_bigo.rig.z,
+                                         sqrtf((g_bigo.rig.x - h->x) * (g_bigo.rig.x - h->x) + (g_bigo.rig.z - h->z) * (g_bigo.rig.z - h->z)), g_bigo.rig.steps, g_bigo.rig.stomps, g_bigo.rig.bursts, g_bigo.rig.leaps);
             for (int k = 0; k < BIGO_BUGS_MAX; k++) {
                 const BigoBug *b = &g_bigo.bugs[k];
                 if (!b->slot) continue;
@@ -5500,6 +5533,17 @@ static void bigo_frame(unsigned now_ms) {
                         sqrtf((bp->x - h->x) * (bp->x - h->x) + (bp->z - h->z) * (bp->z - h->z)), bp->in_fwd);
             }
             next_log = now_ms + (getenv("SHANKPIT_BIGO_DEBUG") ? 3000u : 15000u);
+        }
+    }
+    /* SHANKPIT_BIGO_RIG=pct (a debug view): BIG RIG gets up with this much of him left, and you do not die */
+    {
+        const char *er = getenv("SHANKPIT_BIGO_RIG");
+        if (er && g_bigo.phase == BIGO_PHASE_PLAY) {
+            static int was = 0;
+            BigoRig *g = &g_bigo.rig;
+            if (g->state == BIGO_RIG_FIGHT && was == BIGO_RIG_RISING && g->slot) local_state.players[g->slot].health = g->max_hp * atoi(er) / 100 + 1;
+            was = g->state;
+            if (local_state.players[0].health < 60) local_state.players[0].health = 100;
         }
     }
     /* SHANKPIT_BIGO_CLOCK=s (a debug view): the run starts as if s seconds had gone by */
@@ -11565,6 +11609,7 @@ void draw_player_3rd(PlayerState *p) {
     /* BIG_O draws its Giant Zombie Bugs itself (bigo_client.c: a segmented insect that grows each molt), not as a
        scaled mannequin */
     if (g_bigo_active && witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_GIANT_BUG) return;
+    if (g_bigo_active && witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_RIG) return;   /* BIG RIG: bigo_rig_draw.c */
     if (witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_BIRD) { draw_crow(p); return; }
     if (rd_draw_corpse(p)) return; /* rigid-body ragdoll corpse of a citizen / the men / a zombie */
     float draw_yaw = norm_yaw_deg(witness_ai_move_yaw(p->id, p->yaw));   /* it faces where it walks */
@@ -17835,6 +17880,11 @@ void draw_scene(PlayerState *render_p) {
         gluLookAt(cam_x, cam_y, cam_z, look_x, look_y, look_z, 0.0f, 1.0f, 0.0f);
     } else if (!(render_p->in_vehicle && render_p->vehicle_type == VEH_HELICOPTER)) {
         float draw_cam_pitch = buggy_cam_active ? buggy_cam_pitch : lerpf(lobby_cam_view_pitch(render_p, cam_pitch), -14.0f, death_cam_blend);
+        if (g_bigo_active) {   /* the ground shakes under BIG RIG */
+            float sp, sr;
+            bigo_rig_shake(&g_bigo.rig, render_p->x, render_p->z, SDL_GetTicks(), &sp, &sr);
+            if (sp != 0.0f || sr != 0.0f) { glRotatef(sr, 0, 0, 1); draw_cam_pitch += sp; }
+        }
         glRotatef(-draw_cam_pitch, 1, 0, 0); glRotatef(-cam_yaw, 0, 1, 0);
         glTranslatef(-((render_p->x + reconcile_x) - cx), -((render_p->y + reconcile_y) + cam_y), -((render_p->z + reconcile_z) - cz));
     }

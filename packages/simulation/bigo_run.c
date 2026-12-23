@@ -167,6 +167,8 @@ int bigo_public_beams(int);
 int bigo_citizens(void);
 int bigo_zombie_tough_pct(int);
 int bigo_car_soak_pct(void);
+int rig_hit_cap(void);   /* bigo_rig_rules.c */
+int rig_score(void);
 
 #define DEG2RAD 0.0174533f
 
@@ -289,13 +291,13 @@ void bigo_run_fx(BigoRun *r, int kind, float x0, float y0, float z0, float x1, f
     fx(r, kind, x0, y0, z0, x1, y1, z1, radius, now_ms, ms);
 }
 
-/* the ones whose fall the run counts through `alive`: 1 zombie, 2 bug, 5 enemy scientist, 0 none of them */
+/* the ones whose fall the run counts through `alive`: 1 zombie, 2 bug, 5 enemy scientist, 6 BIG RIG (who counts his own), 0 none of them */
 static int enemy_kind(const ServerState *s, int i) {
     if (i <= 0 || i >= MAX_CLIENTS) return 0;
     const PlayerState *p = &s->players[i];
     if (!p->active || p->state == STATE_DEAD || p->health <= 0) return 0;
     int role = witness_ai_role_for_player(i);
-    return role == WITNESS_AI_ROLE_ZOMBIE ? 1 : role == WITNESS_AI_ROLE_GIANT_BUG ? 2 : role == WITNESS_AI_ROLE_SCIENTIST ? 5 : 0;
+    return role == WITNESS_AI_ROLE_ZOMBIE ? 1 : role == WITNESS_AI_ROLE_GIANT_BUG ? 2 : role == WITNESS_AI_ROLE_SCIENTIST ? 5 : role == WITNESS_AI_ROLE_RIG ? 6 : 0;
 }
 int bigo_run_target_kind(const ServerState *s, int i) {
     int k = enemy_kind(s, i);
@@ -308,10 +310,13 @@ int bigo_run_target_kind(const ServerState *s, int i) {
 /* what the pack, your zombies and the ultimates go for: all of those and The Men; never a citizen */
 static int is_enemy(const ServerState *s, int i) { int k = bigo_run_target_kind(s, i); return k && k != 3; }
 
+/* where a beam or a bite meets a body: its chest, and his is a long way up */
+static float chest(const BigoRun *r, const ServerState *s, int i) { return s->players[i].y + (i == r->rig.slot ? 26.0f - 9.0f * r->rig.crouch : 3.0f); }
 static float dist2(const PlayerState *a, float x, float z) { float dx = a->x - x, dz = a->z - z; return dx * dx + dz * dz; }
 
 void bigo_run_hit(BigoRun *r, ServerState *s, int slot, int amount, unsigned now_ms) {
     if (amount <= 0 || !bigo_run_target_kind(s, slot)) return;
+    if (slot == r->rig.slot && amount > rig_hit_cap()) amount = rig_hit_cap();   /* what kills anything does not kill him */
     if (r->damage) r->damage(s, slot, amount, now_ms);
     else {
         s->players[slot].health -= amount;
@@ -358,7 +363,7 @@ static int fire_laser(BigoRun *r, ServerState *s, int beams, float range, int am
         }
         if (best < 0) break;
         taken[hit] = best;
-        fx(r, BIGO_FX_LASER, h->x, h->y + 4.0f, h->z, s->players[best].x, s->players[best].y + 3.0f, s->players[best].z, 0, now_ms, 140u);
+        fx(r, BIGO_FX_LASER, h->x, h->y + 4.0f, h->z, s->players[best].x, chest(r, s, best), s->players[best].z, 0, now_ms, 140u);
     }
     for (int k = 0; k < hit; k++) hurt(r, s, taken[k], amount, now_ms);
     if (hit) r->shots[BIGO_SHOT_LASER]++;
@@ -757,6 +762,7 @@ static void clones_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now
         BigoClone *c = &r->clones[k];
         if (!c->active) continue;
         if (c->until_ms && now_ms >= c->until_ms) { ally_fall(r, c, now_ms); continue; }   /* the Crypt's crumble */
+        if (c->hp <= 0) { ally_fall(r, c, now_ms); continue; }   /* a foot came down on it (bigo_rig.c) */
         if (now_ms < c->held_ms) continue;   /* in somebody's hands, in the air, or on its back (bigo_throw.c) */
         int me = n_ally++;
         float reach = reach_all * (float)bigo_brood_reach_pct(c->strain) / 100.0f, speed = speed_all * (float)bigo_strain_speed_pct(c->strain) / 100.0f;
@@ -959,12 +965,12 @@ static void offer_cards(BigoRun *r, int most, unsigned salt) {
     }
 }
 
-/* from: 0 a level, 1 a shrine, 2 a scientist's notes */
+/* from: 0 a level, 1 a shrine, 2 a scientist's notes, 3 BIG RIG's scrap */
 static void open_offer(BigoRun *r, int from, unsigned now_ms) {
     unsigned salt = (unsigned)now_ms * 31u + (unsigned)from;
     r->choice_count = 0;
     for (int k = 0; k < BIGO_OFFERS; k++) r->choices[k] = -1;
-    r->offer_powers = bigo_offer_powers(r->level + 1, from);
+    r->offer_powers = bigo_offer_powers(r->level + 1, from == 3 ? 2 : from);
     if (r->offer_powers) offer_cards(r, 2, salt);
     if (!r->choice_count) r->offer_powers = 0;   /* you hold them all */
     while (offer_part(r, salt ^ 0x9e3779b9u) && !r->offer_powers) {}
@@ -1101,7 +1107,8 @@ int bigo_run_choose(BigoRun *r, int k, unsigned now_ms) {
     }
     r->phase = BIGO_PHASE_PLAY;
     r->last_tick_ms = now_ms;
-    if (r->pending_notes > 0) { r->pending_notes--; open_offer(r, 2, now_ms); }
+    if (r->pending_scrap > 0) { r->pending_scrap--; open_offer(r, 3, now_ms); }
+    else if (r->pending_notes > 0) { r->pending_notes--; open_offer(r, 2, now_ms); }
     else if (r->pending_levels > 0) { r->pending_levels--; open_offer(r, 0, now_ms); }
     return 1;
 }
@@ -1114,6 +1121,8 @@ static void pay(BigoRun *r, int xp, int flow) {
     r->flow += r->flow_c / 100; r->flow_c %= 100;
     if (r->flow > bigo_flow_max()) r->flow = bigo_flow_max();
 }
+
+void bigo_run_pay(BigoRun *r, int xp, int flow) { pay(r, xp, flow); }
 
 /* ---- The Men: a hard enemy on the run's clock ----------------------------------------------------------------------- */
 /* once a frame: send the next squad when it is time, hand the street its orders, count who fell */
@@ -1206,7 +1215,7 @@ static int borrowed(BigoRun *r, ServerState *s, unsigned now_ms) {
 static void end_run(BigoRun *r, unsigned now_ms) {
     r->phase = BIGO_PHASE_DEAD;
     r->end_ms = now_ms;
-    r->score = bigo_score((int)((now_ms - r->start_ms) / 1000u), r->kills, r->level);
+    r->score = bigo_score((int)((now_ms - r->start_ms) / 1000u), r->kills, r->level) + r->rig.killed * rig_score();
     if (r->score > r->best_score) r->best_score = r->score;
 }
 
@@ -1293,6 +1302,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
     bugs_tick(r, s, city, now_ms, dt);
     bigo_cars_tick(r, s, city, now_ms);
     bigo_throw_cars(r, s, city, now_ms);
+    bigo_rig_tick(r, s, city, now_ms, dt);
 
     /* kills: every enemy that went down since last frame, whoever dropped it. A zombie that vanished was
        eaten by a bug, or recycled by the director far behind you: no credit. (The recycled ones used to count; from a
@@ -1323,7 +1333,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
                         maybe_launcher(r, 4, s->players[i].x, s->players[i].y, s->players[i].z, i, now_ms);
                     }
                 }
-            } else {
+            } else if (r->kind[i] != 6) {
                 PlayerState *zp = &s->players[i];
                 if (zp->state == STATE_DEAD || zp->health <= 0) {
                     ZombieProfile prof;
@@ -1426,6 +1436,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
         r->pending_levels++;
         if (h->state != STATE_DEAD && !r->borrowed_until_ms) { h->health += bigo_level_heal(); if (h->health > r->max_hp) h->health = r->max_hp; }
     }
+    if (r->phase == BIGO_PHASE_PLAY && r->pending_scrap > 0) { r->pending_scrap--; open_offer(r, 3, now_ms); }
     if (r->phase == BIGO_PHASE_PLAY && r->pending_notes > 0) { r->pending_notes--; open_offer(r, 2, now_ms); }
     if (r->phase == BIGO_PHASE_PLAY && r->pending_levels > 0) {
         r->pending_levels--;

@@ -303,6 +303,7 @@ int  witness_ai_wall_ahead(const PlayerState *p, float yaw_deg, float reach);   
  * of its own (role SCIENTIST): the host fills in its yaw and in_fwd as a player's input would, and walls are walked round. */
 #define WITNESS_AI_OWNERS_MAX 3
 int  witness_ai_spawn_scientist(ServerState *s, int owner, float x, float y, float z, int hp);   /* the slot or -1 */
+int  witness_ai_spawn_rig(ServerState *s, float x, float y, float z);   /* the boss's slot, or -1 */
 void witness_ai_despawn_body(ServerState *s, int player_id);       /* any managed body: gone, its slot free */
 int  witness_ai_zombie_owner(int player_id);                        /* 0 = wild, or not a zombie */
 void witness_ai_set_zombie_owner(int player_id, int owner);         /* 0 lets it go */
@@ -393,6 +394,7 @@ int witness_ai_citizen_zone(int player_id);
 #define WITNESS_AI_ROLE_GIANT_BUG 3
 #define WITNESS_AI_ROLE_BIRD 4
 #define WITNESS_AI_ROLE_SCIENTIST 5
+#define WITNESS_AI_ROLE_RIG 6          /* BIG_O's boss (bigo_rig.h): a slot and nothing else; he walks himself */
 int witness_ai_role_for_player(int player_id);
 /* The yaw to MOVE a slot by. witness_ai (and citizen_actor / citizen_life) steer with a heading whose forward is
  * (sin yaw, cos yaw) -- atan2f(dx, dz) points at the target, and every wall probe here walks that way. The engine moves

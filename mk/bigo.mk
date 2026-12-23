@@ -1,6 +1,6 @@
 # BIG_O -- the arcade roguelike (2026-12-21): the procedural city (packages/world/bigo_city.c) and the run with its
 # backpack that fires when you do (packages/simulation/bigo_run.c). Sources are on LOBBY_SRC in the Makefile.
-BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
+BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_rig.c packages/simulation/bigo_rig_rules.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
 BIGO_TAPE_SRC := packages/simulation/run_tape.c packages/simulation/bigo_tape.c packages/simulation/run_tape_rules.c
 BIGO_CITY_SRC := packages/world/bigo_city.c packages/simulation/bigo_city_rules.c packages/world/terrain.c
 
@@ -61,6 +61,16 @@ test-bigo-horde: | $(BIN_DIR)
 	  $(BIGO_CITY_SRC) $(WAI_ASAN_OBJS) -o $(BIN_DIR)/bigo_horde_test $(LIBS_M)
 	./$(BIN_DIR)/bigo_horde_test
 
+# BIG RIG, the boss of the parking lots (bigo_rig.c, PARENA bigo_rig_rules): his lot, his feet, every attack and the way out of it. Seconds.
+.PHONY: test-bigo-rig regen-bigo-rig-rules
+test-bigo-rig: | $(BIN_DIR)
+	$(MAKE) --no-print-directory $(WAI_ASAN_OBJS)
+	$(CC) $(WAI_ASAN_FLAGS) packages/simulation/bigo_rig_test.c $(BIGO_RUN_SRC) \
+	  $(BIGO_CITY_SRC) $(WAI_ASAN_OBJS) -o $(BIN_DIR)/bigo_rig_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_rig_test
+regen-bigo-rig-rules:
+	scripts/gen_bigo_rig_rules.sh
+
 # The throws: whom a CLIMBER of either side picks up, where it lands, what that does, and how it goes wrong. Seconds.
 test-bigo-throw: | $(BIN_DIR)
 	$(MAKE) --no-print-directory $(WAI_ASAN_OBJS)
@@ -68,13 +78,14 @@ test-bigo-throw: | $(BIN_DIR)
 	  $(BIGO_CITY_SRC) $(WAI_ASAN_OBJS) -o $(BIN_DIR)/bigo_throw_test $(LIBS_M)
 	./$(BIN_DIR)/bigo_throw_test
 
-test-bigo: test-bigo-throw test-bigo-horde test-bigo-city test-bigo-run test-bigo-men test-bigo-cars test-bigo-rivals
+test-bigo: test-bigo-rig test-bigo-throw test-bigo-horde test-bigo-city test-bigo-run test-bigo-men test-bigo-cars test-bigo-rivals
 
 # PARENA: stdlib/shankpit/bigo_city_rules.prn, bigo_run_rules.prn and bigo_rival_rules.prn (needs ../PARENA)
 regen-bigo-rules:
 	./scripts/gen_bigo_city_rules.sh
 	./scripts/gen_bigo_run_rules.sh
 	./scripts/gen_bigo_rival_rules.sh
+	./scripts/gen_bigo_rig_rules.sh
 
 # The founder's lofts and municipal buildings -> packages/world/bigo_prefabs_gen.h
 bake-bigo-prefabs:

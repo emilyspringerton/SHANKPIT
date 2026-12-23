@@ -430,7 +430,7 @@ static void run_down(BigoRun *r, ServerState *s, int k, unsigned now_ms) {
     for (int i = foe ? 0 : 1; i < MAX_CLIENTS; i++) {
         PlayerState *p = &s->players[i];
         int kind = i == 0 ? (p->state != STATE_DEAD && p->health > 0 ? 3 : 0) : bigo_run_target_kind(s, i);
-        if (!kind || p->in_vehicle || now_ms < c->ram_until_ms[i]) continue;
+        if (!kind || kind == 6 || p->in_vehicle || now_ms < c->ram_until_ms[i]) continue;   /* (BIG RIG's feet: bigo_rig.c) */
         float dx = p->x - b->x, dz = p->z - b->z, dy = p->y - (b->y - CAR_RIDE);
         float grow = kind == 2 ? 3.0f : BODY_R;
         if (fabsf(dx * fx + dz * fz) > CAR_HALF_LEN + grow || fabsf(dx * rx + dz * rz) > CAR_HALF_WID + grow || fabsf(dy) > 5.0f) continue;

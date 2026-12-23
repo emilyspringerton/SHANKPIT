@@ -22,7 +22,7 @@
 #define NUM_CHANNELS   2        /* stereo */
 #define BUFFER_FRAMES  512
 
-#define MAX_SOUNDS     32       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher */
+#define MAX_SOUNDS     35       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn */
 #define MAX_MIX        16       /* simultaneous effect voices */
 #define MAX_CLIP_VOICES 4       /* spoken clips (TYLER VO) have their own pool, never stolen by effects */
 #define NUM_VOICES     (MAX_MIX + MAX_CLIP_VOICES)
@@ -215,6 +215,23 @@ static SoundBuf synth_tone(float hz, float dur, float amp, float decay) {
         phase  += dp;
         if (phase > 6.2831853f) phase -= 6.2831853f;
         buf_write(&b, i, s, s);
+    }
+    return b;
+}
+
+/* An air horn: three reeds, each with its harmonics; it swells, holds, and falls off as the pressure goes */
+static SoundBuf synth_truck_horn(float dur, float amp) {
+    static const float reed[3] = { 146.0f, 185.6f, 219.4f };
+    int n = (int)(SAMPLE_RATE * dur);
+    SoundBuf b = buf_alloc(n);
+    uint32_t rng = 0x51EDu;
+    for (int i = 0; i < n; i++) {
+        float t = (float)i / SAMPLE_RATE, u = (float)i / (float)n, s = 0.0f, sag = 1.0f - 0.05f * (u > 0.82f ? (u - 0.82f) / 0.18f : 0.0f);
+        for (int k = 0; k < 3; k++) for (int h = 1; h <= 6; h++) s += sinf(6.2831853f * reed[k] * sag * (float)h * t + 0.7f * (float)(k * h)) / (float)h;
+        rng = rng * 1664525u + 1013904223u;
+        float env = u < 0.05f ? u / 0.05f : u > 0.82f ? 1.0f - (u - 0.82f) / 0.18f : 1.0f;
+        s = fclampf(s * 0.42f, -1.0f, 1.0f) * 0.9f + 0.05f * (float)(int32_t)rng / 2147483648.0f;
+        buf_write(&b, i, s * env * amp, s * env * amp);
     }
     return b;
 }
@@ -664,6 +681,19 @@ void audio_init(void) {
         g_snd[31] = synth_layer(&thump, &motor);
         free(thump.buf); free(motor.buf);
     }
+    /* 32-34: BIG RIG. A step is a truck set down; a stomp is one dropped, with what it broke; the horn is three reeds a
+       little out of tune with each other, and the air going out of the tank */
+    {
+        SoundBuf body = synth_kick(92.0f, 24.0f, 0.42f, 0.95f), clank = synth_tone(311.0f, 0.22f, 0.12f, 11.0f), grit = synth_noise(0.16f, 0.22f, 16.0f);
+        SoundBuf two = synth_layer(&body, &clank);
+        g_snd[32] = synth_layer(&two, &grit);
+        free(body.buf); free(clank.buf); free(grit.buf); free(two.buf);
+        SoundBuf drop = synth_kick(120.0f, 14.0f, 1.25f, 1.0f), rubble = synth_noise(1.0f, 0.62f, 4.2f), ring = synth_tone(147.0f, 0.7f, 0.16f, 6.0f);
+        two = synth_layer(&drop, &rubble);
+        g_snd[33] = synth_layer(&two, &ring);
+        free(drop.buf); free(rubble.buf); free(ring.buf); free(two.buf);
+        g_snd[34] = synth_truck_horn(1.7f, 0.62f);
+    }
 
     {
         const char *chain = getenv("SHANKPIT_SOUND_CHAIN");
@@ -783,6 +813,13 @@ void audio_play_explosion(float sx, float sy, float sz, float lx, float ly, floa
     float lgain, rgain;
     spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
     play_sound(30, lgain, rgain);
+}
+
+void audio_play_rig(int kind, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {
+    if (!g_dev || !g_mutex || kind < 0 || kind > 2) return;
+    float lgain, rgain, k = 0.4f;   /* there is a great deal of him: he carries two and a half times as far as a gun */
+    spatial_gains(lx + (sx - lx) * k, ly + (sy - ly) * k, lz + (sz - lz) * k, lx, ly, lz, lyaw, &lgain, &rgain);
+    play_sound(32 + kind, lgain, rgain);
 }
 
 /* The wind bed. Called every frame with numbers PARENA's weather rules already resolved (gain 0..1,

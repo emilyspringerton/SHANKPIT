@@ -106,6 +106,15 @@ static const TapeField FX[] = { I(kind), PUT(x0), PUT(y0), PUT(z0), PUT(x1), PUT
 #define S ShieldPack
 static const TapeField PACK[] = { I(active), PUT(x), PUT(y), PUT(z) };
 #undef S
+#define S BigoRig
+#define F2(m) F_(S, 0, m, TAPE_F32, TAPE_PLACE, TAPE_LERP, 2)
+static const TapeField RIG[] = {
+    AT(x), AT(y), AT(z), ANG(yaw), F2(foot_x), F2(foot_y), F2(foot_z), SH(crouch), ANG(lean), ANG(twist), SH(arm), ANG(aim_pitch), ANG(spin), AT(aim_x), AT(aim_y), AT(aim_z),
+    I(hp), I(act), AT(mark_x), AT(mark_y), AT(mark_z), MS(mark_ms), I(state), I(slot), I(max_hp), I(mad), MS(state_ms), MS(act_ms), PUT(ring_x), PUT(ring_y), PUT(ring_z), PUT(ring_m), MS(ring_ms), I(kind_ring),
+    MS(shook_ms), I(shook), MS(horn_ms), MS(dead_ms), I(steps), I(stomps), I(bursts), I(leaps), I(cell_x), I(cell_z), I(woken), I(killed), I(clears), INTS(cleared, BIGO_RIG_LOTS * 2),
+};
+#undef F2
+#undef S
 typedef struct { int on; WitnessAiPheromoneView v; } Scent;
 #define S Scent
 static const TapeField SCENT[] = { AT(v.x), AT(v.y), AT(v.z), SHS(v.spin), I(on), I(v.landed), SHS(v.age_s), SHS(v.detect_radius) };
@@ -125,13 +134,13 @@ static const TapeField RUN[] = {
     I(launcher), I(launcher_drop.strain), PUT(launcher_drop.x), PUT(launcher_drop.y), PUT(launcher_drop.z), SHS(climbed_ms), INTS(card_used, BIGO_CARD_COUNT),
     MS(freeze_until_ms), MS(will_until_ms), I(will_tier), I(will_hp), I(bugs_spawned), I(bugs_killed), I(bug_molts), I(bug_meals), I(risen),
     INTS(shots, BIGO_SHOT_KINDS), I(clone_bites), I(crates), I(shrines), I(fx_head), MS(toast_until_ms), I(packs_dropped), I(packs_taken), PUT(pack_x), PUT(pack_y), PUT(pack_z),
-    I(music_going), I(music_chase), I(men_level), I(men_on), I(men_due), I(men_squads), I(citizens_killed), I(men_killed), I(men_shots), I(hp_men),
+    I(music_going), I(music_chase), I(men_level), I(men_on), I(men_due), I(men_squads), I(citizens_killed), I(men_killed), I(men_shots), I(hp_men), MS(rig_hit_ms),
     { "cars_rammed", offsetof(S, cars.rammed), 0, TAPE_I32, 0, 0, 0 }, { "cars_wrecked", offsetof(S, cars.wrecked), 0, TAPE_I32, 0, 0, 0 },
     { "toast", offsetof(S, toast), 0, TAPE_U8, 0, 0, 80 },
 };
 #undef S
 #define N(a) (int)(sizeof a / sizeof *a)
-enum { T_HERO, T_BODY, T_CAR, T_SHOT, T_RUN, T_ALLY, T_BUG, T_RIVAL, T_STRAND, T_LUMP, T_THROW, T_TOSS, T_FX, T_PACK, T_SCENT, T_SKY, T_ALL };
+enum { T_HERO, T_BODY, T_CAR, T_SHOT, T_RUN, T_ALLY, T_BUG, T_RIVAL, T_STRAND, T_LUMP, T_THROW, T_TOSS, T_FX, T_PACK, T_SCENT, T_SKY, T_RIG, T_ALL };
 static const TapeTable TABLES[T_ALL] = {
     { "hero", 1, 1, HERO, N(HERO), NULL },             { "body", MAX_CLIENTS, 0, BODY, N(BODY), "active" },
     { "car", MAX_BUGGIES, 0, CAR, N(CAR), "active" },  { "shot", MAX_PROJECTILES, 0, SHOT, N(SHOT), "active" },
@@ -141,6 +150,7 @@ static const TapeTable TABLES[T_ALL] = {
     { "throw", BIGO_THROWS_MAX, 0, THROW, N(THROW), "state" },      { "toss", 1, 0, TOSS, N(TOSS), "state" },
     { "fx", BIGO_FX_MAX, 0, FX, N(FX), "kind" },       { "pack", SHIELD_PACK_MAX, 0, PACK, N(PACK), "active" },
     { "scent", 4, 0, SCENT, N(SCENT), "on" },          { "sky", 1, 0, SKY, N(SKY), NULL },
+    { "rig", 1, 0, RIG, N(RIG), "state" },
 };
 enum { E_BUILT, E_HIT, E_BLAST, E_BOOM, E_TOOK, E_REFLUX, E_ALL };
 #define P TAPE_PLACE
@@ -250,6 +260,7 @@ void bigo_tape_world(const ServerState *s, const BigoRun *r, const BigoCity *c, 
     for (int i = 0; i < SHIELD_PACK_MAX; i++) ROW(T_PACK, i, shield_packs_get(i), NULL);
     for (int i = 0; i < 4; i++) { Scent v; memset(&v, 0, sizeof v); v.on = witness_ai_pheromone_view(i, &v.v); ROW(T_SCENT, i, &v, NULL); }
     ROW(T_SKY, 0, &s->story_clock, NULL);
+    ROW(T_RIG, 0, &r->rig, NULL);
 #undef ROW
     if (r->phase != BIGO_PHASE_DEAD) R.dead_ms = 0; else if (!R.dead_ms) R.dead_ms = R.now_ms;
     if (o->failed) { bigo_tape_stop(r, BIGO_TAPE_DISK); return; }
@@ -329,7 +340,7 @@ int bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoC
         p->id = i;
         if (p->current_weapon < 0 || p->current_weapon >= MAX_WEAPONS) p->current_weapon = 0;
         if (!i) continue;
-        if (m.is.role1 < 0 || m.is.role1 > WITNESS_AI_ROLE_SCIENTIST + 1) m.is.role1 = 0;
+        if (m.is.role1 < 0 || m.is.role1 > WITNESS_AI_ROLE_RIG + 1) m.is.role1 = 0;
         if (m.is.strain < 0 || m.is.strain >= BIGO_STRAINS) m.is.strain = 0;
         if (m.is.cls < 0 || m.is.cls >= ZCLASS_COUNT) m.is.cls = 0;
         *witness_ai_puppet(i) = m.is;
@@ -360,6 +371,10 @@ int bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoC
     for (int i = 0; i < 4; i++) { Scent v; memset(&v, 0, sizeof v); ROW(T_SCENT, i, &v, NULL); witness_ai_puppet_scent(i, v.on ? &v.v : NULL, (unsigned)(h->scent_ms > 0 ? h->scent_ms : 0)); }
     ROW(T_SKY, 0, &s->story_clock, NULL);
     if ((int)s->story_clock.weather < 0 || s->story_clock.weather > DNC_STORM) s->story_clock.weather = DNC_CLEAR;
+    ROW(T_RIG, 0, &r->rig, NULL);
+    if (r->rig.slot < 0 || r->rig.slot >= MAX_CLIENTS) r->rig.slot = 0;
+    if (r->rig.state < 0 || r->rig.state > BIGO_RIG_DOWN) r->rig.state = BIGO_RIG_NONE;
+    if (r->rig.clears < 0) r->rig.clears = 0;
 #undef ROW
     return !tape_in_over(&Q);
 }

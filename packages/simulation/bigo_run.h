@@ -25,6 +25,7 @@
  *            know where you are, shoot, and later drive. A hard enemy, no more: nothing calls them and nothing hides you.
  *   CARS     BEDROCK RACERS rally cars stand in the streets (F in and out): run the horde down; the bodywork takes most
  *            of what is thrown at you until it burns.
+ *   BIG RIG  a boss to every parking lot (bigo_rig.h): fifty metres of truck. He keeps to it.
  *   DEAD     the run is over: time, kills, level, score, best. A new run is a new city seed.
  *
  * The host (apps/lobby) owns the world: it pauses the simulation while bigo_run_paused(), applies damage through the
@@ -35,6 +36,7 @@
 
 #include "../common/protocol.h"
 #include "../world/bigo_city.h"
+#include "bigo_rig.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -178,9 +180,9 @@ typedef struct {
     int ult;                                   /* BIGO_ULT_*, -1 until drafted */
     int choices[BIGO_OFFERS];                  /* DRAFT: ultimates; OFFER: BIGO_CARD_* or BIGO_CHOICE_PART(BIGO_PART_*); -1 = empty */
     int choice_count;
-    int offer_from;                            /* 0 a level, 1 a shrine, 2 a scientist's notes */
+    int offer_from;                            /* 0 a level, 1 a shrine, 2 a scientist's notes, 3 what was left of BIG RIG */
     int offer_powers;                          /* this one is two powers beside a part */
-    int pending_levels, pending_notes;
+    int pending_levels, pending_notes, pending_scrap;
     int part[BIGO_PART_COUNT];                 /* the backpack: each part's level, 0 = you do not have it */
     int last_part;                             /* the newest (the HUD lights it) */
     unsigned char have[BIGO_CARD_COUNT];       /* the cards you hold, 0 / 1 */
@@ -263,6 +265,7 @@ typedef struct {
     int hp_men;                                /* the hero's last hit was a Man's bullet */
     unsigned char person[MAX_CLIENTS];         /* last frame: 0 no, 1 citizen, 2 Man, 3 Man at the wheel (alive) */
     BigoCars cars;
+    BigoRig rig; unsigned rig_hit_ms;          /* the boss of the nearest parking lot (bigo_rig.h); when he last hurt you */
 } BigoRun;
 
 /* A new run (draft first). seed also seeds the city; best_score is carried in by the host. */
@@ -277,11 +280,13 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms);
 /* Q: spend all Flow on the drafted Ultimate (tier = flow / 100). aim_yaw in degrees. 1 if it fired */
 int  bigo_run_fire_ultimate(BigoRun *r, ServerState *s, float aim_yaw, unsigned now_ms);
 
-/* bodies in the city: 1 zombie, 2 giant bug, 3 citizen, 4 Man, 5 enemy scientist, 0 nobody (dead, or not a body) */
+/* bodies in the city: 1 zombie, 2 giant bug, 3 citizen, 4 Man, 5 enemy scientist, 6 BIG RIG, 0 nobody (dead, or not a body) */
 int  bigo_run_target_kind(const ServerState *s, int slot);
 /* the run's own hit on anybody (the pack, a car) */
 void bigo_run_hit(BigoRun *r, ServerState *s, int slot, int amount, unsigned now_ms);
 void bigo_run_toast(BigoRun *r, unsigned now_ms, const char *msg);
+void bigo_run_pay(BigoRun *r, int xp, int flow);   /* for something you did */
+void bigo_rig_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt);   /* bigo_rig.c; by bigo_run_tick */
 void bigo_run_fx(BigoRun *r, int kind, float x0, float y0, float z0, float x1, float y1, float z1, float radius, unsigned now_ms, unsigned ms);
 void bigo_run_strand(BigoRun *r, float x, float y, float z, int strain, unsigned now_ms);   /* a strand of DNA on the ground */
 
@@ -298,6 +303,7 @@ void bigo_horde_tick(BigoRun *r, ServerState *s, unsigned now_ms);         /* ca
 void bigo_horde_forget(void);                                              /* the run is over: the city stops looking for them */
 /* clone k of your horde chooses its fight and goes to it (bigo_run_tick); how far off its target is now, 1e9 with none */
 float bigo_horde_step(BigoRun *r, ServerState *s, const BigoCity *city, int k, unsigned now_ms, float dt);
+void bigo_throw_floor(BigoRun *r, int b, float dx, float dz, float push, unsigned until_ms);   /* body b (below): knocked flat, sliding along (dx, dz) */
 void bigo_throw_cars(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms);   /* TITANs and cars; by bigo_run_tick */
 float bigo_run_jet_left(const BigoRun *r);   /* 0..1 of the tank */
 /* throws. b is a body: a player slot, or MAX_CLIENTS + k for clone k */

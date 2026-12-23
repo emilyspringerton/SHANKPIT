@@ -677,6 +677,10 @@ static PhysWeaponHitHook g_phys_weapon_hit_hook = NULL;
 static inline void phys_set_groove_hooks(PhysGrooveHook groove, PhysWeaponHitHook hit) {
     g_phys_groove_hook = groove; g_phys_weapon_hit_hook = hit;
 }
+/* A body that two spheres cannot stand for (BIG_O's boss, fifty metres of legs and gun) has body_scale < 0, and whoever put it
+   there answers for it: 0 a miss, 1 a hit, 2 its head, and how far along the ray. Explosions leave it to the map-blast hook. */
+typedef int (*PhysBodyRayHook)(const PlayerState *target, float ox, float oy, float oz, float dx, float dy, float dz, float *dist);
+static PhysBodyRayHook g_phys_body_ray_hook __attribute__((unused)) = NULL;
 /* g_local_match_reset_hook -- called at the top of every local_init_match (packages/simulation/
    local_game.h) so world state that lives outside ServerState (destructible brick,
    packages/simulation/brick_world.h) is reset with the match instead of leaking a previous round's
@@ -3510,6 +3514,7 @@ static inline float phys_sample_ground_height(float x, float z, int *out_source_
 
 int check_hit_location(float ox, float oy, float oz, float dx, float dy, float dz, PlayerState *target) {
     if (!target->active) return 0;
+    if (target->body_scale < 0.0f) { float at = 0.0f; return g_phys_body_ray_hook ? g_phys_body_ray_hook(target, ox, oy, oz, dx, dy, dz, &at) : 0; }
     float tx = target->x; float tz = target->z;
     float big = target->body_scale > 0.0f && !target->in_vehicle ? target->body_scale : 1.0f;
     float h_size = target->in_vehicle ? 4.0f : HEAD_SIZE * big;
@@ -3573,7 +3578,10 @@ static inline int phys_try_melee_strike(PlayerState *attacker, PlayerState *targ
         float kx = attacker->x - targets[i].x;
         float ky = attacker->y - targets[i].y;
         float kz = attacker->z - targets[i].z;
-        if ((kx*kx + ky*ky + kz*kz) > MELEE_RANGE_SQ + 22.0f) continue;
+        if (targets[i].body_scale < 0.0f) {   /* its host knows where its nearest foot is */
+            float at = 0.0f;
+            if (!g_phys_body_ray_hook || !g_phys_body_ray_hook(&targets[i], attacker->x, attacker->y + EYE_HEIGHT, attacker->z, dx, dy, dz, &at) || at > 9.0f) continue;
+        } else if ((kx*kx + ky*ky + kz*kz) > MELEE_RANGE_SQ + 22.0f) continue;
 
         int hit_type = check_hit_location(attacker->x, attacker->y + EYE_HEIGHT, attacker->z, dx, dy, dz, &targets[i]);
         if (hit_type <= 0) continue;

@@ -269,6 +269,14 @@ int bigo_city_street_y(const BigoCity *c, float x, float z, float *y) {
     return 1;
 }
 
+float bigo_city_ground_y(const BigoCity *c, float x, float z) {
+    float y;
+    if (bigo_city_street_y(c, x, z, &y)) return y;
+    int bx = bigo_city_block_of(c, x), bz = bigo_city_block_of(c, z), m = bigo_city_level(c, bx, bz);
+    for (int k = 1; k < 4; k++) { int l = bigo_city_level(c, bx + (k & 1), bz + (k >> 1)); if (l < m) m = l; }
+    return (float)(m * c->terrace);   /* emit_block_ground's own rule: the lowest corner */
+}
+
 static int sgn(int v) { return (v > 0) - (v < 0); }
 int bigo_city_route(const BigoCity *c, float fx, float fz, float tx, float tz, float *wx, float *wz) {
     float s = (float)c->street * 0.5f, P = (float)c->pitch;

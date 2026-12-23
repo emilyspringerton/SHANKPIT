@@ -159,6 +159,11 @@ static void floor_it(BigoRun *r, int b, float dx, float dz, float d, unsigned un
     else { r->z_kx[b] = dx * push; r->z_kz[b] = dz * push; r->z_down_ms[b] = until; }
     hold(r, b, until);
 }
+void bigo_throw_floor(BigoRun *r, int b, float dx, float dz, float push, unsigned until) {
+    if (b >= MAX_CLIENTS) { int k = b - MAX_CLIENTS; r->c_kx[k] = dx * push; r->c_kz[k] = dz * push; r->c_down_ms[k] = until; }
+    else { r->z_kx[b] = dx * push; r->z_kz[b] = dz * push; r->z_down_ms[b] = until; }
+    hold(r, b, until);
+}
 
 /* ---- the landing ----------------------------------------------------------------------------------------------------- */
 static void slam(BigoRun *r, ServerState *s, BigoThrow *t, unsigned now_ms) {

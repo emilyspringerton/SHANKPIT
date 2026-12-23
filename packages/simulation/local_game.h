@@ -2467,7 +2467,7 @@ static void explode_splash(float ex, float ey, float ez, unsigned char scene_id,
     }
     for (int t = 0; t < MAX_CLIENTS; t++) {
         PlayerState *target = &local_state.players[t];
-        if (!target->active || target->state == STATE_DEAD) continue;
+        if (!target->active || target->state == STATE_DEAD || target->body_scale < 0.0f) continue;   /* (the blast hook's own) */
         if (target->scene_id != scene_id) continue;
         float dx = target->x - ex;
         float dy = (target->y + EYE_HEIGHT) - ey;

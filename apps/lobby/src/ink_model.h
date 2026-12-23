@@ -11,7 +11,7 @@
 #ifndef SHANKPIT_INK_MODEL_H
 #define SHANKPIT_INK_MODEL_H
 
-enum { INK_SHEET_BODY = 0, INK_SHEET_GUN, INK_SHEET_CITY, INK_SHEETS };
+enum { INK_SHEET_BODY = 0, INK_SHEET_GUN, INK_SHEET_CITY, INK_SHEET_RIG, INK_SHEETS };
 
 /* the body sheet, 8 x 4 */
 enum { INK_FLAT = 0, INK_PLAIN, INK_SKIN, INK_CHEST, INK_ABS, INK_BACK, INK_FACE, INK_HEAD,
@@ -23,6 +23,9 @@ enum { INK_STEEL = 0, INK_PANEL, INK_VENT, INK_FLUTE, INK_WOOD, INK_CHECKER, INK
 /* the city sheet, 4 x 4: things on walls and streets (city_look.h), in their own colours, clear round them */
 enum { INK_WINDOW = 0, INK_BOARDED, INK_ROLLER, INK_DOOR, INK_POSTER_O, INK_POSTER_MEN, INK_TAG_BIGO, INK_TAG_SKULL,
        INK_GRILLE, INK_MANHOLE, INK_PATCH, INK_CRACK, INK_STAIN, INK_DRAIN, INK_NUMBER, INK_LITTER, INK_CITY_CELLS };
+
+/* the truck sheet, 4 x 4 with room to spare (bigo_rig_draw.c): paint that has been out in the weather for years, and what is under it */
+enum { INK_PAINT = 0, INK_DOOR_PANEL, INK_RADIATOR, INK_TREAD, INK_HUB, INK_FRAME, INK_HAZARD, INK_SCREEN, INK_RAM, INK_CHROME, INK_LOUVRE, INK_GREASE, INK_RIG_CELLS };
 
 typedef struct { unsigned char side, front, back, cap; } InkCells;
 

@@ -31,6 +31,9 @@ void audio_play_weapon(int weapon_idx,
 void audio_play_explosion(float sx, float sy, float sz,
                           float lx, float ly, float lz, float lyaw);
 
+/* BIG RIG (BIG_O's boss): kind 0 a step, 1 a stomp, 2 his horn. Carries a long way */
+void audio_play_rig(int kind, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
+
 /* Play a melodic footstep note at the given world position.
  * step_index cycles through the pentatonic scale. */
 void audio_play_footstep(float sx, float sy, float sz,

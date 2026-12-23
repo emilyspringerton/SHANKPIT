@@ -114,6 +114,8 @@ int bigo_city_district_of(const BigoCity *c, int bx, int bz);
 /* The street surface under (x, z): 1 and *y when (x, z) is on a street or a crossing (the ramps included), 0 inside
  * a block. Exact (the same numbers emit_street lays down); the zombie director's floor hook. */
 int bigo_city_street_y(const BigoCity *c, float x, float z, float *y);
+/* the ground under (x, z) anywhere: the street, or the block's own floor (what stands on the block is not looked at) */
+float bigo_city_ground_y(const BigoCity *c, float x, float z);
 /* Where something on the streets at (fx, fz) should head next to reach (tx, tz): the next crossing along the street
  * grid (a Manhattan route, which never meets a terrace wall), or 0 for "go straight" (close, off the street, or on
  * the target's own street). The zombie director's route hook. */

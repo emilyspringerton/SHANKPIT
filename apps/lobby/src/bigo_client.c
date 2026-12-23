@@ -2,6 +2,7 @@
 #include "bigo_client.h"
 #include "game_hud.h"
 #include "bigo_bodies.h"
+#include "bigo_rig_draw.h"
 #include "../../../packages/simulation/bigo_rivals.h"
 #include "../../../packages/simulation/witness_ai.h"
 
@@ -395,6 +396,9 @@ void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float
         draw_bug(f->x0, f->y0, f->z0, f->x1, (int)f->y1, 0.0f, 0.0f, now_ms, 1, 0.55f * (1.0f - u * u));
         glDepthMask(GL_TRUE);
     }
+    /* BIG RIG, and what he does to the ground */
+    bigo_rig_draw(&r->rig, now_ms);
+    bigo_rig_draw_ground(&r->rig, c, now_ms);
     /* the pack's shots and the ultimates */
     glDepthMask(GL_FALSE);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE);
@@ -599,7 +603,7 @@ static void wrap_text(const char *s, float cx, float y, float size, int width_ch
 static void draw_cards(const BigoRun *r, const ServerState *s, unsigned now_ms) {
     rect2d(0, 0, 1280, 720, 0.0f, 0.0f, 0.02f, 0.62f);
     int draft = r->phase == BIGO_PHASE_DRAFT;
-    text2d_c(draft ? "BIG O" : r->offer_from == 1 ? "SHRINE" : r->offer_from == 2 ? "THEIR NOTES" : "LEVEL UP", 640, 640, 5.0f, k_gold[0], k_gold[1], k_gold[2]);
+    text2d_c(draft ? "BIG O" : r->offer_from == 1 ? "SHRINE" : r->offer_from == 2 ? "THEIR NOTES" : r->offer_from == 3 ? "BIG RIG'S SCRAP" : "LEVEL UP", 640, 640, 5.0f, k_gold[0], k_gold[1], k_gold[2]);
     text2d_c(draft ? "CHOOSE YOUR ULTIMATE. KILLS FILL FLOW: Q SPENDS IT AT 100 200 300"
                    : r->offer_powers ? "TWO POWERS, EACH WITH ITS PRICE. OR A PART, AND NO PRICE"
                    : "A PART FOR THE BACKPACK. IT FIRES WHEN YOU DO", 640, 596, 1.8f, 0.9f, 0.9f, 0.95f);
@@ -775,6 +779,21 @@ static void draw_raise(const BigoRun *r, int why, int n) {
     }
 }
 
+/* the boss's bar, under the clock: how much of him there is, and the notch where he gets angry */
+static void draw_rig_bar(const BigoRun *r, unsigned now_ms) {
+    const BigoRig *g = &r->rig;
+    if (r->phase != BIGO_PHASE_PLAY || !(bigo_rig_fighting(g) || g->state == BIGO_RIG_HOME) || g->max_hp <= 0) return;
+    float f = (float)g->hp / (float)g->max_hp, rise = g->state == BIGO_RIG_RISING ? (float)(now_ms - g->state_ms) / 2200.0f : 1.0f, hit = now_ms - g->hurt_ms < 90u ? 0.25f : 0.0f;
+    if (rise < 1.0f && f >= 0.999f) f *= rise;             /* it fills as he gets up */
+    if (f < 0.0f) f = 0.0f;
+    if (f > 1.0f) f = 1.0f;
+    gh_panel(400, 624, 480, 42);
+    text2d_c(g->state == BIGO_RIG_HOME ? "BIG RIG  IS GOING HOME" : g->mad ? "BIG RIG  IS MAD" : bigo_rig_name(), 640, 663, 2.0f, 1.0f, g->mad ? 0.35f : 0.62f, g->mad ? 0.2f : 0.25f);
+    rect2d(412, 630, 456, 11, 0.0f, 0.0f, 0.0f, 0.75f);
+    rect2d(414, 632, 452.0f * f, 7, 0.95f + hit, (g->mad ? 0.16f : 0.45f) + hit, 0.08f + hit, 0.98f);
+    if (!g->mad) rect2d(414.0f + 226.0f, 630, 2, 11, 1.0f, 1.0f, 1.0f, 0.55f);
+}
+
 void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, const PlayerState *hero, unsigned now_ms) {
     if (!r) return;
     begin2d();
@@ -843,10 +862,15 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
             else if (kind == 4) gh_map_dot(q->x, q->z, 3.2f, 1.0f, 1.0f, 1.0f, 1);
         }
         for (int k = 0; k < BIGO_CLONES_MAX; k++) if (r->clones[k].active && r->clones[k].kind == BIGO_ALLY_BROOD) gh_map_dot(r->clones[k].x, r->clones[k].z, 2.0f, 0.25f, 0.85f, 1.0f, 0);
+        if (r->rig.state != BIGO_RIG_NONE && r->rig.state != BIGO_RIG_DOWN) {   /* the lot he keeps, and him: at the rim until you are near */
+            int up = bigo_rig_fighting(&r->rig);
+            gh_map_dot(r->rig.x, r->rig.z, 7.0f, 1.0f, 0.42f, 0.08f, 1); gh_map_dot(r->rig.x, r->rig.z, 3.0f, up ? 1.0f : 0.25f, up ? 0.1f + 0.8f * (float)((now_ms / 300u) & 1u) : 0.1f, 0.05f, 1);
+        }
         if (r->launcher_drop.strain) gh_map_dot(r->launcher_drop.x, r->launcher_drop.z, 3.2f, 1.0f, 0.45f, 0.2f, 1);
         snprintf(under, sizeof under, "%s", bigo_city_district_name(bigo_city_district_of(c, bx, bz)));
         gh_map_end(under);
     }
+    draw_rig_bar(r, now_ms);
     /* what they did to you: the edges of the screen */
     if (now_ms < r->frost_until_ms || now_ms < r->rot_until_ms) {
         int cold = now_ms < r->frost_until_ms;
@@ -891,7 +915,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
     if (now_ms < r->will_until_ms) text2d_c("UNBREAKABLE", 640, 470, 2.0f, 1.0f, 0.95f, 0.6f);
     if (r->phase == BIGO_PHASE_DEAD) {
         rect2d(0, 0, 1280, 720, 0.12f, 0.0f, 0.0f, 0.6f);
-        text2d_c(r->hp_men ? "SILENCED BY THE MEN" : "THE CITY TOOK YOU", 640, 520, 4.5f, 1.0f, 0.35f, 0.3f);
+        text2d_c(r->rig_hit_ms && r->end_ms - r->rig_hit_ms < 1200u ? "FLATTENED BY BIG RIG" : r->hp_men ? "SILENCED BY THE MEN" : "THE CITY TOOK YOU", 640, 520, 4.5f, 1.0f, 0.35f, 0.3f);
         snprintf(buf, sizeof buf, "%02u:%02u   %d KILLS   LEVEL %d", t_ms / 60000u, (t_ms / 1000u) % 60u, r->kills, r->level + 1);
         text2d_c(buf, 640, 440, 2.4f, 1.0f, 1.0f, 1.0f);
         snprintf(buf, sizeof buf, "SCORE %d", r->score);
@@ -909,6 +933,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         snprintf(buf, sizeof buf, "THE MEN  %d KILLED   CITIZENS  %d KILLED   %d RUN DOWN", r->men_killed, r->citizens_killed,
                  r->cars.rammed);
         text2d_c(buf, 640, 256, 1.5f, 1.0f, 0.75f, 0.45f);
+        if (r->rig.killed) { snprintf(buf, sizeof buf, "BIG RIG  %d SCRAPPED", r->rig.killed); text2d_c(buf, 640, 334, 1.5f, 1.0f, 0.55f, 0.2f); }
         text2d_c("R  A NEW CITY        ESC  BACK", 640, 230, 2.2f, 1.0f, 1.0f, 1.0f);
     }
     end2d();

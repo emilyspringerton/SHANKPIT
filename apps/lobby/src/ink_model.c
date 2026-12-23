@@ -313,8 +313,71 @@ static void paint_city(Pad *p, int cell) {
     }
 }
 
+/* ---- a truck ---- */
+static void rivets(Pad *p, int n, float inset) {
+    for (int i = 0; i < n; i++) for (int s = 0; s < 4; s++) {
+        float a = inset + (1.0f - 2.0f * inset) * ((float)i + 0.5f) / (float)n, x = s < 2 ? a : s == 2 ? inset * 0.75f : 1.0f - inset * 0.75f, y = s < 2 ? (s ? inset * 0.75f : 1.0f - inset * 0.75f) : a;
+        pad_shade(p, x, y - 0.006f, 0.024f, 0.024f, 0.30f); pad_shade(p, x - 0.004f, y + 0.005f, 0.014f, 0.014f, 1.9f);
+    }
+}
+static void runs(Pad *p, int n) {                   /* rust that has run down from where it began */
+    for (int i = 0; i < n; i++) {
+        float x = h2(i, 61, p->seed), y = 0.35f + 0.62f * h2(i, 62, p->seed), l = 0.12f + 0.30f * h2(i, 63, p->seed), w = 0.012f + 0.028f * h2(i, 64, p->seed);
+        pad_stain(p, x, y, w * 1.7f, w * 1.5f, 0.70f, 0.42f, 0.28f, 0.95f); pad_stain(p, x, y - l * 0.5f, w * 0.8f, l * 0.5f, 0.82f, 0.56f, 0.40f, 0.70f);
+    }
+}
+static void chips(Pad *p, int n) {                  /* the paint is gone: grey steel, inked where it broke off */
+    for (int i = 0; i < n; i++) {
+        float cx = h2(i, 71, p->seed), cy = h2(i, 72, p->seed), r = 0.020f + 0.060f * h2(i, 73, p->seed) * h2(i, 74, p->seed);
+        if (h2(i, 75, p->seed) < 0.6f) { if (h2(i, 76, p->seed) < 0.5f) cx = cx < 0.5f ? 0.03f : 0.97f; else cy = cy < 0.5f ? 0.03f : 0.97f; }   /* it goes at the edges first */
+        EACH_IN(p, cx - 2.4f * r, cy - 2.4f * r, cx + 2.4f * r, cy + 2.4f * r) { AT(p);
+            float dx = u - cx, dy = v - cy, d = sqrtf(dx * dx + dy * dy) / r + 1.1f * (noise(u * 26.0f, v * 26.0f, p->seed + 77) - 0.5f);
+            if (d < 1.0f) { float l = 0.299f * (float)q[0] + 0.587f * (float)q[1] + 0.114f * (float)q[2]; q[0] = u8(l * 0.50f); q[1] = u8(l * 0.72f); q[2] = u8(l * 0.98f); }
+            else if (d < 1.0f + 0.010f / r) mul(q, 0.34f, 0.34f, 0.34f); }
+    }
+}
+static void paint_rig(Pad *p, int cell) {
+    pad_fill(p, 0.80f, 0.20f, 0.05f);
+    switch (cell) {
+    case INK_PAINT: pad_mosaic(p, 24, 0.24f); runs(p, 9); chips(p, 26); pad_scratches(p, 14, 0.12f, 1.35f); pad_scratches(p, 9, 0.16f, 0.6f); PATH(p, W * 0.6f, 0.0f, 0.70f, 1.0f, 0.71f); rivets(p, 7, 0.06f); pad_edge(p, W, 1.6f); return;
+    case INK_DOOR_PANEL:                             /* a cab door: its seam, its handle, a stripe, a step */
+        pad_mosaic(p, 24, 0.22f);
+        EACH(p) { AT(p); if (v > 0.40f && v < 0.52f) mul(q, 1.16f, 1.60f, 2.2f); else if (v > 0.36f && v < 0.38f) mul(q, 1.16f, 1.60f, 2.2f); }
+        runs(p, 7); chips(p, 20);
+        PATH(p, W, 0.12f, 0.08f, 0.12f, 0.92f, 0.20f, 0.96f, 0.80f, 0.96f, 0.88f, 0.88f, 0.88f, 0.08f, 0.12f, 0.08f);
+        pad_shade(p, 0.76f, 0.58f, 0.09f, 0.035f, 0.25f); PATH(p, W * 0.8f, 0.68f, 0.60f, 0.84f, 0.60f); pad_scratches(p, 12, 0.14f, 1.35f); rivets(p, 6, 0.05f); pad_edge(p, W, 1.6f); return;
+    case INK_RADIATOR:                               /* the grille: bars with the dark between them, some of them bent */
+        EACH(p) { AT(p); float a = u * 11.0f + 0.5f * (noise(u * 3.0f, v * 4.0f, p->seed + 5) - 0.5f) * (v < 0.4f ? 1.6f : 0.4f), f = a - floorf(a); if (u < 0.07f || u > 0.93f || v < 0.06f || v > 0.94f) continue; if (f < 0.46f) mul(q, 0.10f, 0.10f, 0.12f); else if (f < 0.60f) mul(q, 1.3f, 1.3f, 1.3f); else if (f > 0.90f) mul(q, 0.55f, 0.55f, 0.55f); }
+        pad_shade(p, 0.66f, 0.24f, 0.18f, 0.16f, 0.30f); rust(p, 5); PATH(p, W * 1.3f, 0.06f, 0.5f, 0.94f, 0.5f); pad_edge(p, W * 1.8f, 1.6f); return;
+    case INK_TREAD:                                  /* lugs, a groove round the middle, mud */
+        EACH(p) { AT(p); float a = u * 5.0f + (v < 0.5f ? v : 1.0f - v) * 1.6f, f = a - floorf(a), e = fabsf(v - 0.5f); if (f < 0.20f) mul(q, 0.22f, 0.22f, 0.24f); else if (f < 0.30f) mul(q, 1.3f, 1.3f, 1.3f); if (e < 0.035f) mul(q, 0.25f, 0.25f, 0.27f); }
+        for (int i = 0; i < 4; i++) pad_stain(p, h2(i, 1, p->seed), h2(i, 2, p->seed), 0.12f, 0.10f, 1.7f, 1.4f, 1.05f, 0.6f);
+        pad_edge(p, W, 1.2f); return;
+    case INK_HUB:                                    /* the wheel from the side: rubber, rim, ten nuts */
+        EACH(p) { AT(p); float dx = u - 0.5f, dy = v - 0.5f, d = sqrtf(dx * dx + dy * dy);
+            if (d > 0.30f) { float a = atan2f(dy, dx) * 3.8197f, f = a - floorf(a); mul(q, 0.30f, 0.30f, 0.32f); if (d > 0.43f && f < 0.3f) mul(q, 0.5f, 0.5f, 0.5f); }
+            else if (d > 0.275f) mul(q, 0.20f, 0.20f, 0.22f); else if (d > 0.235f) mul(q, 1.35f, 1.35f, 1.35f); else if (d < 0.075f) mul(q, 1.2f, 1.2f, 1.2f); else if (d < 0.090f) mul(q, 0.2f, 0.2f, 0.2f); else mul(q, 0.78f, 0.74f, 0.70f); }
+        for (int i = 0; i < 10; i++) { float a = 0.62832f * (float)i; pad_shade(p, 0.5f + 0.165f * cosf(a), 0.5f + 0.165f * sinf(a), 0.030f, 0.030f, 0.22f); pad_shade(p, 0.496f + 0.165f * cosf(a), 0.506f + 0.165f * sinf(a), 0.014f, 0.014f, 2.2f); }
+        rust(p, 4); return;
+    case INK_FRAME: pad_mosaic(p, 20, 0.40f); rust(p, 6); pad_scratches(p, 10, 0.08f, 1.4f); PATH(p, W * 0.8f, 0.08f, 0.22f, 0.92f, 0.22f); PATH(p, W * 0.8f, 0.08f, 0.78f, 0.92f, 0.78f); pad_shade(p, 0.5f, 0.5f, 0.16f, 0.16f, 0.45f); rivets(p, 4, 0.07f); pad_edge(p, W, 1.7f); return;
+    case INK_HAZARD:                                 /* yellow, and the black on it */
+        EACH(p) { AT(p); float a = (u + v * 0.8f) * 3.0f, f = a - floorf(a); if (f < 0.5f && noise(u * 14.0f, v * 14.0f, p->seed + 4) > 0.22f) mul(q, 0.13f, 0.13f, 0.15f); }
+        chips(p, 16); pad_scratches(p, 16, 0.12f, 1.5f); runs(p, 4); pad_edge(p, W, 1.5f); return;
+    case INK_SCREEN:                                 /* a windscreen that has been hit */
+        pad_shade(p, 0.3f, 0.7f, 0.5f, 0.4f, 1.5f);
+        PATH(p, W * 0.5f, 0.62f, 0.52f, 0.95f, 0.80f); PATH(p, W * 0.5f, 0.62f, 0.52f, 0.30f, 0.90f); PATH(p, W * 0.5f, 0.62f, 0.52f, 0.12f, 0.36f); PATH(p, W * 0.5f, 0.62f, 0.52f, 0.72f, 0.06f); PATH(p, W * 0.5f, 0.62f, 0.52f, 0.96f, 0.40f);
+        PATH(p, W * 0.4f, 0.48f, 0.70f, 0.78f, 0.66f, 0.80f, 0.45f, 0.67f, 0.30f, 0.42f, 0.44f, 0.48f, 0.70f); pad_edge(p, W * 1.6f, 1.2f); return;
+    case INK_RAM: pad_shade(p, 0.36f, 0.5f, 0.13f, 0.9f, 1.8f); pad_shade(p, 0.80f, 0.5f, 0.22f, 0.9f, 0.45f); PATH(p, W * 1.4f, 0.0f, 0.62f, 1.0f, 0.62f); PATH(p, W, 0.0f, 0.55f, 1.0f, 0.55f); pad_scratches(p, 8, 0.08f, 0.6f); pad_edge(p, W, 1.3f); return;
+    case INK_CHROME: pad_shade(p, 0.5f, 0.74f, 0.7f, 0.18f, 1.6f); pad_shade(p, 0.5f, 0.42f, 0.7f, 0.14f, 0.55f); rust(p, 6); pad_scratches(p, 12, 0.10f, 1.5f); pad_shade(p, 0.24f, 0.5f, 0.12f, 0.2f, 0.6f); pad_edge(p, W, 1.6f); return;
+    case INK_LOUVRE:
+        for (int i = 0; i < 7; i++) { float at = 0.08f + 0.125f * (float)i; EACH(p) { AT(p); if (u < 0.12f || u > 0.88f) continue; if (v > at && v < at + 0.062f) mul(q, 0.14f, 0.14f, 0.16f); else if (v >= at + 0.062f && v < at + 0.082f) mul(q, 1.5f, 1.5f, 1.5f); } }
+        runs(p, 6); chips(p, 12); rivets(p, 5, 0.045f); pad_edge(p, W, 1.6f); return;
+    default: pad_mosaic(p, 14, 0.34f); pad_shade(p, 0.4f, 0.6f, 0.4f, 0.5f, 1.15f); for (int i = 0; i < 5; i++) pad_stain(p, h2(i, 1, p->seed), h2(i, 2, p->seed), 0.12f, 0.16f, 0.5f, 0.48f, 0.46f, 0.7f); pad_edge(p, W, 1.3f); return;
+    }
+}
+
 /* ---- the sheets ---- */
-static const struct { int across, up, cells; } SHEET[INK_SHEETS] = { { 8, 4, INK_BODY_CELLS }, { 4, 2, INK_GUN_CELLS }, { 4, 4, INK_CITY_CELLS } };
+static const struct { int across, up, cells; } SHEET[INK_SHEETS] = { { 8, 4, INK_BODY_CELLS }, { 4, 2, INK_GUN_CELLS }, { 4, 4, INK_CITY_CELLS }, { 4, 4, INK_RIG_CELLS } };
 static ProcTexture g_sheet[INK_SHEETS];
 static int g_ready, g_on = -1, g_hull, g_flip, g_square;
 static float g_light = 1.0f, g_fat;
@@ -327,7 +390,7 @@ void ink_init(void) {
         ProcTexture *t = &g_sheet[s];
         if (!proc_tex_create(t, 1024, n * up)) return;
         memset(t->pixels, 0, (size_t)t->width * (size_t)t->height * 4u);
-        for (int c = 0; c < cells; c++) { Pad p = { t, (c % across) * n, (c / across) * n, n, 0x1d3 + c * 131 + s * 7919 }; if (s == INK_SHEET_BODY) paint_body(&p, c); else if (s == INK_SHEET_GUN) paint_gun(&p, c); else paint_city(&p, c); }
+        for (int c = 0; c < cells; c++) { Pad p = { t, (c % across) * n, (c / across) * n, n, 0x1d3 + c * 131 + s * 7919 }; if (s == INK_SHEET_BODY) paint_body(&p, c); else if (s == INK_SHEET_GUN) paint_gun(&p, c); else if (s == INK_SHEET_RIG) paint_rig(&p, c); else paint_city(&p, c); }
         proc_tex_upload(t);
         free(t->pixels); t->pixels = NULL;
     }
