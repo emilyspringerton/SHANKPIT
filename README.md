@@ -268,7 +268,7 @@ mode after play". **Offline for now, against a bot.** The second tile on the men
   Each has three abilities on **Q, E and F**, with REDGARDEN's names. Their reach and power are new, for a shooter. Every 15 kills is a level, and
   levels make abilities stronger against the horde.
 - **Guns** are SHANKPIT's own. Die and you are back at your core in 6 s, and they get six bodies for it.
-- **The heroes have bodies** (2026-12-23), looks from TYLER's `multiverse_heroes.md`: they turn on the pick screen, are the faces on the HUD,
+- **The heroes have bodies** (2026-12-23), ultra low poly (under 400 triangles each), looks from TYLER's `multiverse_heroes.md`: they turn on the pick screen, are the faces on the HUD,
   hold your gun in the match and strike a pose for each ability (THE MORRIGAN charges as a wolf). They are skins like the others
   (`SKIN_HERO_*`), so the SKINS menu lets you wear them in the other modes that show your skin. The models are
   `packages/render/hero_bodies.c`, the same file REDGARDEN draws: change it there, then `scripts/sync_hero_bodies.sh`.
