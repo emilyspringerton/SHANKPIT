@@ -203,25 +203,19 @@ void proctex_make_glitch_marks_rgba(ProcTexture *t, int w, int h, uint32_t seed)
  * to its own cell count repeats with no seam. Doubling the period alongside frequency for each fbm
  * octave keeps every octave's own lattice wrapping at exactly the texture's edge, not just the
  * base one. */
-static float hash_2d_wrapped(int x, int y, int period, int seed) {
-    int wx = ((x % period) + period) % period;
-    int wy = ((y % period) + period) % period;
-    return hash_2d(wx, wy, seed);
-}
-
 static float value_noise_2d_tiled(float x, float y, int period, int seed) {
-    int xi = (int)floorf(x);
-    int yi = (int)floorf(y);
-    float tx = smoothstep01(fracf(x));
-    float ty = smoothstep01(fracf(y));
+    int xi = (int)x, yi = (int)y;
+    if ((float)xi > x) xi--;                /* floorf, without the call */
+    if ((float)yi > y) yi--;
+    float tx = smoothstep01(x - (float)xi);
+    float ty = smoothstep01(y - (float)yi);
+    int x0 = xi % period, y0 = yi % period; /* the four corners share these */
+    if (x0 < 0) x0 += period;
+    if (y0 < 0) y0 += period;
+    int x1 = x0 + 1 == period ? 0 : x0 + 1, y1 = y0 + 1 == period ? 0 : y0 + 1;
 
-    float n00 = hash_2d_wrapped(xi, yi, period, seed);
-    float n10 = hash_2d_wrapped(xi + 1, yi, period, seed);
-    float n01 = hash_2d_wrapped(xi, yi + 1, period, seed);
-    float n11 = hash_2d_wrapped(xi + 1, yi + 1, period, seed);
-
-    float nx0 = lerpf(n00, n10, tx);
-    float nx1 = lerpf(n01, n11, tx);
+    float nx0 = lerpf(hash_2d(x0, y0, seed), hash_2d(x1, y0, seed), tx);
+    float nx1 = lerpf(hash_2d(x0, y1, seed), hash_2d(x1, y1, seed), tx);
     return lerpf(nx0, nx1, ty);
 }
 
@@ -715,10 +709,10 @@ void proctex_make_city_ground_rgba(ProcTexture *t, int w, int h, uint32_t seed, 
         /* a few long cracks, and crazing where the surface has given way */
         float big = city_cell_edge(u * 3.0f + wx * 0.7f + jx * 0.07f, v * 3.0f + wy * 0.7f + jy * 0.07f, 3, (int)seed + 50);
         float where = value_noise_2d_tiled(u * 5.0f, v * 5.0f, 5, (int)seed + 61);
-        float crack = (1.0f - city_step(0.002f, 0.016f, big)) * city_step(0.40f, 0.62f, where);
+        float crack = 0.6f * (1.0f - city_step(0.002f, 0.010f, big)) * city_step(0.62f, 0.74f, where);
         float net = city_cell_edge(u * 14.0f + wx * 1.2f + jx * 0.12f, v * 14.0f + wy * 1.2f + jy * 0.12f, 14, (int)seed + 52);
         float give = value_noise_2d_tiled(u * 4.0f, v * 4.0f, 4, (int)seed + 62);
-        float craze = (1.0f - city_step(0.01f, 0.06f, net)) * city_step(slabs ? 0.80f : 0.66f, 0.86f, give);
+        float craze = (1.0f - city_step(0.01f, 0.06f, net)) * 0.6f * city_step(slabs ? 0.82f : 0.74f, 0.90f, give);
         float open = crack > craze ? crack : craze;
         if (slabs) {
             float sw = (float)w / (float)slabs, ex = fmodf((float)x, sw), ey = fmodf((float)y, sw);
@@ -744,28 +738,49 @@ void proctex_make_city_siding_rgba(ProcTexture *t, int w, int h, uint32_t seed, 
         if (ey > sh - 2.5f) lum *= 0.55f;
         float down = 1.0f - ey / sh;                                                    /* 0 at the lap above, 1 at the sheet's foot */
         float run = value_noise_2d_tiled(u * 32.0f, v * 2.0f, 32, (int)seed + 19), patch = fbm_2d_tiled(u * 9.0f, v * 9.0f, 9, (int)seed + 33) / 0.875f;
-        float rust = city_step(0.62f, 0.92f, run) * (1.0f - 0.8f * down) * 0.75f + city_step(0.62f, 0.78f, patch + 0.12f * fine + (down > 0.9f ? 0.10f : 0.0f)) * 0.85f;
+        float rust = city_step(0.62f, 0.92f, run) * (1.0f - city_step(0.02f, 0.30f, down)) * 0.7f; (void)patch;
         if (rust > 0.9f) rust = 0.9f;
         float pr = 200.0f * lum, pg = 202.0f * lum, pb = 204.0f * lum, k = 0.55f + 0.6f * lum;
         city_put(t, x, y, pr + (124.0f * k - pr) * rust, pg + (76.0f * k - pg) * rust, pb + (50.0f * k - pb) * rust);
     }
 }
 
-/* what years do, as a multiplier: walls = streaks from the top, blotches; ground = stains and worn patches */
-void proctex_make_city_grime_rgba(ProcTexture *t, int w, int h, uint32_t seed, int ground) {
+/* What years do, to lay over the rest: soot and rust in colour, alpha = how much of the wall is left behind it (premultiplied,
+ * so one pass both darkens and colours). It repeats every 60 units or so, shifted and mirrored from one building to the next. */
+void proctex_make_city_weather_rgba(ProcTexture *t, int w, int h, uint32_t seed, int kind) {
     if (!t || !t->pixels || t->width != w || t->height != h) return;
     for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
-        float u = (float)x / (float)w, v = (float)y / (float)h;
+        float u = (float)x / (float)w, v = (float)y / (float)h, r = 0.05f, g = 0.05f, b = 0.055f;
         float blot = fbm_2d_tiled(u * 4.0f, v * 4.0f, 4, (int)seed) / 0.875f, small = fbm_2d_tiled(u * 16.0f, v * 16.0f, 16, (int)seed + 9) / 0.875f;
-        float k = 1.0f - 0.44f * city_step(0.36f, 0.80f, blot) - 0.16f * city_step(0.45f, 0.85f, small);
-        if (!ground) {
-            float s1 = value_noise_2d_tiled(u * 40.0f, v * 2.0f, 40, (int)seed + 21), s2 = value_noise_2d_tiled(u * 96.0f, v * 4.0f, 96, (int)seed + 22);
-            k -= 0.24f * city_step(0.55f, 0.95f, s1) + 0.12f * city_step(0.6f, 0.95f, s2);
+        float a = 0.36f * city_step(0.36f, 0.80f, blot) + 0.12f * city_step(0.45f, 0.85f, small);
+        if (kind == 0) {
+            a += 0.22f * city_step(0.55f, 0.95f, value_noise_2d_tiled(u * 40.0f, v * 2.0f, 40, (int)seed + 21)) + 0.10f * city_step(0.6f, 0.95f, value_noise_2d_tiled(u * 96.0f, v * 4.0f, 96, (int)seed + 22));
+            float crack = city_step(0.55f, 0.68f, value_noise_2d_tiled(u * 4.0f, v * 4.0f, 4, (int)seed + 61));
+            if (0.75f * crack > a) {                                   /* there could be one here: go and look */
+                float wx = value_noise_2d_tiled(u * 16.0f, v * 16.0f, 16, (int)seed + 41) - 0.5f, wy = value_noise_2d_tiled(u * 16.0f, v * 16.0f, 16, (int)seed + 42) - 0.5f;
+                crack *= 1.0f - city_step(0.002f, 0.018f, city_cell_edge(u * 3.0f + wx * 0.6f, v * 3.0f + wy * 0.6f, 3, (int)seed + 50));
+                if (0.75f * crack > a) a = 0.75f * crack;
+            }
+        } else if (kind == 1) {
+            float e = 0.10f * (value_noise_2d_tiled(u * 64.0f, v * 64.0f, 64, (int)seed + 5) - 0.5f), where = fbm_2d_tiled(u * 7.0f, v * 7.0f, 7, (int)seed + 33) / 0.875f + e;
+            float drip = 0.0f;                                         /* it runs down from where it has eaten through */
+            const float streak = city_step(0.40f, 0.62f, value_noise_2d_tiled(u * 80.0f, v * 3.0f, 80, (int)seed + 8)), jog = value_noise_2d_tiled(u * 90.0f, 0.5f, 90, (int)seed + 7) * 1.6f;
+            for (int k = 1; k <= 5 && drip <= 0.0f && streak > 0.0f && where < 0.70f; k++) { float vv = v + 0.016f * (float)k * (0.4f + jog); vv -= floorf(vv); if (fbm_2d_tiled(u * 7.0f, vv * 7.0f, 7, (int)seed + 33) / 0.875f + e > 0.665f) drip = 1.0f - 0.17f * (float)k; }
+            float rust = city_step(0.60f, 0.70f, where), run = 0.55f * drip * streak;
+            float k = rust > run ? rust : run, deep = city_step(0.70f, 0.80f, where);
+            if (k > 0.0f) { float l = 0.85f + 0.3f * small; r = (0.05f * a + (0.45f - 0.22f * deep) * l * k) / (a + k); g = (0.05f * a + (0.24f - 0.12f * deep) * l * k) / (a + k); b = (0.055f * a + (0.14f - 0.06f * deep) * l * k) / (a + k); a = a * (1.0f - k) + 0.88f * k; }
         } else {
-            float oil = value_noise_2d_tiled(u * 20.0f, v * 20.0f, 20, (int)seed + 31);
-            k -= 0.20f * city_step(0.80f, 1.0f, oil) * city_step(0.3f, 0.6f, small);
+            a *= 0.62f;
+            float where = value_noise_2d_tiled(u * 6.0f, v * 6.0f, 6, (int)seed + 61), crack = city_step(0.46f, 0.66f, where);
+            if (0.72f * crack > a) {
+                float wx = value_noise_2d_tiled(u * 12.0f, v * 12.0f, 12, (int)seed + 41) - 0.5f, wy = value_noise_2d_tiled(u * 12.0f, v * 12.0f, 12, (int)seed + 42) - 0.5f;
+                float jx = value_noise_2d_tiled(u * 60.0f, v * 60.0f, 60, (int)seed + 43) - 0.5f, jy = value_noise_2d_tiled(u * 60.0f, v * 60.0f, 60, (int)seed + 44) - 0.5f;
+                crack *= 1.0f - city_step(0.001f, 0.006f + 0.010f * where, city_cell_edge(u * 5.0f + wx * 0.8f + jx * 0.06f, v * 5.0f + wy * 0.8f + jy * 0.06f, 5, (int)seed + 50));
+                if (0.72f * crack > a) a = 0.72f * crack;
+            }
         }
-        if (k < 0.32f) k = 0.32f;
-        city_put(t, x, y, 255.0f * k, 253.0f * k, 249.0f * k);
+        if (a > 0.95f) a = 0.95f;
+        unsigned char *p = &t->pixels[((size_t)y * (size_t)w + (size_t)x) * 4u];
+        p[0] = city_u8(255.0f * r * a); p[1] = city_u8(255.0f * g * a); p[2] = city_u8(255.0f * b * a); p[3] = city_u8(255.0f * a);
     }
 }

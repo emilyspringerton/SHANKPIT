@@ -280,6 +280,8 @@ a ray of their own. Killing one drops the DNA they carried, frees the horde and 
 glasses, pistol), the wild horde by class (shambler, walker, runner, brute, alpha), the five strains, the scientist. Every mode with
 these people in it uses them; an NPC given a kit by its level's author keeps it, and citizens are still the mannequin. The dead fall over stiffly instead of using the ragdoll. `SHANKPIT_BIGO_STRAINSHOW=1` and
 `SHANKPIT_BIGO_CASTSHOW=1` (or `2`) with `--bigo` show the cast.
+They and the guns (`ink_guns.c`) are drawn with `ink_model.c`: tapered bars with cut corners, over sheets painted at startup (no image
+files). A cell of a sheet is a multiplier where 0.8 means "the colour asked for", so one torn shirt does for every colour of shirt.
 
 **The rocket launcher** has to be found: on rooftops (the likeliest are the towers with stairs) or dropped, rarely, by the
 dead. It is then on **0**, and it comes with **jets**: hold the right mouse button with the launcher in hand and you fly. The tank

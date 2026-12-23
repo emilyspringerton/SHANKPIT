@@ -61,7 +61,7 @@ void proctex_make_city_brick_rgba(ProcTexture *t, int w, int h, uint32_t seed, i
 void proctex_make_city_concrete_rgba(ProcTexture *t, int w, int h, uint32_t seed, int across, int up);
 void proctex_make_city_ground_rgba(ProcTexture *t, int w, int h, uint32_t seed, int slabs);   /* slabs 0 = asphalt */
 void proctex_make_city_siding_rgba(ProcTexture *t, int w, int h, uint32_t seed, int ribs, int sheets);
-void proctex_make_city_grime_rgba(ProcTexture *t, int w, int h, uint32_t seed, int ground);   /* a multiplier */
+void proctex_make_city_weather_rgba(ProcTexture *t, int w, int h, uint32_t seed, int kind);   /* 0 walls, 1 steel, 2 ground; laid over, premultiplied */
 
 void proctex_make_institutional_tile_rgba(ProcTexture *t, int w, int h, uint32_t seed);
 void proctex_make_plaster_rgba(ProcTexture *t, int w, int h, uint32_t seed);

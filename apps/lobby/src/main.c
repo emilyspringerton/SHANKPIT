@@ -89,6 +89,8 @@ static int g_drawing_local_third_person = 0;
 #include "hamr_world_host.h" /* SURVIVAL = Hamr World: PARENA's survival game, native (hamr_world_host.c) */
 #include "race_client.h"   /* BEDROCK RACERS: HUD, rally car, sounds, the race cabinet (SECTION 656) */
 #include "race_host.h"     /* BEDROCK RACERS: the cabinet's local race server + bot processes */
+#include "ink_model.h"     /* the drawn look of the enemies and the guns */
+#include "ink_guns.h"
 #include "game_hud.h"      /* the match HUD: portrait, map, tracker, buttons */
 static int hud_own(void);   /* PLAY or APOCALYPSE_CITY is on and draws its own HUD: the stock bars and prompts stay out */
 #include "apoc_client.h"   /* APOCALYPSE_CITY: its HUD, cores and effects */
@@ -9501,31 +9503,6 @@ static void draw_airplane_model(const AirplaneState *a) {
     if (plane_lit_was_on) glEnable(GL_LIGHTING); else glDisable(GL_LIGHTING);
 }
 
-static void draw_thirdperson_knife_model(void) {
-    glPushMatrix();
-    glScalef(0.88f, 0.88f, 0.88f);
-
-    /* handle */
-    glColor3f(0.18f, 0.15f, 0.12f);
-    glPushMatrix(); glTranslatef(0.0f, -0.16f, -0.34f); draw_box(0.15f, 0.09f, 0.50f); glPopMatrix();
-    /* pommel */
-    glColor3f(0.11f, 0.10f, 0.10f);
-    glPushMatrix(); glTranslatef(0.0f, -0.15f, -0.60f); draw_box(0.12f, 0.10f, 0.14f); glPopMatrix();
-    /* guard */
-    glColor3f(0.44f, 0.44f, 0.46f);
-    glPushMatrix(); glTranslatef(0.0f, -0.09f, -0.03f); draw_box(0.22f, 0.05f, 0.11f); glPopMatrix();
-    /* blade spine (long and narrow) */
-    glColor3f(0.70f, 0.73f, 0.78f);
-    glPushMatrix(); glTranslatef(0.0f, -0.05f, 0.60f); draw_box(0.060f, 0.035f, 1.22f); glPopMatrix();
-    /* taper section */
-    glColor3f(0.74f, 0.77f, 0.82f);
-    glPushMatrix(); glTranslatef(0.0f, -0.045f, 1.23f); draw_box(0.040f, 0.030f, 0.40f); glPopMatrix();
-    /* point tip */
-    glColor3f(0.82f, 0.84f, 0.88f);
-    glPushMatrix(); glTranslatef(0.0f, -0.04f, 1.49f); glRotatef(-18.0f, 1, 0, 0); draw_box(0.020f, 0.020f, 0.24f); glPopMatrix();
-    glPopMatrix();
-}
-
 /* ---- WPN_HAMMER model (#447) ------------------------------------------------------------------
    Drawn from the NOCK widget MODEL_HAMMER when the game has fetched it (a background thread at startup,
    see hammer_model_start; cached on disk, so it also works offline after the first run), else from a
@@ -9565,116 +9542,30 @@ static void draw_hammer_model(void) {
             glColor3f(b->r, b->g, b->b);
             glPushMatrix(); glTranslatef(b->x, b->y, b->z); draw_box(b->w, b->h, b->d); glPopMatrix();
         }
-    } else {
-        glColor3f(0.36f, 0.24f, 0.13f);                                   /* wooden handle */
-        glPushMatrix(); glTranslatef(0.0f, 0.0f, 0.0f); draw_box(0.075f, 0.075f, 1.15f); glPopMatrix();
-        glColor3f(0.46f, 0.47f, 0.50f);                                   /* steel head */
-        glPushMatrix(); glTranslatef(0.0f, 0.0f, 0.66f); draw_box(0.30f, 0.26f, 0.52f); glPopMatrix();
-        glColor3f(0.30f, 0.31f, 0.34f);                                   /* striking faces */
-        glPushMatrix(); glTranslatef(0.17f, 0.0f, 0.66f); draw_box(0.05f, 0.28f, 0.54f); glPopMatrix();
-        glPushMatrix(); glTranslatef(-0.17f, 0.0f, 0.66f); draw_box(0.05f, 0.28f, 0.54f); glPopMatrix();
     }
     glPopMatrix();
 }
 
-void draw_gun_model(int weapon_id) {
-    const float weapon_scale = 0.9f;
-    if (weapon_id == WPN_KNIFE) {
-        draw_thirdperson_knife_model();
-        return;
-    }
-    if (weapon_id == WPN_KATANA) {
-        glPushMatrix();
-        glScalef(weapon_scale, weapon_scale, weapon_scale);
-        glColor3f(0.15f, 0.12f, 0.08f);
-        glPushMatrix(); glTranslatef(0.0f, -0.25f, -0.65f); glScalef(0.09f, 0.09f, 0.35f); draw_box(1.0f, 1.0f, 1.0f); glPopMatrix();
-        glColor3f(0.75f, 0.78f, 0.84f);
-        glPushMatrix(); glTranslatef(0.0f, 0.0f, 0.45f); glScalef(0.05f, 0.03f, 1.4f); draw_box(1.0f, 1.0f, 1.0f); glPopMatrix();
-        glColor3f(0.0f, 0.9f, 1.0f);
-        glBegin(GL_LINES);
-        glVertex3f(0.0f, 0.02f, -0.15f); glVertex3f(0.0f, 0.02f, 1.7f);
-        glEnd();
-        glPopMatrix();
-        return;
-    }
-    if (weapon_id == WPN_HAMMER) {
-        draw_hammer_model();
-        return;
-    }
-    if (weapon_id == WPN_SPRAYCAN) {
-        /* Aerosol can: a fat body in the selected paint colour, a grey cap, a dark nozzle. */
-        const float *c = SPRAY_COLORS[spray_color_clamp(local_state.players[(my_client_id > 0 && my_client_id < MAX_CLIENTS) ? my_client_id : 0].ammo[WPN_SPRAYCAN])];
-        glPushMatrix();
-        glScalef(weapon_scale, weapon_scale, weapon_scale);
-        glColor3f(0.78f, 0.78f, 0.80f);
-        glPushMatrix(); glScalef(0.15f, 0.15f, 0.62f); draw_box(1.0f, 1.0f, 1.0f); glPopMatrix();
-        glColor3f(c[0], c[1], c[2]);
-        glPushMatrix(); glTranslatef(0.0f, 0.0f, -0.03f); glScalef(0.162f, 0.162f, 0.36f); draw_box(1.0f, 1.0f, 1.0f); glPopMatrix();
-        glColor3f(0.12f, 0.12f, 0.13f);
-        glPushMatrix(); glTranslatef(0.0f, 0.0f, 0.36f); glScalef(0.08f, 0.08f, 0.10f); draw_box(1.0f, 1.0f, 1.0f); glPopMatrix();
-        glPopMatrix();
-        return;
-    }
-    if (weapon_id == WPN_FLASHLIGHT) {
-        /* A real, distinct shape (not a gun) -- a dark cylindrical body (approximated as a
-           slim box, matching this file's own established low-poly convention) with a bright
-           emissive lens on the business end. */
-        glPushMatrix();
-        glScalef(weapon_scale, weapon_scale, weapon_scale);
-        glColor3f(0.10f, 0.10f, 0.11f);
-        glPushMatrix(); glTranslatef(0.0f, 0.0f, 0.0f); glScalef(0.09f, 0.09f, 0.85f); draw_box(1.0f, 1.0f, 1.0f); glPopMatrix();
-        glColor3f(1.0f, 0.92f, 0.65f);
-        glPushMatrix(); glTranslatef(0.0f, 0.0f, 0.46f); glScalef(0.11f, 0.11f, 0.04f); draw_box(1.0f, 1.0f, 1.0f); glPopMatrix();
-        glPopMatrix();
-        return;
-    }
-    float base_r = 0.2f, base_g = 0.24f, base_b = 0.22f;
-    switch(weapon_id) {
-        case WPN_KNIFE:   base_r = 0.62f; base_g = 0.65f; base_b = 0.70f; glScalef(0.05f * weapon_scale, 0.05f * weapon_scale, 0.8f * weapon_scale); break;
-        case WPN_MAGNUM:  base_r = 0.23f; base_g = 0.25f; base_b = 0.28f; glScalef(0.13f * weapon_scale, 0.18f * weapon_scale, 0.43f * weapon_scale); break;
-        case WPN_AR:      base_r = 0.18f; base_g = 0.34f; base_b = 0.18f; glScalef(0.08f * weapon_scale, 0.14f * weapon_scale, 1.08f * weapon_scale); break;
-        case WPN_SHOTGUN: base_r = 0.30f; base_g = 0.24f; base_b = 0.20f; glScalef(0.25f * weapon_scale, 0.15f * weapon_scale, 0.8f * weapon_scale); break;
-        case WPN_SNIPER:  base_r = 0.17f; base_g = 0.19f; base_b = 0.24f; glScalef(0.06f * weapon_scale, 0.10f * weapon_scale, 2.20f * weapon_scale); break;
-    }
-    float cr = base_r, cg = base_g, cb = base_b;
-    if (!vs0_art_direction_enabled) {
-        switch(weapon_id) {
-            case WPN_KNIFE:   cr = 0.8f; cg = 0.8f; cb = 0.9f; break;
-            case WPN_MAGNUM:  cr = 0.4f; cg = 0.4f; cb = 0.4f; break;
-            case WPN_AR:      cr = 0.2f; cg = 0.3f; cb = 0.2f; break;
-            case WPN_SHOTGUN: cr = 0.5f; cg = 0.3f; cb = 0.2f; break;
-            case WPN_SNIPER:  cr = 0.1f; cg = 0.1f; cb = 0.15f; break;
-        }
-    }
-
-    glBegin(GL_QUADS);
-    glColor3f(vs0_art_direction_enabled ? cr * 1.2f : cr, vs0_art_direction_enabled ? cg * 1.2f : cg, vs0_art_direction_enabled ? cb * 1.2f : cb);
-    glVertex3f(-1,1,1); glVertex3f(1,1,1); glVertex3f(1,1,-1); glVertex3f(-1,1,-1);
-    glColor3f(vs0_art_direction_enabled ? cr * 0.95f : cr, vs0_art_direction_enabled ? cg * 0.95f : cg, vs0_art_direction_enabled ? cb * 0.95f : cb);
-    glVertex3f(-1,-1,1); glVertex3f(1,-1,1); glVertex3f(1,1,1); glVertex3f(-1,1,1);
-    glColor3f(vs0_art_direction_enabled ? cr * 0.70f : cr, vs0_art_direction_enabled ? cg * 0.72f : cg, vs0_art_direction_enabled ? cb * 0.75f : cb);
-    glVertex3f(-1,-1,-1); glVertex3f(-1,1,-1); glVertex3f(1,1,-1); glVertex3f(1,-1,-1);
-    glColor3f(vs0_art_direction_enabled ? cr * 0.78f : cr, vs0_art_direction_enabled ? cg * 0.80f : cg, vs0_art_direction_enabled ? cb * 0.84f : cb);
-    glVertex3f(1,-1,-1); glVertex3f(1,1,-1); glVertex3f(1,1,1); glVertex3f(1,-1,1);
-    glColor3f(vs0_art_direction_enabled ? cr * 0.72f : cr, vs0_art_direction_enabled ? cg * 0.75f : cg, vs0_art_direction_enabled ? cb * 0.80f : cb);
-    glVertex3f(-1,-1,1); glVertex3f(-1,1,1); glVertex3f(-1,1,-1); glVertex3f(-1,-1,-1);
-    glEnd();
-
-    glLineWidth(vs0_art_direction_enabled ? 0.9f : 1.0f);
-    if (vs0_art_direction_enabled) glColor3f(0.14f, 0.16f, 0.18f);
-    else glColor3f(1.0f, 1.0f, 1.0f);
-    glBegin(GL_LINES);
-    glVertex3f(-1,1,1); glVertex3f(1,1,1);
-    glVertex3f(1,1,1); glVertex3f(1,1,-1);
-    glVertex3f(-1,1,1); glVertex3f(-1,-1,1);
-    glEnd();
+/* what the guns need from here (ink_guns.c draws them) */
+static InkGunPose gun_pose(float recoil) {
+    InkGunPose g;
+    memset(&g, 0, sizeof g);
+    g.recoil = clamp01f(recoil);
+    g.light = 0.95f;
+    const float *c = SPRAY_COLORS[spray_color_clamp(local_state.players[(my_client_id > 0 && my_client_id < MAX_CLIENTS) ? my_client_id : 0].ammo[WPN_SPRAYCAN])];
+    for (int i = 0; i < 3; i++) g.spray[i] = c[i];
+    return g;
 }
 
-typedef struct ViewmodelPalette {
-    float body_r, body_g, body_b;
-    float support_r, support_g, support_b;
-    float accent_r, accent_g, accent_b;
-} ViewmodelPalette;
+/* a weapon in somebody's hand, or lying in the world: grip near the origin, +z out of the muzzle */
+void draw_gun_model(int weapon_id) {
+    if (weapon_id == WPN_HAMMER && g_hammer_model_ready) { draw_hammer_model(); return; }   /* the one made in NOCK */
+    InkGunPose g = gun_pose(0.0f);
+    glPushMatrix();
+    ink_gun_hold(weapon_id);
+    ink_gun_draw(weapon_id, &g);
+    glPopMatrix();
+}
 
 typedef struct ViewmodelTuning {
     float base_x, base_y, base_z;
@@ -9684,30 +9575,6 @@ typedef struct ViewmodelTuning {
     float kick_scale;
     float idle_scale;
 } ViewmodelTuning;
-
-/*
- * Viewmodel art-direction contract:
- * - silhouette first (chunky 5-8 major masses)
- * - explicit 3-tone plane grouping (top / side / underside)
- * - minimal accent strips only
- * - punchy recoil + muzzle VFX carries impact
- */
-static ViewmodelPalette viewmodel_palette_for_weapon(int weapon_id) {
-    ViewmodelPalette p = {0.22f, 0.24f, 0.27f, 0.17f, 0.19f, 0.22f, 0.95f, 0.85f, 0.20f};
-    switch (weapon_id) {
-        case WPN_MAGNUM:  p = (ViewmodelPalette){0.24f, 0.26f, 0.29f, 0.15f, 0.17f, 0.20f, 0.95f, 0.84f, 0.22f}; break;
-        case WPN_AR:      p = (ViewmodelPalette){0.20f, 0.33f, 0.21f, 0.17f, 0.26f, 0.18f, 0.95f, 0.82f, 0.18f}; break;
-        case WPN_SHOTGUN: p = (ViewmodelPalette){0.23f, 0.22f, 0.21f, 0.31f, 0.27f, 0.24f, 0.96f, 0.83f, 0.16f}; break;
-        case WPN_SNIPER:  p = (ViewmodelPalette){0.20f, 0.22f, 0.26f, 0.30f, 0.33f, 0.37f, 0.36f, 0.83f, 0.88f}; break;
-        case WPN_KNIFE:   p = (ViewmodelPalette){0.34f, 0.36f, 0.40f, 0.16f, 0.17f, 0.19f, 0.34f, 0.82f, 0.86f}; break;
-        default: break;
-    }
-    if (!vs0_art_direction_enabled) {
-        p.body_r *= 1.25f; p.body_g *= 1.25f; p.body_b *= 1.25f;
-        p.support_r *= 1.35f; p.support_g *= 1.35f; p.support_b *= 1.35f;
-    }
-    return p;
-}
 
 static ViewmodelTuning viewmodel_tuning_for_weapon(int weapon_id) {
     ViewmodelTuning t = {0.48f, -0.60f, -1.34f, 13.0f, 0.13f, 1.8f, 0.24f, 0.10f};
@@ -9731,145 +9598,6 @@ static int player_is_flag_carrying_viewmodel(const PlayerState *p) {
 static ViewmodelTuning viewmodel_tuning_for_flag_carry(int carried_flag_team_id) {
     (void)carried_flag_team_id;
     return (ViewmodelTuning){0.30f, -0.46f, -0.98f, 0.0f, 0.0f, 0.0f, 0.0f, 0.12f};
-}
-
-static void draw_viewmodel_box_tone(const ViewmodelPalette *p, float w, float h, float d, int support_tone) {
-    float base_r = support_tone ? p->support_r : p->body_r;
-    float base_g = support_tone ? p->support_g : p->body_g;
-    float base_b = support_tone ? p->support_b : p->body_b;
-    float top = vs0_art_direction_enabled ? 1.34f : 1.08f;
-    float side = vs0_art_direction_enabled ? 0.92f : 1.0f;
-    float under = vs0_art_direction_enabled ? 0.58f : 0.92f;
-    float back = vs0_art_direction_enabled ? 0.68f : 0.94f;
-
-    glPushMatrix();
-    glScalef(w, h, d);
-    glBegin(GL_QUADS);
-    glColor3f(base_r * side, base_g * side, base_b * side);
-    glVertex3f(-0.5f,-0.5f,0.5f); glVertex3f(0.5f,-0.5f,0.5f); glVertex3f(0.5f,0.5f,0.5f); glVertex3f(-0.5f,0.5f,0.5f);
-    glColor3f(base_r * back, base_g * back, base_b * back);
-    glVertex3f(-0.5f,-0.5f,-0.5f); glVertex3f(-0.5f,0.5f,-0.5f); glVertex3f(0.5f,0.5f,-0.5f); glVertex3f(0.5f,-0.5f,-0.5f);
-    glColor3f(base_r * 0.84f, base_g * 0.84f, base_b * 0.84f);
-    glVertex3f(-0.5f,-0.5f,-0.5f); glVertex3f(-0.5f,-0.5f,0.5f); glVertex3f(-0.5f,0.5f,0.5f); glVertex3f(-0.5f,0.5f,-0.5f);
-    glColor3f(base_r * 0.94f, base_g * 0.94f, base_b * 0.94f);
-    glVertex3f(0.5f,-0.5f,-0.5f); glVertex3f(0.5f,0.5f,-0.5f); glVertex3f(0.5f,0.5f,0.5f); glVertex3f(0.5f,-0.5f,0.5f);
-    glColor3f(base_r * top, base_g * top, base_b * top);
-    glVertex3f(-0.5f,0.5f,0.5f); glVertex3f(0.5f,0.5f,0.5f); glVertex3f(0.5f,0.5f,-0.5f); glVertex3f(-0.5f,0.5f,-0.5f);
-    glColor3f(base_r * under, base_g * under, base_b * under);
-    glVertex3f(-0.5f,-0.5f,0.5f); glVertex3f(-0.5f,-0.5f,-0.5f); glVertex3f(0.5f,-0.5f,-0.5f); glVertex3f(0.5f,-0.5f,0.5f);
-    glEnd();
-    if (vs0_art_direction_enabled) {
-        glLineWidth(1.0f);
-        glColor3f(0.11f, 0.13f, 0.16f);
-        glBegin(GL_LINE_LOOP);
-        glVertex3f(-0.5f,0.5f,0.5f); glVertex3f(0.5f,0.5f,0.5f); glVertex3f(0.5f,0.5f,-0.5f); glVertex3f(-0.5f,0.5f,-0.5f);
-        glEnd();
-    }
-    glPopMatrix();
-}
-
-static void draw_viewmodel_accent_strip(const ViewmodelPalette *p, float w, float h, float d) {
-    glColor3f(p->accent_r, p->accent_g, p->accent_b);
-    draw_box(w, h, d);
-}
-
-static void draw_viewmodel_magnum(const ViewmodelPalette *p) {
-    /* Rear-biased stepped upper: heavier back mass keeps a magnum silhouette. */
-    glPushMatrix(); glTranslatef(0.00f, 0.18f, -0.42f); draw_viewmodel_box_tone(p, 0.84f, 0.34f, 0.78f, 0); glPopMatrix(); /* rear upper block */
-    glPushMatrix(); glTranslatef(0.00f, 0.14f, 0.24f); draw_viewmodel_box_tone(p, 0.72f, 0.28f, 0.90f, 0); glPopMatrix();   /* mid upper block */
-    glPushMatrix(); glTranslatef(0.00f, 0.09f, 1.04f); draw_viewmodel_box_tone(p, 0.54f, 0.21f, 0.66f, 0); glPopMatrix();   /* front upper / muzzle body */
-
-    /* Stronger frame + cylinder zone, separated from the upper body. */
-    glPushMatrix(); glTranslatef(0.00f, -0.02f, 0.20f); draw_viewmodel_box_tone(p, 0.78f, 0.24f, 0.70f, 1); glPopMatrix();  /* frame / cylinder bulge */
-    glPushMatrix(); glTranslatef(0.00f, -0.08f, 0.92f); draw_viewmodel_box_tone(p, 0.48f, 0.16f, 0.56f, 1); glPopMatrix();  /* underbarrel support */
-    glPushMatrix(); glTranslatef(0.00f, -0.05f, -0.30f); draw_viewmodel_box_tone(p, 0.60f, 0.22f, 0.52f, 1); glPopMatrix(); /* rear frame block */
-
-    /* Sighting plane: readable rear notch + front post. */
-    glPushMatrix(); glTranslatef(0.00f, 0.34f, -0.30f); draw_viewmodel_box_tone(p, 0.30f, 0.09f, 0.16f, 1); glPopMatrix();  /* rear sight block */
-    glPushMatrix(); glTranslatef(0.00f, 0.24f, 1.36f); draw_viewmodel_box_tone(p, 0.14f, 0.11f, 0.10f, 1); glPopMatrix();   /* front sight post */
-
-    /* Intentional muzzle tip: narrower than the rear to avoid center-screen bloat. */
-    glPushMatrix(); glTranslatef(0.00f, 0.06f, 1.42f); draw_viewmodel_box_tone(p, 0.40f, 0.17f, 0.20f, 1); glPopMatrix();   /* muzzle cap */
-
-    /* Slimmer, longer grip with backward rake and a separate butt mass. */
-    glPushMatrix(); glTranslatef(0.00f, -0.30f, -0.38f); glRotatef(-19.0f, 1, 0, 0); draw_viewmodel_box_tone(p, 0.34f, 0.74f, 0.44f, 1); glPopMatrix(); /* main grip */
-    glPushMatrix(); glTranslatef(0.00f, -0.52f, -0.58f); glRotatef(-14.0f, 1, 0, 0); draw_viewmodel_box_tone(p, 0.38f, 0.20f, 0.30f, 1); glPopMatrix(); /* grip butt */
-
-    /* Small accent to increase local density around the cylinder/frame break. */
-    glPushMatrix(); glTranslatef(0.00f, 0.06f, 0.06f); draw_viewmodel_accent_strip(p, 0.52f, 0.04f, 0.34f); glPopMatrix();
-
-    /* Optional hammer spur mass to emphasize the heavy revolver rear profile. */
-    glPushMatrix(); glTranslatef(0.00f, 0.27f, -0.62f); draw_viewmodel_box_tone(p, 0.24f, 0.10f, 0.18f, 1); glPopMatrix();
-}
-
-static void draw_viewmodel_ar(const ViewmodelPalette *p) {
-    glPushMatrix(); glTranslatef(0.00f, 0.12f, -0.16f); draw_viewmodel_box_tone(p, 0.90f, 0.31f, 1.38f, 0); glPopMatrix();
-    glPushMatrix(); glTranslatef(0.00f, 0.08f, 1.06f); draw_viewmodel_box_tone(p, 0.46f, 0.24f, 1.46f, 1); glPopMatrix();
-    glPushMatrix(); glTranslatef(0.00f, -0.18f, -0.38f); draw_viewmodel_box_tone(p, 0.58f, 0.34f, 1.02f, 1); glPopMatrix();
-    glPushMatrix(); glTranslatef(0.00f, -0.38f, -0.56f); glRotatef(-8.0f, 1, 0, 0); draw_viewmodel_box_tone(p, 0.32f, 0.56f, 0.50f, 1); glPopMatrix();
-    glPushMatrix(); glTranslatef(0.00f, -0.16f, 0.54f); draw_viewmodel_box_tone(p, 0.42f, 0.18f, 1.14f, 1); glPopMatrix();
-    glPushMatrix(); glTranslatef(0.00f, 0.24f, 0.02f); draw_viewmodel_accent_strip(p, 0.58f, 0.05f, 0.58f); glPopMatrix();
-}
-
-static void draw_viewmodel_shotgun(const ViewmodelPalette *p) {
-    glPushMatrix(); glTranslatef(0.00f, 0.12f, -0.18f); draw_viewmodel_box_tone(p, 1.04f, 0.34f, 1.44f, 0); glPopMatrix();
-    glPushMatrix(); glTranslatef(0.00f, 0.16f, 0.94f); draw_viewmodel_box_tone(p, 0.22f, 0.18f, 2.00f, 0); glPopMatrix();
-    glPushMatrix(); glTranslatef(0.00f, -0.04f, 0.90f); draw_viewmodel_box_tone(p, 0.18f, 0.14f, 1.86f, 1); glPopMatrix();
-    glPushMatrix(); glTranslatef(0.00f, -0.22f, -0.16f); draw_viewmodel_box_tone(p, 0.78f, 0.42f, 1.18f, 1); glPopMatrix();
-    glPushMatrix(); glTranslatef(0.00f, -0.34f, 0.48f); draw_viewmodel_box_tone(p, 0.56f, 0.28f, 0.96f, 1); glPopMatrix();
-    glPushMatrix(); glTranslatef(0.00f, -0.32f, -0.84f); draw_viewmodel_box_tone(p, 0.88f, 0.30f, 0.66f, 1); glPopMatrix();
-}
-
-static void draw_viewmodel_sniper(const ViewmodelPalette *p) {
-    glPushMatrix(); glTranslatef(0.00f, 0.02f, 0.46f); draw_viewmodel_box_tone(p, 0.54f, 0.20f, 4.40f, 0); glPopMatrix();
-    glPushMatrix(); glTranslatef(0.00f, -0.14f, -0.56f); draw_viewmodel_box_tone(p, 0.60f, 0.30f, 1.36f, 1); glPopMatrix();
-    glPushMatrix(); glTranslatef(0.00f, 0.30f, -0.02f); draw_viewmodel_box_tone(p, 0.40f, 0.24f, 1.76f, 1); glPopMatrix();
-    glPushMatrix(); glTranslatef(0.00f, 0.34f, 0.56f); draw_viewmodel_box_tone(p, 0.26f, 0.22f, 0.88f, 1); glPopMatrix();
-    glPushMatrix(); glTranslatef(0.00f, 0.00f, 2.08f); draw_viewmodel_box_tone(p, 0.18f, 0.10f, 1.04f, 1); glPopMatrix();
-    glPushMatrix(); glTranslatef(0.00f, -0.22f, -1.02f); draw_viewmodel_box_tone(p, 0.72f, 0.28f, 0.82f, 1); glPopMatrix();
-}
-
-static void draw_viewmodel_knife_firstperson(void) {
-    glScalef(0.86f, 0.86f, 0.86f);
-    /* simple handle */
-    glColor3f(0.16f, 0.14f, 0.12f);
-    glPushMatrix(); glTranslatef(0.00f, -0.30f, -0.26f); draw_box(0.24f, 0.15f, 0.70f); glPopMatrix();
-    /* pommel */
-    glColor3f(0.10f, 0.10f, 0.11f);
-    glPushMatrix(); glTranslatef(0.00f, -0.30f, -0.64f); draw_box(0.18f, 0.13f, 0.17f); glPopMatrix();
-    /* guard nub */
-    glColor3f(0.46f, 0.46f, 0.50f);
-    glPushMatrix(); glTranslatef(0.00f, -0.20f, 0.08f); draw_box(0.32f, 0.06f, 0.16f); glPopMatrix();
-    /* blade spine (thin) */
-    glColor3f(0.68f, 0.72f, 0.78f);
-    glPushMatrix(); glTranslatef(0.00f, -0.10f, 1.02f); glRotatef(-4.0f, 1, 0, 0); draw_box(0.065f, 0.038f, 1.76f); glPopMatrix();
-    /* taper section */
-    glColor3f(0.76f, 0.79f, 0.84f);
-    glPushMatrix(); glTranslatef(0.00f, -0.075f, 1.90f); glRotatef(-8.0f, 1, 0, 0); draw_box(0.040f, 0.028f, 0.56f); glPopMatrix();
-    /* point tip */
-    glColor3f(0.84f, 0.86f, 0.90f);
-    glPushMatrix(); glTranslatef(0.00f, -0.045f, 2.22f); glRotatef(-20.0f, 1, 0, 0); draw_box(0.022f, 0.020f, 0.30f); glPopMatrix();
-}
-
-static void draw_viewmodel_weapon(int weapon_id) {
-    if (weapon_id == WPN_KNIFE) {
-        draw_viewmodel_knife_firstperson();
-        return;
-    }
-    if (weapon_id == WPN_KATANA || weapon_id == WPN_HAMMER) {
-        draw_gun_model(weapon_id);
-        return;
-    }
-    glScalef(0.9f, 0.9f, 0.9f);
-    ViewmodelPalette p = viewmodel_palette_for_weapon(weapon_id);
-    switch (weapon_id) {
-        case WPN_MAGNUM: draw_viewmodel_magnum(&p); break;
-        case WPN_AR: draw_viewmodel_ar(&p); break;
-        case WPN_SHOTGUN: draw_viewmodel_shotgun(&p); break;
-        case WPN_SNIPER: draw_viewmodel_sniper(&p); break;
-        case WPN_KNIFE: draw_viewmodel_knife_firstperson(); break;
-        default: draw_viewmodel_magnum(&p); break;
-    }
 }
 
 static void draw_viewmodel_flag_carry(int carried_flag_team_id) {
@@ -9899,40 +9627,6 @@ static void draw_viewmodel_flag_carry(int carried_flag_team_id) {
     glColor3f(cloth_r * 0.85f, cloth_g * 0.85f, cloth_b * 0.85f);
     glPushMatrix(); glTranslatef(-0.20f, 0.31f, 1.08f); draw_box(0.58f, 0.08f, 0.08f); glPopMatrix();
     glPopMatrix();
-}
-
-static void draw_weapon_muzzle_flash(int weapon_id, float intensity) {
-    if (weapon_id == WPN_KNIFE || weapon_id == WPN_KATANA || weapon_id == WPN_HAMMER || intensity <= 0.01f) return;
-    float size = 0.28f;
-    float length = 0.56f;
-    switch (weapon_id) {
-        case WPN_MAGNUM:  size = 0.32f; length = 0.62f; break;
-        case WPN_AR:      size = 0.22f; length = 0.72f; break;
-        case WPN_SHOTGUN: size = 0.44f; length = 0.80f; break;
-        case WPN_SNIPER:  size = 0.19f; length = 0.86f; break;
-        default: break;
-    }
-    glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_LINE_BIT);
-    glDisable(GL_TEXTURE_2D);
-    glDisable(GL_LIGHTING);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE);
-    glTranslatef(0.0f, 0.08f, 1.95f);
-
-    float alpha_core = clamp01f(intensity) * 0.80f;
-    glColor4f(1.0f, 0.95f, 0.74f, alpha_core);
-    glBegin(GL_QUADS);
-    glVertex3f(-size, 0.0f, 0.0f); glVertex3f(size, 0.0f, 0.0f); glVertex3f(size * 0.30f, 0.0f, length); glVertex3f(-size * 0.30f, 0.0f, length);
-    glVertex3f(0.0f, -size, 0.0f); glVertex3f(0.0f, size, 0.0f); glVertex3f(0.0f, size * 0.30f, length); glVertex3f(0.0f, -size * 0.30f, length);
-    glEnd();
-
-    glColor4f(1.0f, 0.62f, 0.18f, alpha_core * 0.8f);
-    glBegin(GL_TRIANGLES);
-    glVertex3f(0.0f, 0.0f, length + size * 0.24f);
-    glVertex3f(size * 0.28f, size * 0.18f, length * 0.52f);
-    glVertex3f(-size * 0.28f, -size * 0.18f, length * 0.52f);
-    glEnd();
-    glPopAttrib();
 }
 
 static void draw_box(float w, float h, float d) {
@@ -11791,29 +11485,34 @@ void draw_weapon_p(PlayerState *p) {
     float bob = sinf(SDL_GetTicks() * 0.015f) * speed * tune.idle_scale;
     float ads_blend = (current_fov < 50.0f) ? 0.22f : 0.0f;
     if (flag_carrying_vm) ads_blend = 0.0f;
-    glTranslatef(
-        tune.base_x - ads_blend + slash_swing * 0.18f + flag_anim_x,
-        tune.base_y + kick + reload_dip * 0.7f + (bob * (flag_carrying_vm ? 0.55f : 0.4f)) - knife_anim_drop + flag_anim_y,
-        tune.base_z + (kick * 0.45f) + (bob * (flag_carrying_vm ? 1.15f : 1.0f)) - dash_push - p->recoil_anim * tune.recoil_back - knife_anim_forward + flag_anim_z
-    );
-    glRotatef(-p->recoil_anim * tune.recoil_pitch - slash_swing * 65.0f - knife_anim_pitch + flag_anim_pitch, 1, 0, 0);
-    glRotatef(flag_anim_yaw, 0, 1, 0);
-    glRotatef(-p->recoil_anim * tune.recoil_roll - knife_anim_roll + flag_anim_roll, 0, 0, 1);
-    glRotatef(-slash_swing * 40.0f, 0, 0, 1);
-    if (flag_carrying_vm) glRotatef(-14.0f, 0, 1, 0);
-    else if (p->current_weapon == WPN_KNIFE) glRotatef(-12.0f, 0, 1, 0);
-    glScalef(viewmodel_global_scale, viewmodel_global_scale, viewmodel_global_scale);
-    if (flag_carrying_vm) draw_viewmodel_flag_carry(p->carried_flag_team_id);
-    else draw_viewmodel_weapon(p->current_weapon);
-    if (!flag_carrying_vm && p->is_shooting > 0) {
-        float flash = 1.0f;
-        if (p->current_weapon == WPN_AR) flash = 0.85f;
-        else if (p->current_weapon == WPN_SHOTGUN) flash = 1.25f;
-        else if (p->current_weapon == WPN_SNIPER) flash = 0.95f;
-        draw_weapon_muzzle_flash(p->current_weapon, flash);
-    } else if (!flag_carrying_vm && p->recoil_anim > 0.0f) {
-        draw_weapon_muzzle_flash(p->current_weapon, p->recoil_anim * 0.55f);
+    glDepthRange(0.0, 0.12);   /* in front of the wall you are standing against, and still in depth with itself */
+    if (flag_carrying_vm || (p->current_weapon == WPN_HAMMER && g_hammer_model_ready)) {
+        glTranslatef(
+            tune.base_x - ads_blend + slash_swing * 0.18f + flag_anim_x,
+            tune.base_y + kick + reload_dip * 0.7f + (bob * (flag_carrying_vm ? 0.55f : 0.4f)) - knife_anim_drop + flag_anim_y,
+            tune.base_z + (kick * 0.45f) + (bob * (flag_carrying_vm ? 1.15f : 1.0f)) - dash_push - p->recoil_anim * tune.recoil_back - knife_anim_forward + flag_anim_z
+        );
+        glRotatef(-p->recoil_anim * tune.recoil_pitch - slash_swing * 65.0f - knife_anim_pitch + flag_anim_pitch, 1, 0, 0);
+        glRotatef(flag_anim_yaw, 0, 1, 0);
+        glRotatef(-p->recoil_anim * tune.recoil_roll - knife_anim_roll + flag_anim_roll, 0, 0, 1);
+        glRotatef(-slash_swing * 40.0f, 0, 0, 1);
+        if (flag_carrying_vm) glRotatef(-14.0f, 0, 1, 0);
+        else if (p->current_weapon == WPN_KNIFE) glRotatef(-12.0f, 0, 1, 0);
+        glScalef(viewmodel_global_scale, viewmodel_global_scale, viewmodel_global_scale);
+        if (flag_carrying_vm) draw_viewmodel_flag_carry(p->carried_flag_team_id);
+        else draw_hammer_model();
+    } else {
+        InkGunPose g = gun_pose(p->recoil_anim);
+        g.hands = 1;
+        g.push[0] = slash_swing * 0.18f - ads_blend;
+        g.push[1] = kick * 0.35f + reload_dip * 0.7f + bob * 0.4f - knife_anim_drop;
+        g.push[2] = p->recoil_anim * tune.recoil_back + bob * 0.3f - dash_push - knife_anim_forward;
+        g.tip = p->recoil_anim * tune.recoil_pitch * (p->current_weapon == WPN_HAMMER ? -1.0f : 1.0f) - slash_swing * 65.0f - knife_anim_pitch - reload_dip * 22.0f;
+        g.roll = p->recoil_anim * tune.recoil_roll + knife_anim_roll + slash_swing * 40.0f;
+        g.flash = p->is_shooting > 0 ? 1.0f : p->recoil_anim * 0.55f;
+        ink_gun_viewmodel(p->current_weapon, &g);
     }
+    glDepthRange(0.0, 1.0);
     prev_weapon = p->current_weapon;
     prev_shooting = p->is_shooting;
     prev_flag_carrying = flag_carrying_vm;
@@ -21177,6 +20876,7 @@ int main(int argc, char* argv[]) {
     proctex_make_wood_variant_rgba(&g_wall_wood_mahogany_tex, 128, 128, 0x6f33u, 7, 14, 0.42f, 0.22f, 0.16f);
     proctex_upload_to_gl(&g_wall_wood_mahogany_tex);
     city_look_init();
+    ink_init();
     retro_sky_init(&g_retro_sky);
     sky_weather_init(&g_sky_weather);
     {

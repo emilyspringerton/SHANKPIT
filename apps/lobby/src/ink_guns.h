@@ -1,0 +1,20 @@
+/* ink_guns.h -- every weapon as a model, in the drawn look of ink_model.h. One set for both views: your hands, and everyone else's. */
+#ifndef SHANKPIT_INK_GUNS_H
+#define SHANKPIT_INK_GUNS_H
+
+typedef struct {
+    float recoil;       /* 0..1: the hammer falls, a cylinder turns, a slide runs back */
+    float light;        /* 0..1 */
+    int hands;          /* draw the hands that hold it */
+    float spray[3];     /* the spray can's paint */
+    float flash;        /* 0..1: fire at the muzzle */
+    float push[3];      /* the first-person view only: moved right, up, towards the eye */
+    float tip, turn, roll;   /* and turned about the grip: degrees muzzle up, muzzle left, clockwise */
+} InkGunPose;
+
+/* gun space: the grip at the origin, +z out of the muzzle, +y up. Lengths are about 3 (a rifle) to 1.8 (a revolver) */
+void ink_gun_draw(int weapon_id, const InkGunPose *p);
+void ink_gun_hold(int weapon_id);                              /* moves the matrix from another player's hand (+z forward) to gun space */
+void ink_gun_viewmodel(int weapon_id, const InkGunPose *p);    /* in eye space, where your right hand is: matrix as it stands, -z forward */
+
+#endif

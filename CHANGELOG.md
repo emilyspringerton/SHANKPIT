@@ -1,4 +1,9 @@
 ## 2026-12-23
+- feat(bigo): **drawn enemies, drawn guns, and a city where no two walls are the same.** Founder: "can we do a pass of additional detail so we dont have so much repetitiveness", "somewhere in between that zombie and our zombie", "enhance the gun models to look like this too". Draw only: no hitbox, collision or number changed.
+  - **Enemies** (`bigo_bodies.c` on the new `ink_model.c`): tapered limbs, hands with fingers, a jaw and teeth, torn shirts over skin, holes in trousers. The plain dead differ in skin, clothes and hair by whose body it is. Past 48 units they drop what nobody could see. The outline is thinner up close.
+  - **Guns** (`ink_guns.c`): all ten weapons, in every mode, first person and in hand; the magnum's cylinder turns. The old first-person guns pointed their muzzles at you and hid their flash behind the camera; both are gone.
+  - **City** (`city_look.h`): soot, rust and cracks laid over each building with its own shift and mirror, eight bricks and five concretes, windows, boards, roller doors, posters, paint, vents; manholes, drains, patches, litter and crossings on the ground; tar on flat roofs. Dealt out from where a building stands, so it is the same every time. What was on a piece shot out of a wall goes with it.
+  - 30 bodies in one street: 200k vertices a frame, was 150k, in the same number of draw calls. Seen in the Linux client under Xvfb; not played by hand, and no frame rate was measured on a tablet.
 - fix(audio): **the guns are heard offline, BIG_O included.** Founder: "the guns right now arent making their noises". A shot was only played off a server's snapshot; offline there is none. Now it is read off the simulation (`offline_guns_heard`, main.c), the storm rounds and the AR's grenade too.
   - The rocket launcher has a sound (it never had one), and rockets and grenades are heard going off in BIG_O.
   - Your own gun is in both ears: a sound on top of you was panned by the way you faced.
