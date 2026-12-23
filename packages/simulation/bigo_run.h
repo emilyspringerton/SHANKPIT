@@ -17,6 +17,9 @@
  *            dead SCIENTIST offer two POWERS beside one part: a power is a rule that changes how you play, and has a price.
  *            The world waits.
  *   STRAINS  the horde's specialists. Each leaves its DNA; enough of one strain and it is spliced into you.
+ *   HORDE    bodies leave BIOMATTER; walk over it. E with the hammer out turns it into zombies of your own, there and then.
+ *            The DNA you have collected decides which strains rise and how strong they are (bigo_horde.c).
+ *            A red one (CLIMBER), yours or theirs, picks up one of its own and throws it into the other side (bigo_throw.c).
  *   RIVALS   enemy scientists do what you do: harvest DNA and breed hordes of their own (bigo_rivals.h).
  *   THE MEN  come to silence you: from 1:30, in squads on the run's clock, more and quicker every minute. They
  *            know where you are, shoot, and later drive. A hard enemy, no more: nothing calls them and nothing hides you.
@@ -40,7 +43,7 @@ extern "C" {
 enum { BIGO_PHASE_DRAFT = 0, BIGO_PHASE_PLAY, BIGO_PHASE_OFFER, BIGO_PHASE_DEAD };
 enum { BIGO_ULT_FINAL_SPARK = 0, BIGO_ULT_GLACIAL_PRISON, BIGO_ULT_UNBREAKABLE_WILL, BIGO_ULT_REQUIEM, BIGO_ULT_WISH,
        BIGO_ULT_MONSOON, BIGO_ULT_COUNT };
-enum { BIGO_FX_LASER = 1, BIGO_FX_RAIL, BIGO_FX_SHELL, BIGO_FX_BEAM, BIGO_FX_RING, BIGO_FX_FREEZE, BIGO_FX_PICKUP, BIGO_FX_BITE, BIGO_FX_RISE, BIGO_FX_HUSK, BIGO_FX_SHOT, BIGO_FX_RAY };   /* RAY: a scientist's, radius = their strain */
+enum { BIGO_FX_LASER = 1, BIGO_FX_RAIL, BIGO_FX_SHELL, BIGO_FX_BEAM, BIGO_FX_RING, BIGO_FX_FREEZE, BIGO_FX_PICKUP, BIGO_FX_BITE, BIGO_FX_RISE, BIGO_FX_HUSK, BIGO_FX_SHOT, BIGO_FX_RAY, BIGO_FX_SLAM /* a body lands: radius; x1 = its strain */ };   /* RAY: a scientist's, radius = their strain */
 /* the backpack's parts (the PARENA rules' numbers): three weapons, then the power-ups. They have levels. */
 enum { BIGO_PART_LASER = 0, BIGO_PART_RAIL, BIGO_PART_CANNON, BIGO_PART_GENERATOR, BIGO_PART_AMPLIFIER, BIGO_PART_TITANIUM,
        BIGO_PART_BULWARK, BIGO_PART_MENDER, BIGO_PART_BATTERY, BIGO_PART_AETHER, BIGO_PART_CRYO, BIGO_PART_CLONE_VAT,
@@ -58,8 +61,24 @@ enum { BIGO_STRAIN_NONE = 0, BIGO_STRAIN_FROST, BIGO_STRAIN_ROT, BIGO_STRAIN_JIT
 #define BIGO_STRANDS_MAX 32
 typedef struct { int strain; float x, y, z; unsigned until_ms; } BigoStrand;   /* strain 0 = a free slot */
 enum { BIGO_SHOT_LASER = 0, BIGO_SHOT_SLUG, BIGO_SHOT_SHELL, BIGO_SHOT_KINDS };   /* = the weapons */
-#define BIGO_CLONES_MAX 20   /* your zombies: the vat's three, the Crypt's ten, the Gravedigger's */
-enum { BIGO_ALLY_VAT = 0, BIGO_ALLY_RISEN, BIGO_ALLY_GRAVE };
+#define BIGO_CLONES_MAX 32   /* your zombies: the vat's three, the Crypt's ten, the Gravedigger's six, your horde's twelve */
+enum { BIGO_ALLY_VAT = 0, BIGO_ALLY_RISEN, BIGO_ALLY_GRAVE, BIGO_ALLY_BROOD };
+/* a throw in progress (bigo_throw.c). Who and what are "bodies": a player slot, or MAX_CLIENTS + k for clone k */
+#define BIGO_THROWS_MAX 8
+enum { BIGO_THROW_NONE = 0, BIGO_THROW_LIFT, BIGO_THROW_FLY };
+typedef struct {
+    int state, thrower, cargo, side;     /* side: -1 yours, 0 the wild horde, else that scientist's */
+    int strain, dud;                     /* what lands; dud: it was dropped, or died on the way */
+    int at;                              /* whom it is after: the fall bends that way a little */
+    float x0, y0, z0, x1, y1, z1;        /* its flight */
+    unsigned t0, t1;
+} BigoThrow;
+/* a TITAN has a car: over its head, then in the air */
+typedef struct { int state, thrower, car, side, dud; float x0, y0, z0, x1, y1, z1, yaw; unsigned t0, t1; } BigoCarThrow;
+#define BIGO_LUMPS_MAX 48
+typedef struct { int amount; float x, y, z; unsigned until_ms; } BigoLump;   /* biomatter on the ground; amount 0 = a free slot */
+/* what E would do now */
+enum { BIGO_RAISE_OK = 0, BIGO_RAISE_NOT_NOW, BIGO_RAISE_FULL, BIGO_RAISE_BIOMATTER };
 #define BIGO_BUGS_MAX 4
 
 #define BIGO_OFFERS 3
@@ -70,12 +89,19 @@ enum { BIGO_ALLY_VAT = 0, BIGO_ALLY_RISEN, BIGO_ALLY_GRAVE };
  * near, is bitten back (simulated here, no physics slot) */
 typedef struct {
     int active, kind;          /* BIGO_ALLY_* */
+    int strain, power;         /* your horde's: its strain (0 plain), and how strong its DNA makes it, in 100 */
     unsigned until_ms;         /* the Crypt's crumble then; 0 = never */
     float x, y, z, yaw;
     int hp, max_hp;
     int target;                /* player slot it is going for, -1 none */
     unsigned next_bite_ms;
     unsigned born_ms;
+    unsigned think_ms;         /* your horde's: when it next looks round (bigo_horde.c) */
+    float head;                /* the way it is going, (sin, cos) degrees; its step this frame */
+    int going, stuck, side;    /* it has somewhere to go; how many looks it has got nowhere; which way round a wall */
+    float lx, lz;              /* where it stood at the last look */
+    unsigned held_ms, slow_ms, rot_ms;   /* in hands, in the air or knocked down; frozen; rotting; until */
+    unsigned throw_ms;         /* a CLIMBER: when it may throw again */
 } BigoClone;
 
 /* a Giant Zombie Bug the run sent (witness_ai owns its body and its PARENA brain; the run owns its molt clock) */
@@ -185,6 +211,21 @@ typedef struct {
     unsigned frost_until_ms, rot_until_ms, rot_ms;       /* on you */
     unsigned z_frost_ms[MAX_CLIENTS], z_rot_ms[MAX_CLIENTS];   /* on them, until */
     float hx, hz;                              /* the hero last tick */
+    int biomatter, biomatter_plus;             /* what you have; the last gain, and when (the HUD lights it) */
+    unsigned biomatter_ms;
+    BigoLump lumps[BIGO_LUMPS_MAX];
+    int brood_raised;
+    BigoThrow throws[BIGO_THROWS_MAX];
+    BigoCarThrow car_throw;                    /* one at a time */
+    unsigned car_grab_ms;                      /* no car is picked up again before this */
+    int cars_thrown;
+    unsigned z_throw_ms[MAX_CLIENTS];          /* their CLIMBERs: when each may throw again */
+    unsigned z_down_ms[MAX_CLIENTS], c_down_ms[BIGO_CLONES_MAX];   /* knocked flat until */
+    float z_kx[MAX_CLIENTS], z_kz[MAX_CLIENTS], c_kx[BIGO_CLONES_MAX], c_kz[BIGO_CLONES_MAX];   /* and sliding */
+    int throws_yours, throws_theirs, throws_spoiled, bowled;       /* bowled: how many yours knocked down */
+    unsigned z_brood_bit_ms[MAX_CLIENTS];      /* bitten by one of yours, when: it turns on them */
+    unsigned z_brood_frost_ms[MAX_CLIENTS], z_brood_rot_ms[MAX_CLIENTS];   /* bitten by one of yours, until */
+    int jet_want, jet_on; float jet_fuel;      /* the launcher's jets: the host sets want (right mouse); fuel in PARENA's units */
     int launcher;                              /* you found the rocket launcher (key 0) */
     BigoStrand launcher_drop;                  /* one lying where somebody fell; strain 1 = it is there */
     float climbed_ms;                          /* the CLIMBER in you: this climb so far */
@@ -242,6 +283,30 @@ void bigo_run_hit(BigoRun *r, ServerState *s, int slot, int amount, unsigned now
 void bigo_run_toast(BigoRun *r, unsigned now_ms, const char *msg);
 void bigo_run_fx(BigoRun *r, int kind, float x0, float y0, float z0, float x1, float y1, float z1, float radius, unsigned now_ms, unsigned ms);
 void bigo_run_strand(BigoRun *r, float x, float y, float z, int strain, unsigned now_ms);   /* a strand of DNA on the ground */
+
+/* your own horde (bigo_horde.c) */
+void bigo_run_gain_biomatter(BigoRun *r, int n, unsigned now_ms);
+void bigo_run_lump(BigoRun *r, const ServerState *s, int kind, int strain, float x, float y, float z, unsigned now_ms);   /* a body fell */
+int  bigo_run_horde(const BigoRun *r);                                     /* how many of yours walk */
+int  bigo_run_horde_max(void);
+int  bigo_run_raise_check(const BigoRun *r, const ServerState *s, int *n);  /* BIGO_RAISE_*, and how many E would raise now */
+int  bigo_run_raise_horde(BigoRun *r, ServerState *s, unsigned now_ms);     /* E with the hammer out; how many rose. Says why not */
+int  bigo_run_raise_price(void);                                           /* biomatter for one */
+void bigo_run_raise_list(const BigoRun *r, int *strain, int n);            /* the strains of the next n your DNA raises */
+void bigo_horde_tick(BigoRun *r, ServerState *s, unsigned now_ms);         /* called by bigo_run_tick: walking over biomatter */
+void bigo_horde_forget(void);                                              /* the run is over: the city stops looking for them */
+/* clone k of your horde chooses its fight and goes to it (bigo_run_tick); how far off its target is now, 1e9 with none */
+float bigo_horde_step(BigoRun *r, ServerState *s, const BigoCity *city, int k, unsigned now_ms, float dt);
+void bigo_throw_cars(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms);   /* TITANs and cars; by bigo_run_tick */
+float bigo_run_jet_left(const BigoRun *r);   /* 0..1 of the tank */
+/* throws. b is a body: a player slot, or MAX_CLIENTS + k for clone k */
+void bigo_throw_wait(BigoRun *r, unsigned ms);   /* the run stood still (a card offer): what is in the air waits */
+void bigo_throw_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt, int beat);   /* by bigo_run_tick */
+int  bigo_throw_fetch(const BigoRun *r, const ServerState *s, int k, float *x, float *z);   /* clone k, a red one, would go and fetch one to throw: 1 + where */
+void bigo_throw_pose(const BigoRun *r, int b, unsigned now_ms, float *lift, float *tumble);  /* 0..1 arms overhead; degrees head over heels */
+float bigo_throw_ground(const BigoRun *r, int b, float y);   /* the ground under it, for what it drops */
+/* one more of yours (BIGO_ALLY_*), 1 if there was room */
+int  bigo_run_raise(BigoRun *r, int kind, int strain, float x, float y, float z, unsigned now_ms);
 
 /* the cars. tick is called by bigo_run_tick */
 void bigo_cars_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms);

@@ -1,9 +1,9 @@
 # BIG_O -- the arcade roguelike (2026-12-21): the procedural city (packages/world/bigo_city.c) and the run with its
 # backpack that fires when you do (packages/simulation/bigo_run.c). Sources are on LOBBY_SRC in the Makefile.
-BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
+BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
 BIGO_CITY_SRC := packages/world/bigo_city.c packages/simulation/bigo_city_rules.c packages/world/terrain.c
 
-.PHONY: test-bigo-city test-bigo-rivals test-bigo-run test-bigo-men test-bigo-cars test-bigo regen-bigo-rules bake-bigo-prefabs
+.PHONY: test-bigo-city test-bigo-rivals test-bigo-horde test-bigo-throw test-bigo-run test-bigo-men test-bigo-cars test-bigo regen-bigo-rules bake-bigo-prefabs
 
 # The city through the real physics: the route guarantee, determinism, recentring, ramps and every landmark roof walked.
 test-bigo-city: | $(BIN_DIR)
@@ -42,7 +42,21 @@ test-bigo-rivals: | $(BIN_DIR)
 	  $(BIGO_CITY_SRC) $(WAI_ASAN_OBJS) -o $(BIN_DIR)/bigo_rivals_test $(LIBS_M)
 	./$(BIN_DIR)/bigo_rivals_test
 
-test-bigo: test-bigo-city test-bigo-run test-bigo-men test-bigo-cars test-bigo-rivals
+# Your own horde: biomatter, what E raises and refuses, whose DNA makes what and how strong, their bites. Seconds.
+test-bigo-horde: | $(BIN_DIR)
+	$(MAKE) --no-print-directory $(WAI_ASAN_OBJS)
+	$(CC) $(WAI_ASAN_FLAGS) packages/simulation/bigo_horde_test.c $(BIGO_RUN_SRC) \
+	  $(BIGO_CITY_SRC) $(WAI_ASAN_OBJS) -o $(BIN_DIR)/bigo_horde_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_horde_test
+
+# The throws: whom a CLIMBER of either side picks up, where it lands, what that does, and how it goes wrong. Seconds.
+test-bigo-throw: | $(BIN_DIR)
+	$(MAKE) --no-print-directory $(WAI_ASAN_OBJS)
+	$(CC) $(WAI_ASAN_FLAGS) packages/simulation/bigo_throw_test.c $(BIGO_RUN_SRC) \
+	  $(BIGO_CITY_SRC) $(WAI_ASAN_OBJS) -o $(BIN_DIR)/bigo_throw_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_throw_test
+
+test-bigo: test-bigo-throw test-bigo-horde test-bigo-city test-bigo-run test-bigo-men test-bigo-cars test-bigo-rivals
 
 # PARENA: stdlib/shankpit/bigo_city_rules.prn, bigo_run_rules.prn and bigo_rival_rules.prn (needs ../PARENA)
 regen-bigo-rules:

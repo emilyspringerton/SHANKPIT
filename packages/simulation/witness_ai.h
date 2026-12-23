@@ -255,6 +255,13 @@ void witness_ai_set_floor_hook(WitnessFloorFn fn);
  * street is flat or one ramp, so the street grid is always a way up a terrace). Unset: straight at the target, as ever. */
 typedef int (*WitnessRouteFn)(float fx, float fz, float tx, float tz, float *wx, float *wz);
 void witness_ai_set_route_hook(WitnessRouteFn fn);
+/* Foe hook (optional): is there something that is not in a player slot this zombie would rather fight than what it is after?
+ * hero_dist is how far the hero is (1e9 when it is not after them). 1 + where it stands, or 0. BIG_O answers with the horde
+ * the player raised (bigo_horde.c); the biting is the host's. */
+typedef int (*WitnessFoeFn)(const ServerState *s, int player_id, float hero_dist, float *x, float *z);
+void witness_ai_set_foe_hook(WitnessFoeFn fn);
+/* Something has hold of this zombie, or has knocked it down (BIG_O's throws): until then it does nothing at all. */
+void witness_ai_hold(int player_id, unsigned int until_ms);
 
 /* ---- the street's standing orders from a host (BIG_O, founder 2026-12-22: "the men can just be a hard enemy that comes
  * and tries to silence you") -- NULL = none: citizens and The Men

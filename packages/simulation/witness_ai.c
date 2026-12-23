@@ -96,6 +96,7 @@ typedef struct {
                                     WITNESS_AI_ZOMBIE_BREACH_TARGET_RANGE. */
     int pher_owner_pid1;         /* player_id+1 whose canister recruited this zombie, 0 = none */
     unsigned int pher_grace_until_ms; /* ...and the fading memory that spares that player until here */
+    unsigned int held_until_ms;  /* witness_ai_hold */
 } WitnessAiZombie;
 
 /* Giant Zombie Bug -- founder real-time, 2026-09-22: "add giant zombie bugs (feral AI units)."
@@ -147,6 +148,8 @@ static int g_bugs_unleashed;        /* witness_ai_set_bugs_unleashed: a host's f
 static float g_bug_perception_m;    /* witness_ai_set_bug_perception: 0 = WITNESS_AI_BUG_PERCEPTION_RADIUS */
 void witness_ai_set_bugs_unleashed(int on) { g_bugs_unleashed = on; }
 void witness_ai_set_bug_perception(float m) { g_bug_perception_m = m; }
+static WitnessFoeFn g_wai_foe = NULL;
+void witness_ai_set_foe_hook(WitnessFoeFn fn) { g_wai_foe = fn; }
 void witness_ai_set_route_hook(WitnessRouteFn fn) { g_route_hook = fn; }
 /* the bearing a chaser takes: straight at (dx, dz) away, or the host's next waypoint */
 static float wai_chase_bearing(const PlayerState *zp, float dx, float dz) {
@@ -666,6 +669,9 @@ int witness_ai_spawn_scientist(ServerState *s, int owner, float x, float y, floa
     return slot;
 }
 void witness_ai_despawn_body(ServerState *s, int player_id) { deactivate_managed_player(s, player_id); }
+void witness_ai_hold(int player_id, unsigned int until_ms) {
+    for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++) if (g_zombies[i].active && g_zombies[i].player_id == player_id) g_zombies[i].held_until_ms = until_ms;
+}
 int witness_ai_zombie_owner(int player_id) {
     for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++)
         if (g_zombies[i].active && g_zombies[i].player_id == player_id) return g_zombies[i].owner;
@@ -929,6 +935,7 @@ int witness_ai_spawn_zombie(ServerState *s, float x, float y, float z, unsigned 
     zc->pher_owner_pid1 = 0;
     zc->pher_grace_until_ms = 0;
     zc->owner = 0;
+    zc->held_until_ms = 0;
     zc->prey_pid1 = zc->grudge_pid1 = 0;   /* 2026-12-22: a new body kept the last one's prey -- often its own reused slot, and
                                               it bit itself to death ("zombie 10 bit 10") */
     zc->prey_until_ms = zc->grudge_until_ms = zc->last_prey_bite_ms = 0;
@@ -1815,6 +1822,11 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
             continue;
         }
 
+        if (z->held_until_ms) {   /* in somebody's hands, in the air, or on its back */
+            if ((int)(z->held_until_ms - now_ms) > 0) { zp->in_fwd = zp->in_strafe = 0.0f; g_wai_breach[z->player_id] = 0; z->last_tick_ms = now_ms; continue; }
+            z->held_until_ms = 0;
+        }
+
         /* Real perception: flat (x,z) radius against the hero, same honest "no line-of-sight
            system yet" boundary the rest of this file's zone/witness radius checks already accept.
            Closes witness_ai.h's own top-doc-comment "has_target is always 0" scope cut. */
@@ -1959,6 +1971,14 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
                     hdx = pdx; hdz = pdz; hdist = pd;
                     has_target = 1;
                 }
+            }
+        }
+        if (g_wai_foe) {   /* the player's own horde: it turns on them (witness_ai_set_foe_hook) */
+            float fx, fz;
+            if (g_wai_foe(s, z->player_id, hero_live ? sqrtf((hero_p->x - zp->x) * (hero_p->x - zp->x) + (hero_p->z - zp->z) * (hero_p->z - zp->z)) : 1.0e9f, &fx, &fz)) {
+                hdx = fx - zp->x; hdz = fz - zp->z; hdist = sqrtf(hdx * hdx + hdz * hdz);
+                has_target = 1; targeting_hero = 0;
+                if (z->zstate.mood < ZOMBIE_MOOD_HUNTING) z->zstate.mood = ZOMBIE_MOOD_HUNTING;
             }
         }
         /* ---- THE OG TRAIN-MODE NET (zombie_brain.h). One forward pass over the 8 features
@@ -2116,7 +2136,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
     /* Infighting bites -- resolved after movement so every zombie's chase this tick is in. */
     for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++) {
         WitnessAiZombie *z = &g_zombies[i];
-        if (!z->active || !z->prey_pid1) continue;
+        if (!z->active || !z->prey_pid1 || z->held_until_ms) continue;
         PlayerState *zp = &s->players[z->player_id], *pp = &s->players[z->prey_pid1 - 1];
         if (zp->state == STATE_DEAD || pp->state == STATE_DEAD) { z->prey_pid1 = 0; continue; }
         if (z->zstate.mood != ZOMBIE_MOOD_HUNTING && z->zstate.mood != ZOMBIE_MOOD_FRENZIED) continue;

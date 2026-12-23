@@ -1,4 +1,12 @@
 ## 2026-12-23
+- feat(bigo): **your own horde, with a mind of its own, and red ones that throw.** Founder: "when you hit e with the hammer it just raises your hoarde and it's power depends on the DNA that you have collected", "the horde needs their own AI to fight the city horde", "RED zombies should be able to pick up allied zombies and THROW them into the opponents horde (the enemy horde can do that too)".
+  - **Biomatter:** the dead leave it; walk over it. Knife or hammer (1, 8), E: one zombie for every 6, 12 at most. In BIG_O this replaces those two's own E.
+  - **DNA:** which strains rise, and how strong: up to 2.5 times the health and bite.
+  - **Their AI:** each picks its own fight by its strain, goes round buildings, keeps out of your line of fire. The city horde turns and fights them (`witness_ai_set_foe_hook`).
+  - **Throws** (`bigo_throw.c`), the same rules for every side: lift, lead the target, land as the strain it is, bowl them over. Kill the thrower or the thrown and it goes wrong.
+  - **A TITAN throws your car.** Founder: "make it so if a titan catches you in a car it picks up the car and throws it!" Under 60 km/h and in its reach: up, over and over, down on its wheels, a third of the hull gone. Yours do it to The Men.
+  - **Jets with the rocket launcher.** Founder: "right click to use the jet pack (try to make it similar in resource depletion to as phara in overwatch but multiply the resource by 1.618". 3.2 s of thrust, filled only on the ground.
+  - New `test-bigo-horde` 56, `test-bigo-throw` 47. `make sim-bigo` with `HORDE=1` plays with a horde. Seen in the real client under Xvfb; not played by hand.
 - feat(menu): **one button again: PLAY.** Founder: "for now we are going to shelve apocalypse city until we get BIG_O sorted out so go ahead and remove the other button again". APOCALYPSE_CITY has no button; `--apoc` still starts it.
 - fix(ci): the release build of REDGARDEN's arena takes its file list from REDGARDEN (`scripts/print_arena_src.sh`), not a copy. The copy lacked `hero_bodies.c`, so the release run failed.
 - feat(apoc): **the heroes are ultra low poly.** Founder: "LOW POLY / ULTRA LOW POLY". 278 to 394 triangles each, was 1,800 to 4,500; big flat facets, and two-triangle cards for eyes and markings. Same poses, colours and skins. `make test-hero-bodies` (151) holds each one under 400.

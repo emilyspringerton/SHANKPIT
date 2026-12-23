@@ -10,7 +10,8 @@
  *
  *   bigo_sim [seeds] [max seconds] [pick]     pick: -1 any (default), 0-2 that slot, 100+n always power n when offered (113+n
  *                                             part n), -2 no powers, parts only
- *   env GIVE=n (start holding card n and take no other: compare one card with none, GIVE=-1),
+ *   env HORDE=1 (it raises its horde whenever its biomatter pays for four),
+ *   GIVE=n (start holding card n and take no other: compare one card with none, GIVE=-1),
  *   SKILL=0|1|2 (one skill only), CSV=1 (a line per run), CARDS=1 (how runs with each card went), FIRST=seed */
 #include "../common/physics.h"
 #include "local_game.h"
@@ -29,7 +30,7 @@ static CustomLevelData L;
 static BigoCity C;
 static BigoRun R;
 static unsigned g_rng = 1;
-static int g_trace;
+static int g_trace, g_horde;
 static float rnd(void) { g_rng ^= g_rng << 13; g_rng ^= g_rng >> 17; g_rng ^= g_rng << 5; return (float)(g_rng & 0xFFFFFF) / 16777216.0f; }
 static float rnds(void) { return rnd() * 2.0f - 1.0f; }
 static float wrap(float a) { while (a > 180.0f) a -= 360.0f; while (a < -180.0f) a += 360.0f; return a; }
@@ -143,7 +144,7 @@ static void bot(Bot *b, const Skill *k, Pad *p, unsigned t) {
     if (R.phase == BIGO_PHASE_PLAY && bigo_run_tier(&R) >= 1 && (h->health < 45 || bigo_run_tier(&R) >= 2)) bigo_run_fire_ultimate(&R, &local_state, b->yaw + 180.0f, t);
 }
 
-typedef struct { float secs; int kills, level, squads, men, packs, died; float lvl_s[24]; int k60, k120; int have[BIGO_CARD_COUNT], used[BIGO_CARD_COUNT], part[BIGO_PART_COUNT], came, fell; int hurt[2], dna[BIGO_STRAINS], spl[BIGO_STRAINS], rockets; float low; } Out;
+typedef struct { float secs; int kills, level, squads, men, packs, died; float lvl_s[24]; int k60, k120; int have[BIGO_CARD_COUNT], used[BIGO_CARD_COUNT], part[BIGO_PART_COUNT], came, fell; int brood, thrown[4]; long matter; int hurt[2], dna[BIGO_STRAINS], spl[BIGO_STRAINS], rockets; float low; } Out;
 
 static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
     memset(o, 0, sizeof *o);
@@ -186,8 +187,10 @@ static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
         if (g_trace && played % 10000u < 16u) printf("RUN %us hp %d+%d kills %d lvl %d wall %.1f\n", played / 1000u, h->health, h->shield, R.kills, R.level, (double)clock() / CLOCKS_PER_SEC);
         Pad p; bot(&b, k, &p, t);
         local_update(p.fwd, p.str, b.yaw, b.pitch, p.shoot, p.weapon, p.jump, 0, p.reload, 0, 0, 0, NULL, t);
-        int lv = R.level;
+        int lv = R.level, had = R.biomatter, rise = 0;
+        if (g_horde && played % 480u < 16u && (bigo_run_raise_check(&R, &local_state, &rise), rise >= 4)) { bigo_run_raise_horde(&R, &local_state, t); had = R.biomatter; }
         bigo_run_tick(&R, &local_state, &C, t);
+        o->matter += R.biomatter - had;
         for (; lv < R.level && lv < 24; lv++) o->lvl_s[lv] = (float)played / 1000.0f;
         if (played == 60000u) o->k60 = R.kills;
         if (played == 120000u) o->k120 = R.kills;
@@ -201,6 +204,7 @@ static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
     o->died = R.phase == BIGO_PHASE_DEAD; o->rockets = R.launcher;
     for (int i = 0; i < BIGO_STRAINS; i++) { o->dna[i] = R.harvested[i]; o->spl[i] = R.spliced[i]; }
     for (int i = 0; i < BIGO_PART_COUNT; i++) o->part[i] = R.part[i];
+    o->brood = R.brood_raised; o->thrown[0] = R.throws_yours; o->thrown[1] = R.bowled; o->thrown[2] = R.throws_theirs; o->thrown[3] = R.throws_spoiled;
     o->came = R.rivals_came; o->fell = R.rivals_killed;
     for (int i = 0; i < BIGO_CARD_COUNT; i++) { o->have[i] = R.have[i]; o->used[i] = R.card_used[i]; }
 }
@@ -214,7 +218,7 @@ int main(int argc, char **argv) {
     if (seeds > 256) seeds = 256;
     static Out o[256];
     setvbuf(stdout, NULL, _IOLBF, 0);
-    int trace = getenv("TRACE") != NULL; g_trace = trace;
+    int trace = getenv("TRACE") != NULL; g_trace = trace; g_horde = getenv("HORDE") != NULL;
     for (int sk = 0; sk < 3; sk++) {
         if (only >= 0 && sk != only) continue;
         for (int i = 0; i < seeds; i++) {
@@ -242,6 +246,9 @@ int main(int argc, char **argv) {
           printf("   scientists a run: %.1f came, %.1f killed; powers held at the end %.1f; parts:", (double)u / seeds, (double)w / seeds, (double)c / seeds);
           for (int k = 0; k < BIGO_PART_COUNT; k++) { int l = 0; for (int i = 0; i < seeds; i++) l += o[i].part[k]; printf(" %s %.1f", bigo_run_part_name(k), (double)l / seeds); }
           printf("\n"); }
+        { float b = 0, m2 = 0, sec = 0; for (int i = 0; i < seeds; i++) { b += (float)o[i].brood; m2 += (float)o[i].matter; sec += o[i].secs; }
+          printf("   your horde: %.1f raised a run; %.0f biomatter a minute", b / (float)seeds, m2 * 60.0f / (sec + 1.0f));
+          for (int k = 0; k < 4; k++) { float v2 = 0; for (int i = 0; i < seeds; i++) v2 += (float)o[i].thrown[k]; printf("%s %.1f%s", k ? "," : "; throws:", v2 / (float)seeds, k == 0 ? " yours" : k == 1 ? " bowled over" : k == 2 ? " theirs" : " spoiled\n"); } }
         if (getenv("GIVE")) { int g = atoi(getenv("GIVE")); long u = 0; for (int i = 0; g >= 0 && i < seeds; i++) u += o[i].used[g];
             printf("   GIVE %s: used %.1f times a run\n", bigo_run_card_name(g), (double)u / seeds); }
         if (getenv("CARDS"))

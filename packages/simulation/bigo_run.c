@@ -86,6 +86,18 @@ int bigo_ally_bite_ms(void);
 int bigo_ally_reach(void);
 int bigo_ally_speed(void);
 int bigo_ally_chew(void);
+int bigo_jet_fuel(void);
+int bigo_jet_burn(void);
+int bigo_jet_fill(void);
+int bigo_jet_push(void);
+int bigo_jet_climb(void);
+int bigo_jet_fall(void);
+int bigo_jet_kick(void);
+int bigo_brood_hp(void);
+int bigo_brood_bite(int);
+int bigo_brood_rot(int);
+int bigo_brood_reach_pct(int);
+int bigo_brood_power_pct(int);
 int bigo_getaway_bleed_ms(void);
 int bigo_getaway_bleed_floor(void);
 int bigo_meteor_min_fall(void);
@@ -655,10 +667,11 @@ static void strains_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt, 
     /* yours, on them */
     float keep = 1.0f - (float)bigo_splice_frost_pct(r->spliced[BIGO_STRAIN_FROST]) / 100.0f;
     for (int i = 1; i < MAX_CLIENTS; i++) {
-        if (!is_enemy(s, i)) { r->z_frost_ms[i] = r->z_rot_ms[i] = r->z_chill_ms[i] = 0; continue; }
+        if (!is_enemy(s, i)) { r->z_frost_ms[i] = r->z_rot_ms[i] = r->z_chill_ms[i] = r->z_brood_bit_ms[i] = r->z_brood_frost_ms[i] = r->z_brood_rot_ms[i] = 0; continue; }
         PlayerState *zp = &s->players[i];
         float k = now_ms < r->z_frost_ms[i] ? keep : 1.0f;
         if (now_ms < r->z_chill_ms[i]) k *= 1.0f - (float)bigo_cryo_slow_pct(r->part[BIGO_PART_CRYO]) / 100.0f;
+        if (now_ms < r->z_brood_frost_ms[i]) k *= 1.0f - (float)bigo_frost_slow_pct() / 100.0f;   /* what a FROST bite does to you, it does to them */
         if (k < 1.0f && !zp->in_vehicle && (r->alive[i] || r->person[i])) {
             float mx = zp->x - r->last_x[i], mz = zp->z - r->last_z[i];
             if (mx * mx + mz * mz < 64.0f) { zp->x = r->last_x[i] + mx * k; zp->z = r->last_z[i] + mz * k; }
@@ -668,6 +681,7 @@ static void strains_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt, 
             (!r->seen_strain || now_ms - r->strain_seen_ms[r->seen_strain] > 5000u) && witness_ai_clear_between(h, zp)) {
             r->strain_seen_ms[g] = now_ms; r->seen_strain = g;
         }
+        if (beat && now_ms < r->z_brood_rot_ms[i]) bigo_run_hit(r, s, i, bigo_brood_rot(r->level), now_ms);
         if (beat && now_ms < r->z_rot_ms[i]) bigo_run_hit(r, s, i, bigo_splice_rot(r->spliced[BIGO_STRAIN_ROT], r->level), now_ms);
     }
     /* the harvest */
@@ -695,17 +709,21 @@ static int allies_of(const BigoRun *r, int kind) {   /* kind -1 = all of them */
     for (int k = 0; k < BIGO_CLONES_MAX; k++) n += r->clones[k].active && (kind < 0 || r->clones[k].kind == kind);
     return n;
 }
-static void ally_spawn(BigoRun *r, int kind, float x, float y, float z, unsigned now_ms) {
+int bigo_run_raise(BigoRun *r, int kind, int strain, float x, float y, float z, unsigned now_ms) {
     BigoClone *c = ally_slot(r);
-    if (!c) return;
+    if (!c) return 0;
     memset(c, 0, sizeof *c);
-    c->active = 1; c->kind = kind;
+    r->c_down_ms[c - r->clones] = 0;
+    c->active = 1; c->kind = kind; c->strain = strain; c->power = kind == BIGO_ALLY_BROOD ? bigo_brood_power_pct(r->harvested[strain]) : 100;
     c->x = x; c->y = y; c->z = z;
-    c->max_hp = c->hp = kind == BIGO_ALLY_VAT ? bigo_clone_hp() : kind == BIGO_ALLY_RISEN ? bigo_crypt_hp() : bigo_ally_hp();
+    c->max_hp = c->hp = kind == BIGO_ALLY_VAT ? bigo_clone_hp() : kind == BIGO_ALLY_RISEN ? bigo_crypt_hp() :
+        kind == BIGO_ALLY_BROOD ? pct(pct(bigo_brood_hp(), bigo_strain_hp_pct(strain)), c->power) : bigo_ally_hp();
     c->until_ms = kind == BIGO_ALLY_RISEN ? now_ms + (unsigned)bigo_crypt_life_ms() : 0u;
     c->born_ms = now_ms;
     c->target = -1;
+    return 1;
 }
+static void ally_spawn(BigoRun *r, int kind, float x, float y, float z, unsigned now_ms) { bigo_run_raise(r, kind, 0, x, y, z, now_ms); }
 
 static void ally_fall(BigoRun *r, BigoClone *c, unsigned now_ms) {
     fx(r, BIGO_FX_RISE, c->x, c->y, c->z, c->x, c->y + 6.0f, c->z, 2.0f, now_ms, 500u);
@@ -725,7 +743,7 @@ static void clones_grow(BigoRun *r, const PlayerState *h, unsigned now_ms) {
 /* follow the hero, go for what the hero shoots at, else for what comes within reach of the hero, bite; once a second the horde and the bugs bite back */
 static void clones_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms, float dt, int beat) {
     PlayerState *h = &s->players[0];
-    float reach = (float)bigo_ally_reach(), speed = (float)bigo_ally_speed();
+    float reach_all = (float)bigo_ally_reach(), speed_all = (float)bigo_ally_speed();
     if (HAS(GRAVEDIGGER) && pack_triggered(s) && bigo_cars_driven(s) < 0) {   /* your aim is their order */
         int t = on_aim(s, 110.0f, 5.0f);
         if (t >= 0) { r->mark = t; r->mark_until_ms = now_ms + 4000u; }
@@ -736,11 +754,16 @@ static void clones_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now
         BigoClone *c = &r->clones[k];
         if (!c->active) continue;
         if (c->until_ms && now_ms >= c->until_ms) { ally_fall(r, c, now_ms); continue; }   /* the Crypt's crumble */
+        if (now_ms < c->held_ms) continue;   /* in somebody's hands, in the air, or on its back (bigo_throw.c) */
         int me = n_ally++;
+        float reach = reach_all * (float)bigo_brood_reach_pct(c->strain) / 100.0f, speed = speed_all * (float)bigo_strain_speed_pct(c->strain) / 100.0f;
         float hx = c->x - h->x, hz = c->z - h->z;
         if (hx * hx + hz * hz > 130.0f * 130.0f) {   /* left behind (a terrace, a rebuild): back to your side */
             c->x = h->x + 4.0f; c->z = h->z; c->y = h->y; c->target = -1;
         }
+        float d;
+        if (c->kind == BIGO_ALLY_BROOD) d = bigo_horde_step(r, s, city, k, now_ms, dt);   /* your horde minds itself */
+        else {
         if (r->mark) c->target = r->mark;   /* every one of yours, whoever raised it */
         else if (c->target >= 0 && (!is_enemy(s, c->target) || dist2(&s->players[c->target], h->x, h->z) > reach * reach))
             c->target = -1;
@@ -760,12 +783,14 @@ static void clones_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now
             float a = (float)me * 2.399f + 0.8f, rr = 6.0f + (float)(me / 3) * 3.0f;
             tx = h->x + sinf(a) * rr; tz = h->z + cosf(a) * rr; stop = 1.0f;
         }
-        float dx = tx - c->x, dz = tz - c->z, d = sqrtf(dx * dx + dz * dz);
+        float dx = tx - c->x, dz = tz - c->z;
+        d = sqrtf(dx * dx + dz * dz);
         if (d > stop) {
             float step = speed * dt;
             if (step > d - stop) step = d - stop;
             c->x += dx / d * step; c->z += dz / d * step;
             c->yaw = atan2f(dx, dz) * (180.0f / 3.14159f);
+        }
         }
         float sy;
         c->y = (city && bigo_city_street_y(city, c->x, c->z, &sy)) ? sy : h->y;
@@ -773,7 +798,11 @@ static void clones_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now
             PlayerState *zp = &s->players[c->target];
             fx(r, BIGO_FX_BITE, c->x, c->y + 3.0f, c->z, zp->x, zp->y + 3.0f, zp->z, 0, now_ms, 220u);
             hurt(r, s, c->target, powered(r, c->kind == BIGO_ALLY_VAT ? bigo_clone_bite(r->part[BIGO_PART_CLONE_VAT]) :
-                 c->kind == BIGO_ALLY_RISEN ? bigo_crypt_bite(r->part[BIGO_PART_CRYPT]) : bigo_ally_bite(r->level)), now_ms);
+                 c->kind == BIGO_ALLY_RISEN ? bigo_crypt_bite(r->part[BIGO_PART_CRYPT]) :
+                 c->kind == BIGO_ALLY_BROOD ? pct(pct(bigo_brood_bite(r->level), bigo_strain_bite_pct(c->strain)), c->power) : bigo_ally_bite(r->level)), now_ms);
+            if (c->kind == BIGO_ALLY_BROOD) r->z_brood_bit_ms[c->target] = now_ms;
+            if (c->strain == BIGO_STRAIN_FROST) r->z_brood_frost_ms[c->target] = now_ms + (unsigned)bigo_frost_ms();
+            if (c->strain == BIGO_STRAIN_ROT) r->z_brood_rot_ms[c->target] = now_ms + (unsigned)bigo_rot_ms();
             r->clone_bites++;
             c->next_bite_ms = now_ms + (unsigned)bigo_ally_bite_ms();
         }
@@ -783,7 +812,7 @@ static void clones_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now
                 int ek = enemy_kind(s, i);
                 if (!ek) continue;
                 float ed = dist2(&s->players[i], c->x, c->z);
-                if (ek == 1 && ed < 3.0f * 3.0f) took += bigo_ally_chew();
+                if (ek == 1 && ed < (c->kind == BIGO_ALLY_BROOD ? 6.5f * 6.5f : 3.0f * 3.0f)) took += bigo_ally_chew();
                 if (ek == 2 && ed < 5.0f * 5.0f) {
                     const GiantBugState *b = witness_ai_bug_state(i);
                     took += bigo_bug_ally_bite(b ? b->instar : 1);
@@ -972,11 +1001,35 @@ static void take_launcher(BigoRun *r, ServerState *s, unsigned now_ms) {
     r->launcher = 1;
     r->launcher_drop.strain = 0;
     s->players[0].ammo[WPN_MISSILE] = WPN_STATS[WPN_MISSILE].ammo_max;
-    toast(r, now_ms, "ROCKET LAUNCHER: PRESS 0");
+    r->jet_fuel = (float)bigo_jet_fuel();
+    toast(r, now_ms, "ROCKET LAUNCHER: PRESS 0. RIGHT CLICK: JETS");
+}
+
+/* ---- the launcher's jets: held, they lift you while the tank lasts; it fills with your feet on the ground --------------- */
+float bigo_run_jet_left(const BigoRun *r) { return r->jet_fuel / (float)bigo_jet_fuel(); }
+/* By the physics step (16 ms), not the clock: gravity is, and after a slow frame the steps come a millisecond apart. */
+static void jets(BigoRun *r, PlayerState *h) {
+    const float ms = 16.0f;
+    float full = (float)bigo_jet_fuel();
+    int want = r->jet_want && r->launcher && h->current_weapon == WPN_MISSILE && !h->in_vehicle && h->state != STATE_DEAD;
+    r->jet_on = want && r->jet_fuel > 0.0f;
+    if (r->jet_on) {
+        float cap = (float)bigo_jet_climb() / 1000.0f;
+        r->jet_fuel -= (float)bigo_jet_burn() * ms;
+        if (r->jet_fuel < 0.0f) r->jet_fuel = 0.0f;
+        if (h->on_ground && h->vy < (float)bigo_jet_kick() / 1000.0f) { h->vy = (float)bigo_jet_kick() / 1000.0f; h->y += 0.25f; }
+        if (h->vy < cap) { h->vy += (float)bigo_jet_push() / 1000.0f; if (h->vy > cap) h->vy = cap; }
+        h->on_ground = 0;
+    } else {
+        float fall = -(float)bigo_jet_fall() / 1000.0f;
+        if (want && !h->on_ground && h->vy < fall) h->vy = fall;
+        if (h->on_ground && r->jet_fuel < full) { r->jet_fuel += (float)bigo_jet_fill() * ms; if (r->jet_fuel > full) r->jet_fuel = full; }
+    }
 }
 
 void bigo_run_start(BigoRun *r, unsigned seed, unsigned now_ms, int best_score, BigoDamageFn damage) {
     memset(r, 0, sizeof *r);
+    bigo_horde_forget();
     shield_packs_reset();
     r->seed = seed ? seed : 1u;
     r->start_ms = now_ms; r->now_ms = now_ms;
@@ -1077,6 +1130,7 @@ static void men_tick(BigoRun *r, ServerState *s, unsigned now_ms) {
             if (had >= 2) {
                 r->men_killed++; r->kills++;
                 pay(r, bigo_men_xp(r->men_level), bigo_men_flow());
+                bigo_run_lump(r, s, 4, 0, p->x, p->y, p->z, now_ms);
                 maybe_shield_pack(r, s, 4, p->x, p->y, p->z, i, now_ms);
                 maybe_launcher(r, 4, p->x, p->y, p->z, i, now_ms);
             } else r->citizens_killed++;
@@ -1146,7 +1200,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
     r->now_ms = now_ms;
     if (r->phase != BIGO_PHASE_PLAY) return;
     float dt = r->last_tick_ms && now_ms > r->last_tick_ms ? (float)(now_ms - r->last_tick_ms) / 1000.0f : 0.0f;
-    if (dt > 0.1f) dt = 0.1f;
+    if (dt > 0.1f) { bigo_throw_wait(r, now_ms - r->last_tick_ms - 100u); dt = 0.1f; }
     r->last_tick_ms = now_ms;
     h->health_max = r->max_hp;   /* what the spray can heals up to */
 
@@ -1213,13 +1267,17 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
         r->next_beat_ms += 1000u;
         if (r->next_beat_ms < now_ms) r->next_beat_ms = now_ms + 1000u;
     }
+    jets(r, h);
     pack_tick(r, s, now_ms, dt);
     strains_tick(r, s, now_ms, dt, beat);
     clones_grow(r, h, now_ms);
     clones_tick(r, s, city, now_ms, dt, beat);
+    bigo_horde_tick(r, s, now_ms);
+    bigo_throw_tick(r, s, city, now_ms, dt, beat);
     bigo_rivals_tick(r, s, city, now_ms);
     bugs_tick(r, s, city, now_ms, dt);
     bigo_cars_tick(r, s, city, now_ms);
+    bigo_throw_cars(r, s, city, now_ms);
 
     /* kills: every enemy that went down since last frame, whoever dropped it. A zombie that vanished was
        eaten by a bug, or recycled by the director far behind you: no credit. (The recycled ones used to count; from a
@@ -1232,6 +1290,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
                 int instar = b ? b->instar : 1;
                 r->kills++; r->bugs_killed++;
                 pay(r, bigo_bug_xp(instar), bigo_bug_flow(instar));
+                bigo_run_lump(r, s, 2, 0, r->last_x[i], h->y, r->last_z[i], now_ms);
                 maybe_shield_pack(r, s, 2, r->last_x[i], h->y, r->last_z[i], i, now_ms);
                 maybe_launcher(r, 2, r->last_x[i], h->y, r->last_z[i], i, now_ms);
                 toast(r, now_ms, "GIANT BUG DOWN");
@@ -1239,6 +1298,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
                 if (s->players[i].state == STATE_DEAD || s->players[i].health <= 0) {
                     int yours = !witness_ai_killed_by_ai(i) && !r->cars.not_yours[i];
                     int xp = 0, flow = 0;
+                    bigo_run_lump(r, s, 5, 0, s->players[i].x, s->players[i].y, s->players[i].z, now_ms);
                     bigo_rival_fell(r, s, i, yours, now_ms, &xp, &flow);
                     if (yours) {
                         r->kills++; r->rivals_killed++;
@@ -1256,7 +1316,9 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
                     witness_ai_zombie_profile(i, &prof);
                     if (!r->cars.not_yours[i]) { r->kills++; pay(r, bigo_xp_per_kill(prof.cls), bigo_flow_per_kill(prof.cls)); r->xp += bigo_strain_xp(r->strain_of[i]); }
                     if (!witness_ai_killed_by_ai(i)) maybe_launcher(r, r->strain_of[i] == BIGO_STRAIN_TITAN ? 5 : 1, zp->x, zp->y, zp->z, i, now_ms);
-                    if (r->strain_of[i]) { bigo_run_strand(r, zp->x, zp->y, zp->z, r->strain_of[i], now_ms); r->strain_of[i] = 0; }
+                    float zy = bigo_throw_ground(r, i, zp->y);   /* shot out of the air: what it leaves lies on the ground */
+                    bigo_run_lump(r, s, 1, r->strain_of[i], zp->x, zy, zp->z, now_ms);
+                    if (r->strain_of[i]) { bigo_run_strand(r, zp->x, zy, zp->z, r->strain_of[i], now_ms); r->strain_of[i] = 0; }
                     if (!witness_ai_killed_by_ai(i)) maybe_shield_pack(r, s, 1, zp->x, zp->y, zp->z, i, now_ms);
                     if (!r->cars.not_yours[i] && !witness_ai_killed_by_ai(i)) {
                         r->breaker_kills++;

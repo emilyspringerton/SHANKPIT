@@ -16,11 +16,14 @@ enum { BIGO_BODY_MEN = 0,                 /* dark suit, white shirt, hat and gla
        BIGO_BODY_SCIENTIST,               /* lab coat, goggles, a tank of their strain on the back */
        BIGO_BODY_COUNT };
 
+#define BIGO_BODY_IDS (MAX_CLIENTS + 32)   /* the players, then your own horde (bigo_run.h's clones) */
 typedef struct {
-    int id;                    /* whose legs these are (0..MAX_CLIENTS-1): the walk is kept per body */
+    int id;                    /* whose legs these are (0..BIGO_BODY_IDS-1): the walk is kept per body */
     float x, y, z;             /* where it is: the feet step with the ground it covers */
     unsigned now_ms;
     float attack;              /* 0..1: a bite, a shot */
+    float lift;                /* 0..1: both arms overhead, holding somebody up */
+    float tumble;              /* degrees: above 0 head over heels about its middle, below 0 on its back on the ground */
     float pitch;               /* aim, degrees */
     int airborne, dead;
     float scale;               /* 1 = the ordinary size */

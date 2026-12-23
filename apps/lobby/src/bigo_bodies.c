@@ -77,7 +77,7 @@ const char *bigo_body_name(int body) { return body >= 0 && body < BIGO_BODY_COUN
 
 /* ---- the walk: a phase per body, driven by the ground it covers ---- */
 typedef struct { float x, z, phase, pace; unsigned ms; } Legs;
-static Legs g_legs[MAX_CLIENTS];
+static Legs g_legs[BIGO_BODY_IDS];
 
 static void walk(const Build *b, const BigoBodyPose *p, Legs *l) {
     float dt = (float)(p->now_ms - l->ms) * 0.001f;
@@ -278,14 +278,17 @@ static void body_once(int body, const Build *b, const BigoBodyPose *p, const Leg
     else if (p->attack > 0.0f) { al += (100.0f - al) * p->attack; ar += (100.0f - ar) * p->attack; }
     if (body == BIGO_BODY_CLIMBER && p->airborne && !p->dead) { al = 140.0f + 35.0f * sinf(t * 9.0f); ar = 140.0f - 35.0f * sinf(t * 9.0f); }   /* hand over hand */
     if (p->dead) { al *= 0.4f; ar *= 0.4f; }
-    arm(body, b, p, 1, al, b->elbow);
-    arm(body, b, p, -1, ar, zombie ? b->elbow : 4.0f);
+    if (p->tumble > 0.0f && !p->dead) { al = 120.0f + 50.0f * sinf(t * 17.0f); ar = 120.0f - 50.0f * sinf(t * 17.0f); }   /* it flails */
+    al += (172.0f - al) * p->lift; ar += (172.0f - ar) * p->lift;
+    float el = b->elbow * (1.0f - 0.7f * p->lift);
+    arm(body, b, p, 1, al, el);
+    arm(body, b, p, -1, ar, zombie ? el : 4.0f);
     head(body, b, p);
     glPopMatrix();
 }
 
 void bigo_body_draw(int body, const BigoBodyPose *p) {
-    if (body < 0 || body >= BIGO_BODY_COUNT || p->id < 0 || p->id >= MAX_CLIENTS) return;
+    if (body < 0 || body >= BIGO_BODY_COUNT || p->id < 0 || p->id >= BIGO_BODY_IDS) return;
     const Build *b = &k_build[body];
     Legs *l = &g_legs[p->id];
     walk(b, p, l);
@@ -293,6 +296,8 @@ void bigo_body_draw(int body, const BigoBodyPose *p) {
     glDisable(GL_TEXTURE_2D); glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE); glDisable(GL_BLEND);
     glPushMatrix();
     glScalef(p->scale, p->scale, p->scale);
+    if (p->tumble > 0.0f) { glTranslatef(0, 3.5f, 0); glRotatef(p->tumble, 1, 0, 0); glTranslatef(0, -3.5f, 0); }
+    else if (p->tumble < 0.0f) { glTranslatef(0, -p->tumble * 0.012f, 0); glRotatef(p->tumble, 1, 0, 0); }
     g_light = p->light;
     if (p->rim[3] > 0.0f) {
         g_rim_w = 0.12f / p->scale;

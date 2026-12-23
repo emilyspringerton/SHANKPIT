@@ -1,6 +1,7 @@
 /* apps/lobby/src/bigo_client.c -- see bigo_client.h. Immediate-mode GL, the same 1280x720 HUD ortho as the race/VIP. */
 #include "bigo_client.h"
 #include "game_hud.h"
+#include "bigo_bodies.h"
 #include "../../../packages/simulation/bigo_rivals.h"
 #include "../../../packages/simulation/witness_ai.h"
 
@@ -211,6 +212,28 @@ static void draw_ally(const BigoClone *cl, int k, unsigned now_ms, float pulse) 
     }
 }
 
+/* your horde: the strain's own body with your blue round it, so nobody shoots it for one of theirs */
+_Static_assert(BIGO_BODY_IDS >= MAX_CLIENTS + BIGO_CLONES_MAX, "a walk for each of yours");
+int bigo_strain_size_pct(int);   /* PARENA */
+static void draw_brood(const BigoRun *r, const BigoClone *cl, int k, unsigned now_ms, float pulse) {
+    float rise = now_ms - cl->born_ms < 600u ? (float)(now_ms - cl->born_ms) / 600.0f : 1.0f, bit = cl->next_bite_ms > now_ms ? (float)(cl->next_bite_ms - now_ms) / 900.0f : 0.0f;
+    BigoBodyPose q = { .id = MAX_CLIENTS + k, .x = cl->x, .y = cl->y, .z = cl->z, .now_ms = now_ms, .attack = bit > 0.6f ? (bit - 0.6f) * 2.5f : 0.0f,
+                       .scale = (float)bigo_strain_size_pct(cl->strain) / 100.0f, .light = 1.0f, .rim = { 0.25f, 0.85f, 1.0f, 1.0f } };
+    bigo_throw_pose(r, MAX_CLIENTS + k, now_ms, &q.lift, &q.tumble);
+    glPushMatrix();
+    glTranslatef(cl->x, cl->y - (1.0f - rise) * 6.0f, cl->z);
+    glRotatef(cl->yaw, 0.0f, 1.0f, 0.0f);
+    bigo_body_draw(cl->strain > 0 ? BIGO_BODY_FROST + cl->strain - 1 : BIGO_BODY_SHAMBLER, &q);
+    glPopMatrix();
+    if (q.tumble > 0.0f) return;   /* in the air: no ring */
+    glLineWidth(2.5f);
+    float f = cl->max_hp > 0 ? (float)cl->hp / (float)cl->max_hp : 1.0f;   /* the ring is its health */
+    glColor4f(0.25f, 0.85f, 1.0f, 0.6f + 0.3f * pulse);
+    glBegin(GL_LINE_STRIP);
+    for (int i = 0; i <= 24; i++) { float u = (float)i / 24.0f * 6.2831853f * f; glVertex3f(cl->x + cosf(u) * 2.2f * q.scale, cl->y + 0.2f, cl->z + sinf(u) * 2.2f * q.scale); }
+    glEnd();
+}
+
 void bigo_client_strain_rgb(int strain, float *r, float *g, float *b) {
     static const float c[BIGO_STRAINS][3] = { { 0.6f, 0.6f, 0.6f }, { 0.20f, 0.50f, 1.0f }, { 0.25f, 0.95f, 0.25f }, { 1.0f, 0.90f, 0.10f },
         { 1.0f, 0.48f, 0.08f }, { 1.0f, 0.10f, 0.10f } };
@@ -257,6 +280,19 @@ static void draw_roof_shield(float x, float y, float z, unsigned now_ms, float p
     glow_column(x, y, z, 1.0f, 60.0f, 0.25f, 0.6f, 1.0f, 0.14f + 0.1f * pulse);
 }
 
+/* biomatter: a red wet lump, bigger for more of it */
+static void draw_lump(const BigoLump *q, int k, unsigned now_ms) {
+    float a = q->until_ms > now_ms && q->until_ms - now_ms < 6000u && (now_ms / 200u) % 2u ? 0.35f : 1.0f;
+    float s = 0.7f + 0.16f * (float)(q->amount > 12 ? 12 : q->amount), beat = 1.0f + 0.07f * sinf((float)now_ms * 0.006f + (float)k);
+    glPushMatrix();
+    glTranslatef(q->x, q->y, q->z);
+    glRotatef((float)(k * 67), 0.0f, 1.0f, 0.0f);
+    box3(0.0f, 0.35f * s, 0.0f, 1.7f * s * beat, 0.7f * s, 1.3f * s, 0.55f, 0.07f, 0.14f, a);
+    box3(0.35f * s, 0.75f * s, 0.1f * s, 0.8f * s, 0.6f * s * beat, 0.8f * s, 0.85f, 0.20f, 0.30f, a);
+    box3(-0.5f * s, 0.6f * s, -0.2f * s, 0.5f * s, 0.5f * s, 0.5f * s, 0.95f, 0.62f, 0.60f, a);
+    glPopMatrix();
+    glow_column(q->x, q->y, q->z, 0.5f, 6.0f, 1.0f, 0.2f, 0.35f, 0.20f * a);
+}
 /* the world's matrices, kept for the names over heads (the HUD pass projects with them) */
 static GLdouble g_wm[16], g_wp[16];
 static GLint g_wv[4];
@@ -305,7 +341,35 @@ void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float
     if (r->launcher_drop.strain) draw_launcher(r->launcher_drop.x, r->launcher_drop.y, r->launcher_drop.z, now_ms, pulse);
     for (int k = 0; k < BIGO_STRANDS_MAX; k++) if (r->strands[k].strain) draw_strand(&r->strands[k], k, now_ms);
     /* your zombies */
-    for (int k = 0; k < BIGO_CLONES_MAX; k++) if (r->clones[k].active) draw_ally(&r->clones[k], k, now_ms, pulse);
+    for (int k = 0; k < BIGO_CLONES_MAX; k++) if (r->clones[k].active) { if (r->clones[k].kind == BIGO_ALLY_BROOD) draw_brood(r, &r->clones[k], k, now_ms, pulse); else draw_ally(&r->clones[k], k, now_ms, pulse); }
+    if (r->jet_on) for (int i = -1; i <= 1; i += 2) {   /* the jets' fire, from the small of your back down */
+        for (int q = 0; q < 4; q++) {
+            float f = (float)((now_ms / 25u + (unsigned)q * 7u) % 9u) / 9.0f, s = 0.75f - 0.15f * (float)q;
+            box3(hx + (float)i * 0.7f, hy + 0.2f - 1.1f * (float)q - f, hz, s, 1.3f, s, 1.0f, 0.85f - 0.2f * (float)q, 0.35f - 0.1f * (float)q, 0.85f - 0.18f * (float)q);
+        }
+    }
+    if (r->car_throw.state == BIGO_THROW_FLY && !r->car_throw.dud) {
+        const BigoCarThrow *t = &r->car_throw;
+        glLineWidth(5.0f);
+        ring3(t->x1, t->y1 + 0.3f, t->z1, 8.5f, t->side < 0 ? 0.25f : 1.0f, t->side < 0 ? 0.85f : 0.4f, t->side < 0 ? 1.0f : 0.1f, 0.6f + 0.4f * pulse);
+    }
+    for (int k = 0; k < BIGO_THROWS_MAX; k++) {   /* somebody is in the air: where they will land, and the streak behind them */
+        const BigoThrow *t = &r->throws[k];
+        if (t->state != BIGO_THROW_FLY || now_ms < t->t0 || now_ms >= t->t1) continue;
+        int body = t->cargo, mine = t->side < 0;
+        float u = (float)(now_ms - t->t0) / (float)(t->t1 - t->t0), cr = mine ? 0.25f : 1.0f, cg = mine ? 0.85f : 0.15f, cb = mine ? 1.0f : 0.1f;
+        float bx = body >= MAX_CLIENTS ? r->clones[body - MAX_CLIENTS].x : t->x0 + (t->x1 - t->x0) * u, bz = body >= MAX_CLIENTS ? r->clones[body - MAX_CLIENTS].z : t->z0 + (t->z1 - t->z0) * u;
+        float dist = sqrtf((t->x1 - t->x0) * (t->x1 - t->x0) + (t->z1 - t->z0) * (t->z1 - t->z0));
+        glLineWidth(4.0f);
+        ring3(t->x1, t->y1 + 0.25f, t->z1, 6.0f * (1.35f - 0.5f * u), cr, cg, cb, 0.35f + 0.6f * u);
+        if (dist < 1.0f) continue;
+        for (int i = 1; i <= 5; i++) {
+            float w = u - 0.045f * (float)i, arc = (3.0f + 0.2f * dist) * 4.0f * w * (1.0f - w), s = 1.5f - 0.24f * (float)i;
+            if (w <= 0.0f) break;
+            box3(bx - (t->x1 - t->x0) * 0.045f * (float)i, t->y0 + (t->y1 - t->y0) * w + arc + 3.5f, bz - (t->z1 - t->z0) * 0.045f * (float)i, s, s, s, cr, cg, cb, 0.45f - 0.08f * (float)i);
+        }
+    }
+    for (int k = 0; k < BIGO_LUMPS_MAX; k++) if (r->lumps[k].amount) draw_lump(&r->lumps[k], k, now_ms);
     /* the Giant Zombie Bugs, alive and dead, and the shells they shed */
     for (int k = 0; k < BIGO_BUGS_MAX; k++) {
         const BigoBug *b = &r->bugs[k];
@@ -409,6 +473,20 @@ void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float
             glLineWidth(3.0f);
             ring3(f->x0, f->y0, f->z0, f->radius, 0.55f, 0.85f, 1.0f, 0.5f + 0.3f * pulse);
             break;
+        case BIGO_FX_SLAM: {   /* a body lands: the ring runs out, the street jumps, the strain's colour flashes */
+            float cr = 1.0f, cg = 0.85f, cb = 0.6f, grow = 1.0f - (1.0f - t) * (1.0f - t);
+            if (f->x1 > 0.5f) bigo_client_strain_rgb((int)(f->x1 + 0.5f), &cr, &cg, &cb);
+            glLineWidth(7.0f * (1.0f - t) + 1.0f);
+            ring3(f->x0, f->y0 + 0.3f, f->z0, f->radius * 1.3f * grow, cr, cg, cb, a);
+            ring3(f->x0, f->y0 + 0.3f, f->z0, f->radius * 0.8f * grow, 1.0f, 1.0f, 1.0f, a * 0.7f);
+            for (int i = 0; i < 14; i++) {   /* bits of the street */
+                float u = (float)i * 2.399f, v = 0.5f + 0.5f * sinf((float)i * 7.3f), rr = f->radius * (0.25f + v) * grow, s = (0.35f + 0.4f * v) * (1.0f - 0.6f * t);
+                float y = f->y0 + (5.0f + 9.0f * v) * 4.0f * t * (1.0f - t) * 0.6f + 0.2f;
+                box3(f->x0 + cosf(u) * rr, y, f->z0 + sinf(u) * rr, s, s, s, i % 3 ? 0.38f : cr, i % 3 ? 0.37f : cg, i % 3 ? 0.36f : cb, 1.0f - t * t);
+            }
+            glow_column(f->x0, f->y0, f->z0, f->radius * 0.45f * (1.0f - t), 9.0f, cr, cg, cb, 0.45f * a);
+            break;
+        }
         case BIGO_FX_BITE:
             glLineWidth(4.0f);
             glColor4f(0.55f, 1.0f, 0.35f, a);
@@ -676,6 +754,27 @@ static void draw_first_sight(const BigoRun *r, unsigned now_ms) {
     text2d(b, 408, 557, 1.4f, 0.6f, 1.0f, 0.7f);
 }
 
+/* the knife or the hammer is out: how many E would raise, in the colours of the strains that would rise, and what you have */
+static void draw_raise(const BigoRun *r, int why, int n) {
+    int ok = why == BIGO_RAISE_OK, full = why == BIGO_RAISE_FULL;
+    char b[64];
+    rect2d(470, 186, 340, 58, 0, 0, 0, 0.62f); rect2d(470, 186, 4, 58, ok ? 0.25f : 0.5f, ok ? 0.85f : 0.5f, ok ? 1.0f : 0.55f, 1.0f);
+    if (full) snprintf(b, sizeof b, "YOUR HORDE IS FULL"); else if (ok) snprintf(b, sizeof b, "E  RAISE %d", n); else snprintf(b, sizeof b, "E  RAISE YOUR HORDE");
+    text2d_c(b, 640, 224, 2.2f, ok ? 0.45f : 0.75f, ok ? 0.95f : 0.75f, ok ? 1.0f : 0.8f);
+    if (ok) {
+        int k[BIGO_CLONES_MAX];
+        bigo_run_raise_list(r, k, n);
+        for (int i = 0; i < n; i++) {
+            float c[3];
+            bigo_client_strain_rgb(k[i], &c[0], &c[1], &c[2]);
+            rect2d(640.0f + ((float)i - (float)n * 0.5f) * 20.0f + 2.0f, 198, 16, 12, c[0], c[1], c[2], 1.0f);
+        }
+    } else if (!full) {
+        snprintf(b, sizeof b, "BIOMATTER %d/%d", r->biomatter, bigo_run_raise_price());
+        text2d_c(b, 640, 200, 1.7f, 1.0f, 0.5f, 0.35f);
+    }
+}
+
 void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, const PlayerState *hero, unsigned now_ms) {
     if (!r) return;
     begin2d();
@@ -686,6 +785,16 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
     snprintf(buf, sizeof buf, "%02u:%02u", t_ms / 60000u, (t_ms / 1000u) % 60u);
     gh_panel(560, 672, 160, 34);
     gh_text_c(buf, 640, 678, 3.0f, 1.0f, 1.0f, 1.0f);
+    int hammer = r->phase == BIGO_PHASE_PLAY && (hero->current_weapon == WPN_HAMMER || hero->current_weapon == WPN_KNIFE) && !hero->in_vehicle && hero->state != STATE_DEAD, rise = 0;
+    int why = bigo_run_raise_check(r, s, &rise);
+    if (hammer) draw_raise(r, why, rise);
+    if (r->phase == BIGO_PHASE_PLAY && r->launcher && hero->current_weapon == WPN_MISSILE && !hero->in_vehicle && hero->state != STATE_DEAD) {   /* the jets' tank, beside the crosshair; the mark is where Pharah's would end */
+        float left = bigo_run_jet_left(r), low = left < 0.2f ? 1.0f : 0.0f;
+        rect2d(706, 310, 12, 100, 0, 0, 0, 0.55f);
+        rect2d(708, 312, 8, 96.0f * left, low > 0 ? 1.0f : r->jet_on ? 1.0f : 0.35f, low > 0 ? 0.3f : r->jet_on ? 0.7f : 0.85f, low > 0 ? 0.2f : r->jet_on ? 0.25f : 1.0f, 0.95f);
+        gh_text("JETS", 724, 312, 1.4f, 0.85f, 0.9f, 1.0f);
+        gh_text("RMB", 724, 330, 1.2f, 0.6f, 0.65f, 0.7f);
+    }
     {   /* the bar over the bar: XP. Q and G over it; E is the gun's own */
         float need = (float)bigo_run_xp_needed(r);
         int tier = bigo_run_tier(r);
@@ -696,7 +805,8 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         if (tier) { snprintf(buf, sizeof buf, "%s %d", bigo_run_ult_name(r->ult), tier * 100); gh_text_r(buf, x - 10.0f, y + 18.0f, 1.5f, 1.0f, 0.82f, 0.25f); }
         static int most = 1;
         if (hero->ability_cooldown <= 0) most = 1; else if (hero->ability_cooldown > most) most = hero->ability_cooldown;
-        gh_slot(x + 54.0f, y, "E", GH_ICON_HAND, hero->ability_cooldown > 0 ? (float)hero->ability_cooldown / (float)most : 0.0f, (float)hero->ability_cooldown / 60.0f, 1, 0.35f, 0.8f, 1.0f);
+        if (hammer) gh_slot(x + 54.0f, y, "E", GH_ICON_HAND, 0.0f, 0.0f, why == BIGO_RAISE_OK, 0.95f, 0.45f, 0.35f);
+        else gh_slot(x + 54.0f, y, "E", GH_ICON_HAND, hero->ability_cooldown > 0 ? (float)hero->ability_cooldown / (float)most : 0.0f, (float)hero->ability_cooldown / 60.0f, 1, 0.35f, 0.8f, 1.0f);
         gh_slot(x + 108.0f, y, "G", GH_ICON_SCENT, (float)cd / 2000.0f, (float)cd / 1000.0f, 1, 0.95f, 0.4f, 0.85f);
     }
     {   /* you */
@@ -732,6 +842,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
             else if (kind == 2) gh_map_dot(q->x, q->z, 3.6f, 0.6f, 0.95f, 0.3f, 1);
             else if (kind == 4) gh_map_dot(q->x, q->z, 3.2f, 1.0f, 1.0f, 1.0f, 1);
         }
+        for (int k = 0; k < BIGO_CLONES_MAX; k++) if (r->clones[k].active && r->clones[k].kind == BIGO_ALLY_BROOD) gh_map_dot(r->clones[k].x, r->clones[k].z, 2.0f, 0.25f, 0.85f, 1.0f, 0);
         if (r->launcher_drop.strain) gh_map_dot(r->launcher_drop.x, r->launcher_drop.z, 3.2f, 1.0f, 0.45f, 0.2f, 1);
         snprintf(under, sizeof under, "%s", bigo_city_district_name(bigo_city_district_of(c, bx, bz)));
         gh_map_end(under);
@@ -757,6 +868,13 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
             gh_rect(GH_TRACK_X, y + 1, GH_TRACK_W, 14, 0, 0, 0, 0.38f);   /* what it gives */
             gh_text(bigo_run_splice_text(k), GH_TRACK_X + 10, y + 4, 1.1f, r->spliced[k] ? cr : 0.62f, r->spliced[k] ? cg : 0.62f, r->spliced[k] ? cb : 0.66f);
             y -= 14.0f;
+        }
+        snprintf(n, sizeof n, "%d/%d", bigo_run_horde(r), bigo_run_horde_max());
+        y = gh_track_head("YOUR HORDE", n, y - 5.0f);
+        {   /* a gain shows for a second */
+            int fresh = r->biomatter_ms && now_ms - r->biomatter_ms < 900u;
+            if (fresh) snprintf(n, sizeof n, "+%d   %d", r->biomatter_plus, r->biomatter); else snprintf(n, sizeof n, "%d", r->biomatter);
+            y = gh_track_line("BIOMATTER", n, y, fresh ? 1.0f : 0.95f, fresh ? 0.9f : 0.40f, fresh ? 0.5f : 0.48f);
         }
         snprintf(n, sizeof n, "%d", r->best_score);
         gh_track_line("BEST SCORE", n, y - 4.0f, 0.8f, 0.8f, 0.85f);
@@ -786,7 +904,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         snprintf(buf, sizeof buf, "GIANT BUGS  %d CAME  %d KILLED  %d MOLTS  %d ZOMBIES EATEN", r->bugs_spawned, r->bugs_killed,
                  r->bug_molts, r->bug_meals);
         text2d_c(buf, 640, 282, 1.5f, 0.75f, 0.9f, 0.7f);
-        snprintf(buf, sizeof buf, "SCIENTISTS  %d CAME  %d KILLED", r->rivals_came, r->rivals_killed);
+        snprintf(buf, sizeof buf, "SCIENTISTS  %d CAME  %d KILLED   YOUR HORDE  %d RAISED", r->rivals_came, r->rivals_killed, r->brood_raised);
         text2d_c(buf, 640, 204, 1.5f, 0.85f, 0.85f, 0.95f);
         snprintf(buf, sizeof buf, "THE MEN  %d KILLED   CITIZENS  %d KILLED   %d RUN DOWN", r->men_killed, r->citizens_killed,
                  r->cars.rammed);

@@ -5290,6 +5290,7 @@ static BuggyState *bigo_street_car(void) {
 static void bigo_leave(void) {
     local_state.players[0].health_max = 0;
     if (g_bigo_active) shield_packs_reset();
+    bigo_horde_forget();
     g_bigo_active = 0;
     g_vehicle_blast_hook = NULL;
     witness_ai_set_city_orders(NULL);
@@ -5358,6 +5359,16 @@ static void bigo_frame(unsigned now_ms) {
         g_pack_gone_x = g_bigo.pack_x; g_pack_gone_y = g_bigo.pack_y; g_pack_gone_z = g_bigo.pack_z; g_pack_gone_ms = SDL_GetTicks();
         SDL_Log("BIG_O: shield pack taken (%d of %d dropped)", g_bigo.packs_taken, g_bigo.packs_dropped);
     }
+    {   /* a thrown body lands */
+        static unsigned heard[BIGO_FX_MAX];
+        const PlayerState *lp = &local_state.players[0];
+        for (int k = 0; k < BIGO_FX_MAX; k++) {
+            const BigoFx *f = &g_bigo.fx[k];
+            if (f->kind != BIGO_FX_SLAM || f->start_ms == heard[k]) continue;
+            heard[k] = f->start_ms;
+            if (now_ms - f->start_ms < 200u) audio_play_explosion(f->x0, f->y0, f->z0, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f);
+        }
+    }
     if (g_bigo.men_shots != shots_were) {   /* The Men's guns, from where they stand */
         const PlayerState *lp = &local_state.players[0];
         const BigoFx *f = &g_bigo.fx[(g_bigo.fx_head + BIGO_FX_MAX - 1) % BIGO_FX_MAX];
@@ -5373,6 +5384,14 @@ static void bigo_frame(unsigned now_ms) {
                 g_bigo.kills, g_bigo.level + 1, g_bigo.score);
     }
     const PlayerState *h = &local_state.players[0];
+    if (getenv("SHANKPIT_BIGO_DEBUG")) {   /* the jets, and what has the car: twice a second */
+        static unsigned next = 0, frames = 0; frames++;
+        if (now_ms >= next) {
+            if (next && (g_bigo.jet_want || g_bigo.car_throw.state))
+                SDL_Log("BIG_O: jets %d fuel %.0f%% y %.1f vy %.2f ground %d; car throw %d; %u frames in 0.5 s", g_bigo.jet_on, (double)(100.0f * bigo_run_jet_left(&g_bigo)), h->y, h->vy, h->on_ground, g_bigo.car_throw.state, frames);
+            next = now_ms + 500u; frames = 0;
+        }
+    }
     {   static unsigned next_log = 0;   /* a line every 15 s: what the run is doing (headless verification reads it) */
         if (g_bigo.phase == BIGO_PHASE_PLAY && now_ms >= next_log) {
             int z = 0;
@@ -5416,6 +5435,8 @@ static void bigo_frame(unsigned now_ms) {
             {   char kit[160] = "";
                 for (int k = 0, n = 0; k < BIGO_PART_COUNT && n < 140; k++) if (g_bigo.part[k]) n += snprintf(kit + n, sizeof kit - (size_t)n, " %s %d", bigo_run_part_name(k), g_bigo.part[k]);
                 SDL_Log("BIG_O: pack:%s", kit);
+                SDL_Log("BIG_O: %d biomatter, your horde %d (%d raised); throws: %d yours (%d bowled over), %d theirs, %d spoiled, %d cars; jets %.0f%%", g_bigo.biomatter, bigo_run_horde(&g_bigo),
+                        g_bigo.brood_raised, g_bigo.throws_yours, g_bigo.bowled, g_bigo.throws_theirs, g_bigo.throws_spoiled, g_bigo.cars_thrown, (double)(100.0f * bigo_run_jet_left(&g_bigo)));
             }
             for (int k = 0; k < BIGO_RIVALS_MAX; k++) {
                 const BigoRival *v = &g_bigo.rivals[k];
@@ -5447,6 +5468,33 @@ static void bigo_frame(unsigned now_ms) {
             put = 1;
             shield_packs_drop(h->x, h->y, h->z, h->x, h->z);
             shield_packs_drop(h->x + sinf(a) * 18.0f, h->y, h->z - cosf(a) * 18.0f, h->x, h->z);
+        }
+    }
+    /* SHANKPIT_BIGO_HORDESHOW=1 (a debug view): rich, and DNA of every strain collected; =2: mostly CLIMBER, for the throws; =3: the launcher and its jets; =4: you
+       in a car, and a TITAN beside it a second later */
+    {
+        static int given = 0;
+        if (!given && g_bigo.phase == BIGO_PHASE_PLAY && getenv("SHANKPIT_BIGO_HORDESHOW")) {
+            given = 1; g_bigo.biomatter = 60;
+            for (int k = 1; k < BIGO_STRAINS; k++) g_bigo.harvested[k] = 6 - k;
+            if (atoi(getenv("SHANKPIT_BIGO_HORDESHOW")) == 2) g_bigo.harvested[BIGO_STRAIN_CLIMBER] = 9;
+            if (atoi(getenv("SHANKPIT_BIGO_HORDESHOW")) == 3) { g_bigo.launcher = 1; g_bigo.jet_fuel = 161800.0f; local_state.players[0].ammo[WPN_MISSILE] = 3; }
+        }
+        static unsigned car_at = 0;
+        PlayerState *hp = &local_state.players[0];
+        if (given == 1 && atoi(getenv("SHANKPIT_BIGO_HORDESHOW")) == 4 && now_ms - g_bigo.start_ms > 800u) {
+            for (int k = 0; k < MAX_BUGGIES && given == 1; k++) {
+                BuggyState *b = &local_state.buggies[k];
+                if (!b->active || b->occupant_player_id >= 0) continue;
+                hp->x = b->x; hp->z = b->z; hp->y = b->y; buggy_try_enter(hp, b);
+                given = 2; car_at = now_ms;
+            }
+        }
+        if (given == 2 && now_ms - car_at > 1000u) {
+            float fx = -sinf(hp->yaw * 0.0174533f), fz = -cosf(hp->yaw * 0.0174533f);
+            int slot = witness_ai_spawn_zombie(&local_state, hp->x + fx * 9.0f, hp->y + 0.5f, hp->z + fz * 9.0f, now_ms);
+            given = 3;
+            if (slot > 0) witness_ai_set_zombie_strain(&local_state, slot, BIGO_STRAIN_TITAN);
         }
     }
     /* SHANKPIT_BIGO_STRAINSHOW=1 (a debug view): one of each strain before you, a strand of each, a rocket launcher, three
@@ -11331,6 +11379,7 @@ static void draw_player_skin_enemy(PlayerState *p, int skin, float draw_pitch, f
     b.attack = role == WITNESS_AI_ROLE_ZOMBIE ? (p->anim_override == 1 ? 0.5f + 0.5f * sinf((float)now * 0.02f) : 0.0f) : clamp01f(draw_recoil);
     if (g_bigo_active && role == WITNESS_AI_ROLE_SCIENTIST) { int k = bigo_rival_seat_of(&g_bigo, p->id); strain = k >= 0 ? g_bigo.rivals[k].strain : 0; }
     bigo_client_strain_rgb(strain, &b.mark[0], &b.mark[1], &b.mark[2]);
+    if (g_bigo_active) { bigo_throw_pose(&g_bigo, p->id, now, &b.lift, &b.tumble); if (b.tumble != 0.0f) b.airborne = 0; }
     int mode = dead ? 0 : outline_mode_for(p, role);
     if (mode) {
         float em = env_outline_emissive_scale(), pulse = 0.8f + 0.2f * sinf((float)now * 0.014f);
@@ -22323,6 +22372,18 @@ int main(int argc, char* argv[]) {
                     race_client_drive_input(ap_keyboard_state(), g_shank_pad, &fwd, &str, &jump, &reload);
                     dp->in_drive_fwd = fwd; dp->in_drive_steer = str;
                     shoot = 0; secondary = 0; ability = 0; crouch = 0; reload = 0;
+                }
+                if (g_bigo_active) {   /* the launcher's jets: the right button itself, whatever the WoW mouse makes of it */
+                    int jet = !sc && g_bigo.launcher && dp->current_weapon == WPN_MISSILE;
+                    g_bigo.jet_want = jet && !g_paused && !g_chat_open && level_shell_world_input() && (secondary || ((SDL_GetMouseState(NULL, NULL) | g_ap_mouse) & SDL_BUTTON(SDL_BUTTON_RIGHT)));
+                    if (jet) secondary = 0;
+                }
+                if (g_bigo_active) {   /* E with the knife or the hammer raises your horde here (not the storm charges, not the mini tower) */
+                    static int held = 0;
+                    int hammer = !sc && (dp->current_weapon == WPN_HAMMER || dp->current_weapon == WPN_KNIFE);
+                    if (hammer && ability && !held) bigo_run_raise_horde(&g_bigo, &local_state, SDL_GetTicks());
+                    held = ability;
+                    if (hammer) ability = 0;
                 }
                 if (apoc_on()) ability = use = 0;   /* E and F are the hero's */
                 if (g_bigo_active) race_client_street_audio(sc && !g_paused && !bigo_run_paused(&g_bigo) ? sc : NULL, sc ? bigo_cars_kmh(sc) : 0);

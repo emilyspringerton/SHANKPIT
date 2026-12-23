@@ -175,6 +175,54 @@ int bigo_splice_rot_s();
 int bigo_splice_speed_pct(int);
 int bigo_splice_health();
 int bigo_splice_climb_ms(int);
+int bigo_biomatter(int, int);
+int bigo_lump_reach_dm(int);
+int bigo_lump_life_ms();
+int bigo_lump_merge_m();
+int bigo_lump_near_m();
+int bigo_brood_price();
+int bigo_brood_max();
+int bigo_brood_hp();
+int bigo_brood_bite(int);
+int bigo_brood_rot(int);
+int bigo_brood_reach_pct(int);
+int bigo_brood_power_pct(int);
+int bigo_brood_score(int, int);
+int bigo_brood_leash_m(int);
+int bigo_brood_want(int, int, int, int, int, int, int);
+int bigo_city_turns(int, int, int);
+int bigo_throw_gap_ms();
+int bigo_throw_lift_ms();
+int bigo_throw_grab_m();
+int bigo_throw_fetch_m();
+int bigo_throw_min_m();
+int bigo_throw_max_m();
+int bigo_throw_cargo(int);
+int bigo_throw_want(int, int);
+int bigo_throw_flight_ms(int);
+int bigo_throw_arc_dm(int);
+int bigo_throw_radius_dm();
+int bigo_throw_damage(int);
+int bigo_throw_cost();
+int bigo_throw_down_ms();
+int bigo_throw_hero_damage();
+int bigo_throw_jitter_pct();
+int bigo_titan_grab(int, int);
+int bigo_titan_gap_ms();
+int bigo_titan_lift_ms();
+int bigo_titan_hull();
+int bigo_titan_hero_damage();
+int bigo_titan_radius_dm();
+int bigo_titan_flight_ms(int);
+int bigo_titan_arc_dm(int);
+int bigo_jet_fuel();
+int bigo_jet_burn();
+int bigo_jet_fill();
+int bigo_jet_push();
+int bigo_jet_climb();
+int bigo_jet_fall();
+int bigo_jet_kick();
+int bigo_throw_steer();
 
 int bigo_xp_to_next(int level __attribute__((unused))) {
     return (20 + ((level * 4) + ((level * level) / 4)));
@@ -1062,5 +1110,265 @@ int bigo_splice_health(void) {
 
 int bigo_splice_climb_ms(int n __attribute__((unused))) {
     return (n * 1200);
+}
+
+int bigo_biomatter(int kind __attribute__((unused)), int strain __attribute__((unused))) {
+    if ((kind == 1)) {
+    if ((strain == 4)) {
+    return 6;
+    } else {
+    return 2;
+    }
+    } else {
+    if ((kind == 2)) {
+    return 10;
+    } else {
+    if ((kind == 4)) {
+    return 4;
+    } else {
+    if ((kind == 5)) {
+    return 12;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+}
+
+int bigo_lump_reach_dm(int car __attribute__((unused))) {
+    if ((car > 0)) {
+    return 90;
+    } else {
+    return 70;
+    }
+}
+
+int bigo_lump_life_ms(void) {
+    return 40000;
+}
+
+int bigo_lump_merge_m(void) {
+    return 6;
+}
+
+int bigo_lump_near_m(void) {
+    return 120;
+}
+
+int bigo_brood_price(void) {
+    return 6;
+}
+
+int bigo_brood_max(void) {
+    return 12;
+}
+
+int bigo_brood_hp(void) {
+    return 160;
+}
+
+int bigo_brood_bite(int level __attribute__((unused))) {
+    return ((60 * bigo_growth_pct(level)) / 100);
+}
+
+int bigo_brood_rot(int level __attribute__((unused))) {
+    return ((14 * bigo_growth_pct(level)) / 100);
+}
+
+int bigo_brood_reach_pct(int strain __attribute__((unused))) {
+    if ((strain == 5)) {
+    return 200;
+    } else {
+    return 100;
+    }
+}
+
+int bigo_brood_power_pct(int strands __attribute__((unused))) {
+    if ((strands > 18)) {
+    return 250;
+    } else {
+    return (100 + ((strands * 25) / 3));
+    }
+}
+
+int bigo_brood_score(int strands __attribute__((unused)), int walking __attribute__((unused))) {
+    return ((strands * 1000) / (walking + 1));
+}
+
+int bigo_brood_leash_m(int strain __attribute__((unused))) {
+    return ((65 * bigo_brood_reach_pct(strain)) / 100);
+}
+
+int bigo_brood_want(int strain __attribute__((unused)), int kind __attribute__((unused)), int dist __attribute__((unused)), int hero __attribute__((unused)), int on_it __attribute__((unused)), int marked __attribute__((unused)), int mine __attribute__((unused))) {
+    return ((2000 - (dist * ((strain == 3) ? 5 : 10))) + (((hero < 15) ? 300 : 0) + ((0 - (on_it * ((kind == 1) ? 200 : 60))) + (((marked == 1) ? -350 : 0) + (((mine == 1) ? 150 : 0) + ((strain == 3) ? (hero * 6) : ((strain == 4) ? ((kind == 1) ? 0 : 900) : ((strain == 5) ? ((kind > 3) ? 700 : 0) : 0))))))));
+}
+
+int bigo_city_turns(int ally __attribute__((unused)), int hero __attribute__((unused)), int bitten __attribute__((unused))) {
+    if ((bitten == 1)) {
+    if (((ally < 30) && (hero > 7))) {
+    return 1;
+    } else {
+    return 0;
+    }
+    } else {
+    if (((ally < 20) && ((ally * 4) < (hero * 3)))) {
+    return 1;
+    } else {
+    return 0;
+    }
+    }
+}
+
+int bigo_throw_gap_ms(void) {
+    return 6000;
+}
+
+int bigo_throw_lift_ms(void) {
+    return 750;
+}
+
+int bigo_throw_grab_m(void) {
+    return 8;
+}
+
+int bigo_throw_fetch_m(void) {
+    return 28;
+}
+
+int bigo_throw_min_m(void) {
+    return 11;
+}
+
+int bigo_throw_max_m(void) {
+    return 48;
+}
+
+int bigo_throw_cargo(int strain __attribute__((unused))) {
+    if ((strain == 4)) {
+    return 0;
+    } else {
+    if ((strain == 5)) {
+    return 0;
+    } else {
+    if ((strain == 0)) {
+    return 1;
+    } else {
+    if ((strain == 3)) {
+    return 2;
+    } else {
+    return 3;
+    }
+    }
+    }
+    }
+}
+
+int bigo_throw_want(int crowd __attribute__((unused)), int dist __attribute__((unused))) {
+    if (((crowd < 2) && (dist < 20))) {
+    return 0;
+    } else {
+    return ((crowd * 100) + (50 - dist));
+    }
+}
+
+int bigo_throw_flight_ms(int dist __attribute__((unused))) {
+    return (450 + (dist * 14));
+}
+
+int bigo_throw_arc_dm(int dist __attribute__((unused))) {
+    return (30 + (dist * 2));
+}
+
+int bigo_throw_radius_dm(void) {
+    return 60;
+}
+
+int bigo_throw_damage(int level __attribute__((unused))) {
+    return ((90 * bigo_growth_pct(level)) / 100);
+}
+
+int bigo_throw_cost(void) {
+    return 25;
+}
+
+int bigo_throw_down_ms(void) {
+    return 1300;
+}
+
+int bigo_throw_hero_damage(void) {
+    return 12;
+}
+
+int bigo_throw_jitter_pct(void) {
+    return 170;
+}
+
+int bigo_titan_grab(int dm __attribute__((unused)), int kmh __attribute__((unused))) {
+    if (((dm < 105) && (kmh < 60))) {
+    return 1;
+    } else {
+    return 0;
+    }
+}
+
+int bigo_titan_gap_ms(void) {
+    return 7000;
+}
+
+int bigo_titan_lift_ms(void) {
+    return 1000;
+}
+
+int bigo_titan_hull(void) {
+    return 110;
+}
+
+int bigo_titan_hero_damage(void) {
+    return 15;
+}
+
+int bigo_titan_radius_dm(void) {
+    return 85;
+}
+
+int bigo_titan_flight_ms(int dist __attribute__((unused))) {
+    return (700 + (dist * 13));
+}
+
+int bigo_titan_arc_dm(int dist __attribute__((unused))) {
+    return (60 + (dist * 3));
+}
+
+int bigo_jet_fuel(void) {
+    return 161800;
+}
+
+int bigo_jet_burn(void) {
+    return 50;
+}
+
+int bigo_jet_fill(void) {
+    return 45;
+}
+
+int bigo_jet_push(void) {
+    return 160;
+}
+
+int bigo_jet_climb(void) {
+    return 380;
+}
+
+int bigo_jet_fall(void) {
+    return 350;
+}
+
+int bigo_jet_kick(void) {
+    return 620;
+}
+
+int bigo_throw_steer(void) {
+    return 22;
 }
 

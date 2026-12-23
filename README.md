@@ -227,6 +227,36 @@ you meet gets a card saying what it does to you and what its DNA gives; and the 
 | TITAN (from 45 s) | orange, huge | 1.8 times the size, four times the health, double bite, slow | +20 maximum health each time |
 | CLIMBER (from 60 s) | red, long arms and claws | goes up walls after you, tears through them when you are inside, never loses your trail | hold jump at a wall to climb it |
 
+**Your own horde (founder: "when you hit e with the hammer it just raises your hoarde and it's power depends on the DNA that you
+have collected").** The dead leave **biomatter**, red lumps, bigger from bigger bodies; walk or drive over it. Knife or hammer out (**1** or **8**), **E**:
+up they come, one for every 6 biomatter, 12 at most. In BIG_O this replaces the knife's and the hammer's own E.
+- **The DNA you have collected** (all of it, also what is already spliced into you) decides which strains rise, in the proportion
+  you harvested them, and how strong each is: about 8 % more health and bite a strand of its colour, up to 2.5 times. FROST's bite
+  slows, ROT's goes on hurting. With no DNA they are plain zombies.
+- **They have their own AI** (founder: "the horde needs their own AI to fight the city horde"). Each picks its own fight several
+  times a second: one enemy each, whoever is on you first. JITTER meets them far out, TITAN takes the bugs, The Men and the
+  scientists, CLIMBER hunts The Men and the scientists twice as far, FROST and ROT spread their bites round. They go round
+  buildings and keep out of your line of fire.
+- **The city horde fights back:** a zombie that is bitten, or has one of yours nearer than you, turns on it.
+- **The red ones throw** (founder: "RED zombies should be able to pick up allied zombies and THROW them into the opponents horde
+  (the enemy horde can do that too)"). A CLIMBER, yours, the city's or a scientist's, takes hold of one of its own, holds it over
+  its head for 0.75 s and throws it up to 48 m, ahead of whoever is running, where the other side stands thickest. Nothing after
+  that is scripted: the landing bowls over every zombie within 6 m, the one thrown gets up biting among them, and it lands as
+  what it is (FROST freezes them, ROT rots them, a JITTER comes down clawing; a TITAN is too big to throw). Shoot the thrower and it
+  drops its load; shoot the load out of the air and it lands dead. A ring marks where it will land: red is theirs. Stand in it and
+  it costs you 12 health and throws you aside, but it never kills you. The city only throws at a horde: raise none and it throws nobody.
+  `packages/simulation/bigo_throw.c`, `make test-bigo-throw`.
+- **A TITAN throws your car** (founder: "if a titan catches you in a car it picks up the car and throws it!"). Let one get within
+  about 10 m while you do under 60 km/h and it has you: a second over its head, then 20 to 48 m through the air, into your horde if
+  that is in reach. The car lands on its wheels with 110 of its 300 hull gone, you lose 15 health (it never kills you), and
+  everyone near the landing goes down. Faster than 60, you can run it down instead; kill it while it holds you and the car just
+  drops. Then no car is picked up for 7 s. Your own TITANs do it to The Men's cars.
+- They wear their strain's body with your blue round the edge; the ring at their feet is their health. They fight at street level: they do not climb.
+- **It makes the game easier.** The bot, ten cities, four minutes each: 7 of 10 runs survived with a horde, 3 of 10 without (measured
+  before the TITAN's car throw). Not evened out, and not played by hand.
+- Code: `packages/simulation/bigo_horde.c`; every number and choice in `PARENA/stdlib/shankpit/bigo_run_rules.prn`; `make test-bigo-horde`.
+  `SHANKPIT_BIGO_HORDESHOW=1` with `--bigo` starts you with biomatter and DNA.
+
 **The enemy scientists (founder: "enemy scientists that have their own zombie hordes ... this is the multiplayer").** From 75 s one
 comes, a second may from 210 s, a third from 360 s, each with a horde of one strain. They do what you do: take DNA off the
 ground, turn wild zombies into theirs, hold more the more DNA they have (5 to 12), send them at you and at each other, and shoot
@@ -244,7 +274,9 @@ these people in it uses them; an NPC given a kit by its level's author keeps it,
 `SHANKPIT_BIGO_CASTSHOW=1` (or `2`) with `--bigo` show the cast.
 
 **The rocket launcher** has to be found: on rooftops (the likeliest are the towers with stairs) or dropped, rarely, by the
-dead. It is then on **0**. **Shield packs** also wait on rooftops. Both have a column of light. Roofs without stairs need a jump or CLIMBER DNA.
+dead. It is then on **0**, and it comes with **jets**: hold the right mouse button with the launcher in hand and you fly. The tank
+is Pharah's hover jets from Overwatch times 1.618 (founder): 3.2 s of thrust, about 60 units up, and it fills only while you stand
+on the ground, in 3.6 s. Empty, they still slow your fall. **Shield packs** also wait on rooftops. Both have a column of light. Roofs without stairs need a jump or CLIMBER DNA.
 
 **Difficulty is measured** (founder: "run some simulations"): `make sim-bigo` (`SKILL=0|1|2`, `GIVE=n` holds one card) has a bot
 play the real game headless. Fourteen cities per skill, runs capped at 5 minutes, with heat and then with The Men on the clock: a
