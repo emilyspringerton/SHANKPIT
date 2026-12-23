@@ -387,6 +387,10 @@ static inline int reflux_action_is_devquest(int action_type) {
                                                   (packages/world/level_upload.h): a = new level id, b = live level it was loaded from (0 baked/file), c = boxes */
 #define REFLUX_ACTION_FOREST_PLAYER_KILLED 3380  /* RESERVED bigo.forest.player_killed (25): a = victim, b = killer (-1 the forest), c = stacks dropped */
 #define REFLUX_ACTION_FOREST_INSTANCE_SPAWNED 3381 /* RESERVED bigo.forest.instance_spawned (26): a = instance id, b = instances running, c = players in the full one */
+/* a run on tape (packages/simulation/bigo_tape.c; the numbers are PARENA's, run_tape_rules.prn tape-act-*, and the test holds the two together) */
+#define REFLUX_ACTION_RUN_TAPE_STARTED 3390      /* bigo.run_tape.started: a = the city's seed */
+#define REFLUX_ACTION_RUN_TAPE_SAVED 3391        /* bigo.run_tape.saved: a = seed, b = how long (ms), c = score */
+#define REFLUX_ACTION_RUN_TAPE_PLAYED 3392       /* bigo.run_tape.played: a = seed. Somebody is watching it */
 #define REFLUX_ACTION_BIGO_LAST 3399
 
 /* forest level id: lifecycle payload a (LOADED/SHOWN/HIDDEN/CLOSED), next to REFLUX_LEVEL_BRAWLPIT (1) */

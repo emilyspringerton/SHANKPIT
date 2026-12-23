@@ -551,11 +551,41 @@ int witness_ai_spawn_the_men(ServerState *s, int zone, int base_vigilance, int a
     return spawn_human(s, NPC_ARCHETYPE_THE_MEN, zone, base_vigilance, arrogance, x, y, z, now_ms);
 }
 
+/* a recorded crowd (witness_ai.h) */
+static WitnessAiPuppet g_puppets[MAX_CLIENTS];
+static WitnessAiPheromoneView g_puppet_scent[PHEROMONE_MAX];
+static unsigned char g_puppet_scent_on[PHEROMONE_MAX];
+static unsigned int g_puppet_scent_ms;
+static int g_puppets_on;
+static const WitnessAiPuppet *puppet(int pid) { return g_puppets_on && pid >= 0 && pid < MAX_CLIENTS ? &g_puppets[pid] : NULL; }
+void witness_ai_puppets(int on) {
+    memset(g_puppets, 0, sizeof g_puppets); memset(g_puppet_scent_on, 0, sizeof g_puppet_scent_on);
+    g_puppet_scent_ms = 0; g_puppets_on = on;
+}
+WitnessAiPuppet *witness_ai_puppet(int player_id) { return g_puppets_on && player_id >= 0 && player_id < MAX_CLIENTS ? &g_puppets[player_id] : NULL; }
+void witness_ai_look(int player_id, WitnessAiPuppet *out) {
+    ZombieProfile z; const CitizenAvatar *av = witness_ai_citizen_avatar(player_id);
+    memset(out, 0, sizeof *out);
+    out->role1 = witness_ai_role_for_player(player_id) + 1;
+    if (av) out->avatar = *av;
+    if (out->role1 != WITNESS_AI_ROLE_ZOMBIE + 1) return;
+    witness_ai_zombie_profile(player_id, &z);
+    out->strain = witness_ai_zombie_strain(player_id); out->owner = witness_ai_zombie_owner(player_id); out->cls = z.cls;
+    out->hunger = witness_ai_zombie_hunger(player_id); out->prey = witness_ai_zombie_has_prey(player_id);
+}
+void witness_ai_puppet_scent(int i, const WitnessAiPheromoneView *v, unsigned int cooldown_ms) {
+    g_puppet_scent_ms = cooldown_ms;
+    if (i < 0 || i >= PHEROMONE_MAX) return;
+    g_puppet_scent_on[i] = v != NULL;
+    if (v) g_puppet_scent[i] = *v;
+}
+
 float witness_ai_move_yaw(int player_id, float yaw) {
     return witness_ai_role_for_player(player_id) == WITNESS_AI_ROLE_NONE ? yaw : yaw + 180.0f;
 }
 
 int witness_ai_role_for_player(int player_id) {
+    if (g_puppets_on) { const WitnessAiPuppet *q = puppet(player_id); return q ? q->role1 - 1 : WITNESS_AI_ROLE_NONE; }
     for (int i = 0; i < WITNESS_AI_MAX_CITIZENS; i++) {
         if (g_citizens[i].active && g_citizens[i].player_id == player_id) {
             return g_citizens[i].brain.archetype == NPC_ARCHETYPE_THE_MEN
@@ -673,6 +703,7 @@ void witness_ai_hold(int player_id, unsigned int until_ms) {
     for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++) if (g_zombies[i].active && g_zombies[i].player_id == player_id) g_zombies[i].held_until_ms = until_ms;
 }
 int witness_ai_zombie_owner(int player_id) {
+    if (g_puppets_on) { const WitnessAiPuppet *q = puppet(player_id); return q ? q->owner : 0; }
     for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++)
         if (g_zombies[i].active && g_zombies[i].player_id == player_id) return g_zombies[i].owner;
     return 0;
@@ -876,6 +907,7 @@ static void witness_ai_pheromone_step(ServerState *s, unsigned int now_ms) {
 }
 
 int witness_ai_pheromone_view(int i, WitnessAiPheromoneView *out) {
+    if (g_puppets_on) { if (i < 0 || i >= PHEROMONE_MAX || !out || !g_puppet_scent_on[i]) return 0; *out = g_puppet_scent[i]; return 1; }
     if (i < 0 || i >= PHEROMONE_MAX || !out || !g_pheromone_markers[i].active) return 0;
     const PgGrenade *g = &g_pheromone_grenades[i];
     if (!g->active) return 0;
@@ -893,12 +925,14 @@ int witness_ai_pheromone_view(int i, WitnessAiPheromoneView *out) {
 }
 
 unsigned int witness_ai_pheromone_cooldown_ms(int player_id, unsigned int now_ms) {
+    if (g_puppets_on) return g_puppet_scent_ms;
     if (player_id < 0 || player_id >= MAX_CLIENTS) return 0;
     return now_ms < g_pheromone_next_throw_ms[player_id] ? g_pheromone_next_throw_ms[player_id] - now_ms : 0;
 }
 
 static ZombieProfile wai_zombie_profile_of(const WitnessAiZombie *z);
 int witness_ai_zombie_strain(int player_id) {
+    if (g_puppets_on) { const WitnessAiPuppet *q = puppet(player_id); return q ? q->strain : 0; }
     for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++)
         if (g_zombies[i].active && g_zombies[i].player_id == player_id) return g_zombies[i].strain;
     return 0;
@@ -973,6 +1007,7 @@ float witness_ai_zombie_aggression(int player_id) {
 }
 
 float witness_ai_zombie_hunger(int player_id) {
+    if (g_puppets_on) { const WitnessAiPuppet *q = puppet(player_id); return q && q->role1 == WITNESS_AI_ROLE_ZOMBIE + 1 ? q->hunger : -1.0f; }
     for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++)
         if (g_zombies[i].active && g_zombies[i].player_id == player_id) return g_zombies[i].zstate.hunger;
     return -1.0f;
@@ -1647,6 +1682,7 @@ void witness_ai_alert_horde(ServerState *s, int who, float radius, unsigned int 
 }
 
 int witness_ai_zombie_has_prey(int player_id) {
+    if (g_puppets_on) { const WitnessAiPuppet *q = puppet(player_id); return q && q->prey; }
     WitnessAiZombie *z = wai_zombie_by_pid(player_id);
     return z && z->prey_pid1 != 0;
 }
@@ -1685,6 +1721,7 @@ static ZombieProfile wai_zombie_profile_of(const WitnessAiZombie *z) {
 void witness_ai_zombie_profile(int player_id, ZombieProfile *out) {
     if (!out) return;
     memset(out, 0, sizeof(*out));
+    if (g_puppets_on) { const WitnessAiPuppet *q = puppet(player_id); if (q) out->cls = q->cls; return; }
     for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++) {
         if (!g_zombies[i].active || g_zombies[i].player_id != player_id) continue;
         *out = wai_zombie_profile_of(&g_zombies[i]);
@@ -1695,6 +1732,7 @@ void witness_ai_zombie_profile(int player_id, ZombieProfile *out) {
 DwLadder *witness_ai_deadweight(void) { return g_dw_ladder_ready ? &g_dw_ladder : NULL; }
 
 const CitizenAvatar *witness_ai_citizen_avatar(int player_id) {
+    if (g_puppets_on) { const WitnessAiPuppet *q = puppet(player_id); return q && q->role1 == WITNESS_AI_ROLE_CITIZEN + 1 ? &q->avatar : NULL; }
     for (int i = 0; i < WITNESS_AI_MAX_CITIZENS; i++) {
         if (!g_citizens[i].active || g_citizens[i].player_id != player_id) continue;
         return &g_citizens[i].avatar;

@@ -12,12 +12,13 @@
  *                                             part n), -2 no powers, parts only
  *   env HORDE=1 (it raises its horde whenever its biomatter pays for four),
  *   GIVE=n (start holding card n and take no other: compare one card with none, GIVE=-1),
- *   SKILL=0|1|2 (one skill only), CSV=1 (a line per run), CARDS=1 (how runs with each card went), FIRST=seed */
+ *   SKILL=0|1|2 (one skill only), TAPE=dir (every run on tape, as the client records yours: bigo_tape.h), CSV=1 (a line per run), CARDS=1 (how runs with each card went), FIRST=seed */
 #include "../common/physics.h"
 #include "local_game.h"
 #include "bigo_run.h"
 #include "witness_ai.h"
 #include "shield_packs.h"
+#include "bigo_tape.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -172,6 +173,9 @@ static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
     int give = getenv("GIVE") ? atoi(getenv("GIVE")) : -2;
     if (give >= 0) bigo_run_give(&R, give);
     Bot b; memset(&b, 0, sizeof b); b.target = -1; b.yaw = h->yaw;
+    char who[24]; snprintf(who, sizeof who, "bot %s", k->name);
+    if (getenv("TAPE") && bigo_tape_start(getenv("TAPE"), C.seed, who, t)) bigo_tape_built(0, 0, 0);
+    BigoTapeHands hand; memset(&hand, 0, sizeof hand);
     unsigned played = 0; int hp = h->health + h->shield;
     while (R.phase != BIGO_PHASE_DEAD && played < (unsigned)max_s * 1000u) {
         if (R.phase == BIGO_PHASE_OFFER) {
@@ -180,12 +184,16 @@ static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
             if (pick >= 100) for (int i = 0; i < R.choice_count; i++) if (R.choices[i] == pick - 100) c = i;
             if (pick >= 0 && pick < R.choice_count) c = pick;
             if (!bigo_run_choose(&R, c, t)) { printf("RUN STUCK: count %d choices %d %d %d c %d\n", R.choice_count, R.choices[0], R.choices[1], R.choices[2], c); break; }
+            hand.take = c + 1;
             if (pick == -2 || give > -2) { memset(R.have, 0, sizeof R.have); if (give >= 0) bigo_run_give(&R, give); }
             continue;
         }
         t += 16u; played += 16u;
         if (g_trace && played % 10000u < 16u) printf("RUN %us hp %d+%d kills %d lvl %d wall %.1f\n", played / 1000u, h->health, h->shield, R.kills, R.level, (double)clock() / CLOCKS_PER_SEC);
+        bigo_tape_tick(t);
+        int flow_was = R.flow;
         Pad p; bot(&b, k, &p, t);
+        if (flow_was >= 100 && R.flow <= flow_was - 100) hand.ult = flow_was / 100;
         local_update(p.fwd, p.str, b.yaw, b.pitch, p.shoot, p.weapon, p.jump, 0, p.reload, 0, 0, 0, NULL, t);
         int lv = R.level, had = R.biomatter, rise = 0;
         if (g_horde && played % 480u < 16u && (bigo_run_raise_check(&R, &local_state, &rise), rise >= 4)) { bigo_run_raise_horde(&R, &local_state, t); had = R.biomatter; }
@@ -200,8 +208,12 @@ static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
         hp = now;
         if (R.music_going && o->night_s <= 0) o->night_s = (float)played / 1000.0f;
         if (R.music_going && R.music_chase) o->drums_s += 0.016f;
-        if (bigo_city_needs_refresh(&C, h->x, h->z)) { bigo_city_build_at(&C, &L, h->x, h->z); load(); }
+        if (bigo_city_needs_refresh(&C, h->x, h->z)) { bigo_city_build_at(&C, &L, h->x, h->z); load(); bigo_tape_built(h->x, h->z, 1); }
+        hand.cam_yaw = b.yaw; hand.cam_pitch = b.pitch; hand.buttons = tape_buttons(p.jump, 0, p.shoot, p.reload, 0, rise >= 4, 0, 0, 0);
+        bigo_tape_world(&local_state, &R, &C, &hand);
+        hand.take = hand.ult = 0;
     }
+    bigo_tape_stop(&R, R.phase == BIGO_PHASE_DEAD ? BIGO_TAPE_DIED : BIGO_TAPE_LEFT);
     o->secs = (float)played / 1000.0f; o->kills = R.kills; o->level = R.level; o->squads = R.men_squads; o->men = R.men_killed; o->packs = R.packs_taken;
     o->died = R.phase == BIGO_PHASE_DEAD; o->rockets = R.launcher;
     for (int i = 0; i < BIGO_STRAINS; i++) { o->dna[i] = R.harvested[i]; o->spl[i] = R.spliced[i]; }

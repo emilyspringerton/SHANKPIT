@@ -68,3 +68,6 @@ var/labbox/
 
 # Kikoryu's soundtrack alone, for BIG_O: prebuilt from PARENA too (packages/kikoryu_music/README.md)
 !packages/kikoryu_music/*.o
+
+# recorded BIG_O runs (bigo_tape.h)
+/var/runs/

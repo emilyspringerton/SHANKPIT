@@ -27,8 +27,10 @@ int main(void) {
     assert(stream_out_build_cmd(cmd, sizeof(cmd), 1280, 720, 30, "rtmp://x.example/live/key"));
     assert(strstr(cmd, "-f flv \"rtmp://x.example/live/key\"") && strstr(cmd, "-s 1280x720") && strstr(cmd, "-r 30") && strstr(cmd, "-g 60"));
     assert(!strstr(cmd, "faststart"));                              /* a live stream has no moov atom to move */
+    assert(strstr(cmd, "-b:v 4500k") && !strstr(cmd, "-crf"));
     assert(stream_out_build_cmd(cmd, sizeof(cmd), 640, 360, 25, "match.mp4"));
     assert(strstr(cmd, "-f mp4") && strstr(cmd, "faststart"));
+    assert(strstr(cmd, "-crf 16") && !strstr(cmd, "-b:v"));         /* a clip to cut from: as good as it looked */
     assert(stream_out_build_cmd(cmd, sizeof(cmd), 640, 360, 25, "match.mkv") && strstr(cmd, "-f matroska"));
     assert(!stream_out_build_cmd(cmd, sizeof(cmd), 640, 360, 25, "bad;name.mp4") && cmd[0] == '\0');
     assert(!stream_out_build_cmd(cmd, sizeof(cmd), 8, 8, 25, "a.mp4"));

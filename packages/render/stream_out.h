@@ -79,8 +79,10 @@ static inline int stream_out_build_cmd(char *cmd, size_t cap, int w, int h, int 
     else if (n > 4 && strcmp(target + n - 4, ".flv") == 0) container = "flv";
     int len = snprintf(cmd, cap,
         "\"%s\" -loglevel error -y -f rawvideo -pix_fmt rgb24 -s %dx%d -r %d -i - "
-        "-c:v libx264 -preset veryfast -tune zerolatency -pix_fmt yuv420p -g %d -b:v 4500k -an %s -f %s \"%s\"",
-        stream_out_ffmpeg_cmd(), w, h, fps, fps * 2, strcmp(container, "mp4") == 0 && !stream_out_is_rtmp(target) ? "-movflags +faststart" : "", container, target);
+        "-c:v libx264 -preset veryfast -tune zerolatency -pix_fmt yuv420p -g %d %s -an %s -f %s \"%s\"",
+        stream_out_ffmpeg_cmd(), w, h, fps, fps * 2,
+        stream_out_is_rtmp(target) ? "-b:v 4500k" : "-crf 16",   /* a live stream has to fit the line; a file is for cutting from */
+        strcmp(container, "mp4") == 0 && !stream_out_is_rtmp(target) ? "-movflags +faststart" : "", container, target);
     if (len < 0 || (size_t)len >= cap) { cmd[0] = '\0'; return 0; }
     return 1;
 }

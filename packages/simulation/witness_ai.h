@@ -616,6 +616,19 @@ int witness_ai_pheromone_view(int i, WitnessAiPheromoneView *out);
 /* Milliseconds until this player can throw again (0 = ready), for the HUD. */
 unsigned int witness_ai_pheromone_cooldown_ms(int player_id, unsigned int now_ms);
 
+/* --- a recorded crowd (bigo_tape.h) -------------------------------------------------------------------------------------
+ * While a tape plays nobody here thinks: what each slot is comes off the tape, and every question below answers from that. */
+typedef struct {
+    int role1;                  /* WITNESS_AI_ROLE_* + 1: 0 = nobody of ours */
+    int strain, owner, cls, prey;
+    float hunger;
+    CitizenAvatar avatar;
+} WitnessAiPuppet;
+void witness_ai_puppets(int on);                             /* on: all nobody; off: the living again */
+WitnessAiPuppet *witness_ai_puppet(int player_id);           /* to write what it is; NULL = no such slot, or not on */
+void witness_ai_look(int player_id, WitnessAiPuppet *out);   /* what the living are, to write down */
+void witness_ai_puppet_scent(int i, const WitnessAiPheromoneView *v, unsigned int cooldown_ms);   /* v NULL: nothing there; i -1: only the cooldown */
+
 /* --- the lure that feeds, and the thrower's fading memory (founder 2026-10-31) ------------------
  * "the zombies dont seem to respond to ferimone balls it should make them hungry and somewhat
  * aggressive also it should guide them to the spot also they should attack the player and the

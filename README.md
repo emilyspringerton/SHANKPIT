@@ -134,7 +134,8 @@ fighter select, plus PARENA's per-slot behaviour test). Quest 13 is repeatable (
 fighter). Seen in the real client under Xvfb; not played on Windows itself.
 
 ## Boot behaviour (2026-10-16, 2026-11-08, 2026-12-21)
-**Since 2026-12-21 `./bin/shank_lobby` boots onto a bare menu: PLAY**, which starts a BIG_O run (founder: "just
+**Since 2026-12-21 `./bin/shank_lobby` boots onto a bare menu: PLAY**, which starts a BIG_O run, and since 2026-12-23
+**RUNS**, the runs you have played, to watch again (founder: "just
 have 1 button for now play thats all we need just play"). Click it or press Enter. Esc on the run's death screen comes
 back to it. The old menu (QUEUE / STORY / TRAINING / CONSTRUCT, CUSTOMIZE, the LOGIN / SETTINGS / APPS corner buttons)
 and the old boot into the CONSTRUCT hub are kept behind `SHANKPIT_FULL_MENU=1`. Explicit flags (`--bigo`, `--construct`,
@@ -287,6 +288,24 @@ files). A cell of a sheet is a multiplier where 0.8 means "the colour asked for"
 dead. It is then on **0**, and it comes with **jets**: hold the right mouse button with the launcher in hand and you fly. The tank
 is Pharah's hover jets from Overwatch times 1.618 (founder): 3.2 s of thrust, about 60 units up, and it fills only while you stand
 on the ground, in 3.6 s. Empty, they still slow your fall. **Shield packs** also wait on rooftops. Both have a column of light. Roofs without stairs need a jump or CLIMBER DNA.
+
+**Every run is recorded** (founder, 2026-12-23: "so we can watch them again in the client ... as data for ML ... clips for the
+trailer"). **RUNS** on the menu lists them, newest first; click one and it plays. **SPACE** holds it, **ESC** goes back, the wheel zooms
+(Android: a tap, and the Back key). **F3** gives you the broadcast cameras, **F2** films through them into an mp4 beside the recording
+(`var/runs/`; needs ffmpeg, has no sound, stops by itself when the run ends). While it films, the replay moves on one video frame per
+picture, so a slow machine takes longer but the clip is smooth. The director's own choice of camera is hit and miss between
+buildings: **F4** and `[` `]` to choose.
+
+- **The file** (`packages/simulation/run_tape.h` has the format): `var/runs/YYYYMMDD_HHMMSS_<city>.tape`, about 0.5 MB a minute. Lines of text name every
+  table, field and scale; then come the changes, tick by tick. Your view, keys, buttons, weapon, the cards you took: every tick
+  (16 ms). Zombies, cars, The Men, your horde, shots, pickups, the run itself: every 50 ms. The city is not in it, only its seed, so
+  a recording looks right as long as the city generator still builds that city.
+- **As data:** `scripts/run_tape.py var/runs/*.tape` sums them up, `--npz out.npz` writes numpy arrays, `--csv hero` one table, and `Tape(path)` goes
+  through one tick by tick. `TAPE=dir make sim-bigo` has the bot write as many as you like.
+- **Kept:** runs of 3 s and more, the newest 512 MB. `SHANKPIT_RUN_TAPE=0` records nothing. On Android they are in the app's own storage, out of reach of
+  other apps; getting them off waits for the upload to IDUNA.
+- The rules are PARENA (`run_tape_rules.prn`, `make regen-run-tape-rules`); `bigo_tape.c` says what the tables are and `run_tape_host.h` is the client's end.
+  `make test-bigo-tape`. Recording does not change a run: the bot's runs are the same with and without it.
 
 **Difficulty is measured** (founder: "run some simulations"): `make sim-bigo` (`SKILL=0|1|2`, `GIVE=n` holds one card) has a bot
 play the real game headless. Fourteen cities per skill, runs capped at 5 minutes, with heat and then with The Men on the clock: a
