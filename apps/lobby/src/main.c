@@ -3507,7 +3507,6 @@ typedef enum {
     LOBBY_EDITMAP,   /* kanban #517/#530: EDIT MAP mode */
     LOBBY_CONSTRUCT, /* SECTION 638 ARCADE-0: the CONSTRUCT hub (the arcade cabinet), a top-level tile outside SURVIVAL */
     LOBBY_PLAY,      /* BIG_O 2026-12-21: the one button -- a BIG_O run */
-    LOBBY_APOC,      /* APOCALYPSE_CITY 2026-12-22: the second button -- heroes, your horde against theirs */
     LOBBY_COUNT
 } LobbyAction;
 
@@ -3539,8 +3538,7 @@ static const char *LOBBY_LABELS[LOBBY_COUNT] = {
     "LAB",
     "EDIT MAP",
     "CONSTRUCT",
-    "PLAY",
-    "APOCALYPSE_CITY"
+    "PLAY"
 };
 
 // APPS page -- founder real-time, 2026-09-22 (SHANKPIT_OS_NORTHSTAR.md): "we need the games
@@ -5543,7 +5541,7 @@ static int bigo_key(SDL_Keycode k) {
     return 0;
 }
 
-#include "apoc_host.h"   /* APOCALYPSE_CITY: the second tile */
+#include "apoc_host.h"   /* APOCALYPSE_CITY: shelved, --apoc */
 static int hud_own(void) { return app_state == STATE_GAME_LOCAL && ((g_bigo_active && local_state.game_mode == MODE_ZOMBIES) || apoc_on()); }
 
 /* ---- shared procedural zones (SHANKPIT ARCHIPELAGO) ------------------------------------------------
@@ -6542,7 +6540,7 @@ static int lobby_menu_count() {
     if (ui_use_server && ui_state.entry_count > 0) {
         return ui_state.entry_count + 1;
     }
-    if (menu_play_only()) return 2;   /* PLAY, APOCALYPSE_CITY */
+    if (menu_play_only()) return 1;   /* PLAY. APOCALYPSE_CITY is shelved (founder 2026-12-23) until BIG_O is sorted out: --apoc only */
     return GAMES_VIS_COUNT + 1;
 }
 
@@ -6580,7 +6578,7 @@ static const char *lobby_menu_label(int idx) {
         }
         return "";
     }
-    if (menu_play_only() && !ui_use_server) return idx == 0 ? "PLAY" : idx == 1 ? "APOCALYPSE_CITY" : "";
+    if (menu_play_only() && !ui_use_server) return idx == 0 ? "PLAY" : "";
     if (idx == last_idx) {
         return "CUSTOMIZE";
     }
@@ -7283,8 +7281,8 @@ static void lobby_start_action(int action) {
         }
         return;
     }
-    int play_tile = menu_play_only() && !ui_use_server && !lobby_modes_bypass && (action == 0 || action == 1);
-    if (play_tile) action = action ? LOBBY_APOC : LOBBY_PLAY;
+    int play_tile = menu_play_only() && !ui_use_server && !lobby_modes_bypass && action == 0;
+    if (play_tile) action = LOBBY_PLAY;
     else if (!lobby_modes_bypass && action == lobby_menu_count() - 1) {   /* a CLI flag passes an action, not a tile: --zombies is 1, the one-button menu's last */
         lobby_page = LOBBY_PAGE_CUSTOMIZE;
         lobby_selection = 0;
@@ -7330,9 +7328,6 @@ static void lobby_start_action(int action) {
                 break;
             case LOBBY_PLAY:   /* BIG_O: a run in a new city */
                 if (!lobby_start_bigo_mode(0)) app_state = STATE_LOBBY;
-                break;
-            case LOBBY_APOC:
-                if (!lobby_start_apoc_mode(0)) app_state = STATE_LOBBY;
                 break;
             case LOBBY_SURVIVAL:
                 /* founder 2026-11-30: SURVIVAL is Hamr World (PARENA, the SHANKPHONE SURVIVAL pane's game) where this build
@@ -20879,7 +20874,7 @@ int main(int argc, char* argv[]) {
         } else if(strcmp(argv[i], "--bigo") == 0) {
             cli_start_bigo = 1; /* straight into a BIG_O run (the CONSTRUCT machine's equivalent); SHANKPIT_BIGO_SEED fixes the city */
         } else if(strcmp(argv[i], "--apoc") == 0) {
-            cli_start_apoc = 1; /* straight into APOCALYPSE_CITY (the second menu tile) */
+            cli_start_apoc = 1; /* straight into APOCALYPSE_CITY (shelved: no menu button) */
         } else if(strcmp(argv[i], "--zombies") == 0) {
             cli_start_zombies = 1; /* straight into the ZOMBIES sandbox (menu tile equivalent) */
         } else if(strcmp(argv[i], "--dungeon") == 0) {

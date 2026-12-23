@@ -135,7 +135,7 @@ fighter). Seen in the real client under Xvfb; not played on Windows itself.
 
 ## Boot behaviour (2026-10-16, 2026-11-08, 2026-12-21)
 **Since 2026-12-21 `./bin/shank_lobby` boots onto a bare menu: PLAY**, which starts a BIG_O run (founder: "just
-have 1 button for now play thats all we need just play"), and since 2026-12-22 **APOCALYPSE_CITY** beside it. Click one or press Enter. Esc on the run's death screen comes
+have 1 button for now play thats all we need just play"). Click it or press Enter. Esc on the run's death screen comes
 back to it. The old menu (QUEUE / STORY / TRAINING / CONSTRUCT, CUSTOMIZE, the LOGIN / SETTINGS / APPS corner buttons)
 and the old boot into the CONSTRUCT hub are kept behind `SHANKPIT_FULL_MENU=1`. Explicit flags (`--bigo`, `--construct`,
 `--survival`, `--lab`, `--city`, `--edit-map`, `--menu`) still win. Before that it booted into the CONSTRUCT hub, and
@@ -256,10 +256,12 @@ powers are not evened out, on the founder's word.
 The bot does not drive, climb or hide, so it says nothing about GETAWAY, CAR BOMB or CLIMBER DNA. None of
 this has been play-tested by hand.
 
-## APOCALYPSE_CITY: your horde against theirs, with heroes (2026-12-22)
+## APOCALYPSE_CITY: your horde against theirs, with heroes (2026-12-22, shelved 2026-12-23)
+
+**Shelved until BIG_O is sorted out** (founder, 2026-12-23): no button on the menu. The code and its tests stay, and `--apoc` still starts it.
 
 Founder: "i want a hybrid of both games i want the shooter but lets bring in the heroes too! ... add this to SHANKPIT as a second game
-mode after play". **Offline for now, against a bot.** The second tile on the menu, or `bin/shank_lobby --no-level --apoc`.
+mode after play". **Offline for now, against a bot.** Start it with `bin/shank_lobby --no-level --apoc`.
 
 - **The match:** two cores on one avenue of the BIG_O city. Every 30 s both sides send a wave. Whatever you kill walks in your next
   one, and its DNA decides what your wave is made of. A core only takes damage while your horde is standing at it. After 10
