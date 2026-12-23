@@ -95,6 +95,7 @@ static int hud_own(void);   /* PLAY or APOCALYPSE_CITY is on and draws its own H
 #include "bigo_bodies.h"
 #include "hero_client.h"
 #include "../../../packages/simulation/bigo_rivals.h"
+#include "bigo_music.h"
 #include "bigo_client.h"   /* BIG_O: the run's HUD, effects, pickups and its CONSTRUCT machine */
 #include "vip_client.h"    /* PROTECT THE VIP: HUD, beacons, the VIP marker, the cabinet and its local server */
 #include "arcade_cabinet.h"
@@ -22795,6 +22796,7 @@ int main(int argc, char* argv[]) {
             if (!autopilot_frame()) running = 0;
             SDL_GL_SwapWindow(win);
         }
+        bigo_music_frame(g_bigo_active && app_state == STATE_GAME_LOCAL ? &g_bigo : NULL);   /* GFD's Meadow, then Zombie Night */
     }
     level_shell_shutdown();
     proc_tex_destroy(&g_vehicle_noise_tex);

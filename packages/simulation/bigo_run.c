@@ -93,6 +93,9 @@ int bigo_jet_push(void);
 int bigo_jet_climb(void);
 int bigo_jet_fall(void);
 int bigo_jet_kick(void);
+int bigo_music_near_m(void);
+int bigo_music_going(int seconds, int near_n, int kills, int men);
+int bigo_music_chase(int near_n, int men, int kills);
 int bigo_brood_hp(void);
 int bigo_brood_bite(int);
 int bigo_brood_rot(int);
@@ -1027,6 +1030,18 @@ static void jets(BigoRun *r, PlayerState *h) {
     }
 }
 
+/* what the music should be doing (the host plays it, apps/lobby/src/bigo_music.c); once a second */
+static void music(BigoRun *r, const ServerState *s, int secs) {
+    const PlayerState *h = &s->players[0];
+    float m = (float)bigo_music_near_m();
+    int close_by = 0;
+    for (int i = 1; i < MAX_CLIENTS; i++)
+        if (is_enemy(s, i) && dist2(&s->players[i], h->x, h->z) < m * m) close_by++;
+    if (!r->music_going && bigo_music_going(secs, close_by, r->kills, r->men_on)) r->music_going = 1;
+    r->music_chase = bigo_music_chase(close_by, r->men_on, r->kills - r->music_kills);
+    r->music_kills = r->kills;
+}
+
 void bigo_run_start(BigoRun *r, unsigned seed, unsigned now_ms, int best_score, BigoDamageFn damage) {
     memset(r, 0, sizeof *r);
     bigo_horde_forget();
@@ -1354,6 +1369,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
 
     body_tick(r, s, now_ms);
     men_tick(r, s, now_ms);
+    if (beat) music(r, s, (int)secs);
     memset(r->cars.not_yours, 0, sizeof r->cars.not_yours);
 
     /* pickups */

@@ -144,7 +144,7 @@ static void bot(Bot *b, const Skill *k, Pad *p, unsigned t) {
     if (R.phase == BIGO_PHASE_PLAY && bigo_run_tier(&R) >= 1 && (h->health < 45 || bigo_run_tier(&R) >= 2)) bigo_run_fire_ultimate(&R, &local_state, b->yaw + 180.0f, t);
 }
 
-typedef struct { float secs; int kills, level, squads, men, packs, died; float lvl_s[24]; int k60, k120; int have[BIGO_CARD_COUNT], used[BIGO_CARD_COUNT], part[BIGO_PART_COUNT], came, fell; int brood, thrown[4]; long matter; int hurt[2], dna[BIGO_STRAINS], spl[BIGO_STRAINS], rockets; float low; } Out;
+typedef struct { float secs; int kills, level, squads, men, packs, died; float lvl_s[24], night_s, drums_s; int k60, k120; int have[BIGO_CARD_COUNT], used[BIGO_CARD_COUNT], part[BIGO_PART_COUNT], came, fell; int brood, thrown[4]; long matter; int hurt[2], dna[BIGO_STRAINS], spl[BIGO_STRAINS], rockets; float low; } Out;
 
 static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
     memset(o, 0, sizeof *o);
@@ -198,6 +198,8 @@ static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
         if (now < hp) o->hurt[R.hp_men ? 1 : 0] += hp - now;
         if (h->health < 40) o->low += 0.016f;
         hp = now;
+        if (R.music_going && o->night_s <= 0) o->night_s = (float)played / 1000.0f;
+        if (R.music_going && R.music_chase) o->drums_s += 0.016f;
         if (bigo_city_needs_refresh(&C, h->x, h->z)) { bigo_city_build_at(&C, &L, h->x, h->z); load(); }
     }
     o->secs = (float)played / 1000.0f; o->kills = R.kills; o->level = R.level; o->squads = R.men_squads; o->men = R.men_killed; o->packs = R.packs_taken;
@@ -239,6 +241,9 @@ int main(int argc, char **argv) {
         m = med(v, n); printf("\n   kills by 60 s %.0f", m);
         n = 0; for (int i = 0; i < seeds; i++) if (o[i].k120) v[n++] = (float)o[i].k120;
         m = med(v, n); printf(", by 120 s %.0f\n", m);
+        printf("   Zombie Night comes in at (s):");
+        { float dr = 0, nt = 0; for (int i = 0; i < seeds; i++) { printf(" %.0f", o[i].night_s); if (o[i].night_s > 0) { dr += o[i].drums_s; nt += o[i].secs - o[i].night_s; } }
+          printf("; its drums play %.0f%% of it\n", (double)(100.0f * dr / (nt + 0.01f))); }
         printf("   DNA a run:");
         for (int k = 1; k < BIGO_STRAINS; k++) { int u = 0, w = 0; for (int i = 0; i < seeds; i++) { u += o[i].dna[k]; w += o[i].spl[k]; } printf(" %s %.1f (%.1f spliced)", bigo_run_strain_name(k), (double)u / seeds, (double)w / seeds); }
         { int u = 0; for (int i = 0; i < seeds; i++) u += o[i].rockets; printf("; launcher found in %d\n", u); }

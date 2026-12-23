@@ -49,6 +49,8 @@ LOBBY_SRC    += packages/labterm/labterm.c
 # SURVIVAL = Hamr World (founder 2026-11-30): PARENA's survival game compiled to native code (packages/hamr_world/README.md).
 # The host compiles everywhere; the game object links where one is built for the target (else the old survival mode runs).
 LOBBY_SRC    += apps/lobby/src/hamr_world_host.c
+# BIG_O's music = GFD's, from PARENA, one prebuilt object per target (packages/kikoryu_music/README.md); none -> no music
+LOBBY_SRC    += apps/lobby/src/bigo_music.c
 
 # The Collection overlay, headless: feed -> REFLUX -> model -> stream lines, terminal, APPS page. Rules are PARENA:
 # regenerate with scripts/gen_collection_overlay_rules.sh after editing PARENA/stdlib/shankpit/collection_overlay_rules.prn.
@@ -281,6 +283,9 @@ lobby: $(LOBBY_BIN)
 # Hamr World's object for this machine (x86-64 Linux); none elsewhere -> SURVIVAL keeps the old mode
 HAMR_WORLD_OBJ := $(if $(filter Linux-x86_64,$(shell uname -s)-$(shell uname -m)),packages/hamr_world/hamr_world-x86_64-linux.o)
 HAMR_WORLD_DEF := $(if $(HAMR_WORLD_OBJ),-DHAMR_WORLD_NATIVE)
+# the same for BIG_O's music
+MUSIC_OBJ := $(if $(filter Linux-x86_64,$(shell uname -s)-$(shell uname -m)),packages/kikoryu_music/kikoryu_music-x86_64-linux.o)
+MUSIC_DEF := $(if $(MUSIC_OBJ),-DKIKORYU_MUSIC)
 
 # ---- Incremental builds (2026-12-17) ----
 # The client and server used to be ONE gcc call over ~180 files: every edit, even to one zombie rule, recompiled
@@ -295,7 +300,7 @@ SERVER_OBJS  := $(patsubst %.c,$(OBJ_DIR)/server/%.o,$(SERVER_SRC))
 
 $(OBJ_DIR)/lobby/%.o: %.c
 	@mkdir -p $(@D)
-	$(CC) $(CFLAGS) $(HAMR_WORLD_DEF) $(INCLUDES) -MMD -MP -c $< -o $@
+	$(CC) $(CFLAGS) $(HAMR_WORLD_DEF) $(MUSIC_DEF) $(INCLUDES) -MMD -MP -c $< -o $@
 
 $(OBJ_DIR)/server/%.o: %.c
 	@mkdir -p $(@D)
@@ -303,9 +308,9 @@ $(OBJ_DIR)/server/%.o: %.c
 
 -include $(LOBBY_OBJS:.o=.d) $(SERVER_OBJS:.o=.d)
 
-$(LOBBY_BIN): $(LOBBY_OBJS) $(LOBBY_EDITOR_OBJS) $(LOBBY_BROWSER_OBJS) $(HAMR_WORLD_OBJ) | $(BIN_DIR)
+$(LOBBY_BIN): $(LOBBY_OBJS) $(LOBBY_EDITOR_OBJS) $(LOBBY_BROWSER_OBJS) $(HAMR_WORLD_OBJ) $(MUSIC_OBJ) | $(BIN_DIR)
 	@echo "🔨 Linking Lobby Client..."
-	$(CC) $(CFLAGS) $(HAMR_WORLD_DEF) $(INCLUDES) $(LOBBY_OBJS) $(LOBBY_EDITOR_OBJS) $(LOBBY_BROWSER_OBJS) $(HAMR_WORLD_OBJ) -o $@ $(LIBS_GL) -lSDL2_ttf $(PGB_MBED_LIBS)
+	$(CC) $(CFLAGS) $(HAMR_WORLD_DEF) $(INCLUDES) $(LOBBY_OBJS) $(LOBBY_EDITOR_OBJS) $(LOBBY_BROWSER_OBJS) $(HAMR_WORLD_OBJ) $(MUSIC_OBJ) -o $@ $(LIBS_GL) -lSDL2_ttf $(PGB_MBED_LIBS)
 
 # ---- OS menu through PELLEGRINO (kanban #627) ----
 # Headless (SDL_VIDEODRIVER=dummy): builds the HTML menu, paints it with PELLEGRINO, clicks every tile, checks the
@@ -414,6 +419,7 @@ ea-windows: $(BIN_DIR) $(EDITOR_GAME_OBJS_WIN)
 	# Real in-phone PELLEGRINO browser if scripts/build_pgb_windows.sh succeeds (needs ../PELLEGRINO), else the stub.
 	-bash scripts/build_pgb_windows.sh $(SDL2_MINGW_PREFIX)
 	x86_64-w64-mingw32-gcc $(CFLAGS) $(INCLUDES) -I$(SDL2_MINGW_PREFIX)/include $(LOBBY_SRC) $(EDITOR_GAME_OBJS_WIN) \
+		-DKIKORYU_MUSIC packages/kikoryu_music/kikoryu_music-x86_64-windows.o \
 		$(if $(wildcard $(BIN_DIR)/pgb_win/phone_browser_embed.o),$(BIN_DIR)/pgb_win/phone_browser_embed.o $(BIN_DIR)/pgb_win/monocypher.o $(wildcard $(BIN_DIR)/pgb_win/mbed/*.o) -lbcrypt,packages/pellegrino_browser_embed/phone_browser_stub.c) \
 		-o $(BIN_DIR)/shank_lobby.exe \
 		-L$(SDL2_MINGW_PREFIX)/lib -lSDL2 -lSDL2_ttf -lopengl32 -lglu32 -lm -static-libgcc \

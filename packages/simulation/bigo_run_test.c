@@ -1010,6 +1010,37 @@ int main(void) {
         CHECK(shield_packs_active_count() == 1, "the dead take nothing");
     }
 
+    /* the music: Meadow until it gets going, then Zombie Night for good; its drums while they are close */
+    {
+        static BigoRun M;
+        witness_ai_reset(5u, 0);
+        memset(&S, 0, sizeof S);
+        PlayerState *h = &S.players[0];
+        h->active = 1; h->state = STATE_ALIVE; h->health = 100; h->on_ground = 1;
+        unsigned t = 9000000u, ms = 0;
+        bigo_run_start(&M, 5u, t, 0, NULL);
+        bigo_run_choose(&M, 0, t);
+        CHECK(!M.music_going && !M.music_chase, "a run opens on Meadow");
+        int z[5];
+        for (int k = 0; k < 5; k++) z[k] = zombie_at(20.0f + (float)k * 3.0f, 0.0f, t);
+        #define KEEP() do { h->health = 100; h->state = STATE_ALIVE; h->x = h->z = 0.0f; M.xp = 0; for (int k = 0; k < 5; k++) if (z[k] >= 0) { \
+            S.players[z[k]].health = 100; S.players[z[k]].x = 20.0f + (float)k * 3.0f; S.players[z[k]].z = 0.0f; } } while (0)
+        while (ms < 14000u) { KEEP(); bigo_run_tick(&M, &S, NULL, t + (ms += 16)); }
+        CHECK(!M.music_going && M.music_chase, "five on you in the first seconds: a phrase of Meadow first (chase %d)", M.music_chase);
+        while (ms < 18500u) { KEEP(); bigo_run_tick(&M, &S, NULL, t + (ms += 16)); }
+        CHECK(M.music_going && M.music_chase, "then it has gotten going");
+        for (int k = 0; k < 5; k++) { S.players[z[k]].active = 0; z[k] = -1; }
+        while (ms < 21000u) { KEEP(); bigo_run_tick(&M, &S, NULL, t + (ms += 16)); }
+        CHECK(M.music_going && !M.music_chase, "nobody near: still Zombie Night, without its drums");
+        M.kills++;
+        for (unsigned to = ms + 1100u; ms < to; ) { KEEP(); bigo_run_tick(&M, &S, NULL, t + (ms += 16)); if (M.music_chase) break; }
+        CHECK(M.music_chase, "shooting them down before they get close is a fight too");
+        bigo_run_start(&M, 6u, t + ms, 0, NULL);
+        bigo_run_choose(&M, 0, t + ms);
+        CHECK(!M.music_going, "a new run is Meadow again");
+        #undef KEEP
+    }
+
     printf("\n%d checks, %d failures\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }

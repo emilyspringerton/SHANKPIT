@@ -73,6 +73,13 @@ else()
     message(WARNING "no Hamr World object for ${CMAKE_ANDROID_ARCH_ABI}: SURVIVAL stays the old mode")
 endif()
 
+# BIG_O's music: GFD's soundtrack, the same way (packages/kikoryu_music/README.md)
+set(KIKORYU_MUSIC_OBJ ${SHANKPIT}/packages/kikoryu_music/kikoryu_music-${CMAKE_ANDROID_ARCH_ABI}.o)
+if(EXISTS ${KIKORYU_MUSIC_OBJ})
+    target_sources(shankpit_og PRIVATE ${KIKORYU_MUSIC_OBJ})
+    target_compile_definitions(shankpit_og PRIVATE KIKORYU_MUSIC)
+endif()
+
 target_include_directories(shankpit_og PRIVATE
     ${SHANKPIT}/packages/common ${SHANKPIT}/packages/simulation ${SHANKPIT}/packages/render
     ${SHANKPIT}/packages/world ${SHANKPIT}/packages/goldenband ${SHANKPIT}/packages/reflux

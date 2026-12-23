@@ -227,6 +227,14 @@ you meet gets a card saying what it does to you and what its DNA gives; and the 
 | TITAN (from 45 s) | orange, huge | 1.8 times the size, four times the health, double bite, slow | +20 maximum health each time |
 | CLIMBER (from 60 s) | red, long arms and claws | goes up walls after you, tears through them when you are inside, never loses your trail | hold jump at a wall to climb it |
 
+**Music (founder: "can we steal some of the music from GFD it should start playing the meadow theme and then when it gets going
+transition to the zombie night music").** GoblinFoxDragon's own soundtrack, the PARENA code Hamr World plays, synthesized live
+(`packages/kikoryu_music/`, `apps/lobby/src/bigo_music.c`):
+- A run opens on **Meadow**. After 16 s at the earliest, once five of them are on you, or eight are dead, or The Men are out, or 75 s
+  have gone, it crossfades into **Zombie Night** at the next bar and stays there. A new run is Meadow again.
+- Zombie Night's drums and lead play while it is a fight: a zombie within 45 m, a kill, or The Men; and 16 s after.
+- `SHANKPIT_MUSIC=0..100` is its volume (50; 0 is off). There is no slider yet.
+
 **Your own horde (founder: "when you hit e with the hammer it just raises your hoarde and it's power depends on the DNA that you
 have collected").** The dead leave **biomatter**, red lumps, bigger from bigger bodies; walk or drive over it. Knife or hammer out (**1** or **8**), **E**:
 up they come, one for every 6 biomatter, 12 at most. In BIG_O this replaces the knife's and the hammer's own E.

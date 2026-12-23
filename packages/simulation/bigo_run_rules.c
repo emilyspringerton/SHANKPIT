@@ -223,6 +223,9 @@ int bigo_jet_climb();
 int bigo_jet_fall();
 int bigo_jet_kick();
 int bigo_throw_steer();
+int bigo_music_near_m();
+int bigo_music_going(int, int, int, int);
+int bigo_music_chase(int, int, int);
 
 int bigo_xp_to_next(int level __attribute__((unused))) {
     return (20 + ((level * 4) + ((level * level) / 4)));
@@ -1370,5 +1373,29 @@ int bigo_jet_kick(void) {
 
 int bigo_throw_steer(void) {
     return 22;
+}
+
+int bigo_music_near_m(void) {
+    return 45;
+}
+
+int bigo_music_going(int seconds __attribute__((unused)), int near __attribute__((unused)), int kills __attribute__((unused)), int men __attribute__((unused))) {
+    if ((seconds < 16)) {
+    return 0;
+    } else {
+    if ((((near >= 5) || (kills >= 8)) || ((men > 0) || (seconds >= 75)))) {
+    return 1;
+    } else {
+    return 0;
+    }
+    }
+}
+
+int bigo_music_chase(int near __attribute__((unused)), int men __attribute__((unused)), int kills __attribute__((unused))) {
+    if (((near > 0) || ((men > 0) || (kills > 0)))) {
+    return 1;
+    } else {
+    return 0;
+    }
 }
 

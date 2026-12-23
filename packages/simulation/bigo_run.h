@@ -255,6 +255,7 @@ typedef struct {
     BigoBlastFn blast;                         /* set by the host after bigo_run_start; NULL = silent */
     int packs_dropped, packs_taken;            /* shield packs (shield_packs.h): enemies leave them, they fill the shield */
     float pack_x, pack_y, pack_z;              /* where the last one was taken, for the client's effect */
+    int music_going, music_chase, music_kills;  /* it has gotten going: Zombie Night, for good; and its drums, while they are close */
     int men_level;                             /* 0 not here yet, 1..5 with the clock */
     int men_on, men_due, men_squads;           /* alive on the street (drivers too), still walking in, squads sent */
     unsigned next_men_ms;

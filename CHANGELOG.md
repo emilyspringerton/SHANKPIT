@@ -1,4 +1,8 @@
 ## 2026-12-23
+- feat(bigo): **music: GFD's Meadow, then Zombie Night.** Founder: "can we steal some of the music from GFD it should start playing the meadow theme and then when it gets going transition to the zombie night music it should be in PARENA shakpit survival".
+  - The PARENA soundtrack Hamr World plays, built alone (`packages/kikoryu_music/`), on Windows, Linux and Android. About 2% of a core.
+  - It changes at the next bar once the run has gotten going (`bigo-music-going`), and the drums follow the fight (`bigo-music-chase`).
+  - `make sim-bigo` says when it would change. `SHANKPIT_MUSIC=0..100`.
 - feat(bigo): **your own horde, with a mind of its own, and red ones that throw.** Founder: "when you hit e with the hammer it just raises your hoarde and it's power depends on the DNA that you have collected", "the horde needs their own AI to fight the city horde", "RED zombies should be able to pick up allied zombies and THROW them into the opponents horde (the enemy horde can do that too)".
   - **Biomatter:** the dead leave it; walk over it. Knife or hammer (1, 8), E: one zombie for every 6, 12 at most. In BIG_O this replaces those two's own E.
   - **DNA:** which strains rise, and how strong: up to 2.5 times the health and bite.
