@@ -15943,6 +15943,14 @@ static int autopilot_frame(void) {
                 { ev.button.button = !strcmp(st->arg, "right") ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT; ev.button.x = g_wm_x; ev.button.y = g_wm_y; }
             } else { ev.type = SDL_MOUSEMOTION; ev.motion.x = g_wm_x + a; ev.motion.y = g_wm_y + b; ev.motion.xrel = a; ev.motion.yrel = b; }
             SDL_PushEvent(&ev);
+        } else if (!strcmp(st->act, "bigo")) {   /* BIG_O state for agents: phase, biomatter, horde, and what E would do now */
+            if (!g_bigo_active) printf("[AUTOPILOT] bigo: not in a BIG_O run\n");
+            else { int can = 0, why = bigo_run_raise_check(&g_bigo, &local_state, &can);
+                   const PlayerState *bp = &local_state.players[lobby_cv_pid()];
+                   printf("[AUTOPILOT] bigo: phase %d (0..3 = %s), biomatter %d, horde %d, raise %s (would raise %d, price %d each), kills %d, lvl %d, hp %d, weapon %d\n",
+                          g_bigo.phase, "see bigo_run.h", g_bigo.biomatter, bigo_run_horde(&g_bigo),
+                          why == BIGO_RAISE_OK ? "OK" : why == BIGO_RAISE_NOT_NOW ? "NOT_NOW" : why == BIGO_RAISE_FULL ? "FULL" : "NEED_BIOMATTER",
+                          can, bigo_run_raise_price(), g_bigo.kills, g_bigo.level + 1, bp->health, bp->current_weapon); }
         } else if (!strcmp(st->act, "where")) {
             const PlayerState *wp = &local_state.players[lobby_cv_pid()];
             printf("[AUTOPILOT] where: hero %.1f,%.1f,%.1f heading %.1f, aimed %.1f/%.1f; camera %.1f/%.1f at %.1f units (%d%% clear of walls), %s; weapon %d ammo %d; cursor %d,%d\n", wp->x, wp->y, wp->z,
