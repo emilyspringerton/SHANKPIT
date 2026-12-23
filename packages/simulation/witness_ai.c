@@ -55,6 +55,8 @@ typedef struct {
     unsigned int dead_ms;        /* city orders: when it fell (0 = alive) */
     unsigned int look_ms, eyes_ms, shot_ms, search_ms;   /* The Men hunting: next look, eyes on since (0 = none), last shot, end of this leg round the hero */
     float search_x, search_z;
+    int blade, blade_key, blade_guard;                   /* a swordsman; the cut of the hero's he has made up his mind about; the side he will guard + 1, 0 = none */
+    unsigned int cut_ms, up_ms, read_ms, keep_ms;        /* his next cut; when he lets this one go; when he has read yours; how long he keeps his guard */
     CitizenLife life; /* this citizen's own persona/path/spy secret (citizen_life.h) */
     CitizenAvatar avatar; /* its body and wardrobe, derived from that persona (citizen_avatar.h) */
     int men_last_target_pid; /* The Men only (brain.archetype == NPC_ARCHETYPE_THE_MEN): the
@@ -323,6 +325,9 @@ static void init_bot_player(ServerState *s, int slot, float x, float y, float z)
     p->pitch = 0.0f;
     p->carried_flag_team_id = -1;
     p->body_scale = 0.0f;
+    if (p->current_weapon == WPN_KATANA) p->current_weapon = WPN_MAGNUM;   /* ...nor his sword */
+    p->in_shoot = p->in_ability2 = 0;
+    memset(&p->sword, 0, sizeof p->sword);
 }
 
 /* witness_ai_hero_melee_hit -- shared shield-then-health hero damage + on-death entry, used by
@@ -524,7 +529,12 @@ static int spawn_human(ServerState *s, NpcArchetype archetype, int zone, int bas
     c->npc_index = npc_index;
     c->men_last_target_pid = -1;
     c->last_melee_ms = c->dead_ms = c->look_ms = c->eyes_ms = c->shot_ms = c->search_ms = 0;
+    c->blade = c->blade_key = c->blade_guard = 0; c->cut_ms = c->up_ms = c->read_ms = c->keep_ms = 0;
     if (g_orders_on && archetype == NPC_ARCHETYPE_THE_MEN && g_orders.men_hp > 0) s->players[slot].health = g_orders.men_hp;
+    if (g_orders_on && archetype == NPC_ARCHETYPE_THE_MEN && g_orders.blade_pct > 0 && (int)(zrand() % 100u) < g_orders.blade_pct) {
+        c->blade = 1;
+        s->players[slot].current_weapon = WPN_KATANA; s->players[slot].sword.npc = 1;
+    }
     npc_brain_init(&c->brain, archetype, now_ms);
     /* ...and a life of its own (citizen_life.h). Seeded from the slot and the archetype's own alertness
        so it is stable for the session: the same body is the same person, spy handle included. */
@@ -1277,14 +1287,66 @@ static int wai_line_clear(float x0, float y0, float z0, float x1, float y1, floa
     }
     return 1;
 }
+static WitnessGuardFn g_guard_hook = NULL;
+void witness_ai_set_guard_hook(WitnessGuardFn fn) { g_guard_hook = fn; }
+
+/* A swordsman who has got to you: 1 while it is swords. He keeps a blade's length off and goes round you; he winds up where you
+ * can see it, and sometimes holds it there; when you wind up he needs a moment to read the side of it, and is not always right.
+ * His hands are the same as yours (sword.h): this only says which side, and when to press and let go. */
+static int wai_man_blade(ServerState *s, WitnessAiCitizen *man, PlayerState *mp, unsigned int now_ms) {
+    const PlayerState *h = &s->players[0];
+    const SwordState *hw = &h->sword;
+    SwordState *w = &mp->sword;
+    float dx = h->x - mp->x, dz = h->z - mp->z, d = sqrtf(dx * dx + dz * dz);
+    mp->in_shoot = mp->in_ability2 = 0;
+    if (h->in_vehicle || d > 11.0f || fabsf(h->y - mp->y) > 4.5f || h->scene_id != mp->scene_id ||
+        !wai_line_clear(mp->x, mp->y + 5.0f, mp->z, h->x, h->y + 4.0f, h->z)) { mp->pitch = 0; return 0; }
+    w->npc = 1; w->pct = (short)g_orders.blade_damage_pct; w->slow = (short)g_orders.blade_wind_pct;
+    mp->yaw = atan2f(dx, dz) * (180.0f / 3.14159f);
+    mp->pitch = atan2f((h->y + 2.2f) - (mp->y + 4.3f), d > 1.0f ? d : 1.0f) * (180.0f / 3.14159f);
+    mp->in_fwd = d > 5.2f ? (d > 7.0f ? 0.85f : 0.5f) : d < 4.3f ? -0.5f : 0.0f;      /* far enough off that you see his hands */
+    mp->in_strafe = d < 6.2f ? (((now_ms / 1700u + (unsigned)man->player_id) & 1u) ? 0.28f : -0.28f) : 0.0f;
+    if (w->phase == SWORD_REEL || w->phase == SWORD_CUT) { mp->in_strafe = 0; if (w->phase == SWORD_REEL) mp->in_fwd = -0.2f; }
+
+    /* yours: read it, or not */
+    int coming = h->current_weapon == WPN_KATANA && d < 7.0f && (hw->phase == SWORD_WIND || hw->phase == SWORD_READY || hw->phase == SWORD_CUT);
+    int key = hw->cuts + (hw->phase == SWORD_CUT ? 0 : 1);
+    if (coming && key != man->blade_key) { man->blade_key = key; man->read_ms = now_ms + (unsigned)g_orders.blade_react_ms; }
+    if (man->read_ms && now_ms >= man->read_ms) {
+        man->read_ms = 0;
+        if (coming) {
+            int right = hw->side == SWORD_LEFT ? SWORD_RIGHT : hw->side == SWORD_RIGHT ? SWORD_LEFT : hw->side;
+            int roll = (int)(zrand() % 100u);
+            man->blade_guard = roll < g_orders.blade_read_pct ? right + 1 : roll < g_orders.blade_read_pct + 18 ? (int)(zrand() % 4u) + 1 : 0;
+            man->keep_ms = now_ms + 900u;
+        }
+    }
+    if (man->blade_guard && (now_ms >= man->keep_ms || (!coming && w->phase == SWORD_GUARD && w->t > 8))) man->blade_guard = 0;
+    if (man->blade_guard && w->phase != SWORD_WIND && w->phase != SWORD_READY) {
+        w->want = (unsigned char)man->blade_guard; mp->in_ability2 = 1; mp->in_strafe = 0;
+        return 1;
+    }
+    /* his */
+    if (w->phase == SWORD_WIND || w->phase == SWORD_READY) {
+        mp->in_shoot = w->phase == SWORD_WIND || now_ms < man->up_ms || (d > 5.8f && now_ms < man->up_ms + 1200u);
+        if (!mp->in_shoot) man->cut_ms = now_ms + (unsigned)g_orders.blade_rest_ms(g_orders.blade_level, (int)(zrand() % 100u));
+        else if (d > 4.2f) mp->in_fwd = 0.45f;                                  /* he steps in with it */
+    } else if (w->phase == SWORD_REST && d < 5.7f && now_ms >= man->cut_ms) {
+        w->want = (unsigned char)(g_orders.blade_side((int)(zrand() % 100u)) + 1);
+        man->up_ms = now_ms + 300u * (unsigned)g_orders.blade_wind_pct / 100u + (unsigned)g_orders.blade_hold_ms(g_orders.blade_level, (int)(zrand() % 100u));
+        mp->in_shoot = 1;
+    }
+    return 1;
+}
 /* One Man on the hunt. He knows where the hero is and comes by the streets; three times a second he looks for a clear line,
  * and with one he stands off and fires after a beat. Close with no line (a roof, a wall) he works his way round. */
 static void wai_man_hunt(ServerState *s, WitnessAiCitizen *man, PlayerState *mp, unsigned int now_ms) {
     PlayerState *h = &s->players[0];
     float dx = h->x - mp->x, dz = h->z - mp->z, d = sqrtf(dx * dx + dz * dz);
     mp->in_strafe = 0.0f;
-    if ((int)(g_man_held_ms[man->player_id] - now_ms) > 0 && g_man_held_ms[man->player_id]) { mp->in_fwd = 0.0f; man->eyes_ms = 0; return; }
+    if ((int)(g_man_held_ms[man->player_id] - now_ms) > 0 && g_man_held_ms[man->player_id]) { mp->in_fwd = 0.0f; man->eyes_ms = 0; mp->in_shoot = mp->in_ability2 = 0; return; }
     g_men_goal_x = h->x; g_men_goal_z = h->z;
+    if (man->blade && wai_man_blade(s, man, mp, now_ms)) { man->search_ms = 0; return; }
     if (now_ms >= man->look_ms) {
         man->look_ms = now_ms + 300u;
         int see = h->scene_id == mp->scene_id && d <= g_orders.sight_m &&
@@ -1294,7 +1356,7 @@ static void wai_man_hunt(ServerState *s, WitnessAiCitizen *man, PlayerState *mp,
     }
     if (man->eyes_ms) {
         man->search_ms = 0;
-        if (d <= g_orders.range_m) {
+        if (d <= g_orders.range_m && !man->blade) {
             mp->yaw = atan2f(dx, dz) * (180.0f / 3.14159f);
             mp->in_fwd = d > g_orders.range_m * 0.6f ? 0.6f : (d < 12.0f ? -0.5f : 0.0f);
             mp->in_strafe = ((now_ms / 1100u + (unsigned)man->player_id) & 1u) ? 0.45f : -0.45f;
@@ -2176,6 +2238,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
             now_ms - z->last_attack_ms >= WITNESS_AI_ZOMBIE_ATTACK_COOLDOWN_MS) {
             z->last_attack_ms = now_ms;
             zombie_get_agitated(&z->zstate, now_ms); /* landing a hit is a real stimulus */
+            if (g_guard_hook && g_guard_hook(s, z->player_id, wai_zombie_profile_of(z).melee_damage, now_ms)) continue;
             z->zstate.hunger -= WITNESS_AI_ZOMBIE_FEED_HUNGER; /* ...and a feeding one */
             if (z->zstate.hunger < 0.0f) z->zstate.hunger = 0.0f;
             witness_ai_hero_melee_hit(s, hero_p, wai_zombie_profile_of(z).melee_damage, hdx, hdz, now_ms);
@@ -2277,7 +2340,8 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
            and MODE_SURVIVAL's are the wave enemies, not bystanders. */
         if (s->game_mode == MODE_ZOMBIES) {
             int threat = (nearest_d2 >= 0.0f) ? 1 : 0;
-            citizen_actor_tick(c->player_id, cp, threat, nearest_dx, nearest_dz, now_ms);
+            if (c->blade) citizen_actor_release(c->player_id);      /* a swordsman's hands and feet are his own (wai_man_blade) */
+            else citizen_actor_tick(c->player_id, cp, threat, nearest_dx, nearest_dz, now_ms);
         }
     }
 
@@ -2371,7 +2435,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
                         /* strength grows permanently the same way -- a bug that has eaten hits
                            harder, a real, live payoff for the same mechanic. */
                         int damage = (int)((float)WITNESS_AI_BUG_BASE_MELEE_DAMAGE * bug->bstate.strength);
-                        witness_ai_hero_melee_hit(s, hero_p, damage, bdx, bdz, now_ms);
+                        if (!g_guard_hook || !g_guard_hook(s, bug->player_id, damage, now_ms)) witness_ai_hero_melee_hit(s, hero_p, damage, bdx, bdz, now_ms);
                     }
                 }
             }
@@ -2442,6 +2506,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
         if (!man->active || man->brain.archetype != NPC_ARCHETYPE_THE_MEN) continue;
         PlayerState *mp = &s->players[man->player_id];
         if (mp->state == STATE_DEAD) { mp->in_fwd = 0.0f; continue; }
+        if (man->blade) mp->in_shoot = mp->in_ability2 = 0;
 
         /* The Men fight zombies off: the nearest live zombie within WITNESS_AI_MEN_FIGHT_RADIUS is
            closed on and hit in melee. Takes priority over the memory-wipe sweep below. The zombie

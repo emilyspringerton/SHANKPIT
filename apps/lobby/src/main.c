@@ -126,6 +126,8 @@ static int hud_own(void);   /* PLAY or APOCALYPSE_CITY is on and draws its own H
 #include "../../../packages/simulation/stats_apply.h" /* a GFD job -> live health + weapon cooldown */
 #include "../../../packages/simulation/groove_host.h" /* groove combat: knife dance-fighting, E beat sync, synced AR, ranks */
 #include "../../../packages/simulation/local_game.h"
+#include "../../../packages/simulation/sword_combo.h"    /* the katana, fought with: its swing timer on the music, in the groove's combo */
+#include "../../../packages/simulation/sword_world.h"    /* ...and among the zombies and The Men */
 #include "../../../packages/simulation/vehicle_call.h"   /* kit's BUGGY / ROCKET CAR / HELICOPTER calls */
 #include "../../../packages/simulation/kit_call.h"      /* ...and their PACKET_KIT_CALL on the net path */
 #include "../../../packages/render/material_draw.h"      /* which pass a level material's shader selects (mirror) */
@@ -5332,6 +5334,7 @@ static void bigo_leave(void) {
     bigo_horde_forget();
     g_bigo_active = 0;
     g_vehicle_blast_hook = NULL; g_phys_body_ray_hook = NULL;
+    g_sword_world.hurt = NULL; g_sword_world.generator = NULL; g_sword_world.floor_ = NULL;
     witness_ai_set_city_orders(NULL);
     phys_set_vehicle_bump_fn(NULL);
     race_client_street_audio(NULL, 0);
@@ -5341,6 +5344,8 @@ static void bigo_leave(void) {
     witness_ai_set_bugs_unleashed(0); witness_ai_set_bug_perception(0.0f);
 }
 
+static void bigo_floor_slot(int slot, float dx, float dz, float push, unsigned until_ms) { bigo_throw_floor(&g_bigo, slot, dx, dz, push, until_ms); }
+static int bigo_generator_level(void) { return g_bigo.part[BIGO_PART_GENERATOR]; }
 static int lobby_start_bigo_mode(unsigned seed) {
     bigo_tape_stop(&g_bigo, BIGO_TAPE_LEFT);   /* R before the last one had rolled to its end */
     if (!seed) seed = (unsigned)time(NULL) ^ (SDL_GetTicks() * 2654435761u);
@@ -5368,6 +5373,8 @@ static int lobby_start_bigo_mode(unsigned seed) {
     g_snap_zombies = 0;   /* a generated city is not a registry level */
     bigo_run_start(&g_bigo, seed, SDL_GetTicks(), bigo_best_load(), bigo_damage_hook);
     g_bigo.blast = bigo_blast_fx;
+    g_bigo.blades = getenv("SHANKPIT_BIGO_BLADES") ? 100 : 0;
+    g_sword_world.hurt = &g_bigo.blade_hurt; g_sword_world.generator = bigo_generator_level; g_sword_world.floor_ = bigo_floor_slot;
     g_bigo_active = 1;
     phys_set_vehicle_bump_fn(bigo_bump_hook);     /* the cars ride over what they knocked down */
     witness_ai_set_floor_hook(bigo_floor_hook);   /* the director spawns on the terraced streets, not at y = 0 */
@@ -5377,6 +5384,9 @@ static int lobby_start_bigo_mode(unsigned seed) {
     SDL_Log("BIG_O: run started, seed %08x", seed);
     return 1;
 }
+
+/* the beat you hear, for the swing timer, the knife and the guns */
+static int lobby_music_beat(int *beat_ms, int *at_ms) { return bigo_music_beat(SDL_GetTicks(), beat_ms, at_ms); }
 
 static int bigo_launch_from_hub(void) {
     if (!lobby_start_bigo_mode(0)) return 0;
@@ -5399,6 +5409,7 @@ static void offline_guns_heard(const GunWas *w) {
         const PlayerState *p = &local_state.players[i];
         int was = prev[i], now = p->active && p->state != STATE_DEAD ? p->is_shooting : 0, gun = p->current_weapon;
         prev[i] = now;
+        if (gun == WPN_KATANA && g_phys_sword_hook) continue;                 /* sword_heard's */
         if (i && (g_bigo_active || witness_ai_role_for_player(i) == WITNESS_AI_ROLE_ZOMBIE)) continue;   /* BIG_O plays its own people's; teeth are not a gun */
         int fired = now >= 5 && was < 5;
         if (!p->active || p->in_vehicle) continue;
@@ -5551,6 +5562,21 @@ static void bigo_frame(unsigned now_ms) {
         static int wound = 0;
         const char *ec = getenv("SHANKPIT_BIGO_CLOCK");
         if (!wound && ec && g_bigo.phase == BIGO_PHASE_PLAY) { wound = 1; g_bigo.start_ms -= (unsigned)atoi(ec) * 1000u; }
+    }
+    /* SHANKPIT_BIGO_BLADES=1 (a debug view, with SHANKPIT_BIGO_CLOCK=150): The Men and nobody else, a katana each, and you do not die */
+    if (g_bigo.blades == 100 && g_bigo.phase == BIGO_PHASE_PLAY) {
+        PlayerState *me = &local_state.players[0];
+        for (int i = 1; i < MAX_CLIENTS; i++) { int role = witness_ai_role_for_player(i); if (role == WITNESS_AI_ROLE_ZOMBIE || role == WITNESS_AI_ROLE_GIANT_BUG || role == WITNESS_AI_ROLE_SCIENTIST) witness_ai_despawn_body(&local_state, i); }
+        g_bigo.cars.next_foe_ms = now_ms + 60000u;
+        for (int i = 0; i < BIGO_RIVALS_MAX; i++) g_bigo.rivals[i].next_ms = now_ms + 60000u;
+        me->health = g_bigo.hero_hp_last = 100; me->shield = 100; me->state = STATE_ALIVE;
+        if (atoi(getenv("SHANKPIT_BIGO_BLADES")) == 2) {      /* 2: and you face the nearest of them */
+            float best = 40.0f * 40.0f;
+            for (int i = 1; i < MAX_CLIENTS; i++) {
+                const PlayerState *q = &local_state.players[i]; float dx = q->x - me->x, dz = q->z - me->z;
+                if (q->active && q->state != STATE_DEAD && q->current_weapon == WPN_KATANA && dx * dx + dz * dz < best) { best = dx * dx + dz * dz; cam_yaw = atan2f(-dx, -dz) * 57.29578f; }
+            }
+        }
     }
     /* SHANKPIT_BIGO_PACKSHOW=1 (a debug view): a shield pack where you stand and one ahead, as the run starts */
     {
@@ -6656,6 +6682,16 @@ static void remap_mouse(int wx, int wy, int *vx, int *vy) {
     *vx = (int)((float)(wx - g_vp_x) / g_vp_w * VIRTUAL_W);
     *vy = (int)((float)(g_win_h - wy - g_vp_y) / g_vp_h * VIRTUAL_H);
 }
+
+#ifdef __ANDROID__
+/* the action bar's slot under a finger (android_touch_set_slots) */
+static int touch_slot_at(int px, int py) {
+    int x, y;
+    if (!abh_visible() || !level_shell_world_input()) return 0;
+    remap_mouse(px, py, &x, &y);
+    return abh_hit((float)x, (float)y);
+}
+#endif
 
 static void toggle_fullscreen(void) {
     g_fullscreen = !g_fullscreen;
@@ -9621,8 +9657,12 @@ static InkGunPose gun_pose(float recoil) {
     return g;
 }
 
+static int lobby_cv_pid(void);
+#include "sword_client.h"
+static int g_sword_out = 0;   /* the body being drawn is fighting with its katana: it is drawn where it is, not in the hand */
 /* a weapon in somebody's hand, or lying in the world: grip near the origin, +z out of the muzzle */
 void draw_gun_model(int weapon_id) {
+    if (weapon_id == WPN_KATANA && g_sword_out) return;
     if (weapon_id == WPN_HAMMER && g_hammer_model_ready) { draw_hammer_model(); return; }   /* the one made in NOCK */
     InkGunPose g = gun_pose(0.0f);
     glPushMatrix();
@@ -11178,6 +11218,7 @@ static void draw_player_skin_enemy(PlayerState *p, int skin, float draw_pitch, f
     if (g_bigo_active && role == WITNESS_AI_ROLE_SCIENTIST) { int k = bigo_rival_seat_of(&g_bigo, p->id); strain = k >= 0 ? g_bigo.rivals[k].strain : 0; }
     bigo_client_strain_rgb(strain, &b.mark[0], &b.mark[1], &b.mark[2]);
     if (g_bigo_active) { bigo_throw_pose(&g_bigo, p->id, now, &b.lift, &b.tumble); if (b.tumble != 0.0f) b.airborne = 0; }
+    if (g_sword_out && !dead) { float e[3]; b.blade = 1; b.attack = 0; sword_body_grip(p, 4.3f * b.scale, b.grip, b.along, e); for (int i = 0; i < 3; i++) b.grip[i] /= b.scale; }
     int mode = dead ? 0 : outline_mode_for(p, role);
     if (mode) {
         float em = env_outline_emissive_scale(), pulse = 0.8f + 0.2f * sinf((float)now * 0.014f);
@@ -11509,6 +11550,14 @@ void draw_weapon_p(PlayerState *p) {
         flag_swing_start_ms = 0;
     }
 
+    if (p->current_weapon == WPN_KATANA && g_phys_sword_hook && !flag_carrying_vm) {
+        glDepthRange(0.0, 0.12);
+        sword_view_draw(p, sinf(SDL_GetTicks() * 0.015f) * sqrtf(p->vx * p->vx + p->vz * p->vz) * tune.idle_scale, (float)p->dash_timer);
+        glDepthRange(0.0, 1.0);
+        prev_weapon = p->current_weapon; prev_shooting = p->is_shooting; prev_flag_carrying = 0;
+        glPopMatrix();
+        return;
+    }
     float kick = (p->current_weapon == WPN_KNIFE || p->current_weapon == WPN_HAMMER || flag_carrying_vm) ? 0.0f : p->recoil_anim * tune.kick_scale;
     float reload_dip = (p->reload_timer > 0) ? sinf(p->reload_timer * 0.2f) * 0.5f - 0.5f : 0.0f;
     float slash_swing = (p->current_weapon == WPN_KATANA && p->katana_slash_timer > 0) ? ((float)p->katana_slash_timer / (float)KATANA_SLASH_ACTIVE_TICKS) : 0.0f;
@@ -11687,6 +11736,8 @@ void draw_player_3rd(PlayerState *p) {
              * Hana (is_bot AI_ROLE_STORY_ALLY NPCs) already hit the branch above, unaffected. */
             forced_skin = SKIN_MANNEQUIN;
         }
+        g_sword_out = g_phys_sword_hook && p->current_weapon == WPN_KATANA && p->state != STATE_DEAD && (p->sword.phase != SWORD_REST || enemy_skin_for(p) >= 0);
+        if (g_sword_out) sword_body_draw(p, 4.3f * (p->body_scale > 0.0f ? p->body_scale : 1.0f));
         if (local_state.game_mode == MODE_TYLER) {
             int tyler_skin = tyler_forced_skin_for(p);
             if (tyler_skin >= 0) forced_skin = tyler_skin;
@@ -13904,9 +13955,9 @@ static void draw_shield_regen_tags(const PlayerState *viewer, unsigned int now_m
 }
 
 /* Groove combat's HUD (packages/simulation/groove_host.h): the style rank D..SSS, the combo, the move just played and
- * its beat grade, a beat pulse, the style meter, and the knife's sync device / the synced AR. Bottom right, only while
- * groove combat is on (the zombie sandbox and the CONSTRUCT hub). Text is the 5x7 turtle font: 6*size px a glyph. */
-static void draw_groove_hud(PlayerState *p, unsigned int now_ms) {
+ * its beat grade, a beat pulse, the style meter, and the knife's sync device / the synced AR. At (x, y), only while
+ * groove combat is on (the zombie sandbox, BIG_O and the CONSTRUCT hub). The sword's cuts are moves of it too. Text is the 5x7 turtle font: 6*size px a glyph. */
+static void draw_groove_hud(PlayerState *p, unsigned int now_ms, float x, float y) {
     static const float RANK_RGB[7][3] = { {0.55f,0.55f,0.55f}, {0.40f,0.80f,1.00f}, {0.40f,1.00f,0.55f},
                                           {1.00f,0.90f,0.30f}, {1.00f,0.55f,0.20f}, {1.00f,0.30f,0.30f},
                                           {1.00f,0.35f,1.00f} };
@@ -13914,7 +13965,7 @@ static void draw_groove_hud(PlayerState *p, unsigned int now_ms) {
     const GrooveSync *s;
     char line[64];
     int phase, pulse, rank, beats;
-    float x = 1000.0f, y = 210.0f, w;
+    float w;
     if (!groove_host_enabled() || !p) return;
     f = groove_host_fighter(p->id);
     s = groove_host_sync(p->id);
@@ -13934,6 +13985,12 @@ static void draw_groove_hud(PlayerState *p, unsigned int now_ms) {
     /* the move just played, with its grade */
     if (f->move != GC_MOVE_NONE) {
         snprintf(line, sizeof line, "%s %s", GROOVE_MOVE_NAMES[f->move], GROOVE_GRADE_NAMES[f->grade]);
+        if (f->grade == GC_GRADE_PERFECT) glColor3f(1.0f, 0.9f, 0.3f); else glColor3f(0.8f, 0.8f, 0.8f);
+        draw_string(line, x, y + 28.0f, 2.0f);
+    }
+    else if (f->last_kind >= SWORD_COMBO_KIND && f->last_kind < SWORD_COMBO_KIND + 7 && f->idle < 40) {
+        static const char *const HOW[3] = { "", " GOOD", " PERFECT" };
+        snprintf(line, sizeof line, "%s%s", SWORD_COMBO_NAMES[f->last_kind - SWORD_COMBO_KIND], HOW[f->grade < 0 || f->grade > 2 ? 0 : f->grade]);
         if (f->grade == GC_GRADE_PERFECT) glColor3f(1.0f, 0.9f, 0.3f); else glColor3f(0.8f, 0.8f, 0.8f);
         draw_string(line, x, y + 28.0f, 2.0f);
     }
@@ -13981,7 +14038,7 @@ void draw_hud(PlayerState *p) {
     else glColor3f(0, 1, 0);
     if (current_fov < 50.0f) { glBegin(GL_LINES); glVertex2f(0, 360); glVertex2f(1280, 360); glVertex2f(640, 0); glVertex2f(640, 720); glEnd(); } 
     else if (!lobby_cv_cursor_free()) {   /* a free cursor is its own crosshair */ glLineWidth(vs0_art_direction_enabled ? 1.4f : 2.0f); glBegin(GL_LINES); glVertex2f(632, 360); glVertex2f(648, 360); glVertex2f(640, 352); glVertex2f(640, 368); glEnd(); }
-    if (!hud_own()) draw_groove_hud(p, now_ms);
+    if (!hud_own()) { draw_groove_hud(p, now_ms, 1000.0f, 210.0f); sword_hud(p, now_ms); }
 
     draw_shield_hud_flash(now_ms);
     // --- HIT INDICATORS ---
@@ -18295,6 +18352,7 @@ void draw_scene(PlayerState *render_p) {
             ah->x, ah->y, ah->z);   /* BIG_O machine */
         if (apoc_on()) apoc_client_draw_world(&g_apoc, &local_state, APOC_ME, SDL_GetTicks());
         if (g_bigo_active) bigo_client_draw_world(&g_bigo, &g_bigo_city, ah->x, ah->y, ah->z, SDL_GetTicks());
+        sword_fx_draw();
     }
     race_client_draw_world(SDL_GetTicks());   /* BEDROCK RACERS: the start gantry, the edge posts */
     vip_client_draw_world(SDL_GetTicks());    /* PROTECT THE VIP: extraction beacons, the VIP marker, planted charges */
@@ -18352,6 +18410,15 @@ void draw_scene(PlayerState *render_p) {
     }
     if (g_bigo_active) bigo_client_car_hud(&g_bigo, &local_state, now_ms);
     if (g_bigo_active) bigo_client_hud(&g_bigo, &g_bigo_city, &local_state, render_p, now_ms);   /* BIG_O: clock, XP, Flow, the pack, the cards */
+    if (g_bigo_active && g_bigo.phase == BIGO_PHASE_PLAY && render_p->state != STATE_DEAD) {   /* the combo there always was, where you can see it; the swing timer */
+        const GrooveFighter *gf = groove_host_fighter(render_p->id);
+        if (!g_tape.on) {
+            gh_begin();
+            if (gf && (gf->style > 0 || gf->combo > 0 || render_p->current_weapon == WPN_KATANA)) draw_groove_hud(render_p, now_ms, 28.0f, 300.0f);
+            sword_hud(render_p, now_ms);
+            gh_end();
+        }
+    }
     tape_play_hud();
     if (apoc_on()) apoc_client_hud(&g_apoc, &local_state, APOC_ME, SDL_GetTicks());
     race_menu_hud(now_ms);       /* BEDROCK RACERS: the cabinet prompt and its race setup */
@@ -19362,6 +19429,8 @@ static void client_reconcile_local_player(unsigned int ack_seq, float auth_x, fl
     int saved_storm_charges = p->storm_charges;
     int saved_ability_cooldown = p->ability_cooldown;
     int saved_katana_slash_timer = p->katana_slash_timer;
+    SwordState saved_sword = p->sword;   /* a cut replayed would be a second cut */
+    PhysGrooveHook saved_sword_hook = g_phys_sword_hook; g_phys_sword_hook = sword_replayed;
     int saved_dash_timer = p->dash_timer;
     int saved_paint_btn_prev = p->paint_btn_prev;
 
@@ -19407,6 +19476,7 @@ static void client_reconcile_local_player(unsigned int ack_seq, float auth_x, fl
     p->storm_charges = saved_storm_charges;
     p->ability_cooldown = saved_ability_cooldown;
     p->katana_slash_timer = saved_katana_slash_timer;
+    p->sword = saved_sword; g_phys_sword_hook = saved_sword_hook;
     p->paint_btn_prev = saved_paint_btn_prev;
     p->dash_timer = saved_dash_timer;
     if (saved_dash_timer > 0) {
@@ -19698,6 +19768,7 @@ void net_process_snapshot(char *buffer, int len) {
         p->storm_charges = np->storm_charges;
         p->hit_feedback = np->hit_feedback;
         p->anim_override = np->anim_override;
+        if (id != my_client_id) p->sword.seen = np->sword;
         p->forced_kit = np->forced_kit;
         p->third_person = lobby_cv_flag_override(id, np->third_person);   /* UNIFY-2: the local zoom owns the local view */
         if (net_prev_kills[id] >= 0 && (int)np->kills > net_prev_kills[id]) {
@@ -22174,6 +22245,7 @@ int main(int argc, char* argv[]) {
             vip_cabinet_service();
 #ifdef __ANDROID__
             race_menu_poll(ap_keyboard_state(), SDL_GetTicks());
+            android_touch_set_slots(touch_slot_at);
             android_touch_set_racing(app_state == STATE_GAME_NET && race_client_active(SDL_GetTicks()));
 #endif
             race_client_audio(SDL_GetTicks(), 0.0f);   /* BEDROCK RACERS: engines, tyres, the lights' pips (silent off-race) */
@@ -22225,7 +22297,12 @@ int main(int argc, char* argv[]) {
                chains to the job's), and on only in the zombie sandbox and the CONSTRUCT hub, playing locally. */
             {
                 static int groove_installed = 0;
-                if (!groove_installed) { groove_host_install(local_state.players, NULL); groove_installed = 1; }
+                if (!groove_installed) {
+                    groove_host_install(local_state.players, sword_combo_phase); groove_installed = 1;   /* the knife and the guns keep the music's beat too */
+                    g_sword_music = lobby_music_beat;
+                    sword_combo_install(); sword_world_install(&local_state); g_sword_world.down = sword_combo_down;
+                }
+                g_sword_online = app_state == STATE_GAME_NET;
                 groove_host_set_enabled(app_state == STATE_GAME_LOCAL &&
                                         (local_state.game_mode == MODE_ZOMBIES || g_tyler_scene == TYLER_SCENE_CONSTRUCT));
             }
@@ -22559,6 +22636,8 @@ int main(int argc, char* argv[]) {
             }
                 accumulator -= TICK_DT;
             }
+            if (g_tape.on) sword_follow(-1); else if (app_state == STATE_GAME_NET) sword_follow(my_client_id);   /* swords that are not fought here */
+            if (!g_tape.held) sword_heard();
 
             int render_pid = 0;
             if (app_state == STATE_GAME_NET &&

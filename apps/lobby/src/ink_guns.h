@@ -5,7 +5,7 @@
 typedef struct {
     float recoil;       /* 0..1: the hammer falls, a cylinder turns, a slide runs back */
     float light;        /* 0..1 */
-    int hands;          /* draw the hands that hold it */
+    int hands;          /* draw the hands that hold it; 2: without their arms (ink_gun_arm draws those) */
     float spray[3];     /* the spray can's paint */
     float flash;        /* 0..1: fire at the muzzle */
     float push[3];      /* the first-person view only: moved right, up, towards the eye */
@@ -16,5 +16,7 @@ typedef struct {
 void ink_gun_draw(int weapon_id, const InkGunPose *p);
 void ink_gun_hold(int weapon_id);                              /* moves the matrix from another player's hand (+z forward) to gun space */
 void ink_gun_viewmodel(int weapon_id, const InkGunPose *p);    /* in eye space, where your right hand is: matrix as it stands, -z forward */
+
+void ink_gun_arm(const float hand[3], const float to[3], float scale, float light);   /* a forearm from a hand to where it goes off the screen */
 
 #endif

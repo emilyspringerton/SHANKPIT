@@ -3,10 +3,12 @@
 #include "../../../packages/audio/audio.h"
 #include <SDL2/SDL.h>
 #include <stdlib.h>
+#include <math.h>
 
 #ifndef KIKORYU_MUSIC   /* no object for this target: the game is as it was, without music */
 void bigo_music_frame(const BigoRun *r) { (void)r; }
 int  bigo_music_track(void) { return 0; }
+int  bigo_music_beat(unsigned now_ms, int *beat_ms, int *at_ms) { (void)now_ms; (void)beat_ms; (void)at_ms; return 0; }
 #else
 
 extern unsigned char km_mem[];
@@ -30,6 +32,28 @@ static int want;
 
 int bigo_music_track(void) { return on ? km_now() : 0; }
 
+/* The beat. Both tracks are on one from their first sample to their last (measured: the kick falls on it, wherever the change
+ * comes), so where a track began in what has been rendered is all there is to know. What you hear is what was rendered, less what
+ * is still in the queue and one buffer of the device's. */
+#define FINE 64            /* while a change is due, in blocks this small: it falls inside one */
+#define DEVICE 1024
+static long rendered, began;
+static int beat_track;
+static double origin;      /* the clock when the first sample of this track was heard; eased, for the queue empties in lumps */
+int bigo_music_beat(unsigned now_ms, int *beat_ms, int *at_ms) {
+    if (!on || volume <= 0 || !beat_track || origin <= 0.0) return 0;
+    double t = (double)now_ms - origin;
+    if (t < 0.0) return 0;
+    *beat_ms = beat_track == ZOMBIE_NIGHT ? 500 : 667;
+    *at_ms = beat_track == ZOMBIE_NIGHT ? (int)fmod(t, 500.0 * 256) : (int)(fmod(t, 2000.0 / 3.0) * 1.0005);
+    return 1;
+}
+static void beat_follow(int queued) {
+    if (!beat_track) return;
+    double o = (double)SDL_GetTicks() - (double)(rendered - began - queued - DEVICE) * 1000.0 / km_rate();
+    origin = origin <= 0.0 || fabs(o - origin) > 90.0 ? o : origin + (o - origin) * 0.04;
+}
+
 void bigo_music_frame(const BigoRun *r) {
     if (!r) {
         if (on) { on = 0; audio_stream_stop(); }
@@ -44,6 +68,7 @@ void bigo_music_frame(const BigoRun *r) {
         on = 1; run_seed = r->seed; want = r->music_going ? ZOMBIE_NIGHT : MEADOW;
         km_volume(volume); km_soon(1); km_near(0);
         km_restart(want);
+        rendered = began = 0; beat_track = 0; origin = 0.0;
     }
     if (volume <= 0) return;
     if (r->music_going && want != ZOMBIE_NIGHT) {
@@ -52,10 +77,14 @@ void bigo_music_frame(const BigoRun *r) {
         SDL_Log("BIG_O: Zombie Night, %u s in", (r->now_ms - r->start_ms) / 1000u);
     }
     km_near(r->music_chase && r->phase != BIGO_PHASE_DEAD);   /* you are dead: the drums leave, the night stays */
-    for (int k = 0; k < 6; k++) {
+    for (int k = 0; k < 96; k++) {
         int q = audio_stream_queued();
-        if (q < 0 || q >= AHEAD) return;
-        int n = km_render(BLOCK);
+        if (q < 0) return;
+        if (!k) beat_follow(q);
+        if (q >= AHEAD) return;
+        int n = km_render(km_now() == want ? BLOCK : FINE), now = km_now();
+        if (now == want && beat_track != want) { beat_track = want; began = rendered; origin = 0.0; }   /* its first sample is in this block */
+        rendered += n;
         if (audio_stream_push_f32((const float *)(km_mem + km_addr()), n, km_rate()) <= 0) return;
     }
 }

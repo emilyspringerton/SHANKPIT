@@ -1,6 +1,6 @@
 # BIG_O -- the arcade roguelike (2026-12-21): the procedural city (packages/world/bigo_city.c) and the run with its
 # backpack that fires when you do (packages/simulation/bigo_run.c). Sources are on LOBBY_SRC in the Makefile.
-BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_rig.c packages/simulation/bigo_rig_rules.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
+BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_rig.c packages/simulation/bigo_rig_rules.c packages/simulation/sword_rules.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
 BIGO_TAPE_SRC := packages/simulation/run_tape.c packages/simulation/bigo_tape.c packages/simulation/run_tape_rules.c
 BIGO_CITY_SRC := packages/world/bigo_city.c packages/simulation/bigo_city_rules.c packages/world/terrain.c
 
@@ -106,7 +106,7 @@ PICK ?= -1
 .PHONY: sim-bigo bigo-sim-build
 bigo-sim-build: | $(BIN_DIR)
 	$(CC) -Ofast -march=native -g -w $(INCLUDES) packages/simulation/bigo_sim.c $(filter-out apps/server/src/main.c,$(SERVER_SRC)) \
-	  $(filter-out $(SERVER_SRC),$(BIGO_RUN_SRC) $(BIGO_CITY_SRC) $(BIGO_TAPE_SRC)) -o $(BIN_DIR)/bigo_sim $(LIBS_M)
+	  $(filter-out $(SERVER_SRC),$(BIGO_RUN_SRC) $(BIGO_CITY_SRC) $(BIGO_TAPE_SRC) $(GROOVE_RULES)) -o $(BIN_DIR)/bigo_sim $(LIBS_M)
 sim-bigo: bigo-sim-build
 	./$(BIN_DIR)/bigo_sim $(SEEDS) $(SECS) $(PICK)
 

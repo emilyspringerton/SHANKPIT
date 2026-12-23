@@ -289,6 +289,17 @@ dead. It is then on **0**, and it comes with **jets**: hold the right mouse butt
 is Pharah's hover jets from Overwatch times 1.618 (founder): 3.2 s of thrust, about 60 units up, and it fills only while you stand
 on the ground, in 3.6 s. Empty, they still slow your fall. **Shield packs** also wait on rooftops. Both have a column of light. Roofs without stairs need a jump or CLIMBER DNA.
 
+**The katana (6) is a sword** (founder, 2026-12-23: "can we have real sword combat like mount and blade?", "make it like a wow swing timer
+... it should sync up with the beat of the music"). Hold fire to wind up, let go to cut; how you move as you press picks the side (left,
+right, overhead, a thrust), and right mouse guards on the side you move. The blade itself does the hitting, and how fast it goes is the
+damage. The bar under the crosshair fills with the music: click as it meets its line and the cut is quicker, worth more and, dead on,
+comes back the other way for nothing. Cuts and parries feed the groove combo there already was. Some of The Men carry one; a red arrow
+says which side to guard. On a tablet: the shield button guards, dragging from FIRE picks the side, and a tap on the weapon bar picks a
+weapon. It works in every mode and online, where there is no swing timer (players there share no music clock). Code:
+`packages/simulation/sword.h` (the fight), `sword_combo.h`, `sword_world.h`, `apps/lobby/src/sword_client.h` (what you see and hear);
+rules: PARENA `sword_rules.prn`. `make test-sword test-sword-world test-android-touch`. A duel to practise in:
+`SHANKPIT_BIGO_BLADES=1 SHANKPIT_BIGO_CLOCK=150 ./bin/shank_lobby --bigo`. Seen in the Linux client only; not yet played by hand or on a tablet.
+
 **BIG RIG** (founder, 2026-12-23: "a giant stompy trucky boss for the giant open parkinglot area ... a ton of HP but he shouldnt really
 chase you out of his area too far but his area is huge") is a semi fifty units tall, one to each parking lot (the PARK district, 624
 a side; one run in four starts beside one). He kneels in the middle until you are within 120 or shoot him. The map shows him in orange.

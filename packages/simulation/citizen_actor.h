@@ -100,6 +100,9 @@ void citizen_actor_tick(int player_id, PlayerState *p, int threat, float threat_
  * active actor (a human, a zombie, a spectator). */
 void citizen_actor_apply(int player_id, PlayerState *p, unsigned int now_ms);
 
+/* nobody acts for this body any more: whoever drives it writes its inputs, and they stay written */
+void citizen_actor_release(int player_id);
+
 int citizen_actor_action(int player_id);
 int citizen_actor_is_wielding(int player_id);
 const char *citizen_actor_action_name(int action);

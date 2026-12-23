@@ -12,10 +12,15 @@ int touch_region_fire();
 int touch_region_jump();
 int touch_region_crouch();
 int touch_region_use();
+int touch_region_guard();
 int touch_abs(int);
 int touch_clamp(int, int, int);
 int touch_in_circle(int, int, int, int, int);
 int touch_region_at(int, int);
+int touch_region_turns(int);
+int touch_drag_turns(int, int, int);
+int touch_slot_wins(int);
+int touch_tap_hold_ms();
 int touch_back_to_world();
 int touch_back_escape();
 int touch_back_action(int);
@@ -60,6 +65,10 @@ int touch_region_use(void) {
     return 6;
 }
 
+int touch_region_guard(void) {
+    return 7;
+}
+
 int touch_abs(int n __attribute__((unused))) {
     if ((n < 0)) {
     return (0 - n);
@@ -97,6 +106,9 @@ int touch_region_at(int x_permille __attribute__((unused)), int y_permille __att
     if (touch_in_circle(x_permille, y_permille, 720, 600, 75)) {
     return 6;
     } else {
+    if (touch_in_circle(x_permille, y_permille, 585, 745, 70)) {
+    return 7;
+    } else {
     if ((x_permille < 400)) {
     return 1;
     } else {
@@ -106,6 +118,39 @@ int touch_region_at(int x_permille __attribute__((unused)), int y_permille __att
     }
     }
     }
+    }
+}
+
+int touch_region_turns(int region __attribute__((unused))) {
+    return ((region == 2) ? 1 : ((region == 3) ? 1 : ((region == 7) ? 1 : 0)));
+}
+
+int touch_drag_turns(int region __attribute__((unused)), int dx_permille __attribute__((unused)), int dy_permille __attribute__((unused))) {
+    if ((touch_region_turns(region) == 0)) {
+    return 0;
+    } else {
+    if ((region == 2)) {
+    return 1;
+    } else {
+    if ((((dx_permille * dx_permille) + (dy_permille * dy_permille)) > 144)) {
+    return 1;
+    } else {
+    return 0;
+    }
+    }
+    }
+}
+
+int touch_slot_wins(int region __attribute__((unused))) {
+    if ((region <= 2)) {
+    return 1;
+    } else {
+    return 0;
+    }
+}
+
+int touch_tap_hold_ms(void) {
+    return 60;
 }
 
 int touch_back_to_world(void) {

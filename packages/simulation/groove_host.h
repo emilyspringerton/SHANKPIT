@@ -108,6 +108,8 @@ static int groove_host_weapons_hook(PlayerState *p, PlayerState *targets, int we
     id = groove_host_id(p);
     if (id < 0) return 0;
     f = &g_groove.f[id];
+    /* a sword at work, or wound up not too long (sword-combo-hold-ms), or a moment ago: there has to be time to wait for the beat */
+    if (weapon == WPN_KATANA && p->sword.phase != SWORD_REEL && (p->sword.phase == SWORD_READY ? p->sword.t < 81 : p->sword.phase == SWORD_REST ? p->sword.cuts && p->sword.t < 24 : 1)) f->busy = 1;
     groove_tick(f);
     groove_sync_update(&g_groove.s[id], id, (int)now_ms);
     groove_rank_update(f, id);

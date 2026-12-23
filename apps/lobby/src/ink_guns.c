@@ -13,6 +13,7 @@ static Rgb GUNMETAL = { 0.33f, 0.35f, 0.38f }, BLACK = { 0.18f, 0.19f, 0.21f }, 
            SLATE = { 0.27f, 0.31f, 0.36f };
 
 static float g_light = 1.0f;
+static int g_no_arms = 0;     /* the hands alone: whoever draws them brings the arms (ink_gun_arm) */
 #define CELLS(s, t, b, c) ((InkCells){ (unsigned char)(s), (unsigned char)(t), (unsigned char)(b), (unsigned char)(c) })
 /* along the barrel, z0 to z1, its middle at height y: w x h at z0, w1 x h1 at z1. front cell = the top, back = the underside */
 static void rod(float x, float y, float z0, float z1, float w, float h, float w1, float h1, float cut, InkCells c, Rgb rgb) { ink_light(g_light); ink_bar(2, x, y, z0, z1, w, h, w1, h1, 0, 0, cut, c, rgb); }
@@ -42,6 +43,7 @@ static void fist(float x, float y, float z, float w, float side, float drop, flo
     }
     glPushMatrix(); glTranslatef(side * w * 0.2f, 0.22f, -0.10f); glRotatef(side * 16.0f, 0, 1, 0);                                                      /* the thumb, along the top */
     rod(0, 0, -0.16f, 0.26f, 0.15f, 0.14f, 0.11f, 0.10f, 0.4f, CELLS(INK_SMOOTH, INK_SMOOTH, INK_SMOOTH, INK_SMOOTH), HIDE); glPopMatrix();
+    if (g_no_arms) { glPopMatrix(); return; }
     glTranslatef(side * (w * 0.5f + 0.06f), -0.04f, -0.10f);
     glRotatef(turn, 0, 1, 0); glRotatef(-drop, 1, 0, 0);
     rod(0, 0, -0.34f, 0.06f, 0.30f, 0.27f, 0.24f, 0.25f, 0.45f, CELLS(INK_SMOOTH, INK_SMOOTH, INK_SMOOTH, INK_SMOOTH), HIDE);                          /* wrist */
@@ -212,7 +214,7 @@ static void spraycan(const InkGunPose *p) {
 }
 
 void ink_gun_draw(int id, const InkGunPose *p) {
-    g_light = p->light;
+    g_light = p->light; g_no_arms = p->hands == 2;
     ink_begin(INK_SHEET_GUN, p->light);
     switch (id) {
     case WPN_KNIFE: knife(p); break;       case WPN_AR: rifle(p); break;          case WPN_SHOTGUN: shotgun(p); break;
@@ -220,6 +222,25 @@ void ink_gun_draw(int id, const InkGunPose *p) {
     case WPN_HAMMER: hammer(p); break;     case WPN_FLASHLIGHT: torch_(p); break; case WPN_SPRAYCAN: spraycan(p); break;
     default: magnum(p); break;
     }
+    ink_end();
+}
+/* a forearm from a hand back to somewhere off the screen: wrist, cuff, sleeve */
+void ink_gun_arm(const float hand[3], const float to[3], float scale, float light) {
+    float z[3] = { hand[0] - to[0], hand[1] - to[1], hand[2] - to[2] }, l = sqrtf(z[0] * z[0] + z[1] * z[1] + z[2] * z[2]), x[3], y[3], n;
+    if (l < 0.05f) return;
+    for (int i = 0; i < 3; i++) z[i] /= l;
+    x[0] = z[2]; x[1] = 0; x[2] = -z[0]; n = sqrtf(x[0] * x[0] + x[2] * x[2]);
+    if (n < 0.05f) { x[0] = 1; x[2] = 0; n = 1; }
+    x[0] /= n; x[2] /= n;
+    y[0] = z[1] * x[2] - z[2] * x[1]; y[1] = z[2] * x[0] - z[0] * x[2]; y[2] = z[0] * x[1] - z[1] * x[0];
+    float m[16] = { x[0] * scale, x[1] * scale, x[2] * scale, 0, y[0] * scale, y[1] * scale, y[2] * scale, 0, z[0] * scale, z[1] * scale, z[2] * scale, 0, hand[0], hand[1], hand[2], 1 };
+    g_light = light;
+    ink_begin(INK_SHEET_GUN, light);
+    glPushMatrix(); glMultMatrixf(m);
+    rod(0, 0, -0.42f, 0.02f, 0.30f, 0.27f, 0.24f, 0.25f, 0.45f, CELLS(INK_SMOOTH, INK_SMOOTH, INK_SMOOTH, INK_SMOOTH), HIDE);
+    rod(0, 0, -0.62f, -0.30f, 0.42f, 0.40f, 0.40f, 0.38f, 0.45f, CELLS(INK_PANEL, INK_SMOOTH, INK_SMOOTH, INK_SMOOTH), SLEEVE);
+    rod(0, 0, -l / scale, -0.56f, 0.52f, 0.50f, 0.38f, 0.36f, 0.45f, CELLS(INK_SMOOTH, INK_SMOOTH, INK_SMOOTH, INK_SMOOTH), SLEEVE);
+    glPopMatrix();
     ink_end();
 }
 /* where the fire comes out: z and height; 0 = it has none */

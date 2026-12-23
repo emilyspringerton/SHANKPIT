@@ -274,8 +274,15 @@ typedef struct {
     float sight_m, range_m;
     int react_ms;              /* from first sight to the first shot */
     int cooldown_ms, damage, hit_pct;
+    /* some of The Men carry a katana (sword.h) and come to you with it: this many in a hundred of those who arrive. The rest is
+       how good they are, the host's rules again (PARENA sword_rules.prn, sword-foe-*); the last three take a level and a roll 0..99 */
+    int blade_pct, blade_level, blade_damage_pct, blade_wind_pct, blade_read_pct, blade_react_ms;
+    int (*blade_rest_ms)(int level, int roll), (*blade_hold_ms)(int level, int roll), (*blade_side)(int roll);
 } WitnessCityOrders;
 void witness_ai_set_city_orders(const WitnessCityOrders *o);
+/* teeth are about to land on the hero: 1 = they do not (a guard kept them off) */
+typedef int (*WitnessGuardFn)(ServerState *s, int by, int damage, unsigned int now_ms);
+void witness_ai_set_guard_hook(WitnessGuardFn fn);
 /* one of The Men can do nothing until then (frozen solid) */
 void witness_ai_hold_man(int player_id, unsigned int until_ms);
 /* 1 if the last death of this slot was the AI's own work (a zombie's bite, a Man's fists), not the hero's */

@@ -958,6 +958,9 @@ typedef struct {
     signed short combat_text_damage;
     unsigned int combat_text_time;
     unsigned char combat_text_type;
+    /* what the others see of a katana: phase (3 bits), side (2, a guard in the middle is REST's side 1), how far on (3).
+       It sits in what was padding: the struct is as long as before. */
+    unsigned char sword;
 } NetPlayer;
 
 typedef struct {
@@ -996,6 +999,30 @@ typedef struct {
     float w_strafe; float w_jump; float w_slide; float w_turret; float w_repel;
     float w_retreat; /* health-aware retreat multiplier (activated when hp < 30%) */
 } BotGenome;
+
+/* the katana in hand (packages/simulation/sword.h; every number is PARENA's sword_rules.prn). All zeroes is a rested blade. */
+enum { SWORD_REST = 0, SWORD_WIND, SWORD_READY, SWORD_CUT, SWORD_RECOVER, SWORD_GUARD, SWORD_REEL };
+enum { SWORD_LEFT = 0, SWORD_RIGHT, SWORD_OVER, SWORD_THRUST, SWORD_MIDDLE };
+typedef struct {
+    unsigned char phase, side;              /* SWORD_*; which side the cut comes from, or the guard is on */
+    unsigned char live, was_shoot, queued;  /* it was out last tick; the trigger last tick; a press that waits for the end of this */
+    unsigned char how;                      /* RECOVER: from what (sword-recover-ms) */
+    unsigned char npc, want;                /* an AI's hands: it faces (sin yaw, cos yaw), and asks for side want - 1 */
+    unsigned char stopped, last;            /* wound up: let go already; cutting: it is through. The side of the cut before */
+    unsigned char hit[16];                  /* who this cut has had, one bit a slot */
+    short bodies;                           /* and how many */
+    unsigned char scraped;                  /* it has struck sparks off a wall already */
+    unsigned char seen;                     /* sword_pack of all this, each tick: what a recording and the others get */
+    unsigned char grade, tap, extra;        /* the swing timer: how near the line this cut was played (2 dead on), the last press was; a second cut to come */
+    short t, len, press;                    /* ticks into the phase, its length, ticks since the press */
+    short pct, slow;                        /* an AI's damage and wind-up in percent, 0 = as written */
+    int tired, rest_ticks;                  /* 0 fresh .. 1000 the guard breaks (hundredths); since the last blow on it */
+    int riposte;                            /* ticks left to answer in */
+    int power, cuts;                        /* what is left in the blade; how many cuts were begun (a swing's number) */
+    float mx, my, yaw0, pitch0;             /* how the view has just moved; where it was last tick */
+    float from[3];                          /* the pose this phase began in: yaw, pitch (radians), reach */
+    float ox, oy, oz, oyaw, opitch, of;     /* the sweep: where all of it was last tick */
+} SwordState;
 
 typedef struct {
     int id;
@@ -1156,6 +1183,7 @@ typedef struct {
     float body_scale; /* how big a target this body is; 0 = the ordinary size (BIG_O's titans are bigger); below 0 = the host says what hits it (physics.h g_phys_body_ray_hook) */
     int health_max;             /* this body's own maximum health; 0 = the ordinary one (BIG_O's hero has his own) */
     unsigned int spray_heal_ms; /* when the spray can last gave health */
+    SwordState sword;           /* the katana: not on the wire but for NetPlayer.sword, what others see of it */
 } PlayerState;
 
 typedef struct {

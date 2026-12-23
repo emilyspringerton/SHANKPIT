@@ -9,7 +9,12 @@ int touch_region_fire(void);
 int touch_region_jump(void);
 int touch_region_crouch(void);
 int touch_region_use(void);      /* 6: the F key */
+int touch_region_guard(void);    /* 7: the right mouse button */
 int touch_region_at(int x_permille, int y_permille);
+int touch_region_turns(int region);                                     /* a drag that starts on it turns you */
+int touch_drag_turns(int region, int dx_permille, int dy_permille);     /* ...once it has gone this far from where it landed */
+int touch_slot_wins(int region);                                        /* a finger on an action bar slot is the slot's */
+int touch_tap_hold_ms(void);
 int touch_stick_radius_px(int short_edge_px);
 int touch_stick_axis_permille(int offset_px, int radius_px);
 int touch_axis_key_down(int axis_permille, int positive);

@@ -29,6 +29,7 @@
 #include "../../../packages/common/shared_movement.h"
 #include "../../../packages/common/net_sim.h"
 #include "../../../packages/simulation/local_game.h"
+#include "../../../packages/simulation/sword_world.h"   /* the katana as a sword, in every mode */
 #include "../../../packages/simulation/zombie_values.h" /* ZOMBIE_MOOD_HUNTING, for the citizen wire test's planted pair */
 #include "../../../packages/simulation/tyler_coldopen.h"
 #include "../../../packages/world/level_boxes.h"
@@ -2032,6 +2033,7 @@ void server_broadcast() {
             np.hit_feedback = (unsigned char)p->hit_feedback;
             np.storm_charges = (unsigned char)p->storm_charges;
             np.anim_override = (unsigned char)p->anim_override;
+            np.sword = p->sword.seen;
             np.forced_kit = (unsigned char)p->forced_kit;
             np.third_person = (unsigned char)(p->third_person ? 1 : 0);
             np.kills = (unsigned short)(p->kills < 0 ? 0 : p->kills);
@@ -2680,6 +2682,7 @@ int main(int argc, char *argv[]) {
     heli_rules_install(); /* PARENA helicopter flight model (#542) */
     rocket_car_rules_install(); /* PARENA rocket car (Bedrock Racers port) */
     rally_rules_install();      /* PARENA rally car (BEDROCK RACERS): only cars with rally=1 use it */
+    sword_world_install(&local_state);   /* PARENA katana (sword_rules.prn): cuts by the blade, guards by the side. No swing timer: there is no music to share */
     if (vessel_rules_install() != 0) printf("[VESSEL] PARENA table refused (too many hulls/probes); built-in skiff used\n");
     vessel_pool_reset();
     vessel_set_ground(server_vessel_ground);

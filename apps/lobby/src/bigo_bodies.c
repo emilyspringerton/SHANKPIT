@@ -172,6 +172,37 @@ static void arm(int body, const Build *b, const BigoBodyPose *p, float side, flo
     glPopMatrix();
 }
 
+/* an arm that ends where it is told to: shoulder, elbow, wrist. In the body's own frame */
+static void arm_bar(const Build *b, const float a[3], const float c[3], float w0, float w1, int cell, const float rgb[3], float k) {
+    float d[3] = { a[0] - c[0], a[1] - c[1], a[2] - c[2] }, l = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);   /* up the bar: from its far end to its near one */
+    (void)b;
+    if (l < 0.05f) return;
+    for (int i = 0; i < 3; i++) d[i] /= l;
+    float x[3] = { d[1], -d[0], 0 }, z[3], n = sqrtf(x[0] * x[0] + x[1] * x[1]);
+    if (n < 0.05f) { x[0] = 1; x[1] = 0; n = 1; }
+    x[0] /= n; x[1] /= n;
+    z[0] = x[1] * d[2] - x[2] * d[1]; z[1] = x[2] * d[0] - x[0] * d[2]; z[2] = x[0] * d[1] - x[1] * d[0];
+    float m[16] = { x[0], x[1], x[2], 0, d[0], d[1], d[2], 0, z[0], z[1], z[2], 0, a[0], a[1], a[2], 1 };
+    glPushMatrix(); glMultMatrixf(m);
+    bar(0, 0, -l, 0.12f, w0, w0, w1, w1, 0, 0.5f, cell, cell, cell, rgb, k);
+    glPopMatrix();
+}
+static void arm_to(const Build *b, float side, const float to[3], float hip) {
+    float s[3] = { side * b->shoulder, hip + b->torso_h - 0.25f, 0.0f }, d[3], l = 0, u = b->upper, w = b->lower, e[3];
+    for (int i = 0; i < 3; i++) { d[i] = to[i] - s[i]; l += d[i] * d[i]; }
+    l = sqrtf(l); if (l < 0.1f) return;
+    for (int i = 0; i < 3; i++) d[i] /= l;
+    float k = (l + 0.12f) / (u + w); if (k > 1.0f) { u *= k; w *= k; }          /* a reach is a stretch */
+    float at = (u * u - w * w + l * l) / (2 * l), out = u * u - at * at; out = out > 0 ? sqrtf(out) : 0;
+    float p[3] = { side * 0.55f, -1.0f, -0.35f }, q = p[0] * d[0] + p[1] * d[1] + p[2] * d[2], n = 0;   /* elbows go down and out */
+    for (int i = 0; i < 3; i++) { p[i] -= d[i] * q; n += p[i] * p[i]; }
+    n = n > 1e-4f ? sqrtf(n) : 1;
+    for (int i = 0; i < 3; i++) e[i] = s[i] + d[i] * at + p[i] / n * out;
+    arm_bar(b, s, e, b->arm_w * 0.94f, b->arm_w * 1.20f, INK_CLOTH, b->cloth, 1.0f);
+    arm_bar(b, e, to, b->arm_w * 0.78f, b->arm_w * 0.98f, INK_CLOTH, b->cloth, 0.94f);
+    box(to[0], to[1], to[2], b->arm_w * 0.95f, b->arm_w * 0.95f, b->arm_w * 0.95f, C(b->skin));
+}
+
 /* what each wears on the trunk and the head, in the trunk's frame (0 = the hips, y up, +z forward) */
 static void dress(int body, const Build *b, const BigoBodyPose *p) {
     float h = b->torso_h, cd = b->depth, t = (float)p->now_ms * 0.001f + (float)p->id * 0.7f;
@@ -363,8 +394,16 @@ static void body_once(int body, const Build *b, const BigoBodyPose *p, const Leg
     if (p->tumble > 0.0f && !p->dead) { al = 120.0f + 50.0f * sinf(t * 17.0f); ar = 120.0f - 50.0f * sinf(t * 17.0f); }   /* it flails */
     al += (172.0f - al) * p->lift; ar += (172.0f - ar) * p->lift;
     float el = b->elbow * (1.0f - 0.7f * p->lift);
+    if (p->blade && !p->dead) {                                                /* both hands on the hilt, one behind the other */
+        float near_[3], far_[3];
+        for (int i = 0; i < 3; i++) { far_[i] = p->grip[i] - p->along[i] * 0.30f; near_[i] = p->grip[i] - p->along[i] * 0.88f; }
+        glPushMatrix(); glRotatef(-(b->lean * (0.6f + 0.4f * pace) + idle * 1.5f), 1, 0, 0); glTranslatef(0, -b->hip, 0);
+        arm_to(b, -1, far_, b->hip); arm_to(b, 1, near_, b->hip);
+        glPopMatrix();
+    } else {
     arm(body, b, p, 1, al, el);
     arm(body, b, p, -1, ar, zombie ? el : 4.0f);
+    }
     head(body, b, p);
     glPopMatrix();
 }

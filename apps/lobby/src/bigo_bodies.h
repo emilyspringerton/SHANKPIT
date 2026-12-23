@@ -30,6 +30,8 @@ typedef struct {
     float light;               /* 0..1 */
     float mark[3];             /* the scientist's strain colour */
     float rim[4];              /* outline colour; rim[3] = 0: none */
+    int blade;                 /* a katana in both hands (main.c draws it): the arms go to */
+    float grip[3], along[3];   /* its guard, and the way the blade points, in the body's own frame (feet at the origin, +z forward) */
 } BigoBodyPose;
 
 const char *bigo_body_name(int body);

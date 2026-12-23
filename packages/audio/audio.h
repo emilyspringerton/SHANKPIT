@@ -27,6 +27,8 @@ void audio_play_weapon(int weapon_idx,
                        float lx, float ly, float lz,
                        float lyaw);
 
+/* the sword (sword_client.h): 0 a swing, 1 a cut, 2 guarded, 3 parried, 4 a wall, 5 on the beat, 6 a guard breaks */
+void audio_play_sword(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
 /* A car blowing up (BIG_O), same listener conventions as audio_play_weapon. */
 void audio_play_explosion(float sx, float sy, float sz,
                           float lx, float ly, float lz, float lyaw);

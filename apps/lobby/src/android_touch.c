@@ -11,14 +11,18 @@
 #define LOOK_SENS_PERMILLE 1400   /* touch is coarser than a mouse; the rules clamp the per-event result */
 
 typedef struct { int active; SDL_FingerID id; float x0, y0, x, y; } Finger;
-static Finger g_stick, g_look;
-static SDL_FingerID g_fire_id, g_jump_id, g_crouch_id, g_use_id;
-static int g_fire, g_jump, g_crouch, g_use;
+static Finger g_stick, g_look, g_fire_at, g_guard_at;         /* FIRE and GUARD turn you too, once dragged (touch_drag_turns) */
+static SDL_FingerID g_jump_id, g_crouch_id, g_use_id, g_slot_id;
+static int g_fire, g_jump, g_crouch, g_use, g_guard;
+static int g_slot, g_slot_down;                               /* the action bar slot a finger tapped, 1..10 */
+static Uint32 g_slot_until, g_fire_until;                     /* a tap that is over already still counts till then */
+static int (*g_slot_at)(int px, int py);
 static Uint8 g_keys[SDL_NUM_SCANCODES];
 static int g_racing = 0;      /* BEDROCK RACERS: the buttons are pedals while a race is on (touch_race_role) */
 static int g_stick_ax = 0;    /* the stick's x axis, permille, for the race's analog steering */
 
 void android_touch_set_racing(int racing) { g_racing = racing != 0; }
+void android_touch_set_slots(int (*at)(int px, int py)) { g_slot_at = at; }
 int android_touch_steer_permille(void) { return g_stick.active ? touch_race_steer_permille(g_stick_ax) : 0; }
 
 /* the button region a held control came from, for touch_race_role */
@@ -67,8 +71,25 @@ static void recompute_keys(int w, int h) {
 
 static void release_all(void) {
     memset(&g_stick, 0, sizeof g_stick); memset(&g_look, 0, sizeof g_look);
-    g_fire = g_jump = g_crouch = g_use = 0;
+    memset(&g_fire_at, 0, sizeof g_fire_at); memset(&g_guard_at, 0, sizeof g_guard_at);
+    g_fire = g_jump = g_crouch = g_use = g_guard = g_slot = g_slot_down = 0; g_slot_until = g_fire_until = 0;
     memset(g_keys, 0, sizeof g_keys);
+}
+
+/* a dragged finger as mouse motion: the look the rules asked for */
+static void turn(const SDL_TouchFingerEvent *f, int w, int h) {
+    SDL_Event m; SDL_zero(m);
+    m.type = SDL_MOUSEMOTION;
+    m.motion.which = 0;   /* not SDL_TOUCH_MOUSEID */
+    m.motion.xrel = touch_look_delta_px((int)(f->dx * w), LOOK_SENS_PERMILLE);
+    m.motion.yrel = touch_look_delta_px((int)(f->dy * h), LOOK_SENS_PERMILLE);
+    SDL_PushEvent(&m);
+}
+static void turn_from(Finger *g, int region, const SDL_TouchFingerEvent *f, int w, int h) {
+    if (!g->active || f->fingerId != g->id) return;
+    if (g->active == 1 && touch_drag_turns(region, (int)((f->x - g->x0) * 1000), (int)((f->y - g->y0) * 1000))) g->active = 2;   /* it is a drag, and stays one */
+    if (g->active == 2) turn(f, w, h);
+    g->x = f->x; g->y = f->y;
 }
 
 int android_touch_handle(const SDL_Event *e, int w, int h) {
@@ -82,7 +103,7 @@ int android_touch_handle(const SDL_Event *e, int w, int h) {
     }
     if (!in_game()) {
         if (g_use) push_key(SDLK_f, SDL_SCANCODE_F, 0);
-        if (g_stick.active || g_look.active || g_fire || g_jump || g_crouch || g_use) release_all();
+        if (g_stick.active || g_look.active || g_fire || g_jump || g_crouch || g_use || g_guard || g_slot) release_all();
         return 0;
     }
     /* SDL turns every touch into a mouse event as well; in a game the touch rules own the finger. */
@@ -94,10 +115,14 @@ int android_touch_handle(const SDL_Event *e, int w, int h) {
     const SDL_TouchFingerEvent *f = &e->tfinger;
     if (e->type == SDL_FINGERDOWN && tyler_deck_touch((int)(f->x * 1000), (int)(f->y * 1000))) return 1;
     if (e->type == SDL_FINGERDOWN) {
-        switch (touch_region_at((int)(f->x * 1000), (int)(f->y * 1000))) {
+        int region = touch_region_at((int)(f->x * 1000), (int)(f->y * 1000));
+        int slot = g_slot_at && !g_racing && !g_slot_down && touch_slot_wins(region) ? g_slot_at((int)(f->x * w), (int)(f->y * h)) : 0;
+        if (slot > 0 && slot <= 10) { g_slot = slot; g_slot_down = 1; g_slot_id = f->fingerId; g_slot_until = SDL_GetTicks() + (Uint32)touch_tap_hold_ms(); return 1; }
+        switch (region) {
         case 1: if (!g_stick.active) { g_stick = (Finger){1, f->fingerId, f->x, f->y, f->x, f->y}; } break;
         case 2: if (!g_look.active)  { g_look  = (Finger){1, f->fingerId, f->x, f->y, f->x, f->y}; } break;
-        case 3: g_fire = 1;   g_fire_id = f->fingerId; break;
+        case 3: if (!g_fire) { g_fire = 1; g_fire_at = (Finger){1, f->fingerId, f->x, f->y, f->x, f->y}; g_fire_until = SDL_GetTicks() + (Uint32)touch_tap_hold_ms(); } break;
+        case 7: if (!g_guard) { g_guard = 1; g_guard_at = (Finger){1, f->fingerId, f->x, f->y, f->x, f->y}; } break;
         case 4: g_jump = 1;   g_jump_id = f->fingerId; break;
         case 5: g_crouch = 1; g_crouch_id = f->fingerId; break;
         case 6: if (!g_use) { g_use = 1; g_use_id = f->fingerId; push_key(SDLK_f, SDL_SCANCODE_F, 1); } break;
@@ -105,19 +130,14 @@ int android_touch_handle(const SDL_Event *e, int w, int h) {
         }
     } else if (e->type == SDL_FINGERMOTION) {
         if (g_stick.active && f->fingerId == g_stick.id) { g_stick.x = f->x; g_stick.y = f->y; }
-        if (g_look.active && f->fingerId == g_look.id) {
-            SDL_Event m; SDL_zero(m);
-            m.type = SDL_MOUSEMOTION;
-            m.motion.which = 0;   /* not SDL_TOUCH_MOUSEID: this is the look the rules asked for */
-            m.motion.xrel = touch_look_delta_px((int)(f->dx * w), LOOK_SENS_PERMILLE);
-            m.motion.yrel = touch_look_delta_px((int)(f->dy * h), LOOK_SENS_PERMILLE);
-            SDL_PushEvent(&m);
-            g_look.x = f->x; g_look.y = f->y;
-        }
+        turn_from(&g_look, touch_region_look(), f, w, h);
+        if (!g_racing) { turn_from(&g_fire_at, touch_region_fire(), f, w, h); turn_from(&g_guard_at, touch_region_guard(), f, w, h); }
     } else { /* FINGERUP */
         if (g_stick.active && f->fingerId == g_stick.id) memset(&g_stick, 0, sizeof g_stick);
         if (g_look.active && f->fingerId == g_look.id) memset(&g_look, 0, sizeof g_look);
-        if (g_fire && f->fingerId == g_fire_id) g_fire = 0;
+        if (g_fire && f->fingerId == g_fire_at.id) { g_fire = 0; g_fire_at.active = 0; }
+        if (g_guard && f->fingerId == g_guard_at.id) { g_guard = 0; g_guard_at.active = 0; }
+        if (g_slot_down && f->fingerId == g_slot_id) g_slot_down = 0;
         if (g_jump && f->fingerId == g_jump_id) g_jump = 0;
         if (g_crouch && f->fingerId == g_crouch_id) g_crouch = 0;
         if (g_use && f->fingerId == g_use_id) { g_use = 0; push_key(SDLK_f, SDL_SCANCODE_F, 0); }
@@ -130,12 +150,14 @@ const Uint8 *android_touch_keys(void) {
     static Uint8 merged[SDL_NUM_SCANCODES];
     const Uint8 *real = SDL_GetKeyboardState(NULL);
     for (int i = 0; i < SDL_NUM_SCANCODES; i++) merged[i] = real[i] | g_keys[i];
+    if (g_slot && (g_slot_down || (Sint32)(g_slot_until - SDL_GetTicks()) > 0)) merged[SDL_SCANCODE_1 + g_slot - 1] = 1;   /* 1..9, 0: they follow each other */
     return merged;
 }
 
 Uint32 android_touch_mouse_state(int *x, int *y) {
     Uint32 s = SDL_GetMouseState(x, y);
-    if (g_fire && !g_racing) s |= SDL_BUTTON(SDL_BUTTON_LEFT);   /* racing: FIRE is the gas pedal, not the trigger */
+    if (!g_racing && (g_fire || (g_fire_until && (Sint32)(g_fire_until - SDL_GetTicks()) > 0))) s |= SDL_BUTTON(SDL_BUTTON_LEFT);   /* racing: FIRE is the gas pedal, not the trigger */
+    if (!g_racing && g_guard) s |= SDL_BUTTON(SDL_BUTTON_RIGHT);
     return s;
 }
 
@@ -160,6 +182,15 @@ void android_touch_draw(int w, int h) {
     disc(0.88f * w, 0.54f * h, 0.09f * w, 0.09f * h, g_jump ? 0.45f : 0.18f);
     disc(0.70f * w, 0.86f * h, 0.08f * w, 0.08f * h, g_crouch ? 0.45f : 0.18f);
     disc(0.72f * w, 0.60f * h, 0.075f * w, 0.075f * h, g_use ? 0.45f : 0.18f);   /* USE = F */
+    if (!g_racing) {      /* GUARD = the right mouse button, a shield on it */
+        float cx = 0.585f * w, cy = 0.745f * h, s = 0.034f * h;
+        disc(cx, cy, 0.07f * w, 0.07f * h, g_guard ? 0.45f : 0.18f);
+        glLineWidth(3.0f); glColor4f(1, 1, 1, 0.8f);
+        glBegin(GL_LINE_LOOP);
+        glVertex2f(cx - s * 0.8f, cy - s * 0.8f); glVertex2f(cx, cy - s); glVertex2f(cx + s * 0.8f, cy - s * 0.8f);
+        glVertex2f(cx + s * 0.7f, cy + s * 0.2f); glVertex2f(cx, cy + s); glVertex2f(cx - s * 0.7f, cy + s * 0.2f);
+        glEnd();
+    }
     if (g_racing) {   /* BEDROCK RACERS: colour the pedals -- gas green, brake red, handbrake amber, reset blue */
         static const float pc[4][6] = {
             {0.88f, 0.78f, 0.11f, 0.2f, 1.0f, 0.3f}, {0.70f, 0.86f, 0.08f, 1.0f, 0.2f, 0.15f},

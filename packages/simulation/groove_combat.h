@@ -68,6 +68,7 @@ typedef struct {
     int last_hits;       /* victims hit by the current move */
     int rank;            /* style rank, 0 D .. 6 SSS (groove_sync.h groove_rank_update) */
     int last_kind;       /* the last style source: a GC_MOVE_*, or 100 + WPN_* for a gun hit */
+    int busy;            /* a sword at work (groove_host.h): the chain and the meter wait for it */
     int repeats;         /* how many times in a row that source repeated (variety: groove_sync_rules gs-variety-pct) */
     unsigned char hit[GROOVE_MAX_FIGHTERS];  /* victims already hit by the current move (one hit per move each) */
 } GrooveFighter;
@@ -147,6 +148,7 @@ static inline void groove_tick(GrooveFighter *f) {
         }
         return;
     }
+    if (f->busy > 0) { f->busy--; f->idle = 0; return; }
     f->idle++;
     if (f->idle > GROOVE_COMBO_GRACE_TICKS) f->combo = 0;
     f->style -= gc_style_decay();

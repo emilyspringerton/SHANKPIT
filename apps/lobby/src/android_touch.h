@@ -20,6 +20,8 @@ Uint32 android_touch_mouse_state(int *x, int *y);
 /* BEDROCK RACERS: while racing the buttons are pedals (PARENA touch_race_role) and the stick steers analog */
 void android_touch_set_racing(int racing);
 int android_touch_steer_permille(void);   /* -1000..1000 (+ right), 0 with no thumb on the stick */
+/* which action bar slot (1..10, 0 none) is at this pixel of the window: a tap there is that slot's number key */
+void android_touch_set_slots(int (*at)(int px, int py));
 /* Draws the stick and buttons (GL, call just before the buffer swap). No-op outside a game. */
 void android_touch_draw(int win_w, int win_h);
 #endif

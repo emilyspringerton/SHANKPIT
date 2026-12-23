@@ -673,6 +673,9 @@ typedef int (*PhysGrooveHook)(PlayerState *p, PlayerState *targets, int weapon, 
                               int ability2_press, unsigned int now_ms, unsigned int respawn_delay_ms);
 typedef int (*PhysWeaponHitHook)(PlayerState *p, PlayerState *target, int weapon, int damage, unsigned int now_ms);
 static PhysGrooveHook g_phys_groove_hook = NULL;
+/* the katana as a sword (packages/simulation/sword.h installs it): every tick for everybody, 1 when it took the weapon over.
+   With none installed the katana is the plain slash it was. */
+static PhysGrooveHook g_phys_sword_hook __attribute__((unused)) = NULL;
 static PhysWeaponHitHook g_phys_weapon_hit_hook = NULL;
 static inline void phys_set_groove_hooks(PhysGrooveHook groove, PhysWeaponHitHook hit) {
     g_phys_groove_hook = groove; g_phys_weapon_hit_hook = hit;
@@ -4672,6 +4675,7 @@ void phys_respawn(PlayerState *p, unsigned int now) {
     /* A fresh body must not inherit the clock of the hit that killed the last one. */
     p->shield_regen_base = p->shield; p->shield_regen_at_ms = now; p->shield_regen_timer = 0;
     p->katana_slash_timer = 0;
+    memset(&p->sword, 0, sizeof p->sword);
     p->dash_timer = 0;
     p->dash_vx = p->dash_vy = p->dash_vz = 0.0f;
     p->dash_hit_count = 0;
@@ -4806,6 +4810,8 @@ void update_weapons(PlayerState *p, PlayerState *targets, Projectile *projectile
     /* Groove combat (see g_phys_groove_hook): ticks the fighter, and takes over the knife when enabled. */
     if (g_phys_groove_hook &&
         g_phys_groove_hook(p, targets, w, shoot, ability_press, ability2_press, now_ms, respawn_delay_ms)) return;
+    if (g_phys_sword_hook &&
+        g_phys_sword_hook(p, targets, w, shoot, ability_press, ability2_press, now_ms, respawn_delay_ms)) return;
     if (w == WPN_SPRAYCAN) {
         /* Spray can: colour cycle on the rising edge of [ / ] (ammo[WPN_SPRAYCAN] = colour index
            0..SPRAY_COLOR_COUNT-1), is_shooting held while the trigger is down so every client

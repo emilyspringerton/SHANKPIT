@@ -48,6 +48,7 @@ static const TapeField HERO[] = {
     I(in_vehicle), I(vehicle_type), SHS(in_drive_fwd), SHS(in_drive_steer), I(storm_charges), I(katana_slash_timer), I(dash_timer), I(hammer_cast_ticks),
     MS(last_hit_time), MS(death_time_ms), MS(death_duration_ms), SHS(death_dir_x), SHS(death_dir_z), MS(stunned_until_ms), MS(spray_heal_ms),
     I(combat_text_damage), MS(combat_text_time), F_(S, 0, combat_text_type, TAPE_U8, 0, 0, 0), I(anim_override), I(weapon_gated), F_(S, 0, weapon_owned_mask, TAPE_I32, 0, 0, 0), SHS(body_scale),
+    F_(S, 0, sword.seen, TAPE_U8, 0, 0, 0), F_(S, 0, sword.grade, TAPE_U8, 0, 0, 0), I(sword.tired),
 };
 #undef S1
 typedef struct { WitnessAiPuppet is; unsigned down_ms, frost_ms, rot_ms; } BodyMore;
@@ -55,7 +56,7 @@ typedef struct { WitnessAiPuppet is; unsigned down_ms, frost_ms, rot_ms; } BodyM
 static const TapeField BODY[] = {
     AT(x), AT(y), AT(z), ANG(yaw), ANG(pitch), I(anim_override), I(on_ground), I(health),
     I(is_shooting), SHS(recoil_anim), I(hit_feedback), I(combat_text_damage), MS(combat_text_time), F_(S, 0, combat_text_type, TAPE_U8, 0, 0, 0), I(shield), MS(last_hit_time),
-    I(active), I(scene_id), I(is_bot), I(state), I(current_weapon), I(reload_timer), I(crouching), I(in_vehicle),
+    I(active), I(scene_id), I(is_bot), I(state), I(current_weapon), I(reload_timer), I(crouching), I(in_vehicle), F_(S, 0, sword.seen, TAPE_U8, 0, 0, 0),
     I(vehicle_type), I(health_max), SHS(body_scale), I(forced_kit), MS(death_time_ms), MS(death_duration_ms), SHS(death_dir_x), SHS(death_dir_z), MS(stunned_until_ms),
     { "role", offsetof(S1, is.role1), 1, TAPE_I32, 0, 0, 0 }, { "strain", offsetof(S1, is.strain), 1, TAPE_I32, 0, 0, 0 }, { "owner", offsetof(S1, is.owner), 1, TAPE_I32, 0, 0, 0 },
     { "class", offsetof(S1, is.cls), 1, TAPE_I32, 0, 0, 0 }, { "prey", offsetof(S1, is.prey), 1, TAPE_I32, 0, 0, 0 }, { "hunger", offsetof(S1, is.hunger), 1, TAPE_F32, TAPE_WHOLE, 0, 0 },

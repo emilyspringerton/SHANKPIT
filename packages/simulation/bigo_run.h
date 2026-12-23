@@ -262,7 +262,9 @@ typedef struct {
     int men_on, men_due, men_squads;           /* alive on the street (drivers too), still walking in, squads sent */
     unsigned next_men_ms;
     int citizens_killed, men_killed, men_shots;
-    int hp_men;                                /* the hero's last hit was a Man's bullet */
+    int hp_men;                                /* the hero's last hit was a Man's bullet, or his blade */
+    int blades;                                /* how many in a hundred of The Men carry a katana: 0 what the rules say, -1 nobody (the bot, a debug view) */
+    int blade_hurt;                            /* a Man's blade has just been in him (sword_world.h) */
     unsigned char person[MAX_CLIENTS];         /* last frame: 0 no, 1 citizen, 2 Man, 3 Man at the wheel (alive) */
     BigoCars cars;
     BigoRig rig; unsigned rig_hit_ms;          /* the boss of the nearest parking lot (bigo_rig.h); when he last hurt you */

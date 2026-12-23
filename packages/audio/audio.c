@@ -22,7 +22,7 @@
 #define NUM_CHANNELS   2        /* stereo */
 #define BUFFER_FRAMES  512
 
-#define MAX_SOUNDS     35       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn */
+#define MAX_SOUNDS     42       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
 #define MAX_MIX        16       /* simultaneous effect voices */
 #define MAX_CLIP_VOICES 4       /* spoken clips (TYLER VO) have their own pool, never stolen by effects */
 #define NUM_VOICES     (MAX_MIX + MAX_CLIP_VOICES)
@@ -481,6 +481,22 @@ static void play_sound(int snd_id, float lgain, float rgain) {
 /* 0=WPN_KNIFE 1=WPN_MAGNUM 2=WPN_AR 3=WPN_SHOTGUN 4=WPN_SNIPER 5=WPN_KATANA */
 /* 6-10 = pentatonic footstep notes (C4 D4 E4 G4 A4) */
 
+/* a blade through air: noise through a band that rises and falls with it */
+static SoundBuf synth_swish(float dur, float amp) {
+    int n = (int)(SAMPLE_RATE * dur);
+    SoundBuf b = buf_alloc(n);
+    uint32_t rng = 0x51A5Bu;
+    float lo = 0, band = 0;
+    for (int i = 0; i < n; i++) {
+        rng = rng * 1664525u + 1013904223u;
+        float x = (float)(int32_t)rng / 2147483648.0f, t = (float)i / (float)n, up = sinf(3.14159f * powf(t, 0.75f));
+        float f = 2.0f * sinf(3.14159f * (600.0f + 2300.0f * up) / (float)SAMPLE_RATE);
+        float hi = x - lo - 0.55f * band;
+        band += f * hi; lo += f * band;
+        b.buf[i] = amp * up * up * band * 0.9f;
+    }
+    return b;
+}
 /* Cymbal/crash: noise pushed through a double first-difference (a cheap high-pass, so only the fizz is left)
  * plus six inharmonic partials below Nyquist (11025 Hz at the 22050 Hz device rate), long exponential decay. */
 static SoundBuf synth_cymbal(float dur, float amp) {
@@ -695,6 +711,24 @@ void audio_init(void) {
         g_snd[34] = synth_truck_horn(1.7f, 0.62f);
     }
 
+    /* 35-41: the sword. Air; meat; steel on steel, short; the same rung, long and clear; steel on stone; a cut played on the beat,
+       a fifth over the music's own clicks; a guard giving way */
+    {
+        g_snd[35] = synth_swish(0.17f, 0.50f);
+        SoundBuf thud = synth_kick(210.0f, 70.0f, 0.10f, 0.60f), wet = synth_noise(0.075f, 0.42f, 30.0f);
+        g_snd[36] = synth_layer(&thud, &wet); free(thud.buf); free(wet.buf);
+        SoundBuf a = synth_tone(2210.0f, 0.16f, 0.30f, 20.0f), b = synth_tone(3370.0f, 0.12f, 0.22f, 26.0f), tick = synth_noise(0.018f, 0.55f, 90.0f), two = synth_layer(&a, &b);
+        g_snd[37] = synth_layer(&two, &tick); free(a.buf); free(b.buf); free(tick.buf); free(two.buf);
+        a = synth_tone(2637.0f, 0.75f, 0.34f, 5.0f); b = synth_tone(3951.0f, 0.60f, 0.22f, 6.5f); tick = synth_noise(0.02f, 0.60f, 80.0f); two = synth_layer(&a, &b);
+        g_snd[38] = synth_layer(&two, &tick); free(a.buf); free(b.buf); free(tick.buf); free(two.buf);
+        a = synth_tone(940.0f, 0.14f, 0.30f, 22.0f); tick = synth_noise(0.09f, 0.45f, 34.0f);
+        g_snd[39] = synth_layer(&a, &tick); free(a.buf); free(tick.buf);
+        a = synth_tone(1760.0f, 0.22f, 0.24f, 13.0f); b = synth_tone(2637.0f, 0.20f, 0.18f, 15.0f);
+        g_snd[40] = synth_layer(&a, &b); free(a.buf); free(b.buf);
+        a = synth_kick(620.0f, 90.0f, 0.26f, 0.55f); b = synth_cymbal(0.45f, 0.30f);
+        g_snd[41] = synth_layer(&a, &b); free(a.buf); free(b.buf);
+    }
+
     {
         const char *chain = getenv("SHANKPIT_SOUND_CHAIN");
         if (chain && *chain) {
@@ -759,6 +793,14 @@ void audio_play_weapon(int weapon_idx,
     float lgain, rgain;
     spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
     play_sound(weapon_idx, lgain, rgain);
+}
+
+/* the sword: 0 a swing, 1 a cut, 2 guarded, 3 parried, 4 a wall, 5 on the beat, 6 a guard breaks */
+void audio_play_sword(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {
+    if (!g_dev || !g_mutex || kind < 0 || kind > 6) return;
+    float lgain, rgain;
+    spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
+    play_sound(35 + kind, lgain * gain, rgain * gain);
 }
 
 void audio_play_footstep(float sx, float sy, float sz,

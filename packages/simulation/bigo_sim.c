@@ -10,7 +10,7 @@
  *
  *   bigo_sim [seeds] [max seconds] [pick]     pick: -1 any (default), 0-2 that slot, 100+n always power n when offered (113+n
  *                                             part n), -2 no powers, parts only
- *   env HORDE=1 (it raises its horde whenever its biomatter pays for four),
+ *   env SWORD=1 (it plays with the katana: closes in, lets go near the beat, guards the side it reads), BLADES=pct (how many of The Men carry one; -1 nobody), HORDE=1 (it raises its horde whenever its biomatter pays for four),
  *   GIVE=n (start holding card n and take no other: compare one card with none, GIVE=-1),
  *   SKILL=0|1|2 (one skill only), TAPE=dir (every run on tape, as the client records yours: bigo_tape.h), CSV=1 (a line per run), CARDS=1 (how runs with each card went), FIRST=seed */
 #include "../common/physics.h"
@@ -20,6 +20,8 @@
 #include "witness_ai.h"
 #include "shield_packs.h"
 #include "bigo_tape.h"
+#include "sword_world.h"
+#include "sword_combo.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -32,7 +34,7 @@ static CustomLevelData L;
 static BigoCity C;
 static BigoRun R;
 static unsigned g_rng = 1;
-static int g_trace, g_horde;
+static int g_trace, g_horde, g_blade;
 static float rnd(void) { g_rng ^= g_rng << 13; g_rng ^= g_rng >> 17; g_rng ^= g_rng << 5; return (float)(g_rng & 0xFFFFFF) / 16777216.0f; }
 static float rnds(void) { return rnd() * 2.0f - 1.0f; }
 static float wrap(float a) { while (a > 180.0f) a -= 360.0f; while (a < -180.0f) a += 360.0f; return a; }
@@ -61,17 +63,35 @@ static int sees(const PlayerState *a, float x, float y, float z) {
 }
 
 /* a player: how good */
-typedef struct { const char *name; int react_ms; float turn_deg_s, aim_err_deg; int look_m; } Skill;
-static const Skill SKILLS[3] = { { "new", 550, 200.0f, 5.0f, 60 }, { "fair", 350, 320.0f, 2.6f, 85 }, { "good", 230, 520.0f, 1.3f, 110 } };
+typedef struct { const char *name; int react_ms; float turn_deg_s, aim_err_deg; int look_m, beat_err_ms, read_pct; } Skill;   /* the last two: SWORD=1 */
+static const Skill SKILLS[3] = { { "new", 550, 200.0f, 5.0f, 60, 260, 45 }, { "fair", 350, 320.0f, 2.6f, 85, 140, 70 }, { "good", 230, 520.0f, 1.3f, 110, 70, 88 } };
 
-typedef struct { int target; unsigned seen_ms, next_think; float yaw, pitch, ex, ey, mvx, mvz; int stuck; float lx, lz; int crowd, touching; float near_m; } Bot;
-typedef struct { float fwd, str; int shoot, reload, jump, weapon; } Pad;
+typedef struct { int target; unsigned seen_ms, next_think; float yaw, pitch, ex, ey, mvx, mvz; int stuck; float lx, lz; int crowd, touching; float near_m; int lead, come, guard; unsigned come_ms; float last_d; } Bot;
+typedef struct { float fwd, str; int shoot, reload, jump, weapon, guard; } Pad;
+
+/* the katana in its hands: wind up as they come within a stride, let go near the line, and turn to steel what it reads in time */
+static void bot_sword(Bot *b, const Skill *k, Pad *p, unsigned t, float d, float off) {
+    PlayerState *h = &local_state.players[0];
+    SwordState *w = &h->sword;
+    float left; int who, at = 0, come = sword_incoming(local_state.players, h, &left, &who), period = sword_timer(h, t, &at);
+    float closing = (b->last_d - d) / 0.016f; b->last_d = d;
+    if (closing < 0 || closing > 60.0f) closing = 0;
+    if (come != b->come) { b->come = come; b->come_ms = t; b->guard = rnd() * 100.0f < (float)k->read_pct ? come + 1 : (int)(rnd() * 3.99f) + 1; }
+    if (come >= 0 && t - b->come_ms >= (unsigned)k->react_ms * 2u / 3u) { p->guard = 1; w->want = (unsigned char)b->guard; return; }
+    float then = d - closing * 0.12f;                                   /* where it will be when the blade gets there */
+    if (w->phase == SWORD_WIND || w->phase == SWORD_READY) {
+        int line = period > 0 ? ((at - b->lead) % period + period) % period : 0, soon = period > 0 && period - line < 420;
+        int go = then < 5.6f && off < 45.0f && (line < 24 || (!soon && (w->phase == SWORD_READY || d < 3.0f)) || w->t > 30);
+        p->shoot = !go;
+    } else if (d - closing * 0.35f < 6.5f && off < 90.0f) { p->shoot = 1; b->lead = (int)(rnds() * (float)k->beat_err_ms); }
+}
 
 static void bot(Bot *b, const Skill *k, Pad *p, unsigned t) {
     PlayerState *h = &local_state.players[0];
     float dt = 0.016f;
     memset(p, 0, sizeof *p); p->weapon = -1;
-    if (h->current_weapon != WPN_MAGNUM) p->weapon = WPN_MAGNUM;
+    int gun = g_blade ? WPN_KATANA : WPN_MAGNUM;
+    if (h->current_weapon != gun) p->weapon = gun;
     if (t >= b->next_think) {   /* eight times a second: whom, and which way */
         b->next_think = t + 125u;
         b->near_m = 999.0f; b->touching = 0;
@@ -93,6 +113,11 @@ static void bot(Bot *b, const Skill *k, Pad *p, unsigned t) {
         b->ex = b->ex * 0.6f + rnds() * k->aim_err_deg; b->ey = b->ey * 0.6f + rnds() * k->aim_err_deg * 0.6f;
         b->crowd = crowd;
         if (R.have[BIGO_CARD_BUTCHER] && h->health + h->shield > 70 && crowd < 9) { push_x = -push_x; push_z = -push_z; }   /* wade in */
+        else if (g_blade && best > 0) {                                  /* a blade has to get there, and a step back is as good as a guard */
+            const PlayerState *q = &local_state.players[best]; float d = sqrtf(bd) + 0.1f, dx = (q->x - h->x) / d, dz = (q->z - h->z) / d;
+            float tired = h->health + h->shield < 60 || b->touching > 5 ? 1.0f : 0.0f, in = d > 5.0f ? 1.0f : d < 3.4f ? -0.7f : 0.0f;
+            if (!tired) { push_x = dx * 60.0f * in - dz * 14.0f; push_z = dz * 60.0f * in + dx * 14.0f; crowd = crowd ? crowd : 1; }
+        }
         /* go where it is open and away from them; with nobody near, stroll along the street */
         float best_s = -1e9f; b->mvx = b->mvz = 0;
         int pack = -1; float pd = 1600.0f;
@@ -128,7 +153,8 @@ static void bot(Bot *b, const Skill *k, Pad *p, unsigned t) {
         wy = atan2f(-dx, -dz) * 57.29578f + b->ex;
         wp = atan2f(q->y + 3.0f - (h->y + EYE_HEIGHT), d) * 57.29578f + b->ey;
         float off = fabsf(wrap(wy - b->yaw));
-        if (t - b->seen_ms >= (unsigned)k->react_ms && off < 4.0f + 200.0f / d) p->shoot = 1;
+        if (g_blade) bot_sword(b, k, p, t, d, off);
+        else if (t - b->seen_ms >= (unsigned)k->react_ms && off < 4.0f + 200.0f / d) p->shoot = 1;
     } else if (h->ammo[WPN_MAGNUM] < 5) p->reload = 1;
     int hold = 0, stand = 0;
     if (R.have[BIGO_CARD_DEADEYE] && b->target > 0 && b->near_m > 22.0f) { stand = 1; hold = R.still_ms < 720.0f; }
@@ -142,11 +168,17 @@ static void bot(Bot *b, const Skill *k, Pad *p, unsigned t) {
     float r = -b->yaw * 0.0174533f, fx = sinf(r), fz = -cosf(r), rx = cosf(r), rz = sinf(r);
     p->fwd = b->mvx * fx + b->mvz * fz; p->str = b->mvx * rx + b->mvz * rz;
     if (stand) p->fwd = p->str = 0.0f;
+    if (g_blade && b->target > 0 && b->last_d < 22.0f && b->touching < 6 && h->health + h->shield > 45) {   /* they are here: stand, half a step in or back */
+        p->fwd = b->last_d > 6.0f ? 0.35f : b->last_d < 3.0f ? -0.6f : 0.0f; p->str = 0.0f; p->jump = 0;
+    }
     if (R.have[BIGO_CARD_BLOOD_PRICE] && R.flow < 100 && h->health > 75 && b->touching >= 4) bigo_run_fire_ultimate(&R, &local_state, b->yaw + 180.0f, t);
     if (R.phase == BIGO_PHASE_PLAY && bigo_run_tier(&R) >= 1 && (h->health < 45 || bigo_run_tier(&R) >= 2)) bigo_run_fire_ultimate(&R, &local_state, b->yaw + 180.0f, t);
 }
 
 typedef struct { float secs; int rigs, rigs_down, rig_hurt, rig_died; float rig_s; int kills, level, squads, men, packs, died; float lvl_s[24], night_s, drums_s; int k60, k120; int have[BIGO_CARD_COUNT], used[BIGO_CARD_COUNT], part[BIGO_PART_COUNT], came, fell; int brood, thrown[4]; long matter; int hurt[2], dna[BIGO_STRAINS], spl[BIGO_STRAINS], rockets; float low; } Out;
+
+static int generator(void) { return R.part[BIGO_PART_GENERATOR]; }
+static void floored(int slot, float dx, float dz, float push, unsigned until_ms) { bigo_throw_floor(&R, slot, dx, dz, push, until_ms); }
 
 static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
     memset(o, 0, sizeof *o);
@@ -167,6 +199,7 @@ static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
     h->health = BIGO_HERO_MAX_HEALTH;
     witness_ai_reset(seed, t);
     bigo_run_start(&R, seed, t, 0, damage_hook);
+    R.blades = getenv("BLADES") ? atoi(getenv("BLADES")) : 0;
     phys_set_vehicle_bump_fn(bump_hook);
     witness_ai_set_floor_hook(floor_hook); witness_ai_set_route_hook(route_hook);
     witness_ai_set_kill_memory_ms((unsigned)bigo_director_kill_memory_ms());
@@ -195,9 +228,16 @@ static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
         int flow_was = R.flow;
         Pad p; bot(&b, k, &p, t);
         if (flow_was >= 100 && R.flow <= flow_was - 100) hand.ult = flow_was / 100;
-        local_update(p.fwd, p.str, b.yaw, b.pitch, p.shoot, p.weapon, p.jump, 0, p.reload, 0, 0, 0, NULL, t);
+        local_update(p.fwd, p.str, b.yaw, b.pitch, p.shoot, p.weapon, p.jump, 0, p.reload, 0, p.guard, 0, NULL, t);
         int lv = R.level, had = R.biomatter, rise = 0;
         if (g_horde && played % 480u < 16u && (bigo_run_raise_check(&R, &local_state, &rise), rise >= 4)) { bigo_run_raise_horde(&R, &local_state, t); had = R.biomatter; }
+        if (g_trace && g_blade) {   /* what the blade did */
+            static unsigned at; for (; at != g_sword.ev_n; at++) { const SwordEvent *e = &g_sword.ev[at % SWORD_EVENTS]; static const char *const N[9] = { "", "swing", "flesh", "guarded", "parry", "wall", "broken", "kept", "wind" };
+                if (e->kind == SWORD_EV_SWING && b.target > 0) { const PlayerState *q = &local_state.players[b.target]; float dx = q->x - h->x, dz = q->z - h->z;
+                    printf("AT %.2f target %.1f m, %.0f deg off, going %.1f m/s, dy %.1f, side %d len %d\n", (double)played / 1000.0, sqrtf(dx * dx + dz * dz), wrap(atan2f(-dx, -dz) * 57.29578f - b.yaw), sqrtf(q->vx * q->vx + q->vz * q->vz) / 0.016f, q->y - h->y, h->sword.side, h->sword.len); }
+                printf("SW %.2f %s by %d on %d dmg %d hp %d\n", (double)played / 1000.0, N[e->kind], e->by, e->on, e->damage, e->on >= 0 && e->on < MAX_CLIENTS ? local_state.players[e->on].health : 0); }
+            if (played % 1008u < 16u) printf("SW %.2f me hp %d+%d phase %d near %.1f crowd %d touching %d combo %d\n", (double)played / 1000.0, h->health, h->shield, h->sword.phase, b.near_m, b.crowd, b.touching, g_groove.f[0].combo);
+        }
         bigo_run_tick(&R, &local_state, &C, t);
         o->matter += R.biomatter - had;
         for (; lv < R.level && lv < 24; lv++) o->lvl_s[lv] = (float)played / 1000.0f;
@@ -236,7 +276,10 @@ int main(int argc, char **argv) {
     static Out o[256];
     setvbuf(stdout, NULL, _IOLBF, 0);
     rally_rules_install();   /* without them The Men's cars never leave the kerb */
-    int trace = getenv("TRACE") != NULL; g_trace = trace; g_horde = getenv("HORDE") != NULL;
+    int trace = getenv("TRACE") != NULL; g_trace = trace; g_horde = getenv("HORDE") != NULL; g_blade = getenv("SWORD") != NULL;
+    if (g_blade) { groove_host_install(local_state.players, sword_combo_phase); groove_host_set_enabled(1); sword_combo_install(); }
+    sword_world_install(&local_state); g_sword_world.down = sword_combo_down;
+    g_sword_world.hurt = &R.blade_hurt; g_sword_world.generator = generator; g_sword_world.floor_ = floored;
     for (int sk = 0; sk < 3; sk++) {
         if (only >= 0 && sk != only) continue;
         for (int i = 0; i < seeds; i++) {

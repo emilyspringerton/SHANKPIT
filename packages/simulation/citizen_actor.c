@@ -200,6 +200,8 @@ void citizen_actor_tick(int player_id, PlayerState *p, int threat, float threat_
     }
 }
 
+void citizen_actor_release(int player_id) { if (player_id > 0 && player_id < MAX_CLIENTS) g_actors[player_id].active = 0; }
+
 void citizen_actor_apply(int player_id, PlayerState *p, unsigned int now_ms) {
     (void)now_ms;
     if (!p || player_id <= 0 || player_id >= MAX_CLIENTS) return;

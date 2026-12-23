@@ -149,6 +149,8 @@ int bigo_pickup_radius(void);
 int bigo_pack_noise_m(int);
 int bigo_pack_noise_lock_ms(void);
 int bigo_director_bonus(int);
+int sword_foe_pct(int); int sword_foe_damage_pct(int); int sword_foe_wind_pct(int); int sword_foe_read_pct(int); int sword_foe_react_ms(int);   /* sword_rules.prn */
+int sword_foe_rest_ms(int, int); int sword_foe_hold_ms(int, int); int sword_foe_side(int);
 int bigo_men_level(int, int);
 int bigo_men_squad(int, int);
 int bigo_men_every_ms(int, int);
@@ -1179,11 +1181,16 @@ static void men_tick(BigoRun *r, ServerState *s, unsigned now_ms) {
     o.cooldown_ms = bigo_men_cooldown_ms(r->men_level);
     o.damage = bigo_men_damage(r->men_level);
     o.hit_pct = bigo_men_hit_pct();
+    o.blade_level = r->men_level; o.blade_pct = r->blades ? (r->blades < 0 ? 0 : r->blades) : sword_foe_pct(r->men_level);
+    o.blade_damage_pct = sword_foe_damage_pct(r->men_level); o.blade_wind_pct = sword_foe_wind_pct(r->men_level);
+    o.blade_read_pct = sword_foe_read_pct(r->men_level); o.blade_react_ms = sword_foe_react_ms(r->men_level);
+    o.blade_rest_ms = sword_foe_rest_ms; o.blade_hold_ms = sword_foe_hold_ms; o.blade_side = sword_foe_side;
     witness_ai_set_city_orders(&o);
 
     WitnessManShot sh;
     if (r->hero_hp_last > h->health) r->hp_men = 0;   /* a fresh wound: a bullet, or the horde? */
-    if (r->cars.hero_hit_ms == now_ms) r->hp_men = 1;   /* ...or one of their cars */
+    if (r->cars.hero_hit_ms == now_ms || r->blade_hurt) r->hp_men = 1;   /* ...or one of their cars, or a blade */
+    r->blade_hurt = 0;
     while (witness_ai_poll_man_shot(&sh)) {
         fx(r, BIGO_FX_SHOT, sh.x0, sh.y0, sh.z0, sh.x1, sh.y1, sh.z1, (float)sh.hit, now_ms, 160u);
         r->men_shots++;

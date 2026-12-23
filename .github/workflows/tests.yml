@@ -145,6 +145,10 @@ jobs:
           # the cars against the city: ramps, walls, the retaining wall of a raised street
           make test-vehicle-slots
           make test-bigo-cars
+          # the katana as a sword: the rules and the blade; then in the real game (The Men's swordsmen, zombies, the combo, the
+          # swing timer)
+          make test-sword
+          make test-sword-world
           make test-stream-out
           # vehicle salvage: the five components sum to the hull, every hit is conserved across 400
           # random hits, and the salvage table is hand-derived (plain gcc + libm, ASan+UBSan)
@@ -220,6 +224,14 @@ jobs:
           cp -r SDL2_ttf-2.22.0/x86_64-w64-mingw32/include/SDL2/* sdl2_mingw/include/SDL2/
           cp SDL2_ttf-2.22.0/x86_64-w64-mingw32/lib/*.a sdl2_mingw/lib/
           cp SDL2_ttf-2.22.0/x86_64-w64-mingw32/bin/*.dll sdl2_mingw/bin/
+
+      # the tablet's fingers, made up by the test: GUARD, dragging from FIRE, tapping a slot of the action bar
+      - name: Android touch plumbing (headless)
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y libsdl2-dev libgl1-mesa-dev
+          make test-android-touch
 
       - name: Build Windows Client
         shell: bash
