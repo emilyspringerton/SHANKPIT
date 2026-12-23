@@ -89,6 +89,12 @@ test-apoc: | $(BIN_DIR)
 	$(CC) -std=gnu99 -O1 -g -Wall -Wextra -fsanitize=address,undefined $(BIGO_WAR_INC) packages/simulation/apoc_test.c $(APOC_SRC) $(BIGO_CITY_SRC) \
 	  -o $(BIN_DIR)/apoc_test $(LIBS_M)
 	./$(BIN_DIR)/apoc_test
+# the heroes' models: the test REDGARDEN runs too, and that both games still carry the same file (when REDGARDEN is checked out)
+test-hero-bodies: | $(BIN_DIR)
+	$(CC) -std=c99 -O1 -g -Wall -Wextra -pedantic -fsanitize=address,undefined packages/render/hero_bodies_test.c packages/render/hero_bodies.c -o $(BIN_DIR)/hero_bodies_test $(LIBS_M)
+	./$(BIN_DIR)/hero_bodies_test
+	./scripts/sync_hero_bodies.sh check
+.PHONY: test-hero-bodies
 sim-apoc: | $(BIN_DIR)
 	$(CC) -std=gnu99 -O3 $(BIGO_WAR_INC) packages/simulation/apoc_test.c $(APOC_SRC) $(BIGO_CITY_SRC) -o $(BIN_DIR)/apoc_sim $(LIBS_M)
 	./$(BIN_DIR)/apoc_sim sim $(APOC_N) 1 > $(BIN_DIR)/apoc_sim.1 & ./$(BIN_DIR)/apoc_sim sim $(APOC_N) 2 > $(BIN_DIR)/apoc_sim.2; wait; cat $(BIN_DIR)/apoc_sim.1 $(BIN_DIR)/apoc_sim.2

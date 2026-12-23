@@ -93,6 +93,7 @@ static int g_drawing_local_third_person = 0;
 static int hud_own(void);   /* PLAY or APOCALYPSE_CITY is on and draws its own HUD: the stock bars and prompts stay out */
 #include "apoc_client.h"   /* APOCALYPSE_CITY: its HUD, cores and effects */
 #include "bigo_bodies.h"
+#include "hero_client.h"
 #include "../../../packages/simulation/bigo_rivals.h"
 #include "bigo_client.h"   /* BIG_O: the run's HUD, effects, pickups and its CONSTRUCT machine */
 #include "vip_client.h"    /* PROTECT THE VIP: HUD, beacons, the VIP marker, the cabinet and its local server */
@@ -2186,6 +2187,10 @@ typedef enum {
     SKIN_TREE,
     SKIN_PIZZA,
     SKIN_TYLER,
+    /* the heroes (hero_client.c, in hero_bodies.h's order, which is APOC_NAMES'): whoever you picked in APOCALYPSE_CITY, and
+       yours to wear from the SKINS menu everywhere else */
+    SKIN_HERO_UNICORN, SKIN_HERO_DUCK, SKIN_HERO_DOC_WHEEL, SKIN_HERO_MORRIGAN,
+    SKIN_HERO_GARY, SKIN_HERO_BELETH, SKIN_HERO_MICHAEL, SKIN_HERO_GUNNR,
     /* S466 follow-up, founder real-time: "can we animate and model end to end?" -- the general,
        arbitrary-joint-count pipeline (gpose.c/gband_skel_npc.c), distinct from SKIN_TYLER's own
        hardcoded-5-joint gband_mesh_rig.c. Not a player-selectable cosmetic (see
@@ -2200,6 +2205,7 @@ typedef enum {
     SKIN_COUNT
 } PlayerSkin;
 #define SKIN_BODY(b) (SKIN_THE_MEN + (b))   /* a BIGO_BODY_* as a skin */
+#define SKIN_HERO(h) (SKIN_HERO_UNICORN + (h))   /* an HB_* as a skin */
 
 static int g_selected_skin = SKIN_BAT;
 static const char *SKIN_LABELS[SKIN_COUNT] = {
@@ -2225,6 +2231,7 @@ static const char *SKIN_LABELS[SKIN_COUNT] = {
     "TREE",
     "PIZZA",
     "TYLER",
+    "THE UNICORN", "THE DUCK", "DOC WHEEL", "THE MORRIGAN", "GARY", "BELETH", "MICHAEL", "GUNNR",
     "MANNEQUIN",
     "THE MEN", "SHAMBLER", "WALKER", "RUNNER", "BRUTE", "ALPHA", "FROST", "ROT", "JITTER", "TITAN", "CLIMBER", "SCIENTIST"
 };
@@ -6398,7 +6405,8 @@ static void load_skin_selection() {
            stale/missing index is resolved against the real count at draw and menu time instead of
            silently discarding the player's choice here. */
         g_selected_imported_skin = (imported >= 0 && imported < SKIN_REGISTRY_MAX) ? imported : -1;
-        if (g_selected_imported_skin < 0 && g_selected_skin == SKIN_MANNEQUIN) g_selected_skin = SKIN_BAT;
+        if (g_selected_imported_skin >= 0) g_selected_skin = SKIN_MANNEQUIN;   /* its number moved when the heroes came in: the set is what was chosen */
+        else if (g_selected_skin == SKIN_MANNEQUIN) g_selected_skin = SKIN_BAT;
     } else {
         g_selected_skin = SKIN_BAT;
         g_selected_imported_skin = -1;
@@ -11249,11 +11257,18 @@ static int enemy_skin_for(const PlayerState *p) {
     }
 }
 
+/* APOCALYPSE_CITY: which of its heroes this player is. -1 = none (yet) */
+static int apoc_hero_for(const PlayerState *p) {
+    if (!apoc_on()) return -1;
+    for (int h = 0; h < g_apoc.hero_count; h++) if (g_apoc.heroes[h].slot == p->id) return h;
+    return -1;
+}
+
 /* Draws player p's ragdoll corpse. Returns 1 if the player is (or was) a ragdoll corpse and was handled. */
 static int rd_draw_corpse(PlayerState *p) {
     if (!g_rd_ready || p->id <= 0 || p->id >= MAX_CLIENTS || p->state != STATE_DEAD) return 0;
     if (g_rd_slot[p->id] == -2) return 1; /* despawned corpse: nothing to draw */
-    if (g_rd_slot[p->id] < 0 || enemy_skin_for(p) >= 0) return 0;   /* the enemies' own bodies fall by themselves */
+    if (g_rd_slot[p->id] < 0 || enemy_skin_for(p) >= 0 || apoc_hero_for(p) >= 0) return 0;   /* the enemies' own bodies fall by themselves, and so do heroes */
     float skin[GSKEL_MAX_JOINTS][16];
     if (!ragdoll_pool_get_skin_matrices(&g_rd_pool, g_rd_slot[p->id], skin)) return 1;
     { /* #515: the sim runs in metres; scale the world-space skin matrices about the body's own position so corpses match the 4x live body */
@@ -11329,6 +11344,45 @@ static void draw_player_skin_enemy(PlayerState *p, int skin, float draw_pitch, f
         b.rim[3] = 1.0f;
     }
     bigo_body_draw(skin - SKIN_THE_MEN, &b);
+}
+
+/* a hero (packages/render/hero_bodies.c, the same models REDGARDEN draws). In APOCALYPSE_CITY they wear their side's colour and
+ * strike a pose for each ability; as a skin anywhere else they wear yours */
+#define HERO_BODY_SCALE 0.95f
+static void draw_player_skin_hero(PlayerState *p, int hero, float draw_pitch, float draw_recoil) {
+    static HeroWalk walk[MAX_CLIENTS];
+    unsigned now = SDL_GetTicks();
+    int dead = p->state == STATE_DEAD, h = apoc_hero_for(p);
+    int mode = dead || g_drawing_local_third_person ? 0 : outline_mode_for(p, witness_ai_role_for_player(p->id));   /* nobody's enemy is themselves */
+    float rim[4] = { 0, 0, 0, 0 }, hand[16];
+    HeroPose b;
+    if (p->id < 0 || p->id >= MAX_CLIENTS) return;
+    memset(&b, 0, sizeof b);
+    b.id = p->id; b.now_ms = now; b.walk = &walk[p->id];
+    b.x = p->x / HERO_BODY_SCALE; b.z = p->z / HERO_BODY_SCALE;
+    b.pitch = draw_pitch; b.recoil = clamp01f(draw_recoil); b.airborne = !p->on_ground && !dead; b.dead = dead; b.armed = !dead;
+    b.team[0] = 0.25f; b.team[1] = 0.85f; b.team[2] = 1.0f;
+    if (h >= 0) {
+        const ApocHero *a = &g_apoc.heroes[h];
+        int newest = 620;
+        apoc_client_side_rgb(g_apoc.war.heroes[h].side, g_apoc.war.heroes[APOC_ME].side, b.team);
+        for (int k = 0; k < 3; k++) {                 /* a cooldown says when it was cast */
+            int age = a->casts[k] && a->hero >= 0 ? (int)(now - (a->ready_ms[k] - (unsigned)apoc_cooldown_ms(a->hero, k))) : -1;
+            if (age >= 0 && age < newest) { newest = age; b.act = hero_body_act(hero, k); b.act_t = (float)age / 620.0f; }
+        }
+    }
+    if (mode) {                                       /* #538: yellow, red in a fight */
+        float em = env_outline_emissive_scale(), pulse = 0.8f + 0.2f * sinf((float)now * 0.014f);
+        rim[0] = em; rim[1] = (mode == 2 ? 0.10f * pulse : 0.85f) * em; rim[2] = (mode == 2 ? 0.08f * pulse : 0.05f) * em; rim[3] = 1.0f;
+    }
+    glPushMatrix();
+    glScalef(HERO_BODY_SCALE, HERO_BODY_SCALE, HERO_BODY_SCALE);
+    hero_body_walk(hero, &b);
+    hero_client_draw(hero, &b, 180.0f + norm_yaw_deg(witness_ai_move_yaw(p->id, p->yaw)), 0.95f, rim, hand);
+    if (!dead && b.act != HB_ACT_SLAM && b.act != HB_ACT_RAISE) {
+        glMultMatrixf(hand); glTranslatef(0.0f, 0.10f, 0.42f); glScalef(1.2f, 1.2f, 1.2f); draw_gun_model(p->current_weapon);
+    }
+    glPopMatrix();
 }
 
 static void draw_player_skin_mannequin(PlayerState *p, float draw_pitch, float draw_recoil) {
@@ -11753,7 +11807,7 @@ void draw_player_3rd(PlayerState *p) {
         float twist = death_pose_twist_degrees(p, now_ms);
         float twist_sign = (local_right >= 0.0f) ? 1.0f : -1.0f;
         glRotatef(twist * twist_sign, 0.0f, 1.0f, 0.0f);
-        float hinge = enemy_skin_for(p) >= 0 ? 0.6f * (p->body_scale > 0.0f ? p->body_scale : 1.0f) : 1.1f;   /* how high it lies */
+        float hinge = enemy_skin_for(p) >= 0 || apoc_hero_for(p) >= 0 ? 0.6f * (p->body_scale > 0.0f ? p->body_scale : 1.0f) : 1.1f;   /* how high it lies */
         glTranslatef(0.0f, hinge, 0.0f);
         glRotatef(88.0f * fall, axis_x, 0.0f, axis_z);
         glRotatef(8.0f * fall * local_right, 0.0f, 0.0f, 1.0f);
@@ -11790,6 +11844,8 @@ void draw_player_3rd(PlayerState *p) {
             if (tyler_skin >= 0) forced_skin = tyler_skin;
         }
         if (p->is_bot && enemy_skin_for(p) >= 0) forced_skin = enemy_skin_for(p);   /* any mode with witness_ai's people in it */
+        {   int h = apoc_hero_for(p);                  /* APOCALYPSE_CITY: you are who you picked */
+            if (h >= 0 && g_apoc.heroes[h].hero >= 0) forced_skin = SKIN_HERO(g_apoc.heroes[h].hero); }
         int draw_skin = (forced_skin >= 0) ? forced_skin : clamp_skin_id(g_selected_skin);
         const CharacterDefinition *def = character_definition_for_skin(draw_skin);
         glTranslatef(def->anim_root_offset[0], def->anim_root_offset[1], def->anim_root_offset[2]);
@@ -11857,6 +11913,10 @@ void draw_player_3rd(PlayerState *p) {
                 break;
             case SKIN_TYLER:
                 draw_player_skin_tyler(p, draw_pitch, draw_recoil);
+                break;
+            case SKIN_HERO_UNICORN: case SKIN_HERO_DUCK: case SKIN_HERO_DOC_WHEEL: case SKIN_HERO_MORRIGAN:
+            case SKIN_HERO_GARY: case SKIN_HERO_BELETH: case SKIN_HERO_MICHAEL: case SKIN_HERO_GUNNR:
+                draw_player_skin_hero(p, draw_skin - SKIN_HERO_UNICORN, draw_pitch, draw_recoil);
                 break;
             case SKIN_MANNEQUIN:
                 draw_player_skin_mannequin(p, draw_pitch, draw_recoil);

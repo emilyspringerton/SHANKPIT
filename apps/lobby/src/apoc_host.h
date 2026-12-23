@@ -6,6 +6,7 @@
 
 static ApocMatch g_apoc;
 int war_max_ms(void);   /* PARENA, bigo_war_rules.c */
+int apoc_cooldown_ms(int hero, int k);   /* PARENA, apoc_rules.c */
 static int g_apoc_active = 0, g_apoc_debug_core = 0;
 #define APOC_ME 0
 #define APOC_RIVAL_SLOT 1

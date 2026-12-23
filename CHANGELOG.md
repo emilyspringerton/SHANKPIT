@@ -1,3 +1,11 @@
+## 2026-12-23
+- feat(apoc): **the eight heroes have bodies of their own.** Founder: "hero looks do a full treatment clone down REDGARDEN and work on those models and then port them over to shankpit using the skins system check TYLER hero bible for the lore".
+  - `packages/render/hero_bodies.c`: one model file, byte for byte the same in REDGARDEN (its home) and here (`scripts/sync_hero_bodies.sh`, `check` to compare). Plain C, no GL; `hero_client.c` draws it.
+  - **In the match** you and your rival are who you picked: walking, aiming, holding the real gun, a pose for every ability, your side's colour on what you wear, #538's yellow and red outline on the enemy only. They fall by themselves when they die.
+  - **Pick screen:** each hero stands on their card and shows what they do. **HUD:** their heads are the portraits, in place of the flat faces.
+  - **SKINS menu:** all eight, for the modes that show your skin. A saved imported skin still loads (the built-in numbers moved).
+  - `make test-hero-bodies` 141. Seen in the Linux client under Xvfb with the bot playing; not played by hand.
+
 ## 2026-12-22
 - feat(bigo): **COLD BLOOD no longer hides you.** Hold fire three seconds and the next shot is an ambush, eight beams at triple damage; the horde, the scientists and The Men come for you all the while. `witness_ai_set_hero_hidden` is gone. The old test for the hiding could not fail; the new one checks that they set off toward you.
 - fix(apoc): **the Windows client builds again.** A variable named `near` in `apoc.c`, which `windows.h` defines away, had failed every Windows build and so every release since APOCALYPSE_CITY (445414f). Repeated here with CI's own compile and link lines; the .exe was not run.

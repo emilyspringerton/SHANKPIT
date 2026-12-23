@@ -1,5 +1,6 @@
 /* apps/lobby/src/game_hud.c -- see game_hud.h. Immediate-mode GL, no textures: every icon and face is a few shapes. */
 #include "game_hud.h"
+#include "hero_client.h"
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_opengl.h>
 #include <math.h>
@@ -65,26 +66,15 @@ void gh_bar(float x, float y, float w, float h, float f, float r, float g, float
 }
 
 /* ---- faces ---- */
-static void face(int who, float x, float y, float s) {     /* s: the portrait's radius */
-    static const float skin[9][3] = { { 0.95f, 0.93f, 1.0f }, { 1.0f, 0.82f, 0.2f }, { 0.55f, 0.75f, 0.8f }, { 0.75f, 0.72f, 0.8f }, { 0.85f, 0.65f, 0.5f }, { 0.8f, 0.25f, 0.2f }, { 1.0f, 0.88f, 0.7f }, { 0.9f, 0.75f, 0.65f }, { 0.42f, 0.55f, 0.40f } };
-    static const float coat[9][3] = { { 0.8f, 0.4f, 0.9f }, { 0.35f, 0.5f, 0.85f }, { 0.9f, 0.9f, 0.95f }, { 0.12f, 0.1f, 0.18f }, { 0.15f, 0.2f, 0.4f }, { 0.25f, 0.05f, 0.08f }, { 0.9f, 0.75f, 0.3f }, { 0.4f, 0.45f, 0.5f }, { 0.25f, 0.22f, 0.3f } };
-    const float *k = skin[who], *c = coat[who];
-    glColor3fv(c); glBegin(GL_TRIANGLE_FAN); glVertex2f(x, y - s * 0.95f);                /* shoulders, inside the ring */
+/* 0..7: a hero's own head (hero_client.c); 8: BIG_O's founder, drawn flat */
+static void face(float x, float y, float s) {     /* s: the portrait's radius */
+    static const float k[3] = { 0.42f, 0.55f, 0.40f };
+    glColor3f(0.25f, 0.22f, 0.3f); glBegin(GL_TRIANGLE_FAN); glVertex2f(x, y - s * 0.95f);                /* shoulders, inside the ring */
     for (int i = 0; i <= 12; i++) { float a = 3.75f + 1.93f * (float)i / 12.0f; glVertex2f(x + cosf(a) * s * 0.97f, y + sinf(a) * s * 0.97f); }
     glVertex2f(x + s * 0.55f, y - s * 0.38f); glVertex2f(x - s * 0.55f, y - s * 0.38f); glEnd();
-    if (who == 3) { fan(x, y + s * 0.12f, s * 0.60f, 0.08f, 0.07f, 0.12f, 1); gh_rect(x - s * 0.55f, y - s * 0.45f, s * 1.1f, s * 0.5f, 0.08f, 0.07f, 0.12f, 1); }   /* the Morrigan's hair */
-    if (who == 6) hoop(x, y + s * 0.10f, s * 0.60f, s * 0.70f, 1.0f, 0.9f, 0.4f, 0.9f);     /* Michael's light */
     fan(x, y + s * 0.10f, s * 0.44f, k[0], k[1], k[2], 1);
-    glColor3f(1.0f, 0.75f, 0.95f);
-    if (who == 0) { tri(x - s * 0.1f, y + s * 0.48f, x + s * 0.1f, y + s * 0.48f, x + s * 0.04f, y + s * 0.95f); }
-    if (who == 1) { glColor3f(1.0f, 0.5f, 0.1f); tri(x - s * 0.22f, y - s * 0.02f, x + s * 0.22f, y - s * 0.02f, x, y - s * 0.26f); }
-    if (who == 2) { hoop(x - s * 0.17f, y + s * 0.16f, s * 0.11f, s * 0.17f, 0.1f, 0.1f, 0.15f, 1); hoop(x + s * 0.17f, y + s * 0.16f, s * 0.11f, s * 0.17f, 0.1f, 0.1f, 0.15f, 1); }
-    if (who == 4) { gh_rect(x - s * 0.46f, y + s * 0.30f, s * 0.92f, s * 0.12f, 0.1f, 0.12f, 0.25f, 1); gh_rect(x - s * 0.34f, y + s * 0.40f, s * 0.68f, s * 0.2f, 0.15f, 0.2f, 0.4f, 1); }
-    if (who == 5) { glColor3f(0.2f, 0.05f, 0.05f); tri(x - s * 0.42f, y + s * 0.25f, x - s * 0.18f, y + s * 0.45f, x - s * 0.5f, y + s * 0.80f); tri(x + s * 0.42f, y + s * 0.25f, x + s * 0.18f, y + s * 0.45f, x + s * 0.5f, y + s * 0.80f); }
-    if (who == 7) { gh_rect(x - s * 0.46f, y + s * 0.26f, s * 0.92f, s * 0.14f, 0.65f, 0.68f, 0.75f, 1); glColor3f(0.65f, 0.68f, 0.75f); tri(x - s * 0.44f, y + s * 0.38f, x + s * 0.44f, y + s * 0.38f, x, y + s * 0.72f); }
-    float er = who == 5 || who == 8 ? 1.0f : 0.08f, eg = who == 5 ? 0.8f : who == 8 ? 0.3f : 0.08f, eb = 0.1f;
-    fan(x - s * 0.17f, y + s * 0.16f, s * 0.07f, er, eg, eb, 1); fan(x + s * 0.17f, y + s * 0.16f, s * 0.07f, er, eg, eb, 1);
-    if (who != 1) gh_rect(x - s * 0.14f, y - s * 0.14f, s * 0.28f, s * 0.05f, k[0] * 0.45f, k[1] * 0.4f, k[2] * 0.4f, 1);
+    fan(x - s * 0.17f, y + s * 0.16f, s * 0.07f, 1.0f, 0.3f, 0.1f, 1); fan(x + s * 0.17f, y + s * 0.16f, s * 0.07f, 1.0f, 0.3f, 0.1f, 1);
+    gh_rect(x - s * 0.14f, y - s * 0.14f, s * 0.28f, s * 0.05f, k[0] * 0.45f, k[1] * 0.4f, k[2] * 0.4f, 1);
 }
 
 void gh_unit(const GhUnit *u, float x, float y) {
@@ -99,7 +89,8 @@ void gh_unit(const GhUnit *u, float x, float y) {
     gh_bar(lx, cy - 4.0f * k - bh - 1.0f, lw, bh, (float)u->shield / (float)(u->shield_max > 0 ? u->shield_max : 1), 0.2f, 0.5f, 1.0f, b);
     if (bars == 3) gh_bar(lx, cy - 4.0f * k - bh * 1.7f - 2.0f, lw, bh * 0.7f, u->third, 0.75f, 0.35f, 1.0f, u->third_note);
     fan(cx, cy, r, 0.09f, 0.09f, 0.13f, 1);
-    face(u->face < 0 || u->face > 8 ? 8 : u->face, cx, cy, r * 0.92f);
+    if (u->face >= 0 && u->face < HB_COUNT) hero_client_portrait(u->face, cx, cy, r * 0.96f, u->ring, SDL_GetTicks(), u->hp <= 0);
+    else face(cx, cy, r * 0.92f);
     if (u->hp <= 0) fan(cx, cy, r, 0.3f, 0.0f, 0.0f, 0.55f);
     hoop(cx, cy, r - 3.0f * k, r + 4.0f * k, 0, 0, 0, 0.9f); hoop(cx, cy, r - 2.0f * k, r + 3.0f * k, u->ring[0], u->ring[1], u->ring[2], 1);
     if (u->level > 0) {

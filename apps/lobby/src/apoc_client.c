@@ -2,6 +2,7 @@
 #include "apoc_client.h"
 #include "bigo_client.h"
 #include "game_hud.h"
+#include "hero_client.h"
 
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_opengl.h>
@@ -146,6 +147,7 @@ static void draft(unsigned now) {
         float x = 40.0f + (float)(h % 4) * 303.0f, y = h < 4 ? 340.0f : 80.0f, w = 291.0f, t = 245.0f; char key[4];
         gh_rect(x, y, w, t, 0.05f, 0.05f, 0.08f, 0.94f);
         frame(x, y, w, t, 0.25f, 0.85f, 1.0f, 0.45f + 0.25f * sinf((float)now * 0.003f + (float)h));
+        { static const float you[3] = { 0.25f, 0.85f, 1.0f }; hero_client_figure(h, x + w - 62.0f, y + 14.0f, 128.0f, you, now); }
         snprintf(key, sizeof key, "%d", h + 1);
         gh_text(key, x + 12, y + t - 34, 3.0f, 1.0f, 0.82f, 0.2f);
         gh_text(APOC_NAMES[h].name, x + 44, y + t - 30, 2.2f, 1, 1, 1);

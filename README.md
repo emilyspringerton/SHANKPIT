@@ -268,10 +268,15 @@ mode after play". **Offline for now, against a bot.** The second tile on the men
   Each has three abilities on **Q, E and F**, with REDGARDEN's names. Their reach and power are new, for a shooter. Every 15 kills is a level, and
   levels make abilities stronger against the horde.
 - **Guns** are SHANKPIT's own. Die and you are back at your core in 6 s, and they get six bodies for it.
+- **The heroes have bodies** (2026-12-23), looks from TYLER's `multiverse_heroes.md`: they turn on the pick screen, are the faces on the HUD,
+  hold your gun in the match and strike a pose for each ability (THE MORRIGAN charges as a wolf). They are skins like the others
+  (`SKIN_HERO_*`), so the SKINS menu lets you wear them in the other modes that show your skin. The models are
+  `packages/render/hero_bodies.c`, the same file REDGARDEN draws: change it there, then `scripts/sync_hero_bodies.sh`.
+  `make test-hero-bodies` checks them and that both copies match.
 - `packages/simulation/apoc.c` (no globals, so a server can own it), numbers in PARENA `shankpit/apoc_rules.prn`, the war in
   `bigo_war.c`. `make test-apoc`, `make test-bigo-war`; `make sim-apoc` plays every hero, bot against bot.
 - **Limits:** not online yet, not play-tested by hand, heroes not balanced (THE MORRIGAN, MICHAEL and GUNNR win most in the bot matches, which are
-  few). Heroes look like the ordinary player. Plan: `docs/BIGO_WAR_NORTHSTAR.md`.
+  few). Plan: `docs/BIGO_WAR_NORTHSTAR.md`.
 
 **The match HUD** (PLAY and APOCALYPSE_CITY; founder: "less overlapping text more like wow"): your portrait with health and shield just left
 of the crosshair (your rival's on the right), a round minimap with a tracker under it, icon buttons with a cooldown sweep, pictures of the guns on the action bar. `apps/lobby/src/game_hud.c`.
