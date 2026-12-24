@@ -20,6 +20,8 @@ int bigo_highway_period();
 int bigo_highway_at(int);
 int bigo_highway_exit();
 int bigo_highway_deep();
+int bigo_shelter_pct(int);
+int bigo_dumpster_pct(int);
 int bigo_pad_margin();
 int bigo_plinth();
 int bigo_city_terrace();
@@ -158,6 +160,62 @@ int bigo_highway_exit(void) {
 
 int bigo_highway_deep(void) {
     return 18;
+}
+
+int bigo_shelter_pct(int district __attribute__((unused))) {
+    if ((district == 0)) {
+    return 55;
+    } else {
+    if ((district == 1)) {
+    return 40;
+    } else {
+    if ((district == 2)) {
+    return 60;
+    } else {
+    if ((district == 3)) {
+    return 55;
+    } else {
+    if ((district == 4)) {
+    return 0;
+    } else {
+    if ((district == 5)) {
+    return 25;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_dumpster_pct(int district __attribute__((unused))) {
+    if ((district == 0)) {
+    return 45;
+    } else {
+    if ((district == 1)) {
+    return 70;
+    } else {
+    if ((district == 2)) {
+    return 60;
+    } else {
+    if ((district == 3)) {
+    return 25;
+    } else {
+    if ((district == 4)) {
+    return 0;
+    } else {
+    if ((district == 5)) {
+    return 70;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
 }
 
 int bigo_pad_margin(void) {
