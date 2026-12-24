@@ -1,6 +1,7 @@
-# The game in the player's language (packages/ui/lang.c): PARENA ui/lang.prn (the languages, the letters) and shankpit/words.prn
-# (the phrases), looked up as a line is drawn. The buttons are on the main menu (apps/lobby/src/main.c).
-LANG_SRC := packages/ui/lang.c packages/ui/lang_rules.c packages/ui/words.c
+# The game in the player's language (packages/ui/lang.c): PARENA ui/lang.prn (the languages, the letters), ui/glyphs.prn (more
+# letters, off fonts) and shankpit/words.prn (the phrases), looked up as a line is drawn. The buttons are on the
+# main menu (apps/lobby/src/main.c).
+LANG_SRC := packages/ui/lang.c packages/ui/lang_rules.c packages/ui/glyphs.c packages/ui/words.c
 
 .PHONY: test-lang lang-missing regen-lang
 test-lang: | $(BIN_DIR)

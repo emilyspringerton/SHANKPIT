@@ -339,19 +339,25 @@ second the run has lasted (90,000 at most). Nothing takes more than 700 off him 
   `SHANKPIT_BIGO_LEGEND=1|2|3` hands you a blade.
 - Seen in the Linux client only. Not played by hand, not heard, not run on a tablet or on Windows.
 
-**Languages** (founder, 2026-12-23: "Add buttons to the main menu for the translations start with a few"). Under PLAY and RUNS on the
-main menu there is a button for each: English, Spanish, French, German, Brazilian Portuguese. Click one, or reach it with the arrow
+**Languages** (founder, 2026-12-23: "Add buttons to the main menu for the translations start with a few", then "a thoughtful and demure
+collection of the asian languages"). Under PLAY and RUNS on the main menu there is a button for each of 13, in its own letters: English,
+Spanish, French, German, Brazilian Portuguese, Simplified and Traditional Chinese, Japanese, Korean, Thai, Vietnamese, Indonesian, Hindi. Click one, or reach it with the arrow
 keys and ENTER, and the menus, BIG_O, the runs you watch and the pause menu are in it, now and the next time you start.
 
 - The game goes on writing English everywhere. What draws a line passes it through `tr()` (`packages/ui/lang.c`), which knows the
   finished line with its numbers and names in it, so the simulation, the recorded runs and the tests know nothing of languages, and a
   run recorded in one is watched in another. Text that would not fit its box in a language is drawn smaller there.
-- The phrases are PARENA `stdlib/shankpit/words.prn`, a line each with every language side by side (363); the languages, and how the
-  5x7 font writes their accents, are `stdlib/ui/lang.prn`. `make regen-lang` after changing either. `make test-lang` reads all of
-  it: nothing missing, the same gaps, letters the font has. `make lang-missing` lists what BIG_O says that the file does not have.
+- The phrases are PARENA `stdlib/shankpit/words.prn`, every language side by side (363); the languages, how the 5x7 font writes their
+  accents, and where a line of each may break, are `stdlib/ui/lang.prn`. `make regen-lang` after changing either. `make test-lang` reads
+  all of it: nothing missing, the same gaps, a letter for everything.
+- **Letters the 5x7 font cannot be given** are bitmaps baked from open fonts into PARENA `stdlib/ui/glyphs.prn` (240 KB), only those the
+  phrases use: Fusion Pixel 12px for Chinese, Japanese and Korean, each region's own shapes; Noto Sans for Thai and Hindi, whose marks
+  and joined letters are shaped as they are baked, so the game needs no text engine. Vietnamese is the 5x7 font with its marks added.
+  After changing a phrase in one of these, run PARENA's `tools/ui_glyphs_gen.py` before `make regen-lang`; the test names a letter that is
+  missing. `packages/ui/lang_gl.h` draws them, a texture a language. The fonts' notices ship in `assets/fonts/GLYPHS-OFL.txt`. `make lang-missing` lists what BIG_O says that the file does not have.
 - **The translations are Claude's first pass and no native speaker has read them.** Other modes are English but for the words their
-  HUD shares, and so are the forest, the quests and the key bindings screen. This is five of the 22 languages of quest `bigo.420`;
-  those not written in Latin letters need a real font first. Seen in the Linux client only, not on a tablet or on Windows.
+  HUD shares, and so are the forest, the quests and the key bindings screen. This is 13 of the 22 languages of quest `bigo.420`;
+  Russian, Ukrainian and Arabic would need a sheet too, and Arabic runs from right to left. Seen in the Linux client only, not on a tablet or on Windows.
 
 **Every run is recorded** (founder, 2026-12-23: "so we can watch them again in the client ... as data for ML ... clips for the
 trailer"). **RUNS** on the menu lists them, newest first; click one and it plays. **SPACE** holds it, **ESC** goes back, the wheel zooms

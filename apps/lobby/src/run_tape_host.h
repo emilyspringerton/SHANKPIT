@@ -139,14 +139,14 @@ static int tape_play_touch(const SDL_Event *e) {
 #endif
 /* a line at the bottom for the first seconds, and while it is held; the picture is clean in between */
 static void tape_play_hud(void) {
-    char s[192], k[64]; int at = g_tape.pos / 1000, all = g_tape.ms / 1000;
+    char s[512], k[64]; int at = g_tape.pos / 1000, all = g_tape.ms / 1000;
     if (!g_tape.on || g_broadcast_on || (g_tape.pos > 3000 && !g_tape.held)) return;
     snprintf(k, sizeof k, TAPE_KEYS, g_tape.held ? "PLAY" : "HOLD");
     if (g_tape.ms > 0) snprintf(s, sizeof s, "%s %d:%02d / %d:%02d    %s", tr(g_tape.held ? "HELD" : "REPLAY"), at / 60, at % 60, all / 60, all % 60, tr(k));
     else snprintf(s, sizeof s, "%s %d:%02d    %s", tr(g_tape.held ? "HELD" : "REPLAY"), at / 60, at % 60, tr(k));
     setup_lobby_2d();
     glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    float w = 2.6f * 6.0f * (float)lang_len(s) + 32.0f; if (w < 520.0f) w = 520.0f;
+    float w = lang_width(s, 2.6f) + 32.0f; if (w < 520.0f) w = 520.0f;
     glColor4f(0.02f, 0.03f, 0.06f, 0.75f); glRectf(640.0f - w * 0.5f, 118.0f, 640.0f + w * 0.5f, 152.0f);
     glColor3f(1.0f, 0.85f, 0.3f); draw_string(s, 656.0f - w * 0.5f, 140.0f, 2.6f);
     glDisable(GL_BLEND);
@@ -208,18 +208,18 @@ static int runs_event(const SDL_Event *e) {
 }
 static void runs_button(float x, float y, float w, const char *s, int lit) {
     glColor3f(lit ? 0.20f : 0.12f, lit ? 0.42f : 0.18f, lit ? 0.62f : 0.26f); glRectf(x, y, x + w, y + RUNS_H);
-    glColor3f(0.95f, 0.97f, 1.0f); s = tr(s); draw_string(s, x + 18.0f, y + 35.0f, 6.0f * 3.2f * (float)lang_len(s) > w - 30.0f ? (w - 30.0f) / (6.0f * (float)lang_len(s)) : 3.2f);
+    glColor3f(0.95f, 0.97f, 1.0f); s = tr(s); draw_string(s, x + 18.0f, y + 35.0f, lang_fit(s, 3.2f, w - 30.0f));
 }
 static void draw_runs(void) {
     static const char *const MON[12] = { "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC" };
     char s[96];
     if (!g_runs.open) return;
     glColor3f(0.02f, 0.02f, 0.05f); glRectf(0.0f, 0.0f, (float)VIRTUAL_W, (float)VIRTUAL_H);
-    glColor3f(0.0f, 1.0f, 1.0f); draw_string(tr("RUNS"), RUNS_X, 665.0f, 7.0f);
+    glColor3f(0.0f, 1.0f, 1.0f); const float big = lang_letters_sheet() >= 0 ? 5.0f : 7.0f; draw_string(tr("RUNS"), RUNS_X, 650.5f + 2.5f * big, big);
     glColor3f(0.4f, 0.6f, 0.7f);
     double mb = 0; for (int i = 0; i < g_runs.n; i++) mb += (double)g_runs.t[i].bytes / 1048576.0;
     if (g_runs.msg[0]) snprintf(s, sizeof s, "%s", g_runs.msg); else snprintf(s, sizeof s, "%d RECORDED, %.0f MB. PICK ONE TO WATCH IT", g_runs.n, mb);
-    draw_string(tr(s), RUNS_X + 22.0f + 42.0f * (float)lang_len(tr("RUNS")), 668.0f, 2.8f);
+    draw_string(tr(s), RUNS_X + 22.0f + lang_width(tr("RUNS"), big), 668.0f, 2.8f);
     if (!g_runs.n) { glColor3f(0.8f, 0.85f, 0.9f); draw_string(tr("NOTHING YET. EVERY RUN YOU PLAY IS KEPT HERE."), RUNS_X, RUNS_TOP, 3.2f); }
     for (int row = 0; row < tape_rows() && g_runs.top + row < g_runs.n; row++) {
         int i = g_runs.top + row; const BigoTapeInfo *t = &g_runs.t[i]; float y = runs_row_y(row), ty = y + 35.0f;
@@ -232,8 +232,8 @@ static void draw_runs(void) {
         if (t->ms < 0) { glColor3f(0.9f, 0.6f, 0.3f); draw_string(tr("CUT SHORT"), RUNS_X + 300.0f, ty, 3.0f); continue; }
         glColor3f(0.95f, 0.97f, 1.0f);
         snprintf(s, sizeof s, "%d:%02d", t->ms / 60000, t->ms / 1000 % 60); draw_string(s, RUNS_X + 300.0f, ty, 3.0f);
-        snprintf(s, sizeof s, "LEVEL %d", t->level); draw_string(tr(s), RUNS_X + 420.0f, ty, 3.0f);
-        snprintf(s, sizeof s, "%d KILLS", t->kills); draw_string(tr(s), RUNS_X + 590.0f, ty, 3.0f);
+        snprintf(s, sizeof s, "LEVEL %d", t->level); draw_string(tr(s), RUNS_X + 420.0f, ty, lang_fit(tr(s), 3.0f, 160.0f));
+        snprintf(s, sizeof s, "%d KILLS", t->kills); draw_string(tr(s), RUNS_X + 590.0f, ty, lang_fit(tr(s), 3.0f, 200.0f));
         glColor3f(1.0f, 0.85f, 0.3f); snprintf(s, sizeof s, "%d", t->score); draw_string(s, RUNS_X + 800.0f, ty, 3.0f);
     }
     float foot = runs_row_y(tape_rows()) - 14.0f;

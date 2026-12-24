@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <math.h>
 
-char * say_in(int, char *, char *, char *, char *, char *);
+char * say_in(int, char *, char *, char *, char *, char *, char *, char *, char *, char *, char *, char *, char *, char *);
 char * words_page_0(int, int);
 char * words_page_1(int, int);
 char * words_page_2(int, int);
@@ -21,7 +21,7 @@ char * words_page_11(int, int);
 int words_count();
 char * words_get(int, int);
 
-char * say_in(int l __attribute__((unused)), char * en __attribute__((unused)), char * es __attribute__((unused)), char * fr __attribute__((unused)), char * de __attribute__((unused)), char * pt __attribute__((unused))) {
+char * say_in(int l __attribute__((unused)), char * en __attribute__((unused)), char * es __attribute__((unused)), char * fr __attribute__((unused)), char * de __attribute__((unused)), char * pt __attribute__((unused)), char * hans __attribute__((unused)), char * hant __attribute__((unused)), char * ja __attribute__((unused)), char * ko __attribute__((unused)), char * th __attribute__((unused)), char * vi __attribute__((unused)), char * id __attribute__((unused)), char * hi __attribute__((unused))) {
     if ((l == 1)) {
     return es;
     } else {
@@ -34,7 +34,39 @@ char * say_in(int l __attribute__((unused)), char * en __attribute__((unused)), 
     if ((l == 4)) {
     return pt;
     } else {
+    if ((l == 5)) {
+    return hans;
+    } else {
+    if ((l == 6)) {
+    return hant;
+    } else {
+    if ((l == 7)) {
+    return ja;
+    } else {
+    if ((l == 8)) {
+    return ko;
+    } else {
+    if ((l == 9)) {
+    return th;
+    } else {
+    if ((l == 10)) {
+    return vi;
+    } else {
+    if ((l == 11)) {
+    return id;
+    } else {
+    if ((l == 12)) {
+    return hi;
+    } else {
     return en;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -43,100 +75,100 @@ char * say_in(int l __attribute__((unused)), char * en __attribute__((unused)), 
 
 char * words_page_0(int i __attribute__((unused)), int l __attribute__((unused))) {
     if ((i == 0)) {
-    return say_in(l, "PLAY", "JUGAR", "JOUER", "SPIELEN", "JOGAR");
+    return say_in(l, "PLAY", "JUGAR", "JOUER", "SPIELEN", "JOGAR", "开始", "開始", "プレイ", "플레이", "เล่น", "CHƠI", "MAIN", "खेलें");
     } else {
     if ((i == 1)) {
-    return say_in(l, "RUNS", "PARTIDAS", "PARTIES", "RUNS", "PARTIDAS");
+    return say_in(l, "RUNS", "PARTIDAS", "PARTIES", "RUNS", "PARTIDAS", "战绩", "戰績", "記録", "기록", "ประวัติ", "CÁC LƯỢT", "RIWAYAT", "पिछले खेल");
     } else {
     if ((i == 2)) {
-    return say_in(l, "CLICK OR PRESS ENTER", "HAZ CLIC O PULSA ENTER", "CLIQUE OU APPUIE SUR ENTRÉE", "KLICK ODER DRÜCK ENTER", "CLIQUE OU APERTE ENTER");
+    return say_in(l, "CLICK OR PRESS ENTER", "HAZ CLIC O PULSA ENTER", "CLIQUE OU APPUIE SUR ENTRÉE", "KLICK ODER DRÜCK ENTER", "CLIQUE OU APERTE ENTER", "点击或按 ENTER", "點擊或按 ENTER", "クリックまたは ENTER", "클릭 또는 ENTER", "คลิกหรือกด ENTER", "NHẤP HOẶC NHẤN ENTER", "KLIK ATAU TEKAN ENTER", "क्लिक करें या ENTER दबाएँ");
     } else {
     if ((i == 3)) {
-    return say_in(l, "%d RECORDED, %d MB. PICK ONE TO WATCH IT", "%d GRABADAS, %d MB. ELIGE UNA PARA VERLA", "%d ENREGISTRÉES, %d MO. CHOISIS-EN UNE", "%d AUFGENOMMEN, %d MB. WÄHL EINEN AUS", "%d GRAVADAS, %d MB. ESCOLHA UMA PARA VER");
+    return say_in(l, "%d RECORDED, %d MB. PICK ONE TO WATCH IT", "%d GRABADAS, %d MB. ELIGE UNA PARA VERLA", "%d ENREGISTRÉES, %d MO. CHOISIS-EN UNE", "%d AUFGENOMMEN, %d MB. WÄHL EINEN AUS", "%d GRAVADAS, %d MB. ESCOLHA UMA PARA VER", "已录制 %d 局，%d MB。选一局回看", "已錄製 %d 局，%d MB。選一局回看", "%d 件録画、%d MB。見たいものを選ぶ", "%d개 녹화, %d MB. 볼 것을 고르세요", "บันทึกแล้ว %d รอบ, %d MB เลือกดูได้เลย", "ĐÃ GHI %d LƯỢT, %d MB. CHỌN MỘT ĐỂ XEM", "%d TEREKAM, %d MB. PILIH SATU UNTUK DITONTON", "%d रिकॉर्ड, %d MB। देखने के लिए एक चुनें");
     } else {
     if ((i == 4)) {
-    return say_in(l, "NOTHING YET. EVERY RUN YOU PLAY IS KEPT HERE.", "NADA AÚN. AQUÍ SE GUARDA CADA PARTIDA.", "RIEN ENCORE. CHAQUE PARTIE EST GARDÉE ICI.", "NOCH NICHTS. JEDER RUN WIRD HIER GESPEICHERT.", "NADA AINDA. TODA PARTIDA FICA GUARDADA AQUI.");
+    return say_in(l, "NOTHING YET. EVERY RUN YOU PLAY IS KEPT HERE.", "NADA AÚN. AQUÍ SE GUARDA CADA PARTIDA.", "RIEN ENCORE. CHAQUE PARTIE EST GARDÉE ICI.", "NOCH NICHTS. JEDER RUN WIRD HIER GESPEICHERT.", "NADA AINDA. TODA PARTIDA FICA GUARDADA AQUI.", "还没有。你玩的每一局都会保存在这里。", "還沒有。你玩的每一局都會保存在這裡。", "まだありません。遊んだ記録はすべてここに残ります。", "아직 없습니다. 플레이한 판은 모두 여기에 남습니다.", "ยังไม่มี ทุกรอบที่เล่นจะเก็บไว้ที่นี่", "CHƯA CÓ GÌ. MỌI LƯỢT CHƠI ĐỀU ĐƯỢC LƯU Ở ĐÂY.", "BELUM ADA. SETIAP PERMAINANMU DISIMPAN DI SINI.", "अभी कुछ नहीं। आपका हर खेल यहाँ सहेजा जाता है।");
     } else {
     if ((i == 5)) {
-    return say_in(l, "THIS ONE CANNOT BE READ", "ESTA NO SE PUEDE LEER", "CELLE-CI EST ILLISIBLE", "DER HIER IST NICHT LESBAR", "ESTA NÃO PODE SER LIDA");
+    return say_in(l, "THIS ONE CANNOT BE READ", "ESTA NO SE PUEDE LEER", "CELLE-CI EST ILLISIBLE", "DER HIER IST NICHT LESBAR", "ESTA NÃO PODE SER LIDA", "这一局无法读取", "這一局無法讀取", "この記録は読み込めません", "이 기록은 읽을 수 없습니다", "อ่านรอบนี้ไม่ได้", "KHÔNG ĐỌC ĐƯỢC LƯỢT NÀY", "YANG INI TIDAK BISA DIBACA", "इसे पढ़ा नहीं जा सका");
     } else {
     if ((i == 6)) {
-    return say_in(l, "ITS CITY WOULD NOT BUILD", "SU CIUDAD NO SE PUDO CONSTRUIR", "SA VILLE N'A PAS PU ÊTRE CONSTRUITE", "SEINE STADT LIESS SICH NICHT BAUEN", "A CIDADE DELA NÃO PÔDE SER CRIADA");
+    return say_in(l, "ITS CITY WOULD NOT BUILD", "SU CIUDAD NO SE PUDO CONSTRUIR", "SA VILLE N'A PAS PU ÊTRE CONSTRUITE", "SEINE STADT LIESS SICH NICHT BAUEN", "A CIDADE DELA NÃO PÔDE SER CRIADA", "无法重建它的城市", "無法重建它的城市", "この街を再現できませんでした", "이 도시를 만들 수 없습니다", "สร้างเมืองของรอบนี้ไม่ได้", "KHÔNG DỰNG LẠI ĐƯỢC THÀNH PHỐ", "KOTANYA GAGAL DIBANGUN", "इसका शहर नहीं बन सका");
     } else {
     if ((i == 7)) {
-    return say_in(l, "CUT SHORT", "CORTADA", "COUPÉE", "ABGEBROCHEN", "CORTADA");
+    return say_in(l, "CUT SHORT", "CORTADA", "COUPÉE", "ABGEBROCHEN", "CORTADA", "中断", "中斷", "中断", "중단됨", "ขาดตอน", "BỊ CẮT NGANG", "TERPUTUS", "अधूरा");
     } else {
     if ((i == 8)) {
-    return say_in(l, "LEVEL %d", "NIVEL %d", "NIVEAU %d", "STUFE %d", "NÍVEL %d");
+    return say_in(l, "LEVEL %d", "NIVEL %d", "NIVEAU %d", "STUFE %d", "NÍVEL %d", "等级 %d", "等級 %d", "レベル %d", "레벨 %d", "เลเวล %d", "CẤP %d", "LEVEL %d", "स्तर %d");
     } else {
     if ((i == 9)) {
-    return say_in(l, "%d KILLS", "%d BAJAS", "%d TUÉS", "%d KILLS", "%d ABATES");
+    return say_in(l, "%d KILLS", "%d BAJAS", "%d TUÉS", "%d KILLS", "%d ABATES", "击杀 %d", "擊殺 %d", "キル %d", "%d킬", "ฆ่า %d", "HẠ %d", "%d KILL", "%d शिकार");
     } else {
     if ((i == 10)) {
-    return say_in(l, "BACK", "VOLVER", "RETOUR", "ZURÜCK", "VOLTAR");
+    return say_in(l, "BACK", "VOLVER", "RETOUR", "ZURÜCK", "VOLTAR", "返回", "返回", "戻る", "뒤로", "กลับ", "QUAY LẠI", "KEMBALI", "वापस");
     } else {
     if ((i == 11)) {
-    return say_in(l, "NEWER", "NUEVAS", "RÉCENTES", "NEUERE", "NOVAS");
+    return say_in(l, "NEWER", "NUEVAS", "RÉCENTES", "NEUERE", "NOVAS", "较新", "較新", "新しい", "최신", "ใหม่กว่า", "MỚI HƠN", "TERBARU", "नए");
     } else {
     if ((i == 12)) {
-    return say_in(l, "OLDER", "VIEJAS", "ANCIENNES", "ÄLTERE", "ANTIGAS");
+    return say_in(l, "OLDER", "VIEJAS", "ANCIENNES", "ÄLTERE", "ANTIGAS", "较旧", "較舊", "古い", "이전", "เก่ากว่า", "CŨ HƠN", "TERLAMA", "पुराने");
     } else {
     if ((i == 13)) {
-    return say_in(l, "HELD", "EN PAUSA", "EN PAUSE", "ANGEHALTEN", "PARADO");
+    return say_in(l, "HELD", "EN PAUSA", "EN PAUSE", "ANGEHALTEN", "PARADO", "已暂停", "已暫停", "停止中", "멈춤", "หยุดอยู่", "TẠM DỪNG", "DIJEDA", "रुका हुआ");
     } else {
     if ((i == 14)) {
-    return say_in(l, "REPLAY", "REPETICIÓN", "REPLAY", "REPLAY", "REPLAY");
+    return say_in(l, "REPLAY", "REPETICIÓN", "REPLAY", "REPLAY", "REPLAY", "回放", "重播", "リプレイ", "리플레이", "รีเพลย์", "XEM LẠI", "TAYANGAN ULANG", "रीप्ले");
     } else {
     if ((i == 15)) {
-    return say_in(l, "HOLD", "PAUSA", "PAUSE", "ANHALTEN", "PAUSAR");
+    return say_in(l, "HOLD", "PAUSA", "PAUSE", "ANHALTEN", "PAUSAR", "暂停", "暫停", "停止", "일시정지", "หยุด", "DỪNG", "JEDA", "रोकें");
     } else {
     if ((i == 16)) {
-    return say_in(l, "SPACE: %s    ESC: BACK", "ESPACIO: %s    ESC: VOLVER", "ESPACE : %s    ÉCHAP : RETOUR", "LEERTASTE: %s    ESC: ZURÜCK", "ESPAÇO: %s    ESC: VOLTAR");
+    return say_in(l, "SPACE: %s    ESC: BACK", "ESPACIO: %s    ESC: VOLVER", "ESPACE : %s    ÉCHAP : RETOUR", "LEERTASTE: %s    ESC: ZURÜCK", "ESPAÇO: %s    ESC: VOLTAR", "空格：%s    ESC：返回", "空白鍵：%s    ESC：返回", "スペース：%s    ESC：戻る", "스페이스: %s    ESC: 뒤로", "SPACE: %s    ESC: กลับ", "SPACE: %s    ESC: QUAY LẠI", "SPASI: %s    ESC: KEMBALI", "SPACE: %s    ESC: वापस");
     } else {
     if ((i == 17)) {
-    return say_in(l, "TAP: %s    BACK KEY: LEAVE", "TOCA: %s    ATRÁS: SALIR", "TOUCHE : %s    RETOUR : QUITTER", "TIPPEN: %s    ZURÜCK-TASTE: RAUS", "TOQUE: %s    VOLTAR: SAIR");
+    return say_in(l, "TAP: %s    BACK KEY: LEAVE", "TOCA: %s    ATRÁS: SALIR", "TOUCHE : %s    RETOUR : QUITTER", "TIPPEN: %s    ZURÜCK-TASTE: RAUS", "TOQUE: %s    VOLTAR: SAIR", "点按：%s    返回键：离开", "點按：%s    返回鍵：離開", "タップ：%s    戻るキー：終了", "탭: %s    뒤로 키: 나가기", "แตะ: %s    ปุ่มกลับ: ออก", "CHẠM: %s    PHÍM QUAY LẠI: THOÁT", "KETUK: %s    TOMBOL KEMBALI: KELUAR", "टैप: %s    बैक बटन: बाहर");
     } else {
     if ((i == 18)) {
-    return say_in(l, "JAN", "ENE", "JAN", "JAN", "JAN");
+    return say_in(l, "JAN", "ENE", "JAN", "JAN", "JAN", "1月", "1月", "1月", "1월", "ม.ค.", "TH1", "JAN", "जन");
     } else {
     if ((i == 19)) {
-    return say_in(l, "FEB", "FEB", "FÉV", "FEB", "FEV");
+    return say_in(l, "FEB", "FEB", "FÉV", "FEB", "FEV", "2月", "2月", "2月", "2월", "ก.พ.", "TH2", "FEB", "फ़र");
     } else {
     if ((i == 20)) {
-    return say_in(l, "MAR", "MAR", "MARS", "MÄR", "MAR");
+    return say_in(l, "MAR", "MAR", "MARS", "MÄR", "MAR", "3月", "3月", "3月", "3월", "มี.ค.", "TH3", "MAR", "मार्च");
     } else {
     if ((i == 21)) {
-    return say_in(l, "APR", "ABR", "AVR", "APR", "ABR");
+    return say_in(l, "APR", "ABR", "AVR", "APR", "ABR", "4月", "4月", "4月", "4월", "เม.ย.", "TH4", "APR", "अप्रै");
     } else {
     if ((i == 22)) {
-    return say_in(l, "MAY", "MAY", "MAI", "MAI", "MAI");
+    return say_in(l, "MAY", "MAY", "MAI", "MAI", "MAI", "5月", "5月", "5月", "5월", "พ.ค.", "TH5", "MEI", "मई");
     } else {
     if ((i == 23)) {
-    return say_in(l, "JUN", "JUN", "JUIN", "JUN", "JUN");
+    return say_in(l, "JUN", "JUN", "JUIN", "JUN", "JUN", "6月", "6月", "6月", "6월", "มิ.ย.", "TH6", "JUN", "जून");
     } else {
     if ((i == 24)) {
-    return say_in(l, "JUL", "JUL", "JUIL", "JUL", "JUL");
+    return say_in(l, "JUL", "JUL", "JUIL", "JUL", "JUL", "7月", "7月", "7月", "7월", "ก.ค.", "TH7", "JUL", "जुला");
     } else {
     if ((i == 25)) {
-    return say_in(l, "AUG", "AGO", "AOÛT", "AUG", "AGO");
+    return say_in(l, "AUG", "AGO", "AOÛT", "AUG", "AGO", "8月", "8月", "8月", "8월", "ส.ค.", "TH8", "AGU", "अग");
     } else {
     if ((i == 26)) {
-    return say_in(l, "SEP", "SEP", "SEPT", "SEP", "SET");
+    return say_in(l, "SEP", "SEP", "SEPT", "SEP", "SET", "9月", "9月", "9月", "9월", "ก.ย.", "TH9", "SEP", "सित");
     } else {
     if ((i == 27)) {
-    return say_in(l, "OCT", "OCT", "OCT", "OKT", "OUT");
+    return say_in(l, "OCT", "OCT", "OCT", "OKT", "OUT", "10月", "10月", "10月", "10월", "ต.ค.", "TH10", "OKT", "अक्टू");
     } else {
     if ((i == 28)) {
-    return say_in(l, "NOV", "NOV", "NOV", "NOV", "NOV");
+    return say_in(l, "NOV", "NOV", "NOV", "NOV", "NOV", "11月", "11月", "11月", "11월", "พ.ย.", "TH11", "NOV", "नव");
     } else {
     if ((i == 29)) {
-    return say_in(l, "DEC", "DIC", "DÉC", "DEZ", "DEZ");
+    return say_in(l, "DEC", "DIC", "DÉC", "DEZ", "DEZ", "12月", "12月", "12月", "12월", "ธ.ค.", "TH12", "DES", "दिस");
     } else {
     if ((i == 30)) {
-    return say_in(l, "PAUSED", "EN PAUSA", "EN PAUSE", "PAUSE", "PAUSADO");
+    return say_in(l, "PAUSED", "EN PAUSA", "EN PAUSE", "PAUSE", "PAUSADO", "已暂停", "已暫停", "ポーズ", "일시정지", "หยุดชั่วคราว", "TẠM DỪNG", "JEDA", "विराम");
     } else {
     if ((i == 31)) {
-    return say_in(l, "RESUME", "CONTINUAR", "REPRENDRE", "WEITER", "CONTINUAR");
+    return say_in(l, "RESUME", "CONTINUAR", "REPRENDRE", "WEITER", "CONTINUAR", "继续", "繼續", "再開", "계속하기", "เล่นต่อ", "TIẾP TỤC", "LANJUTKAN", "जारी रखें");
     } else {
     return "";
     }
@@ -175,100 +207,100 @@ char * words_page_0(int i __attribute__((unused)), int l __attribute__((unused))
 
 char * words_page_1(int i __attribute__((unused)), int l __attribute__((unused))) {
     if ((i == 32)) {
-    return say_in(l, "QUIT TO LOBBY", "SALIR AL MENÚ", "RETOUR AU MENU", "ZURÜCK ZUM MENÜ", "SAIR PARA O MENU");
+    return say_in(l, "QUIT TO LOBBY", "SALIR AL MENÚ", "RETOUR AU MENU", "ZURÜCK ZUM MENÜ", "SAIR PARA O MENU", "退出到主菜单", "退出到主選單", "メニューに戻る", "메뉴로 나가기", "กลับเมนูหลัก", "VỀ MENU CHÍNH", "KE MENU UTAMA", "मुख्य मेनू पर जाएँ");
     } else {
     if ((i == 33)) {
-    return say_in(l, "KEY BINDINGS", "CONTROLES", "COMMANDES", "TASTENBELEGUNG", "CONTROLES");
+    return say_in(l, "KEY BINDINGS", "CONTROLES", "COMMANDES", "TASTENBELEGUNG", "CONTROLES", "按键设置", "按鍵設定", "キー設定", "키 설정", "ตั้งค่าปุ่ม", "GÁN PHÍM", "PENGATURAN TOMBOL", "बटन सेटिंग");
     } else {
     if ((i == 34)) {
-    return say_in(l, "BULLET HOLES: %s", "AGUJEROS DE BALA: %s", "IMPACTS DE BALLES : %s", "EINSCHUSSLÖCHER: %s", "BURACOS DE BALA: %s");
+    return say_in(l, "BULLET HOLES: %s", "AGUJEROS DE BALA: %s", "IMPACTS DE BALLES : %s", "EINSCHUSSLÖCHER: %s", "BURACOS DE BALA: %s", "弹孔：%s", "彈孔：%s", "弾痕：%s", "탄흔: %s", "รอยกระสุน: %s", "LỖ ĐẠN: %s", "LUBANG PELURU: %s", "गोलियों के निशान: %s");
     } else {
     if ((i == 35)) {
-    return say_in(l, "BRICK DEBRIS: %s", "ESCOMBROS: %s", "DÉBRIS : %s", "TRÜMMER: %s", "DESTROÇOS: %s");
+    return say_in(l, "BRICK DEBRIS: %s", "ESCOMBROS: %s", "DÉBRIS : %s", "TRÜMMER: %s", "DESTROÇOS: %s", "碎砖：%s", "碎磚：%s", "がれき：%s", "벽돌 파편: %s", "เศษอิฐ: %s", "MẢNH GẠCH: %s", "PUING BATA: %s", "ईंटों का मलबा: %s");
     } else {
     if ((i == 36)) {
-    return say_in(l, "AMBIENT LIGHT: [%*]", "LUZ AMBIENTE: [%*]", "LUMIÈRE AMBIANTE : [%*]", "UMGEBUNGSLICHT: [%*]", "LUZ AMBIENTE: [%*]");
+    return say_in(l, "AMBIENT LIGHT: [%*]", "LUZ AMBIENTE: [%*]", "LUMIÈRE AMBIANTE : [%*]", "UMGEBUNGSLICHT: [%*]", "LUZ AMBIENTE: [%*]", "环境光：[%*]", "環境光：[%*]", "環境光：[%*]", "주변광: [%*]", "แสงโดยรอบ: [%*]", "ÁNH SÁNG NỀN: [%*]", "CAHAYA SEKITAR: [%*]", "आसपास की रोशनी: [%*]");
     } else {
     if ((i == 37)) {
-    return say_in(l, "FULLSCREEN: %s", "PANTALLA COMPLETA: %s", "PLEIN ÉCRAN : %s", "VOLLBILD: %s", "TELA CHEIA: %s");
+    return say_in(l, "FULLSCREEN: %s", "PANTALLA COMPLETA: %s", "PLEIN ÉCRAN : %s", "VOLLBILD: %s", "TELA CHEIA: %s", "全屏：%s", "全螢幕：%s", "全画面：%s", "전체 화면: %s", "เต็มจอ: %s", "TOÀN MÀN HÌNH: %s", "LAYAR PENUH: %s", "पूरी स्क्रीन: %s");
     } else {
     if ((i == 38)) {
-    return say_in(l, "BROADCAST CAMERAS: %s", "CÁMARAS DE EMISIÓN: %s", "CAMÉRAS DE DIFFUSION : %s", "ÜBERTRAGUNGSKAMERAS: %s", "CÂMERAS DE TRANSMISSÃO: %s");
+    return say_in(l, "BROADCAST CAMERAS: %s", "CÁMARAS DE EMISIÓN: %s", "CAMÉRAS DE DIFFUSION : %s", "ÜBERTRAGUNGSKAMERAS: %s", "CÂMERAS DE TRANSMISSÃO: %s", "转播镜头：%s", "轉播鏡頭：%s", "中継カメラ：%s", "중계 카메라: %s", "กล้องถ่ายทอด: %s", "CAMERA PHÁT SÓNG: %s", "KAMERA SIARAN: %s", "प्रसारण कैमरे: %s");
     } else {
     if ((i == 39)) {
-    return say_in(l, "STREAM OUT: %s", "EMISIÓN: %s", "DIFFUSION : %s", "STREAM: %s", "TRANSMISSÃO: %s");
+    return say_in(l, "STREAM OUT: %s", "EMISIÓN: %s", "DIFFUSION : %s", "STREAM: %s", "TRANSMISSÃO: %s", "直播输出：%s", "直播輸出：%s", "配信：%s", "방송 송출: %s", "สตรีม: %s", "PHÁT TRỰC TIẾP: %s", "SIARAN LANGSUNG: %s", "स्ट्रीम: %s");
     } else {
     if ((i == 40)) {
-    return say_in(l, "STREAM GRADE: %s", "COLOR DE IMAGEN: %s", "ÉTALONNAGE : %s", "BILDLOOK: %s", "COR DA IMAGEM: %s");
+    return say_in(l, "STREAM GRADE: %s", "COLOR DE IMAGEN: %s", "ÉTALONNAGE : %s", "BILDLOOK: %s", "COR DA IMAGEM: %s", "画面风格：%s", "畫面風格：%s", "映像の色調：%s", "화면 색감: %s", "โทนภาพ: %s", "TÔNG HÌNH: %s", "GAYA GAMBAR: %s", "तस्वीर का रंग: %s");
     } else {
     if ((i == 41)) {
-    return say_in(l, "STREAM GRADE: %s (LIGHT)", "COLOR DE IMAGEN: %s (LIGERO)", "ÉTALONNAGE : %s (LÉGER)", "BILDLOOK: %s (LEICHT)", "COR DA IMAGEM: %s (LEVE)");
+    return say_in(l, "STREAM GRADE: %s (LIGHT)", "COLOR DE IMAGEN: %s (LIGERO)", "ÉTALONNAGE : %s (LÉGER)", "BILDLOOK: %s (LEICHT)", "COR DA IMAGEM: %s (LEVE)", "画面风格：%s（轻量）", "畫面風格：%s（輕量）", "映像の色調：%s（軽量）", "화면 색감: %s (가볍게)", "โทนภาพ: %s (เบา)", "TÔNG HÌNH: %s (NHẸ)", "GAYA GAMBAR: %s (RINGAN)", "तस्वीर का रंग: %s (हल्का)");
     } else {
     if ((i == 42)) {
-    return say_in(l, "CAMERA FOLLOW: %s", "LA CÁMARA SIGUE: %s", "SUIVI CAMÉRA : %s", "KAMERA FOLGT: %s", "CÂMERA SEGUE: %s");
+    return say_in(l, "CAMERA FOLLOW: %s", "LA CÁMARA SIGUE: %s", "SUIVI CAMÉRA : %s", "KAMERA FOLGT: %s", "CÂMERA SEGUE: %s", "镜头跟随：%s", "鏡頭跟隨：%s", "カメラ追従：%s", "카메라 따라가기: %s", "กล้องตาม: %s", "CAMERA BÁM THEO: %s", "KAMERA MENGIKUTI: %s", "कैमरा पीछे चले: %s");
     } else {
     if ((i == 43)) {
-    return say_in(l, "CAMERA RECENTER: %s", "CENTRAR CÁMARA: %s", "RECENTRAGE CAMÉRA : %s", "KAMERA ZENTRIEREN: %s", "CENTRALIZAR CÂMERA: %s");
+    return say_in(l, "CAMERA RECENTER: %s", "CENTRAR CÁMARA: %s", "RECENTRAGE CAMÉRA : %s", "KAMERA ZENTRIEREN: %s", "CENTRALIZAR CÂMERA: %s", "镜头回正：%s", "鏡頭回正：%s", "カメラ復帰：%s", "카메라 되돌리기: %s", "กล้องกลับกลาง: %s", "CAMERA VỀ GIỮA: %s", "KAMERA KE TENGAH: %s", "कैमरा बीच में: %s");
     } else {
     if ((i == 44)) {
-    return say_in(l, "CAMERA TERRAIN: %s", "CÁMARA Y TERRENO: %s", "CAMÉRA ET TERRAIN : %s", "KAMERA UND GELÄNDE: %s", "CÂMERA E TERRENO: %s");
+    return say_in(l, "CAMERA TERRAIN: %s", "CÁMARA Y TERRENO: %s", "CAMÉRA ET TERRAIN : %s", "KAMERA UND GELÄNDE: %s", "CÂMERA E TERRENO: %s", "镜头贴合地形：%s", "鏡頭貼合地形：%s", "カメラと地形：%s", "카메라 지형 맞춤: %s", "กล้องตามพื้น: %s", "CAMERA THEO ĐỊA HÌNH: %s", "KAMERA IKUT MEDAN: %s", "कैमरा और ज़मीन: %s");
     } else {
     if ((i == 45)) {
-    return say_in(l, "CAMERA SMOOTHING: %s", "SUAVIZAR CÁMARA: %s", "LISSAGE CAMÉRA : %s", "KAMERAGLÄTTUNG: %s", "SUAVIZAR CÂMERA: %s");
+    return say_in(l, "CAMERA SMOOTHING: %s", "SUAVIZAR CÁMARA: %s", "LISSAGE CAMÉRA : %s", "KAMERAGLÄTTUNG: %s", "SUAVIZAR CÂMERA: %s", "镜头平滑：%s", "鏡頭平滑：%s", "カメラのなめらかさ：%s", "카메라 부드럽게: %s", "ความนุ่มของกล้อง: %s", "CAMERA MƯỢT: %s", "KEHALUSAN KAMERA: %s", "कैमरे की नरमी: %s");
     } else {
     if ((i == 46)) {
-    return say_in(l, "CLICK TO MOVE: %s", "CLIC PARA MOVERSE: %s", "CLIC POUR BOUGER : %s", "KLICK ZUM LAUFEN: %s", "CLIQUE PARA MOVER: %s");
+    return say_in(l, "CLICK TO MOVE: %s", "CLIC PARA MOVERSE: %s", "CLIC POUR BOUGER : %s", "KLICK ZUM LAUFEN: %s", "CLIQUE PARA MOVER: %s", "点击移动：%s", "點擊移動：%s", "クリック移動：%s", "클릭 이동: %s", "คลิกเพื่อเดิน: %s", "NHẤP ĐỂ ĐI: %s", "KLIK UNTUK JALAN: %s", "क्लिक से चलें: %s");
     } else {
     if ((i == 47)) {
-    return say_in(l, "ESC: RESUME   ENTER: SELECT   LEFT/RIGHT: ADJUST", "ESC: SEGUIR   ENTER: ELEGIR   IZQ/DER: AJUSTAR", "ÉCHAP : REPRENDRE   ENTRÉE : CHOISIR   G/D : RÉGLER", "ESC: WEITER   ENTER: WÄHLEN   LINKS/RECHTS: ÄNDERN", "ESC: VOLTAR   ENTER: ESCOLHER   ESQ/DIR: AJUSTAR");
+    return say_in(l, "ESC: RESUME   ENTER: SELECT   LEFT/RIGHT: ADJUST", "ESC: SEGUIR   ENTER: ELEGIR   IZQ/DER: AJUSTAR", "ÉCHAP : REPRENDRE   ENTRÉE : CHOISIR   G/D : RÉGLER", "ESC: WEITER   ENTER: WÄHLEN   LINKS/RECHTS: ÄNDERN", "ESC: VOLTAR   ENTER: ESCOLHER   ESQ/DIR: AJUSTAR", "ESC：继续   ENTER：选择   左/右：调整", "ESC：繼續   ENTER：選擇   左/右：調整", "ESC：再開   ENTER：決定   左/右：調整", "ESC: 계속   ENTER: 선택   좌/우: 조절", "ESC: เล่นต่อ   ENTER: เลือก   ซ้าย/ขวา: ปรับ", "ESC: TIẾP TỤC   ENTER: CHỌN   TRÁI/PHẢI: CHỈNH", "ESC: LANJUT   ENTER: PILIH   KIRI/KANAN: ATUR", "ESC: जारी   ENTER: चुनें   बाएँ/दाएँ: बदलें");
     } else {
     if ((i == 48)) {
-    return say_in(l, "ON", "SÍ", "OUI", "AN", "SIM");
+    return say_in(l, "ON", "SÍ", "OUI", "AN", "SIM", "开", "開", "オン", "켬", "เปิด", "BẬT", "NYALA", "चालू");
     } else {
     if ((i == 49)) {
-    return say_in(l, "OFF", "NO", "NON", "AUS", "NÃO");
+    return say_in(l, "OFF", "NO", "NON", "AUS", "NÃO", "关", "關", "オフ", "끔", "ปิด", "TẮT", "MATI", "बंद");
     } else {
     if ((i == 50)) {
-    return "AUTO";
+    return say_in(l, "AUTO", "AUTO", "AUTO", "AUTO", "AUTO", "自动", "自動", "自動", "자동", "อัตโนมัติ", "TỰ ĐỘNG", "OTOMATIS", "अपने आप");
     } else {
     if ((i == 51)) {
-    return say_in(l, "MANUAL", "MANUAL", "MANUEL", "MANUELL", "MANUAL");
+    return say_in(l, "MANUAL", "MANUAL", "MANUEL", "MANUELL", "MANUAL", "手动", "手動", "手動", "수동", "ปรับเอง", "THỦ CÔNG", "MANUAL", "ख़ुद");
     } else {
     if ((i == 52)) {
-    return say_in(l, "LIVE", "EN VIVO", "EN DIRECT", "LIVE", "AO VIVO");
+    return say_in(l, "LIVE", "EN VIVO", "EN DIRECT", "LIVE", "AO VIVO", "直播中", "直播中", "配信中", "방송 중", "กำลังสด", "ĐANG PHÁT", "SEDANG SIARAN", "लाइव");
     } else {
     if ((i == 53)) {
-    return say_in(l, "CRISP", "NÍTIDO", "NET", "SCHARF", "NÍTIDO");
+    return say_in(l, "CRISP", "NÍTIDO", "NET", "SCHARF", "NÍTIDO", "清晰", "清晰", "くっきり", "선명", "คมชัด", "SẮC NÉT", "TAJAM", "साफ़");
     } else {
     if ((i == 54)) {
-    return say_in(l, "CINEMATIC", "CINE", "CINÉMA", "KINO", "CINEMA");
+    return say_in(l, "CINEMATIC", "CINE", "CINÉMA", "KINO", "CINEMA", "电影", "電影", "映画", "영화", "ภาพยนตร์", "ĐIỆN ẢNH", "SINEMATIK", "सिनेमा");
     } else {
     if ((i == 55)) {
-    return say_in(l, "GRITTY", "CRUDO", "BRUT", "RAU", "CRU");
+    return say_in(l, "GRITTY", "CRUDO", "BRUT", "RAU", "CRU", "粗粝", "粗獷", "粗め", "거친", "ดิบ", "THÔ", "KASAR", "खुरदरा");
     } else {
     if ((i == 56)) {
-    return say_in(l, "RETRO", "RETRO", "RÉTRO", "RETRO", "RETRÔ");
+    return say_in(l, "RETRO", "RETRO", "RÉTRO", "RETRO", "RETRÔ", "复古", "復古", "レトロ", "복고", "ย้อนยุค", "HOÀI CỔ", "RETRO", "पुराना अंदाज़");
     } else {
     if ((i == 57)) {
-    return say_in(l, "FREE", "LIBRE", "LIBRE", "FREI", "LIVRE");
+    return say_in(l, "FREE", "LIBRE", "LIBRE", "FREI", "LIVRE", "自由", "自由", "自由", "자유", "อิสระ", "TỰ DO", "BEBAS", "आज़ाद");
     } else {
     if ((i == 58)) {
-    return say_in(l, "BEHIND WHEN MOVING", "DETRÁS AL MOVERTE", "DERRIÈRE EN MARCHE", "BEIM LAUFEN DAHINTER", "ATRÁS AO ANDAR");
+    return say_in(l, "BEHIND WHEN MOVING", "DETRÁS AL MOVERTE", "DERRIÈRE EN MARCHE", "BEIM LAUFEN DAHINTER", "ATRÁS AO ANDAR", "移动时在身后", "移動時在身後", "移動中は背後", "이동 중 뒤에서", "อยู่หลังเมื่อเดิน", "PHÍA SAU KHI ĐI", "DI BELAKANG SAAT JALAN", "चलते समय पीछे");
     } else {
     if ((i == 59)) {
-    return say_in(l, "ALWAYS BEHIND", "SIEMPRE DETRÁS", "TOUJOURS DERRIÈRE", "IMMER DAHINTER", "SEMPRE ATRÁS");
+    return say_in(l, "ALWAYS BEHIND", "SIEMPRE DETRÁS", "TOUJOURS DERRIÈRE", "IMMER DAHINTER", "SEMPRE ATRÁS", "始终在身后", "始終在身後", "常に背後", "항상 뒤에서", "อยู่หลังเสมอ", "LUÔN PHÍA SAU", "SELALU DI BELAKANG", "हमेशा पीछे");
     } else {
     if ((i == 60)) {
-    return say_in(l, "SLOW", "LENTO", "LENT", "LANGSAM", "LENTO");
+    return say_in(l, "SLOW", "LENTO", "LENT", "LANGSAM", "LENTO", "慢", "慢", "遅い", "느리게", "ช้า", "CHẬM", "LAMBAT", "धीमा");
     } else {
     if ((i == 61)) {
-    return "NORMAL";
+    return say_in(l, "NORMAL", "NORMAL", "NORMAL", "NORMAL", "NORMAL", "普通", "普通", "普通", "보통", "ปกติ", "THƯỜNG", "NORMAL", "सामान्य");
     } else {
     if ((i == 62)) {
-    return say_in(l, "FAST", "RÁPIDO", "RAPIDE", "SCHNELL", "RÁPIDO");
+    return say_in(l, "FAST", "RÁPIDO", "RAPIDE", "SCHNELL", "RÁPIDO", "快", "快", "速い", "빠르게", "เร็ว", "NHANH", "CEPAT", "तेज़");
     } else {
     if ((i == 63)) {
-    return say_in(l, "SLOPE", "PENDIENTE", "PENTE", "GEFÄLLE", "INCLINAÇÃO");
+    return say_in(l, "SLOPE", "PENDIENTE", "PENTE", "GEFÄLLE", "INCLINAÇÃO", "坡度", "坡度", "傾斜", "경사", "ความชัน", "ĐỘ DỐC", "LERENG", "ढलान");
     } else {
     return "";
     }
@@ -307,100 +339,100 @@ char * words_page_1(int i __attribute__((unused)), int l __attribute__((unused))
 
 char * words_page_2(int i __attribute__((unused)), int l __attribute__((unused))) {
     if ((i == 64)) {
-    return say_in(l, "LOW", "BAJO", "FAIBLE", "NIEDRIG", "BAIXO");
+    return say_in(l, "LOW", "BAJO", "FAIBLE", "NIEDRIG", "BAIXO", "低", "低", "弱", "낮음", "ต่ำ", "THẤP", "RENDAH", "कम");
     } else {
     if ((i == 65)) {
-    return say_in(l, "HIGH", "ALTO", "FORT", "HOCH", "ALTO");
+    return say_in(l, "HIGH", "ALTO", "FORT", "HOCH", "ALTO", "高", "高", "強", "높음", "สูง", "CAO", "TINGGI", "ज़्यादा");
     } else {
     if ((i == 66)) {
-    return say_in(l, "KNIFE", "CUCHILLO", "COUTEAU", "MESSER", "FACA");
+    return say_in(l, "KNIFE", "CUCHILLO", "COUTEAU", "MESSER", "FACA", "小刀", "小刀", "ナイフ", "나이프", "มีด", "DAO", "PISAU", "चाकू");
     } else {
     if ((i == 67)) {
-    return "MAGNUM";
+    return say_in(l, "MAGNUM", "MAGNUM", "MAGNUM", "MAGNUM", "MAGNUM", "马格南", "麥格農", "マグナム", "매그넘", "แม็กนั่ม", "MAGNUM", "MAGNUM", "मैग्नम");
     } else {
     if ((i == 68)) {
-    return say_in(l, "RIFLE", "FUSIL", "FUSIL", "GEWEHR", "FUZIL");
+    return say_in(l, "RIFLE", "FUSIL", "FUSIL", "GEWEHR", "FUZIL", "步枪", "步槍", "ライフル", "소총", "ไรเฟิล", "SÚNG TRƯỜNG", "SENAPAN", "राइफ़ल");
     } else {
     if ((i == 69)) {
-    return say_in(l, "SHOTGUN", "ESCOPETA", "POMPE", "SCHROTFLINTE", "ESCOPETA");
+    return say_in(l, "SHOTGUN", "ESCOPETA", "POMPE", "SCHROTFLINTE", "ESCOPETA", "霰弹枪", "霰彈槍", "ショットガン", "산탄총", "ลูกซอง", "SHOTGUN", "SHOTGUN", "शॉटगन");
     } else {
     if ((i == 70)) {
-    return say_in(l, "SNIPER", "FRANCO", "SNIPER", "SNIPER", "SNIPER");
+    return say_in(l, "SNIPER", "FRANCO", "SNIPER", "SNIPER", "SNIPER", "狙击枪", "狙擊槍", "狙撃銃", "저격총", "สไนเปอร์", "BẮN TỈA", "SNIPER", "स्नाइपर");
     } else {
     if ((i == 71)) {
-    return "KATANA";
+    return say_in(l, "KATANA", "KATANA", "KATANA", "KATANA", "KATANA", "武士刀", "武士刀", "刀", "카타나", "คาตานะ", "KATANA", "KATANA", "कटाना");
     } else {
     if ((i == 72)) {
-    return say_in(l, "LAUNCHER", "LANZACOHETES", "ROQUETTES", "WERFER", "FOGUETES");
+    return say_in(l, "LAUNCHER", "LANZACOHETES", "ROQUETTES", "WERFER", "FOGUETES", "火箭筒", "火箭筒", "ロケラン", "로켓포", "จรวด", "RỐC KÉT", "ROKET", "रॉकेट");
     } else {
     if ((i == 73)) {
-    return say_in(l, "FLASHLIGHT", "LINTERNA", "LAMPE", "TASCHENLAMPE", "LANTERNA");
+    return say_in(l, "FLASHLIGHT", "LINTERNA", "LAMPE", "TASCHENLAMPE", "LANTERNA", "手电筒", "手電筒", "懐中電灯", "손전등", "ไฟฉาย", "ĐÈN PIN", "SENTER", "टॉर्च");
     } else {
     if ((i == 74)) {
-    return say_in(l, "HAMMER", "MARTILLO", "MARTEAU", "HAMMER", "MARTELO");
+    return say_in(l, "HAMMER", "MARTILLO", "MARTEAU", "HAMMER", "MARTELO", "锤子", "鎚子", "ハンマー", "망치", "ค้อน", "BÚA", "PALU", "हथौड़ा");
     } else {
     if ((i == 75)) {
-    return say_in(l, "SPRAY CAN", "AEROSOL", "BOMBE", "SPRÜHDOSE", "SPRAY");
+    return say_in(l, "SPRAY CAN", "AEROSOL", "BOMBE", "SPRÜHDOSE", "SPRAY", "喷漆", "噴漆", "スプレー", "스프레이", "สเปรย์", "SƠN XỊT", "CAT SEMPROT", "स्प्रे");
     } else {
     if ((i == 76)) {
-    return say_in(l, "RELOADING", "RECARGANDO", "RECHARGE", "LÄDT NACH", "RECARREGANDO");
+    return say_in(l, "RELOADING", "RECARGANDO", "RECHARGE", "LÄDT NACH", "RECARREGANDO", "换弹中", "換彈中", "装填中", "장전 중", "รีโหลด", "ĐANG NẠP", "ISI ULANG", "लोडिंग");
     } else {
     if ((i == 77)) {
-    return say_in(l, "FULL", "LLENO", "PLEIN", "VOLL", "CHEIO");
+    return say_in(l, "FULL", "LLENO", "PLEIN", "VOLL", "CHEIO", "满", "滿", "満タン", "가득", "เต็ม", "ĐẦY", "PENUH", "भरा");
     } else {
     if ((i == 78)) {
-    return say_in(l, "JETS", "JETS", "JETS", "JETS", "JATOS");
+    return say_in(l, "JETS", "JETS", "JETS", "JETS", "JATOS", "喷气", "噴射", "ジェット", "제트", "ไอพ่น", "PHẢN LỰC", "JET", "जेट");
     } else {
     if ((i == 79)) {
-    return say_in(l, "RMB", "CLIC DER", "CLIC DR", "RMT", "BOTÃO DIR");
+    return say_in(l, "RMB", "CLIC DER", "CLIC DR", "RMT", "BOTÃO DIR", "右键", "右鍵", "右クリック", "우클릭", "คลิกขวา", "CHUỘT PHẢI", "KLIK KANAN", "राइट क्लिक");
     } else {
     if ((i == 80)) {
-    return say_in(l, "%d  BACK IN %d", "%d  VUELVE EN %d", "%d  DE RETOUR DANS %d", "%d  ZURÜCK IN %d", "%d  VOLTA EM %d");
+    return say_in(l, "%d  BACK IN %d", "%d  VUELVE EN %d", "%d  DE RETOUR DANS %d", "%d  ZURÜCK IN %d", "%d  VOLTA EM %d", "%d  恢复还需 %d", "%d  恢復還需 %d", "%d  回復まで %d", "%d  회복까지 %d", "%d  กลับมาใน %d", "%d  HỒI SAU %d", "%d  PULIH DALAM %d", "%d  वापसी %d में");
     } else {
     if ((i == 81)) {
-    return say_in(l, "GOOD", "BIEN", "BIEN", "GUT", "BOM");
+    return say_in(l, "GOOD", "BIEN", "BIEN", "GUT", "BOM", "不错", "不錯", "よし", "좋아", "ดี", "TỐT", "BAGUS", "बढ़िया");
     } else {
     if ((i == 82)) {
-    return say_in(l, "PERFECT  +1 SLASH", "PERFECTO  +1 CORTE", "PARFAIT  +1 COUP", "PERFEKT  +1 HIEB", "PERFEITO  +1 CORTE");
+    return say_in(l, "PERFECT  +1 SLASH", "PERFECTO  +1 CORTE", "PARFAIT  +1 COUP", "PERFEKT  +1 HIEB", "PERFEITO  +1 CORTE", "完美  +1 斩", "完美  +1 斬", "完璧  +1 斬", "완벽  +1 베기", "เพอร์เฟกต์  +1 ฟัน", "HOÀN HẢO  +1 NHÁT", "SEMPURNA  +1 TEBASAN", "एकदम सही  +1 वार");
     } else {
     if ((i == 83)) {
-    return say_in(l, "PARRY", "PARADA", "PARADE", "PARADE", "APARADA");
+    return say_in(l, "PARRY", "PARADA", "PARADE", "PARADE", "APARADA", "弹开", "彈開", "弾き", "패링", "ปัดป้อง", "GẠT ĐÒN", "TANGKIS", "पैरी");
     } else {
     if ((i == 84)) {
-    return say_in(l, "GUARD BROKEN", "GUARDIA ROTA", "GARDE BRISÉE", "DECKUNG GEBROCHEN", "GUARDA QUEBRADA");
+    return say_in(l, "GUARD BROKEN", "GUARDIA ROTA", "GARDE BRISÉE", "DECKUNG GEBROCHEN", "GUARDA QUEBRADA", "防御被破", "防禦被破", "ガード崩し", "방어 붕괴", "การ์ดแตก", "VỠ THẾ THỦ", "PERTAHANAN JEBOL", "बचाव टूटा");
     } else {
     if ((i == 85)) {
-    return say_in(l, "GUARDED", "BLOQUEADO", "BLOQUÉ", "GEBLOCKT", "BLOQUEADO");
+    return say_in(l, "GUARDED", "BLOQUEADO", "BLOQUÉ", "GEBLOCKT", "BLOQUEADO", "已格挡", "已格擋", "ガード", "막음", "กันได้", "ĐÃ ĐỠ", "TERTAHAN", "बचाव हुआ");
     } else {
     if ((i == 86)) {
-    return say_in(l, "HIT FIRE AS THE BAR MEETS THE LINE: +1 SLASH", "PULSA FUEGO CUANDO LA BARRA TOQUE LA LÍNEA: +1 CORTE", "TIRE QUAND LA BARRE TOUCHE LA LIGNE : +1 COUP", "FEUERN, WENN DER BALKEN DIE LINIE TRIFFT: +1 HIEB", "ATIRE QUANDO A BARRA TOCAR A LINHA: +1 CORTE");
+    return say_in(l, "HIT FIRE AS THE BAR MEETS THE LINE: +1 SLASH", "PULSA FUEGO CUANDO LA BARRA TOQUE LA LÍNEA: +1 CORTE", "TIRE QUAND LA BARRE TOUCHE LA LIGNE : +1 COUP", "FEUERN, WENN DER BALKEN DIE LINIE TRIFFT: +1 HIEB", "ATIRE QUANDO A BARRA TOCAR A LINHA: +1 CORTE", "光条碰线时开火：+1 斩", "光條碰線時開火：+1 斬", "バーが線に重なったら攻撃：+1 斬", "막대가 선에 닿을 때 공격: +1 베기", "กดยิงตอนแถบแตะเส้น: +1 ฟัน", "BẮN KHI THANH CHẠM VẠCH: +1 NHÁT", "TEKAN TEMBAK SAAT BATANG KENA GARIS: +1 TEBASAN", "पट्टी रेखा छुए तब फ़ायर: +1 वार");
     } else {
     if ((i == 87)) {
-    return say_in(l, "DRAG AS YOU PRESS: THE SIDE YOU CUT FROM    SHIELD BUTTON: GUARD", "ARRASTRA AL PULSAR: EL LADO DEL CORTE    BOTÓN DE ESCUDO: GUARDIA", "GLISSE EN APPUYANT : LE CÔTÉ DU COUP    BOUTON BOUCLIER : GARDE", "BEIM DRÜCKEN ZIEHEN: DIE SEITE DES HIEBS    SCHILDKNOPF: DECKUNG", "ARRASTE AO APERTAR: O LADO DO CORTE    BOTÃO DE ESCUDO: GUARDA");
+    return say_in(l, "DRAG AS YOU PRESS: THE SIDE YOU CUT FROM    SHIELD BUTTON: GUARD", "ARRASTRA AL PULSAR: EL LADO DEL CORTE    BOTÓN DE ESCUDO: GUARDIA", "GLISSE EN APPUYANT : LE CÔTÉ DU COUP    BOUTON BOUCLIER : GARDE", "BEIM DRÜCKEN ZIEHEN: DIE SEITE DES HIEBS    SCHILDKNOPF: DECKUNG", "ARRASTE AO APERTAR: O LADO DO CORTE    BOTÃO DE ESCUDO: GUARDA", "按下时拖动：决定出刀方向    盾牌键：格挡", "按下時拖動：決定出刀方向    盾牌鍵：格擋", "押しながらドラッグ：斬る向き    盾ボタン：ガード", "누르며 끌기: 베는 방향    방패 버튼: 방어", "กดแล้วลาก: ด้านที่จะฟัน    ปุ่มโล่: กัน", "KÉO KHI NHẤN: HƯỚNG CHÉM    NÚT KHIÊN: ĐỠ", "SERET SAAT MENEKAN: ARAH TEBASAN    TOMBOL PERISAI: BERTAHAN", "दबाकर खींचें: वार की दिशा    ढाल बटन: बचाव");
     } else {
     if ((i == 88)) {
-    return say_in(l, "CLICK AS THE BAR MEETS THE LINE: +1 SLASH", "HAZ CLIC CUANDO LA BARRA TOQUE LA LÍNEA: +1 CORTE", "CLIQUE QUAND LA BARRE TOUCHE LA LIGNE : +1 COUP", "KLICKEN, WENN DER BALKEN DIE LINIE TRIFFT: +1 HIEB", "CLIQUE QUANDO A BARRA TOCAR A LINHA: +1 CORTE");
+    return say_in(l, "CLICK AS THE BAR MEETS THE LINE: +1 SLASH", "HAZ CLIC CUANDO LA BARRA TOQUE LA LÍNEA: +1 CORTE", "CLIQUE QUAND LA BARRE TOUCHE LA LIGNE : +1 COUP", "KLICKEN, WENN DER BALKEN DIE LINIE TRIFFT: +1 HIEB", "CLIQUE QUANDO A BARRA TOCAR A LINHA: +1 CORTE", "光条碰线时点击：+1 斩", "光條碰線時點擊：+1 斬", "バーが線に重なったらクリック：+1 斬", "막대가 선에 닿을 때 클릭: +1 베기", "คลิกตอนแถบแตะเส้น: +1 ฟัน", "NHẤP KHI THANH CHẠM VẠCH: +1 NHÁT", "KLIK SAAT BATANG KENA GARIS: +1 TEBASAN", "पट्टी रेखा छुए तब क्लिक: +1 वार");
     } else {
     if ((i == 89)) {
-    return say_in(l, "MOVE AS YOU CLICK: THE SIDE YOU CUT FROM    RIGHT MOUSE: GUARD    HOLD: WAIT", "MUEVE AL HACER CLIC: EL LADO DEL CORTE    CLIC DERECHO: GUARDIA    MANTENER: ESPERAR", "BOUGE EN CLIQUANT : LE CÔTÉ DU COUP    CLIC DROIT : GARDE    MAINTENIR : ATTENDRE", "BEIM KLICKEN BEWEGEN: DIE SEITE DES HIEBS    RECHTSKLICK: DECKUNG    HALTEN: WARTEN", "MOVA AO CLICAR: O LADO DO CORTE    BOTÃO DIREITO: GUARDA    SEGURAR: ESPERAR");
+    return say_in(l, "MOVE AS YOU CLICK: THE SIDE YOU CUT FROM    RIGHT MOUSE: GUARD    HOLD: WAIT", "MUEVE AL HACER CLIC: EL LADO DEL CORTE    CLIC DERECHO: GUARDIA    MANTENER: ESPERAR", "BOUGE EN CLIQUANT : LE CÔTÉ DU COUP    CLIC DROIT : GARDE    MAINTENIR : ATTENDRE", "BEIM KLICKEN BEWEGEN: DIE SEITE DES HIEBS    RECHTSKLICK: DECKUNG    HALTEN: WARTEN", "MOVA AO CLICAR: O LADO DO CORTE    BOTÃO DIREITO: GUARDA    SEGURAR: ESPERAR", "点击时移动：决定出刀方向    右键：格挡    按住：等待", "點擊時移動：決定出刀方向    右鍵：格擋    按住：等待", "クリックしながら動かす：斬る向き    右クリック：ガード    長押し：待つ", "클릭하며 움직이기: 베는 방향    우클릭: 방어    누르고 있기: 대기", "ขยับตอนคลิก: ด้านที่จะฟัน    คลิกขวา: กัน    กดค้าง: รอ", "DI CHUỘT KHI NHẤP: HƯỚNG CHÉM    CHUỘT PHẢI: ĐỠ    GIỮ: CHỜ", "GERAKKAN SAAT KLIK: ARAH TEBASAN    KLIK KANAN: BERTAHAN    TAHAN: TUNGGU", "क्लिक करते हुए हिलाएँ: वार की दिशा    राइट क्लिक: बचाव    दबाए रखें: रुकें");
     } else {
     if ((i == 90)) {
-    return say_in(l, "BACKPACK", "MOCHILA", "SAC À DOS", "RUCKSACK", "MOCHILA");
+    return say_in(l, "BACKPACK", "MOCHILA", "SAC À DOS", "RUCKSACK", "MOCHILA", "背包", "背包", "バックパック", "배낭", "เป้", "BA LÔ", "RANSEL", "बैकपैक");
     } else {
     if ((i == 91)) {
-    return say_in(l, "POWERS", "PODERES", "POUVOIRS", "KRÄFTE", "PODERES");
+    return say_in(l, "POWERS", "PODERES", "POUVOIRS", "KRÄFTE", "PODERES", "能力", "能力", "能力", "능력", "พลัง", "NĂNG LỰC", "KEKUATAN", "शक्तियाँ");
     } else {
     if ((i == 92)) {
     return "BIG O";
     } else {
     if ((i == 93)) {
-    return say_in(l, "SHRINE", "SANTUARIO", "AUTEL", "SCHREIN", "SANTUÁRIO");
+    return say_in(l, "SHRINE", "SANTUARIO", "AUTEL", "SCHREIN", "SANTUÁRIO", "神龛", "神龕", "祠", "제단", "แท่นบูชา", "BỆ THỜ", "ALTAR", "वेदी");
     } else {
     if ((i == 94)) {
-    return say_in(l, "THEIR NOTES", "SUS NOTAS", "LEURS NOTES", "IHRE NOTIZEN", "AS NOTAS DELES");
+    return say_in(l, "THEIR NOTES", "SUS NOTAS", "LEURS NOTES", "IHRE NOTIZEN", "AS NOTAS DELES", "他们的笔记", "他們的筆記", "奴らの手記", "그들의 기록", "บันทึกของพวกเขา", "GHI CHÉP CỦA HỌ", "CATATAN MEREKA", "उनके नोट्स");
     } else {
     if ((i == 95)) {
-    return say_in(l, "BIG RIG'S SCRAP", "CHATARRA DE BIG RIG", "LA FERRAILLE DE BIG RIG", "BIG RIGS SCHROTT", "SUCATA DO BIG RIG");
+    return say_in(l, "BIG RIG'S SCRAP", "CHATARRA DE BIG RIG", "LA FERRAILLE DE BIG RIG", "BIG RIGS SCHROTT", "SUCATA DO BIG RIG", "BIG RIG 的残骸", "BIG RIG 的殘骸", "BIG RIG の残骸", "BIG RIG의 고철", "ซาก BIG RIG", "SẮT VỤN CỦA BIG RIG", "RONGSOKAN BIG RIG", "BIG RIG का कबाड़");
     } else {
     return "";
     }
@@ -439,100 +471,100 @@ char * words_page_2(int i __attribute__((unused)), int l __attribute__((unused))
 
 char * words_page_3(int i __attribute__((unused)), int l __attribute__((unused))) {
     if ((i == 96)) {
-    return say_in(l, "LEVEL UP", "SUBES DE NIVEL", "NIVEAU SUPÉRIEUR", "STUFENAUFSTIEG", "SUBIU DE NÍVEL");
+    return say_in(l, "LEVEL UP", "SUBES DE NIVEL", "NIVEAU SUPÉRIEUR", "STUFENAUFSTIEG", "SUBIU DE NÍVEL", "升级", "升級", "レベルアップ", "레벨 업", "เลเวลอัป", "LÊN CẤP", "NAIK LEVEL", "स्तर बढ़ा");
     } else {
     if ((i == 97)) {
-    return say_in(l, "CHOOSE YOUR ULTIMATE. KILLS FILL FLOW: Q SPENDS IT AT 100 200 300", "ELIGE TU DEFINITIVA. MATAR LLENA EL FLUJO: Q LO GASTA A 100 200 300", "CHOISIS TON ULTIME. TUER REMPLIT LE FLUX : Q LE DÉPENSE À 100 200 300", "WÄHL DEINE ULTIMATE. KILLS FÜLLEN DEN FLOW: Q NUTZT IHN BEI 100 200 300", "ESCOLHA SUA SUPREMA. MATAR ENCHE O FLUXO: Q GASTA EM 100 200 300");
+    return say_in(l, "CHOOSE YOUR ULTIMATE. KILLS FILL FLOW: Q SPENDS IT AT 100 200 300", "ELIGE TU DEFINITIVA. MATAR LLENA EL FLUJO: Q LO GASTA A 100 200 300", "CHOISIS TON ULTIME. TUER REMPLIT LE FLUX : Q LE DÉPENSE À 100 200 300", "WÄHL DEINE ULTIMATE. KILLS FÜLLEN DEN FLOW: Q NUTZT IHN BEI 100 200 300", "ESCOLHA SUA SUPREMA. MATAR ENCHE O FLUXO: Q GASTA EM 100 200 300", "选择你的终极技。击杀积攒心流：满 100 200 300 时按 Q 释放", "選擇你的終極技。擊殺累積心流：滿 100 200 300 時按 Q 釋放", "究極技を選ぶ。キルでフローが溜まる：100 200 300 で Q", "궁극기를 고르세요. 처치하면 플로우가 찹니다: 100 200 300에서 Q", "เลือกท่าไม้ตาย การฆ่าเติมโฟลว์: กด Q ใช้ที่ 100 200 300", "CHỌN TUYỆT KỸ. HẠ ĐỊCH TÍCH FLOW: NHẤN Q Ở MỨC 100 200 300", "PILIH JURUS PAMUNGKAS. KILL MENGISI FLOW: Q MEMAKAINYA DI 100 200 300", "अपना महाअस्त्र चुनें। शिकार से फ़्लो भरता है: 100 200 300 पर Q");
     } else {
     if ((i == 98)) {
-    return say_in(l, "TWO POWERS, EACH WITH ITS PRICE. OR A PART, AND NO PRICE", "DOS PODERES, CADA UNO CON SU PRECIO. O UNA PIEZA, SIN PRECIO", "DEUX POUVOIRS, CHACUN SON PRIX. OU UNE PIÈCE, SANS PRIX", "ZWEI KRÄFTE, JEDE HAT IHREN PREIS. ODER EIN TEIL, OHNE PREIS", "DOIS PODERES, CADA UM COM SEU PREÇO. OU UMA PEÇA, SEM PREÇO");
+    return say_in(l, "TWO POWERS, EACH WITH ITS PRICE. OR A PART, AND NO PRICE", "DOS PODERES, CADA UNO CON SU PRECIO. O UNA PIEZA, SIN PRECIO", "DEUX POUVOIRS, CHACUN SON PRIX. OU UNE PIÈCE, SANS PRIX", "ZWEI KRÄFTE, JEDE HAT IHREN PREIS. ODER EIN TEIL, OHNE PREIS", "DOIS PODERES, CADA UM COM SEU PREÇO. OU UMA PEÇA, SEM PREÇO", "两种能力，各有代价。或选一个零件，没有代价", "兩種能力，各有代價。或選一個零件，沒有代價", "能力が二つ、どちらにも代償がある。部品なら代償なし", "능력 두 가지, 저마다 대가가 있습니다. 부품에는 대가가 없습니다", "พลังสองอย่าง ต่างมีราคาของมัน หรือชิ้นส่วนที่ไม่มีราคา", "HAI NĂNG LỰC, CÁI NÀO CŨNG CÓ GIÁ. HOẶC MỘT LINH KIỆN, KHÔNG MẤT GÌ", "DUA KEKUATAN, MASING-MASING ADA HARGANYA. ATAU SATU KOMPONEN, TANPA HARGA", "दो शक्तियाँ, हर एक की क़ीमत है। या एक पुर्ज़ा, बिना क़ीमत");
     } else {
     if ((i == 99)) {
-    return say_in(l, "A PART FOR THE BACKPACK. IT FIRES WHEN YOU DO", "UNA PIEZA PARA LA MOCHILA. DISPARA CUANDO TÚ DISPARAS", "UNE PIÈCE POUR LE SAC. IL TIRE QUAND TU TIRES", "EIN TEIL FÜR DEN RUCKSACK. ER FEUERT, WENN DU FEUERST", "UMA PEÇA PARA A MOCHILA. ELA ATIRA QUANDO VOCÊ ATIRA");
+    return say_in(l, "A PART FOR THE BACKPACK. IT FIRES WHEN YOU DO", "UNA PIEZA PARA LA MOCHILA. DISPARA CUANDO TÚ DISPARAS", "UNE PIÈCE POUR LE SAC. IL TIRE QUAND TU TIRES", "EIN TEIL FÜR DEN RUCKSACK. ER FEUERT, WENN DU FEUERST", "UMA PEÇA PARA A MOCHILA. ELA ATIRA QUANDO VOCÊ ATIRA", "给背包加一个零件。你开火，它也开火", "給背包加一個零件。你開火，它也開火", "バックパックの部品。撃てば一緒に撃つ", "배낭에 다는 부품. 당신이 쏘면 배낭도 쏩니다", "ชิ้นส่วนสำหรับเป้ คุณยิงเมื่อไร มันก็ยิงด้วย", "MỘT LINH KIỆN CHO BA LÔ. BẠN BẮN THÌ NÓ CŨNG BẮN", "KOMPONEN UNTUK RANSEL. IA MENEMBAK SAAT KAMU MENEMBAK", "बैकपैक के लिए एक पुर्ज़ा। आप चलाएँ तो वह भी चले");
     } else {
     if ((i == 100)) {
-    return say_in(l, "WEAPON", "ARMA", "ARME", "WAFFE", "ARMA");
+    return say_in(l, "WEAPON", "ARMA", "ARME", "WAFFE", "ARMA", "武器", "武器", "武器", "무기", "อาวุธ", "VŨ KHÍ", "SENJATA", "हथियार");
     } else {
     if ((i == 101)) {
-    return say_in(l, "POWER-UP", "MEJORA", "AMÉLIORATION", "POWER-UP", "MELHORIA");
+    return say_in(l, "POWER-UP", "MEJORA", "AMÉLIORATION", "POWER-UP", "MELHORIA", "强化", "強化", "強化", "강화", "เสริมพลัง", "CƯỜNG HÓA", "PENGUAT", "ताक़त");
     } else {
     if ((i == 102)) {
-    return say_in(l, "LEVEL %d TO %d", "NIVEL %d A %d", "NIVEAU %d À %d", "STUFE %d AUF %d", "NÍVEL %d PARA %d");
+    return say_in(l, "LEVEL %d TO %d", "NIVEL %d A %d", "NIVEAU %d À %d", "STUFE %d AUF %d", "NÍVEL %d PARA %d", "等级 %d 升至 %d", "等級 %d 升至 %d", "レベル %d から %d へ", "레벨 %d에서 %d로", "เลเวล %d เป็น %d", "CẤP %d LÊN %d", "LEVEL %d KE %d", "स्तर %d से %d");
     } else {
     if ((i == 103)) {
-    return say_in(l, "NEW", "NUEVO", "NOUVEAU", "NEU", "NOVO");
+    return say_in(l, "NEW", "NUEVO", "NOUVEAU", "NEU", "NOVO", "新", "新", "新規", "신규", "ใหม่", "MỚI", "BARU", "नया");
     } else {
     if ((i == 104)) {
-    return say_in(l, "HOW YOU FIGHT", "CÓMO LUCHAS", "COMMENT TU TE BATS", "WIE DU KÄMPFST", "COMO VOCÊ LUTA");
+    return say_in(l, "HOW YOU FIGHT", "CÓMO LUCHAS", "COMMENT TU TE BATS", "WIE DU KÄMPFST", "COMO VOCÊ LUTA", "你如何战斗", "你如何戰鬥", "戦い方", "싸우는 법", "คุณสู้อย่างไร", "CÁCH BẠN CHIẾN ĐẤU", "CARAMU BERTARUNG", "आप कैसे लड़ते हैं");
     } else {
     if ((i == 105)) {
-    return say_in(l, "HOW YOU SURVIVE", "CÓMO SOBREVIVES", "COMMENT TU SURVIS", "WIE DU ÜBERLEBST", "COMO VOCÊ SOBREVIVE");
+    return say_in(l, "HOW YOU SURVIVE", "CÓMO SOBREVIVES", "COMMENT TU SURVIS", "WIE DU ÜBERLEBST", "COMO VOCÊ SOBREVIVE", "你如何求生", "你如何求生", "生き延び方", "살아남는 법", "คุณรอดอย่างไร", "CÁCH BẠN SỐNG SÓT", "CARAMU BERTAHAN HIDUP", "आप कैसे बचते हैं");
     } else {
     if ((i == 106)) {
-    return say_in(l, "WHAT YOU ARE", "LO QUE ERES", "CE QUE TU ES", "WAS DU BIST", "O QUE VOCÊ É");
+    return say_in(l, "WHAT YOU ARE", "LO QUE ERES", "CE QUE TU ES", "WAS DU BIST", "O QUE VOCÊ É", "你是什么", "你是什麼", "何者であるか", "당신은 무엇인가", "คุณคืออะไร", "BẠN LÀ GÌ", "SIAPA DIRIMU", "आप क्या हैं");
     } else {
     if ((i == 107)) {
-    return say_in(l, "POWER", "PODER", "POUVOIR", "KRAFT", "PODER");
+    return say_in(l, "POWER", "PODER", "POUVOIR", "KRAFT", "PODER", "能力", "能力", "能力", "능력", "พลัง", "NĂNG LỰC", "KEKUATAN", "शक्ति");
     } else {
     if ((i == 108)) {
-    return say_in(l, "REPLACES %s", "REEMPLAZA %s", "REMPLACE %s", "ERSETZT %s", "SUBSTITUI %s");
+    return say_in(l, "REPLACES %s", "REEMPLAZA %s", "REMPLACE %s", "ERSETZT %s", "SUBSTITUI %s", "替换 %s", "替換 %s", "%s と入れ替え", "%s 대체", "แทนที่ %s", "THAY THẾ %s", "MENGGANTIKAN %s", "%s की जगह");
     } else {
     if ((i == 109)) {
-    return say_in(l, "PRESS 1 2 OR 3", "PULSA 1 2 O 3", "APPUIE SUR 1 2 OU 3", "DRÜCK 1 2 ODER 3", "APERTE 1 2 OU 3");
+    return say_in(l, "PRESS 1 2 OR 3", "PULSA 1 2 O 3", "APPUIE SUR 1 2 OU 3", "DRÜCK 1 2 ODER 3", "APERTE 1 2 OU 3", "按 1 2 或 3", "按 1 2 或 3", "1 2 3 のどれかを押す", "1 2 3 중 하나를 누르세요", "กด 1 2 หรือ 3", "NHẤN 1 2 HOẶC 3", "TEKAN 1 2 ATAU 3", "1 2 या 3 दबाएँ");
     } else {
     if ((i == 110)) {
-    return say_in(l, "FINAL SPARK", "CHISPA FINAL", "ÉTINCELLE FINALE", "LETZTER FUNKE", "CENTELHA FINAL");
+    return say_in(l, "FINAL SPARK", "CHISPA FINAL", "ÉTINCELLE FINALE", "LETZTER FUNKE", "CENTELHA FINAL", "终极闪光", "終極閃光", "終の閃光", "최후의 섬광", "ประกายสุดท้าย", "TIA SÁNG CUỐI", "PERCIK TERAKHIR", "आख़िरी चिंगारी");
     } else {
     if ((i == 111)) {
-    return say_in(l, "GLACIAL PRISON", "PRISIÓN GLACIAL", "PRISON DE GLACE", "EISGEFÄNGNIS", "PRISÃO GLACIAL");
+    return say_in(l, "GLACIAL PRISON", "PRISIÓN GLACIAL", "PRISON DE GLACE", "EISGEFÄNGNIS", "PRISÃO GLACIAL", "冰川牢笼", "冰川牢籠", "氷河の牢獄", "빙하 감옥", "คุกธารน้ำแข็ง", "NGỤC BĂNG", "PENJARA ES", "बर्फ़ की क़ैद");
     } else {
     if ((i == 112)) {
-    return say_in(l, "UNBREAKABLE WILL", "VOLUNTAD DE HIERRO", "VOLONTÉ DE FER", "EISERNER WILLE", "VONTADE DE FERRO");
+    return say_in(l, "UNBREAKABLE WILL", "VOLUNTAD DE HIERRO", "VOLONTÉ DE FER", "EISERNER WILLE", "VONTADE DE FERRO", "不屈意志", "不屈意志", "不屈の意志", "불굴의 의지", "ใจไม่ยอมแพ้", "Ý CHÍ BẤT KHUẤT", "TEKAD BAJA", "अटूट इरादा");
     } else {
     if ((i == 113)) {
-    return say_in(l, "REQUIEM", "RÉQUIEM", "REQUIEM", "REQUIEM", "RÉQUIEM");
+    return say_in(l, "REQUIEM", "RÉQUIEM", "REQUIEM", "REQUIEM", "RÉQUIEM", "安魂曲", "安魂曲", "レクイエム", "레퀴엠", "บทสวดส่งวิญญาณ", "KHÚC CẦU HỒN", "REKUIEM", "शोकगीत");
     } else {
     if ((i == 114)) {
-    return say_in(l, "WISH", "DESEO", "SOUHAIT", "WUNSCH", "DESEJO");
+    return say_in(l, "WISH", "DESEO", "SOUHAIT", "WUNSCH", "DESEJO", "愿望", "願望", "願い", "소원", "คำอธิษฐาน", "ĐIỀU ƯỚC", "HARAPAN", "मन्नत");
     } else {
     if ((i == 115)) {
-    return say_in(l, "MONSOON", "MONZÓN", "MOUSSON", "MONSUN", "MONÇÃO");
+    return say_in(l, "MONSOON", "MONZÓN", "MOUSSON", "MONSUN", "MONÇÃO", "季风", "季風", "モンスーン", "계절풍", "มรสุม", "GIÓ MÙA", "MONSUN", "मानसून");
     } else {
     if ((i == 116)) {
-    return say_in(l, "A PLASMA BEAM DOWN YOUR AIM. 300: A WALL OF LIGHT", "UN RAYO DE PLASMA HACIA DONDE APUNTAS. 300: UN MURO DE LUZ", "UN RAYON DE PLASMA DROIT DEVANT. 300 : UN MUR DE LUMIÈRE", "EIN PLASMASTRAHL, WOHIN DU ZIELST. 300: EINE WAND AUS LICHT", "UM RAIO DE PLASMA NA SUA MIRA. 300: UMA PAREDE DE LUZ");
+    return say_in(l, "A PLASMA BEAM DOWN YOUR AIM. 300: A WALL OF LIGHT", "UN RAYO DE PLASMA HACIA DONDE APUNTAS. 300: UN MURO DE LUZ", "UN RAYON DE PLASMA DROIT DEVANT. 300 : UN MUR DE LUMIÈRE", "EIN PLASMASTRAHL, WOHIN DU ZIELST. 300: EINE WAND AUS LICHT", "UM RAIO DE PLASMA NA SUA MIRA. 300: UMA PAREDE DE LUZ", "朝准星射出等离子光束。300：一道光之墙", "朝準星射出電漿光束。300：一道光之牆", "狙った先へプラズマを放つ。300：光の壁", "조준한 곳으로 플라스마 광선. 300: 빛의 벽", "ลำแสงพลาสมา​ตามที่เล็ง 300: กำแพง​แห่งแสง", "TIA PLASMA THEO HƯỚNG NGẮM. 300: BỨC TƯỜNG ÁNH SÁNG", "SINAR PLASMA KE ARAH BIDIKAN. 300: DINDING CAHAYA", "निशाने पर प्लाज़्मा किरण। 300: रोशनी की दीवार");
     } else {
     if ((i == 117)) {
-    return say_in(l, "FREEZES THE HORDE AROUND YOU. 300: THEY SHATTER", "CONGELA LA HORDA QUE TE RODEA. 300: SE HACEN AÑICOS", "GÈLE LA HORDE AUTOUR DE TOI. 300 : ELLE VOLE EN ÉCLATS", "FRIERT DIE HORDE UM DICH EIN. 300: SIE ZERSPLITTERT", "CONGELA A HORDA AO SEU REDOR. 300: ELA SE ESTILHAÇA");
+    return say_in(l, "FREEZES THE HORDE AROUND YOU. 300: THEY SHATTER", "CONGELA LA HORDA QUE TE RODEA. 300: SE HACEN AÑICOS", "GÈLE LA HORDE AUTOUR DE TOI. 300 : ELLE VOLE EN ÉCLATS", "FRIERT DIE HORDE UM DICH EIN. 300: SIE ZERSPLITTERT", "CONGELA A HORDA AO SEU REDOR. 300: ELA SE ESTILHAÇA", "冻住你周围的尸群。300：它们碎裂", "凍住你周圍的屍群。300：牠們碎裂", "周りの群れを凍らせる。300：砕け散る", "주위의 무리를 얼립니다. 300: 산산조각 납니다", "แช่แข็ง​ฝูงซอมบี้​รอบตัว 300: แตกเป็น​เสี่ยง ๆ", "ĐÓNG BĂNG BẦY XÁC QUANH BẠN. 300: CHÚNG VỠ TAN", "MEMBEKUKAN GEROMBOLAN DI SEKITARMU. 300: MEREKA HANCUR", "आसपास के झुंड को जमा दे। 300: वे चूर हो जाएँ");
     } else {
     if ((i == 118)) {
-    return say_in(l, "NOTHING HURTS YOU. 200: HEALS. 300: WHAT HITS YOU DIES", "NADA TE DAÑA. 200: CURA. 300: LO QUE TE GOLPEA MUERE", "RIEN NE TE BLESSE. 200 : SOIGNE. 300 : CE QUI TE FRAPPE MEURT", "NICHTS VERLETZT DICH. 200: HEILT. 300: WAS DICH TRIFFT, STIRBT", "NADA TE FERE. 200: CURA. 300: O QUE TE ACERTA MORRE");
+    return say_in(l, "NOTHING HURTS YOU. 200: HEALS. 300: WHAT HITS YOU DIES", "NADA TE DAÑA. 200: CURA. 300: LO QUE TE GOLPEA MUERE", "RIEN NE TE BLESSE. 200 : SOIGNE. 300 : CE QUI TE FRAPPE MEURT", "NICHTS VERLETZT DICH. 200: HEILT. 300: WAS DICH TRIFFT, STIRBT", "NADA TE FERE. 200: CURA. 300: O QUE TE ACERTA MORRE", "什么都伤不了你。200：治疗。300：攻击你的都会死", "什麼都傷不了你。200：治療。300：攻擊你的都會死", "何にも傷つかない。200：回復。300：触れた者は死ぬ", "아무것도 당신을 해치지 못합니다. 200: 회복. 300: 때린 자가 죽습니다", "ไม่มีอะไร​ทำร้ายคุณได้ 200: รักษา 300: ใครตีคุณ​คนนั้นตาย", "KHÔNG GÌ LÀM BẠN ĐAU. 200: HỒI MÁU. 300: KẺ ĐÁNH BẠN SẼ CHẾT", "TAK ADA YANG MELUKAIMU. 200: MENYEMBUHKAN. 300: YANG MEMUKULMU MATI", "कोई चोट नहीं। 200: इलाज। 300: जो मारे वही मरे");
     } else {
     if ((i == 119)) {
-    return say_in(l, "TRUE DAMAGE TO ALL NEAR. 300: THE GREAT EQUALIZER", "DAÑO PURO A TODO LO CERCANO. 300: EL GRAN IGUALADOR", "DÉGÂTS PURS TOUT AUTOUR. 300 : LE GRAND ÉGALISEUR", "REINER SCHADEN AN ALLEM UM DICH. 300: DER GROSSE GLEICHMACHER", "DANO PURO EM TUDO POR PERTO. 300: O GRANDE EQUALIZADOR");
+    return say_in(l, "TRUE DAMAGE TO ALL NEAR. 300: THE GREAT EQUALIZER", "DAÑO PURO A TODO LO CERCANO. 300: EL GRAN IGUALADOR", "DÉGÂTS PURS TOUT AUTOUR. 300 : LE GRAND ÉGALISEUR", "REINER SCHADEN AN ALLEM UM DICH. 300: DER GROSSE GLEICHMACHER", "DANO PURO EM TUDO POR PERTO. 300: O GRANDE EQUALIZADOR", "对周围一切造成真实伤害。300：众生平等", "對周圍一切造成真實傷害。300：眾生平等", "周囲すべてに防げないダメージ。300：万物は平等", "주위 모두에게 고정 피해. 300: 모두가 평등해집니다", "ดาเมจจริง​ต่อทุกสิ่งใกล้ตัว 300: ทุกชีวิต​เท่าเทียม", "SÁT THƯƠNG CHUẨN QUANH BẠN. 300: AI CŨNG NHƯ AI", "KERUSAKAN MURNI KE SEMUA DI DEKATMU. 300: SEMUA JADI SETARA", "पास के सब पर सीधी चोट। 300: सब बराबर");
     } else {
     if ((i == 120)) {
-    return say_in(l, "HEALS YOU. 300: ALL THE WAY", "TE CURA. 300: DEL TODO", "TE SOIGNE. 300 : ENTIÈREMENT", "HEILT DICH. 300: KOMPLETT", "CURA VOCÊ. 300: POR COMPLETO");
+    return say_in(l, "HEALS YOU. 300: ALL THE WAY", "TE CURA. 300: DEL TODO", "TE SOIGNE. 300 : ENTIÈREMENT", "HEILT DICH. 300: KOMPLETT", "CURA VOCÊ. 300: POR COMPLETO", "治疗你。300：完全治愈", "治療你。300：完全治癒", "回復する。300：全回復", "회복합니다. 300: 완전히", "รักษาคุณ 300: หายสนิท", "HỒI MÁU CHO BẠN. 300: ĐẦY BÌNH", "MENYEMBUHKANMU. 300: SAMPAI PENUH", "आपका इलाज। 300: पूरा");
     } else {
     if ((i == 121)) {
-    return say_in(l, "THROWS THE HORDE AWAY FROM YOU AND HURTS IT", "LANZA LA HORDA LEJOS DE TI Y LA DAÑA", "REPOUSSE LA HORDE LOIN DE TOI ET LA BLESSE", "SCHLEUDERT DIE HORDE WEG UND VERLETZT SIE", "ARREMESSA A HORDA PARA LONGE E A FERE");
+    return say_in(l, "THROWS THE HORDE AWAY FROM YOU AND HURTS IT", "LANZA LA HORDA LEJOS DE TI Y LA DAÑA", "REPOUSSE LA HORDE LOIN DE TOI ET LA BLESSE", "SCHLEUDERT DIE HORDE WEG UND VERLETZT SIE", "ARREMESSA A HORDA PARA LONGE E A FERE", "把尸群从你身边吹飞并造成伤害", "把屍群從你身邊吹飛並造成傷害", "群れを吹き飛ばし、傷つける", "무리를 날려 보내고 피해를 줍니다", "ซัดฝูงซอมบี้​ให้กระเด็น​และบาดเจ็บ", "HẤT VĂNG BẦY XÁC VÀ LÀM CHÚNG BỊ THƯƠNG", "MELEMPAR GEROMBOLAN MENJAUH DAN MELUKAINYA", "झुंड को दूर फेंके और चोट दे");
     } else {
     if ((i == 122)) {
-    return say_in(l, "PULSE LASER", "LÁSER DE PULSOS", "LASER À IMPULSIONS", "PULSLASER", "LASER DE PULSO");
+    return say_in(l, "PULSE LASER", "LÁSER DE PULSOS", "LASER À IMPULSIONS", "PULSLASER", "LASER DE PULSO", "脉冲激光", "脈衝雷射", "パルスレーザー", "펄스 레이저", "เลเซอร์พัลส์", "LASER XUNG", "LASER PULSA", "पल्स लेज़र");
     } else {
     if ((i == 123)) {
-    return say_in(l, "RAILGUN", "CAÑÓN DE RIEL", "CANON ÉLECTRIQUE", "RAILGUN", "CANHÃO DE TRILHO");
+    return say_in(l, "RAILGUN", "CAÑÓN DE RIEL", "CANON ÉLECTRIQUE", "RAILGUN", "CANHÃO DE TRILHO", "磁轨炮", "磁軌砲", "レールガン", "레일건", "เรลกัน", "PHÁO ĐIỆN TỪ", "RAILGUN", "रेलगन");
     } else {
     if ((i == 124)) {
-    return say_in(l, "SIEGE CANNON", "CAÑÓN DE ASEDIO", "CANON DE SIÈGE", "BELAGERUNGSKANONE", "CANHÃO DE CERCO");
+    return say_in(l, "SIEGE CANNON", "CAÑÓN DE ASEDIO", "CANON DE SIÈGE", "BELAGERUNGSKANONE", "CANHÃO DE CERCO", "攻城炮", "攻城砲", "攻城砲", "공성포", "ปืนใหญ่ล้อมเมือง", "PHÁO CÔNG THÀNH", "MERIAM KEPUNG", "घेराबंदी तोप");
     } else {
     if ((i == 125)) {
-    return say_in(l, "GENERATOR", "GENERADOR", "GÉNÉRATEUR", "GENERATOR", "GERADOR");
+    return say_in(l, "GENERATOR", "GENERADOR", "GÉNÉRATEUR", "GENERATOR", "GERADOR", "发电机", "發電機", "発電機", "발전기", "เครื่องปั่นไฟ", "MÁY PHÁT", "GENERATOR", "जनरेटर");
     } else {
     if ((i == 126)) {
-    return say_in(l, "AMPLIFIER", "AMPLIFICADOR", "AMPLIFICATEUR", "VERSTÄRKER", "AMPLIFICADOR");
+    return say_in(l, "AMPLIFIER", "AMPLIFICADOR", "AMPLIFICATEUR", "VERSTÄRKER", "AMPLIFICADOR", "增幅器", "增幅器", "増幅器", "증폭기", "เครื่องขยาย", "BỘ KHUẾCH ĐẠI", "PENGUAT DAYA", "एम्पलीफ़ायर");
     } else {
     if ((i == 127)) {
-    return say_in(l, "TITANIUM BEAM", "VIGA DE TITANIO", "POUTRE EN TITANE", "TITANTRÄGER", "VIGA DE TITÂNIO");
+    return say_in(l, "TITANIUM BEAM", "VIGA DE TITANIO", "POUTRE EN TITANE", "TITANTRÄGER", "VIGA DE TITÂNIO", "钛合金梁", "鈦合金樑", "チタンの梁", "티타늄 들보", "คานไทเทเนียม", "DẦM TITAN", "BALOK TITANIUM", "टाइटेनियम बीम");
     } else {
     return "";
     }
@@ -571,100 +603,100 @@ char * words_page_3(int i __attribute__((unused)), int l __attribute__((unused))
 
 char * words_page_4(int i __attribute__((unused)), int l __attribute__((unused))) {
     if ((i == 128)) {
-    return say_in(l, "BULWARK PLATE", "PLACA BALUARTE", "PLAQUE REMPART", "BOLLWERKPLATTE", "PLACA BALUARTE");
+    return say_in(l, "BULWARK PLATE", "PLACA BALUARTE", "PLAQUE REMPART", "BOLLWERKPLATTE", "PLACA BALUARTE", "壁垒装甲", "壁壘裝甲", "防壁プレート", "방벽 장갑판", "แผ่นปราการ", "TẤM CHẮN", "PELAT BENTENG", "ढाल की चादर");
     } else {
     if ((i == 129)) {
-    return say_in(l, "MENDER", "REPARADOR", "SOIGNEUR", "FLICKER", "REPARADOR");
+    return say_in(l, "MENDER", "REPARADOR", "SOIGNEUR", "FLICKER", "REPARADOR", "修复器", "修復器", "修復機", "수선기", "ตัวซ่อมแซม", "MÁY CHỮA", "PEMULIH", "मरम्मतगार");
     } else {
     if ((i == 130)) {
-    return say_in(l, "BATTERY", "BATERÍA", "BATTERIE", "BATTERIE", "BATERIA");
+    return say_in(l, "BATTERY", "BATERÍA", "BATTERIE", "BATTERIE", "BATERIA", "电池", "電池", "バッテリー", "배터리", "แบตเตอรี่", "PIN", "BATERAI", "बैटरी");
     } else {
     if ((i == 131)) {
-    return say_in(l, "AETHER ORE", "MINERAL DE ÉTER", "MINERAI D'ÉTHER", "ÄTHERERZ", "MINÉRIO DE ÉTER");
+    return say_in(l, "AETHER ORE", "MINERAL DE ÉTER", "MINERAI D'ÉTHER", "ÄTHERERZ", "MINÉRIO DE ÉTER", "以太矿石", "乙太礦石", "エーテル鉱石", "에테르 광석", "แร่อีเธอร์", "QUẶNG AETHER", "BIJIH AETHER", "ईथर अयस्क");
     } else {
     if ((i == 132)) {
-    return say_in(l, "CRYO-VENT", "CRIOVENTILADOR", "CRYO-ÉVENT", "KRYODÜSE", "CRIOVENTILADOR");
+    return say_in(l, "CRYO-VENT", "CRIOVENTILADOR", "CRYO-ÉVENT", "KRYODÜSE", "CRIOVENTILADOR", "冷冻喷口", "冷凍噴口", "冷却孔", "냉각 분출구", "ช่องพ่นเย็น", "LỖ PHUN BĂNG", "VENTILASI BEKU", "शीत झरोखा");
     } else {
     if ((i == 133)) {
-    return say_in(l, "CLONE VAT", "TANQUE DE CLONES", "CUVE À CLONES", "KLONTANK", "TANQUE DE CLONES");
+    return say_in(l, "CLONE VAT", "TANQUE DE CLONES", "CUVE À CLONES", "KLONTANK", "TANQUE DE CLONES", "克隆槽", "複製槽", "クローン槽", "복제 수조", "ถังโคลน", "BỂ NHÂN BẢN", "TANGKI KLONA", "क्लोन टंकी");
     } else {
     if ((i == 134)) {
-    return say_in(l, "CRYPT", "CRIPTA", "CRYPTE", "GRUFT", "CRIPTA");
+    return say_in(l, "CRYPT", "CRIPTA", "CRYPTE", "GRUFT", "CRIPTA", "墓穴", "墓穴", "地下墓所", "지하 묘지", "สุสานใต้ดิน", "HẦM MỘ", "KUBURAN BAWAH TANAH", "तहख़ाना क़ब्र");
     } else {
     if ((i == 135)) {
-    return say_in(l, "A BEAM AT THE NEAREST. LEVELS: FASTER, MORE BEAMS", "UN RAYO AL MÁS CERCANO. NIVELES: MÁS RÁPIDO, MÁS RAYOS", "UN RAYON SUR LE PLUS PROCHE. NIVEAUX : PLUS VITE, PLUS DE RAYONS", "EIN STRAHL AUF DEN NÄCHSTEN. STUFEN: SCHNELLER, MEHR STRAHLEN", "UM RAIO NO MAIS PRÓXIMO. NÍVEIS: MAIS RÁPIDO, MAIS RAIOS");
+    return say_in(l, "A BEAM AT THE NEAREST. LEVELS: FASTER, MORE BEAMS", "UN RAYO AL MÁS CERCANO. NIVELES: MÁS RÁPIDO, MÁS RAYOS", "UN RAYON SUR LE PLUS PROCHE. NIVEAUX : PLUS VITE, PLUS DE RAYONS", "EIN STRAHL AUF DEN NÄCHSTEN. STUFEN: SCHNELLER, MEHR STRAHLEN", "UM RAIO NO MAIS PRÓXIMO. NÍVEIS: MAIS RÁPIDO, MAIS RAIOS", "向最近的敌人射出光束。升级：更快，更多光束", "向最近的敵人射出光束。升級：更快，更多光束", "最も近い敵へ光線。レベルで速く、本数も増える", "가장 가까운 적에게 광선. 레벨이 오르면 더 빠르고 더 많이", "ยิงลำแสง​ใส่ตัวที่ใกล้สุด เลเวลเพิ่ม: เร็วขึ้น ลำแสงมากขึ้น", "TIA BẮN KẺ GẦN NHẤT. LÊN CẤP: NHANH HƠN, NHIỀU TIA HƠN", "SINAR KE YANG TERDEKAT. NAIK LEVEL: LEBIH CEPAT, LEBIH BANYAK", "सबसे पास वाले पर किरण। स्तर बढ़े तो तेज़ और ज़्यादा किरणें");
     } else {
     if ((i == 136)) {
-    return say_in(l, "A SLUG THROUGH A WHOLE LINE OF THEM", "UN PROYECTIL QUE ATRAVIESA TODA UNA FILA", "UNE BALLE À TRAVERS TOUTE UNE FILE", "EIN GESCHOSS DURCH EINE GANZE REIHE", "UM PROJÉTIL QUE ATRAVESSA UMA FILA INTEIRA");
+    return say_in(l, "A SLUG THROUGH A WHOLE LINE OF THEM", "UN PROYECTIL QUE ATRAVIESA TODA UNA FILA", "UNE BALLE À TRAVERS TOUTE UNE FILE", "EIN GESCHOSS DURCH EINE GANZE REIHE", "UM PROJÉTIL QUE ATRAVESSA UMA FILA INTEIRA", "一发弹丸贯穿整排敌人", "一發彈丸貫穿整排敵人", "一列まとめて貫く弾", "한 줄을 통째로 꿰뚫는 탄환", "กระสุนทะลุ​ทั้งแถว", "VIÊN ĐẠN XUYÊN CẢ HÀNG", "PELURU MENEMBUS SATU BARISAN", "एक गोली पूरी क़तार के पार");
     } else {
     if ((i == 137)) {
-    return say_in(l, "A SHELL INTO THE THICKEST CROWD", "UN OBÚS AL MONTÓN MÁS DENSO", "UN OBUS DANS LA FOULE LA PLUS DENSE", "EINE GRANATE INS DICHTESTE GEDRÄNGE", "UM MORTEIRO NA MULTIDÃO MAIS DENSA");
+    return say_in(l, "A SHELL INTO THE THICKEST CROWD", "UN OBÚS AL MONTÓN MÁS DENSO", "UN OBUS DANS LA FOULE LA PLUS DENSE", "EINE GRANATE INS DICHTESTE GEDRÄNGE", "UM MORTEIRO NA MULTIDÃO MAIS DENSA", "把炮弹打进最密的一群", "把砲彈打進最密的一群", "最も密集した所へ砲弾", "가장 빽빽한 곳에 포탄", "ยิงระเบิด​ใส่จุดที่แน่นที่สุด", "ĐẠN PHÁO VÀO CHỖ ĐÔNG NHẤT", "GRANAT KE KERUMUNAN TERPADAT", "सबसे घनी भीड़ में गोला");
     } else {
     if ((i == 138)) {
-    return say_in(l, "EVERY WEAPON HITS %d% HARDER", "CADA ARMA GOLPEA UN %d% MÁS FUERTE", "CHAQUE ARME FRAPPE %d% PLUS FORT", "JEDE WAFFE TRIFFT %d% HÄRTER", "CADA ARMA BATE %d% MAIS FORTE");
+    return say_in(l, "EVERY WEAPON HITS %d% HARDER", "CADA ARMA GOLPEA UN %d% MÁS FUERTE", "CHAQUE ARME FRAPPE %d% PLUS FORT", "JEDE WAFFE TRIFFT %d% HÄRTER", "CADA ARMA BATE %d% MAIS FORTE", "所有武器伤害提高 %d%", "所有武器傷害提高 %d%", "全武器の威力が %d% 上がる", "모든 무기가 %d% 더 세게 때립니다", "อาวุธทุกชิ้น​แรงขึ้น %d%", "MỌI VŨ KHÍ MẠNH HƠN %d%", "SEMUA SENJATA %d% LEBIH KUAT", "हर हथियार %d% ज़्यादा ज़ोर से मारे");
     } else {
     if ((i == 139)) {
-    return say_in(l, "EVERY WEAPON FIRES %d% FASTER", "CADA ARMA DISPARA UN %d% MÁS RÁPIDO", "CHAQUE ARME TIRE %d% PLUS VITE", "JEDE WAFFE FEUERT %d% SCHNELLER", "CADA ARMA ATIRA %d% MAIS RÁPIDO");
+    return say_in(l, "EVERY WEAPON FIRES %d% FASTER", "CADA ARMA DISPARA UN %d% MÁS RÁPIDO", "CHAQUE ARME TIRE %d% PLUS VITE", "JEDE WAFFE FEUERT %d% SCHNELLER", "CADA ARMA ATIRA %d% MAIS RÁPIDO", "所有武器射速提高 %d%", "所有武器射速提高 %d%", "全武器の連射が %d% 速くなる", "모든 무기가 %d% 더 빨리 쏩니다", "อาวุธทุกชิ้น​ยิงเร็วขึ้น %d%", "MỌI VŨ KHÍ BẮN NHANH HƠN %d%", "SEMUA SENJATA %d% LEBIH CEPAT", "हर हथियार %d% ज़्यादा तेज़ चले");
     } else {
     if ((i == 140)) {
-    return say_in(l, "EVERY WEAPON REACHES %d% FURTHER", "CADA ARMA LLEGA UN %d% MÁS LEJOS", "CHAQUE ARME PORTE %d% PLUS LOIN", "JEDE WAFFE REICHT %d% WEITER", "CADA ARMA ALCANÇA %d% MAIS LONGE");
+    return say_in(l, "EVERY WEAPON REACHES %d% FURTHER", "CADA ARMA LLEGA UN %d% MÁS LEJOS", "CHAQUE ARME PORTE %d% PLUS LOIN", "JEDE WAFFE REICHT %d% WEITER", "CADA ARMA ALCANÇA %d% MAIS LONGE", "所有武器射程提高 %d%", "所有武器射程提高 %d%", "全武器の射程が %d% 伸びる", "모든 무기가 %d% 더 멀리 닿습니다", "อาวุธทุกชิ้น​ไปได้ไกลขึ้น %d%", "MỌI VŨ KHÍ BẮN XA HƠN %d%", "SEMUA SENJATA %d% LEBIH JAUH", "हर हथियार %d% ज़्यादा दूर तक पहुँचे");
     } else {
     if ((i == 141)) {
-    return say_in(l, "TURNS ASIDE %d% OF EVERY HIT", "DESVÍA EL %d% DE CADA GOLPE", "DÉVIE %d% DE CHAQUE COUP", "LENKT %d% JEDES TREFFERS AB", "DESVIA %d% DE CADA GOLPE");
+    return say_in(l, "TURNS ASIDE %d% OF EVERY HIT", "DESVÍA EL %d% DE CADA GOLPE", "DÉVIE %d% DE CHAQUE COUP", "LENKT %d% JEDES TREFFERS AB", "DESVIA %d% DE CADA GOLPE", "每次受击抵消 %d%", "每次受擊抵消 %d%", "受けるダメージを毎回 %d% そらす", "모든 피해의 %d%를 흘려냅니다", "เบี่ยง​ความเสียหาย %d% ทุกครั้ง", "GẠT ĐI %d% MỖI ĐÒN", "MENEPIS %d% DARI SETIAP SERANGAN", "हर चोट का %d% टाल दे");
     } else {
     if ((i == 142)) {
-    return say_in(l, "HEALS YOU %d EVERY SECOND", "TE CURA %d CADA SEGUNDO", "TE SOIGNE DE %d CHAQUE SECONDE", "HEILT DICH JEDE SEKUNDE UM %d", "CURA %d POR SEGUNDO");
+    return say_in(l, "HEALS YOU %d EVERY SECOND", "TE CURA %d CADA SEGUNDO", "TE SOIGNE DE %d CHAQUE SECONDE", "HEILT DICH JEDE SEKUNDE UM %d", "CURA %d POR SEGUNDO", "每秒恢复 %d 点生命", "每秒恢復 %d 點生命", "毎秒 %d 回復する", "매초 %d 회복합니다", "รักษา %d ทุกวินาที", "HỒI %d MÁU MỖI GIÂY", "MENYEMBUHKAN %d SETIAP DETIK", "हर सेकंड %d इलाज");
     } else {
     if ((i == 143)) {
-    return say_in(l, "%d% MORE FLOW FROM EVERY KILL", "%d% MÁS FLUJO POR CADA BAJA", "%d% DE FLUX EN PLUS PAR MORT", "%d% MEHR FLOW PRO KILL", "%d% MAIS FLUXO POR ABATE");
+    return say_in(l, "%d% MORE FLOW FROM EVERY KILL", "%d% MÁS FLUJO POR CADA BAJA", "%d% DE FLUX EN PLUS PAR MORT", "%d% MEHR FLOW PRO KILL", "%d% MAIS FLUXO POR ABATE", "每次击杀多得 %d% 心流", "每次擊殺多得 %d% 心流", "キルのフローが %d% 増える", "처치할 때 플로우 %d% 추가", "ได้โฟลว์​เพิ่ม %d% จากทุกการฆ่า", "THÊM %d% FLOW MỖI LẦN HẠ", "%d% LEBIH BANYAK FLOW TIAP KILL", "हर शिकार से %d% ज़्यादा फ़्लो");
     } else {
     if ((i == 144)) {
-    return say_in(l, "%d% MORE XP", "%d% MÁS DE XP", "%d% D'XP EN PLUS", "%d% MEHR XP", "%d% MAIS XP");
+    return say_in(l, "%d% MORE XP", "%d% MÁS DE XP", "%d% D'XP EN PLUS", "%d% MEHR XP", "%d% MAIS XP", "经验值增加 %d%", "經驗值增加 %d%", "経験値が %d% 増える", "경험치 %d% 추가", "XP เพิ่ม %d%", "THÊM %d% XP", "XP %d% LEBIH BANYAK", "%d% ज़्यादा XP");
     } else {
     if ((i == 145)) {
-    return say_in(l, "WHAT YOUR WEAPONS HIT SLOWS DOWN", "LO QUE TUS ARMAS GOLPEAN SE FRENA", "CE QUE TES ARMES TOUCHENT RALENTIT", "WAS DEINE WAFFEN TREFFEN, WIRD LANGSAMER", "O QUE SUAS ARMAS ACERTAM FICA LENTO");
+    return say_in(l, "WHAT YOUR WEAPONS HIT SLOWS DOWN", "LO QUE TUS ARMAS GOLPEAN SE FRENA", "CE QUE TES ARMES TOUCHENT RALENTIT", "WAS DEINE WAFFEN TREFFEN, WIRD LANGSAMER", "O QUE SUAS ARMAS ACERTAM FICA LENTO", "被你武器击中的敌人会变慢", "被你武器擊中的敵人會變慢", "撃たれた者は遅くなる", "당신의 무기에 맞으면 느려집니다", "โดนอาวุธคุณ​แล้วจะช้าลง", "KẺ TRÚNG ĐẠN CỦA BẠN SẼ CHẬM LẠI", "YANG KENA SENJATAMU JADI LAMBAT", "आपके हथियार जिसे लगें वह धीमा हो");
     } else {
     if ((i == 146)) {
-    return say_in(l, "GROW A ZOMBIE THAT FIGHTS FOR YOU", "CULTIVA UN ZOMBI QUE LUCHA POR TI", "CULTIVE UN ZOMBIE QUI SE BAT POUR TOI", "ZÜCHTE EINEN ZOMBIE, DER FÜR DICH KÄMPFT", "CULTIVE UM ZUMBI QUE LUTA POR VOCÊ");
+    return say_in(l, "GROW A ZOMBIE THAT FIGHTS FOR YOU", "CULTIVA UN ZOMBI QUE LUCHA POR TI", "CULTIVE UN ZOMBIE QUI SE BAT POUR TOI", "ZÜCHTE EINEN ZOMBIE, DER FÜR DICH KÄMPFT", "CULTIVE UM ZUMBI QUE LUTA POR VOCÊ", "培养一只为你作战的僵尸", "培養一隻為你作戰的殭屍", "あなたのために戦うゾンビを育てる", "당신을 위해 싸우는 좀비를 기릅니다", "เพาะซอมบี้​ที่สู้เพื่อคุณ", "NUÔI MỘT XÁC SỐNG CHIẾN ĐẤU CHO BẠN", "BIAKKAN ZOMBI YANG BERTARUNG UNTUKMU", "एक ज़ॉम्बी उगाएँ जो आपके लिए लड़े");
     } else {
     if ((i == 147)) {
-    return say_in(l, "THE ZOMBIES YOU KILL RISE AGAIN, YOURS", "LOS ZOMBIS QUE MATAS SE LEVANTAN, YA TUYOS", "LES ZOMBIES QUE TU TUES SE RELÈVENT, À TOI", "ZOMBIES, DIE DU TÖTEST, STEHEN ALS DEINE WIEDER AUF", "OS ZUMBIS QUE VOCÊ MATA SE LEVANTAM, AGORA SEUS");
+    return say_in(l, "THE ZOMBIES YOU KILL RISE AGAIN, YOURS", "LOS ZOMBIS QUE MATAS SE LEVANTAN, YA TUYOS", "LES ZOMBIES QUE TU TUES SE RELÈVENT, À TOI", "ZOMBIES, DIE DU TÖTEST, STEHEN ALS DEINE WIEDER AUF", "OS ZUMBIS QUE VOCÊ MATA SE LEVANTAM, AGORA SEUS", "被你杀死的僵尸重新站起，归你所有", "被你殺死的殭屍重新站起，歸你所有", "倒したゾンビが、あなたの味方として蘇る", "쓰러뜨린 좀비가 당신 편으로 일어납니다", "ซอมบี้ที่คุณฆ่า​ลุกขึ้นมาใหม่ เป็นของคุณ", "XÁC SỐNG BẠN HẠ SẼ ĐỨNG DẬY THEO BẠN", "ZOMBI YANG KAMU BUNUH BANGKIT, JADI MILIKMU", "आपके मारे ज़ॉम्बी फिर उठें, आपके होकर");
     } else {
     if ((i == 148)) {
-    return say_in(l, "LAST ROUND", "ÚLTIMA BALA", "DERNIÈRE BALLE", "LETZTE KUGEL", "ÚLTIMA BALA");
+    return say_in(l, "LAST ROUND", "ÚLTIMA BALA", "DERNIÈRE BALLE", "LETZTE KUGEL", "ÚLTIMA BALA", "最后一发", "最後一發", "最後の一発", "마지막 한 발", "นัดสุดท้าย", "VIÊN CUỐI CÙNG", "PELURU TERAKHIR", "आख़िरी गोली");
     } else {
     if ((i == 149)) {
-    return say_in(l, "DEADEYE", "OJO CERTERO", "ŒIL DE LYNX", "SCHARFSCHÜTZE", "OLHO CERTEIRO");
+    return say_in(l, "DEADEYE", "OJO CERTERO", "ŒIL DE LYNX", "SCHARFSCHÜTZE", "OLHO CERTEIRO", "神枪手", "神槍手", "必中の眼", "명사수", "ตาเหยี่ยว", "MẮT THẦN", "MATA ELANG", "अचूक निशाना");
     } else {
     if ((i == 150)) {
-    return say_in(l, "SHARK", "TIBURÓN", "REQUIN", "HAI", "TUBARÃO");
+    return say_in(l, "SHARK", "TIBURÓN", "REQUIN", "HAI", "TUBARÃO", "鲨鱼", "鯊魚", "鮫", "상어", "ฉลาม", "CÁ MẬP", "HIU", "शार्क");
     } else {
     if ((i == 151)) {
-    return say_in(l, "BUTCHER", "CARNICERO", "BOUCHER", "METZGER", "AÇOUGUEIRO");
+    return say_in(l, "BUTCHER", "CARNICERO", "BOUCHER", "METZGER", "AÇOUGUEIRO", "屠夫", "屠夫", "肉屋", "도살자", "คนแล่เนื้อ", "ĐỒ TỂ", "TUKANG JAGAL", "क़साई");
     } else {
     if ((i == 152)) {
-    return say_in(l, "BORROWED TIME", "TIEMPO PRESTADO", "TEMPS EMPRUNTÉ", "GELIEHENE ZEIT", "TEMPO EMPRESTADO");
+    return say_in(l, "BORROWED TIME", "TIEMPO PRESTADO", "TEMPS EMPRUNTÉ", "GELIEHENE ZEIT", "TEMPO EMPRESTADO", "借来的时间", "借來的時間", "借りた時間", "빌린 시간", "เวลาที่ยืมมา", "THỜI GIAN VAY MƯỢN", "WAKTU PINJAMAN", "उधार का वक़्त");
     } else {
     if ((i == 153)) {
-    return say_in(l, "BREAKER", "ROMPEDOR", "BRISEUR", "BRECHER", "QUEBRADOR");
+    return say_in(l, "BREAKER", "ROMPEDOR", "BRISEUR", "BRECHER", "QUEBRADOR", "破碎者", "破碎者", "砕く者", "파쇄자", "ผู้ทำลาย", "KẺ PHÁ VỠ", "PEMECAH", "तोड़ू");
     } else {
     if ((i == 154)) {
-    return say_in(l, "BLOOD PRICE", "PRECIO DE SANGRE", "PRIX DU SANG", "BLUTPREIS", "PREÇO DE SANGUE");
+    return say_in(l, "BLOOD PRICE", "PRECIO DE SANGRE", "PRIX DU SANG", "BLUTPREIS", "PREÇO DE SANGUE", "血的代价", "血的代價", "血の代償", "피의 대가", "ราคาเลือด", "GIÁ MÁU", "HARGA DARAH", "ख़ून की क़ीमत");
     } else {
     if ((i == 155)) {
-    return say_in(l, "COLD BLOOD", "SANGRE FRÍA", "SANG-FROID", "KALTBLÜTIG", "SANGUE FRIO");
+    return say_in(l, "COLD BLOOD", "SANGRE FRÍA", "SANG-FROID", "KALTBLÜTIG", "SANGUE FRIO", "冷血", "冷血", "冷血", "냉혈", "เลือดเย็น", "MÁU LẠNH", "DARAH DINGIN", "ठंडा ख़ून");
     } else {
     if ((i == 156)) {
-    return say_in(l, "GRAVEDIGGER", "SEPULTURERO", "FOSSOYEUR", "TOTENGRÄBER", "COVEIRO");
+    return say_in(l, "GRAVEDIGGER", "SEPULTURERO", "FOSSOYEUR", "TOTENGRÄBER", "COVEIRO", "掘墓人", "掘墓人", "墓掘り", "무덤지기", "สัปเหร่อ", "KẺ ĐÀO MỘ", "PENGGALI KUBUR", "क़ब्र खोदने वाला");
     } else {
     if ((i == 157)) {
-    return say_in(l, "PUBLIC ENEMY", "ENEMIGO PÚBLICO", "ENNEMI PUBLIC", "STAATSFEIND", "INIMIGO PÚBLICO");
+    return say_in(l, "PUBLIC ENEMY", "ENEMIGO PÚBLICO", "ENNEMI PUBLIC", "STAATSFEIND", "INIMIGO PÚBLICO", "全民公敌", "全民公敵", "社会の敵", "공공의 적", "ศัตรูสาธารณะ", "KẺ THÙ CHUNG", "MUSUH PUBLIK", "सबका दुश्मन");
     } else {
     if ((i == 158)) {
-    return say_in(l, "GETAWAY", "LA FUGA", "LA FUITE", "FLUCHTWAGEN", "A FUGA");
+    return say_in(l, "GETAWAY", "LA FUGA", "LA FUITE", "FLUCHTWAGEN", "A FUGA", "逃亡", "逃亡", "逃走車", "도주", "หลบหนี", "TẨU THOÁT", "KABUR", "फ़रार");
     } else {
     if ((i == 159)) {
-    return say_in(l, "CAR BOMB", "COCHE BOMBA", "VOITURE PIÉGÉE", "AUTOBOMBE", "CARRO-BOMBA");
+    return say_in(l, "CAR BOMB", "COCHE BOMBA", "VOITURE PIÉGÉE", "AUTOBOMBE", "CARRO-BOMBA", "汽车炸弹", "汽車炸彈", "自動車爆弾", "차량 폭탄", "คาร์บอมบ์", "BOM XE", "BOM MOBIL", "कार बम");
     } else {
     return "";
     }
@@ -703,100 +735,100 @@ char * words_page_4(int i __attribute__((unused)), int l __attribute__((unused))
 
 char * words_page_5(int i __attribute__((unused)), int l __attribute__((unused))) {
     if ((i == 160)) {
-    return say_in(l, "METEOR", "METEORO", "MÉTÉORE", "METEOR", "METEORO");
+    return say_in(l, "METEOR", "METEORO", "MÉTÉORE", "METEOR", "METEORO", "流星", "流星", "流星", "유성", "ดาวตก", "SAO BĂNG", "METEOR", "उल्का");
     } else {
     if ((i == 161)) {
-    return say_in(l, "THE LAST BULLET IN YOUR MAGAZINE IS A SIEGE SHELL", "LA ÚLTIMA BALA DEL CARGADOR ES UN OBÚS DE ASEDIO", "LA DERNIÈRE BALLE DU CHARGEUR EST UN OBUS DE SIÈGE", "DIE LETZTE KUGEL IM MAGAZIN IST EINE BELAGERUNGSGRANATE", "A ÚLTIMA BALA DO PENTE É UM MORTEIRO DE CERCO");
+    return say_in(l, "THE LAST BULLET IN YOUR MAGAZINE IS A SIEGE SHELL", "LA ÚLTIMA BALA DEL CARGADOR ES UN OBÚS DE ASEDIO", "LA DERNIÈRE BALLE DU CHARGEUR EST UN OBUS DE SIÈGE", "DIE LETZTE KUGEL IM MAGAZIN IST EINE BELAGERUNGSGRANATE", "A ÚLTIMA BALA DO PENTE É UM MORTEIRO DE CERCO", "弹匣里最后一发子弹是攻城炮弹", "彈匣裡最後一發子彈是攻城砲彈", "弾倉の最後の一発が攻城砲弾になる", "탄창의 마지막 총알이 공성 포탄입니다", "กระสุนนัดสุดท้าย​ในแม็ก​คือกระสุนปืนใหญ่", "VIÊN CUỐI TRONG BĂNG ĐẠN LÀ ĐẠN CÔNG THÀNH", "PELURU TERAKHIR DI MAGASINMU ADALAH GRANAT KEPUNG", "मैगज़ीन की आख़िरी गोली तोप का गोला है");
     } else {
     if ((i == 162)) {
-    return say_in(l, "STAND STILL A MOMENT: YOUR NEXT SHOT IS A SLUG THROUGH ALL OF THEM", "QUÉDATE QUIETO UN MOMENTO: TU PRÓXIMO TIRO LOS ATRAVIESA A TODOS", "NE BOUGE PLUS UN INSTANT : TON PROCHAIN TIR LES TRAVERSE TOUS", "STEH KURZ STILL: DEIN NÄCHSTER SCHUSS GEHT DURCH ALLE", "FIQUE PARADO UM MOMENTO: O PRÓXIMO TIRO ATRAVESSA TODOS");
+    return say_in(l, "STAND STILL A MOMENT: YOUR NEXT SHOT IS A SLUG THROUGH ALL OF THEM", "QUÉDATE QUIETO UN MOMENTO: TU PRÓXIMO TIRO LOS ATRAVIESA A TODOS", "NE BOUGE PLUS UN INSTANT : TON PROCHAIN TIR LES TRAVERSE TOUS", "STEH KURZ STILL: DEIN NÄCHSTER SCHUSS GEHT DURCH ALLE", "FIQUE PARADO UM MOMENTO: O PRÓXIMO TIRO ATRAVESSA TODOS", "静立片刻：下一枪贯穿所有敌人", "靜立片刻：下一槍貫穿所有敵人", "しばし動かずにいると、次の一発が全員を貫く", "잠시 가만히 서면 다음 한 발이 모두를 꿰뚫습니다", "ยืนนิ่งสักครู่: นัดต่อไป​ทะลุทุกตัว", "ĐỨNG YÊN MỘT LÁT: PHÁT TIẾP THEO XUYÊN QUA TẤT CẢ", "DIAM SEJENAK: TEMBAKAN BERIKUTNYA MENEMBUS SEMUANYA", "पल भर थमें: अगली गोली सबके पार जाए");
     } else {
     if ((i == 163)) {
-    return say_in(l, "AT A RUN THE PACK FIRES THREE TIMES AS FAST", "CORRIENDO, LA MOCHILA DISPARA TRES VECES MÁS RÁPIDO", "EN COURANT, LE SAC TIRE TROIS FOIS PLUS VITE", "IM LAUFEN FEUERT DER RUCKSACK DREIMAL SO SCHNELL", "CORRENDO, A MOCHILA ATIRA TRÊS VEZES MAIS RÁPIDO");
+    return say_in(l, "AT A RUN THE PACK FIRES THREE TIMES AS FAST", "CORRIENDO, LA MOCHILA DISPARA TRES VECES MÁS RÁPIDO", "EN COURANT, LE SAC TIRE TROIS FOIS PLUS VITE", "IM LAUFEN FEUERT DER RUCKSACK DREIMAL SO SCHNELL", "CORRENDO, A MOCHILA ATIRA TRÊS VEZES MAIS RÁPIDO", "奔跑时，背包射速是平时的三倍", "奔跑時，背包射速是平時的三倍", "走っている間、背中の武器は三倍速く撃つ", "달리는 동안 배낭이 세 배 빨리 쏩니다", "ตอนวิ่ง เป้ยิงเร็วขึ้น​สามเท่า", "KHI CHẠY, BA LÔ BẮN NHANH GẤP BA", "SAAT BERLARI, RANSEL MENEMBAK TIGA KALI LEBIH CEPAT", "दौड़ते हुए बैकपैक तीन गुना तेज़ चले");
     } else {
     if ((i == 164)) {
-    return say_in(l, "A KILL AT ARM'S REACH HEALS YOU AND FILLS YOUR GUN", "MATAR A UN BRAZO DE DISTANCIA TE CURA Y LLENA TU ARMA", "TUER À BOUT PORTANT TE SOIGNE ET REMPLIT TON ARME", "EIN KILL AUF ARMLÄNGE HEILT DICH UND LÄDT DEINE WAFFE", "MATAR DE PERTO CURA VOCÊ E ENCHE SUA ARMA");
+    return say_in(l, "A KILL AT ARM'S REACH HEALS YOU AND FILLS YOUR GUN", "MATAR A UN BRAZO DE DISTANCIA TE CURA Y LLENA TU ARMA", "TUER À BOUT PORTANT TE SOIGNE ET REMPLIT TON ARME", "EIN KILL AUF ARMLÄNGE HEILT DICH UND LÄDT DEINE WAFFE", "MATAR DE PERTO CURA VOCÊ E ENCHE SUA ARMA", "近身击杀会治疗你，并装满你的枪", "近身擊殺會治療你，並裝滿你的槍", "至近距離のキルで回復し、銃も満タンになる", "코앞에서 처치하면 회복하고 총이 채워집니다", "ฆ่าในระยะประชิด รักษาคุณ​และเติมกระสุนเต็ม", "HẠ ĐỊCH NGAY TRƯỚC MẶT SẼ HỒI MÁU VÀ NẠP ĐẦY SÚNG", "KILL JARAK DEKAT MENYEMBUHKANMU DAN MENGISI SENJATAMU", "हाथ भर दूर का शिकार इलाज करे और बंदूक़ भर दे");
     } else {
     if ((i == 165)) {
-    return say_in(l, "DEATH WAITS %d SECONDS. KILL FOUR AND IT LETS GO", "LA MUERTE ESPERA %d SEGUNDOS. MATA A CUATRO Y TE SUELTA", "LA MORT ATTEND %d SECONDES. TUES-EN QUATRE ET ELLE TE LÂCHE", "DER TOD WARTET %d SEKUNDEN. TÖTE VIER, UND ER LÄSST LOS", "A MORTE ESPERA %d SEGUNDOS. MATE QUATRO E ELA TE SOLTA");
+    return say_in(l, "DEATH WAITS %d SECONDS. KILL FOUR AND IT LETS GO", "LA MUERTE ESPERA %d SEGUNDOS. MATA A CUATRO Y TE SUELTA", "LA MORT ATTEND %d SECONDES. TUES-EN QUATRE ET ELLE TE LÂCHE", "DER TOD WARTET %d SEKUNDEN. TÖTE VIER, UND ER LÄSST LOS", "A MORTE ESPERA %d SEGUNDOS. MATE QUATRO E ELA TE SOLTA", "死神等你 %d 秒。杀四个，它就放手", "死神等你 %d 秒。殺四個，祂就放手", "死は %d 秒待つ。四体倒せば手を放す", "죽음이 %d초를 기다립니다. 넷을 처치하면 놓아줍니다", "ความตาย​รอ %d วินาที ฆ่าสี่ตัว​แล้วมันจะปล่อย", "THẦN CHẾT ĐỢI %d GIÂY. HẠ BỐN TÊN, NÓ SẼ BUÔNG", "MAUT MENUNGGU %d DETIK. BUNUH EMPAT, IA MELEPASMU", "मौत %d सेकंड रुके। चार मारें और वह छोड़ दे");
     } else {
     if ((i == 166)) {
-    return say_in(l, "WHEN YOUR SHIELD BREAKS IT TAKES EVERYTHING NEAR WITH IT", "CUANDO TU ESCUDO SE ROMPE, SE LLEVA TODO LO CERCANO", "QUAND TON BOUCLIER CÈDE, IL EMPORTE TOUT AUTOUR", "BRICHT DEIN SCHILD, REISST ER ALLES UM DICH MIT", "QUANDO SEU ESCUDO QUEBRA, LEVA TUDO QUE ESTÁ PERTO");
+    return say_in(l, "WHEN YOUR SHIELD BREAKS IT TAKES EVERYTHING NEAR WITH IT", "CUANDO TU ESCUDO SE ROMPE, SE LLEVA TODO LO CERCANO", "QUAND TON BOUCLIER CÈDE, IL EMPORTE TOUT AUTOUR", "BRICHT DEIN SCHILD, REISST ER ALLES UM DICH MIT", "QUANDO SEU ESCUDO QUEBRA, LEVA TUDO QUE ESTÁ PERTO", "护盾破碎时，周围一切随它而去", "護盾破碎時，周圍一切隨它而去", "シールドが砕けるとき、周りもすべて道連れにする", "방패가 깨질 때 주위 모든 것을 데려갑니다", "เมื่อโล่แตก มันพา​ทุกอย่างรอบตัว​ไปด้วย", "KHI KHIÊN VỠ, NÓ KÉO THEO MỌI THỨ Ở GẦN", "SAAT PERISAIMU PECAH, SEMUA DI DEKATNYA IKUT", "ढाल टूटे तो आसपास सब कुछ साथ ले जाए");
     } else {
     if ((i == 167)) {
-    return say_in(l, "Q ALWAYS WORKS", "Q SIEMPRE FUNCIONA", "Q MARCHE TOUJOURS", "Q GEHT IMMER", "Q SEMPRE FUNCIONA");
+    return say_in(l, "Q ALWAYS WORKS", "Q SIEMPRE FUNCIONA", "Q MARCHE TOUJOURS", "Q GEHT IMMER", "Q SEMPRE FUNCIONA", "Q 随时可用", "Q 隨時可用", "Q はいつでも使える", "Q를 언제든 쓸 수 있습니다", "Q ใช้ได้เสมอ", "Q LUÔN DÙNG ĐƯỢC", "Q SELALU BISA DIPAKAI", "Q हमेशा चले");
     } else {
     if ((i == 168)) {
-    return say_in(l, "HOLD FIRE %d SECONDS. THE NEXT SHOT IS %d BEAMS, TRIPLE DAMAGE", "NO DISPARES %d SEGUNDOS. EL PRÓXIMO TIRO SON %d RAYOS, DAÑO TRIPLE", "NE TIRE PAS %d SECONDES. LE PROCHAIN TIR : %d RAYONS, DÉGÂTS TRIPLÉS", "%d SEKUNDEN NICHT FEUERN. DER NÄCHSTE SCHUSS: %d STRAHLEN, DREIFACHER SCHADEN", "NÃO ATIRE POR %d SEGUNDOS. O PRÓXIMO TIRO SÃO %d RAIOS, DANO TRIPLO");
+    return say_in(l, "HOLD FIRE %d SECONDS. THE NEXT SHOT IS %d BEAMS, TRIPLE DAMAGE", "NO DISPARES %d SEGUNDOS. EL PRÓXIMO TIRO SON %d RAYOS, DAÑO TRIPLE", "NE TIRE PAS %d SECONDES. LE PROCHAIN TIR : %d RAYONS, DÉGÂTS TRIPLÉS", "%d SEKUNDEN NICHT FEUERN. DER NÄCHSTE SCHUSS: %d STRAHLEN, DREIFACHER SCHADEN", "NÃO ATIRE POR %d SEGUNDOS. O PRÓXIMO TIRO SÃO %d RAIOS, DANO TRIPLO", "停火 %d 秒。下一枪射出 %d 道光束，三倍伤害", "停火 %d 秒。下一槍射出 %d 道光束，三倍傷害", "%d 秒撃たずにいる。次の一発は光線 %d 本、威力三倍", "%d초 동안 쏘지 마세요. 다음 한 발은 광선 %d줄, 피해 세 배", "งดยิง %d วินาที นัดต่อไป​คือลำแสง %d เส้น แรงสามเท่า", "NGỪNG BẮN %d GIÂY. PHÁT TIẾP THEO LÀ %d TIA, SÁT THƯƠNG GẤP BA", "TAHAN TEMBAKAN %d DETIK. BERIKUTNYA %d SINAR, KERUSAKAN TIGA KALI", "%d सेकंड फ़ायर न करें। अगली बार %d किरणें, तीन गुना चोट");
     } else {
     if ((i == 169)) {
-    return say_in(l, "EVERY FIFTH KILL RISES, YOURS. THEY GO FOR WHAT YOU SHOOT AT", "CADA QUINTA BAJA SE LEVANTA, TUYA. VAN A POR LO QUE DISPARAS", "UN MORT SUR CINQ SE RELÈVE, À TOI. ILS VONT OÙ TU TIRES", "JEDER FÜNFTE KILL STEHT ALS DEINER AUF. SIE JAGEN, WORAUF DU SCHIESST", "A CADA CINCO ABATES UM SE LEVANTA, SEU. VÃO ATRÁS DO SEU ALVO");
+    return say_in(l, "EVERY FIFTH KILL RISES, YOURS. THEY GO FOR WHAT YOU SHOOT AT", "CADA QUINTA BAJA SE LEVANTA, TUYA. VAN A POR LO QUE DISPARAS", "UN MORT SUR CINQ SE RELÈVE, À TOI. ILS VONT OÙ TU TIRES", "JEDER FÜNFTE KILL STEHT ALS DEINER AUF. SIE JAGEN, WORAUF DU SCHIESST", "A CADA CINCO ABATES UM SE LEVANTA, SEU. VÃO ATRÁS DO SEU ALVO", "每第五个击杀会站起，归你所有。你打谁，它们就扑向谁", "每第五個擊殺會站起，歸你所有。你打誰，牠們就撲向誰", "五体に一体が味方として蘇る。あなたが撃つ相手を襲う", "다섯 번째마다 당신 편으로 일어납니다. 당신이 쏘는 것을 덮칩니다", "ทุกตัวที่ห้า​ลุกขึ้น​เป็นของคุณ พวกมันพุ่งใส่​ตัวที่คุณยิง", "CỨ NĂM KẺ HẠ ĐƯỢC, MỘT KẺ ĐỨNG DẬY THEO BẠN. CHÚNG LAO VÀO KẺ BẠN BẮN", "SETIAP KILL KELIMA BANGKIT, MILIKMU. MEREKA MENYERBU YANG KAMU TEMBAK", "हर पाँचवाँ शिकार उठे, आपका होकर। जिस पर आप चलाएँ उसी पर झपटें");
     } else {
     if ((i == 170)) {
-    return say_in(l, "EVERY ONE OF THE MEN AFTER YOU IS ONE MORE LASER BEAM", "CADA UNO DE LOS HOMBRES TRAS DE TI ES UN RAYO LÁSER MÁS", "CHAQUE HOMME À TES TROUSSES EST UN RAYON LASER DE PLUS", "JEDER DER MÄNNER HINTER DIR IST EIN LASERSTRAHL MEHR", "CADA UM DOS HOMENS ATRÁS DE VOCÊ É MAIS UM RAIO LASER");
+    return say_in(l, "EVERY ONE OF THE MEN AFTER YOU IS ONE MORE LASER BEAM", "CADA UNO DE LOS HOMBRES TRAS DE TI ES UN RAYO LÁSER MÁS", "CHAQUE HOMME À TES TROUSSES EST UN RAYON LASER DE PLUS", "JEDER DER MÄNNER HINTER DIR IST EIN LASERSTRAHL MEHR", "CADA UM DOS HOMENS ATRÁS DE VOCÊ É MAIS UM RAIO LASER", "每有一个那些人追你，就多一道激光", "每有一個那些人追你，就多一道雷射", "追ってくる男が一人増えるごとに、光線が一本増える", "당신을 쫓는 그 남자들 한 명마다 레이저가 한 줄 늘어납니다", "คนพวกนั้น​ที่ไล่ล่าคุณ ทุกคนคือเลเซอร์​อีกหนึ่งเส้น", "MỖI GÃ ĐUỔI THEO BẠN LÀ THÊM MỘT TIA LASER", "SETIAP ORANG ITU YANG MENGEJARMU MENAMBAH SATU SINAR LASER", "आपके पीछे पड़ा हर एक आदमी एक और लेज़र किरण है");
     } else {
     if ((i == 171)) {
-    return say_in(l, "RUNNING THEM DOWN MENDS YOUR CAR. CRASHES BARELY HURT IT", "ATROPELLARLOS REPARA TU COCHE. LOS CHOQUES CASI NO LO DAÑAN", "LES ÉCRASER RÉPARE TA VOITURE. LES CHOCS LUI FONT PEU", "SIE UMZUFAHREN REPARIERT DEIN AUTO. UNFÄLLE SCHADEN IHM KAUM", "ATROPELAR CONSERTA SEU CARRO. BATIDAS QUASE NÃO O FEREM");
+    return say_in(l, "RUNNING THEM DOWN MENDS YOUR CAR. CRASHES BARELY HURT IT", "ATROPELLARLOS REPARA TU COCHE. LOS CHOQUES CASI NO LO DAÑAN", "LES ÉCRASER RÉPARE TA VOITURE. LES CHOCS LUI FONT PEU", "SIE UMZUFAHREN REPARIERT DEIN AUTO. UNFÄLLE SCHADEN IHM KAUM", "ATROPELAR CONSERTA SEU CARRO. BATIDAS QUASE NÃO O FEREM", "碾过它们会修好你的车。碰撞几乎伤不到它", "輾過牠們會修好你的車。碰撞幾乎傷不到它", "轢くと車が直る。ぶつけてもほとんど傷まない", "치면 차가 고쳐집니다. 부딪혀도 거의 상하지 않습니다", "ชนพวกมัน​แล้วรถ​จะซ่อมตัวเอง ชนอะไร​ก็แทบไม่เป็นไร", "CÁN QUA CHÚNG SẼ SỬA XE. VA CHẠM GẦN NHƯ KHÔNG HẠI XE", "MELINDAS MEREKA MEMPERBAIKI MOBILMU. TABRAKAN NYARIS TAK MELUKAINYA", "उन्हें कुचलने से कार ठीक हो। टक्कर से उसे कुछ ख़ास न हो");
     } else {
     if ((i == 172)) {
-    return say_in(l, "BAIL OUT AND THE CAR DRIVES ON UNTIL IT HITS SOMETHING", "SALTA Y EL COCHE SIGUE HASTA CHOCAR CON ALGO", "SAUTE ET LA VOITURE CONTINUE JUSQU'AU CHOC", "SPRING RAUS, UND DAS AUTO FÄHRT WEITER, BIS ES KRACHT", "PULE E O CARRO SEGUE ATÉ BATER EM ALGO");
+    return say_in(l, "BAIL OUT AND THE CAR DRIVES ON UNTIL IT HITS SOMETHING", "SALTA Y EL COCHE SIGUE HASTA CHOCAR CON ALGO", "SAUTE ET LA VOITURE CONTINUE JUSQU'AU CHOC", "SPRING RAUS, UND DAS AUTO FÄHRT WEITER, BIS ES KRACHT", "PULE E O CARRO SEGUE ATÉ BATER EM ALGO", "跳车后，车会一直开到撞上东西为止", "跳車後，車會一直開到撞上東西為止", "飛び降りても、車は何かにぶつかるまで走る", "뛰어내려도 차는 무언가에 부딪힐 때까지 달립니다", "กระโดดออก​แล้วรถจะวิ่งต่อ​จนชนอะไรสักอย่าง", "NHẢY RA VÀ XE CHẠY TIẾP CHO ĐẾN KHI ĐÂM", "LOMPAT KELUAR DAN MOBIL TERUS MELAJU SAMPAI MENABRAK", "कूद जाएँ और कार टकराने तक चलती रहे");
     } else {
     if ((i == 173)) {
-    return say_in(l, "YOU LAND LIKE A SHELL. THE HIGHER, THE HARDER", "CAES COMO UN OBÚS. CUANTO MÁS ALTO, MÁS FUERTE", "TU TOMBES COMME UN OBUS. PLUS C'EST HAUT, PLUS ÇA FRAPPE", "DU LANDEST WIE EINE GRANATE. JE HÖHER, DESTO HÄRTER", "VOCÊ CAI COMO UM MORTEIRO. QUANTO MAIS ALTO, MAIS FORTE");
+    return say_in(l, "YOU LAND LIKE A SHELL. THE HIGHER, THE HARDER", "CAES COMO UN OBÚS. CUANTO MÁS ALTO, MÁS FUERTE", "TU TOMBES COMME UN OBUS. PLUS C'EST HAUT, PLUS ÇA FRAPPE", "DU LANDEST WIE EINE GRANATE. JE HÖHER, DESTO HÄRTER", "VOCÊ CAI COMO UM MORTEIRO. QUANTO MAIS ALTO, MAIS FORTE", "你像炮弹一样落地。越高越狠", "你像砲彈一樣落地。越高越狠", "砲弾のように着地する。高いほど強い", "포탄처럼 떨어집니다. 높을수록 셉니다", "คุณตกลงมา​เหมือนระเบิด ยิ่งสูงยิ่งแรง", "BẠN ĐÁP XUỐNG NHƯ ĐẠN PHÁO. CÀNG CAO CÀNG MẠNH", "KAMU MENDARAT SEPERTI GRANAT. MAKIN TINGGI MAKIN KERAS", "आप गोले की तरह उतरें। जितना ऊँचा उतना ज़ोर");
     } else {
     if ((i == 174)) {
-    return say_in(l, "THE LASER IS GONE", "PIERDES EL LÁSER", "PLUS DE LASER", "DER LASER IST WEG", "O LASER SE FOI");
+    return say_in(l, "THE LASER IS GONE", "PIERDES EL LÁSER", "PLUS DE LASER", "DER LASER IST WEG", "O LASER SE FOI", "失去激光", "失去雷射", "レーザーを失う", "레이저가 사라집니다", "เสียเลเซอร์ไป", "MẤT LASER", "LASERNYA HILANG", "लेज़र चला जाए");
     } else {
     if ((i == 175)) {
-    return say_in(l, "NO LASER. MOVING, THE PACK IS SILENT", "SIN LÁSER. EN MARCHA, LA MOCHILA CALLA", "PAS DE LASER. EN MARCHE, LE SAC SE TAIT", "KEIN LASER. IN BEWEGUNG SCHWEIGT DER RUCKSACK", "SEM LASER. ANDANDO, A MOCHILA SE CALA");
+    return say_in(l, "NO LASER. MOVING, THE PACK IS SILENT", "SIN LÁSER. EN MARCHA, LA MOCHILA CALLA", "PAS DE LASER. EN MARCHE, LE SAC SE TAIT", "KEIN LASER. IN BEWEGUNG SCHWEIGT DER RUCKSACK", "SEM LASER. ANDANDO, A MOCHILA SE CALA", "没有激光。移动时背包沉默", "沒有雷射。移動時背包沉默", "レーザーなし。動く間、背中の武器は黙る", "레이저 없음. 움직이면 배낭이 침묵합니다", "ไม่มีเลเซอร์ ตอนเดิน​เป้จะเงียบ", "KHÔNG LASER. DI CHUYỂN THÌ BA LÔ IM LẶNG", "TANPA LASER. SAAT BERGERAK, RANSEL DIAM", "लेज़र नहीं। चलते हुए बैकपैक चुप");
     } else {
     if ((i == 176)) {
-    return say_in(l, "SLOW DOWN AND IT STOPS", "SI FRENAS, SE DETIENE", "RALENTIS ET IL S'ARRÊTE", "WIRST DU LANGSAMER, HÖRT ER AUF", "SE FREAR, ELA PARA");
+    return say_in(l, "SLOW DOWN AND IT STOPS", "SI FRENAS, SE DETIENE", "RALENTIS ET IL S'ARRÊTE", "WIRST DU LANGSAMER, HÖRT ER AUF", "SE FREAR, ELA PARA", "慢下来就停", "慢下來就停", "遅くなると止まる", "느려지면 멈춥니다", "ช้าลงเมื่อไร​มันก็หยุด", "CHẬM LẠI LÀ NÓ DỪNG", "MELAMBAT, IA BERHENTI", "धीमे हुए और यह रुका");
     } else {
     if ((i == 177)) {
-    return say_in(l, "THE PACK ONLY REACHES %d M", "LA MOCHILA SOLO LLEGA A %d M", "LE SAC NE PORTE QU'À %d M", "DER RUCKSACK REICHT NUR %d M", "A MOCHILA SÓ ALCANÇA %d M");
+    return say_in(l, "THE PACK ONLY REACHES %d M", "LA MOCHILA SOLO LLEGA A %d M", "LE SAC NE PORTE QU'À %d M", "DER RUCKSACK REICHT NUR %d M", "A MOCHILA SÓ ALCANÇA %d M", "背包射程只有 %d 米", "背包射程只有 %d 公尺", "射程は %d M まで", "배낭은 %d M까지만 닿습니다", "เป้ยิงได้แค่ %d เมตร", "BA LÔ CHỈ BẮN TỚI %d M", "RANSEL HANYA MENJANGKAU %d M", "बैकपैक की पहुँच बस %d मीटर");
     } else {
     if ((i == 178)) {
-    return say_in(l, "EACH TIME TAKES %d HEALTH FOR GOOD", "CADA VEZ QUITA %d DE VIDA PARA SIEMPRE", "CHAQUE FOIS COÛTE %d DE VIE POUR DE BON", "JEDES MAL KOSTET %d LEBEN FÜR IMMER", "CADA VEZ TIRA %d DE VIDA PARA SEMPRE");
+    return say_in(l, "EACH TIME TAKES %d HEALTH FOR GOOD", "CADA VEZ QUITA %d DE VIDA PARA SIEMPRE", "CHAQUE FOIS COÛTE %d DE VIE POUR DE BON", "JEDES MAL KOSTET %d LEBEN FÜR IMMER", "CADA VEZ TIRA %d DE VIDA PARA SEMPRE", "每次永久失去 %d 点生命", "每次永久失去 %d 點生命", "そのたびに体力を %d、永久に失う", "매번 체력 %d을 영영 잃습니다", "ทุกครั้ง​เสียพลังชีวิต %d ไปตลอด", "MỖI LẦN MẤT HẲN %d MÁU", "TIAP KALI MENGAMBIL %d NYAWA SELAMANYA", "हर बार %d जान हमेशा के लिए जाए");
     } else {
     if ((i == 179)) {
-    return say_in(l, "IT DOES NOT RECHARGE. TEN KILLS BRING IT BACK", "NO SE RECARGA. DIEZ BAJAS LO DEVUELVEN", "IL NE SE RECHARGE PAS. DIX MORTS LE RAMÈNENT", "ER LÄDT NICHT AUF. ZEHN KILLS BRINGEN IHN ZURÜCK", "NÃO RECARREGA. DEZ ABATES O TRAZEM DE VOLTA");
+    return say_in(l, "IT DOES NOT RECHARGE. TEN KILLS BRING IT BACK", "NO SE RECARGA. DIEZ BAJAS LO DEVUELVEN", "IL NE SE RECHARGE PAS. DIX MORTS LE RAMÈNENT", "ER LÄDT NICHT AUF. ZEHN KILLS BRINGEN IHN ZURÜCK", "NÃO RECARREGA. DEZ ABATES O TRAZEM DE VOLTA", "护盾不再自动恢复。杀十个才会回来", "護盾不再自動恢復。殺十個才會回來", "自然には戻らない。十体倒せば戻る", "저절로 차지 않습니다. 열을 처치하면 돌아옵니다", "มันไม่ชาร์จเอง ฆ่าสิบตัว​ถึงจะกลับมา", "NÓ KHÔNG TỰ HỒI. HẠ MƯỜI TÊN MỚI CÓ LẠI", "TIDAK TERISI SENDIRI. SEPULUH KILL MENGEMBALIKANNYA", "यह अपने आप न भरे। दस शिकार इसे लौटाएँ");
     } else {
     if ((i == 180)) {
-    return say_in(l, "WITHOUT FLOW IT COSTS %d HEALTH", "SIN FLUJO CUESTA %d DE VIDA", "SANS FLUX, ÇA COÛTE %d DE VIE", "OHNE FLOW KOSTET ES %d LEBEN", "SEM FLUXO CUSTA %d DE VIDA");
+    return say_in(l, "WITHOUT FLOW IT COSTS %d HEALTH", "SIN FLUJO CUESTA %d DE VIDA", "SANS FLUX, ÇA COÛTE %d DE VIE", "OHNE FLOW KOSTET ES %d LEBEN", "SEM FLUXO CUSTA %d DE VIDA", "没有心流时消耗 %d 点生命", "沒有心流時消耗 %d 點生命", "フローがなければ体力を %d 使う", "플로우가 없으면 체력 %d을 씁니다", "ไม่มีโฟลว์​ต้องจ่าย​พลังชีวิต %d", "KHÔNG CÓ FLOW THÌ TỐN %d MÁU", "TANPA FLOW, HARGANYA %d NYAWA", "फ़्लो न हो तो %d जान लगे");
     } else {
     if ((i == 181)) {
-    return say_in(l, "EVERY SHOT WAKES THE WHOLE STREET", "CADA TIRO DESPIERTA A TODA LA CALLE", "CHAQUE TIR RÉVEILLE TOUTE LA RUE", "JEDER SCHUSS WECKT DIE GANZE STRASSE", "CADA TIRO ACORDA A RUA INTEIRA");
+    return say_in(l, "EVERY SHOT WAKES THE WHOLE STREET", "CADA TIRO DESPIERTA A TODA LA CALLE", "CHAQUE TIR RÉVEILLE TOUTE LA RUE", "JEDER SCHUSS WECKT DIE GANZE STRASSE", "CADA TIRO ACORDA A RUA INTEIRA", "每一枪都会惊醒整条街", "每一槍都會驚醒整條街", "一発ごとに通り全体が目を覚ます", "한 발마다 온 거리가 깨어납니다", "ทุกนัด​ปลุกทั้งถนน", "MỖI PHÁT SÚNG ĐÁNH THỨC CẢ CON PHỐ", "SETIAP TEMBAKAN MEMBANGUNKAN SELURUH JALAN", "हर गोली पूरी गली को जगाए");
     } else {
     if ((i == 182)) {
-    return say_in(l, "EVERY SQUAD OF THE MEN HAS ONE MORE", "CADA ESCUADRÓN DE LOS HOMBRES TRAE UNO MÁS", "CHAQUE ESCOUADE DES HOMMES EN COMPTE UN DE PLUS", "JEDER TRUPP DER MÄNNER HAT EINEN MEHR", "CADA ESQUADRÃO DOS HOMENS TEM MAIS UM");
+    return say_in(l, "EVERY SQUAD OF THE MEN HAS ONE MORE", "CADA ESCUADRÓN DE LOS HOMBRES TRAE UNO MÁS", "CHAQUE ESCOUADE DES HOMMES EN COMPTE UN DE PLUS", "JEDER TRUPP DER MÄNNER HAT EINEN MEHR", "CADA ESQUADRÃO DOS HOMENS TEM MAIS UM", "那些人的每支小队都多一个", "那些人的每支小隊都多一個", "あの男たちの部隊が一人ずつ増える", "그 남자들의 분대마다 한 명이 더 옵니다", "คนพวกนั้น​มาเพิ่มหน่วยละ​หนึ่งคน", "MỖI TOÁN CỦA BỌN CHÚNG THÊM MỘT NGƯỜI", "TIAP REGU ORANG-ORANG ITU BERTAMBAH SATU", "उन आदमियों की हर टोली में एक और");
     } else {
     if ((i == 183)) {
-    return say_in(l, "THE MEN COME NOW, AND TWICE AS OFTEN", "LOS HOMBRES VIENEN YA, Y EL DOBLE DE VECES", "LES HOMMES ARRIVENT, ET DEUX FOIS PLUS SOUVENT", "DIE MÄNNER KOMMEN JETZT, UND DOPPELT SO OFT", "OS HOMENS VÊM AGORA, E COM O DOBRO DA FREQUÊNCIA");
+    return say_in(l, "THE MEN COME NOW, AND TWICE AS OFTEN", "LOS HOMBRES VIENEN YA, Y EL DOBLE DE VECES", "LES HOMMES ARRIVENT, ET DEUX FOIS PLUS SOUVENT", "DIE MÄNNER KOMMEN JETZT, UND DOPPELT SO OFT", "OS HOMENS VÊM AGORA, E COM O DOBRO DA FREQUÊNCIA", "那些人现在就来，而且来得多一倍", "那些人現在就來，而且來得多一倍", "あの男たちがすぐ来る。それも倍の頻度で", "그 남자들이 지금 옵니다. 두 배로 자주", "คนพวกนั้น​มาเดี๋ยวนี้ และถี่ขึ้น​สองเท่า", "BỌN CHÚNG ĐẾN NGAY, VÀ THƯỜNG XUYÊN GẤP ĐÔI", "ORANG-ORANG ITU DATANG SEKARANG, DUA KALI LEBIH SERING", "वे आदमी अभी आएँ, और दुगनी बार");
     } else {
     if ((i == 184)) {
-    return say_in(l, "ON FOOT YOU BLEED", "A PIE TE DESANGRAS", "À PIED TU SAIGNES", "ZU FUSS BLUTEST DU", "A PÉ VOCÊ SANGRA");
+    return say_in(l, "ON FOOT YOU BLEED", "A PIE TE DESANGRAS", "À PIED TU SAIGNES", "ZU FUSS BLUTEST DU", "A PÉ VOCÊ SANGRA", "下车步行会流血", "下車步行會流血", "車を降りると血が流れる", "걸으면 피를 흘립니다", "ลงเดิน​แล้วเลือดไหล", "ĐI BỘ LÀ CHẢY MÁU", "BERJALAN KAKI, KAMU BERDARAH", "पैदल चलें तो ख़ून बहे");
     } else {
     if ((i == 185)) {
-    return say_in(l, "EVERY CAR YOU LEAVE GOES UP", "CADA COCHE QUE DEJAS EXPLOTA", "CHAQUE VOITURE QUITTÉE EXPLOSE", "JEDES AUTO, DAS DU VERLÄSST, EXPLODIERT", "TODO CARRO QUE VOCÊ DEIXA EXPLODE");
+    return say_in(l, "EVERY CAR YOU LEAVE GOES UP", "CADA COCHE QUE DEJAS EXPLOTA", "CHAQUE VOITURE QUITTÉE EXPLOSE", "JEDES AUTO, DAS DU VERLÄSST, EXPLODIERT", "TODO CARRO QUE VOCÊ DEIXA EXPLODE", "你离开的每辆车都会爆炸", "你離開的每輛車都會爆炸", "降りた車は必ず爆発する", "내린 차는 모두 폭발합니다", "รถทุกคัน​ที่คุณทิ้ง​จะระเบิด", "MỌI CHIẾC XE BẠN BỎ LẠI ĐỀU NỔ", "SETIAP MOBIL YANG KAMU TINGGAL MELEDAK", "आप जो भी कार छोड़ें वह उड़ जाए");
     } else {
     if ((i == 186)) {
-    return say_in(l, "THE PACK IS SILENT IN THE AIR", "EN EL AIRE LA MOCHILA CALLA", "EN L'AIR, LE SAC SE TAIT", "IN DER LUFT SCHWEIGT DER RUCKSACK", "NO AR A MOCHILA SE CALA");
+    return say_in(l, "THE PACK IS SILENT IN THE AIR", "EN EL AIRE LA MOCHILA CALLA", "EN L'AIR, LE SAC SE TAIT", "IN DER LUFT SCHWEIGT DER RUCKSACK", "NO AR A MOCHILA SE CALA", "在空中时背包沉默", "在空中時背包沉默", "空中では背中の武器が黙る", "공중에서는 배낭이 침묵합니다", "กลางอากาศ​เป้จะเงียบ", "TRÊN KHÔNG, BA LÔ IM LẶNG", "DI UDARA, RANSEL DIAM", "हवा में बैकपैक चुप");
     } else {
     if ((i == 187)) {
-    return say_in(l, "IN %d", "EN %d", "DANS %d", "IN %d", "EM %d");
+    return say_in(l, "IN %d", "EN %d", "DANS %d", "IN %d", "EM %d", "还差 %d", "還差 %d", "あと %d", "%d 남음", "อีก %d", "CÒN %d", "%d LAGI", "%d बाक़ी");
     } else {
     if ((i == 188)) {
-    return say_in(l, "NOW", "YA", "MAINTENANT", "JETZT", "AGORA");
+    return say_in(l, "NOW", "YA", "MAINTENANT", "JETZT", "AGORA", "就是现在", "就是現在", "今だ", "지금", "เดี๋ยวนี้", "NGAY", "SEKARANG", "अभी");
     } else {
     if ((i == 189)) {
-    return say_in(l, "READY", "LISTO", "PRÊT", "BEREIT", "PRONTO");
+    return say_in(l, "READY", "LISTO", "PRÊT", "BEREIT", "PRONTO", "就绪", "就緒", "よし", "준비됨", "พร้อม", "SẴN SÀNG", "SIAP", "तैयार");
     } else {
     if ((i == 190)) {
-    return say_in(l, "STAND STILL", "QUIETO", "NE BOUGE PAS", "STILL STEHEN", "PARADO");
+    return say_in(l, "STAND STILL", "QUIETO", "NE BOUGE PAS", "STILL STEHEN", "PARADO", "别动", "別動", "動くな", "가만히", "ยืนนิ่ง", "ĐỨNG YÊN", "DIAM", "थमें");
     } else {
     if ((i == 191)) {
-    return say_in(l, "FEEDING", "COMIENDO", "IL MANGE", "FRISST", "COMENDO");
+    return say_in(l, "FEEDING", "COMIENDO", "IL MANGE", "FRISST", "COMENDO", "猎食中", "獵食中", "捕食中", "사냥 중", "กำลังล่า", "ĐANG SĂN", "MEMANGSA", "शिकार पर");
     } else {
     return "";
     }
@@ -835,100 +867,100 @@ char * words_page_5(int i __attribute__((unused)), int l __attribute__((unused))
 
 char * words_page_6(int i __attribute__((unused)), int l __attribute__((unused))) {
     if ((i == 192)) {
-    return say_in(l, "RUN", "CORRE", "COURS", "LAUF", "CORRA");
+    return say_in(l, "RUN", "CORRE", "COURS", "LAUF", "CORRA", "跑", "跑", "走れ", "달려", "วิ่ง", "CHẠY", "LARI", "दौड़ें");
     } else {
     if ((i == 193)) {
-    return say_in(l, "KILL %d", "MATA %d", "TUES-EN %d", "TÖTE %d", "MATE %d");
+    return say_in(l, "KILL %d", "MATA %d", "TUES-EN %d", "TÖTE %d", "MATE %d", "杀 %d 个", "殺 %d 個", "あと %d 体", "%d 처치", "ฆ่า %d", "HẠ %d", "BUNUH %d", "%d मारें");
     } else {
     if ((i == 194)) {
-    return say_in(l, "SPENT", "GASTADO", "ÉPUISÉ", "VERBRAUCHT", "GASTO");
+    return say_in(l, "SPENT", "GASTADO", "ÉPUISÉ", "VERBRAUCHT", "GASTO", "已耗尽", "已耗盡", "使い切り", "소진됨", "หมดแล้ว", "ĐÃ HẾT", "HABIS", "ख़त्म");
     } else {
     if ((i == 195)) {
-    return say_in(l, "ARMED", "ARMADO", "ARMÉ", "SCHARF", "ARMADO");
+    return say_in(l, "ARMED", "ARMADO", "ARMÉ", "SCHARF", "ARMADO", "待发", "待發", "装填済み", "장전됨", "พร้อมระเบิด", "ĐÃ NẠP", "SIAGA", "तैनात");
     } else {
     if ((i == 196)) {
-    return say_in(l, "Q  %d HP", "Q  %d PS", "Q  %d PV", "Q  %d LP", "Q  %d PV");
+    return say_in(l, "Q  %d HP", "Q  %d PS", "Q  %d PV", "Q  %d LP", "Q  %d PV", "Q  %d 生命", "Q  %d 生命", "Q  体力 %d", "Q  체력 %d", "Q  %d HP", "Q  %d MÁU", "Q  %d NYAWA", "Q  %d जान");
     } else {
     if ((i == 197)) {
-    return say_in(l, "AMBUSH", "EMBOSCADA", "EMBUSCADE", "HINTERHALT", "EMBOSCADA");
+    return say_in(l, "AMBUSH", "EMBOSCADA", "EMBUSCADE", "HINTERHALT", "EMBOSCADA", "伏击", "伏擊", "待ち伏せ", "매복", "ซุ่มโจมตี", "PHỤC KÍCH", "SERGAP", "घात");
     } else {
     if ((i == 198)) {
-    return say_in(l, "HOLD %d", "ESPERA %d", "ATTENDS %d", "WARTE %d", "ESPERE %d");
+    return say_in(l, "HOLD %d", "ESPERA %d", "ATTENDS %d", "WARTE %d", "ESPERE %d", "忍住 %d", "忍住 %d", "待て %d", "참기 %d", "รอ %d", "CHỜ %d", "TAHAN %d", "रुकें %d");
     } else {
     if ((i == 199)) {
-    return say_in(l, "%d WALK", "%d ANDAN", "%d DEBOUT", "%d LAUFEN", "%d ANDAM");
+    return say_in(l, "%d WALK", "%d ANDAN", "%d DEBOUT", "%d LAUFEN", "%d ANDAM", "%d 具行走", "%d 具行走", "%d 体が歩く", "%d구 걷는 중", "เดินอยู่ %d", "%d ĐANG ĐI", "%d BERJALAN", "%d चल रहे");
     } else {
     if ((i == 200)) {
-    return say_in(l, "BLEEDING", "SANGRANDO", "TU SAIGNES", "BLUTET", "SANGRANDO");
+    return say_in(l, "BLEEDING", "SANGRANDO", "TU SAIGNES", "BLUTET", "SANGRANDO", "流血中", "流血中", "出血中", "출혈 중", "เลือดไหล", "CHẢY MÁU", "BERDARAH", "ख़ून बह रहा");
     } else {
     if ((i == 201)) {
-    return say_in(l, "BAIL OUT", "SALTA", "SAUTE", "SPRING RAUS", "PULE");
+    return say_in(l, "BAIL OUT", "SALTA", "SAUTE", "SPRING RAUS", "PULE", "跳车", "跳車", "飛び降りろ", "뛰어내려", "กระโดดออก", "NHẢY RA", "LOMPAT", "कूदें");
     } else {
     if ((i == 202)) {
-    return "%d KM/H";
+    return say_in(l, "%d KM/H", "%d KM/H", "%d KM/H", "%d KM/H", "%d KM/H", "%d 公里/小时", "%d 公里/小時", "%d KM/H", "%d KM/H", "%d กม./ชม.", "%d KM/H", "%d KM/JAM", "%d किमी/घंटा");
     } else {
     if ((i == 203)) {
-    return say_in(l, "GET OUT  F   SHE IS GOING TO BLOW", "SAL  F   VA A EXPLOTAR", "SORS  F   ÇA VA SAUTER", "RAUS  F   DIE KISTE FLIEGT IN DIE LUFT", "SAIA  F   VAI EXPLODIR");
+    return say_in(l, "GET OUT  F   SHE IS GOING TO BLOW", "SAL  F   VA A EXPLOTAR", "SORS  F   ÇA VA SAUTER", "RAUS  F   DIE KISTE FLIEGT IN DIE LUFT", "SAIA  F   VAI EXPLODIR", "快下车  F   要炸了", "快下車  F   要炸了", "降りろ  F   爆発する", "내려  F   곧 터집니다", "ออกมา  F   รถจะระเบิด", "RA NGAY  F   XE SẮP NỔ", "KELUAR  F   MAU MELEDAK", "बाहर  F   फटने वाली है");
     } else {
     if ((i == 204)) {
-    return say_in(l, "F  OUT   SPACE  HANDBRAKE", "F  SALIR   ESPACIO  FRENO DE MANO", "F  SORTIR   ESPACE  FREIN À MAIN", "F  RAUS   LEERTASTE  HANDBREMSE", "F  SAIR   ESPAÇO  FREIO DE MÃO");
+    return say_in(l, "F  OUT   SPACE  HANDBRAKE", "F  SALIR   ESPACIO  FRENO DE MANO", "F  SORTIR   ESPACE  FREIN À MAIN", "F  RAUS   LEERTASTE  HANDBREMSE", "F  SAIR   ESPAÇO  FREIO DE MÃO", "F  下车   空格  手刹", "F  下車   空白鍵  手煞車", "F  降りる   スペース  ハンドブレーキ", "F  내리기   스페이스  핸드브레이크", "F  ลงรถ   SPACE  เบรกมือ", "F  XUỐNG   SPACE  PHANH TAY", "F  TURUN   SPASI  REM TANGAN", "F  उतरें   SPACE  हैंडब्रेक");
     } else {
     if ((i == 205)) {
-    return say_in(l, "F  DRIVE", "F  CONDUCIR", "F  CONDUIRE", "F  FAHREN", "F  DIRIGIR");
+    return say_in(l, "F  DRIVE", "F  CONDUCIR", "F  CONDUIRE", "F  FAHREN", "F  DIRIGIR", "F  驾驶", "F  駕駛", "F  運転する", "F  운전", "F  ขับ", "F  LÁI", "F  KEMUDIKAN", "F  चलाएँ");
     } else {
     if ((i == 206)) {
-    return say_in(l, "THE CAR IS GONE", "EL COCHE YA NO ESTÁ", "LA VOITURE N'EST PLUS", "DAS AUTO IST HIN", "O CARRO JÁ ERA");
+    return say_in(l, "THE CAR IS GONE", "EL COCHE YA NO ESTÁ", "LA VOITURE N'EST PLUS", "DAS AUTO IST HIN", "O CARRO JÁ ERA", "车没了", "車沒了", "車がなくなった", "차가 사라졌습니다", "รถไปแล้ว", "XE ĐI RỒI", "MOBILNYA SUDAH TIADA", "कार गई");
     } else {
     if ((i == 207)) {
-    return say_in(l, "THE MEN ARE DRIVING", "LOS HOMBRES VAN AL VOLANTE", "LES HOMMES SONT AU VOLANT", "DIE MÄNNER FAHREN", "OS HOMENS ESTÃO DIRIGINDO");
+    return say_in(l, "THE MEN ARE DRIVING", "LOS HOMBRES VAN AL VOLANTE", "LES HOMMES SONT AU VOLANT", "DIE MÄNNER FAHREN", "OS HOMENS ESTÃO DIRIGINDO", "那些人开着车来了", "那些人開著車來了", "あの男たちが車で来る", "그 남자들이 차를 몰고 옵니다", "คนพวกนั้นขับรถมา", "BỌN CHÚNG ĐANG LÁI XE", "ORANG-ORANG ITU NAIK MOBIL", "वे आदमी गाड़ी में हैं");
     } else {
     if ((i == 208)) {
-    return say_in(l, "GET CLEAR", "ALÉJATE", "ÉLOIGNE-TOI", "WEG DA", "SAIA DE PERTO");
+    return say_in(l, "GET CLEAR", "ALÉJATE", "ÉLOIGNE-TOI", "WEG DA", "SAIA DE PERTO", "快闪开", "快閃開", "離れろ", "물러나세요", "ถอยออกมา", "TRÁNH RA", "MENJAUH", "दूर हटें");
     } else {
     if ((i == 209)) {
-    return say_in(l, "FROST", "ESCARCHA", "GIVRE", "FROST", "GELO");
+    return say_in(l, "FROST", "ESCARCHA", "GIVRE", "FROST", "GELO", "冰霜", "冰霜", "氷霜", "서리", "น้ำแข็ง", "BĂNG GIÁ", "BEKU", "हिम");
     } else {
     if ((i == 210)) {
-    return say_in(l, "ROT", "PODRE", "POURRI", "FÄULE", "PODRE");
+    return say_in(l, "ROT", "PODRE", "POURRI", "FÄULE", "PODRE", "腐烂", "腐爛", "腐敗", "부패", "เน่า", "THỐI RỮA", "BUSUK", "सड़न");
     } else {
     if ((i == 211)) {
-    return say_in(l, "JITTER", "TEMBLOR", "NERVEUX", "ZAPPEL", "TREMOR");
+    return say_in(l, "JITTER", "TEMBLOR", "NERVEUX", "ZAPPEL", "TREMOR", "抽搐", "抽搐", "痙攣", "경련", "กระตุก", "CO GIẬT", "GELISAH", "थरथर");
     } else {
     if ((i == 212)) {
-    return say_in(l, "TITAN", "TITÁN", "TITAN", "TITAN", "TITÃ");
+    return say_in(l, "TITAN", "TITÁN", "TITAN", "TITAN", "TITÃ", "泰坦", "泰坦", "巨人", "거인", "ไททัน", "KHỔNG LỒ", "TITAN", "दानव");
     } else {
     if ((i == 213)) {
-    return say_in(l, "CLIMBER", "TREPADOR", "GRIMPEUR", "KLETTERER", "ESCALADOR");
+    return say_in(l, "CLIMBER", "TREPADOR", "GRIMPEUR", "KLETTERER", "ESCALADOR", "攀爬者", "攀爬者", "登攀者", "등반자", "นักปีน", "LEO TƯỜNG", "PEMANJAT", "चढ़ाक");
     } else {
     if ((i == 214)) {
-    return say_in(l, "YOUR PACK FREEZES THEM", "TU MOCHILA LOS CONGELA", "TON SAC LES GÈLE", "DEIN RUCKSACK FRIERT SIE EIN", "SUA MOCHILA OS CONGELA");
+    return say_in(l, "YOUR PACK FREEZES THEM", "TU MOCHILA LOS CONGELA", "TON SAC LES GÈLE", "DEIN RUCKSACK FRIERT SIE EIN", "SUA MOCHILA OS CONGELA", "背包会冻住它们", "背包會凍住牠們", "背中の武器が凍らせる", "배낭이 얼립니다", "เป้แช่แข็งพวกมัน", "BA LÔ ĐÓNG BĂNG CHÚNG", "RANSELMU MEMBEKUKAN MEREKA", "आपका बैकपैक उन्हें जमाए");
     } else {
     if ((i == 215)) {
-    return say_in(l, "YOUR PACK ROTS THEM", "TU MOCHILA LOS PUDRE", "TON SAC LES POURRIT", "DEIN RUCKSACK LÄSST SIE FAULEN", "SUA MOCHILA OS APODRECE");
+    return say_in(l, "YOUR PACK ROTS THEM", "TU MOCHILA LOS PUDRE", "TON SAC LES POURRIT", "DEIN RUCKSACK LÄSST SIE FAULEN", "SUA MOCHILA OS APODRECE", "背包会腐蚀它们", "背包會腐蝕牠們", "背中の武器が腐らせる", "배낭이 썩게 합니다", "เป้ทำให้พวกมันเน่า", "BA LÔ LÀM CHÚNG THỐI RỮA", "RANSELMU MEMBUSUKKAN MEREKA", "आपका बैकपैक उन्हें सड़ाए");
     } else {
     if ((i == 216)) {
-    return say_in(l, "YOU RUN FASTER", "CORRES MÁS RÁPIDO", "TU COURS PLUS VITE", "DU LÄUFST SCHNELLER", "VOCÊ CORRE MAIS RÁPIDO");
+    return say_in(l, "YOU RUN FASTER", "CORRES MÁS RÁPIDO", "TU COURS PLUS VITE", "DU LÄUFST SCHNELLER", "VOCÊ CORRE MAIS RÁPIDO", "你跑得更快", "你跑得更快", "足が速くなる", "더 빨리 달립니다", "คุณวิ่งเร็วขึ้น", "BẠN CHẠY NHANH HƠN", "KAMU BERLARI LEBIH CEPAT", "आप तेज़ दौड़ें");
     } else {
     if ((i == 217)) {
-    return say_in(l, "THERE IS MORE OF YOU", "HAY MÁS DE TI", "IL Y A PLUS DE TOI", "ES GIBT MEHR VON DIR", "HÁ MAIS DE VOCÊ");
+    return say_in(l, "THERE IS MORE OF YOU", "HAY MÁS DE TI", "IL Y A PLUS DE TOI", "ES GIBT MEHR VON DIR", "HÁ MAIS DE VOCÊ", "你变得更大", "你變得更大", "体が大きくなる", "몸집이 커집니다", "คุณตัวใหญ่ขึ้น", "BẠN TO LỚN HƠN", "DIRIMU JADI LEBIH BESAR", "आप और बड़े हों");
     } else {
     if ((i == 218)) {
-    return say_in(l, "HOLD JUMP AT A WALL: CLIMB", "SALTO EN UN MURO: TREPAS", "SAUT CONTRE UN MUR : GRIMPE", "SPRUNG AN DER WAND: KLETTERN", "PULO NA PAREDE: ESCALA");
+    return say_in(l, "HOLD JUMP AT A WALL: CLIMB", "SALTO EN UN MURO: TREPAS", "SAUT CONTRE UN MUR : GRIMPE", "SPRUNG AN DER WAND: KLETTERN", "PULO NA PAREDE: ESCALA", "贴墙按住跳跃：攀爬", "貼牆按住跳躍：攀爬", "壁でジャンプ長押し：登る", "벽에서 점프 누르기: 오르기", "กดกระโดดค้างที่กำแพง: ปีน", "GIỮ NHẢY SÁT TƯỜNG: LEO", "TAHAN LOMPAT DI DINDING: PANJAT", "दीवार पर जंप दबाए रखें: चढ़ें");
     } else {
     if ((i == 219)) {
-    return say_in(l, "ITS BITE SLOWS YOU", "SU MORDISCO TE FRENA", "SA MORSURE TE RALENTIT", "SEIN BISS MACHT DICH LANGSAM", "A MORDIDA DELE TE FREIA");
+    return say_in(l, "ITS BITE SLOWS YOU", "SU MORDISCO TE FRENA", "SA MORSURE TE RALENTIT", "SEIN BISS MACHT DICH LANGSAM", "A MORDIDA DELE TE FREIA", "被它咬到会变慢", "被牠咬到會變慢", "噛まれると遅くなる", "물리면 느려집니다", "ถูกกัดแล้วช้าลง", "BỊ CẮN LÀ CHẬM LẠI", "GIGITANNYA MEMPERLAMBATMU", "इसका काटा धीमा करे");
     } else {
     if ((i == 220)) {
-    return say_in(l, "ITS BITE GOES ON HURTING", "SU MORDISCO SIGUE DOLIENDO", "SA MORSURE CONTINUE DE BLESSER", "SEIN BISS SCHMERZT WEITER", "A MORDIDA DELE CONTINUA DOENDO");
+    return say_in(l, "ITS BITE GOES ON HURTING", "SU MORDISCO SIGUE DOLIENDO", "SA MORSURE CONTINUE DE BLESSER", "SEIN BISS SCHMERZT WEITER", "A MORDIDA DELE CONTINUA DOENDO", "被它咬到会一直疼", "被牠咬到會一直疼", "噛まれると痛みが続く", "물리면 계속 아픕니다", "ถูกกัดแล้วเจ็บไม่หยุด", "VẾT CẮN CỨ ĐAU MÃI", "GIGITANNYA TERUS TERASA SAKIT", "इसका काटा दुखता रहे");
     } else {
     if ((i == 221)) {
-    return say_in(l, "FAST, AND THIN: ONE HIT", "RÁPIDO Y FLACO: UN GOLPE", "RAPIDE ET MAIGRE : UN COUP", "SCHNELL UND DÜNN: EIN TREFFER", "RÁPIDO E MAGRO: UM GOLPE");
+    return say_in(l, "FAST, AND THIN: ONE HIT", "RÁPIDO Y FLACO: UN GOLPE", "RAPIDE ET MAIGRE : UN COUP", "SCHNELL UND DÜNN: EIN TREFFER", "RÁPIDO E MAGRO: UM GOLPE", "又快又瘦：一击即倒", "又快又瘦：一擊即倒", "速くて細い：一撃で倒れる", "빠르고 말랐다: 한 방이면 끝", "เร็วและผอม: ทีเดียวล้ม", "NHANH VÀ GẦY: MỘT PHÁT LÀ GỤC", "CEPAT DAN KURUS: SEKALI PUKUL", "तेज़ और दुबला: एक वार काफ़ी");
     } else {
     if ((i == 222)) {
-    return say_in(l, "FOUR TIMES THE BODY, TWICE THE BITE", "CUATRO VECES EL CUERPO, EL DOBLE DE MORDISCO", "QUATRE FOIS LE CORPS, DEUX FOIS LA MORSURE", "VIERFACHER KÖRPER, DOPPELTER BISS", "QUATRO VEZES O CORPO, O DOBRO DA MORDIDA");
+    return say_in(l, "FOUR TIMES THE BODY, TWICE THE BITE", "CUATRO VECES EL CUERPO, EL DOBLE DE MORDISCO", "QUATRE FOIS LE CORPS, DEUX FOIS LA MORSURE", "VIERFACHER KÖRPER, DOPPELTER BISS", "QUATRO VEZES O CORPO, O DOBRO DA MORDIDA", "体型四倍，咬力两倍", "體型四倍，咬力兩倍", "体は四倍、噛む力は二倍", "몸집은 네 배, 무는 힘은 두 배", "ตัวใหญ่สี่เท่า กัดแรงสองเท่า", "THÂN GẤP BỐN, CẮN GẤP ĐÔI", "BADAN EMPAT KALI, GIGITAN DUA KALI", "चार गुना शरीर, दुगना काटना");
     } else {
     if ((i == 223)) {
-    return say_in(l, "IT CLIMBS WALLS AND NEVER LOSES YOU", "TREPA MUROS Y NUNCA TE PIERDE", "IL GRIMPE AUX MURS ET NE TE PERD JAMAIS", "KLETTERT WÄNDE HOCH UND VERLIERT DICH NIE", "ESCALA PAREDES E NUNCA TE PERDE");
+    return say_in(l, "IT CLIMBS WALLS AND NEVER LOSES YOU", "TREPA MUROS Y NUNCA TE PIERDE", "IL GRIMPE AUX MURS ET NE TE PERD JAMAIS", "KLETTERT WÄNDE HOCH UND VERLIERT DICH NIE", "ESCALA PAREDES E NUNCA TE PERDE", "它会爬墙，而且从不跟丢你", "牠會爬牆，而且從不跟丟你", "壁を登り、決して見失わない", "벽을 타고, 당신을 놓치지 않습니다", "ปีนกำแพงได้ และไม่เคยคลาดคุณ", "NÓ LEO TƯỜNG VÀ KHÔNG BAO GIỜ MẤT DẤU BẠN", "IA MEMANJAT DINDING DAN TAK PERNAH KEHILANGANMU", "दीवार चढ़े और कभी पीछा न छोड़े");
     } else {
     return "";
     }
@@ -967,100 +999,100 @@ char * words_page_6(int i __attribute__((unused)), int l __attribute__((unused))
 
 char * words_page_7(int i __attribute__((unused)), int l __attribute__((unused))) {
     if ((i == 224)) {
-    return say_in(l, "BLUE, ICE ON ITS BACK", "AZUL, HIELO EN LA ESPALDA", "BLEU, DE LA GLACE SUR LE DOS", "BLAU, EIS AUF DEM RÜCKEN", "AZUL, GELO NAS COSTAS");
+    return say_in(l, "BLUE, ICE ON ITS BACK", "AZUL, HIELO EN LA ESPALDA", "BLEU, DE LA GLACE SUR LE DOS", "BLAU, EIS AUF DEM RÜCKEN", "AZUL, GELO NAS COSTAS", "蓝色，背上结冰", "藍色，背上結冰", "青い。背中に氷", "푸른색, 등에 얼음", "สีฟ้า มีน้ำแข็งบนหลัง", "XANH LAM, BĂNG TRÊN LƯNG", "BIRU, ADA ES DI PUNGGUNGNYA", "नीला, पीठ पर बर्फ़");
     } else {
     if ((i == 225)) {
-    return say_in(l, "GREEN AND SWOLLEN", "VERDE E HINCHADO", "VERT ET ENFLÉ", "GRÜN UND AUFGEDUNSEN", "VERDE E INCHADO");
+    return say_in(l, "GREEN AND SWOLLEN", "VERDE E HINCHADO", "VERT ET ENFLÉ", "GRÜN UND AUFGEDUNSEN", "VERDE E INCHADO", "绿色，浑身肿胀", "綠色，渾身腫脹", "緑色で膨れている", "초록색, 부어오름", "สีเขียว บวมเป่ง", "XANH LÁ, SƯNG PHỒNG", "HIJAU DAN BENGKAK", "हरा और सूजा हुआ");
     } else {
     if ((i == 226)) {
-    return say_in(l, "YELLOW, LEAN, ON THE RUN", "AMARILLO, DELGADO, CORRIENDO", "JAUNE, MINCE, EN COURSE", "GELB, HAGER, IM LAUFEN", "AMARELO, MAGRO, CORRENDO");
+    return say_in(l, "YELLOW, LEAN, ON THE RUN", "AMARILLO, DELGADO, CORRIENDO", "JAUNE, MINCE, EN COURSE", "GELB, HAGER, IM LAUFEN", "AMARELO, MAGRO, CORRENDO", "黄色，精瘦，在奔跑", "黃色，精瘦，在奔跑", "黄色く痩せて走っている", "노란색, 마른 몸, 뛰는 중", "สีเหลือง ผอม กำลังวิ่ง", "VÀNG, GẦY, ĐANG CHẠY", "KUNING, KURUS, BERLARI", "पीला, दुबला, दौड़ता हुआ");
     } else {
     if ((i == 227)) {
-    return say_in(l, "ORANGE, HUGE", "NARANJA, ENORME", "ORANGE, ÉNORME", "ORANGE, RIESIG", "LARANJA, ENORME");
+    return say_in(l, "ORANGE, HUGE", "NARANJA, ENORME", "ORANGE, ÉNORME", "ORANGE, RIESIG", "LARANJA, ENORME", "橙色，巨大", "橙色，巨大", "橙色で巨大", "주황색, 거대함", "สีส้ม ตัวมหึมา", "CAM, KHỔNG LỒ", "ORANYE, RAKSASA", "नारंगी, विशाल");
     } else {
     if ((i == 228)) {
-    return say_in(l, "RED, LONG ARMS AND CLAWS", "ROJO, BRAZOS LARGOS Y GARRAS", "ROUGE, LONGS BRAS ET GRIFFES", "ROT, LANGE ARME UND KLAUEN", "VERMELHO, BRAÇOS LONGOS E GARRAS");
+    return say_in(l, "RED, LONG ARMS AND CLAWS", "ROJO, BRAZOS LARGOS Y GARRAS", "ROUGE, LONGS BRAS ET GRIFFES", "ROT, LANGE ARME UND KLAUEN", "VERMELHO, BRAÇOS LONGOS E GARRAS", "红色，长臂利爪", "紅色，長臂利爪", "赤い。長い腕と爪", "붉은색, 긴 팔과 발톱", "สีแดง แขนยาวมีกรงเล็บ", "ĐỎ, TAY DÀI VÀ MÓNG VUỐT", "MERAH, LENGAN PANJANG DAN CAKAR", "लाल, लंबी बाँहें और पंजे");
     } else {
     if ((i == 229)) {
-    return say_in(l, "%s DNA", "ADN: %s", "ADN : %s", "%s-DNA", "DNA: %s");
+    return say_in(l, "%s DNA", "ADN: %s", "ADN : %s", "%s-DNA", "DNA: %s", "%s DNA", "%s DNA", "%sの DNA", "%s DNA", "DNA %s", "ADN %s", "DNA %s", "%s DNA");
     } else {
     if ((i == 230)) {
-    return say_in(l, "%s HORDE %d", "HORDA %s: %d", "HORDE %s : %d", "%s-HORDE: %d", "HORDA %s: %d");
+    return say_in(l, "%s HORDE %d", "HORDA %s: %d", "HORDE %s : %d", "%s-HORDE: %d", "HORDA %s: %d", "%s尸群 %d", "%s屍群 %d", "%sの群れ %d", "%s 무리 %d", "ฝูง%s %d", "BẦY %s %d", "GEROMBOLAN %s %d", "%s झुंड %d");
     } else {
     if ((i == 231)) {
-    return say_in(l, "%s'S", "DE %s", "DE %s", "VON %s", "DE %s");
+    return say_in(l, "%s'S", "DE %s", "DE %s", "VON %s", "DE %s", "%s 的手下", "%s 的手下", "%s の手下", "%s의 부하", "ของ %s", "CỦA %s", "MILIK %s", "%s का");
     } else {
     if ((i == 232)) {
-    return say_in(l, "%s DNA %d OF %d: %s", "ADN %s %d DE %d: %s", "ADN %s %d SUR %d : %s", "%s-DNA %d VON %d: %s", "DNA %s %d DE %d: %s");
+    return say_in(l, "%s DNA %d OF %d: %s", "ADN %s %d DE %d: %s", "ADN %s %d SUR %d : %s", "%s-DNA %d VON %d: %s", "DNA %s %d DE %d: %s", "%s DNA %d/%d：%s", "%s DNA %d/%d：%s", "%sの DNA %d/%d：%s", "%s DNA %d/%d: %s", "DNA %s %d จาก %d: %s", "ADN %s %d TRÊN %d: %s", "DNA %s %d DARI %d: %s", "%s DNA %d में से %d: %s");
     } else {
     if ((i == 233)) {
-    return say_in(l, "%s SPLICED: %s", "%s INJERTADO: %s", "%s GREFFÉ : %s", "%s EINGEBAUT: %s", "%s ENXERTADO: %s");
+    return say_in(l, "%s SPLICED: %s", "%s INJERTADO: %s", "%s GREFFÉ : %s", "%s EINGEBAUT: %s", "%s ENXERTADO: %s", "%s已融合：%s", "%s已融合：%s", "%sを組み込んだ：%s", "%s 이식: %s", "ปลูกถ่าย%sแล้ว: %s", "ĐÃ GHÉP %s: %s", "%s TERSAMBUNG: %s", "%s जुड़ा: %s");
     } else {
     if ((i == 234)) {
-    return say_in(l, "TAKE ITS DNA. %d MORE: %s", "TOMA SU ADN. %d MÁS: %s", "PRENDS SON ADN. ENCORE %d : %s", "NIMM SEINE DNA. NOCH %d: %s", "PEGUE O DNA DELE. MAIS %d: %s");
+    return say_in(l, "TAKE ITS DNA. %d MORE: %s", "TOMA SU ADN. %d MÁS: %s", "PRENDS SON ADN. ENCORE %d : %s", "NIMM SEINE DNA. NOCH %d: %s", "PEGUE O DNA DELE. MAIS %d: %s", "取走它的 DNA。还差 %d：%s", "取走牠的 DNA。還差 %d：%s", "DNA を奪え。あと %d：%s", "DNA를 챙기세요. %d 더: %s", "เก็บ DNA ของมัน อีก %d: %s", "LẤY ADN CỦA NÓ. CÒN %d: %s", "AMBIL DNA-NYA. %d LAGI: %s", "इसका DNA लें। %d और: %s");
     } else {
     if ((i == 235)) {
-    return say_in(l, "A FROST ZOMBIE BIT YOU: YOU ARE SLOW", "TE MORDIÓ UN ZOMBI DE ESCARCHA: VAS LENTO", "UN ZOMBIE DE GIVRE T'A MORDU : TU ES LENT", "EIN FROSTZOMBIE HAT DICH GEBISSEN: DU BIST LANGSAM", "UM ZUMBI DE GELO TE MORDEU: VOCÊ ESTÁ LENTO");
+    return say_in(l, "A FROST ZOMBIE BIT YOU: YOU ARE SLOW", "TE MORDIÓ UN ZOMBI DE ESCARCHA: VAS LENTO", "UN ZOMBIE DE GIVRE T'A MORDU : TU ES LENT", "EIN FROSTZOMBIE HAT DICH GEBISSEN: DU BIST LANGSAM", "UM ZUMBI DE GELO TE MORDEU: VOCÊ ESTÁ LENTO", "冰霜僵尸咬了你：你变慢了", "冰霜殭屍咬了你：你變慢了", "氷霜ゾンビに噛まれた：動きが遅い", "서리 좀비에게 물렸습니다: 느려집니다", "ซอมบี้น้ำแข็งกัดคุณ: คุณช้าลง", "XÁC BĂNG GIÁ CẮN BẠN: BẠN BỊ CHẬM", "ZOMBI BEKU MENGGIGITMU: KAMU MELAMBAT", "हिम ज़ॉम्बी ने काटा: आप धीमे हैं");
     } else {
     if ((i == 236)) {
-    return say_in(l, "A ROT ZOMBIE BIT YOU: IT GOES ON HURTING", "TE MORDIÓ UN ZOMBI PODRIDO: SIGUE DOLIENDO", "UN ZOMBIE POURRI T'A MORDU : ÇA CONTINUE", "EIN FAULER ZOMBIE HAT DICH GEBISSEN: ES SCHMERZT WEITER", "UM ZUMBI PODRE TE MORDEU: CONTINUA DOENDO");
+    return say_in(l, "A ROT ZOMBIE BIT YOU: IT GOES ON HURTING", "TE MORDIÓ UN ZOMBI PODRIDO: SIGUE DOLIENDO", "UN ZOMBIE POURRI T'A MORDU : ÇA CONTINUE", "EIN FAULER ZOMBIE HAT DICH GEBISSEN: ES SCHMERZT WEITER", "UM ZUMBI PODRE TE MORDEU: CONTINUA DOENDO", "腐烂僵尸咬了你：伤口还在疼", "腐爛殭屍咬了你：傷口還在疼", "腐敗ゾンビに噛まれた：痛みが続く", "부패 좀비에게 물렸습니다: 계속 아픕니다", "ซอมบี้เน่ากัดคุณ: ยังเจ็บไม่หยุด", "XÁC THỐI RỮA CẮN BẠN: VẾT ĐAU CÒN MÃI", "ZOMBI BUSUK MENGGIGITMU: SAKITNYA BERLANJUT", "सड़न ज़ॉम्बी ने काटा: दर्द जारी है");
     } else {
     if ((i == 237)) {
-    return say_in(l, "SLOWED", "FRENADO", "RALENTI", "VERLANGSAMT", "LENTO");
+    return say_in(l, "SLOWED", "FRENADO", "RALENTI", "VERLANGSAMT", "LENTO", "减速", "減速", "鈍化", "느려짐", "ช้าลง", "BỊ CHẬM", "MELAMBAT", "धीमे");
     } else {
     if ((i == 238)) {
-    return say_in(l, "ROTTING", "PUDRIÉNDOTE", "TU POURRIS", "DU FAULST", "APODRECENDO");
+    return say_in(l, "ROTTING", "PUDRIÉNDOTE", "TU POURRIS", "DU FAULST", "APODRECENDO", "腐烂中", "腐爛中", "腐敗中", "썩는 중", "กำลังเน่า", "ĐANG THỐI RỮA", "MEMBUSUK", "सड़ रहे");
     } else {
     if ((i == 239)) {
-    return say_in(l, "SLOWED  ROTTING", "FRENADO  PUDRIÉNDOTE", "RALENTI  TU POURRIS", "VERLANGSAMT  DU FAULST", "LENTO  APODRECENDO");
+    return say_in(l, "SLOWED  ROTTING", "FRENADO  PUDRIÉNDOTE", "RALENTI  TU POURRIS", "VERLANGSAMT  DU FAULST", "LENTO  APODRECENDO", "减速  腐烂中", "減速  腐爛中", "鈍化  腐敗中", "느려짐  썩는 중", "ช้าลง  กำลังเน่า", "BỊ CHẬM  ĐANG THỐI RỮA", "MELAMBAT  MEMBUSUK", "धीमे  सड़ रहे");
     } else {
     if ((i == 240)) {
-    return say_in(l, "HARVEST", "COSECHA", "RÉCOLTE", "ERNTE", "COLHEITA");
+    return say_in(l, "HARVEST", "COSECHA", "RÉCOLTE", "ERNTE", "COLHEITA", "收获", "收穫", "収穫", "수확", "เก็บเกี่ยว", "THU HOẠCH", "PANEN", "फ़सल");
     } else {
     if ((i == 241)) {
-    return say_in(l, "YOUR HORDE", "TU HORDA", "TA HORDE", "DEINE HORDE", "SUA HORDA");
+    return say_in(l, "YOUR HORDE", "TU HORDA", "TA HORDE", "DEINE HORDE", "SUA HORDA", "你的尸群", "你的屍群", "あなたの群れ", "당신의 무리", "ฝูงของคุณ", "BẦY CỦA BẠN", "GEROMBOLANMU", "आपका झुंड");
     } else {
     if ((i == 242)) {
-    return say_in(l, "BIOMATTER", "BIOMATERIA", "BIOMATIÈRE", "BIOMASSE", "BIOMATÉRIA");
+    return say_in(l, "BIOMATTER", "BIOMATERIA", "BIOMATIÈRE", "BIOMASSE", "BIOMATÉRIA", "生物质", "生物質", "生体物質", "생체 물질", "ชีวมวล", "SINH KHỐI", "BIOMATERI", "जैव पदार्थ");
     } else {
     if ((i == 243)) {
-    return say_in(l, "BEST SCORE", "RÉCORD", "MEILLEUR SCORE", "BESTWERT", "RECORDE");
+    return say_in(l, "BEST SCORE", "RÉCORD", "MEILLEUR SCORE", "BESTWERT", "RECORDE", "最高分", "最高分", "ハイスコア", "최고 점수", "คะแนนสูงสุด", "ĐIỂM CAO NHẤT", "SKOR TERBAIK", "सर्वश्रेष्ठ अंक");
     } else {
     if ((i == 244)) {
-    return say_in(l, "FLOW %d", "FLUJO %d", "FLUX %d", "FLOW %d", "FLUXO %d");
+    return say_in(l, "FLOW %d", "FLUJO %d", "FLUX %d", "FLOW %d", "FLUXO %d", "心流 %d", "心流 %d", "フロー %d", "플로우 %d", "โฟลว์ %d", "FLOW %d", "FLOW %d", "फ़्लो %d");
     } else {
     if ((i == 245)) {
-    return say_in(l, "YOUR HORDE IS FULL", "TU HORDA ESTÁ LLENA", "TA HORDE EST AU COMPLET", "DEINE HORDE IST VOLL", "SUA HORDA ESTÁ CHEIA");
+    return say_in(l, "YOUR HORDE IS FULL", "TU HORDA ESTÁ LLENA", "TA HORDE EST AU COMPLET", "DEINE HORDE IST VOLL", "SUA HORDA ESTÁ CHEIA", "你的尸群已满", "你的屍群已滿", "群れは満員だ", "무리가 가득 찼습니다", "ฝูงของคุณเต็มแล้ว", "BẦY CỦA BẠN ĐÃ ĐẦY", "GEROMBOLANMU PENUH", "आपका झुंड पूरा है");
     } else {
     if ((i == 246)) {
-    return say_in(l, "E  RAISE %d", "E  LEVANTA %d", "E  RELÈVE %d", "E  ERWECKE %d", "E  LEVANTE %d");
+    return say_in(l, "E  RAISE %d", "E  LEVANTA %d", "E  RELÈVE %d", "E  ERWECKE %d", "E  LEVANTE %d", "E  唤起 %d", "E  喚起 %d", "E  %d 体を起こす", "E  %d구 일으키기", "E  ปลุก %d", "E  GỌI DẬY %d", "E  BANGKITKAN %d", "E  %d को जगाएँ");
     } else {
     if ((i == 247)) {
-    return say_in(l, "E  RAISE YOUR HORDE", "E  LEVANTA TU HORDA", "E  RELÈVE TA HORDE", "E  ERWECKE DEINE HORDE", "E  LEVANTE SUA HORDA");
+    return say_in(l, "E  RAISE YOUR HORDE", "E  LEVANTA TU HORDA", "E  RELÈVE TA HORDE", "E  ERWECKE DEINE HORDE", "E  LEVANTE SUA HORDA", "E  唤起你的尸群", "E  喚起你的屍群", "E  群れを起こす", "E  무리 일으키기", "E  ปลุกฝูงของคุณ", "E  GỌI BẦY DẬY", "E  BANGKITKAN GEROMBOLAN", "E  अपना झुंड जगाएँ");
     } else {
     if ((i == 248)) {
-    return say_in(l, "BIOMATTER %d", "BIOMATERIA %d", "BIOMATIÈRE %d", "BIOMASSE %d", "BIOMATÉRIA %d");
+    return say_in(l, "BIOMATTER %d", "BIOMATERIA %d", "BIOMATIÈRE %d", "BIOMASSE %d", "BIOMATÉRIA %d", "生物质 %d", "生物質 %d", "生体物質 %d", "생체 물질 %d", "ชีวมวล %d", "SINH KHỐI %d", "BIOMATERI %d", "जैव पदार्थ %d");
     } else {
     if ((i == 249)) {
-    return say_in(l, "BIOMATTER: KNIFE OR HAMMER OUT (1, 8), E RAISES YOUR HORDE", "BIOMATERIA: CON CUCHILLO O MARTILLO (1, 8), E LEVANTA TU HORDA", "BIOMATIÈRE : COUTEAU OU MARTEAU EN MAIN (1, 8), E RELÈVE TA HORDE", "BIOMASSE: MIT MESSER ODER HAMMER (1, 8) ERWECKT E DEINE HORDE", "BIOMATÉRIA: COM FACA OU MARTELO (1, 8), E LEVANTA SUA HORDA");
+    return say_in(l, "BIOMATTER: KNIFE OR HAMMER OUT (1, 8), E RAISES YOUR HORDE", "BIOMATERIA: CON CUCHILLO O MARTILLO (1, 8), E LEVANTA TU HORDA", "BIOMATIÈRE : COUTEAU OU MARTEAU EN MAIN (1, 8), E RELÈVE TA HORDE", "BIOMASSE: MIT MESSER ODER HAMMER (1, 8) ERWECKT E DEINE HORDE", "BIOMATÉRIA: COM FACA OU MARTELO (1, 8), E LEVANTA SUA HORDA", "生物质：拿出刀或锤子（1，8），按 E 唤起你的尸群", "生物質：拿出刀或鎚子（1，8），按 E 喚起你的屍群", "生体物質：ナイフかハンマー（1、8）を持ち、E で群れを起こす", "생체 물질: 나이프나 망치(1, 8)를 들고 E로 무리를 일으키세요", "ชีวมวล: ถือมีดหรือค้อน (1, 8) แล้วกด E ปลุกฝูง", "SINH KHỐI: CẦM DAO HOẶC BÚA (1, 8), NHẤN E GỌI BẦY DẬY", "BIOMATERI: PEGANG PISAU ATAU PALU (1, 8), E MEMBANGKITKANNYA", "जैव पदार्थ: चाकू या हथौड़ा लें (1, 8), E से झुंड जगाएँ");
     } else {
     if ((i == 250)) {
-    return say_in(l, "%d MORE BIOMATTER: TAKE IT FROM THE DEAD", "FALTA %d DE BIOMATERIA: QUÍTASELA A LOS MUERTOS", "ENCORE %d DE BIOMATIÈRE : PRENDS-LA AUX MORTS", "NOCH %d BIOMASSE: NIMM SIE DEN TOTEN", "FALTA %d DE BIOMATÉRIA: TIRE DOS MORTOS");
+    return say_in(l, "%d MORE BIOMATTER: TAKE IT FROM THE DEAD", "FALTA %d DE BIOMATERIA: QUÍTASELA A LOS MUERTOS", "ENCORE %d DE BIOMATIÈRE : PRENDS-LA AUX MORTS", "NOCH %d BIOMASSE: NIMM SIE DEN TOTEN", "FALTA %d DE BIOMATÉRIA: TIRE DOS MORTOS", "还需 %d 生物质：从死者身上取", "還需 %d 生物質：從死者身上取", "生体物質があと %d：死体から奪え", "생체 물질 %d 더 필요: 죽은 자에게서 얻으세요", "ขาดชีวมวลอีก %d: เก็บจากศพ", "CẦN THÊM %d SINH KHỐI: LẤY TỪ XÁC CHẾT", "KURANG %d BIOMATERI: AMBIL DARI YANG MATI", "%d जैव पदार्थ और: मुर्दों से लें");
     } else {
     if ((i == 251)) {
-    return say_in(l, "%d RISE FOR YOU", "%d SE LEVANTAN POR TI", "%d SE RELÈVENT POUR TOI", "%d ERHEBEN SICH FÜR DICH", "%d SE LEVANTAM POR VOCÊ");
+    return say_in(l, "%d RISE FOR YOU", "%d SE LEVANTAN POR TI", "%d SE RELÈVENT POUR TOI", "%d ERHEBEN SICH FÜR DICH", "%d SE LEVANTAM POR VOCÊ", "%d 具为你站起", "%d 具為你站起", "%d 体があなたのために立つ", "%d구가 당신을 위해 일어납니다", "%d ตัวลุกขึ้นเพื่อคุณ", "%d XÁC ĐỨNG DẬY VÌ BẠN", "%d BANGKIT UNTUKMU", "%d आपके लिए उठे");
     } else {
     if ((i == 252)) {
-    return say_in(l, "A GIANT ZOMBIE BUG IS COMING", "VIENE UN BICHO ZOMBI GIGANTE", "UN INSECTE ZOMBIE GÉANT ARRIVE", "EIN RIESIGER ZOMBIEKÄFER KOMMT", "UM INSETO ZUMBI GIGANTE ESTÁ VINDO");
+    return say_in(l, "A GIANT ZOMBIE BUG IS COMING", "VIENE UN BICHO ZOMBI GIGANTE", "UN INSECTE ZOMBIE GÉANT ARRIVE", "EIN RIESIGER ZOMBIEKÄFER KOMMT", "UM INSETO ZUMBI GIGANTE ESTÁ VINDO", "巨型僵尸虫来了", "巨型殭屍蟲來了", "巨大ゾンビ虫が来る", "거대 좀비 벌레가 옵니다", "แมลงซอมบี้ยักษ์กำลังมา", "BỌ XÁC SỐNG KHỔNG LỒ ĐANG ĐẾN", "SERANGGA ZOMBI RAKSASA DATANG", "विशाल ज़ॉम्बी कीड़ा आ रहा है");
     } else {
     if ((i == 253)) {
-    return say_in(l, "A BUG MOLTED: INSTAR %d", "UN BICHO MUDÓ DE PIEL: FASE %d", "UN INSECTE A MUÉ : STADE %d", "EIN KÄFER HAT SICH GEHÄUTET: STADIUM %d", "UM INSETO TROCOU DE CASCA: FASE %d");
+    return say_in(l, "A BUG MOLTED: INSTAR %d", "UN BICHO MUDÓ DE PIEL: FASE %d", "UN INSECTE A MUÉ : STADE %d", "EIN KÄFER HAT SICH GEHÄUTET: STADIUM %d", "UM INSETO TROCOU DE CASCA: FASE %d", "虫子蜕皮了：第 %d 龄", "蟲子蛻皮了：第 %d 齡", "虫が脱皮した：%d 齢", "벌레가 허물을 벗었습니다: %d령", "แมลงลอกคราบ: ระยะที่ %d", "CON BỌ LỘT XÁC: TUỔI %d", "SERANGGA BERGANTI KULIT: TAHAP %d", "कीड़े ने केंचुल छोड़ी: चरण %d");
     } else {
     if ((i == 254)) {
-    return say_in(l, "GIANT BUG DOWN", "BICHO GIGANTE ABATIDO", "INSECTE GÉANT ABATTU", "RIESENKÄFER ERLEDIGT", "INSETO GIGANTE ABATIDO");
+    return say_in(l, "GIANT BUG DOWN", "BICHO GIGANTE ABATIDO", "INSECTE GÉANT ABATTU", "RIESENKÄFER ERLEDIGT", "INSETO GIGANTE ABATIDO", "巨虫倒下了", "巨蟲倒下了", "巨大虫を倒した", "거대 벌레 처치", "ล้มแมลงยักษ์แล้ว", "HẠ ĐƯỢC BỌ KHỔNG LỒ", "SERANGGA RAKSASA TUMBANG", "विशाल कीड़ा ढेर");
     } else {
     if ((i == 255)) {
-    return say_in(l, "+60 FLOW", "+60 FLUJO", "+60 FLUX", "+60 FLOW", "+60 FLUXO");
+    return say_in(l, "+60 FLOW", "+60 FLUJO", "+60 FLUX", "+60 FLOW", "+60 FLUXO", "+60 心流", "+60 心流", "フロー +60", "플로우 +60", "+60 โฟลว์", "+60 FLOW", "+60 FLOW", "+60 फ़्लो");
     } else {
     return "";
     }
@@ -1099,100 +1131,100 @@ char * words_page_7(int i __attribute__((unused)), int l __attribute__((unused))
 
 char * words_page_8(int i __attribute__((unused)), int l __attribute__((unused))) {
     if ((i == 256)) {
-    return say_in(l, "A ROCKET LAUNCHER DROPPED", "CAYÓ UN LANZACOHETES", "UN LANCE-ROQUETTES EST TOMBÉ", "EIN RAKETENWERFER LIEGT DA", "CAIU UM LANÇA-FOGUETES");
+    return say_in(l, "A ROCKET LAUNCHER DROPPED", "CAYÓ UN LANZACOHETES", "UN LANCE-ROQUETTES EST TOMBÉ", "EIN RAKETENWERFER LIEGT DA", "CAIU UM LANÇA-FOGUETES", "掉落了火箭筒", "掉落了火箭筒", "ロケットランチャーが落ちた", "로켓 발사기가 떨어졌습니다", "เครื่องยิงจรวดหล่นอยู่", "RƠI RA MỘT KHẨU PHÓNG RỐC KÉT", "PELUNCUR ROKET JATUH", "रॉकेट लॉन्चर गिरा");
     } else {
     if ((i == 257)) {
-    return say_in(l, "ROCKET LAUNCHER: PRESS 0. RIGHT CLICK: JETS", "LANZACOHETES: PULSA 0. CLIC DERECHO: JETS", "LANCE-ROQUETTES : TOUCHE 0. CLIC DROIT : JETS", "RAKETENWERFER: DRÜCK 0. RECHTSKLICK: JETS", "LANÇA-FOGUETES: APERTE 0. BOTÃO DIREITO: JATOS");
+    return say_in(l, "ROCKET LAUNCHER: PRESS 0. RIGHT CLICK: JETS", "LANZACOHETES: PULSA 0. CLIC DERECHO: JETS", "LANCE-ROQUETTES : TOUCHE 0. CLIC DROIT : JETS", "RAKETENWERFER: DRÜCK 0. RECHTSKLICK: JETS", "LANÇA-FOGUETES: APERTE 0. BOTÃO DIREITO: JATOS", "火箭筒：按 0。右键：喷气", "火箭筒：按 0。右鍵：噴射", "ロケットランチャー：0 キー。右クリック：ジェット", "로켓 발사기: 0번 키. 우클릭: 제트", "เครื่องยิงจรวด: กด 0 คลิกขวา: ไอพ่น", "PHÓNG RỐC KÉT: NHẤN 0. CHUỘT PHẢI: PHẢN LỰC", "PELUNCUR ROKET: TEKAN 0. KLIK KANAN: JET", "रॉकेट लॉन्चर: 0 दबाएँ। राइट क्लिक: जेट");
     } else {
     if ((i == 258)) {
-    return say_in(l, "FIND THE ROCKET LAUNCHER: ROOFTOPS, OR THE DEAD", "BUSCA EL LANZACOHETES: AZOTEAS, O LOS MUERTOS", "TROUVE LE LANCE-ROQUETTES : LES TOITS, OU LES MORTS", "FINDE DEN RAKETENWERFER: AUF DÄCHERN ODER BEI DEN TOTEN", "ACHE O LANÇA-FOGUETES: TELHADOS, OU OS MORTOS");
+    return say_in(l, "FIND THE ROCKET LAUNCHER: ROOFTOPS, OR THE DEAD", "BUSCA EL LANZACOHETES: AZOTEAS, O LOS MUERTOS", "TROUVE LE LANCE-ROQUETTES : LES TOITS, OU LES MORTS", "FINDE DEN RAKETENWERFER: AUF DÄCHERN ODER BEI DEN TOTEN", "ACHE O LANÇA-FOGUETES: TELHADOS, OU OS MORTOS", "去找火箭筒：屋顶上，或死者身上", "去找火箭筒：屋頂上，或死者身上", "ロケットランチャーを探せ：屋上か、死体から", "로켓 발사기를 찾으세요: 옥상, 아니면 죽은 자에게서", "หาเครื่องยิงจรวด: บนดาดฟ้า หรือจากศพ", "TÌM PHÓNG RỐC KÉT: TRÊN MÁI NHÀ, HOẶC TỪ XÁC CHẾT", "CARI PELUNCUR ROKET: DI ATAP, ATAU DARI YANG MATI", "रॉकेट लॉन्चर ढूँढें: छतों पर, या मुर्दों के पास");
     } else {
     if ((i == 259)) {
-    return say_in(l, "%s LV %d", "%s NV %d", "%s NIV %d", "%s ST %d", "%s NV %d");
+    return say_in(l, "%s LV %d", "%s NV %d", "%s NIV %d", "%s ST %d", "%s NV %d", "%s 等级 %d", "%s 等級 %d", "%s レベル %d", "%s 레벨 %d", "%s เลเวล %d", "%s CẤP %d", "%s LV %d", "%s स्तर %d");
     } else {
     if ((i == 260)) {
-    return say_in(l, "%s  %d", "%s  %d", "%s  %d", "%s  %d", "%s  %d");
+    return say_in(l, "%s  %d", "%s  %d", "%s  %d", "%s  %d", "%s  %d", "%s  %d", "%s  %d", "%s  %d", "%s  %d", "%s  %d", "%s  %d", "%s  %d", "%s  %d");
     } else {
     if ((i == 261)) {
-    return say_in(l, "%s %d", "%s %d", "%s %d", "%s %d", "%s %d");
+    return say_in(l, "%s %d", "%s %d", "%s %d", "%s %d", "%s %d", "%s %d", "%s %d", "%s %d", "%s %d", "%s %d", "%s %d", "%s %d", "%s %d");
     } else {
     if ((i == 262)) {
-    return say_in(l, "THE MEN HAVE COME TO SILENCE YOU", "LOS HOMBRES HAN VENIDO A SILENCIARTE", "LES HOMMES SONT VENUS TE FAIRE TAIRE", "DIE MÄNNER SIND DA, UM DICH ZUM SCHWEIGEN ZU BRINGEN", "OS HOMENS VIERAM TE SILENCIAR");
+    return say_in(l, "THE MEN HAVE COME TO SILENCE YOU", "LOS HOMBRES HAN VENIDO A SILENCIARTE", "LES HOMMES SONT VENUS TE FAIRE TAIRE", "DIE MÄNNER SIND DA, UM DICH ZUM SCHWEIGEN ZU BRINGEN", "OS HOMENS VIERAM TE SILENCIAR", "那些人来让你噤声了", "那些人來讓你噤聲了", "あの男たちが、あなたを黙らせに来た", "그 남자들이 당신을 침묵시키러 왔습니다", "คนพวกนั้นมาปิดปากคุณ", "BỌN CHÚNG ĐẾN ĐỂ BỊT MIỆNG BẠN", "ORANG-ORANG ITU DATANG UNTUK MEMBUNGKAMMU", "वे आदमी आपको चुप कराने आए हैं");
     } else {
     if ((i == 263)) {
-    return say_in(l, "MORE OF THE MEN ARE COMING", "VIENEN MÁS DE LOS HOMBRES", "D'AUTRES HOMMES ARRIVENT", "NOCH MEHR DER MÄNNER KOMMEN", "MAIS HOMENS ESTÃO VINDO");
+    return say_in(l, "MORE OF THE MEN ARE COMING", "VIENEN MÁS DE LOS HOMBRES", "D'AUTRES HOMMES ARRIVENT", "NOCH MEHR DER MÄNNER KOMMEN", "MAIS HOMENS ESTÃO VINDO", "又有那些人来了", "又有那些人來了", "あの男たちがまだ来る", "그 남자들이 더 옵니다", "คนพวกนั้นมาเพิ่มอีก", "THÊM NGƯỜI CỦA CHÚNG ĐANG ĐẾN", "LEBIH BANYAK ORANG ITU DATANG", "और आदमी आ रहे हैं");
     } else {
     if ((i == 264)) {
-    return say_in(l, "BORROWED TIME: KILL FOUR", "TIEMPO PRESTADO: MATA A CUATRO", "TEMPS EMPRUNTÉ : TUES-EN QUATRE", "GELIEHENE ZEIT: TÖTE VIER", "TEMPO EMPRESTADO: MATE QUATRO");
+    return say_in(l, "BORROWED TIME: KILL FOUR", "TIEMPO PRESTADO: MATA A CUATRO", "TEMPS EMPRUNTÉ : TUES-EN QUATRE", "GELIEHENE ZEIT: TÖTE VIER", "TEMPO EMPRESTADO: MATE QUATRO", "借来的时间：杀四个", "借來的時間：殺四個", "借りた時間：四体倒せ", "빌린 시간: 넷을 처치하세요", "เวลาที่ยืมมา: ฆ่าสี่ตัว", "THỜI GIAN VAY MƯỢN: HẠ BỐN TÊN", "WAKTU PINJAMAN: BUNUH EMPAT", "उधार का वक़्त: चार मारें");
     } else {
     if ((i == 265)) {
-    return say_in(l, "IT LETS GO", "TE SUELTA", "ELLE TE LÂCHE", "ER LÄSST LOS", "ELA TE SOLTA");
+    return say_in(l, "IT LETS GO", "TE SUELTA", "ELLE TE LÂCHE", "ER LÄSST LOS", "ELA TE SOLTA", "它放手了", "祂放手了", "手を放した", "놓아주었습니다", "มันปล่อยคุณแล้ว", "NÓ BUÔNG RỒI", "IA MELEPASMU", "उसने छोड़ दिया");
     } else {
     if ((i == 266)) {
-    return say_in(l, "AMBUSH READY", "EMBOSCADA LISTA", "EMBUSCADE PRÊTE", "HINTERHALT BEREIT", "EMBOSCADA PRONTA");
+    return say_in(l, "AMBUSH READY", "EMBOSCADA LISTA", "EMBUSCADE PRÊTE", "HINTERHALT BEREIT", "EMBOSCADA PRONTA", "伏击就绪", "伏擊就緒", "待ち伏せ準備よし", "매복 준비 완료", "พร้อมซุ่มโจมตี", "SẴN SÀNG PHỤC KÍCH", "SERGAPAN SIAP", "घात तैयार");
     } else {
     if ((i == 267)) {
-    return say_in(l, "SHIELD BACK", "VUELVE EL ESCUDO", "BOUCLIER DE RETOUR", "SCHILD ZURÜCK", "ESCUDO DE VOLTA");
+    return say_in(l, "SHIELD BACK", "VUELVE EL ESCUDO", "BOUCLIER DE RETOUR", "SCHILD ZURÜCK", "ESCUDO DE VOLTA", "护盾恢复", "護盾恢復", "シールド復活", "방패 복구", "โล่กลับมาแล้ว", "KHIÊN ĐÃ TRỞ LẠI", "PERISAI KEMBALI", "ढाल लौटी");
     } else {
     if ((i == 268)) {
-    return say_in(l, "SHIELD FULL", "ESCUDO LLENO", "BOUCLIER PLEIN", "SCHILD VOLL", "ESCUDO CHEIO");
+    return say_in(l, "SHIELD FULL", "ESCUDO LLENO", "BOUCLIER PLEIN", "SCHILD VOLL", "ESCUDO CHEIO", "护盾已满", "護盾已滿", "シールド満タン", "방패 가득", "โล่เต็ม", "KHIÊN ĐẦY", "PERISAI PENUH", "ढाल पूरी");
     } else {
     if ((i == 269)) {
-    return say_in(l, "SHRINE: CHOOSE A POWER", "SANTUARIO: ELIGE UN PODER", "AUTEL : CHOISIS UN POUVOIR", "SCHREIN: WÄHL EINE KRAFT", "SANTUÁRIO: ESCOLHA UM PODER");
+    return say_in(l, "SHRINE: CHOOSE A POWER", "SANTUARIO: ELIGE UN PODER", "AUTEL : CHOISIS UN POUVOIR", "SCHREIN: WÄHL EINE KRAFT", "SANTUÁRIO: ESCOLHA UM PODER", "神龛：选择一种能力", "神龕：選擇一種能力", "祠：能力を選ぶ", "제단: 능력을 고르세요", "แท่นบูชา: เลือกพลัง", "BỆ THỜ: CHỌN MỘT NĂNG LỰC", "ALTAR: PILIH SATU KEKUATAN", "वेदी: एक शक्ति चुनें");
     } else {
     if ((i == 270)) {
-    return say_in(l, "SCRAP +XP", "CHATARRA +XP", "FERRAILLE +XP", "SCHROTT +XP", "SUCATA +XP");
+    return say_in(l, "SCRAP +XP", "CHATARRA +XP", "FERRAILLE +XP", "SCHROTT +XP", "SUCATA +XP", "废料 +经验", "廢料 +經驗", "スクラップ +経験値", "고철 +경험치", "เศษเหล็ก +XP", "SẮT VỤN +XP", "RONGSOKAN +XP", "कबाड़ +XP");
     } else {
     if ((i == 271)) {
-    return say_in(l, "NOT ENOUGH BLOOD", "NO HAY SANGRE SUFICIENTE", "PAS ASSEZ DE SANG", "NICHT GENUG BLUT", "SANGUE INSUFICIENTE");
+    return say_in(l, "NOT ENOUGH BLOOD", "NO HAY SANGRE SUFICIENTE", "PAS ASSEZ DE SANG", "NICHT GENUG BLUT", "SANGUE INSUFICIENTE", "血不够", "血不夠", "血が足りない", "피가 모자랍니다", "เลือดไม่พอ", "KHÔNG ĐỦ MÁU", "DARAH TAK CUKUP", "ख़ून काफ़ी नहीं");
     } else {
     if ((i == 272)) {
-    return say_in(l, "UNBREAKABLE", "INQUEBRANTABLE", "INCASSABLE", "UNZERBRECHLICH", "INQUEBRÁVEL");
+    return say_in(l, "UNBREAKABLE", "INQUEBRANTABLE", "INCASSABLE", "UNZERBRECHLICH", "INQUEBRÁVEL", "坚不可摧", "堅不可摧", "不屈", "불굴", "ไม่มีวันแตกหัก", "BẤT KHUẤT", "TAK TERKALAHKAN", "अटूट");
     } else {
     if ((i == 273)) {
-    return say_in(l, "STRIKE! %d DOWN", "¡PLENO! %d AL SUELO", "STRIKE ! %d À TERRE", "STRIKE! %d GEFALLEN", "STRIKE! %d NO CHÃO");
+    return say_in(l, "STRIKE! %d DOWN", "¡PLENO! %d AL SUELO", "STRIKE ! %d À TERRE", "STRIKE! %d GEFALLEN", "STRIKE! %d NO CHÃO", "全中！撂倒 %d 个", "全倒！撂倒 %d 個", "ストライク！%d 体", "스트라이크! %d구 쓰러짐", "สไตรก์! ล้ม %d", "STRIKE! NGÃ %d", "STRIKE! %d TUMBANG", "स्ट्राइक! %d गिरे");
     } else {
     if ((i == 274)) {
-    return say_in(l, "A RED ONE IS THROWING: SHOOT IT AND IT DROPS THEM", "UNO ROJO ESTÁ LANZANDO: DISPÁRALE Y LOS SUELTA", "UN ROUGE LES LANCE : TIRE DESSUS, IL LES LÂCHE", "EIN ROTER WIRFT: SCHIESS, UND ER LÄSST SIE FALLEN", "UM VERMELHO ESTÁ ARREMESSANDO: ATIRE E ELE OS SOLTA");
+    return say_in(l, "A RED ONE IS THROWING: SHOOT IT AND IT DROPS THEM", "UNO ROJO ESTÁ LANZANDO: DISPÁRALE Y LOS SUELTA", "UN ROUGE LES LANCE : TIRE DESSUS, IL LES LÂCHE", "EIN ROTER WIRFT: SCHIESS, UND ER LÄSST SIE FALLEN", "UM VERMELHO ESTÁ ARREMESSANDO: ATIRE E ELE OS SOLTA", "红色的那个在扔东西：打它，它就松手", "紅色的那個在扔東西：打牠，牠就鬆手", "赤いのが投げてくる：撃てば落とす", "붉은 놈이 던집니다: 쏘면 떨어뜨립니다", "ตัวแดงกำลังขว้าง: ยิงมันแล้วมันจะปล่อย", "CON ĐỎ ĐANG NÉM: BẮN NÓ LÀ NÓ THẢ RA", "YANG MERAH SEDANG MELEMPAR: TEMBAK, IA AKAN MENJATUHKANNYA", "लाल वाला फेंक रहा है: गोली मारें, वह छोड़ देगा");
     } else {
     if ((i == 275)) {
-    return say_in(l, "A TITAN HAS YOUR CAR", "UN TITÁN TIENE TU COCHE", "UN TITAN TIENT TA VOITURE", "EIN TITAN HAT DEIN AUTO", "UM TITÃ PEGOU SEU CARRO");
+    return say_in(l, "A TITAN HAS YOUR CAR", "UN TITÁN TIENE TU COCHE", "UN TITAN TIENT TA VOITURE", "EIN TITAN HAT DEIN AUTO", "UM TITÃ PEGOU SEU CARRO", "泰坦抓住了你的车", "泰坦抓住了你的車", "巨人があなたの車を掴んだ", "거인이 당신 차를 잡았습니다", "ไททันจับรถคุณไว้", "XÁC KHỔNG LỒ ĐANG GIỮ XE BẠN", "TITAN MEMEGANG MOBILMU", "दानव ने आपकी कार पकड़ ली");
     } else {
     if ((i == 276)) {
-    return say_in(l, "YOUR TITAN HAS THEIR CAR", "TU TITÁN TIENE SU COCHE", "TON TITAN TIENT LEUR VOITURE", "DEIN TITAN HAT IHR AUTO", "SEU TITÃ PEGOU O CARRO DELES");
+    return say_in(l, "YOUR TITAN HAS THEIR CAR", "TU TITÁN TIENE SU COCHE", "TON TITAN TIENT LEUR VOITURE", "DEIN TITAN HAT IHR AUTO", "SEU TITÃ PEGOU O CARRO DELES", "你的泰坦抓住了他们的车", "你的泰坦抓住了他們的車", "あなたの巨人が奴らの車を掴んだ", "당신의 거인이 저들 차를 잡았습니다", "ไททันของคุณจับรถพวกนั้นไว้", "XÁC KHỔNG LỒ CỦA BẠN ĐANG GIỮ XE CHÚNG", "TITANMU MEMEGANG MOBIL MEREKA", "आपके दानव ने उनकी कार पकड़ ली");
     } else {
     if ((i == 277)) {
-    return say_in(l, "%s IS IN THE CITY, WITH A %s HORDE", "%s ESTÁ EN LA CIUDAD, CON UNA HORDA %s", "%s EST EN VILLE, AVEC UNE HORDE %s", "%s IST IN DER STADT, MIT EINER %s-HORDE", "%s ESTÁ NA CIDADE, COM UMA HORDA %s");
+    return say_in(l, "%s IS IN THE CITY, WITH A %s HORDE", "%s ESTÁ EN LA CIUDAD, CON UNA HORDA %s", "%s EST EN VILLE, AVEC UNE HORDE %s", "%s IST IN DER STADT, MIT EINER %s-HORDE", "%s ESTÁ NA CIDADE, COM UMA HORDA %s", "%s 来到城中，带着一群%s僵尸", "%s 來到城中，帶著一群%s殭屍", "%s が街に来た。%sの群れを連れて", "%s, 도시에 등장. %s 무리를 이끕니다", "%s อยู่ในเมือง พร้อมฝูง%s", "%s ĐANG Ở TRONG THÀNH PHỐ, VỚI BẦY %s", "%s ADA DI KOTA, MEMBAWA GEROMBOLAN %s", "%s शहर में है, %s झुंड के साथ");
     } else {
     if ((i == 278)) {
-    return say_in(l, "%s IS DEAD. THE %s HORDE IS NOBODY'S", "%s HA MUERTO. LA HORDA %s YA NO ES DE NADIE", "%s EST MORT. LA HORDE %s N'EST À PERSONNE", "%s IST TOT. DIE %s-HORDE GEHÖRT NIEMANDEM", "%s MORREU. A HORDA %s NÃO É DE NINGUÉM");
+    return say_in(l, "%s IS DEAD. THE %s HORDE IS NOBODY'S", "%s HA MUERTO. LA HORDA %s YA NO ES DE NADIE", "%s EST MORT. LA HORDE %s N'EST À PERSONNE", "%s IST TOT. DIE %s-HORDE GEHÖRT NIEMANDEM", "%s MORREU. A HORDA %s NÃO É DE NINGUÉM", "%s 死了。%s尸群无主了", "%s 死了。%s屍群無主了", "%s は死んだ。%sの群れに主はいない", "%s, 사망. %s 무리는 주인을 잃었습니다", "%s ตายแล้ว ฝูง%sไม่มีเจ้าของ", "%s ĐÃ CHẾT. BẦY %s VÔ CHỦ", "%s TEWAS. GEROMBOLAN %s TAK BERTUAN", "%s मारा गया। %s झुंड अब किसी का नहीं");
     } else {
     if ((i == 279)) {
-    return say_in(l, "%s FELL TO ANOTHER HORDE. %s DNA LIES THERE", "%s CAYÓ ANTE OTRA HORDA. AHÍ QUEDA ADN %s", "%s EST TOMBÉ FACE À UNE AUTRE HORDE. SON ADN %s EST LÀ", "%s FIEL EINER ANDEREN HORDE ZUM OPFER. DORT LIEGT %s-DNA", "%s CAIU PARA OUTRA HORDA. O DNA %s ESTÁ LÁ");
+    return say_in(l, "%s FELL TO ANOTHER HORDE. %s DNA LIES THERE", "%s CAYÓ ANTE OTRA HORDA. AHÍ QUEDA ADN %s", "%s EST TOMBÉ FACE À UNE AUTRE HORDE. SON ADN %s EST LÀ", "%s FIEL EINER ANDEREN HORDE ZUM OPFER. DORT LIEGT %s-DNA", "%s CAIU PARA OUTRA HORDA. O DNA %s ESTÁ LÁ", "%s 败给了另一群。%s DNA 留在那里", "%s 敗給了另一群。%s DNA 留在那裡", "%s は別の群れに倒れた。%sの DNA が残っている", "%s, 다른 무리에게 쓰러짐. %s DNA가 남아 있습니다", "%s แพ้ฝูงอื่น มี DNA %s ตกอยู่", "%s GỤC TRƯỚC BẦY KHÁC. ADN %s CÒN ĐÓ", "%s KALAH OLEH GEROMBOLAN LAIN. DNA %s TERTINGGAL", "%s दूसरे झुंड से हारा। %s DNA वहीं पड़ा है");
     } else {
     if ((i == 280)) {
-    return say_in(l, "DOWNTOWN", "CENTRO", "CENTRE", "INNENSTADT", "CENTRO");
+    return say_in(l, "DOWNTOWN", "CENTRO", "CENTRE", "INNENSTADT", "CENTRO", "市中心", "市中心", "繁華街", "도심", "ใจกลางเมือง", "TRUNG TÂM", "PUSAT KOTA", "शहर का केंद्र");
     } else {
     if ((i == 281)) {
-    return "LOFTS";
+    return say_in(l, "LOFTS", "LOFTS", "LOFTS", "LOFTS", "LOFTS", "阁楼区", "閣樓區", "ロフト街", "로프트 지구", "ย่านลอฟต์", "KHU GÁC XÉP", "KAWASAN LOFT", "लॉफ़्ट इलाक़ा");
     } else {
     if ((i == 282)) {
-    return say_in(l, "MARKET", "MERCADO", "MARCHÉ", "MARKT", "MERCADO");
+    return say_in(l, "MARKET", "MERCADO", "MARCHÉ", "MARKT", "MERCADO", "市场", "市場", "市場", "시장", "ตลาด", "KHU CHỢ", "PASAR", "बाज़ार");
     } else {
     if ((i == 283)) {
-    return say_in(l, "CIVIC", "AYUNTAMIENTO", "MAIRIE", "RATHAUS", "PREFEITURA");
+    return say_in(l, "CIVIC", "AYUNTAMIENTO", "MAIRIE", "RATHAUS", "PREFEITURA", "市政区", "市政區", "官庁街", "시청가", "ศูนย์ราชการ", "KHU HÀNH CHÍNH", "BALAI KOTA", "नगर भवन");
     } else {
     if ((i == 284)) {
-    return say_in(l, "PARK", "PARQUE", "PARC", "PARK", "PARQUE");
+    return say_in(l, "PARK", "PARQUE", "PARC", "PARK", "PARQUE", "公园", "公園", "公園", "공원", "สวนสาธารณะ", "CÔNG VIÊN", "TAMAN", "पार्क");
     } else {
     if ((i == 285)) {
-    return say_in(l, "INDUSTRIAL", "INDUSTRIAL", "INDUSTRIE", "INDUSTRIE", "INDUSTRIAL");
+    return say_in(l, "INDUSTRIAL", "INDUSTRIAL", "INDUSTRIE", "INDUSTRIE", "INDUSTRIAL", "工业区", "工業區", "工業地帯", "공업 지구", "เขตอุตสาหกรรม", "KHU CÔNG NGHIỆP", "KAWASAN INDUSTRI", "औद्योगिक इलाक़ा");
     } else {
     if ((i == 286)) {
     return "BIG RIG";
     } else {
     if ((i == 287)) {
-    return say_in(l, "BIG RIG IS AWAKE", "BIG RIG DESPERTÓ", "BIG RIG EST RÉVEILLÉ", "BIG RIG IST WACH", "BIG RIG ACORDOU");
+    return say_in(l, "BIG RIG IS AWAKE", "BIG RIG DESPERTÓ", "BIG RIG EST RÉVEILLÉ", "BIG RIG IST WACH", "BIG RIG ACORDOU", "BIG RIG 醒了", "BIG RIG 醒了", "BIG RIG が目を覚ました", "BIG RIG가 깨어났습니다", "BIG RIG ตื่นแล้ว", "BIG RIG ĐÃ THỨC GIẤC", "BIG RIG TERBANGUN", "BIG RIG जाग गया");
     } else {
     return "";
     }
@@ -1231,100 +1263,100 @@ char * words_page_8(int i __attribute__((unused)), int l __attribute__((unused))
 
 char * words_page_9(int i __attribute__((unused)), int l __attribute__((unused))) {
     if ((i == 288)) {
-    return say_in(l, "BIG RIG IS SCRAP", "BIG RIG ES CHATARRA", "BIG RIG EST À LA CASSE", "BIG RIG IST SCHROTT", "BIG RIG VIROU SUCATA");
+    return say_in(l, "BIG RIG IS SCRAP", "BIG RIG ES CHATARRA", "BIG RIG EST À LA CASSE", "BIG RIG IST SCHROTT", "BIG RIG VIROU SUCATA", "BIG RIG 成了废铁", "BIG RIG 成了廢鐵", "BIG RIG は鉄くずになった", "BIG RIG는 고철이 되었습니다", "BIG RIG กลายเป็นเศษเหล็ก", "BIG RIG THÀNH SẮT VỤN", "BIG RIG JADI RONGSOKAN", "BIG RIG कबाड़ हो गया");
     } else {
     if ((i == 289)) {
-    return say_in(l, "BIG RIG IS MAD", "BIG RIG ESTÁ FURIOSO", "BIG RIG EST FURIEUX", "BIG RIG IST SAUER", "BIG RIG ESTÁ FURIOSO");
+    return say_in(l, "BIG RIG IS MAD", "BIG RIG ESTÁ FURIOSO", "BIG RIG EST FURIEUX", "BIG RIG IST SAUER", "BIG RIG ESTÁ FURIOSO", "BIG RIG 发怒了", "BIG RIG 發怒了", "BIG RIG が怒った", "BIG RIG가 화났습니다", "BIG RIG โกรธแล้ว", "BIG RIG NỔI GIẬN", "BIG RIG MARAH", "BIG RIG ग़ुस्से में है");
     } else {
     if ((i == 290)) {
-    return say_in(l, "BIG RIG  IS MAD", "BIG RIG  ESTÁ FURIOSO", "BIG RIG  EST FURIEUX", "BIG RIG  IST SAUER", "BIG RIG  ESTÁ FURIOSO");
+    return say_in(l, "BIG RIG  IS MAD", "BIG RIG  ESTÁ FURIOSO", "BIG RIG  EST FURIEUX", "BIG RIG  IST SAUER", "BIG RIG  ESTÁ FURIOSO", "BIG RIG  发怒了", "BIG RIG  發怒了", "BIG RIG  激怒", "BIG RIG  화남", "BIG RIG  โกรธแล้ว", "BIG RIG  NỔI GIẬN", "BIG RIG  MARAH", "BIG RIG  ग़ुस्से में है");
     } else {
     if ((i == 291)) {
-    return say_in(l, "BIG RIG  IS GOING HOME", "BIG RIG  SE VA A CASA", "BIG RIG  RENTRE CHEZ LUI", "BIG RIG  GEHT NACH HAUSE", "BIG RIG  VAI PARA CASA");
+    return say_in(l, "BIG RIG  IS GOING HOME", "BIG RIG  SE VA A CASA", "BIG RIG  RENTRE CHEZ LUI", "BIG RIG  GEHT NACH HAUSE", "BIG RIG  VAI PARA CASA", "BIG RIG  要回家了", "BIG RIG  要回家了", "BIG RIG  帰っていく", "BIG RIG  집에 가는 중", "BIG RIG  กลับบ้าน", "BIG RIG  ĐANG VỀ NHÀ", "BIG RIG  PULANG", "BIG RIG  घर जा रहा है");
     } else {
     if ((i == 292)) {
-    return say_in(l, "SOMETHING BIG IS PARKED HERE", "ALGO GRANDE ESTÁ APARCADO AQUÍ", "UN GROS TRUC EST GARÉ ICI", "HIER PARKT ETWAS GROSSES", "ALGO GRANDE ESTÁ ESTACIONADO AQUI");
+    return say_in(l, "SOMETHING BIG IS PARKED HERE", "ALGO GRANDE ESTÁ APARCADO AQUÍ", "UN GROS TRUC EST GARÉ ICI", "HIER PARKT ETWAS GROSSES", "ALGO GRANDE ESTÁ ESTACIONADO AQUI", "这里停着个大家伙", "這裡停著個大傢伙", "何か大きなものが停まっている", "여기 커다란 것이 서 있습니다", "มีอะไรตัวใหญ่จอดอยู่ที่นี่", "CÓ THỨ GÌ TO LẮM ĐẬU Ở ĐÂY", "ADA YANG BESAR PARKIR DI SINI", "यहाँ कुछ बड़ा खड़ा है");
     } else {
     if ((i == 293)) {
-    return say_in(l, "THE DUCK", "EL PATO", "LE CANARD", "DIE ENTE", "O PATO");
+    return say_in(l, "THE DUCK", "EL PATO", "LE CANARD", "DIE ENTE", "O PATO", "鸭子", "鴨子", "アヒル", "오리", "เป็ด", "CON VỊT", "SI BEBEK", "बत्तख़");
     } else {
     if ((i == 294)) {
-    return say_in(l, "THE DUCK  IS CONCENTRATING", "EL PATO  SE CONCENTRA", "LE CANARD  SE CONCENTRE", "DIE ENTE  KONZENTRIERT SICH", "O PATO  ESTÁ SE CONCENTRANDO");
+    return say_in(l, "THE DUCK  IS CONCENTRATING", "EL PATO  SE CONCENTRA", "LE CANARD  SE CONCENTRE", "DIE ENTE  KONZENTRIERT SICH", "O PATO  ESTÁ SE CONCENTRANDO", "鸭子  正在集中精神", "鴨子  正在集中精神", "アヒル  集中している", "오리  집중하는 중", "เป็ด  กำลังตั้งสมาธิ", "CON VỊT  ĐANG TẬP TRUNG", "SI BEBEK  BERKONSENTRASI", "बत्तख़  ध्यान लगा रहा है");
     } else {
     if ((i == 295)) {
-    return say_in(l, "THE DUCK  IS THE CHOSEN ONE", "EL PATO  ES EL ELEGIDO", "LE CANARD  EST L'ÉLU", "DIE ENTE  IST DIE AUSERWÄHLTE", "O PATO  É O ESCOLHIDO");
+    return say_in(l, "THE DUCK  IS THE CHOSEN ONE", "EL PATO  ES EL ELEGIDO", "LE CANARD  EST L'ÉLU", "DIE ENTE  IST DIE AUSERWÄHLTE", "O PATO  É O ESCOLHIDO", "鸭子  是天选之子", "鴨子  是天選之子", "アヒル  選ばれし者", "오리  선택받은 자", "เป็ด  คือผู้ถูกเลือก", "CON VỊT  LÀ NGƯỜI ĐƯỢC CHỌN", "SI BEBEK  SANG TERPILIH", "बत्तख़  चुना हुआ है");
     } else {
     if ((i == 296)) {
-    return say_in(l, "%d EGGS   %d DRAGONS", "%d HUEVOS   %d DRAGONES", "%d ŒUFS   %d DRAGONS", "%d EIER   %d DRACHEN", "%d OVOS   %d DRAGÕES");
+    return say_in(l, "%d EGGS   %d DRAGONS", "%d HUEVOS   %d DRAGONES", "%d ŒUFS   %d DRAGONS", "%d EIER   %d DRACHEN", "%d OVOS   %d DRAGÕES", "蛋 %d   龙 %d", "蛋 %d   龍 %d", "卵 %d   竜 %d", "알 %d   용 %d", "ไข่ %d   มังกร %d", "TRỨNG %d   RỒNG %d", "TELUR %d   NAGA %d", "अंडे %d   ड्रैगन %d");
     } else {
     if ((i == 297)) {
-    return say_in(l, "%d EGG   %d DRAGONS", "%d HUEVO   %d DRAGONES", "%d ŒUF   %d DRAGONS", "%d EI   %d DRACHEN", "%d OVO   %d DRAGÕES");
+    return say_in(l, "%d EGG   %d DRAGONS", "%d HUEVO   %d DRAGONES", "%d ŒUF   %d DRAGONS", "%d EI   %d DRACHEN", "%d OVO   %d DRAGÕES", "蛋 %d   龙 %d", "蛋 %d   龍 %d", "卵 %d   竜 %d", "알 %d   용 %d", "ไข่ %d   มังกร %d", "TRỨNG %d   RỒNG %d", "TELUR %d   NAGA %d", "अंडा %d   ड्रैगन %d");
     } else {
     if ((i == 298)) {
-    return say_in(l, "%d EGGS   %d DRAGON", "%d HUEVOS   %d DRAGÓN", "%d ŒUFS   %d DRAGON", "%d EIER   %d DRACHE", "%d OVOS   %d DRAGÃO");
+    return say_in(l, "%d EGGS   %d DRAGON", "%d HUEVOS   %d DRAGÓN", "%d ŒUFS   %d DRAGON", "%d EIER   %d DRACHE", "%d OVOS   %d DRAGÃO", "蛋 %d   龙 %d", "蛋 %d   龍 %d", "卵 %d   竜 %d", "알 %d   용 %d", "ไข่ %d   มังกร %d", "TRỨNG %d   RỒNG %d", "TELUR %d   NAGA %d", "अंडे %d   ड्रैगन %d");
     } else {
     if ((i == 299)) {
-    return say_in(l, "%d EGG   %d DRAGON", "%d HUEVO   %d DRAGÓN", "%d ŒUF   %d DRAGON", "%d EI   %d DRACHE", "%d OVO   %d DRAGÃO");
+    return say_in(l, "%d EGG   %d DRAGON", "%d HUEVO   %d DRAGÓN", "%d ŒUF   %d DRAGON", "%d EI   %d DRACHE", "%d OVO   %d DRAGÃO", "蛋 %d   龙 %d", "蛋 %d   龍 %d", "卵 %d   竜 %d", "알 %d   용 %d", "ไข่ %d   มังกร %d", "TRỨNG %d   RỒNG %d", "TELUR %d   NAGA %d", "अंडा %d   ड्रैगन %d");
     } else {
     if ((i == 300)) {
-    return say_in(l, "HE IS ABOUT TO QUACK", "ESTÁ A PUNTO DE GRAZNAR", "IL VA CANCANER", "GLEICH QUAKT SIE", "ELE VAI GRASNAR");
+    return say_in(l, "HE IS ABOUT TO QUACK", "ESTÁ A PUNTO DE GRAZNAR", "IL VA CANCANER", "GLEICH QUAKT SIE", "ELE VAI GRASNAR", "它要叫了", "牠要叫了", "もうすぐ鳴く", "곧 꽥 하고 웁니다", "มันกำลังจะร้องก้าบ", "NÓ SẮP KÊU", "IA AKAN BERKWEK", "वह क्वैक करने वाला है");
     } else {
     if ((i == 301)) {
-    return say_in(l, "HE IS ABOUT TO QUACK.  YOU ARE CLEAR", "ESTÁ A PUNTO DE GRAZNAR.  ESTÁS A SALVO", "IL VA CANCANER.  TU ES À L'ABRI", "GLEICH QUAKT SIE.  DU BIST SICHER", "ELE VAI GRASNAR.  VOCÊ ESTÁ A SALVO");
+    return say_in(l, "HE IS ABOUT TO QUACK.  YOU ARE CLEAR", "ESTÁ A PUNTO DE GRAZNAR.  ESTÁS A SALVO", "IL VA CANCANER.  TU ES À L'ABRI", "GLEICH QUAKT SIE.  DU BIST SICHER", "ELE VAI GRASNAR.  VOCÊ ESTÁ A SALVO", "它要叫了。  你在安全处", "牠要叫了。  你在安全處", "もうすぐ鳴く。  ここは安全", "곧 꽥 하고 웁니다.  여기는 안전합니다", "มันกำลังจะร้องก้าบ  คุณปลอดภัย", "NÓ SẮP KÊU.  BẠN AN TOÀN", "IA AKAN BERKWEK.  KAMU AMAN", "वह क्वैक करने वाला है।  आप सुरक्षित हैं");
     } else {
     if ((i == 302)) {
-    return say_in(l, "OUT OF THE RING, OR CLEAN GROUND BEHIND YOU, OR A SWORD UP AT THE LAST MOMENT", "FUERA DEL CÍRCULO, O SUELO LIMPIO DETRÁS, O LA ESPADA EN ALTO EN EL ÚLTIMO MOMENTO", "HORS DU CERCLE, OU LE SOL LIBRE DERRIÈRE TOI, OU L'ÉPÉE LEVÉE AU DERNIER MOMENT", "RAUS AUS DEM RING, ODER FREIER BODEN HINTER DIR, ODER IM LETZTEN MOMENT DAS SCHWERT HOCH", "FORA DO CÍRCULO, OU CHÃO LIMPO ATRÁS, OU A ESPADA ERGUIDA NO ÚLTIMO MOMENTO");
+    return say_in(l, "OUT OF THE RING, OR CLEAN GROUND BEHIND YOU, OR A SWORD UP AT THE LAST MOMENT", "FUERA DEL CÍRCULO, O SUELO LIMPIO DETRÁS, O LA ESPADA EN ALTO EN EL ÚLTIMO MOMENTO", "HORS DU CERCLE, OU LE SOL LIBRE DERRIÈRE TOI, OU L'ÉPÉE LEVÉE AU DERNIER MOMENT", "RAUS AUS DEM RING, ODER FREIER BODEN HINTER DIR, ODER IM LETZTEN MOMENT DAS SCHWERT HOCH", "FORA DO CÍRCULO, OU CHÃO LIMPO ATRÁS, OU A ESPADA ERGUIDA NO ÚLTIMO MOMENTO", "离开圆圈，或让身后空无一物，或在最后一刻举刀", "離開圓圈，或讓身後空無一物，或在最後一刻舉刀", "輪の外へ。または背後を空けておく。または最後の瞬間に刀を構える", "원 밖으로, 아니면 등 뒤를 비워 두거나, 마지막 순간에 칼을 드세요", "ออกนอกวง หรือให้ข้างหลังโล่ง หรือยกดาบในวินาทีสุดท้าย", "RA KHỎI VÒNG, HOẶC ĐỂ TRỐNG SAU LƯNG, HOẶC GIƠ KIẾM VÀO PHÚT CHÓT", "KELUAR DARI LINGKARAN, ATAU KOSONGKAN BELAKANGMU, ATAU ANGKAT PEDANG DI SAAT TERAKHIR", "घेरे से बाहर, या पीछे ज़मीन साफ़, या आख़िरी पल में तलवार ऊपर");
     } else {
     if ((i == 303)) {
-    return say_in(l, "STEP OFF THE LINE", "SAL DE LA LÍNEA", "ÉCARTE-TOI DE LA LIGNE", "RUNTER VON DER LINIE", "SAIA DA LINHA");
+    return say_in(l, "STEP OFF THE LINE", "SAL DE LA LÍNEA", "ÉCARTE-TOI DE LA LIGNE", "RUNTER VON DER LINIE", "SAIA DA LINHA", "离开那条线", "離開那條線", "線から離れろ", "선에서 벗어나세요", "ออกจากเส้น", "BƯỚC RA KHỎI VẠCH", "MENJAUH DARI GARIS", "रेखा से हटें");
     } else {
     if ((i == 304)) {
-    return say_in(l, "TOTAL TELEKINESIS", "TELEQUINESIS TOTAL", "TÉLÉKINÉSIE TOTALE", "TOTALE TELEKINESE", "TELECINESE TOTAL");
+    return say_in(l, "TOTAL TELEKINESIS", "TELEQUINESIS TOTAL", "TÉLÉKINÉSIE TOTALE", "TOTALE TELEKINESE", "TELECINESE TOTAL", "完全念力", "完全念力", "完全念動力", "완전한 염력", "พลังจิตเต็มขั้น", "DI VẬT TOÀN PHẦN", "TELEKINESIS TOTAL", "पूर्ण टेलीकाइनेसिस");
     } else {
     if ((i == 305)) {
-    return say_in(l, "BREAK A GAP IN THE EGGS", "ABRE UN HUECO ENTRE LOS HUEVOS", "OUVRE UNE BRÈCHE DANS LES ŒUFS", "SCHLAG EINE LÜCKE IN DIE EIER", "ABRA UMA BRECHA NOS OVOS");
+    return say_in(l, "BREAK A GAP IN THE EGGS", "ABRE UN HUECO ENTRE LOS HUEVOS", "OUVRE UNE BRÈCHE DANS LES ŒUFS", "SCHLAG EINE LÜCKE IN DIE EIER", "ABRA UMA BRECHA NOS OVOS", "在蛋里打出一个缺口", "在蛋裡打出一個缺口", "卵の輪に隙間を作れ", "알 사이에 틈을 내세요", "เปิดช่องว่างระหว่างไข่", "PHÁ MỘT KHE GIỮA ĐÁM TRỨNG", "BUKA CELAH DI ANTARA TELUR", "अंडों के बीच रास्ता बनाएँ");
     } else {
     if ((i == 306)) {
-    return say_in(l, "NOT YOU", "TÚ NO", "PAS TOI", "DU NICHT", "VOCÊ NÃO");
+    return say_in(l, "NOT YOU", "TÚ NO", "PAS TOI", "DU NICHT", "VOCÊ NÃO", "吓不倒你", "嚇不倒你", "あなたには効かない", "당신에겐 안 통합니다", "คุณไม่กลัว", "KHÔNG PHẢI BẠN", "BUKAN KAMU", "आप नहीं");
     } else {
     if ((i == 307)) {
-    return say_in(l, "AFRAID", "MIEDO", "PEUR", "ANGST", "MEDO");
+    return say_in(l, "AFRAID", "MIEDO", "PEUR", "ANGST", "MEDO", "恐惧", "恐懼", "恐怖", "공포", "หวาดกลัว", "SỢ HÃI", "TAKUT", "डर");
     } else {
     if ((i == 308)) {
-    return say_in(l, "STEER: LEAN AWAY FROM THE EGGS", "GIRA: ALÉJATE DE LOS HUEVOS", "DÉVIE : ÉLOIGNE-TOI DES ŒUFS", "LENK: WEG VON DEN EIERN", "DESVIE: LONGE DOS OVOS");
+    return say_in(l, "STEER: LEAN AWAY FROM THE EGGS", "GIRA: ALÉJATE DE LOS HUEVOS", "DÉVIE : ÉLOIGNE-TOI DES ŒUFS", "LENK: WEG VON DEN EIERN", "DESVIE: LONGE DOS OVOS", "转向：避开那些蛋", "轉向：避開那些蛋", "舵を取れ：卵を避けて", "방향을 틀어 알을 피하세요", "บังคับทิศ: เลี่ยงไข่", "LÁI: TRÁNH XA TRỨNG", "KEMUDIKAN: JAUHI TELUR", "मुड़ें: अंडों से दूर");
     } else {
     if ((i == 309)) {
-    return say_in(l, "A DRAGON. SOMEBODY WAS NOT WATCHING THEIR STEP", "UN DRAGÓN. ALGUIEN NO MIRABA POR DÓNDE PISABA", "UN DRAGON. QUELQU'UN NE REGARDAIT PAS SES PIEDS", "EIN DRACHE. DA HAT JEMAND NICHT AUFGEPASST", "UM DRAGÃO. ALGUÉM NÃO OLHOU ONDE PISAVA");
+    return say_in(l, "A DRAGON. SOMEBODY WAS NOT WATCHING THEIR STEP", "UN DRAGÓN. ALGUIEN NO MIRABA POR DÓNDE PISABA", "UN DRAGON. QUELQU'UN NE REGARDAIT PAS SES PIEDS", "EIN DRACHE. DA HAT JEMAND NICHT AUFGEPASST", "UM DRAGÃO. ALGUÉM NÃO OLHOU ONDE PISAVA", "一条龙。有人没看脚下", "一條龍。有人沒看腳下", "竜だ。誰かが足元を見ていなかった", "용입니다. 누군가 발밑을 안 봤군요", "มังกรหนึ่งตัว มีคนไม่ดูทางเดิน", "MỘT CON RỒNG. CÓ AI ĐÓ KHÔNG NHÌN CHÂN MÌNH", "SEEKOR NAGA. ADA YANG TIDAK MELIHAT LANGKAHNYA", "एक ड्रैगन। किसी ने देखकर क़दम नहीं रखा");
     } else {
     if ((i == 310)) {
-    return say_in(l, "THE QUACK GOES PAST YOU", "EL GRAZNIDO PASA DE LARGO", "LE COIN-COIN TE RATE", "DAS QUAKEN GEHT AN DIR VORBEI", "O GRASNADO PASSA POR VOCÊ");
+    return say_in(l, "THE QUACK GOES PAST YOU", "EL GRAZNIDO PASA DE LARGO", "LE COIN-COIN TE RATE", "DAS QUAKEN GEHT AN DIR VORBEI", "O GRASNADO PASSA POR VOCÊ", "那声叫唤从你身边掠过", "那聲叫喚從你身邊掠過", "鳴き声はあなたをすり抜けた", "울음소리가 당신을 스쳐 갑니다", "เสียงร้องผ่านคุณไป", "TIẾNG KÊU LƯỚT QUA BẠN", "SUARA ITU BERLALU BEGITU SAJA", "वह आवाज़ आपको छूकर निकल गई");
     } else {
     if ((i == 311)) {
-    return say_in(l, "BOTH HORDES RUN. SO DO YOU. LEAN AWAY FROM THE EGGS", "LAS DOS HORDAS HUYEN. TÚ TAMBIÉN. ALÉJATE DE LOS HUEVOS", "LES DEUX HORDES FUIENT. TOI AUSSI. ÉLOIGNE-TOI DES ŒUFS", "BEIDE HORDEN RENNEN. DU AUCH. WEG VON DEN EIERN", "AS DUAS HORDAS FOGEM. VOCÊ TAMBÉM. LONGE DOS OVOS");
+    return say_in(l, "BOTH HORDES RUN. SO DO YOU. LEAN AWAY FROM THE EGGS", "LAS DOS HORDAS HUYEN. TÚ TAMBIÉN. ALÉJATE DE LOS HUEVOS", "LES DEUX HORDES FUIENT. TOI AUSSI. ÉLOIGNE-TOI DES ŒUFS", "BEIDE HORDEN RENNEN. DU AUCH. WEG VON DEN EIERN", "AS DUAS HORDAS FOGEM. VOCÊ TAMBÉM. LONGE DOS OVOS", "两边的尸群都在逃。你也是。避开那些蛋", "兩邊的屍群都在逃。你也是。避開那些蛋", "どちらの群れも逃げる。あなたも。卵を避けて", "두 무리가 모두 달아납니다. 당신도요. 알을 피하세요", "ฝูงทั้งสองวิ่งหนี คุณก็ด้วย เลี่ยงไข่ให้ดี", "CẢ HAI BẦY BỎ CHẠY. BẠN CŨNG VẬY. TRÁNH XA TRỨNG", "KEDUA GEROMBOLAN LARI. KAMU JUGA. JAUHI TELURNYA", "दोनों झुंड भागे। आप भी। अंडों से दूर रहें");
     } else {
     if ((i == 312)) {
-    return say_in(l, "SOMEBODY IS ABOUT TO ARRIVE, AND WE ARE VERY GLAD", "ALGUIEN ESTÁ POR LLEGAR, Y NOS ALEGRA MUCHO", "QUELQU'UN VA ARRIVER, ET NOUS EN SOMMES RAVIS", "GLEICH KOMMT JEMAND, UND WIR FREUEN UNS SEHR", "ALGUÉM ESTÁ PARA CHEGAR, E ESTAMOS MUITO FELIZES");
+    return say_in(l, "SOMEBODY IS ABOUT TO ARRIVE, AND WE ARE VERY GLAD", "ALGUIEN ESTÁ POR LLEGAR, Y NOS ALEGRA MUCHO", "QUELQU'UN VA ARRIVER, ET NOUS EN SOMMES RAVIS", "GLEICH KOMMT JEMAND, UND WIR FREUEN UNS SEHR", "ALGUÉM ESTÁ PARA CHEGAR, E ESTAMOS MUITO FELIZES", "有一位即将到来，我们非常高兴", "有一位即將到來，我們非常高興", "まもなくどなたかがお見えになります。大変うれしく存じます", "곧 어떤 분이 오십니다. 저희는 매우 기쁩니다", "มีผู้หนึ่งกำลังจะมาถึง และเรายินดีเป็นอย่างยิ่ง", "CÓ NGƯỜI SẮP ĐẾN, VÀ CHÚNG TÔI RẤT VUI MỪNG", "SESEORANG AKAN SEGERA TIBA, DAN KAMI SANGAT SENANG", "कोई पधारने वाले हैं, और हमें बहुत ख़ुशी है");
     } else {
     if ((i == 313)) {
-    return say_in(l, "THE DUCK: YOU'RE NOT GOING TO ASK HOW I GOT OUT HERE", "EL PATO: NO VAS A PREGUNTAR CÓMO LLEGUÉ HASTA AQUÍ", "LE CANARD : TU NE VAS PAS DEMANDER COMMENT JE SUIS ARRIVÉ ICI", "DIE ENTE: DU FRAGST JETZT NICHT, WIE ICH HERGEKOMMEN BIN", "O PATO: VOCÊ NÃO VAI PERGUNTAR COMO EU VIM PARAR AQUI");
+    return say_in(l, "THE DUCK: YOU'RE NOT GOING TO ASK HOW I GOT OUT HERE", "EL PATO: NO VAS A PREGUNTAR CÓMO LLEGUÉ HASTA AQUÍ", "LE CANARD : TU NE VAS PAS DEMANDER COMMENT JE SUIS ARRIVÉ ICI", "DIE ENTE: DU FRAGST JETZT NICHT, WIE ICH HERGEKOMMEN BIN", "O PATO: VOCÊ NÃO VAI PERGUNTAR COMO EU VIM PARAR AQUI", "鸭子：你不打算问我是怎么来的吧", "鴨子：你不打算問我是怎麼來的吧", "アヒル：どうやってここまで来たか、聞かないんだな", "오리: 내가 어떻게 여기까지 왔는지 안 묻는군", "เป็ด: คุณคงไม่ถามสินะว่าผมมาถึงนี่ได้ยังไง", "CON VỊT: BẠN SẼ KHÔNG HỎI SAO TÔI RA ĐƯỢC TẬN ĐÂY ĐÂU", "SI BEBEK: KAMU TAK AKAN TANYA BAGAIMANA AKU SAMPAI DI SINI", "बत्तख़: तो आप नहीं पूछेंगे कि मैं यहाँ तक कैसे पहुँचा");
     } else {
     if ((i == 314)) {
-    return say_in(l, "THE DUCK: THEY'RE NOT MINE. I'M MINDING THEM", "EL PATO: NO SON MÍOS. LOS ESTOY CUIDANDO", "LE CANARD : ILS NE SONT PAS À MOI. JE LES GARDE", "DIE ENTE: DAS SIND NICHT MEINE. ICH PASSE NUR AUF", "O PATO: NÃO SÃO MEUS. ESTOU TOMANDO CONTA");
+    return say_in(l, "THE DUCK: THEY'RE NOT MINE. I'M MINDING THEM", "EL PATO: NO SON MÍOS. LOS ESTOY CUIDANDO", "LE CANARD : ILS NE SONT PAS À MOI. JE LES GARDE", "DIE ENTE: DAS SIND NICHT MEINE. ICH PASSE NUR AUF", "O PATO: NÃO SÃO MEUS. ESTOU TOMANDO CONTA", "鸭子：不是我的。我只是帮忙看着", "鴨子：不是我的。我只是幫忙看著", "アヒル：私のじゃない。預かっているだけだ", "오리: 내 것 아니야. 그냥 봐주는 거지", "เป็ด: ไม่ใช่ของผม ผมแค่ดูแลให้", "CON VỊT: KHÔNG PHẢI CỦA TÔI. TÔI CHỈ TRÔNG HỘ THÔI", "SI BEBEK: ITU BUKAN PUNYAKU. AKU CUMA MENJAGANYA", "बत्तख़: ये मेरे नहीं हैं। मैं बस इनका ध्यान रख रहा हूँ");
     } else {
     if ((i == 315)) {
-    return say_in(l, "THE DUCK: THAT PART WASN'T THE PIZZA TALKING", "EL PATO: ESO NO LO DECÍA LA PIZZA", "LE CANARD : ÇA, CE N'ÉTAIT PAS LA PIZZA QUI PARLAIT", "DIE ENTE: DAS WAR NICHT DIE PIZZA, DIE DA SPRACH", "O PATO: ESSA PARTE NÃO ERA A PIZZA FALANDO");
+    return say_in(l, "THE DUCK: THAT PART WASN'T THE PIZZA TALKING", "EL PATO: ESO NO LO DECÍA LA PIZZA", "LE CANARD : ÇA, CE N'ÉTAIT PAS LA PIZZA QUI PARLAIT", "DIE ENTE: DAS WAR NICHT DIE PIZZA, DIE DA SPRACH", "O PATO: ESSA PARTE NÃO ERA A PIZZA FALANDO", "鸭子：刚才那句可不是披萨在说话", "鴨子：剛才那句可不是披薩在說話", "アヒル：今のは、ピザのせいで言ったんじゃない", "오리: 방금 그건 피자 기운에 한 말이 아니야", "เป็ด: ประโยคเมื่อกี้ไม่ใช่พิซซ่าพูดนะ", "CON VỊT: CÂU ĐÓ KHÔNG PHẢI DO PIZZA NÓI ĐÂU", "SI BEBEK: YANG TADI ITU BUKAN PIZZANYA YANG BICARA", "बत्तख़: वह बात पिज़्ज़ा नहीं बोल रहा था");
     } else {
     if ((i == 316)) {
-    return say_in(l, "THE DUCK: FOR THE RECORD, I AM THE CHOSEN ONE", "EL PATO: QUE CONSTE, YO SOY EL ELEGIDO", "LE CANARD : POUR INFO, L'ÉLU, C'EST MOI", "DIE ENTE: NUR FÜRS PROTOKOLL, ICH BIN DIE AUSERWÄHLTE", "O PATO: SÓ PARA CONSTAR, EU SOU O ESCOLHIDO");
+    return say_in(l, "THE DUCK: FOR THE RECORD, I AM THE CHOSEN ONE", "EL PATO: QUE CONSTE, YO SOY EL ELEGIDO", "LE CANARD : POUR INFO, L'ÉLU, C'EST MOI", "DIE ENTE: NUR FÜRS PROTOKOLL, ICH BIN DIE AUSERWÄHLTE", "O PATO: SÓ PARA CONSTAR, EU SOU O ESCOLHIDO", "鸭子：郑重声明，我就是天选之子", "鴨子：鄭重聲明，我就是天選之子", "アヒル：念のため言っておく。選ばれし者は私だ", "오리: 분명히 해두지. 선택받은 자는 나야", "เป็ด: ขอบันทึกไว้ว่า ผู้ถูกเลือกคือผมเอง", "CON VỊT: XIN NÓI RÕ, NGƯỜI ĐƯỢC CHỌN LÀ TÔI", "SI BEBEK: SEBAGAI CATATAN, AKULAH SANG TERPILIH", "बत्तख़: साफ़ कह दूँ, चुना हुआ मैं ही हूँ");
     } else {
     if ((i == 317)) {
-    return say_in(l, "THE DUCK: FAIR", "EL PATO: ME PARECE JUSTO", "LE CANARD : C'EST DE BONNE GUERRE", "DIE ENTE: NA GUT, FAIR", "O PATO: É JUSTO");
+    return say_in(l, "THE DUCK: FAIR", "EL PATO: ME PARECE JUSTO", "LE CANARD : C'EST DE BONNE GUERRE", "DIE ENTE: NA GUT, FAIR", "O PATO: É JUSTO", "鸭子：有道理", "鴨子：有道理", "アヒル：まあ、妥当だ", "오리: 인정", "เป็ด: ก็ยุติธรรมดี", "CON VỊT: CÔNG BẰNG", "SI BEBEK: ADIL", "बत्तख़: ठीक है, जायज़ है");
     } else {
     if ((i == 318)) {
-    return say_in(l, "YOU ARE OWED SOMETHING NOW. IT IS ON THE CHAIR", "AHORA SE TE DEBE ALGO. ESTÁ EN LA SILLA", "ON TE DOIT QUELQUE CHOSE. C'EST SUR LA CHAISE", "JETZT STEHT DIR ETWAS ZU. ES LIEGT AUF DEM STUHL", "AGORA TE DEVEM ALGO. ESTÁ NA CADEIRA");
+    return say_in(l, "YOU ARE OWED SOMETHING NOW. IT IS ON THE CHAIR", "AHORA SE TE DEBE ALGO. ESTÁ EN LA SILLA", "ON TE DOIT QUELQUE CHOSE. C'EST SUR LA CHAISE", "JETZT STEHT DIR ETWAS ZU. ES LIEGT AUF DEM STUHL", "AGORA TE DEVEM ALGO. ESTÁ NA CADEIRA", "现在欠你一样东西。它在椅子上", "現在欠你一樣東西。它在椅子上", "あなたに渡すべきものがある。椅子の上だ", "당신이 받을 것이 있습니다. 의자 위에 있습니다", "มีของที่ต้องให้คุณ อยู่บนเก้าอี้", "GIỜ BẠN ĐƯỢC NỢ MỘT THỨ. NÓ Ở TRÊN GHẾ", "SEKARANG ADA HAKMU. ADA DI ATAS KURSI", "अब आपका कुछ बनता है। वह कुर्सी पर है");
     } else {
     if ((i == 319)) {
-    return "MASAMUNE";
+    return say_in(l, "MASAMUNE", "MASAMUNE", "MASAMUNE", "MASAMUNE", "MASAMUNE", "正宗", "正宗", "正宗", "마사무네", "มาซามุเนะ", "MASAMUNE", "MASAMUNE", "मासामुने");
     } else {
     return "";
     }
@@ -1363,82 +1395,82 @@ char * words_page_9(int i __attribute__((unused)), int l __attribute__((unused))
 
 char * words_page_10(int i __attribute__((unused)), int l __attribute__((unused))) {
     if ((i == 320)) {
-    return "MURAMASA";
+    return say_in(l, "MURAMASA", "MURAMASA", "MURAMASA", "MURAMASA", "MURAMASA", "村正", "村正", "村正", "무라마사", "มุรามาสะ", "MURAMASA", "MURAMASA", "मुरामासा");
     } else {
     if ((i == 321)) {
-    return "MIKAZUKI";
+    return say_in(l, "MIKAZUKI", "MIKAZUKI", "MIKAZUKI", "MIKAZUKI", "MIKAZUKI", "三日月", "三日月", "三日月", "미카즈키", "มิคาซึกิ", "MIKAZUKI", "MIKAZUKI", "मिकाज़ुकी");
     } else {
     if ((i == 322)) {
-    return say_in(l, "%s: %s", "%s: %s", "%s : %s", "%s: %s", "%s: %s");
+    return say_in(l, "%s: %s", "%s: %s", "%s : %s", "%s: %s", "%s: %s", "%s：%s", "%s：%s", "%s：%s", "%s: %s", "%s: %s", "%s: %s", "%s: %s", "%s: %s");
     } else {
     if ((i == 323)) {
-    return say_in(l, "IT GIVES BACK WHAT IT TAKES", "DEVUELVE LO QUE TOMA", "ELLE REND CE QU'ELLE PREND", "ES GIBT ZURÜCK, WAS ES NIMMT", "DEVOLVE O QUE TOMA");
+    return say_in(l, "IT GIVES BACK WHAT IT TAKES", "DEVUELVE LO QUE TOMA", "ELLE REND CE QU'ELLE PREND", "ES GIBT ZURÜCK, WAS ES NIMMT", "DEVOLVE O QUE TOMA", "它把取走的还给你", "它把取走的還給你", "奪ったものを、返してくれる", "가져간 것을 돌려준다", "มันคืนสิ่งที่มันเอาไป", "LẤY GÌ, TRẢ NẤY", "IA MENGEMBALIKAN YANG DIAMBILNYA", "जो लेती है, वही लौटाती है");
     } else {
     if ((i == 324)) {
-    return say_in(l, "IT DOES NOT GO BACK WITHOUT BLOOD", "NO VUELVE A LA VAINA SIN SANGRE", "ELLE NE RENTRE PAS SANS SANG", "ES KEHRT NICHT OHNE BLUT ZURÜCK", "NÃO VOLTA À BAINHA SEM SANGUE");
+    return say_in(l, "IT DOES NOT GO BACK WITHOUT BLOOD", "NO VUELVE A LA VAINA SIN SANGRE", "ELLE NE RENTRE PAS SANS SANG", "ES KEHRT NICHT OHNE BLUT ZURÜCK", "NÃO VOLTA À BAINHA SEM SANGUE", "不见血，不归鞘", "不見血，不歸鞘", "血を見ずには鞘に戻らぬ", "피를 보지 않고는 돌아가지 않는다", "ไม่เห็นเลือด ไม่คืนฝัก", "CHƯA THẤY MÁU, CHƯA VỀ VỎ", "TAK PULANG KE SARUNG TANPA DARAH", "ख़ून बिना म्यान में नहीं लौटती");
     } else {
     if ((i == 325)) {
-    return say_in(l, "ON THE BEAT, THE MOON GOES WITH IT", "AL COMPÁS, LA LUNA VA CON ELLA", "EN RYTHME, LA LUNE L'ACCOMPAGNE", "IM TAKT GEHT DER MOND MIT", "NO RITMO, A LUA VAI COM ELA");
+    return say_in(l, "ON THE BEAT, THE MOON GOES WITH IT", "AL COMPÁS, LA LUNA VA CON ELLA", "EN RYTHME, LA LUNE L'ACCOMPAGNE", "IM TAKT GEHT DER MOND MIT", "NO RITMO, A LUA VAI COM ELA", "踏着节拍，月亮随它而行", "踏著節拍，月亮隨它而行", "拍に乗れば、月がともに走る", "박자를 타면 달이 함께 간다", "เมื่อตรงจังหวะ ดวงจันทร์ก็ไปด้วย", "ĐÚNG NHỊP, VẦNG TRĂNG ĐI CÙNG", "PADA KETUKANNYA, BULAN IKUT SERTA", "ताल पर चले तो चाँद साथ चलता है");
     } else {
     if ((i == 326)) {
-    return say_in(l, "THE DUCK TAKES THE DAY", "EL PATO SE LLEVA EL DÍA", "LE CANARD L'EMPORTE", "DER TAG GEHÖRT DER ENTE", "O PATO LEVA A MELHOR");
+    return say_in(l, "THE DUCK TAKES THE DAY", "EL PATO SE LLEVA EL DÍA", "LE CANARD L'EMPORTE", "DER TAG GEHÖRT DER ENTE", "O PATO LEVA A MELHOR", "今天属于鸭子", "今天屬於鴨子", "今日はアヒルの勝ち", "오늘은 오리의 날", "วันนี้เป็นของเป็ด", "HÔM NAY THUỘC VỀ CON VỊT", "HARI INI MILIK SI BEBEK", "आज का दिन बत्तख़ का");
     } else {
     if ((i == 327)) {
-    return say_in(l, "FLATTENED BY BIG RIG", "APLASTADO POR BIG RIG", "APLATI PAR BIG RIG", "VON BIG RIG PLATTGEMACHT", "ESMAGADO PELO BIG RIG");
+    return say_in(l, "FLATTENED BY BIG RIG", "APLASTADO POR BIG RIG", "APLATI PAR BIG RIG", "VON BIG RIG PLATTGEMACHT", "ESMAGADO PELO BIG RIG", "被 BIG RIG 压扁", "被 BIG RIG 壓扁", "BIG RIG に潰された", "BIG RIG에게 깔렸습니다", "ถูก BIG RIG ทับแบน", "BỊ BIG RIG ĐÈ BẸP", "DIGILAS BIG RIG", "BIG RIG ने कुचल दिया");
     } else {
     if ((i == 328)) {
-    return say_in(l, "SILENCED BY THE MEN", "SILENCIADO POR LOS HOMBRES", "RÉDUIT AU SILENCE PAR LES HOMMES", "VON DEN MÄNNERN ZUM SCHWEIGEN GEBRACHT", "SILENCIADO PELOS HOMENS");
+    return say_in(l, "SILENCED BY THE MEN", "SILENCIADO POR LOS HOMBRES", "RÉDUIT AU SILENCE PAR LES HOMMES", "VON DEN MÄNNERN ZUM SCHWEIGEN GEBRACHT", "SILENCIADO PELOS HOMENS", "被那些人灭了口", "被那些人滅了口", "あの男たちに黙らされた", "그 남자들에게 침묵당했습니다", "ถูกคนพวกนั้นปิดปาก", "BỊ BỌN CHÚNG BỊT MIỆNG", "DIBUNGKAM ORANG-ORANG ITU", "उन आदमियों ने चुप करा दिया");
     } else {
     if ((i == 329)) {
-    return say_in(l, "THE CITY TOOK YOU", "LA CIUDAD TE TRAGÓ", "LA VILLE T'A PRIS", "DIE STADT HAT DICH GEHOLT", "A CIDADE TE LEVOU");
+    return say_in(l, "THE CITY TOOK YOU", "LA CIUDAD TE TRAGÓ", "LA VILLE T'A PRIS", "DIE STADT HAT DICH GEHOLT", "A CIDADE TE LEVOU", "城市吞没了你", "城市吞沒了你", "街に呑まれた", "도시가 당신을 삼켰습니다", "เมืองกลืนคุณไปแล้ว", "THÀNH PHỐ ĐÃ NUỐT BẠN", "KOTA INI MENELANMU", "शहर आपको निगल गया");
     } else {
     if ((i == 330)) {
-    return say_in(l, "%d   %d KILLS   LEVEL %d", "%d   %d BAJAS   NIVEL %d", "%d   %d TUÉS   NIVEAU %d", "%d   %d KILLS   STUFE %d", "%d   %d ABATES   NÍVEL %d");
+    return say_in(l, "%d   %d KILLS   LEVEL %d", "%d   %d BAJAS   NIVEL %d", "%d   %d TUÉS   NIVEAU %d", "%d   %d KILLS   STUFE %d", "%d   %d ABATES   NÍVEL %d", "%d   击杀 %d   等级 %d", "%d   擊殺 %d   等級 %d", "%d   キル %d   レベル %d", "%d   %d킬   레벨 %d", "%d   ฆ่า %d   เลเวล %d", "%d   HẠ %d   CẤP %d", "%d   %d KILL   LEVEL %d", "%d   %d शिकार   स्तर %d");
     } else {
     if ((i == 331)) {
-    return say_in(l, "SCORE %d", "PUNTOS %d", "SCORE %d", "PUNKTE %d", "PONTOS %d");
+    return say_in(l, "SCORE %d", "PUNTOS %d", "SCORE %d", "PUNKTE %d", "PONTOS %d", "得分 %d", "得分 %d", "スコア %d", "점수 %d", "คะแนน %d", "ĐIỂM %d", "SKOR %d", "अंक %d");
     } else {
     if ((i == 332)) {
-    return say_in(l, "NEW BEST", "NUEVO RÉCORD", "NOUVEAU RECORD", "NEUER BESTWERT", "NOVO RECORDE");
+    return say_in(l, "NEW BEST", "NUEVO RÉCORD", "NOUVEAU RECORD", "NEUER BESTWERT", "NOVO RECORDE", "新纪录", "新紀錄", "新記録", "신기록", "สถิติใหม่", "KỶ LỤC MỚI", "REKOR BARU", "नया रिकॉर्ड");
     } else {
     if ((i == 333)) {
-    return say_in(l, "BEST %d", "RÉCORD %d", "RECORD %d", "BESTWERT %d", "RECORDE %d");
+    return say_in(l, "BEST %d", "RÉCORD %d", "RECORD %d", "BESTWERT %d", "RECORDE %d", "最佳 %d", "最佳 %d", "自己ベスト %d", "최고 %d", "ดีที่สุด %d", "CAO NHẤT %d", "TERBAIK %d", "सर्वश्रेष्ठ %d");
     } else {
     if ((i == 334)) {
-    return say_in(l, "PACK FIRED %d LASER  %d SLUG  %d SHELL   %d BITES   %d RISEN   %d SHRINES", "LA MOCHILA DISPARÓ %d LÁSER  %d RIEL  %d OBÚS   %d MORDISCOS   %d ALZADOS   %d SANTUARIOS", "TIRS DU SAC %d LASER  %d BALLE  %d OBUS   %d MORSURES   %d RELEVÉS   %d AUTELS", "RUCKSACK %d LASER  %d GESCHOSS  %d GRANATE   %d BISSE   %d ERWECKT   %d SCHREINE", "MOCHILA ATIROU %d LASER  %d TRILHO  %d MORTEIRO   %d MORDIDAS   %d ERGUIDOS   %d SANTUÁRIOS");
+    return say_in(l, "PACK FIRED %d LASER  %d SLUG  %d SHELL   %d BITES   %d RISEN   %d SHRINES", "LA MOCHILA DISPARÓ %d LÁSER  %d RIEL  %d OBÚS   %d MORDISCOS   %d ALZADOS   %d SANTUARIOS", "TIRS DU SAC %d LASER  %d BALLE  %d OBUS   %d MORSURES   %d RELEVÉS   %d AUTELS", "RUCKSACK %d LASER  %d GESCHOSS  %d GRANATE   %d BISSE   %d ERWECKT   %d SCHREINE", "MOCHILA ATIROU %d LASER  %d TRILHO  %d MORTEIRO   %d MORDIDAS   %d ERGUIDOS   %d SANTUÁRIOS", "背包开火 激光 %d  磁轨 %d  炮弹 %d   撕咬 %d   唤起 %d   神龛 %d", "背包開火 雷射 %d  磁軌 %d  砲彈 %d   撕咬 %d   喚起 %d   神龕 %d", "背中の武器 レーザー %d  レール %d  砲弾 %d   噛みつき %d   蘇り %d   祠 %d", "배낭 레이저 %d  탄환 %d  포탄 %d   물기 %d   부활 %d   제단 %d", "เป้ยิง เลเซอร์ %d  กระสุน %d  ระเบิด %d   กัด %d   ลุกขึ้น %d   แท่นบูชา %d", "BA LÔ BẮN LASER %d  ĐẠN XUYÊN %d  ĐẠN PHÁO %d   CẮN %d   ĐỨNG DẬY %d   BỆ THỜ %d", "RANSEL LASER %d  PELURU %d  GRANAT %d   GIGITAN %d   BANGKIT %d   ALTAR %d", "बैकपैक लेज़र %d  गोली %d  गोला %d   काटे %d   उठे %d   वेदी %d");
     } else {
     if ((i == 335)) {
-    return say_in(l, "GIANT BUGS  %d CAME  %d KILLED  %d MOLTS  %d ZOMBIES EATEN", "BICHOS GIGANTES  %d VINIERON  %d MUERTOS  %d MUDAS  %d ZOMBIS COMIDOS", "INSECTES GÉANTS  %d VENUS  %d TUÉS  %d MUES  %d ZOMBIES MANGÉS", "RIESENKÄFER  %d KAMEN  %d GETÖTET  %d HÄUTUNGEN  %d ZOMBIES GEFRESSEN", "INSETOS GIGANTES  %d VIERAM  %d MORTOS  %d MUDAS  %d ZUMBIS COMIDOS");
+    return say_in(l, "GIANT BUGS  %d CAME  %d KILLED  %d MOLTS  %d ZOMBIES EATEN", "BICHOS GIGANTES  %d VINIERON  %d MUERTOS  %d MUDAS  %d ZOMBIS COMIDOS", "INSECTES GÉANTS  %d VENUS  %d TUÉS  %d MUES  %d ZOMBIES MANGÉS", "RIESENKÄFER  %d KAMEN  %d GETÖTET  %d HÄUTUNGEN  %d ZOMBIES GEFRESSEN", "INSETOS GIGANTES  %d VIERAM  %d MORTOS  %d MUDAS  %d ZUMBIS COMIDOS", "巨虫  出现 %d  击杀 %d  蜕皮 %d  吃掉僵尸 %d", "巨蟲  出現 %d  擊殺 %d  蛻皮 %d  吃掉殭屍 %d", "巨大虫  出現 %d  撃破 %d  脱皮 %d  食われたゾンビ %d", "거대 벌레  출현 %d  처치 %d  허물 %d  먹힌 좀비 %d", "แมลงยักษ์  มา %d  ตาย %d  ลอกคราบ %d  กินซอมบี้ %d", "BỌ KHỔNG LỒ  ĐẾN %d  BỊ HẠ %d  LỘT XÁC %d  ĂN XÁC SỐNG %d", "SERANGGA RAKSASA  DATANG %d  TEWAS %d  GANTI KULIT %d  ZOMBI DIMAKAN %d", "विशाल कीड़े  आए %d  मरे %d  केंचुल %d  ज़ॉम्बी खाए %d");
     } else {
     if ((i == 336)) {
-    return say_in(l, "SCIENTISTS  %d CAME  %d KILLED   YOUR HORDE  %d RAISED", "CIENTÍFICOS  %d VINIERON  %d MUERTOS   TU HORDA  %d LEVANTADOS", "SAVANTS  %d VENUS  %d TUÉS   TA HORDE  %d RELEVÉS", "FORSCHER  %d KAMEN  %d GETÖTET   DEINE HORDE  %d ERWECKT", "CIENTISTAS  %d VIERAM  %d MORTOS   SUA HORDA  %d LEVANTADOS");
+    return say_in(l, "SCIENTISTS  %d CAME  %d KILLED   YOUR HORDE  %d RAISED", "CIENTÍFICOS  %d VINIERON  %d MUERTOS   TU HORDA  %d LEVANTADOS", "SAVANTS  %d VENUS  %d TUÉS   TA HORDE  %d RELEVÉS", "FORSCHER  %d KAMEN  %d GETÖTET   DEINE HORDE  %d ERWECKT", "CIENTISTAS  %d VIERAM  %d MORTOS   SUA HORDA  %d LEVANTADOS", "科学家  出现 %d  击杀 %d   你的尸群  唤起 %d", "科學家  出現 %d  擊殺 %d   你的屍群  喚起 %d", "科学者  出現 %d  撃破 %d   あなたの群れ  蘇り %d", "과학자  출현 %d  처치 %d   당신의 무리  일으킴 %d", "นักวิทยาศาสตร์  มา %d  ตาย %d   ฝูงของคุณ  ปลุก %d", "NHÀ KHOA HỌC  ĐẾN %d  BỊ HẠ %d   BẦY CỦA BẠN  GỌI DẬY %d", "ILMUWAN  DATANG %d  TEWAS %d   GEROMBOLANMU  BANGKIT %d", "वैज्ञानिक  आए %d  मरे %d   आपका झुंड  जगाए %d");
     } else {
     if ((i == 337)) {
-    return say_in(l, "THE MEN  %d KILLED   CITIZENS  %d KILLED   %d RUN DOWN", "LOS HOMBRES  %d MUERTOS   CIVILES  %d MUERTOS   %d ATROPELLADOS", "LES HOMMES  %d TUÉS   CIVILS  %d TUÉS   %d ÉCRASÉS", "DIE MÄNNER  %d GETÖTET   BÜRGER  %d GETÖTET   %d ÜBERFAHREN", "OS HOMENS  %d MORTOS   CIVIS  %d MORTOS   %d ATROPELADOS");
+    return say_in(l, "THE MEN  %d KILLED   CITIZENS  %d KILLED   %d RUN DOWN", "LOS HOMBRES  %d MUERTOS   CIVILES  %d MUERTOS   %d ATROPELLADOS", "LES HOMMES  %d TUÉS   CIVILS  %d TUÉS   %d ÉCRASÉS", "DIE MÄNNER  %d GETÖTET   BÜRGER  %d GETÖTET   %d ÜBERFAHREN", "OS HOMENS  %d MORTOS   CIVIS  %d MORTOS   %d ATROPELADOS", "那些人  击杀 %d   市民  击杀 %d   碾过 %d", "那些人  擊殺 %d   市民  擊殺 %d   輾過 %d", "あの男たち  撃破 %d   市民  死亡 %d   轢いた数 %d", "그 남자들  처치 %d   시민  사망 %d   차로 침 %d", "คนพวกนั้น  ตาย %d   ชาวเมือง  ตาย %d   ถูกรถชน %d", "BỌN CHÚNG  BỊ HẠ %d   DÂN THƯỜNG  CHẾT %d   BỊ CÁN %d", "ORANG-ORANG ITU  TEWAS %d   WARGA  TEWAS %d   TERLINDAS %d", "वे आदमी  मरे %d   नागरिक  मरे %d   कुचले %d");
     } else {
     if ((i == 338)) {
-    return say_in(l, "BIG RIG  %d SCRAPPED", "BIG RIG  %d AL DESGUACE", "BIG RIG  %d À LA CASSE", "BIG RIG  %d VERSCHROTTET", "BIG RIG  %d NA SUCATA");
+    return say_in(l, "BIG RIG  %d SCRAPPED", "BIG RIG  %d AL DESGUACE", "BIG RIG  %d À LA CASSE", "BIG RIG  %d VERSCHROTTET", "BIG RIG  %d NA SUCATA", "BIG RIG  拆毁 %d", "BIG RIG  拆毀 %d", "BIG RIG  解体 %d", "BIG RIG  해체 %d", "BIG RIG  พังไป %d", "BIG RIG  PHÁ HỦY %d", "BIG RIG  DIHANCURKAN %d", "BIG RIG  तोड़े %d");
     } else {
     if ((i == 339)) {
-    return say_in(l, "THE DUCK  SATISFIED   %d DRAGONS HATCHED   YOU HAD %s", "EL PATO  SATISFECHO   NACIERON %d DRAGONES   TENÍAS %s", "LE CANARD  SATISFAIT   %d DRAGONS ÉCLOS   TU AVAIS %s", "DIE ENTE  ZUFRIEDEN   %d DRACHEN GESCHLÜPFT   DU HATTEST %s", "O PATO  SATISFEITO   NASCERAM %d DRAGÕES   VOCÊ TINHA %s");
+    return say_in(l, "THE DUCK  SATISFIED   %d DRAGONS HATCHED   YOU HAD %s", "EL PATO  SATISFECHO   NACIERON %d DRAGONES   TENÍAS %s", "LE CANARD  SATISFAIT   %d DRAGONS ÉCLOS   TU AVAIS %s", "DIE ENTE  ZUFRIEDEN   %d DRACHEN GESCHLÜPFT   DU HATTEST %s", "O PATO  SATISFEITO   NASCERAM %d DRAGÕES   VOCÊ TINHA %s", "鸭子  满意了   孵出 %d 条龙   你得到了%s", "鴨子  滿意了   孵出 %d 條龍   你得到了%s", "アヒル  満足   孵った竜 %d   手にした刀 %s", "오리  만족   부화한 용 %d   가졌던 칼 %s", "เป็ด  พอใจ   มังกรฟัก %d   คุณมี %s", "CON VỊT  HÀI LÒNG   %d RỒNG NỞ   BẠN CÓ %s", "SI BEBEK  PUAS   %d NAGA MENETAS   KAMU PUNYA %s", "बत्तख़  संतुष्ट   %d ड्रैगन निकले   आपके पास थी %s");
     } else {
     if ((i == 340)) {
-    return say_in(l, "THE DUCK  %d% LEFT   %d DRAGONS HATCHED   %d EGGS BROKEN", "EL PATO  LE QUEDABA %d%   NACIERON %d DRAGONES   %d HUEVOS ROTOS", "LE CANARD  %d% RESTANTS   %d DRAGONS ÉCLOS   %d ŒUFS CASSÉS", "DIE ENTE  NOCH %d%   %d DRACHEN GESCHLÜPFT   %d EIER ZERBROCHEN", "O PATO  RESTAVAM %d%   NASCERAM %d DRAGÕES   %d OVOS QUEBRADOS");
+    return say_in(l, "THE DUCK  %d% LEFT   %d DRAGONS HATCHED   %d EGGS BROKEN", "EL PATO  LE QUEDABA %d%   NACIERON %d DRAGONES   %d HUEVOS ROTOS", "LE CANARD  %d% RESTANTS   %d DRAGONS ÉCLOS   %d ŒUFS CASSÉS", "DIE ENTE  NOCH %d%   %d DRACHEN GESCHLÜPFT   %d EIER ZERBROCHEN", "O PATO  RESTAVAM %d%   NASCERAM %d DRAGÕES   %d OVOS QUEBRADOS", "鸭子  剩余 %d%   孵出 %d 条龙   打碎 %d 枚蛋", "鴨子  剩餘 %d%   孵出 %d 條龍   打碎 %d 枚蛋", "アヒル  残り %d%   孵った竜 %d   割れた卵 %d", "오리  %d% 남음   부화한 용 %d   깨진 알 %d", "เป็ด  เหลือ %d%   มังกรฟัก %d   ไข่แตก %d", "CON VỊT  CÒN %d%   %d RỒNG NỞ   %d TRỨNG VỠ", "SI BEBEK  SISA %d%   %d NAGA MENETAS   %d TELUR PECAH", "बत्तख़  %d% बचा   %d ड्रैगन निकले   %d अंडे टूटे");
     } else {
     if ((i == 341)) {
-    return say_in(l, "R  A NEW CITY        ESC  BACK", "R  OTRA CIUDAD        ESC  VOLVER", "R  NOUVELLE VILLE        ÉCHAP  RETOUR", "R  NEUE STADT        ESC  ZURÜCK", "R  NOVA CIDADE        ESC  VOLTAR");
+    return say_in(l, "R  A NEW CITY        ESC  BACK", "R  OTRA CIUDAD        ESC  VOLVER", "R  NOUVELLE VILLE        ÉCHAP  RETOUR", "R  NEUE STADT        ESC  ZURÜCK", "R  NOVA CIDADE        ESC  VOLTAR", "R  换一座城市        ESC  返回", "R  換一座城市        ESC  返回", "R  次の街へ        ESC  戻る", "R  새로운 도시        ESC  뒤로", "R  เมืองใหม่        ESC  กลับ", "R  THÀNH PHỐ MỚI        ESC  QUAY LẠI", "R  KOTA BARU        ESC  KEMBALI", "R  नया शहर        ESC  वापस");
     } else {
     if ((i == 342)) {
-    return say_in(l, "NIGHT CITY", "CIUDAD NOCTURNA", "VILLE DE NUIT", "NACHTSTADT", "CIDADE NOTURNA");
+    return say_in(l, "NIGHT CITY", "CIUDAD NOCTURNA", "VILLE DE NUIT", "NACHTSTADT", "CIDADE NOTURNA", "夜之城", "夜之城", "夜の街", "밤의 도시", "เมืองราตรี", "THÀNH PHỐ ĐÊM", "KOTA MALAM", "रात का शहर");
     } else {
     if ((i == 343)) {
-    return say_in(l, "PRESS F", "PULSA F", "TOUCHE F", "DRÜCK F", "APERTE F");
+    return say_in(l, "PRESS F", "PULSA F", "TOUCHE F", "DRÜCK F", "APERTE F", "按 F", "按 F", "F を押す", "F 누르기", "กด F", "NHẤN F", "TEKAN F", "F दबाएँ");
     } else {
     if ((i == 344)) {
-    return say_in(l, "BIG O  NIGHT CITY", "BIG O  CIUDAD NOCTURNA", "BIG O  VILLE DE NUIT", "BIG O  NACHTSTADT", "BIG O  CIDADE NOTURNA");
+    return say_in(l, "BIG O  NIGHT CITY", "BIG O  CIUDAD NOCTURNA", "BIG O  VILLE DE NUIT", "BIG O  NACHTSTADT", "BIG O  CIDADE NOTURNA", "BIG O  夜之城", "BIG O  夜之城", "BIG O  夜の街", "BIG O  밤의 도시", "BIG O  เมืองราตรี", "BIG O  THÀNH PHỐ ĐÊM", "BIG O  KOTA MALAM", "BIG O  रात का शहर");
     } else {
     if ((i == 345)) {
-    return say_in(l, "F - PLAY: SURVIVE THE CITY, LOAD THE PACK", "F - JUGAR: SOBREVIVE A LA CIUDAD, LLENA LA MOCHILA", "F - JOUER : SURVIS À LA VILLE, REMPLIS LE SAC", "F - SPIELEN: ÜBERLEB DIE STADT, FÜLL DEN RUCKSACK", "F - JOGAR: SOBREVIVA À CIDADE, ENCHA A MOCHILA");
+    return say_in(l, "F - PLAY: SURVIVE THE CITY, LOAD THE PACK", "F - JUGAR: SOBREVIVE A LA CIUDAD, LLENA LA MOCHILA", "F - JOUER : SURVIS À LA VILLE, REMPLIS LE SAC", "F - SPIELEN: ÜBERLEB DIE STADT, FÜLL DEN RUCKSACK", "F - JOGAR: SOBREVIVA À CIDADE, ENCHA A MOCHILA", "F - 开始：在城市中活下去，装满背包", "F - 開始：在城市中活下去，裝滿背包", "F - プレイ：街を生き延び、背中を武器で埋めろ", "F - 플레이: 도시에서 살아남고 배낭을 채우세요", "F - เล่น: เอาตัวรอดในเมือง เติมเป้ให้เต็ม", "F - CHƠI: SỐNG SÓT TRONG THÀNH PHỐ, CHẤT ĐẦY BA LÔ", "F - MAIN: BERTAHAN DI KOTA, ISI RANSELMU", "F - खेलें: शहर में बचें, बैकपैक भरें");
     } else {
     if ((i == 346)) {
     return "THE BIG O";

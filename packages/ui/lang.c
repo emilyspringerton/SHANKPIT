@@ -1,20 +1,27 @@
-/* packages/ui/lang.c -- see lang.h. The languages, the letters and every phrase are PARENA (lang_rules.c, words.c); here is the
- * looking up: a table by the English line, and for a line with gaps in it, trying it against each until one fits. */
+/* packages/ui/lang.c -- see lang.h. The languages, the letters and every phrase are PARENA (lang_rules.c, glyphs.c, words.c); here
+ * is the looking up: a table by the English line, and for a line with gaps in it, trying it against each until one fits; and the
+ * same for the letters of a sheet, the longest first. */
 #include "lang.h"
+#include <stdlib.h>
 #include <string.h>
 
 int   words_count(void);
 char *words_get(int i, int l);
+int   glyph_pages(int sheet);
+char *glyph_page(int sheet, int page);
 
 #define SLOTS 2048                      /* a power of two, well over the phrases */
 #define GAPPED 256
 #define CACHE 256
 #define LINE 128                        /* what the game writes a line into */
 #define GAPS 8
+#define LETTERS 1024                    /* to a sheet */
+#define LETTER_SLOTS 2048
+#define LETTER_CPS 8                    /* the longest: four consonants and what goes with them */
 
-static int g_lang, g_gapped_n;
+static int g_lang, g_gapped_n, g_sheet = -1;
 static short g_slot[SLOTS], g_gapped[GAPPED];
-static struct { char key[LINE], out[LINE * 2]; int known; } g_cache[CACHE];
+static struct { char key[LINE], out[LINE * 4]; int known; } g_cache[CACHE];
 
 static unsigned hash_n(const char *s, int n) {
     unsigned h = 2166136261u;
@@ -93,6 +100,7 @@ void lang_set(int l) {
     build();
     g_lang = l > 0 && l < lang_count() ? l : 0;
     memset(g_cache, 0, sizeof g_cache);
+    lang_letters(-1);
 }
 int lang_get(void) { return g_lang; }
 int lang_from_code(const char *code) {
@@ -132,8 +140,132 @@ unsigned lang_next(const char **s) {
     *s += more + 1;
     return c;
 }
-int lang_len(const char *s) {
+
+/* ---- the sheets ---- */
+static LangGlyph g_letter[LANG_SHEETS][LETTERS];
+static short     g_letter_slot[LANG_SHEETS][LETTER_SLOTS];
+static int       g_letters_n[LANG_SHEETS], g_letter_cps[LANG_SHEETS];
+
+static int cps(const char *s, int n) { int k = 0; for (int i = 0; i < n; i++) k += (s[i] & 0xC0) != 0x80; return k; }
+static void read_sheet(int sheet) {
+    LangGlyph *all = g_letter[sheet];
+    int n = 0, x = 1, y = 1, row = 0, up = sheet_texels(sheet), gap = up > 1 ? 2 : 4;
+    memset(g_letter_slot[sheet], 0xff, sizeof g_letter_slot[sheet]);
+    for (int k = 0; k < glyph_pages(sheet); k++) {
+        for (const char *p = glyph_page(sheet, k); *p && n < LETTERS; ) {
+            LangGlyph *g = &all[n];
+            char *q;
+            g->text = p; g->text_n = (short)strcspn(p, " "); p += g->text_n;
+            g->adv = (short)strtol(p, &q, 10); g->left = (short)strtol(q, &q, 10); g->top = (short)strtol(q, &q, 10);
+            g->w = (short)strtol(q, &q, 10); g->h = (short)strtol(q, &q, 10);
+            p = q + (*q == ' ');
+            g->rows = p; p += strcspn(p, " "); p += *p == ' ';
+            if (x + g->w * up + gap > LANG_ATLAS_W) { x = 1; y += row + gap; row = 0; }
+            g->ax = (short)x; g->ay = (short)y;
+            x += g->w * up + gap;
+            if (row < g->h * up) row = g->h * up;
+            unsigned h = hash_n(g->text, g->text_n) & (LETTER_SLOTS - 1);
+            while (g_letter_slot[sheet][h] >= 0) h = (h + 1) & (LETTER_SLOTS - 1);
+            g_letter_slot[sheet][h] = (short)n++;
+            int c = cps(g->text, g->text_n);
+            if (c > g_letter_cps[sheet]) g_letter_cps[sheet] = c;
+        }
+    }
+    g_letters_n[sheet] = n;
+}
+void lang_letters(int l) {
+    g_sheet = lang_sheet(l < 0 ? g_lang : l);
+    if (g_sheet >= LANG_SHEETS) g_sheet = -1;
+    if (g_sheet >= 0 && !g_letters_n[g_sheet]) read_sheet(g_sheet);
+}
+int lang_letters_sheet(void) { return g_sheet; }
+
+const LangGlyph *lang_glyph(const char **s) {
+    const char *p = *s;
+    int end[LETTER_CPS], n = 0, most;
+    if (g_sheet < 0 || !((unsigned char)*p & 0x80)) return NULL;
+    most = g_letter_cps[g_sheet] < LETTER_CPS ? g_letter_cps[g_sheet] : LETTER_CPS;
+    for (int i = 1; n < most; i++) if ((p[i] & 0xC0) != 0x80) { end[n++] = i; if (!((unsigned char)p[i] & 0x80)) break; }
+    while (n-- > 0)
+        for (unsigned h = hash_n(p, end[n]) & (LETTER_SLOTS - 1); g_letter_slot[g_sheet][h] >= 0; h = (h + 1) & (LETTER_SLOTS - 1)) {
+            const LangGlyph *g = &g_letter[g_sheet][g_letter_slot[g_sheet][h]];
+            if (g->text_n == end[n] && !memcmp(g->text, p, (size_t)end[n])) { *s += end[n]; return g; }
+        }
+    return NULL;
+}
+static int hex(char c) { return c <= '9' ? c - '0' : c - 'a' + 10; }
+void lang_atlas(int sheet, unsigned char *alpha) {
+    memset(alpha, 0, LANG_ATLAS_W * LANG_ATLAS_H);
+    if (sheet < 0 || sheet >= LANG_SHEETS) return;
+    int up = sheet_texels(sheet);
+    if (!g_letters_n[sheet]) read_sheet(sheet);
+    for (int i = 0; i < g_letters_n[sheet]; i++) {
+        const LangGlyph *g = &g_letter[sheet][i];
+        int stride = (g->w + 7) / 8 * 2;
+        if (g->ay + g->h * up > LANG_ATLAS_H) return;
+        for (int y = 0; y < g->h * up; y++)
+            for (int x = 0; x < g->w * up; x++)
+                if (hex(g->rows[(y / up) * stride + x / up / 4]) & (8 >> (x / up & 3))) alpha[(g->ay + y) * LANG_ATLAS_W + g->ax + x] = 255;
+    }
+}
+
+/* a sheet's letters stop getting smaller where nobody could read them. Asked for something smaller still, because nothing else goes
+ * in, they do go on */
+#define TINY 0.9f
+float lang_pixel(float size) {
+    if (g_sheet < 0) return size;
+    float k = (float)sheet_pixel(g_sheet) * 0.001f * size, least = (float)sheet_least(g_sheet) * 0.001f;
+    return k >= least ? k : size >= TINY ? least : least * size / TINY;
+}
+float lang_width(const char *s, float size) {
+    int cells = 0, wide = 0;
+    while (s && *s) {
+        const LangGlyph *g = lang_glyph(&s);
+        if (g) wide += g->adv; else if (lang_next(&s) != 0x200B) cells += 6;
+    }
+    return (float)cells * size + (float)wide * lang_pixel(size);
+}
+float lang_fit(const char *s, float size, float w) {
+    float is = lang_width(s, size), lo = 0.0f;
+    if (is <= w || w <= 0.0f) return size;
+    if (g_sheet < 0) return size * w / is;
+    for (int i = 0; i < 12; i++) { float k = (lo + size) * 0.5f; if (lang_width(s, k) <= w) lo = k; else size = k; }
+    return lo;
+}
+const char *lang_line(const char *s, float size, float w, const char **next) {
+    const char *at = s, *end = NULL, *more = NULL;
+    float x = 0.0f, px = lang_pixel(size);
+    for (int prev = 0; ; ) {
+        const char *p = at, *q = at;
+        const LangGlyph *g = lang_glyph(&p);
+        int c = (int)lang_next(&q);
+        if (!c) { *next = at; return at; }
+        if (!g) p = q;
+        if (c == ' ' || c == 0x200B) { if (prev != ' ' || !end) end = at; more = p; }
+        else {
+            float a = g ? (float)g->adv * px : 6.0f * size;
+            if (at > s && break_between(prev, c)) { end = at; more = at; }
+            if (x + a > w + size) {                     /* the last blank of a letter may hang over */
+                if (!end || end == s) end = more = at > s ? at : p;
+                break;
+            }
+            x += a;
+        }
+        if (c == ' ') x += 6.0f * size;
+        prev = c; at = p;
+    }
+    while (*more == ' ') more++;
+    *next = more;
+    return end;
+}
+static int lines_of(const char *s, float size, float w) {
     int n = 0;
-    while (s && lang_next(&s)) n++;
+    while (*s && n < 64) { lang_line(s, size, w, &s); n++; }
     return n;
+}
+float lang_even(const char *s, float size, float w) {
+    int n = lines_of(s, size, w);
+    if (g_sheet < 0 || n < 2) return w;
+    for (float k = lang_width(s, size) / (float)n; k < w; k += size * 3.0f) if (lines_of(s, size, k) == n) return k;
+    return w;
 }

@@ -1,4 +1,11 @@
 ## 2026-12-23
+- feat(menu): **eight Asian languages: Simplified and Traditional Chinese, Japanese, Korean, Thai, Vietnamese, Indonesian, Hindi.** Founder: "can we get a thoughtful and demure collection of the asian languages added? korean and simplified chinese and the rest?". 13 now.
+  - The buttons are three to a row, each name in its own letters. Everything that was in the first five languages is in these: the menu, all of BIG_O, RUNS and replays, the pause menu, the sword's hints.
+  - **New letters:** 2,708 bitmaps baked from open fonts (Fusion Pixel 12px, Noto Sans Thai and Devanagari) into PARENA `ui/glyphs.prn`, drawn off one texture a language (`packages/ui/lang_gl.h`). Digits and Latin letters stay the 5x7 font's. Small text stops shrinking where nobody could read it.
+  - Lines break where each language breaks: anywhere in Chinese and Japanese but not before a full stop or a small kana, at blanks in Korean, Vietnamese, Indonesian and Hindi, where the translation says in Thai.
+  - fix(menu): PLAY and RUNS were cut off at the top of their tiles, in every language.
+  - `make test-lang` is 52,356 checks. The fonts' licences ship in `assets/fonts/GLYPHS-OFL.txt`.
+  - The translations are Claude's first pass; no native speaker has read them. Seen in the Linux client only, not on a tablet or on Windows.
 - feat(menu): **language buttons on the main menu: English, Spanish, French, German, Brazilian Portuguese.** Founder: "Add buttons to the main menu for the translations start with a few".
   - Under PLAY and RUNS. A click, or the arrow keys and ENTER. The choice is kept in `shankpit_display.cfg` (line 14, `en`/`es`/`fr`/`de`/`pt-BR`).
   - **In it:** the menu, all of BIG_O (cards, powers, HUD, messages, bosses, the end of a run), the RUNS list and replays, the pause menu, the sword's hints, weapon names. **Not yet:** other modes' own text, the forest, quests, key bindings.

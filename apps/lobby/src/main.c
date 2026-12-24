@@ -109,6 +109,7 @@ static int hud_own(void);   /* PLAY or APOCALYPSE_CITY is on and draws its own H
 #include "level_shell.h" /* T0: BRAWLPIT as a WASM level inside the world (docs/T0_LEVEL_WASM_CONTRACT.md) */
 #include "../../../packages/ui/turtle_text.h"
 #include "../../../packages/ui/lang.h"   /* tr(): the game in the player's language */
+#include "../../../packages/ui/lang_gl.h"
 #define UI_BRIDGE_DECL static
 #include "../../../packages/ui/menu_gen.h" /* PARENA stdlib/ui/menu.prn (card #483) */
 #include "../../../packages/ui/ui_bridge.h"
@@ -2947,9 +2948,23 @@ static void client_apply_spawn_transition_sync(PlayerState *p, const NetPlayer *
 }
 
 void draw_string(const char* str, float x, float y, float size) {
+    static LangSpot spot[256];
+    int spots = 0;
+    const float sheet_px = lang_pixel(size);
+    const int marks = lang_letters_sheet() >= 0 && sheet_marks(lang_letters_sheet());
     TurtlePen pen = turtle_pen_create(x, y, size);
-    for (unsigned c; (c = lang_next(&str)) != 0; ) {
+    while (str && *str) {
+        const char *at = str;
+        const LangGlyph *g = lang_glyph(&str);
+        if (g) {                /* a letter of the language's own sheet (packages/ui/lang.h): all of them together, after the rest */
+            if (marks) { TurtlePen under = pen; turtle_draw_glyph(&under, (char)glyph_base((int)lang_next(&at))); }
+            if (spots < 256) { spot[spots].g = g; spot[spots++].x = pen.x; }
+            pen.x += (float)g->adv * sheet_px;
+            continue;
+        }
+        unsigned c = lang_next(&str);
         if (c < 128) { turtle_draw_glyph(&pen, (char)c); continue; }
+        if (c == 0x200B) continue;                  /* where a line of Thai may break */
         /* a letter past ASCII (PARENA ui/lang.prn): one the font has with a mark over it, in cells three quarters high so that
            a line of capitals keeps its height, or a shape of its own */
         int base = glyph_base((int)c), mark = glyph_mark((int)c);
@@ -2965,6 +2980,7 @@ void draw_string(const char* str, float x, float y, float size) {
             for (int col = 0; col < 5; col++) if (bits & (16 >> col)) turtle_draw_rect(px + size * (float)col, my, size, h);
         }
     }
+    lang_gl_draw(spot, spots, y, size);
 }
 
 typedef enum OverlayMode {
@@ -17570,7 +17586,8 @@ static void draw_pause_overlay(void) {
     glEnd();
     glDisable(GL_BLEND);
     glColor3f(0.0f, 1.0f, 1.0f);
-    { const char *t = tr("PAUSED"); draw_string(t, 589.0f - 27.0f * (float)lang_len(t), 478, 9); }
+    const int tall = lang_letters_sheet() >= 0;     /* letters taller than a capital: smaller, and the rows a little apart */
+    { const char *t = tr("PAUSED"); float big = tall ? 5.0f : 9.0f; draw_string(t, 589.0f - 0.5f * lang_width(t, big), tall ? 504.0f : 478.0f, big); }
     char ambient_label[40];
     {   /* "AMBIENT LIGHT: [#####-----]" -- a bar so it reads as a slider */
         char bar[11];
@@ -17599,17 +17616,17 @@ static void draw_pause_overlay(void) {
         "QUIT TO LOBBY"
     };
     for (int i = 0; i < PAUSE_ITEMS; i++) {
-        float y = 442.0f - (float)i * 20.0f;   /* sixteen items at 2.4 (UNIFY-4 added the five camera rows) */ //   /* eleven items, size 3 (was 392/32 with nine, 400/30 with ten) */
+        float y = tall ? 458.0f - (float)i * 22.5f : 442.0f - (float)i * 20.0f;   /* sixteen items at 2.4 (UNIFY-4 added the five camera rows) */ //   /* eleven items, size 3 (was 392/32 with nine, 400/30 with ten) */
         if (i == g_pause_sel) {
             glColor3f(1.0f, 1.0f, 0.0f);
             draw_string(">", 296, y, 3);
         } else {
             glColor3f(0.65f, 0.65f, 0.65f);
         }
-        draw_string(tr(items[i]), 330, y, 2.4f);
+        draw_string(tr(items[i]), 330, y, tall ? 1.8f : 2.4f);
     }
     glColor3f(0.38f, 0.38f, 0.38f);
-    draw_string(tr("ESC: RESUME   ENTER: SELECT   LEFT/RIGHT: ADJUST"), 300, 92, 2.3f);
+    draw_string(tr("ESC: RESUME   ENTER: SELECT   LEFT/RIGHT: ADJUST"), 300, tall ? 84.0f : 92.0f, tall ? 1.8f : 2.3f);
     glEnable(GL_DEPTH_TEST);
     glMatrixMode(GL_PROJECTION); glPopMatrix();
     glMatrixMode(GL_MODELVIEW); glPopMatrix();
@@ -18566,6 +18583,7 @@ static void lobby_button_pos(int index, int menu_count, const LobbyLayout *layou
    Card #483: the logic now lives in PARENA (stdlib/ui/menu.prn -> packages/ui/menu_gen.c), shared with
    every other menu; PARENA's tests/test_ui_menu.c proves it matches the C that used to be here. */
 static int lobby_nav_move(int selection, int menu_count, int dx, int dy) {
+    if (lobby_lang_buttons()) return lang_nav(selection, lobby_menu_count(), dx, dy);     /* PARENA ui/lang.prn: a row of tiles, then the languages */
     return menu_nav_move(selection, menu_count, lobby_grid_columns(menu_count), dx, dy);
 }
 
@@ -18630,16 +18648,27 @@ static int lobby_osm_ready(void) { return osm_ready(); }
 static void lobby_osm_draw(int menu_count) {
     const char *labels[24];
     int n = menu_count < 24 ? menu_count : 24;
-    for (int i = 0; i < n; i++) labels[i] = lobby_menu_label(i);
+    int ours = menu_play_only() && lobby_page == 0 && !ui_use_server;     /* PLAY and RUNS, in letters PELLEGRINO's font does not have */
+    for (int i = 0; i < n; i++) labels[i] = ours ? "" : lobby_menu_label(i);
     osm_draw(labels, n, lobby_selection);
+    for (int i = 0; i < n && ours; i++) {                                 /* the tiles are 35 high, from 495 up */
+        const char *s = lobby_menu_label(i);
+        float size = lang_fit(s, 2.7f, 320.0f), x = (i % 2 ? 493.0f : 115.0f) + 14.0f, y = 512.0f + 2.5f * size;
+        glColor3f(0.0f, 0.0f, 0.0f); draw_string(s, x + 1.5f, y - 1.5f, size);
+        glColor3f(1.0f, 1.0f, 1.0f); draw_string(s, x, y, size);
+    }
 }
 
 static int lobby_osm_hit(float mx, float my, int menu_count) { return osm_hit(mx, my, menu_count); }
 
-/* the language buttons: in the tiles' two columns, under them. The one in use is lit; the yellow frame is the keyboard's, as on a tile */
+/* the language buttons: across the two tiles and under them, each name in its own letters. The one in use is lit; the yellow frame
+   is the keyboard's, as on a tile */
 static void lobby_lang_rect(int l, float *x, float *y, float *w, float *h) {
-    *x = l % 2 ? 493.0f : 112.0f; *w = 351.0f; *h = 54.0f;
-    *y = 372.0f - 68.0f * (float)(l / 2);
+    int cols = lang_cols();
+    const float gap = 14.0f, all = 732.0f;
+    *w = (all - gap * (float)(cols - 1)) / (float)cols; *h = 46.0f;
+    *x = 112.0f + (*w + gap) * (float)(l % cols);
+    *y = 380.0f - (*h + gap) * (float)(l / cols);
 }
 static int lobby_lang_hit(float mx, float my) {
     float x, y, w, h;
@@ -18649,6 +18678,7 @@ static int lobby_lang_hit(float mx, float my) {
     }
     return -1;
 }
+#define LANG_NAME 2.1f      /* the longest name fills its button, and all of them are one size */
 static void lobby_lang_draw(int menu_count) {
     float x, y, w, h;
     for (int l = 0; l < lobby_lang_buttons(); l++) {
@@ -18659,8 +18689,10 @@ static void lobby_lang_draw(int menu_count) {
         if (on) glColor3f(0.0f, 0.45f, 0.50f); else glColor3f(0.13f, 0.16f, 0.22f);
         glRectf(x, y, x + w, y + h);
         if (on) { glColor3f(0.0f, 1.0f, 1.0f); glRectf(x, y, x + 6.0f, y + h); glColor3f(1.0f, 1.0f, 1.0f); } else glColor3f(0.68f, 0.74f, 0.82f);
-        draw_string(name, x + 24.0f, y + h * 0.5f + 8.0f, 3.0f);
+        lang_letters(l);
+        draw_string(name, x + 20.0f, y + h * 0.5f + 2.5f * LANG_NAME, LANG_NAME);
     }
+    lang_letters(-1);
 }
 
 // lobby_page_toggle_rect / _draw / _hit_test -- the real "second page" affordance itself: a

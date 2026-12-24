@@ -595,30 +595,24 @@ static void draw_pack(const BigoRun *r, const ServerState *s, float x0, float yt
     }
 }
 
-/* letters, not bytes, to a line; the pitch leaves room for an accent */
+/* no line wider than width_chars letters of the 5x7 font; the pitch leaves room for what the language's letters have over and under */
 static void wrap_text(const char *s, float cx, float y, float size, int width_chars, float r, float g, float b) {
-    char line[200];
-    float pitch = size * (lang_get() ? 11.0f : 10.0f);
+    char line[256];
+    float pitch = size * 0.1f * (float)lang_pitch(lang_get());
     s = tr(s);
+    const float in = lang_even(s, size, (float)width_chars * 6.0f * size);
     while (*s) {
-        const char *p = s, *end = NULL, *space = NULL;
-        for (int n = 0; ; n++) {
-            const char *at = p;
-            unsigned c = lang_next(&p);
-            if (c == ' ' || !c) space = at;
-            if (!c || n == width_chars) { end = space ? space : at; break; }
-        }
+        const char *next, *end = lang_line(s, size, in, &next);
         int len = (int)(end - s);
         if (len > (int)sizeof line - 1) len = (int)sizeof line - 1;
         memcpy(line, s, (size_t)len); line[len] = 0;
-        float w = (float)lang_len(line) * 6.0f * size;
+        float w = lang_width(line, size);
         glDisable(GL_BLEND);                               /* it is translated already: text2d() would look a piece of it up */
         glColor4f(0, 0, 0, 1); draw_string(line, cx - w * 0.5f + size * 0.7f, y - size * 0.7f, size);
         glColor4f(r, g, b, 1); draw_string(line, cx - w * 0.5f, y, size);
         glEnable(GL_BLEND);
         y -= pitch;
-        s = end;
-        while (*s == ' ') s++;
+        s = next;
     }
 }
 
@@ -786,7 +780,7 @@ static void draw_raise(const BigoRun *r, int why, int n) {
     char b[64];
     rect2d(470, 186, 340, 58, 0, 0, 0, 0.62f); rect2d(470, 186, 4, 58, ok ? 0.25f : 0.5f, ok ? 0.85f : 0.5f, ok ? 1.0f : 0.55f, 1.0f);
     if (full) snprintf(b, sizeof b, "YOUR HORDE IS FULL"); else if (ok) snprintf(b, sizeof b, "E  RAISE %d", n); else snprintf(b, sizeof b, "E  RAISE YOUR HORDE");
-    text2d_in(b, 640, 224, 2.2f, 322.0f, ok ? 0.45f : 0.75f, ok ? 0.95f : 0.75f, ok ? 1.0f : 0.8f);
+    text2d_in(b, 640, 224.0f + gh_tall(3.0f), 2.2f, 322.0f, ok ? 0.45f : 0.75f, ok ? 0.95f : 0.75f, ok ? 1.0f : 0.8f);
     if (ok) {
         int k[BIGO_CLONES_MAX];
         bigo_run_raise_list(r, k, n);
@@ -842,8 +836,8 @@ static void draw_duck_hud(const BigoRun *r, const PlayerState *h, unsigned now_m
             float w = text_w(say, 2.6f), hw = how ? text_w(HOWTO, 1.5f) : 0.0f;
             w = (hw > w ? hw : w) + 28.0f;
             rect2d(640 - w * 0.5f, how ? 542 : 566, w, how ? 54 : 28, 0.04f, 0.02f, 0.08f, 0.62f);
-            text2d_c(say, 640, 571, 2.6f, (in ? 0.92f : 0.75f) * b, (in ? 0.72f : 1.0f) * b, 1.0f * b);
-            if (how) text2d_c(HOWTO, 640, 548, 1.5f, 0.92f, 0.90f, 0.98f);
+            text2d_c(say, 640, 571.0f + (how ? gh_tall(6.0f) : 0.0f), 2.6f, (in ? 0.92f : 0.75f) * b, (in ? 0.72f : 1.0f) * b, 1.0f * b);
+            if (how) text2d_c(HOWTO, 640, 548.0f + gh_tall(4.0f), 1.5f, 0.92f, 0.90f, 0.98f);
         } else if (d->act == BIGO_DUCK_YANK && d->yanks < 3) text2d_c("STEP OFF THE LINE", 640, 572, 2.2f, 0.55f, 0.92f, 1.0f);
         else if (d->act == BIGO_DUCK_LIFT) text2d_c("TOTAL TELEKINESIS", 640, 572, 2.6f, 0.62f, 0.94f, 1.0f);
         else if (d->phase == 2 && d->lifts && (int)(d->quack_ms - now_ms) > 0 && (int)(d->quack_ms - now_ms) < 2700) text2d_c("BREAK A GAP IN THE EGGS", 640, 572, 2.2f, 1.0f, 0.62f, 0.28f);
@@ -1026,7 +1020,7 @@ void bigo_cabinet_set_launch(int (*launch)(void)) { g_launch = launch; }
 
 static void cab_face_text(const char *s, float cx, float cy, float z, float w, float r, float g, float b) {
     s = tr(s);
-    float units = (float)lang_len(s) * 6.0f - 1.0f, k = w / units;
+    float units = lang_width(s, 1.0f) - 1.0f, k = w / units;
     glPushMatrix();
     glTranslatef(cx - w * 0.5f, cy + 3.5f * k, z);
     glScalef(k, k, 1.0f);

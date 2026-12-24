@@ -47,7 +47,7 @@ ignored), a line containing only `---`, then the body: the doc text the game sho
 | `points` | | leaderboard points; default by kind: learn 10, bug 50, feature 100, other 25 |
 | `hint` | | one line for the HUD tracker |
 | `author` | | who published it |
-| `player_text` | | what a player reads in the journal; the body is the dev text. An English source: the translation module (quest bigo.420, begun: `packages/ui/lang.c`, 5 of 22 languages, not the quests yet) will key it `quest.<id>.player`. v1 readers ignore it; quest bigo.410 "Two Voices" teaches the engine to read it |
+| `player_text` | | what a player reads in the journal; the body is the dev text. An English source: the translation module (quest bigo.420, begun: `packages/ui/lang.c`, 13 of 22 languages, not the quests yet) will key it `quest.<id>.player`. v1 readers ignore it; quest bigo.410 "Two Voices" teaches the engine to read it |
 
 Unknown keys are ignored, so later versions can add keys without breaking v1 readers.
 

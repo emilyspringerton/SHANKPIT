@@ -8,15 +8,29 @@
 int lang_count();
 char * lang_name(int);
 char * lang_code(int);
+int lang_sheet(int);
+int sheet_pixel(int);
+int sheet_least(int);
+int sheet_middle(int);
+int sheet_texels(int);
+int sheet_marks(int);
+int lang_pitch(int);
+int lang_wide(int);
+int lang_closes(int);
+int lang_opens(int);
+int break_between(int, int);
+int lang_cols();
+int lang_nav(int, int, int, int);
 int glyph_upper(int);
 int glyph_letter(int);
+int glyph_viet(int);
 int glyph_base(int);
 int glyph_mark(int);
 int glyph_mark_row(int, int);
 int glyph_own_row(int, int);
 
 int lang_count(void) {
-    return 5;
+    return 13;
 }
 
 char * lang_name(int l __attribute__((unused))) {
@@ -35,7 +49,39 @@ char * lang_name(int l __attribute__((unused))) {
     if ((l == 4)) {
     return "PORTUGUÊS (BR)";
     } else {
+    if ((l == 5)) {
+    return "简体中文";
+    } else {
+    if ((l == 6)) {
+    return "繁體中文";
+    } else {
+    if ((l == 7)) {
+    return "日本語";
+    } else {
+    if ((l == 8)) {
+    return "한국어";
+    } else {
+    if ((l == 9)) {
+    return "ไทย";
+    } else {
+    if ((l == 10)) {
+    return "TIẾNG VIỆT";
+    } else {
+    if ((l == 11)) {
+    return "BAHASA INDONESIA";
+    } else {
+    if ((l == 12)) {
+    return "हिन्दी";
+    } else {
     return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -59,8 +105,400 @@ char * lang_code(int l __attribute__((unused))) {
     if ((l == 4)) {
     return "pt-BR";
     } else {
+    if ((l == 5)) {
+    return "zh-Hans";
+    } else {
+    if ((l == 6)) {
+    return "zh-Hant";
+    } else {
+    if ((l == 7)) {
+    return "ja";
+    } else {
+    if ((l == 8)) {
+    return "ko";
+    } else {
+    if ((l == 9)) {
+    return "th";
+    } else {
+    if ((l == 10)) {
+    return "vi";
+    } else {
+    if ((l == 11)) {
+    return "id";
+    } else {
+    if ((l == 12)) {
+    return "hi";
+    } else {
     return "";
     }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int lang_sheet(int l __attribute__((unused))) {
+    if ((l == 5)) {
+    return 0;
+    } else {
+    if ((l == 6)) {
+    return 1;
+    } else {
+    if ((l == 7)) {
+    return 2;
+    } else {
+    if ((l == 8)) {
+    return 3;
+    } else {
+    if ((l == 9)) {
+    return 4;
+    } else {
+    if ((l == 10)) {
+    return 5;
+    } else {
+    if ((l == 12)) {
+    return 6;
+    } else {
+    return -1;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int sheet_pixel(int s __attribute__((unused))) {
+    if ((s == 4)) {
+    return 340;
+    } else {
+    if ((s == 5)) {
+    return 250;
+    } else {
+    if ((s == 6)) {
+    return 368;
+    } else {
+    return 850;
+    }
+    }
+    }
+}
+
+int sheet_least(int s __attribute__((unused))) {
+    if ((s == 4)) {
+    return 433;
+    } else {
+    if ((s == 5)) {
+    return 0;
+    } else {
+    if ((s == 6)) {
+    return 450;
+    } else {
+    return 1000;
+    }
+    }
+    }
+}
+
+int sheet_middle(int s __attribute__((unused))) {
+    if ((s == 4)) {
+    return 84;
+    } else {
+    if ((s == 5)) {
+    return 140;
+    } else {
+    if ((s == 6)) {
+    return 88;
+    } else {
+    return 45;
+    }
+    }
+    }
+}
+
+int sheet_texels(int s __attribute__((unused))) {
+    if ((s == 4)) {
+    return 1;
+    } else {
+    if ((s == 5)) {
+    return 1;
+    } else {
+    if ((s == 6)) {
+    return 1;
+    } else {
+    return 2;
+    }
+    }
+    }
+}
+
+int sheet_marks(int s __attribute__((unused))) {
+    if ((s == 5)) {
+    return 1;
+    } else {
+    return 0;
+    }
+}
+
+int lang_pitch(int l __attribute__((unused))) {
+    if ((l == 0)) {
+    return 100;
+    } else {
+    if ((l == 5)) {
+    return 130;
+    } else {
+    if ((l == 6)) {
+    return 130;
+    } else {
+    if ((l == 7)) {
+    return 130;
+    } else {
+    if ((l == 8)) {
+    return 130;
+    } else {
+    if ((l == 9)) {
+    return 145;
+    } else {
+    if ((l == 10)) {
+    return 130;
+    } else {
+    if ((l == 12)) {
+    return 145;
+    } else {
+    return 110;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int lang_wide(int c __attribute__((unused))) {
+    if ((((c >= 11904) && (c <= 40959)) || ((c >= 65281) && (c <= 65376)))) {
+    return 1;
+    } else {
+    return 0;
+    }
+}
+
+int lang_closes(int c __attribute__((unused))) {
+    if ((c == 12289)) {
+    return 1;
+    } else {
+    if ((c == 12290)) {
+    return 1;
+    } else {
+    if ((c == 12293)) {
+    return 1;
+    } else {
+    if ((c == 12299)) {
+    return 1;
+    } else {
+    if ((c == 12301)) {
+    return 1;
+    } else {
+    if ((c == 12303)) {
+    return 1;
+    } else {
+    if ((c == 12305)) {
+    return 1;
+    } else {
+    if ((c == 12540)) {
+    return 1;
+    } else {
+    if ((c == 65281)) {
+    return 1;
+    } else {
+    if ((c == 65289)) {
+    return 1;
+    } else {
+    if ((c == 65292)) {
+    return 1;
+    } else {
+    if ((c == 65294)) {
+    return 1;
+    } else {
+    if ((c == 65306)) {
+    return 1;
+    } else {
+    if ((c == 65307)) {
+    return 1;
+    } else {
+    if ((c == 65311)) {
+    return 1;
+    } else {
+    if ((c == 12353)) {
+    return 1;
+    } else {
+    if ((c == 12355)) {
+    return 1;
+    } else {
+    if ((c == 12357)) {
+    return 1;
+    } else {
+    if ((c == 12359)) {
+    return 1;
+    } else {
+    if ((c == 12361)) {
+    return 1;
+    } else {
+    if ((c == 12387)) {
+    return 1;
+    } else {
+    if ((c == 12419)) {
+    return 1;
+    } else {
+    if ((c == 12421)) {
+    return 1;
+    } else {
+    if ((c == 12423)) {
+    return 1;
+    } else {
+    if ((c == 12449)) {
+    return 1;
+    } else {
+    if ((c == 12451)) {
+    return 1;
+    } else {
+    if ((c == 12453)) {
+    return 1;
+    } else {
+    if ((c == 12455)) {
+    return 1;
+    } else {
+    if ((c == 12457)) {
+    return 1;
+    } else {
+    if ((c == 12483)) {
+    return 1;
+    } else {
+    if ((c == 12515)) {
+    return 1;
+    } else {
+    if ((c == 12517)) {
+    return 1;
+    } else {
+    if ((c == 12519)) {
+    return 1;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int lang_opens(int c __attribute__((unused))) {
+    if ((c == 12298)) {
+    return 1;
+    } else {
+    if ((c == 12300)) {
+    return 1;
+    } else {
+    if ((c == 12302)) {
+    return 1;
+    } else {
+    if ((c == 12304)) {
+    return 1;
+    } else {
+    if ((c == 65288)) {
+    return 1;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+}
+
+int break_between(int a __attribute__((unused)), int b __attribute__((unused))) {
+    if ((((lang_wide(a) == 1) && (lang_wide(b) == 1)) && ((lang_closes(b) == 0) && (lang_opens(a) == 0)))) {
+    return 1;
+    } else {
+    return 0;
+    }
+}
+
+int lang_cols(void) {
+    return 3;
+}
+
+int lang_nav(int sel __attribute__((unused)), int tiles __attribute__((unused)), int dx __attribute__((unused)), int dy __attribute__((unused))) {
+    int cols __attribute__((unused)) = lang_cols();
+    int n __attribute__((unused)) = lang_count();
+    int l __attribute__((unused)) = (sel - tiles);
+    int rows __attribute__((unused)) = ((lang_count() + (lang_cols() - 1)) / lang_cols());
+    if ((l < 0)) {
+    if ((!((dx == 0)))) {
+    return (((sel + dx) + tiles) % tiles);
+    } else {
+    if ((dy == 0)) {
+    return sel;
+    } else {
+    int c __attribute__((unused)) = ((tiles > 1) ? ((sel * (cols - 1)) / (tiles - 1)) : 0);
+    int r __attribute__((unused)) = ((dy > 0) ? 0 : (rows - 1));
+    int at __attribute__((unused)) = ((r * cols) + c);
+    return (tiles + ((at >= n) ? (n - 1) : at));
+    }
+    }
+    } else {
+    int r __attribute__((unused)) = (l / cols);
+    int c __attribute__((unused)) = (l % cols);
+    int last __attribute__((unused)) = ((r == (rows - 1)) ? (n - (r * cols)) : cols);
+    if ((!((dx == 0)))) {
+    return (tiles + ((r * cols) + (((c + dx) + last) % last)));
+    } else {
+    if ((dy == 0)) {
+    return sel;
+    } else {
+    int to __attribute__((unused)) = (r + dy);
+    if (((to < 0) || (to >= rows))) {
+    return ((c * (tiles - 1)) / (cols - 1));
+    } else {
+    int at __attribute__((unused)) = ((to * cols) + c);
+    return (tiles + ((at >= n) ? (n - 1) : at));
     }
     }
     }
@@ -183,9 +621,64 @@ int glyph_letter(int cp __attribute__((unused))) {
     }
 }
 
+int glyph_viet(int cp __attribute__((unused))) {
+    if (((cp >= 7840) && (cp <= 7929))) {
+    if ((cp < 7864)) {
+    return 65;
+    } else {
+    if ((cp < 7880)) {
+    return 69;
+    } else {
+    if ((cp < 7884)) {
+    return 73;
+    } else {
+    if ((cp < 7908)) {
+    return 79;
+    } else {
+    if ((cp < 7922)) {
+    return 85;
+    } else {
+    return 89;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((cp == 258)) {
+    return 65;
+    } else {
+    if ((cp == 272)) {
+    return 68;
+    } else {
+    if ((cp == 296)) {
+    return 73;
+    } else {
+    if ((cp == 360)) {
+    return 85;
+    } else {
+    if ((cp == 416)) {
+    return 79;
+    } else {
+    if ((cp == 431)) {
+    return 85;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
 int glyph_base(int cp __attribute__((unused))) {
     if ((cp < 128)) {
     return cp;
+    } else {
+    if ((glyph_viet(cp) > 0)) {
+    return glyph_viet(cp);
     } else {
     int b __attribute__((unused)) = glyph_letter(glyph_upper(cp));
     if ((b > 0)) {
@@ -238,6 +731,7 @@ int glyph_base(int cp __attribute__((unused))) {
     return 32;
     } else {
     return 32;
+    }
     }
     }
     }

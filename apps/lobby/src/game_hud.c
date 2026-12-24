@@ -10,9 +10,10 @@
 
 void draw_string(const char *str, float x, float y, float size);   /* main.c: the 5x7 turtle font, hung from its top left */
 
-float gh_text_w(const char *s, float size) { return (float)lang_len(tr(s)) * 6.0f * size; }
+float gh_text_w(const char *s, float size) { return lang_width(tr(s), size); }
 /* size, or as much of it as goes into w: a word is longer in some languages than in others */
-float gh_fit(const char *s, float size, float w) { float is = gh_text_w(s, size); return is > w && w > 0.0f ? size * w / is : size; }
+float gh_fit(const char *s, float size, float w) { return lang_fit(tr(s), size, w); }
+float gh_tall(float up) { return lang_letters_sheet() >= 0 ? up : 0.0f; }
 void gh_text(const char *s, float x, float y, float size, float r, float g, float b) {
     s = tr(s); y += size * 7.0f;
     glColor4f(0, 0, 0, 1); draw_string(s, x + 1.0f, y - 1.0f, size);
@@ -207,7 +208,7 @@ void gh_xp(float f) {
 void gh_ammo(const char *weapon, int rounds, int full, int reloading) {
     char b[16];
     gh_panel(932, 12, 118, 48);
-    gh_text(weapon, 940, 45, gh_fit(weapon, 1.3f, 106), 1.0f, 0.82f, 0.25f);
+    gh_text(weapon, 940, 45.0f + gh_tall(2.0f), gh_fit(weapon, 1.3f, 106), 1.0f, 0.82f, 0.25f);
     if (full <= 0) return;
     if (reloading) { gh_text("RELOADING", 940, 22, gh_fit("RELOADING", 1.7f, 106), 1.0f, 0.5f, 0.25f); return; }
     snprintf(b, sizeof b, "%d", rounds); gh_text(b, 940, 18, 3.2f, rounds * 4 <= full ? 1.0f : 1, rounds * 4 <= full ? 0.35f : 1, rounds * 4 <= full ? 0.25f : 1);
