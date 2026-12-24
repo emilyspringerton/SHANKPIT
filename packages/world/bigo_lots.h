@@ -43,11 +43,11 @@ typedef struct {
     int plan;
     BigoFrame at;                       /* the block's front */
     float size;                         /* it is square */
-    float cu, cv, cw, cd, ch;           /* the canopy over the pumps */
+    float cu, cv, cw, cd, ch, canopy_y; /* the canopy over the pumps, and the ground under it */
     int pumps; float pu[4], pv[4];
     int shops; BigoShop shop[3];
     int bays; struct { float u, v; int back; } bay[40];     /* a parking place: its middle; back 1 = the car's nose is to the street */
-    float row_u, row_v, row_w, row_d, row_h; int row_n;     /* a row of small shops, shut: row_n of them */
+    float row_u, row_v, row_w, row_d, row_h, row_y; int row_n;     /* a row of small shops, shut: row_n of them */
     unsigned h;
 } BigoStrip;
 int bigo_block_strip(const BigoCity *c, int bx, int bz, BigoStrip *out);     /* 1 if the block is one */

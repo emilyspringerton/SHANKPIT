@@ -53,6 +53,7 @@ static void load(void) {
     }
     phys_set_custom_level(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], mi, L.count, L.ground_plane_enabled, L.ground_plane_squares);
     phys_set_custom_level_orient(f[9], f[10], f[11], rp, L.count);
+    phys_set_custom_level_terrain(L.ground, L.ground_w, L.ground_h, L.ground_cell, L.ground_x, L.ground_z);
     phys_set_scene(SCENE_CUSTOM_LEVEL);
 }
 static int floor_hook(float x, float z, float *y) { return bigo_city_street_y(&C, x, z, y); }

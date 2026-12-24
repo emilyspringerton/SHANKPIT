@@ -589,6 +589,11 @@ typedef struct {
        (packages/world/city_ground.h): pavement, grass, dirt and gravel, flat by every structure, low hills
        in the open. 0 = none (absent key, every older level): the flat plane and its grid, as before. */
     int terrain_style;
+    /* ground: a heightfield the level's maker built itself (packages/world/bigo_ground.c), ground_w x ground_h heights every ground_cell
+       units from (ground_x, ground_z); not saved, not owned here. NULL = none. city_ground_level.h hands it to physics. */
+    const float *ground;
+    int ground_w, ground_h;
+    float ground_cell, ground_x, ground_z;
     /* source_id -- the registry level id this was fetched as (set by level_boxes_fetch_export; 0 for
        a file-loaded level). F1 / exit-autosave snapshots clone THIS level server-side. */
     int source_id;
@@ -930,6 +935,7 @@ static inline int level_boxes_parse_json(const char *buf, CustomLevelData *out) 
     // terrain (2026-12-19) -- "city" or absent. Kept as a plain int here (1 = city, CITY_GROUND_STYLE_CITY) so this
     // file stays free of city_ground.h, the same way it stays free of physics.h.
     out->terrain_style = 0;
+    out->ground = NULL;
     {
         const char *tv = level_boxes_find_key(buf, end, "terrain");
         char tname[16] = {0};

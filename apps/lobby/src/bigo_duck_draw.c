@@ -1,5 +1,6 @@
 /* bigo_duck_draw.c -- see bigo_duck_draw.h. */
 #include "bigo_duck_draw.h"
+#include "bigo_client.h"
 #include "hero_client.h"
 #include "ink_guns.h"
 #include "../../../packages/common/protocol.h"
@@ -191,12 +192,17 @@ int bigo_duck_throat_permille(const BigoRun *r, int slot, unsigned now_ms) {
 /* ---- what is written on the ground ----------------------------------------------------------------------------------------------------------- */
 static void ring(float x, float y, float z, float r0, float r1, float r, float g, float b, float a0, float a1) {
     glBegin(GL_TRIANGLE_STRIP);
-    for (int i = 0; i <= 64; i++) { float u = PI2 * (float)i / 64.0f; glColor4f(r, g, b, a0); glVertex3f(x + sinf(u) * r0, y, z + cosf(u) * r0); glColor4f(r, g, b, a1); glVertex3f(x + sinf(u) * r1, y, z + cosf(u) * r1); }
+    for (int i = 0; i <= 64; i++) { float u = PI2 * (float)i / 64.0f; glColor4f(r, g, b, a0); glVertex3f(x + sinf(u) * r0, y + bigo_client_lie(x + sinf(u) * r0, z + cosf(u) * r0, x, z), z + cosf(u) * r0); glColor4f(r, g, b, a1); glVertex3f(x + sinf(u) * r1, y + bigo_client_lie(x + sinf(u) * r1, z + cosf(u) * r1, x, z), z + cosf(u) * r1); }
     glEnd();
 }
 static void strip(float x0, float z0, float x1, float z1, float y0, float y1, float w, float r, float g, float b, float a0, float a1) {
-    float dx = x1 - x0, dz = z1 - z0, l = sqrtf(dx * dx + dz * dz) + 0.001f, px = -dz / l * w, pz = dx / l * w;
-    glBegin(GL_QUADS); glColor4f(r, g, b, a0); glVertex3f(x0 + px, y0, z0 + pz); glVertex3f(x0 - px, y0, z0 - pz); glColor4f(r, g, b, a1); glVertex3f(x1 - px, y1, z1 - pz); glVertex3f(x1 + px, y1, z1 + pz); glEnd();
+    float dx = x1 - x0, dz = z1 - z0, l = sqrtf(dx * dx + dz * dz) + 0.001f, px = -dz / l * w, pz = dx / l * w; int n = 1 + (int)(l / 4.0f);
+    glBegin(GL_TRIANGLE_STRIP);       /* along the ground between the two ends, however it lies */
+    for (int i = 0; i <= n; i++) {
+        float u = (float)i / (float)n, x = x0 + dx * u, z = z0 + dz * u, off = (y1 - y0) - bigo_client_lie(x1, z1, x0, z0), y = y0 + bigo_client_lie(x, z, x0, z0) + off * u;
+        glColor4f(r, g, b, a0 + (a1 - a0) * u); glVertex3f(x + px, y, z + pz); glVertex3f(x - px, y, z - pz);
+    }
+    glEnd();
 }
 /* is that egg where somebody running from (x, z) along (dx, dz) would step? */
 static int in_the_way(const BigoEgg *e, float x, float z, float dx, float dz) {

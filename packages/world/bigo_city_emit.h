@@ -29,5 +29,8 @@ int  city_box(Emit *e, float cx, float cy, float cz, float w, float h, float d, 
 void city_detail(Emit *e, float reach, float cx, float cy, float cz, float w, float h, float d, float r, float g, float b, int mat, int ramp, float rot_y);
 void city_pickup(BigoCity *c, int bx, int bz, int k, float x, float y, float z, int kind);
 unsigned city_hash(unsigned seed, int bx, int bz, unsigned k);
-void bigo_emit_lots(Emit *e, int bx, int bz, float base);      /* bigo_lots.c: a block with a plan */
+float city_noise(unsigned seed, int i, int j, int period, float lo, float hi);      /* smooth, over crossings */
+int  bigo_city_radius(void);
+int  bigo_block_lots(const BigoCity *c, int bx, int bz, float out[4][5]);           /* x0, z0, x1, z1, the height it is levelled to */
+void bigo_emit_lots(Emit *e, int bx, int bz);      /* bigo_lots.c: a block with a plan */
 #endif

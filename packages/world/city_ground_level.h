@@ -12,6 +12,10 @@
  * Any other level frees g, clears the physics terrain (the flat plane, as before) and returns 0. */
 static inline int city_ground_level_apply(CityGround *g, const CustomLevelData *lvl) {
     city_ground_free(g);
+    if (lvl && lvl->ground) {         /* it brought its own */
+        phys_set_custom_level_terrain(lvl->ground, lvl->ground_w, lvl->ground_h, lvl->ground_cell, lvl->ground_x, lvl->ground_z);
+        return 0;
+    }
     if (!lvl || lvl->terrain_style != CITY_GROUND_STYLE_CITY) {
         phys_set_custom_level_terrain(NULL, 0, 0, 0.0f, 0.0f, 0.0f);
         return 0;

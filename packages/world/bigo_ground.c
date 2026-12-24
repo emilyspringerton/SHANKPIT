@@ -1,0 +1,202 @@
+/* bigo_ground.c -- see bigo_ground.h. */
+#include "bigo_ground.h"
+#include "bigo_lots.h"
+#include "bigo_city_emit.h"
+
+#include <math.h>
+#include <string.h>
+
+int bigo_zone_period(void); int bigo_city_district_period(void);
+int bigo_hill_base(int); int bigo_hill_rough(int); int bigo_hill_period(void); int bigo_hill_step(void); int bigo_hill_keep_pm(int); int bigo_hill_bulge(void); int bigo_pad_margin(void);
+
+#define N BIGO_GROUND_N
+#define ROAD BIGO_GROUND_ROAD
+#define CELL ((float)BIGO_GROUND_CELL)
+
+static int cell_of(int a, int b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
+
+/* ---- how high every crossing is ------------------------------------------------------------------------------------------------ */
+typedef struct { unsigned seed; int i, j; unsigned char raw_ok, set_ok, y_ok, level; float raw, set, y; } Cross;
+static Cross g_cross[64][64];
+static Cross *cross(const BigoCity *c, int i, int j) {
+    Cross *q = &g_cross[i & 63][j & 63];
+    if (q->seed != c->seed || q->i != i || q->j != j) { memset(q, 0, sizeof *q); q->seed = c->seed; q->i = i; q->j = j; }
+    return q;
+}
+/* the hills on their own: low and gentle where the city is thick, high and rough where it is thin */
+static float raw(const BigoCity *c, int i, int j) {
+    Cross *q = cross(c, i, j);
+    if (!q->raw_ok) {
+        float t = city_noise(c->seed ^ 0x2A0E5u, i, j, bigo_zone_period() * bigo_city_district_period(), -12.0f, 112.0f);
+        int thick = t < 0.0f ? 0 : t > 99.0f ? 99 : (int)t;
+        q->raw = (float)bigo_hill_base(thick) + (float)bigo_hill_rough(thick) * city_noise(c->seed ^ 0x4111u, i, j, bigo_hill_period(), 0.0f, 1.0f);
+        q->raw_ok = 1;
+    }
+    return q->raw;
+}
+/* the lowest ground in and round a patch of blocks: where something wide and flat is put */
+static float low(const BigoCity *c, int cx, int cz) {
+    static struct { unsigned seed; int cx, cz, ok; float y; } kept[16][16];
+    int p = bigo_city_district_period(); float y = 1e9f;
+    if (kept[cx & 15][cz & 15].ok && kept[cx & 15][cz & 15].seed == c->seed && kept[cx & 15][cz & 15].cx == cx && kept[cx & 15][cz & 15].cz == cz) return kept[cx & 15][cz & 15].y;
+    for (int i = cx * p - 2; i <= cx * p + p + 2; i++) for (int j = cz * p - 2; j <= cz * p + p + 2; j++) { float r = raw(c, i, j); if (r < y) y = r; }
+    kept[cx & 15][cz & 15].seed = c->seed; kept[cx & 15][cz & 15].cx = cx; kept[cx & 15][cz & 15].cz = cz; kept[cx & 15][cz & 15].ok = 1; kept[cx & 15][cz & 15].y = y;
+    return y;
+}
+/* the same for a car park, and any that touches it, corner to corner: they are one level */
+static float low_park(const BigoCity *c, int cx, int cz) {
+    int p = bigo_city_district_period(); float y = low(c, cx, cz);
+    for (int k = 0; k < 9; k++) { int x = cx - 1 + k % 3, z = cz - 1 + k / 3; if (k != 4 && bigo_hill_keep_pm(bigo_city_district_of(c, x * p, z * p)) == 0 && low(c, x, z) < y) y = low(c, x, z); }
+    return y;
+}
+/* what the blocks round a crossing leave of the hill it is on: a car park nothing, houses all of it */
+static Cross *settled(const BigoCity *c, int i, int j) {
+    Cross *q = cross(c, i, j);
+    if (!q->set_ok) {
+        int p = bigo_city_district_period(), keep = 1001; float y = raw(c, i, j), r = y;
+        for (int k = 0; k < 4; k++) {
+            int bx = i - (k & 1), bz = j - (k >> 1), pm = bigo_hill_keep_pm(bigo_city_district_of(c, bx, bz));
+            float l = pm >= 1000 ? r : pm ? low(c, cell_of(bx, p), cell_of(bz, p)) : low_park(c, cell_of(bx, p), cell_of(bz, p)), at = l + (r - l) * (float)pm * 0.001f;
+            if (pm < keep || (pm == keep && at < y)) { keep = pm; y = at; }
+        }
+        q->set = y; q->level = keep == 0; q->set_ok = 1;
+    }
+    return q;
+}
+float bigo_city_intersection_y(const BigoCity *c, int i, int j) {
+    Cross *q = cross(c, i, j);
+    if (!q->y_ok) {
+        /* no street is steeper than the step: come down to whatever is near and low, and then up to a car park that has to be level */
+        float step = (float)bigo_hill_step(), y = 1e9f, up = -1e9f; int reach = 4;
+        for (int di = -reach; di <= reach; di++) for (int dj = -reach; dj <= reach; dj++) {
+            int d = (di < 0 ? -di : di) + (dj < 0 ? -dj : dj); if (d > reach) continue;
+            const Cross *k = settled(c, i + di, j + dj); float s = k->set;
+            if (s + step * (float)d < y) y = s + step * (float)d;
+            if (k->level && s - step * (float)d > up) up = s - step * (float)d;
+        }
+        q = cross(c, i, j);
+        q->y = y > up ? y : up; q->y_ok = 1;
+    }
+    return q->y;
+}
+
+/* ---- the streets --------------------------------------------------------------------------------------------------------------------- */
+/* the middle of the street from crossing (i, j) along +x (axis 0) or +z (axis 1), a units along it */
+static float along(const BigoCity *c, int i, int j, int axis, float a) {
+    float ya = bigo_city_intersection_y(c, i, j), yb = axis ? bigo_city_intersection_y(c, i, j + 1) : bigo_city_intersection_y(c, i + 1, j);
+    float t = (a - ROAD * CELL) / ((N - 2 * ROAD) * CELL);
+    if (t <= 0.0f) return ya;
+    if (t >= 1.0f) return yb;
+    float s = t * t * (3.0f - 2.0f * t), hump = 16.0f * t * t * (1.0f - t) * (1.0f - t);
+    float bulge = (float)bigo_hill_bulge() * ((float)(city_hash(c->seed, i * 2 + axis, j, 0xB0136u) % 201u) * 0.01f - 1.0f);
+    if (settled(c, i, j)->level && (axis ? settled(c, i, j + 1) : settled(c, i + 1, j))->level) bulge = 0.0f;
+    return ya + (yb - ya) * (0.5f * t + 0.5f * s) + bulge * hump;
+}
+
+/* the land inside a block hangs between its four streets (a Coons patch). u, v: 0..1 from street to street */
+static float between(float s0, float s1, float w0, float w1, float c00, float c10, float c01, float c11, float u, float v) {
+    return (1 - v) * s0 + v * s1 + (1 - u) * w0 + u * w1 - ((1 - u) * (1 - v) * c00 + u * (1 - v) * c10 + (1 - u) * v * c01 + u * v * c11);
+}
+float bigo_ground_shape(const BigoCity *c, float x, float z) {
+    float P = (float)c->pitch, road = ROAD * CELL; int i = (int)floorf(x / P), j = (int)floorf(z / P);
+    float a = x - (float)i * P, b = z - (float)j * P;
+    int xl = a <= road, xh = a >= P - road, zl = b <= road, zh = b >= P - road;
+    if ((xl || xh) && (zl || zh)) return bigo_city_intersection_y(c, i + xh, j + zh);
+    if (zl || zh) return along(c, i, j + zh, 0, a);
+    if (xl || xh) return along(c, i + xh, j, 1, b);
+    return between(along(c, i, j, 0, a), along(c, i, j + 1, 0, a), along(c, i, j, 1, b), along(c, i + 1, j, 1, b), bigo_city_intersection_y(c, i, j), bigo_city_intersection_y(c, i + 1, j),
+                   bigo_city_intersection_y(c, i, j + 1), bigo_city_intersection_y(c, i + 1, j + 1), (a - road) / (P - 2 * road), (b - road) / (P - 2 * road));
+}
+
+/* ---- what is levelled ------------------------------------------------------------------------------------------------------------------- */
+static void frame_pad(BigoPad *p, const BigoFrame *f, float u0, float u1, float v0, float v1, float y) {
+    float ax, az, bx, bz; bigo_frame_at(f, u0, v0, &ax, &az); bigo_frame_at(f, u1, v1, &bx, &bz);
+    p->x0 = ax < bx ? ax : bx; p->x1 = ax < bx ? bx : ax; p->z0 = az < bz ? az : bz; p->z1 = az < bz ? bz : az; p->y = y;
+}
+int bigo_block_pads(const BigoCity *c, int bx, int bz, BigoPad *out) {
+    int plan = bigo_block_plan_of(c, bx, bz), n = 0;
+    if (plan == BIGO_PLAN_HOUSES) {
+        BigoHouse q[BIGO_HOUSES_MAX]; int k = bigo_block_houses(c, bx, bz, q);
+        for (int i = 0; i < k; i++) {
+            float u0 = q[i].u - q[i].w * 0.5f, u1 = q[i].u + q[i].w * 0.5f, v0 = q[i].v - (q[i].porch ? 7.0f : 1.0f);
+            if (q[i].garage) { if (q[i].gu - q[i].gw * 0.5f < u0) u0 = q[i].gu - q[i].gw * 0.5f; if (q[i].gu + q[i].gw * 0.5f > u1) u1 = q[i].gu + q[i].gw * 0.5f; }
+            frame_pad(&out[n++], &q[i].at, u0, u1, v0, q[i].v + q[i].d, q[i].at.oy);
+        }
+    } else if (plan != BIGO_PLAN_LOTS) {
+        BigoStrip s; if (!bigo_block_strip(c, bx, bz, &s)) return 0;
+        for (int i = 0; i < s.shops; i++) frame_pad(&out[n++], &s.shop[i].at, s.shop[i].u - s.shop[i].w * 0.5f, s.shop[i].u + s.shop[i].w * 0.5f, s.shop[i].v - 5.0f, s.shop[i].v + s.shop[i].d, s.shop[i].at.oy);
+        if (s.pumps) frame_pad(&out[n++], &s.at, s.cu - s.cw * 0.5f, s.cu + s.cw * 0.5f, s.cv - s.cd * 0.5f, s.cv + s.cd * 0.5f, s.canopy_y);
+        if (s.row_n) frame_pad(&out[n++], &s.at, s.row_u - s.row_w * 0.5f, s.row_u + s.row_w * 0.5f, s.row_v - 5.0f, s.row_v + s.row_d, s.row_y);
+    } else if (bigo_city_district_of(c, bx, bz) != BIGO_DISTRICT_PARK) {
+        float r[4][5]; int k = bigo_block_lots(c, bx, bz, r);
+        for (int i = 0; i < k; i++) { BigoPad *p = &out[n++]; p->x0 = r[i][0] + 1.0f; p->z0 = r[i][1] + 1.0f; p->x1 = r[i][2] - 1.0f; p->z1 = r[i][3] - 1.0f; p->y = r[i][4]; }
+    }
+    return n;
+}
+
+/* ---- the field ----------------------------------------------------------------------------------------------------------------------------- */
+typedef struct { unsigned seed; int bx, bz, ok; float h[(N + 1) * (N + 1)]; } Tile;
+static Tile g_tile[16][16];
+
+const float *bigo_ground_tile(const BigoCity *c, int bx, int bz) {
+    Tile *t = &g_tile[bx & 15][bz & 15];
+    if (t->ok && t->seed == c->seed && t->bx == bx && t->bz == bz) return t->h;
+    BigoPad pad[BIGO_PADS_MAX]; int at[BIGO_PADS_MAX][4], n = bigo_block_pads(c, bx, bz, pad);
+    float X = (float)(bx * c->pitch), Z = (float)(bz * c->pitch), s0[N + 1], s1[N + 1], w0[N + 1], w1[N + 1], margin = (float)bigo_pad_margin();
+    float c00 = bigo_city_intersection_y(c, bx, bz), c10 = bigo_city_intersection_y(c, bx + 1, bz), c01 = bigo_city_intersection_y(c, bx, bz + 1), c11 = bigo_city_intersection_y(c, bx + 1, bz + 1);
+    for (int k = 0; k <= N; k++) {
+        float a = (float)k * CELL;
+        s0[k] = along(c, bx, bz, 0, a); s1[k] = along(c, bx, bz + 1, 0, a); w0[k] = along(c, bx, bz, 1, a); w1[k] = along(c, bx + 1, bz, 1, a);
+    }
+    for (int k = 0; k < n; k++) {       /* the posts under it: every one of them level, none of them in the street */
+        at[k][0] = (int)floorf((pad[k].x0 - X) / CELL); at[k][1] = (int)floorf((pad[k].z0 - Z) / CELL); at[k][2] = (int)ceilf((pad[k].x1 - X) / CELL); at[k][3] = (int)ceilf((pad[k].z1 - Z) / CELL);
+        for (int e = 0; e < 4; e++) { if (at[k][e] < ROAD + 1) at[k][e] = ROAD + 1; if (at[k][e] > N - ROAD - 1) at[k][e] = N - ROAD - 1; }
+    }
+    for (int gz = 0; gz <= N; gz++) for (int gx = 0; gx <= N; gx++) {
+        int xl = gx <= ROAD, xh = gx >= N - ROAD, zl = gz <= ROAD, zh = gz >= N - ROAD; float y;
+        if ((xl || xh) && (zl || zh)) y = xh ? (zh ? c11 : c10) : zh ? c01 : c00;
+        else if (zl || zh) y = zh ? s1[gx] : s0[gx];
+        else if (xl || xh) y = xh ? w1[gz] : w0[gz];
+        else {
+            float land = between(s0[gx], s1[gx], w0[gz], w1[gz], c00, c10, c01, c11, (float)(gx - ROAD) / (N - 2 * ROAD), (float)(gz - ROAD) / (N - 2 * ROAD)), sum = land, all = 1.0f; int on = -1;
+            for (int k = 0; k < n; k++) {
+                int dx = gx < at[k][0] ? at[k][0] - gx : gx > at[k][2] ? gx - at[k][2] : 0, dz = gz < at[k][1] ? at[k][1] - gz : gz > at[k][3] ? gz - at[k][3] : 0;
+                if (!dx && !dz) { if (on < 0 || pad[k].y < pad[on].y) on = k; continue; }
+                float w = 1.0f - sqrtf((float)(dx * dx + dz * dz)) * CELL / margin;
+                if (w > 0.0f) { w = w / (1.001f - w); sum += w * pad[k].y; all += w; }
+            }
+            y = on >= 0 ? pad[on].y : sum / all;
+        }
+        t->h[gz * (N + 1) + gx] = y;
+    }
+    t->seed = c->seed; t->bx = bx; t->bz = bz; t->ok = 1;
+    return t->h;
+}
+
+float bigo_city_ground_y(const BigoCity *c, float x, float z) {
+    float P = (float)c->pitch; int bx = (int)floorf(x / P), bz = (int)floorf(z / P);
+    const float *h = bigo_ground_tile(c, bx, bz);
+    float a = (x - (float)bx * P) / CELL, b = (z - (float)bz * P) / CELL; int gx = (int)a, gz = (int)b;
+    if (gx < 0) gx = 0;
+    if (gx > N - 1) gx = N - 1;
+    if (gz < 0) gz = 0;
+    if (gz > N - 1) gz = N - 1;
+    a -= (float)gx; b -= (float)gz; h += gz * (N + 1) + gx;
+    float y0 = h[0] + (h[1] - h[0]) * a, y1 = h[N + 1] + (h[N + 2] - h[N + 1]) * a;
+    return y0 + (y1 - y0) * b;
+}
+
+const float *bigo_ground_field(const BigoCity *c, int cbx, int cbz, int *w, float *x0, float *z0) {
+    static float field[(9 * N + 1) * (9 * N + 1)]; static unsigned seed; static int at_x = 1 << 30, at_z, had;
+    int R = bigo_city_radius(), side = 2 * R + 1, W;
+    if (side > 9) side = 9;
+    W = side * N + 1;
+    *w = W; *x0 = (float)((cbx - R) * c->pitch); *z0 = (float)((cbz - R) * c->pitch);
+    if (seed == c->seed && at_x == cbx && at_z == cbz && had == W) return field;
+    for (int j = 0; j < side; j++) for (int i = 0; i < side; i++) {
+        const float *h = bigo_ground_tile(c, cbx - R + i, cbz - R + j);
+        for (int g = 0; g <= N; g++) memcpy(&field[(j * N + g) * W + i * N], &h[g * (N + 1)], (N + 1) * sizeof(float));
+    }
+    seed = c->seed; at_x = cbx; at_z = cbz; had = W;
+    return field;
+}

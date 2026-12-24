@@ -5232,6 +5232,7 @@ static void bigo_damage_hook(ServerState *s, int slot, int amount, unsigned now_
 /* the street cars and gunfire: chained behind the trees' and chests' shot hooks, so every gun, grenade and rocket of yours
    reaches a car. A wall in the way stops the shot. */
 static int apoc_on(void);   /* APOCALYPSE_CITY stands in the same city and takes the same shots (apoc_host.h) */
+static int city_here(void) { return g_bigo_active || apoc_on(); }      /* we are in that city: its look, its ground, its air */
 static void apoc_on_hitscan(float ox, float oy, float oz, float dx, float dy, float dz, int weapon);
 static void apoc_on_blast(float x, float y, float z, float radius, int damage);
 static PhysMapHitscanHook g_bigo_prev_hitscan = NULL;
@@ -7738,7 +7739,7 @@ void add_trail(int x, int z) {
 }
 
 void update_and_draw_trails() {
-    if (g_bigo_active) return;           /* no neon squares behind you on a city street */
+    if (city_here()) return;           /* no neon squares behind you on a city street */
     glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     for(int i=0; i<MAX_CLIENTS; i++) {
         PlayerState *p = &local_state.players[i];
@@ -7773,7 +7774,7 @@ void draw_grid() {
     // footprint the player actually collides with (or nothing at all when the plane is
     // disabled), matching the NOCK editor's own preview grid square-for-square. Every OTHER
     // scene's own real, existing infinite grid is completely unchanged.
-    if (g_bigo_active) return;           /* the city has streets of its own; at height 0 the grid lay over them */
+    if (city_here()) return;           /* the city has streets of its own; at height 0 the grid lay over them */
     if (phys_scene_id == SCENE_CUSTOM_LEVEL) {
         if (g_city_ground.ready) return;   /* real ground (draw_city_ground, from draw_terrain) replaces the grid */
         if (!g_custom_level_ground_plane_enabled) return; // no floor at all -- no grid to show either
@@ -7811,6 +7812,7 @@ void draw_grid() {
 #include "city_look.h"
 #include "city_props.h"
 #include "city_lots.h"
+#include "city_land.h"
 
 void draw_map(const RetroLightingState *lighting) {
     if (!vs0_art_direction_enabled) {
@@ -8252,7 +8254,7 @@ void draw_map(const RetroLightingState *lighting) {
         }
     }
 
-    if (g_bigo_active) { const float eye[3] = { rp->x, rp->y + EYE_HEIGHT, rp->z }; city_look_decor(lighting, eye); city_lots_draw(lighting, eye); city_props_draw(lighting, eye); }
+    if (city_here()) { const float eye[3] = { rp->x, rp->y + EYE_HEIGHT, rp->z }; city_look_decor(lighting, eye); city_lots_draw(lighting, eye); city_props_draw(lighting, eye); }
 
     /* SHADER_GLASS boxes collected above: farthest first (simple painter's sort on centre
        distance to the camera), alpha-blended, depth-write off. GL state is the stock fixed-
@@ -8675,6 +8677,7 @@ static int draw_city_ground(const RetroLightingState *lighting) {
 }
 
 void draw_terrain(const RetroLightingState *lighting) {
+    if (city_land_draw(lighting)) return;
     if (phys_scene_id == SCENE_CUSTOM_LEVEL && g_city_ground.ready && draw_city_ground(lighting)) return;
     TerrainHeightfield *t = scene_active_terrain();
     if (!t || !t->active || !t->heights || t->width < 2 || t->height < 2) return;
@@ -18109,7 +18112,19 @@ void draw_scene(PlayerState *render_p) {
     if (!g_cam_override.active && bigo_street_car()) {   /* BIG_O: at the wheel, the race's own chase camera */
         const BuggyState *sc = bigo_street_car();
         race_cam = race_client_street_cam(sc, bigo_cars_kmh(sc), SDL_GetTicks(), race_eye, race_aim, &race_cam_yaw);
-        if (race_cam) cam_yaw = race_cam_yaw;
+        if (race_cam) {
+            cam_yaw = race_cam_yaw;
+            /* a wall or a hill between the car and the camera: this side of it, at once, and back out again slowly */
+            static float out = 1.0f; float hx, hy, hz, nx, ny, nz, from[3] = { sc->x, sc->y + 3.2f, sc->z }, k = 1.0f, g = bigo_city_ground_y(&g_bigo_city, race_eye[0], race_eye[2]) + 2.0f;
+            if (race_eye[1] < g) race_eye[1] = g;
+            if (trace_map(from[0], from[1], from[2], race_eye[0], race_eye[1], race_eye[2], &hx, &hy, &hz, &nx, &ny, &nz)) {
+                float all = 0, got = 0; const float hit[3] = { hx, hy, hz };
+                for (int i = 0; i < 3; i++) { all += (race_eye[i] - from[i]) * (race_eye[i] - from[i]); got += (hit[i] - from[i]) * (hit[i] - from[i]); }
+                k = (sqrtf(got) - 0.8f) / sqrtf(all); if (k < 0.12f) k = 0.12f;
+            }
+            out = k < out ? k : out + (k - out) * 0.06f;
+            for (int i = 0; i < 3; i++) race_eye[i] = from[i] + (race_eye[i] - from[i]) * out;
+        }
     }
 
     if (race_cam) {
@@ -18394,7 +18409,7 @@ void draw_scene(PlayerState *render_p) {
        already-smoothed cover/rain/storm/fog state now dims ambient/sun/moon and tightens world
        fog toward the sky's own matching colour, for every mode (lighting isn't story-only). */
     sky_weather_light_state(&g_sky_weather, &world_lighting);
-    if (g_bigo_active) {      /* the city's walls know it is night; the presets above only know the scene */
+    if (city_here()) {      /* the city's walls know it is night; the presets above only know the scene */
         float n = g_sky_weather.night, k[5];
         for (int i = 0; i < 5; i++) k[i] = 1.0f + ((float)bigo_night_pm(i) * 0.001f - 1.0f) * n;
         world_lighting.ambient_intensity *= k[0]; world_lighting.sun_intensity *= k[1];
@@ -18452,7 +18467,7 @@ void draw_scene(PlayerState *render_p) {
         world_lighting.fog_near = 1.0e8f;
         world_lighting.fog_far = 2.0e8f;
         sky_weather_fog_on(&g_sky_weather);
-        if (g_bigo_active) { const float eye[3] = { render_p->x, render_p->y + EYE_HEIGHT, render_p->z }; city_haze(&g_sky_weather, eye); }
+        if (city_here()) { const float eye[3] = { render_p->x, render_p->y + EYE_HEIGHT, render_p->z }; city_haze(&g_sky_weather, eye); }
     }
 
     draw_grid();

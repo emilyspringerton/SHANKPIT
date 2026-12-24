@@ -1,5 +1,6 @@
 /* bigo_taxi_draw.c -- see bigo_taxi_draw.h. */
 #include "bigo_taxi_draw.h"
+#include "bigo_client.h"
 #include "bigo_bodies.h"
 #include "game_hud.h"
 
@@ -15,23 +16,25 @@ static int in_ring(const BigoTaxi *t, float x, float z, float cu) { float dx = t
 /* ---- in the street ------------------------------------------------------------------------------------------------------------- */
 /* a ring on the road: a band, a faint floor, and a curtain of light that fades as it rises */
 static void ring(float x, float y, float z, float rad, float tall, float r, float g, float b, float a, float turn) {
+    #define ON(DX, DZ, UP) glVertex3f(x + (DX), y + (UP) + bigo_client_lie(x + (DX), z + (DZ), x, z), z + (DZ))
     glDepthMask(GL_FALSE);
     glColor4f(r, g, b, a * 0.16f); glBegin(GL_TRIANGLE_FAN); glVertex3f(x, y + 0.14f, z);
-    for (int i = 0; i <= 40; i++) { float u = (float)i * 0.15708f; glVertex3f(x + cosf(u) * rad, y + 0.14f, z + sinf(u) * rad); }
+    for (int i = 0; i <= 40; i++) { float u = (float)i * 0.15708f; ON(cosf(u) * rad, sinf(u) * rad, 0.14f); }
     glEnd();
     glColor4f(r, g, b, a); glBegin(GL_TRIANGLE_STRIP);
-    for (int i = 0; i <= 40; i++) { float u = (float)i * 0.15708f, c = cosf(u), s = sinf(u); glVertex3f(x + c * rad * 0.90f, y + 0.18f, z + s * rad * 0.90f); glVertex3f(x + c * rad, y + 0.18f, z + s * rad); }
+    for (int i = 0; i <= 40; i++) { float u = (float)i * 0.15708f, c = cosf(u), s = sinf(u); ON(c * rad * 0.90f, s * rad * 0.90f, 0.18f); ON(c * rad, s * rad, 0.18f); }
     glEnd();
     glBlendFunc(GL_SRC_ALPHA, GL_ONE);
     glBegin(GL_TRIANGLE_STRIP);
     for (int i = 0; i <= 40; i++) {
         float u = (float)i * 0.15708f, k = 0.55f + 0.45f * sinf(u * 6.0f + turn);
-        glColor4f(r, g, b, a * 0.55f * k); glVertex3f(x + cosf(u) * rad, y + 0.2f, z + sinf(u) * rad);
-        glColor4f(r, g, b, 0.0f); glVertex3f(x + cosf(u) * rad, y + 0.2f + tall, z + sinf(u) * rad);
+        glColor4f(r, g, b, a * 0.55f * k); ON(cosf(u) * rad, sinf(u) * rad, 0.2f);
+        glColor4f(r, g, b, 0.0f); ON(cosf(u) * rad, sinf(u) * rad, 0.2f + tall);
     }
     glEnd();
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_TRUE);
+    #undef ON
 }
 /* light straight up: where it is, from the next street */
 static void column(float x, float y, float z, float w, float tall, float r, float g, float b, float a) {

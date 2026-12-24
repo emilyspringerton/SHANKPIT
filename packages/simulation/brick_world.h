@@ -250,6 +250,11 @@ static int brick_world_static_probe(float x, float y, float z) {
 static int brick_world_struct_anchored(const LevelBox *b) {
     if (b->y - b->h * 0.5f <= 0.02f) return 1;                     /* on the world floor */
     float hw = b->w * 0.5f, hh = b->h * 0.5f, hd = b->d * 0.5f;
+    if (g_scene_terrain.active)                                      /* standing on the level's own ground, or dug into it */
+        for (int i = 0; i < 5; i++) {
+            float x = b->x + (i == 1 ? hw : i == 2 ? -hw : 0.0f) * 0.9f, z = b->z + (i == 3 ? hd : i == 4 ? -hd : 0.0f) * 0.9f;
+            if (terrain_contains_world(&g_scene_terrain, x, z) && b->y - hh <= terrain_sample_height(&g_scene_terrain, x, z) + 0.12f) return 1;
+        }
     for (int i = -1; i <= 1; i++)
         for (int k = -1; k <= 1; k++)
             if (brick_world_static_probe(b->x + (float)i * hw * 0.95f, b->y - hh - 0.05f,
@@ -575,6 +580,10 @@ static int brick_world_body_push(void *user, const double c[3], double r, double
         if (!obb_sphere_push(b->x, b->y, b->z, b->w, b->h, b->d, o ? o : &ident,
                              (float)c[0], (float)c[1], (float)c[2], (float)r, n, &depth)) continue;
         if (depth > best) { best = depth; nrm[0] = n[0]; nrm[1] = n[1]; nrm[2] = n[2]; hit = 1; }
+    }
+    if (g_scene_terrain.active && terrain_contains_world(&g_scene_terrain, (float)c[0], (float)c[2])) {      /* the ground, when it is not a box */
+        float depth = terrain_sample_height(&g_scene_terrain, (float)c[0], (float)c[2]) + (float)r - (float)c[1];
+        if (depth > best) { best = depth; nrm[0] = 0; nrm[1] = 1; nrm[2] = 0; hit = 1; }
     }
     *pen = best;
     return hit;

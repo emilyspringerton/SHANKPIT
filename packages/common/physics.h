@@ -2048,6 +2048,7 @@ static inline void phys_set_scene(int scene_id) {
 // as before). Call alongside phys_set_custom_level; order relative to phys_set_scene does not matter.
 static int g_custom_level_terrain_on = 0;
 static TerrainHeightfield g_custom_level_terrain = {0};   /* our own copy: another scene may reuse g_scene_terrain */
+static float g_custom_level_terrain_top = 0.0f;           /* its highest point: what flies over that meets none of it */
 static inline void phys_custom_level_terrain_restore(void) {
     if (!g_custom_level_terrain_on || !g_custom_level_terrain.heights) { g_scene_terrain.active = 0; return; }
     if (g_scene_terrain_scene_id != SCENE_CUSTOM_LEVEL || !g_scene_terrain.heights) {
@@ -2068,6 +2069,8 @@ static inline void phys_set_custom_level_terrain(const float *heights, int w, in
     if (heights && w > 1 && h > 1 && terrain_init(&g_custom_level_terrain, w, h, cell, ox, oz)) {
         memcpy(g_custom_level_terrain.heights, heights, (size_t)w * (size_t)h * sizeof(float));
         g_custom_level_terrain_on = 1;
+        g_custom_level_terrain_top = heights[0];
+        for (int i = 1; i < w * h; i++) if (heights[i] > g_custom_level_terrain_top) g_custom_level_terrain_top = heights[i];
     }
     if (phys_scene_id == SCENE_CUSTOM_LEVEL) phys_custom_level_terrain_restore();
 }
@@ -3366,6 +3369,31 @@ static inline void katana_update_dash_damage(PlayerState *p, PlayerState *target
     }
 }
 
+/* where the segment from (x1, y1, z1) along (dx, dy, dz) first goes under the scene's terrain, as a fraction of it; 0 = it does not, up to
+   max_t. A segment that starts underground is let out: it meets nothing. */
+static inline int phys_trace_terrain(float x1, float y1, float z1, float dx, float dy, float dz, float max_t, float *out_t) {
+    const TerrainHeightfield *t = &g_scene_terrain;
+    float top = g_custom_level_terrain_top, y2 = y1 + dy * max_t, from = 0.0f, flat = sqrtf(dx * dx + dz * dz) * max_t;
+    if (!t->active || !t->heights || (y1 > top && y2 > top)) return 0;
+    if (y1 > top) from = (y1 - top) / (y1 - y2) * max_t;                    /* (nothing to meet before it is down there) */
+    int n = (int)(flat / (t->cell_size * 0.5f)) + 1;
+    if (n > 512) n = 512;
+    float lo = from, step = (max_t - from) / (float)n;
+    #define UNDER(T) (terrain_contains_world(t, x1 + dx * (T), z1 + dz * (T)) && y1 + dy * (T) < terrain_sample_height(t, x1 + dx * (T), z1 + dz * (T)))
+    if (UNDER(from)) return 0;
+    for (int i = 1; i <= n; i++) {
+        float at = from + step * (float)i;
+        if (!UNDER(at)) { lo = at; continue; }
+        float hi = at;
+        for (int k = 0; k < 10; k++) { float mid = (lo + hi) * 0.5f; if (UNDER(mid)) hi = mid; else lo = mid; }
+        *out_t = lo;
+        return 1;
+    }
+    #undef UNDER
+    return 0;
+}
+
+
 // trace_map_boxes -- S459-74, real, found-live bug: this used to test ONLY whether the segment's
 // own far ENDPOINT (x2,y2,z2 -- always exactly SPRAY_PLACE_RANGE/FLASHLIGHT_RANGE units out along
 // the look direction) happened to land inside some box's volume -- never an actual ray/segment-
@@ -3453,6 +3481,16 @@ static inline int trace_map_boxes(float x1, float y1, float z1, float x2, float 
             best_nx = (axis_hit == 0) ? sign : 0.0f;
             best_ny = (axis_hit == 1) ? sign : 0.0f;
             best_nz = (axis_hit == 2) ? sign : 0.0f;
+        }
+    }
+
+    /* a custom level's own hills: walked along at half a cell, then halved down to where it goes under. (Everybody else's terrain keeps
+       the check of the far end below.) */
+    if (phys_scene_id == SCENE_CUSTOM_LEVEL && g_custom_level_terrain_on && g_scene_terrain.active) {
+        float t;
+        if (phys_trace_terrain(x1, y1, z1, dx, dy, dz, best_t, &t)) {
+            hit = 1; best_t = t;
+            terrain_sample_normal(&g_scene_terrain, x1 + dx * t, z1 + dz * t, &best_nx, &best_ny, &best_nz);
         }
     }
 

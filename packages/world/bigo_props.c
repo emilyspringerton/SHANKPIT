@@ -16,16 +16,11 @@ static void on_side(const BigoCity *c, int bx, int bz, int side, float at, float
     *x = side == 1 ? x0 + B - in : side == 3 ? x0 + in : x0 + at;
     *z = side == 0 ? z0 + in : side == 2 ? z0 + B - in : z0 + at;
 }
-static float ground(const BigoCity *c, int bx, int bz) {
-    float h = (float)(c->street + c->block) * 0.5f;
-    return bigo_city_ground_y(c, (float)(bx * c->pitch) + h, (float)(bz * c->pitch) + h);
-}
-
 int bigo_city_props(const BigoCity *c, int bx, int bz, BigoProp *out, int max) {
     static const float faces[4] = { 180.0f, 90.0f, 0.0f, 270.0f };        /* out over the street */
     int n = 0, d = bigo_city_district_of(c, bx, bz), poles = bigo_prop_poles(d), per = bigo_prop_poles_street(), gap = bigo_prop_lamp_gap();
-    float y = ground(c, bx, bz), B = (float)c->block, P = (float)c->pitch, S = (float)c->street;
-    #define PUT(K, X, Z, YAW) BigoProp *p = &out[n++]; memset(p, 0, sizeof *p); p->kind = (K); p->x = (X); p->y = y; p->z = (Z); p->yaw = (YAW); p->h = mix(c->seed, bx * 64 + n, bz, 0x9009u)
+    float B = (float)c->block, P = (float)c->pitch, S = (float)c->street;
+    #define PUT(K, X, Z, YAW) BigoProp *p = &out[n++]; memset(p, 0, sizeof *p); p->kind = (K); p->x = (X); p->z = (Z); p->y = bigo_city_ground_y(c, p->x, p->z); p->yaw = (YAW); p->h = mix(c->seed, bx * 64 + n, bz, 0x9009u)
     for (int side = 0; side < 4; side++) {
         float x, z;
         if (poles && (side == 0 || side == 3)) {     /* the wires run down one side of each street, evenly, over the crossings too */
@@ -37,7 +32,7 @@ int bigo_city_props(const BigoCity *c, int bx, int bz, BigoProp *out, int max) {
                 int nb = side == 0 ? bx + 1 : bx, mb = side == 0 ? bz : bz + 1, on = k + 1 < per;
                 if (on || bigo_prop_poles(bigo_city_district_of(c, nb, mb))) {
                     p->wired = 1;
-                    p->nx = x + (side == 0 ? step : 0.0f); p->nz = z + (side == 0 ? 0.0f : step); p->ny = on ? y : ground(c, nb, mb);
+                    p->nx = x + (side == 0 ? step : 0.0f); p->nz = z + (side == 0 ? 0.0f : step); p->ny = bigo_city_ground_y(c, p->nx, p->nz);
                 }
             }
             continue;

@@ -194,7 +194,7 @@ static void prop_flush(float line) {
 
 static void city_props_draw(const RetroLightingState *lighting, const float *cam) {
     static BigoProp props[49][BIGO_PROPS_MAX]; static short count[49]; static unsigned seed; static int cx = 1 << 30, cz;
-    if (!g_bigo_active || g_city_look_ready != 1 || phys_scene_id != SCENE_CUSTOM_LEVEL || !g_bigo_city.built) return;
+    if (!city_here() || g_city_look_ready != 1 || phys_scene_id != SCENE_CUSTOM_LEVEL || !g_bigo_city.built) return;
     city_ball_init();
     if (seed != g_bigo_city.seed || cx != g_bigo_city.cbx || cz != g_bigo_city.cbz) {
         seed = g_bigo_city.seed; cx = g_bigo_city.cbx; cz = g_bigo_city.cbz;
@@ -222,7 +222,7 @@ static void city_props_draw(const RetroLightingState *lighting, const float *cam
 /* after sky_weather_fog_on: the city's haze over the weather's own, and the same colour low in the sky behind everything */
 static void city_haze(const SkyWeather *sky, const float *cam) {
     float light = 1.0f - sky->night, pm[3]; int l = (int)((light < 0 ? 0 : light > 1 ? 1 : light) * 1000.0f);
-    if (!g_bigo_active || phys_scene_id != SCENE_CUSTOM_LEVEL) return;
+    if (!city_here() || phys_scene_id != SCENE_CUSTOM_LEVEL) return;
     float far_ = (float)bigo_haze_far(l), density = 1.98f / (far_ > 100.0f ? far_ : 100.0f), warm = (float)bigo_haze_warm_pm(l) * 0.001f * (1.0f - 0.8f * sky->cover * sky->cover);
     if (density < sky->fog_world_density) density = sky->fog_world_density;
     for (int i = 0; i < 3; i++) pm[i] = sky->fog[i] + ((float)bigo_haze_pm(i) * 0.001f - sky->fog[i]) * warm;

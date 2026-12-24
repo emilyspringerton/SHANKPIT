@@ -499,9 +499,10 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
 - **The city** (`packages/world/bigo_city.{h,c}`, numbers in `PARENA/stdlib/shankpit/bigo_city_rules.prn`): a seeded,
   endless grid of 180 m blocks and 28 m streets in seven districts (downtown, lofts, market, civic, park, industrial,
   suburbs), each a patch about three blocks across: houses where the city is thin, towers where it is thick.
-  Height is value noise over the intersections, rounded to 14 m terraces (4 levels). **Route guarantee:** neighbouring
-  crossings never differ by more than one terrace, so every street is flat or one ramp, and every point is reachable on
-  foot. Landmark towers carry switchback ramps to a roof shrine. The founder's lofts (`build_loft_city`) and municipal
+  **It stands on hills (2026-12-24):** every crossing has its own height (low and gentle where the city is thick, high and
+  rough where it thins out into houses), the streets roll from one to the next, never steeper than ten degrees, and
+  whatever is built stands on ground levelled for it. The ground is a heightfield (`packages/world/bigo_ground.{h,c}`, a
+  height every 4 units, drawn by `apps/lobby/src/city_land.h`), not boxes, and every point outdoors is walkable. Landmark towers carry switchback ramps to a roof shrine. The founder's lofts (`build_loft_city`) and municipal
   buildings are baked at phi^2 (`tools/bake_bigo_prefabs.py` -> `packages/world/bigo_prefabs_gen.h`) and stamped into
   the lots near you, walk-in; farther ones are shells.
 - **Houses and shops (2026-12-24)**, after a painting by the founder (`packages/world/bigo_lots.{h,c}` puts the boxes,
@@ -516,8 +517,8 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   shows. A founder building starts as a shell, wears its own big walls and windows as you approach (biggest on screen
   first), opens up about 130 m out, and then gains its small things. `make test-bigo-city` drives 12 cities: no box comes
   or goes within 60 m of you (before, a third of the rebuilds changed a building within 80 m, the closest at 24 m).
-  Brick you shot stays shot across a refresh while its wall is loaded. Limits: the engine's 2048-box cap is now often
-  full in loft districts (it was 1100-1800), so more is drawn; frame rate on a real GPU has not been measured.
+  Brick you shot stays shot across a refresh while its wall is loaded. Limits: the engine's 2048-box cap is still
+  reached in loft districts (without the streets in it: 1200-2044), so more is drawn; frame rate on a real GPU has not been measured.
 - **The run** (`packages/simulation/bigo_run.{h,c}`, numbers in `PARENA/stdlib/shankpit/bigo_run_rules.prn`): the
   backpack above, the bugs, and six of the DEADWEIGHT doc's 16 Flow Ultimates (Final Spark, Glacial Prison, Unbreakable
   Will, Requiem, Wish, Monsoon), which hit the bugs too. Crates give XP; rooftop shrines give Flow and an offer of cards.

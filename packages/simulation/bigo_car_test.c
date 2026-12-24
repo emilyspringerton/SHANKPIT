@@ -1,6 +1,6 @@
 /* bigo_car_test.c -- `make test-bigo-cars`: the BEDROCK RACERS cars in BIG_O's city, through the real physics.
  *   - cars are parked on real streets, the same ones for a seed, one by the start;
- *   - the car climbs the city's ramps onto the next terrace (every wheeled car used to stop dead at a ramp);
+ *   - every kind of car climbs the city's hills, and comes down them;
  *   - the suspension: it settles level, rides over a 1 m block and over bodies without stopping, a wall still stops it,
  *     a race car (no long-travel springs) still treats that block as a wall;
  *   - driven through a crowd it kills, throws and keeps going, and wears; a wreck throws you out;
@@ -46,6 +46,7 @@ static void load(void) {
     }
     phys_set_custom_level(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], mi, L.count, L.ground_plane_enabled, L.ground_plane_squares);
     phys_set_custom_level_orient(f[9], f[10], f[11], rp, L.count);
+    phys_set_custom_level_terrain(L.ground, L.ground_w, L.ground_h, L.ground_cell, L.ground_x, L.ground_z);
     phys_set_scene(SCENE_CUSTOM_LEVEL);
 }
 static void car(BuggyState *b, float x, float y, float z, float yaw, int susp) {
@@ -172,14 +173,14 @@ int main(void) {
 
     int climbed = 0, tried = 0;
     for (int i = -2; i <= 2; i++) for (int j = -2; j <= 1; j++) {
-        int la = bigo_city_level(&C, i, j), lb = bigo_city_level(&C, i, j + 1);
-        if (lb == la) continue;
+        float la = bigo_city_intersection_y(&C, i, j), lb = bigo_city_intersection_y(&C, i, j + 1);
+        if (fabsf(lb - la) < 4.0f) continue;
         int up = lb > la;   /* start at the low crossing, drive to the high one */
         float z0 = (float)((up ? j : j + 1) * C.pitch), z1 = (float)((up ? j + 1 : j) * C.pitch), x = (float)(i * C.pitch);
-        car(&b, x, (float)((up ? la : lb) * C.terrace), z0, up ? 180.0f : 0.0f, 1);
+        car(&b, x, (up ? la : lb), z0, up ? 180.0f : 0.0f, 1);
         tried++;
         for (int k = 0; k < 1500 && (up ? b.z < z1 : b.z > z1); k++) drive(&b, 0.6f, 0);
-        if (fabsf(b.y - 2.0f - (float)((up ? lb : la) * C.terrace)) < 1.5f && (up ? b.z >= z1 : b.z <= z1)) climbed++;
+        if (fabsf(b.y - 2.0f - (up ? lb : la)) < 1.5f && (up ? b.z >= z1 : b.z <= z1)) climbed++;
         else printf("   street %d,%d stuck at %.0f,%.1f,%.0f (want z %.0f)\n", i, j, b.x, b.y, b.z, z1);
     }
     CHECK(tried > 0 && climbed == tried, "%d of %d ramped streets driven up", climbed, tried);
@@ -189,12 +190,12 @@ int main(void) {
     for (int kind = 0; kind < street_car_kinds(); kind++) {
         int up = 0, of = 0;
         for (int i = -2; i <= 2; i++) for (int j = -2; j <= 1; j++) {      /* up every ramp the rally car went up */
-            int la = bigo_city_level(&C, i, j), lb = bigo_city_level(&C, i, j + 1), way = lb > la;
+            float la = bigo_city_intersection_y(&C, i, j), lb = bigo_city_intersection_y(&C, i, j + 1); int way = lb > la;
             if (lb == la) continue;
             float z0 = (float)((way ? j : j + 1) * C.pitch), z1 = (float)((way ? j + 1 : j) * C.pitch);
-            car(&b, (float)(i * C.pitch), (float)((way ? la : lb) * C.terrace), z0, way ? 180.0f : 0.0f, 1); b.street = kind; of++;
+            car(&b, (float)(i * C.pitch), (way ? la : lb), z0, way ? 180.0f : 0.0f, 1); b.street = kind; of++;
             for (int k = 0; k < 1800 && (way ? b.z < z1 : b.z > z1); k++) drive(&b, 0.7f, 0);
-            up += fabsf(b.y - 2.0f - (float)((way ? lb : la) * C.terrace)) < 1.5f && (way ? b.z >= z1 : b.z <= z1);
+            up += fabsf(b.y - 2.0f - (way ? lb : la)) < 1.5f && (way ? b.z >= z1 : b.z <= z1);
         }
         CHECK(up == of, "the %s goes up %d of %d ramps", NAME[kind], up, of);
     }

@@ -1,7 +1,8 @@
 /* bigo_city_test.c -- `make test-bigo-city`: BIG_O's procedural city through the REAL physics.
  *
- *   - the PARENA numbers keep the route guarantee, and over 90,000 intersections of three seeds no two neighbours are
- *     more than one terrace apart;
+ *   - the ground rolls: over 90,000 crossings of three seeds no two neighbours are further apart than PARENA's step, no street is
+ *     steeper than twelve degrees anywhere, car parks are level, and there are real hills;
+ *   - what physics.h stands you on is what the city says the ground is, everywhere, and what is built stands on level ground;
  *   - one seed is one city: two builds are byte-identical, and a rebuild around another block agrees with the first
  *     wherever they overlap (the streets under your feet do not move when the city recentres);
  *   - detail arrives far away: driving, no box comes or goes within 60 m, and no founder building that near is a shell;
@@ -11,6 +12,8 @@
  *     promise, walked, not asserted. */
 #include "../common/physics.h"
 #include "bigo_city.h"
+#include "bigo_ground.h"
+#include "bigo_lots.h"
 #include "bigo_prefabs_gen.h"
 
 #include <stdio.h>
@@ -18,6 +21,7 @@
 
 PlayerState *get_best_bot(void) { return NULL; }
 int bigo_city_prefab_scale_permille(void);
+int bigo_hill_step(void); int bigo_city_block(void); int bigo_city_street(void);
 static int bigo_city_prefab_scale_permille_for_test(void) { return bigo_city_prefab_scale_permille(); }
 void evolve_bot(PlayerState *a, PlayerState *b) { (void)a; (void)b; }
 
@@ -41,6 +45,7 @@ static void load_physics(const CustomLevelData *lvl) {
     }
     phys_set_custom_level(x, y, z, w, h, d, r, g, b, mi, lvl->count, lvl->ground_plane_enabled, lvl->ground_plane_squares);
     phys_set_custom_level_orient(rx, ry, rz, rp, lvl->count);
+    phys_set_custom_level_terrain(lvl->ground, lvl->ground_w, lvl->ground_h, lvl->ground_cell, lvl->ground_x, lvl->ground_z);
     phys_set_scene(SCENE_CUSTOM_LEVEL);
 }
 
@@ -67,29 +72,64 @@ static void body_at(PlayerState *p, float x, float y, float z) {
 }
 
 int main(void) {
-    printf("== the rules keep the route guarantee ==\n");
-    CHECK(bigo_city_check_rules(), "noise slope must stay under one terrace per intersection");
-
-    printf("== neighbouring intersections never differ by more than one terrace ==\n");
+    printf("== the hills: no street too steep, car parks level ==\n");
     {
         unsigned seeds[3] = { 1u, 0xB16B00B5u, 777u };
-        int worst = 0, levels_seen[8] = { 0 };
+        float worst = 0.0f, steep = 0.0f, tilt = 0.0f, lo = 1e9f, hi = -1e9f; int hilly = 0, streets = 0, parks = 0, tilted = 0;
+        CHECK((bigo_city_block() + bigo_city_street()) == BIGO_GROUND_CELL * BIGO_GROUND_N, "the ground's cells fit the blocks");
         for (int s = 0; s < 3; s++) {
             bigo_city_init(&g_city, seeds[s]);
-            for (int i = -150; i < 150; i++)
-                for (int j = -150; j < 150; j++) {
-                    int l = bigo_city_level(&g_city, i, j);
-                    levels_seen[l & 7]++;
-                    int a = abs(l - bigo_city_level(&g_city, i + 1, j)), b = abs(l - bigo_city_level(&g_city, i, j + 1));
+            for (int i = -100; i < 73; i++)
+                for (int j = -87; j < 87; j++) {
+                    float y = bigo_city_intersection_y(&g_city, i, j), a = fabsf(y - bigo_city_intersection_y(&g_city, i + 1, j)), b = fabsf(y - bigo_city_intersection_y(&g_city, i, j + 1));
                     if (a > worst) worst = a;
                     if (b > worst) worst = b;
+                    if (y < lo) lo = y;
+                    if (y > hi) hi = y;
                 }
+            for (int i = -14; i < 14; i++) for (int j = -14; j < 14; j++) {
+                for (int axis = 0; axis < 2; axis++) {
+                    float was = 0, P0 = (float)g_city.pitch, most = 0;
+                    for (int k = 0; k <= 104; k++) {
+                        float a = (float)k * 2.0f, y = bigo_city_ground_y(&g_city, (float)i * P0 + (axis ? 0 : a), (float)j * P0 + (axis ? a : 0));
+                        if (k && fabsf(y - was) * 0.5f > most) most = fabsf(y - was) * 0.5f;
+                        was = y;
+                    }
+                    streets++; hilly += most > 0.05f; if (most > steep) steep = most;
+                }
+                if (bigo_city_district_of(&g_city, i, j) != BIGO_DISTRICT_PARK) continue;
+                parks++; tilt = 0.0f;
+                for (int k = 0; k < 9; k++) { float d = fabsf(bigo_city_ground_y(&g_city, ((float)i + 0.1f + 0.4f * (float)(k % 3)) * (float)g_city.pitch, ((float)j + 0.1f + 0.4f * (float)(k / 3)) * (float)g_city.pitch) - bigo_city_intersection_y(&g_city, i, j)); if (d > tilt) tilt = d; }
+                tilted += tilt > 0.01f;
+            }
         }
-        CHECK(worst <= 1, "worst neighbour step %d terraces", worst);
-        int distinct = 0;
-        for (int k = 0; k < 8; k++) distinct += levels_seen[k] > 0;
-        CHECK(distinct >= 3, "the city should have real terrain: %d distinct levels", distinct);
-        printf("   worst step %d, %d terrace levels in use\n", worst, distinct);
+        CHECK(worst <= (float)bigo_hill_step() + 0.01f, "two neighbouring crossings are %.1f apart", worst);
+        CHECK(lo >= 0.0f && hi - lo > 40.0f, "from %.0f to %.0f: real hills, never under the floor", lo, hi);
+        CHECK(steep < 0.2126f, "the steepest street climbs %.1f degrees", atanf(steep) * 57.29578f);
+        CHECK(hilly * 3 > streets, "%d of %d streets go up or down", hilly, streets);
+        CHECK(parks > 20 && tilted * 20 < parks, "%d blocks of car park, %d not level", parks, tilted);
+        printf("   crossings %.0f..%.0f high, neighbours at most %.1f apart, steepest street %.1f degrees, %d of %d not level\n", lo, hi, worst, atanf(steep) * 57.29578f, hilly, streets);
+    }
+    printf("== what is built stands on level ground, and the ground has no holes or walls in it ==\n");
+    {
+        int pads = 0, off = 0, jumps = 0, plans[4] = { 0 }; float wall = 0.0f;
+        for (unsigned s = 1; s <= 12; s++) {
+            bigo_city_init(&g_city, s * 7919u);
+            for (int bx = -4; bx <= 4; bx++) for (int bz = -4; bz <= 4; bz++) {
+                BigoPad q[BIGO_PADS_MAX]; int n = bigo_block_pads(&g_city, bx, bz, q); const float *h = bigo_ground_tile(&g_city, bx, bz), *e = bigo_ground_tile(&g_city, bx + 1, bz);
+                plans[bigo_block_plan_of(&g_city, bx, bz)] += n;
+                for (int k = 0; k < n; k++) {
+                    pads++;
+                    for (int c = 0; c < 9; c++) { float x = q[k].x0 + (q[k].x1 - q[k].x0) * 0.5f * (float)(c % 3), z = q[k].z0 + (q[k].z1 - q[k].z0) * 0.5f * (float)(c / 3); off += fabsf(bigo_city_ground_y(&g_city, x, z) - q[k].y) > 0.02f; }
+                }
+                for (int g = 0; g <= BIGO_GROUND_N; g++) jumps += fabsf(h[g * (BIGO_GROUND_N + 1) + BIGO_GROUND_N] - e[g * (BIGO_GROUND_N + 1)]) > 0.0001f;      /* the seam between two blocks */
+                for (int g = 0; g < BIGO_GROUND_N * (BIGO_GROUND_N + 1); g++) { float d = fabsf(h[g] - h[g + BIGO_GROUND_N + 1]); if (d > wall) wall = d; }
+            }
+        }
+        CHECK(pads > 1500 && plans[0] && plans[1] && plans[2] && plans[3] && off == 0, "%d levelled places (%d %d %d %d), %d corners of them off", pads, plans[0], plans[1], plans[2], plans[3], off);
+        CHECK(jumps == 0, "%d steps at the seams", jumps);
+        CHECK(wall < 14.0f, "the ground jumps %.1f in one cell somewhere", wall);
+        printf("   %d levelled places; the sharpest bank climbs %.1f in %d\n", pads, wall, BIGO_GROUND_CELL);
     }
 
     printf("== one seed is one city ==\n");
@@ -101,22 +141,14 @@ int main(void) {
     CHECK(n1 <= LEVEL_BOXES_MAX, "build has %d boxes", n1);
     printf("   %d boxes: %d of the founder's buildings walk-in, %d shells, %d ramps, %d landmarks, %d pickups\n", n1,
            g_city.prefab_buildings, g_city.shell_buildings, g_city.ramps, g_city.landmarks, g_city.pickup_count);
-    {   /* recentred one block east: every street slab of the overlap is the same box */
+    {   /* recentred one block east: the ground of the overlap is the same ground */
+        static float was[(9 * BIGO_GROUND_N + 1) * (9 * BIGO_GROUND_N + 1)]; int W = g_lvl.ground_w, off = 0, tried = 0, cells = BIGO_GROUND_N;
+        bigo_city_init(&g_city, 0x5EEDu); bigo_city_build(&g_city, &g_lvl, 0, 0); memcpy(was, g_lvl.ground, sizeof(float) * (size_t)W * (size_t)W);
+        float x0 = g_lvl.ground_x;
         bigo_city_build(&g_city2, &g_lvl2, 1, 0);
-        int match = 0, tried = 0;
-        for (int a = 0; a < g_lvl.count; a++) {
-            const LevelBox *b = &g_lvl.boxes[a];
-            if (b->y > 0.0f || b->h < 25.0f) continue;              /* ground slabs only (they reach down to -30) */
-            if (b->x < -200.0f || b->x > 400.0f) continue;          /* inside both builds */
-            tried++;
-            for (int k = 0; k < g_lvl2.count; k++) {
-                const LevelBox *c = &g_lvl2.boxes[k];
-                if (fabsf(c->x - b->x) < 0.01f && fabsf(c->z - b->z) < 0.01f && fabsf(c->y - b->y) < 0.01f &&
-                    fabsf(c->w - b->w) < 0.01f && fabsf(c->d - b->d) < 0.01f) { match++; break; }
-            }
-        }
-        CHECK(tried > 20 && match == tried, "recentred build moved the ground: %d of %d slabs match", match, tried);
-        printf("   recentred: %d/%d ground slabs identical\n", match, tried);
+        for (int gz = 0; gz < W; gz++) for (int gx = cells; gx < W; gx++) { tried++; off += was[gz * W + gx] != g_lvl2.ground[gz * W + gx - cells]; }
+        CHECK(W == 7 * cells + 1 && g_lvl2.ground_x == x0 + (float)g_city.pitch && tried > 90000 && !off, "recentred build moved the ground: %d of %d heights differ", off, tried);
+        bigo_city_build(&g_city, &g_lvl, 0, 0);
     }
 
     printf("== the founder's buildings are near the player, over many seeds ==\n");
@@ -204,38 +236,44 @@ int main(void) {
     }
 
     printf("== walking the city through the real physics ==\n");
-    load_physics(&g_lvl);
+    bigo_city_init(&g_city, 0x5EEDu); bigo_city_build(&g_city, &g_lvl, 0, 0); load_physics(&g_lvl);
     PlayerState P, *p = &P;
-    {   /* every ramped street in the build: walk from the low intersection to the high one */
-        int ramps = 0, climbed = 0;
+    {   /* every street in the build, walked up from its low end */
+        int up = 0, climbed = 0;
         for (int i = -3; i <= 3; i++)
             for (int j = -3; j <= 3; j++)
                 for (int axis = 0; axis < 2; axis++) {
                     int ni = axis ? i : i + 1, nj = axis ? j + 1 : j;
-                    int la = bigo_city_level(&g_city, i, j), lb = bigo_city_level(&g_city, ni, nj);
-                    if (la == lb) continue;
-                    int li = la < lb ? i : ni, lj = la < lb ? j : nj, hi_i = la < lb ? ni : i, hi_j = la < lb ? nj : j;
-                    ramps++;
-                    float P0 = (float)g_city.pitch;
+                    float ya = bigo_city_intersection_y(&g_city, i, j), yb = bigo_city_intersection_y(&g_city, ni, nj), P0 = (float)g_city.pitch;
+                    int li = ya < yb ? i : ni, lj = ya < yb ? j : nj, hi_i = ya < yb ? ni : i, hi_j = ya < yb ? nj : j;
+                    up++;
                     body_at(p, (float)li * P0, bigo_city_intersection_y(&g_city, li, lj) + 2.0f, (float)lj * P0);
                     walk_to(p, (float)hi_i * P0, (float)hi_j * P0, 2000);
-                    float want = bigo_city_intersection_y(&g_city, hi_i, hi_j);
-                    if (fabsf(p->y - want) < 0.6f) climbed++;
-                    else if (ramps - climbed <= 3) printf("   ramp (%d,%d)->(%d,%d): ended at y %.2f, high side is %.2f (x %.1f z %.1f)\n",
-                                                          li, lj, hi_i, hi_j, (double)p->y, (double)want, (double)p->x, (double)p->z);
+                    if (fabsf(p->y - bigo_city_intersection_y(&g_city, hi_i, hi_j)) < 0.6f && fabsf(p->x - (float)hi_i * P0) < 2.0f && fabsf(p->z - (float)hi_j * P0) < 2.0f) climbed++;
                 }
-        CHECK(ramps > 0 && climbed == ramps, "%d of %d ramped streets climbed", climbed, ramps);
-        printf("   %d/%d ramped streets walked up\n", climbed, ramps);
+        CHECK(up == 98 && climbed == up, "%d of %d streets climbed", climbed, up);
+        printf("   %d/%d streets walked up\n", climbed, up);
     }
-    {   /* and down again, and across: a long walk along a row of intersections ends on the right terrace */
-        int ok = 1;
-        float P0 = (float)g_city.pitch;
+    {   /* and down again, and across: a long walk along a row of crossings, on the ground all the way */
+        int ok = 1; float P0 = (float)g_city.pitch, worst = 0;
         body_at(p, -3.0f * P0, bigo_city_intersection_y(&g_city, -3, 1) + 2.0f, 1.0f * P0);
-        for (int i = -2; i <= 4; i++) {
-            walk_to(p, (float)i * P0, 1.0f * P0, 2000);
-            if (fabsf(p->y - bigo_city_intersection_y(&g_city, i, 1)) > 0.6f) ok = 0;
+        for (int i = -2; i <= 3; i++) for (int half = 0; half < 2; half++) {
+            walk_to(p, ((float)i - (half ? 0.0f : 0.5f)) * P0, 1.0f * P0, 2000);
+            float d = fabsf(p->y - bigo_city_ground_y(&g_city, p->x, p->z)); if (d > worst) worst = d;
+            if (d > 0.6f) ok = 0;
         }
-        CHECK(ok, "the walk along row 1 left the street network (y %.2f at x %.1f)", (double)p->y, (double)p->x);
+        CHECK(ok, "the walk along row 1 left the ground by %.2f", worst);
+    }
+    {   /* a shot meets the hill in front of it, and goes over the one that is lower */
+        int shots = 0, bad = 0, met = 0; unsigned rs = 99u;
+        for (int k = 0; k < 4000; k++) {
+            float r[4]; for (int n = 0; n < 4; n++) { rs = rs * 1664525u + 1013904223u; r[n] = (float)(rs >> 8) / 16777216.0f; }
+            float P0 = (float)g_city.pitch, x = (r[0] - 0.5f) * 3.0f * P0, z = floorf((r[1] - 0.5f) * 6.0f) * P0, y = bigo_city_ground_y(&g_city, x, z) + 6.0f, a = r[2] < 0.5f ? 300.0f : -300.0f, dy = (r[3] - 0.6f) * 60.0f, hx, hy, hz, nx, ny, nz;
+            float first = -1.0f; for (int s = 1; s <= 1200 && first < 0; s++) { float t = (float)s / 1200.0f; if (y + dy * t < bigo_city_ground_y(&g_city, x + a * t, z) - 0.2f) first = t; }      /* (0.2: a crest it only brushes is no hill) */
+            int h = trace_map(x, y, z, x + a, y + dy, z, &hx, &hy, &hz, &nx, &ny, &nz);
+            shots++; if (first > 0) { met++; float t = (hx - x) / a; bad += !h || t > first + 0.004f; } else if (h) bad += hy < bigo_city_ground_y(&g_city, hx, hz) - 0.3f;
+        }
+        CHECK(met > 800 && bad == 0, "%d shots down the streets, %d meet the ground, %d wrong", shots, met, bad);
     }
     {   /* every landmark: from the pavement up the switchback onto the roof */
         int total = 0, topped = 0;
@@ -320,7 +358,7 @@ int main(void) {
             float sy;
             if (!bigo_city_street_y(&g_city, x, z, &sy)) continue;
             on++;
-            if (fmodf(sy, (float)g_city.terrace) > 0.01f) ramps++;
+            { float P0 = (float)g_city.pitch; int i = (int)floorf(x / P0 + 0.5f), j = (int)floorf(z / P0 + 0.5f); if (fabsf(sy - bigo_city_intersection_y(&g_city, i, j)) > 0.5f) ramps++; }
             PlayerState p;
             memset(&p, 0, sizeof p);
             p.active = 1; p.state = STATE_ALIVE; p.scene_id = SCENE_CUSTOM_LEVEL;

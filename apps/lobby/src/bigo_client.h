@@ -7,6 +7,8 @@
 
 #include "../../../packages/simulation/bigo_run.h"
 
+/* how much higher the ground is at (x, z) than at (cx, cz): what lies on a hill lies aslant. 0 with no city */
+float bigo_client_lie(float x, float z, float cx, float cz);
 void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float hy, float hz, unsigned now_ms);
 void bigo_client_car_hud(const BigoRun *r, const ServerState *s, unsigned now_ms);   /* the speedo and the hull, or "F DRIVE" */
 void bigo_client_strain_rgb(int strain, float *r, float *g, float *b);

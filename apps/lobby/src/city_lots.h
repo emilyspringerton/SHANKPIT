@@ -1,7 +1,7 @@
 /* city_lots.h -- houses, the petrol station and the supermarket, dressed: what bigo_lots.c put boxes for, this draws the rest of.
  *
- * Founder 2026-12-24, with a painting. Lawns with a pavement round them, paths and driveways; windows, doors, gables and corner boards;
- * the canopy's stripe, the pumps' faces, neon over the shops, white lines on the tarmac. Drawing only: the boxes are the level's, and
+ * Founder 2026-12-24, with a painting. Windows, doors, gables and corner boards; the canopy's stripe, the pumps' faces, neon over the
+ * shops. (The lawns, the paths and the lines on the tarmac are city_land.h's.) Drawing only: the boxes are the level's, and
  * when somebody has shot a wall of a house away its windows go with it. Same arrays as city_props.h. */
 #ifndef CITY_LOTS_H
 #define CITY_LOTS_H
@@ -142,8 +142,8 @@ static void city_house(const BigoHouse *q, int whole, float night) {
         if (dist < 160.0f) { static const float seam[3] = { 0.60f, 0.60f, 0.58f }; for (int i = 1; i < 4; i++) lot_rect(f, q->gv - 0.24f, q->gu - 4.5f, q->gu + 4.5f, 1.97f * (float)i - 0.12f, 1.97f * (float)i + 0.08f, seam, 1); }
     }
     if (dist < 150.0f) {      /* the letter box, at the end of the path */
-        float x, z, s = 0, c = 1; bigo_frame_at(f, q->door + 4.6f, 1.6f, &x, &z); if (f->face & 1) { s = 1; c = 0; }
-        prop_box(x, f->oy + 1.7f, z, 0.35f, 3.4f, 0.35f, s, c, 0.45f, 0.33f, 0.22f, 1); prop_box(x, f->oy + 3.8f, z, 1.1f, 1.1f, 2.0f, s, c, 0.30f, 0.34f, 0.42f, 1);
+        float x, z, s = 0, c = 1; bigo_frame_at(f, q->door + 4.6f, 1.6f, &x, &z); float y = bigo_city_ground_y(&g_bigo_city, x, z); if (f->face & 1) { s = 1; c = 0; }
+        prop_box(x, y + 1.7f, z, 0.35f, 3.4f, 0.35f, s, c, 0.45f, 0.33f, 0.22f, 1); prop_box(x, y + 3.8f, z, 1.1f, 1.1f, 2.0f, s, c, 0.30f, 0.34f, 0.42f, 1);
     }
 }
 
@@ -160,7 +160,7 @@ static void lot_sign(const BigoFrame *f, float u, float v, float y, float size, 
 static void city_strip(const BigoStrip *q, float night) {
     static const float red[3] = { 0.82f, 0.20f, 0.13f }, cream[3] = { 0.95f, 0.93f, 0.86f }, glow[3] = { 1.0f, 0.97f, 0.85f }, dark[3] = { 0.12f, 0.15f, 0.18f }, sky[3] = { 0.34f, 0.44f, 0.50f }, steel[3] = { 0.62f, 0.64f, 0.66f };
     static const float cyan[3] = { 0.20f, 0.95f, 1.0f }, pink[3] = { 1.0f, 0.25f, 0.70f };
-    const BigoFrame *f = &q->at;
+    BigoFrame canopy = q->at, row = q->at; const BigoFrame *f = &canopy; canopy.oy = q->canopy_y; row.oy = q->row_y;      /* each on the ground it was given */
     if (q->plan == BIGO_PLAN_PETROL && lot_far(f, q->cu, q->cv) < 520.0f) {       /* the canopy: a red band round it, light under it */
         float u0 = q->cu - q->cw * 0.5f, u1 = q->cu + q->cw * 0.5f, v0 = q->cv - q->cd * 0.5f, v1 = q->cv + q->cd * 0.5f, y = q->ch;
         for (int i = 0; i < 2; i++) { const float *c = i ? red : cream; float a = y + (i ? 0.7f : -0.05f), b = y + (i ? 1.9f : 2.7f), o = i ? 0.16f : 0.08f;
@@ -172,8 +172,8 @@ static void city_strip(const BigoStrip *q, float night) {
         float each = q->row_w / (float)q->row_n, v = q->row_v - 0.1f;
         for (int i = 0; i < q->row_n; i++) {
             float a = q->row_u - q->row_w * 0.5f + each * (float)i; unsigned h = q->h ^ (unsigned)i * 2654435761u;
-            lot_rect(f, v, a + 2.0f, a + each - 2.0f, 1.2f, 9.2f, steel, 1); lot_rect(f, v - 0.1f, a + 2.5f, a + each * 0.62f, 1.7f, 8.7f, dark, 1); lot_rect(f, v - 0.1f, a + each * 0.66f, a + each - 2.5f, 0.2f, 8.7f, dark, 1);
-            lot_rect(f, v - 0.2f, a + 3.2f, a + each * 0.58f, 5.6f, 8.2f, sky, 1); (void)h; (void)names;
+            lot_rect(&row, v, a + 2.0f, a + each - 2.0f, 1.2f, 9.2f, steel, 1); lot_rect(&row, v - 0.1f, a + 2.5f, a + each * 0.62f, 1.7f, 8.7f, dark, 1); lot_rect(&row, v - 0.1f, a + each * 0.66f, a + each - 2.5f, 0.2f, 8.7f, dark, 1);
+            lot_rect(&row, v - 0.2f, a + 3.2f, a + each * 0.58f, 5.6f, 8.2f, sky, 1); (void)h; (void)names;
         }
     }
     for (int i = 0; i < q->pumps && q->plan == BIGO_PLAN_PETROL; i++) {
@@ -190,7 +190,7 @@ static void city_strip(const BigoStrip *q, float night) {
             prop_line(ax, f->oy + 4.6f, az, bx, f->oy + 1.2f, bz, hose); prop_line(bx, f->oy + 1.2f, bz, ax, f->oy + 2.8f, az, hose); }
     }
     for (int i = 0; i < q->shops; i++) {
-        const BigoShop *s = &q->shop[i]; float d = lot_far(f, s->u, s->v), u0 = s->u - s->w * 0.5f, u1 = s->u + s->w * 0.5f;
+        const BigoShop *s = &q->shop[i]; f = &s->at; float d = lot_far(f, s->u, s->v), u0 = s->u - s->w * 0.5f, u1 = s->u + s->w * 0.5f;
         if (d > 520.0f) continue;
         int far_ = abs(bigo_city_block_of(&g_bigo_city, f->ox) - g_bigo_city.cbx) > 1 || abs(bigo_city_block_of(&g_bigo_city, f->oz) - g_bigo_city.cbz) > 1;
         if (far_) { lot_rect(f, s->v - 0.1f, u0 + 2, u1 - 2, 1.6f, 9.4f, dark, 1); lot_rect(f, s->v - 0.2f, u0 + 3, u1 - 3, 5.4f, 9.0f, sky, 1); }
@@ -200,23 +200,24 @@ static void city_strip(const BigoStrip *q, float night) {
         if (s->sign == BIGO_SIGN_FOOD) lot_rect(f, s->v - 0.3f, s->u - 34, s->u + 34, 11.2f, 17.4f, cream, 1);
     }
     if (q->plan == BIGO_PLAN_PETROL) {        /* the price, on a pole by the street */
-        float x, z, s = f->face & 1 ? 1.0f : 0.0f, c = f->face & 1 ? 0.0f : 1.0f; bigo_frame_at(f, -70.0f, 3.0f, &x, &z);
+        float x, z, s = f->face & 1 ? 1.0f : 0.0f, c = f->face & 1 ? 0.0f : 1.0f; bigo_frame_at(f, -70.0f, 3.0f, &x, &z); canopy.oy = bigo_city_ground_y(&g_bigo_city, x, z); f = &canopy;
         prop_post(x, f->oy, f->oy + 22.0f, z, 0.6f, 0.6f, 6, 0.55f, 0.56f, 0.58f); prop_box(x, f->oy + 26.0f, z, 15.0f, 9.0f, 1.2f, s, c, red[0], red[1], red[2], 1); prop_box(x, f->oy + 19.4f, z, 12.0f, 4.0f, 1.0f, s, c, 0.10f, 0.10f, 0.12f, 1);
     }
     (void)night;
 }
 static void city_strip_signs(const BigoStrip *q) {
-    const BigoFrame *f = &q->at;
+    BigoFrame canopy = q->at, row = q->at, post = q->at; const BigoFrame *f = &canopy; float px, pz; canopy.oy = q->canopy_y; row.oy = q->row_y;
+    bigo_frame_at(f, -70.0f, 3.0f, &px, &pz); post.oy = bigo_city_ground_y(&g_bigo_city, px, pz);
     if (q->plan == BIGO_PLAN_PETROL) {
-        lot_sign(f, -70.0f, 2.3f, 28.6f, 0.62f, "GAS-O", 1.0f, 0.95f, 0.80f); lot_sign(f, -70.0f, 2.4f, 20.6f, 0.36f, "2.19 9", 1.0f, 0.62f, 0.15f);
+        lot_sign(&post, -70.0f, 2.3f, 28.6f, 0.62f, "GAS-O", 1.0f, 0.95f, 0.80f); lot_sign(&post, -70.0f, 2.4f, 20.6f, 0.36f, "2.19 9", 1.0f, 0.62f, 0.15f);
         if (lot_far(f, q->cu, 20.0f) < 330.0f) lot_sign(f, q->cu, q->cv - q->cd * 0.5f - 0.3f, q->ch + 1.75f, 0.20f, "GAS-O     GAS-O     GAS-O", 1, 1, 1);
         static const char *const names[8] = { "LAUNDRY", "VIDEO", "TACOS", "NAILS", "PAWN", "PIZZA", "RECORDS", "DONUTS" };
         static const float neon[4][3] = { { 0.20f, 0.95f, 1.0f }, { 1.0f, 0.30f, 0.70f }, { 1.0f, 0.80f, 0.25f }, { 0.45f, 1.0f, 0.45f } };
         float each = q->row_w / (float)q->row_n;
-        for (int i = 0; i < q->row_n && lot_far(f, q->row_u, q->row_v) < 300.0f; i++) { unsigned h = (q->h >> 4) + (unsigned)i * 3u; const float *c = neon[(h + (unsigned)i) & 3u]; lot_sign(f, q->row_u - q->row_w * 0.5f + each * ((float)i + 0.5f), q->row_v - 5.4f, 13.6f, 0.36f, names[h % 8u], c[0], c[1], c[2]); }
+        for (int i = 0; i < q->row_n && lot_far(f, q->row_u, q->row_v) < 300.0f; i++) { unsigned h = (q->h >> 4) + (unsigned)i * 3u; const float *c = neon[(h + (unsigned)i) & 3u]; lot_sign(&row, q->row_u - q->row_w * 0.5f + each * ((float)i + 0.5f), q->row_v - 5.4f, 13.6f, 0.36f, names[h % 8u], c[0], c[1], c[2]); }
     }
     for (int i = 0; i < q->shops; i++) {
-        const BigoShop *s = &q->shop[i];
+        const BigoShop *s = &q->shop[i]; f = &s->at;
         if (lot_far(f, s->u, s->v) > 420.0f) continue;
         if (s->sign == BIGO_SIGN_PETROL) lot_sign(f, s->u, s->v - 0.3f, 11.6f, 0.26f, "O-MART   OPEN 24 HOURS", 0.80f, 0.16f, 0.10f);
         else if (s->sign == BIGO_SIGN_PARTY) { lot_sign(f, s->u, s->v - 0.4f, 13.1f, 0.42f, "PARTY O", 1.0f, 0.35f, 0.78f); lot_sign(f, s->u - 13.0f, s->v - 0.5f, 8.0f, 0.20f, "SNACKS  ICE", 0.25f, 0.95f, 1.0f); lot_sign(f, s->u + 13.0f, s->v - 0.5f, 8.0f, 0.24f, "OPEN", 1.0f, 0.30f, 0.30f); }
@@ -224,47 +225,10 @@ static void city_strip_signs(const BigoStrip *q) {
     }
 }
 
-/* the ground, textured: pavements round the block, driveways, paths; and the white lines */
-static void lot_flat(const BigoFrame *f, float u0, float u1, float v0, float v1, float up, float d) {
-    float x[2], z[2]; bigo_frame_at(f, u0, v0, &x[0], &z[0]); bigo_frame_at(f, u1, v1, &x[1], &z[1]);
-    city_look_flat(fminf(x[0], x[1]), fminf(z[0], z[1]), fmaxf(x[0], x[1]), fmaxf(z[0], z[1]), f->oy + up, d);
-}
-static void city_lot_ground(const CityLot *q, const CityLookLight *L, float half, float side) {
-    float y = q->houses ? q->house[0].at.oy : q->lot.at.oy, x0 = q->x - half, x1 = q->x + half, z0 = q->z - half, z1 = q->z + half, d = 1.0f / 18.0f;
-    glBindTexture(GL_TEXTURE_2D, g_city_pavement_tex.tex_id); glBegin(GL_QUADS);
-    glColor3f(L->lit[0][0] * 0.98f, L->lit[0][1] * 0.97f, L->lit[0][2] * 0.95f);
-    city_look_flat(x0, z0, x1, z0 + side, y + 0.03f, d); city_look_flat(x0, z1 - side, x1, z1, y + 0.03f, d); city_look_flat(x0, z0 + side, x0 + side, z1 - side, y + 0.03f, d); city_look_flat(x1 - side, z0 + side, x1, z1 - side, y + 0.03f, d);
-    for (int i = 0; i < q->houses; i++) {
-        const BigoHouse *h = &q->house[i];
-        lot_flat(&h->at, h->door - 2.2f, h->door + 2.2f, 0, h->v, 0.05f, d);                                         /* the path to the door */
-        if (h->porch) { float pw = h->w * 0.31f, pu = h->door + (h->u - h->door) * 0.5f; lot_flat(&h->at, pu - pw, pu + pw, h->v - 6.8f, h->v, 0.06f, d); }
-        lot_flat(&h->at, h->gu - 5.4f, h->gu + 5.4f, -side, h->garage ? h->gv : h->v + 12.0f, 0.05f, d);               /* the driveway */
-    }
-    glEnd();
-    if (q->houses) {                                /* the alley between the yards */
-        const BigoFrame *f = &q->house[0].at; float a = q->house[0].lot_d;
-        glBindTexture(GL_TEXTURE_2D, g_city_asphalt_tex.tex_id); glBegin(GL_QUADS); glColor3f(L->lit[0][0] * 0.95f, L->lit[0][1] * 0.95f, L->lit[0][2] * 0.95f);
-        float o = -q->house[0].lot_w * 0.5f; lot_flat(f, o - side, o + 2.0f * half - side, a, a + 10.0f, 0.04f, 1.0f / 20.0f);
-        glEnd();
-    }
-}
-static void city_lot_paint(const BigoStrip *s, const CityLookLight *L) {
-    const BigoFrame *f = &s->at; float k = 1.02f;
-    glColor3f(L->lit[0][0] * k, L->lit[0][1] * k, L->lit[0][2] * k * 0.96f);
-    for (int i = 0; i < s->bays; i++) {
-        float u = s->bay[i].u, v = s->bay[i].v;
-        if (lot_far(f, u, v) > 260.0f) continue;
-        lot_flat(f, u - 4.4f, u - 4.1f, v - 7.0f, v + 7.0f, 0.05f, 1.0f / 9.0f); lot_flat(f, u + 4.1f, u + 4.4f, v - 7.0f, v + 7.0f, 0.05f, 1.0f / 9.0f);
-    }
-    if (s->plan == BIGO_PLAN_PETROL) for (int i = 0; i < 9; i++) lot_flat(f, s->cu - s->cw * 0.5f + 7.0f * (float)i, s->cu - s->cw * 0.5f + 7.0f * (float)i + 3.5f, s->cv - 0.5f, s->cv + 0.5f, 0.05f, 1.0f / 9.0f);
-    else for (int i = 0; i < 9; i++) lot_flat(f, -14.0f + 3.6f * (float)i, -12.2f + 3.6f * (float)i, 86.0f, 93.0f, 0.05f, 1.0f / 9.0f);       /* across to the door */
-    /* the wheel stops */
-}
-
 static void city_lots_draw(const RetroLightingState *lighting, const float *cam) {
     static unsigned seed; static int cx = 1 << 30, cz, seen = -1;
-    if (!g_bigo_active || g_city_look_ready != 1 || phys_scene_id != SCENE_CUSTOM_LEVEL || !g_bigo_city.built) return;
-    const float pitch = (float)g_bigo_city.pitch, half = (float)g_bigo_city.block * 0.5f, side = (half * 2.0f - (float)(g_bigo_city.block - 16)) * 0.5f;
+    if (!city_here() || g_city_look_ready != 1 || phys_scene_id != SCENE_CUSTOM_LEVEL || !g_bigo_city.built) return;
+    const float pitch = (float)g_bigo_city.pitch, half = (float)g_bigo_city.block * 0.5f;
     if (seed != g_bigo_city.seed || cx != g_bigo_city.cbx || cz != g_bigo_city.cbz) {
         seed = g_bigo_city.seed; cx = g_bigo_city.cbx; cz = g_bigo_city.cbz; seen = -1;
         for (int i = 0; i < 49; i++) {
@@ -284,12 +248,7 @@ static void city_lots_draw(const RetroLightingState *lighting, const float *cam)
     CityLookLight L; L.l = lighting; city_look_light(&L);
     float night = city_night(&L);
     glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT | GL_LINE_BIT | GL_POLYGON_BIT | GL_DEPTH_BUFFER_BIT);
-    glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE); glDisable(GL_BLEND); glEnable(GL_TEXTURE_2D); glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(-1.5f, -3.0f);
-    for (int i = 0; i < 49; i++) if ((g_lot[i].houses || g_lot[i].strip) && fabsf(g_lot[i].x - cam[0]) < 520.0f && fabsf(g_lot[i].z - cam[2]) < 520.0f) city_lot_ground(&g_lot[i], &L, half, side);
-    glBindTexture(GL_TEXTURE_2D, g_city_pavement_tex.tex_id); glPolygonOffset(-2.0f, -4.0f); glBegin(GL_QUADS);
-    for (int i = 0; i < 49; i++) if (g_lot[i].strip) city_lot_paint(&g_lot[i].lot, &L);
-    glEnd();
-    glDisable(GL_POLYGON_OFFSET_FILL); glDisable(GL_TEXTURE_2D);
+    glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE); glDisable(GL_BLEND); glDisable(GL_TEXTURE_2D);
     prop_begin(&L, cam);
     for (int i = 0; i < 49; i++) {
         for (int k = 0; k < g_lot[i].houses; k++) {

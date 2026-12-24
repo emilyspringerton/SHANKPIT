@@ -83,12 +83,18 @@ static void box3(float cx, float cy, float cz, float w, float h, float d, float 
     glVertex3f(x0, y0, z1); glVertex3f(x0, y0, z0); glVertex3f(x1, y0, z0); glVertex3f(x1, y0, z1);
     glEnd();
 }
+static const BigoCity *g_lie_of;
+float bigo_client_lie(float x, float z, float cx, float cz) {
+    if (!g_lie_of || !g_lie_of->built) return 0.0f;
+    float d = bigo_city_ground_y(g_lie_of, x, z) - bigo_city_ground_y(g_lie_of, cx, cz);
+    return d > 25.0f || d < -25.0f ? 0.0f : d;
+}
 static void ring3(float x, float y, float z, float rad, float r, float g, float b, float a) {
     glColor4f(r, g, b, a);
     glBegin(GL_LINE_LOOP);
     for (int i = 0; i < 48; i++) {
         float t = (float)i / 48.0f * 6.2831853f;
-        glVertex3f(x + cosf(t) * rad, y, z + sinf(t) * rad);
+        glVertex3f(x + cosf(t) * rad, y + bigo_client_lie(x + cosf(t) * rad, z + sinf(t) * rad, x, z), z + sinf(t) * rad);
     }
     glEnd();
 }
@@ -311,6 +317,7 @@ static GLint g_wv[4];
 static int g_have_world = 0;
 
 void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float hy, float hz, unsigned now_ms) {
+    g_lie_of = c;
     if (!r) return;
     glGetDoublev(GL_MODELVIEW_MATRIX, g_wm); glGetDoublev(GL_PROJECTION_MATRIX, g_wp); glGetIntegerv(GL_VIEWPORT, g_wv);
     g_have_world = 1;
@@ -395,7 +402,7 @@ void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float
             glBegin(GL_LINE_STRIP);
             for (int i = 0; i <= 40; i++) {
                 float u = (float)i / 40.0f * 6.2831853f * f;
-                glVertex3f(b->x + cosf(u) * 6.5f * sc, b->y + 0.25f, b->z + sinf(u) * 6.5f * sc);
+                glVertex3f(b->x + cosf(u) * 6.5f * sc, b->y + 0.25f + bigo_client_lie(b->x + cosf(u) * 6.5f * sc, b->z + sinf(u) * 6.5f * sc, b->x, b->z), b->z + sinf(u) * 6.5f * sc);
             }
             glEnd();
         }

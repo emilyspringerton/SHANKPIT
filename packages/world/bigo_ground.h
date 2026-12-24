@@ -1,0 +1,36 @@
+/* bigo_ground.h -- the ground BIG_O's city stands on: rolling hills.
+ *
+ * Founder 2026-12-24, with a painting: houses up a hill, a road that climbs to them, the towers down on the flat. Before this every
+ * crossing sat on one of five terraces and a street was flat or one ramp, all of it boxes. Now every crossing has its own height, the
+ * streets roll from one to the next, the land between the streets follows them, and whatever is built stands on ground levelled for it.
+ * It is a height every BIGO_GROUND_CELL units (terrain.h's heightfield, which physics.h already knows how to stand on), so it costs none
+ * of the level's 2048 boxes. All of it is a function of (seed, place): numbers in PARENA bigo_city_rules.prn. */
+#ifndef BIGO_GROUND_H
+#define BIGO_GROUND_H
+#include "bigo_city.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define BIGO_GROUND_CELL 4
+#define BIGO_GROUND_N 52                 /* cells from one crossing to the next: 208 / 4 (bigo_city_test holds the rules to it) */
+#define BIGO_GROUND_ROAD 4               /* cells from the middle of a street that are the street's own height, level across */
+
+/* the ground between crossing (bx, bz) and the next ones along +x and +z: (N+1) x (N+1) heights, rows along z. Kept; good until a few
+ * hundred others have been asked for */
+const float *bigo_ground_tile(const BigoCity *c, int bx, int bz);
+/* the land as it would be with nothing built on it (the streets are exact) */
+float bigo_ground_shape(const BigoCity *c, float x, float z);
+/* the window round block (cbx, cbz), as one field of w x w heights from (x0, z0). Good until the next call for another window */
+const float *bigo_ground_field(const BigoCity *c, int cbx, int cbz, int *w, float *x0, float *z0);
+
+/* levelled ground: a rectangle, and its height */
+typedef struct { float x0, z0, x1, z1, y; } BigoPad;
+#define BIGO_PADS_MAX 16
+int bigo_block_pads(const BigoCity *c, int bx, int bz, BigoPad *out);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

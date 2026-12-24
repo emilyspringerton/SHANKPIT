@@ -9,9 +9,15 @@ int bigo_city_block();
 int bigo_city_street();
 int bigo_city_sidewalk();
 int bigo_city_alley();
+int bigo_hill_base(int);
+int bigo_hill_rough(int);
+int bigo_hill_period();
+int bigo_hill_step();
+int bigo_hill_keep_pm(int);
+int bigo_hill_bulge();
+int bigo_pad_margin();
+int bigo_plinth();
 int bigo_city_terrace();
-int bigo_city_levels();
-int bigo_city_noise_period();
 int bigo_city_radius();
 int bigo_city_refresh_m();
 int bigo_city_slack_m();
@@ -74,16 +80,64 @@ int bigo_city_alley(void) {
     return 9;
 }
 
+int bigo_hill_base(int thick __attribute__((unused))) {
+    return (30 - ((thick * 28) / 100));
+}
+
+int bigo_hill_rough(int thick __attribute__((unused))) {
+    return (52 - ((thick * 28) / 100));
+}
+
+int bigo_hill_period(void) {
+    return 3;
+}
+
+int bigo_hill_step(void) {
+    return 20;
+}
+
+int bigo_hill_keep_pm(int district __attribute__((unused))) {
+    if ((district == 0)) {
+    return 600;
+    } else {
+    if ((district == 1)) {
+    return 750;
+    } else {
+    if ((district == 2)) {
+    return 420;
+    } else {
+    if ((district == 3)) {
+    return 650;
+    } else {
+    if ((district == 4)) {
+    return 0;
+    } else {
+    if ((district == 5)) {
+    return 500;
+    } else {
+    return 1000;
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_hill_bulge(void) {
+    return 3;
+}
+
+int bigo_pad_margin(void) {
+    return 13;
+}
+
+int bigo_plinth(void) {
+    return 12;
+}
+
 int bigo_city_terrace(void) {
     return 14;
-}
-
-int bigo_city_levels(void) {
-    return 4;
-}
-
-int bigo_city_noise_period(void) {
-    return 8;
 }
 
 int bigo_city_radius(void) {

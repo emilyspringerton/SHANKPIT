@@ -95,9 +95,6 @@ typedef struct {
     int taken_count;
 } BigoCity;
 
-/* 1 if the PARENA numbers keep the route guarantee (noise slope < 1 level per intersection), else 0 */
-int bigo_city_check_rules(void);
-
 /* A new city: forgets taken pickups. */
 void bigo_city_init(BigoCity *c, unsigned seed);
 
@@ -110,15 +107,14 @@ int bigo_city_build_at(BigoCity *c, CustomLevelData *lvl, float fx, float fz);
 int bigo_city_block_of(const BigoCity *c, float v);
 int bigo_city_needs_refresh(const BigoCity *c, float x, float z);
 
-/* The terrace level of intersection (i, j), and its world height. */
-int bigo_city_level(const BigoCity *c, int i, int j);
+/* How high crossing (i, j) is. (The ground: bigo_ground.h) */
 float bigo_city_intersection_y(const BigoCity *c, int i, int j);
 /* The district of block (bx, bz). */
 int bigo_city_district_of(const BigoCity *c, int bx, int bz);
 
 /* Where a run starts: the middle of intersection (0, 0), on its surface. */
-/* The street surface under (x, z): 1 and *y when (x, z) is on a street or a crossing (the ramps included), 0 inside
- * a block. Exact (the same numbers emit_street lays down); the zombie director's floor hook. */
+/* The street surface under (x, z): 1 and *y when (x, z) is on a street or a crossing, 0 inside a block. Exactly what
+ * physics.h stands you on; the zombie director's floor hook. */
 int bigo_city_street_y(const BigoCity *c, float x, float z, float *y);
 /* the ground under (x, z) anywhere: the street, or the block's own floor (what stands on the block is not looked at) */
 float bigo_city_ground_y(const BigoCity *c, float x, float z);
