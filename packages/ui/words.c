@@ -1601,7 +1601,15 @@ char * words_page_11(int i __attribute__((unused)), int l __attribute__((unused)
     if ((i == 376)) {
     return say_in(l, "SUBURBS", "SUBURBIOS", "BANLIEUE", "VORSTADT", "SUBÚRBIOS", "郊区", "郊區", "郊外", "교외", "ชานเมือง", "NGOẠI Ô", "PINGGIRAN KOTA", "उपनगर");
     } else {
+    if ((i == 377)) {
+    return say_in(l, "ARCADE", "ARCADE", "ARCADE", "ARCADE", "ARCADE", "街机", "街機", "アーケード", "아케이드", "อาร์เคด", "ARCADE", "ARKADE", "आर्केड");
+    } else {
+    if ((i == 378)) {
+    return say_in(l, "STORY", "HISTORIA", "HISTOIRE", "GESCHICHTE", "HISTÓRIA", "剧情", "劇情", "ストーリー", "스토리", "เนื้อเรื่อง", "CỐT TRUYỆN", "CERITA", "कहानी");
+    } else {
     return "";
+    }
+    }
     }
     }
     }
@@ -1630,7 +1638,7 @@ char * words_page_11(int i __attribute__((unused)), int l __attribute__((unused)
 }
 
 int words_count(void) {
-    return 377;
+    return 379;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {

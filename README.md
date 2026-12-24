@@ -134,7 +134,7 @@ fighter select, plus PARENA's per-slot behaviour test). Quest 13 is repeatable (
 fighter). Seen in the real client under Xvfb; not played on Windows itself.
 
 ## Boot behaviour (2026-10-16, 2026-11-08, 2026-12-21)
-**Since 2026-12-21 `./bin/shank_lobby` boots onto a bare menu: PLAY**, which starts a BIG_O run, and since 2026-12-23
+**Since 2026-12-21 `./bin/shank_lobby` boots onto a bare menu: ARCADE** (it was PLAY until 2026-12-24), which starts a BIG_O run, and since 2026-12-23
 **RUNS**, the runs you have played, to watch again (founder: "just
 have 1 button for now play thats all we need just play"). Click it or press Enter. Esc on the run's death screen comes
 back to it. The old menu (QUEUE / STORY / TRAINING / CONSTRUCT, CUSTOMIZE, the LOGIN / SETTINGS / APPS corner buttons)
@@ -174,7 +174,7 @@ are basically trapped in it can repeat forever in all directions ... terrainific
 always reach the top of the level ... slap deadweight 2 right into it as the roguelike upgrade element ... delivered as
 an arcade machine in the construct".
 
-**Play:** run `bin/shank_lobby` and press **PLAY** (the whole menu since 2026-12-21). You can also use the **BIG O**
+**Play:** run `bin/shank_lobby` and press **ARCADE** (called PLAY until 2026-12-24). You can also use the **BIG O**
 machine in the CONSTRUCT hub (F; `SHANKPIT_FULL_MENU=1 bin/shank_lobby` boots there) or `bin/shank_lobby --no-level
 --bigo` (`SHANKPIT_BIGO_SEED=0x5EED` fixes the city). Choose one of three Ultimates (1/2/3). The zombie director's horde
 comes for you, and from 45 s the **Giant Zombie Bugs** come too. **Your backpack fires when you do**
@@ -340,7 +340,7 @@ second the run has lasted (90,000 at most). Nothing takes more than 700 off him 
 - Seen in the Linux client only. Not played by hand, not heard, not run on a tablet or on Windows.
 
 **Languages** (founder, 2026-12-23: "Add buttons to the main menu for the translations start with a few", then "a thoughtful and demure
-collection of the asian languages"). Under PLAY and RUNS on the main menu there is a button for each of 13, in its own letters: English,
+collection of the asian languages"). Under ARCADE and RUNS on the main menu there is a button for each of 13, in its own letters: English,
 Spanish, French, German, Brazilian Portuguese, Simplified and Traditional Chinese, Japanese, Korean, Thai, Vietnamese, Indonesian, Hindi. Click one, or reach it with the arrow
 keys and ENTER, and the menus, BIG_O, the runs you watch and the pause menu are in it, now and the next time you start.
 
@@ -411,7 +411,7 @@ mode after play". **Offline for now, against a bot.** Start it with `bin/shank_l
 - **Limits:** not online yet, not play-tested by hand, heroes not balanced (THE MORRIGAN, MICHAEL and GUNNR win most in the bot matches, which are
   few). Plan: `docs/BIGO_WAR_NORTHSTAR.md`.
 
-**The match HUD** (PLAY and APOCALYPSE_CITY; founder: "less overlapping text more like wow"): your portrait with health and shield just left
+**The match HUD** (ARCADE and APOCALYPSE_CITY; founder: "less overlapping text more like wow"): your portrait with health and shield just left
 of the crosshair (your rival's on the right), a round minimap with a tracker under it, icon buttons with a cooldown sweep, pictures of the guns on the action bar. `apps/lobby/src/game_hud.c`.
 
 **The Men (founder 2026-12-22: "this isnt a stealth game it turns out the men can just be a hard enemy that comes and tries to
@@ -710,7 +710,7 @@ view and pauses BRAWLPIT."* Since 2026-12-22 it starts minimized (*"can we start
 
 | Keys | What happens |
 |---|---|
-| (entering a world) | BRAWLPIT loads minimized: paused behind the world, at its title screen. PLAY and APOCALYPSE_CITY hide the "Shift+M" hint; the key still works |
+| (entering a world) | BRAWLPIT loads minimized: paused behind the world, at its title screen. ARCADE and APOCALYPSE_CITY hide the "Shift+M" hint; the key still works |
 | **Shift+M** | BRAWLPIT <-> the world. Leaving mid-fight opens BRAWLPIT's own pause menu; the world shows a "resume / close" hint |
 | **Shift+X** (world view) | closes BRAWLPIT; **Shift+M** then loads a fresh one |
 | **Ctrl+Shift+J** (Cmd+Option+J on macOS) | BRAWLPIT's PARENA source (`bp_level.prn`) in the editor overlay; Escape goes back into the game. Dev boxes only: needs `../PARENA` |

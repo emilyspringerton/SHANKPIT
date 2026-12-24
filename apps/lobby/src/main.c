@@ -3551,7 +3551,7 @@ typedef enum {
     LOBBY_LAB,       /* SECTION 592 (card #508): the BIG_O lab level */
     LOBBY_EDITMAP,   /* kanban #517/#530: EDIT MAP mode */
     LOBBY_CONSTRUCT, /* SECTION 638 ARCADE-0: the CONSTRUCT hub (the arcade cabinet), a top-level tile outside SURVIVAL */
-    LOBBY_PLAY,      /* BIG_O 2026-12-21: the one button -- a BIG_O run */
+    LOBBY_PLAY,      /* BIG_O 2026-12-21: a BIG_O run. Since 2026-12-24 it is called ARCADE; the other way to play is STORY */
     LOBBY_COUNT
 } LobbyAction;
 
@@ -3583,7 +3583,7 @@ static const char *LOBBY_LABELS[LOBBY_COUNT] = {
     "LAB",
     "EDIT MAP",
     "CONSTRUCT",
-    "PLAY"
+    "ARCADE"
 };
 
 // APPS page -- founder real-time, 2026-09-22 (SHANKPIT_OS_NORTHSTAR.md): "we need the games
@@ -3618,7 +3618,7 @@ static const char *APPS_LABELS[APP_COUNT] = {
     "ZOMBIES",
     "PELLEGRINO",
     "NOCK",
-    "ARCADE",
+    "CONSTRUCT",
 };
 
 // lobby_page -- 0 = GAMES (the original single page, untouched), 1 = APPS (new), 2 = CUSTOMIZE
@@ -6880,7 +6880,7 @@ static int lobby_menu_count() {
     if (ui_use_server && ui_state.entry_count > 0) {
         return ui_state.entry_count + 1;
     }
-    if (menu_play_only()) return 2;   /* PLAY, and the runs you played. APOCALYPSE_CITY is shelved (founder 2026-12-23) until BIG_O is sorted out: --apoc only */
+    if (menu_play_only()) return 2;   /* ARCADE (founder 2026-12-24: "lets name the current mode ARCADE"), and the runs you played. APOCALYPSE_CITY is shelved (founder 2026-12-23) until BIG_O is sorted out: --apoc only */
     return GAMES_VIS_COUNT + 1;
 }
 
@@ -6926,7 +6926,7 @@ static const char *lobby_menu_label(int idx) {
         }
         return "";
     }
-    if (menu_play_only() && !ui_use_server) return idx == 0 ? tr("PLAY") : idx == 1 ? tr("RUNS") : "";
+    if (menu_play_only() && !ui_use_server) return idx == 0 ? tr("ARCADE") : idx == 1 ? tr("RUNS") : "";
     if (idx == last_idx) {
         return "CUSTOMIZE";
     }
@@ -18754,7 +18754,7 @@ static int lobby_osm_ready(void) { return osm_ready(); }
 static void lobby_osm_draw(int menu_count) {
     const char *labels[24];
     int n = menu_count < 24 ? menu_count : 24;
-    int ours = menu_play_only() && lobby_page == 0 && !ui_use_server;     /* PLAY and RUNS, in letters PELLEGRINO's font does not have */
+    int ours = menu_play_only() && lobby_page == 0 && !ui_use_server;     /* ARCADE and RUNS, in letters PELLEGRINO's font does not have */
     for (int i = 0; i < n; i++) labels[i] = ours ? "" : lobby_menu_label(i);
     osm_draw(labels, n, lobby_selection);
     for (int i = 0; i < n && ours; i++) {                                 /* the tiles are 35 high, from 495 up */
