@@ -109,7 +109,7 @@ int bigo_cars_put(BigoRun *r, ServerState *s, unsigned key, int kind, int livery
     for (int k = 0; k < MAX_BUGGIES; k++) {
         BuggyState *b = &s->buggies[k];
         if (!b->active || !c->mine[k] || b->occupant_player_id >= 0) continue;
-        if (c->home[k] == key || (fabsf(b->x - x) < 9.0f && fabsf(b->z - z) < 9.0f)) { b->active = 0; c->mine[k] = 0; }
+        if ((key && c->home[k] == key) || (fabsf(b->x - x) < 9.0f && fabsf(b->z - z) < 9.0f)) { b->active = 0; c->mine[k] = 0; }
     }
     for (int k = 0; k < MAX_BUGGIES && slot < 0; k++) if (!s->buggies[k].active) slot = k;
     if (slot < 0) for (int k = 0; k < MAX_BUGGIES; k++) {      /* the street is full: the one furthest away goes */
@@ -433,7 +433,7 @@ static void park_lots(BigoCars *c, ServerState *s, const BigoCity *city, unsigne
     const PlayerState *h = &s->players[0];
     int hx = bigo_city_block_of(city, h->x), hz = bigo_city_block_of(city, h->z), live = 0;
     for (int k = 0; k < MAX_BUGGIES; k++) live += c->mine[k] && s->buggies[k].active && c->home[k] && !c->foe[k];
-    while (live < bigo_car_max() + bigo_lot_car_max()) {
+    while (live < (c->most ? c->most : bigo_car_max() + bigo_lot_car_max())) {
         BigoCarSpot best = { 0 }; float bd = 1e18f; int slot = -1;
         for (int k = 0; k < MAX_BUGGIES && slot < 0; k++) if (!s->buggies[k].active) slot = k;
         if (slot < 0) return;
@@ -455,13 +455,13 @@ static void park_lots(BigoCars *c, ServerState *s, const BigoCity *city, unsigne
 
 static void park_streets(BigoCars *c, ServerState *s, const BigoCity *city, unsigned seed, unsigned now_ms) {
     const PlayerState *h = &s->players[0];
-    int live = 0;
+    int live = 0, all = c->most ? c->most / 2 : bigo_car_max();
     for (int k = 0; k < MAX_BUGGIES; k++) live += c->mine[k] && s->buggies[k].active && c->home[k] && !c->foe[k];
     float P = (float)city->pitch, half = (float)city->street * 0.5f, B = (float)city->block;
     int hi = (int)floorf(h->x / P + 0.5f), hj = (int)floorf(h->z / P + 0.5f);
-    for (int di = -2; di <= 1 && live < bigo_car_max(); di++)
-        for (int dj = -2; dj <= 1 && live < bigo_car_max(); dj++)
-            for (int axis = 0; axis < 2 && live < bigo_car_max(); axis++) {
+    for (int di = -2; di <= 1 && live < all; di++)
+        for (int dj = -2; dj <= 1 && live < all; dj++)
+            for (int axis = 0; axis < 2 && live < all; axis++) {
                 int i = hi + di, j = hj + dj, first = i == 0 && j == 0 && axis == 1;
                 unsigned key = street_key(i, j, axis), hh = h32(seed ^ key * 2654435761u);
                 if (!first && (int)(hh % 100u) >= bigo_car_block_pct()) continue;

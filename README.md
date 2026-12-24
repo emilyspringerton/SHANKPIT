@@ -177,6 +177,8 @@ The same engine, city and fighting as ARCADE below, without the run: no draft, n
 - **Money:** you start with $120. Taxi fares pay, and crates, shrines, The Men's wallets, BIG RIG and THE DUCK. Stand in a shop and press
   E (or tap the hand): supermarkets, petrol stations and corner shops sell food, armour and a repair; the party store (pink on the map)
   sells a shotgun $350, rifle $500, sniper $900, katana $1,600 and launcher $4,000. You begin with the knife, the hammer and a magnum.
+- **Traffic:** people drive about, up to four near you by day. They stop for you and honk. **F** beside one that is slow or standing takes the
+  car and leaves them in the road (`packages/simulation/bigo_traffic.c`, `make test-bigo-traffic`).
 - **Heat:** five wrenches under the clock. Killing people, blowing up cars and pumps and shooting in earshot fill them, and that many of
   The Men come, on foot and in cars. Get out of their sight and they search where they last saw you; the wrenches blink, then go out.
 - **Day and night:** citizens by day and hardly a zombie; after dark the other way round. Killed zombies are biomatter, and E with the

@@ -40,6 +40,16 @@ int story_car_kind();
 int story_car_paint();
 int story_car_near();
 int story_heal();
+int traffic_cars(int);
+int traffic_parked();
+int traffic_kmh();
+int traffic_turn_kmh();
+int traffic_scared_kmh();
+int traffic_scared_ms();
+int traffic_lane_cu();
+int traffic_take_kmh();
+int traffic_patience_ms();
+int traffic_turn(int);
 
 int story_city(void) {
     return 18520;
@@ -115,7 +125,7 @@ int story_zombies(int phase __attribute__((unused)), int day __attribute__((unus
     } else {
     if ((phase == 1)) {
     if ((day == 1)) {
-    return 1;
+    return 0;
     } else {
     return 3;
     }
@@ -169,7 +179,11 @@ int story_crime(int what __attribute__((unused))) {
     if ((what == 4)) {
     return 7;
     } else {
+    if ((what == 5)) {
+    return 30;
+    } else {
     return 0;
+    }
     }
     }
     }
@@ -351,5 +365,57 @@ int story_car_near(void) {
 
 int story_heal(void) {
     return 100;
+}
+
+int traffic_cars(int phase __attribute__((unused))) {
+    if ((phase == 0)) {
+    return 3;
+    } else {
+    if ((phase == 1)) {
+    return 4;
+    } else {
+    if ((phase == 2)) {
+    return 4;
+    } else {
+    return 2;
+    }
+    }
+    }
+}
+
+int traffic_parked(void) {
+    return 8;
+}
+
+int traffic_kmh(void) {
+    return 42;
+}
+
+int traffic_turn_kmh(void) {
+    return 19;
+}
+
+int traffic_scared_kmh(void) {
+    return 88;
+}
+
+int traffic_scared_ms(void) {
+    return 9000;
+}
+
+int traffic_lane_cu(void) {
+    return 450;
+}
+
+int traffic_take_kmh(void) {
+    return 34;
+}
+
+int traffic_patience_ms(void) {
+    return 4200;
+}
+
+int traffic_turn(int roll __attribute__((unused))) {
+    return ((roll < 56) ? 0 : ((roll < 80) ? 1 : 2));
 }
 

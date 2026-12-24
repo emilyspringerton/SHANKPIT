@@ -134,6 +134,7 @@ typedef struct {
 #define BIGO_CARS_SPENT 16
 typedef struct {
     int opened;                          /* the first streets have been parked */
+    int most;                            /* no more than this many parked at a time; 0 = as many as ever */
     unsigned next_park_ms;
     unsigned char mine[MAX_BUGGIES];     /* a car this run parked */
     unsigned home[MAX_BUGGIES];          /* the street it stood in */
@@ -366,6 +367,9 @@ void bigo_job_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned no
 int  bigo_job_use(BigoRun *r, unsigned now_ms);
 int  bigo_job_check(BigoRun *r, ServerState *s, unsigned now_ms);                                  /* Q: look into the case. The first time only asks */
 void bigo_job_woke(BigoRun *r, unsigned now_ms);
+void bigo_traffic_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsigned now_ms);            /* people driving about (bigo_traffic.h), by bigo_story_tick */
+int  bigo_traffic_take(BigoRun *r, ServerState *s, float reach, unsigned now_ms);                  /* F: the slot of the car you may get into now; whoever was in it is out */
+void bigo_traffic_clear(BigoRun *r, ServerState *s);
 int  bigo_story_sleep_to(const ServerState *s);                                                    /* the hour your bed takes you to now */
 
 /* the cars. tick is called by bigo_run_tick */

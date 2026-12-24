@@ -5406,7 +5406,7 @@ static void story_begin(unsigned now_ms); static void story_frame(unsigned now_m
 static Uint32 g_ap_mouse; static int g_wm_swallow;      /* (both further down) */
 static int lobby_start_bigo_city(unsigned seed, int story) {
     if ((SDL_GetMouseState(NULL, NULL) | g_ap_mouse) & SDL_BUTTON(SDL_BUTTON_LEFT)) g_wm_swallow |= 1;      /* the click on the menu is not a shot */
-    if (g_bigo_active && g_bigo.story.on) story_keep();
+    if (g_bigo_active && g_bigo.story.on) { story_keep(); bigo_traffic_clear(&g_bigo, &local_state); }
     bigo_tape_stop(&g_bigo, BIGO_TAPE_LEFT);   /* R before the last one had rolled to its end */
     if (!seed) seed = (unsigned)time(NULL) ^ (SDL_GetTicks() * 2654435761u);
     if (story) seed = (unsigned)story_city();
@@ -16011,6 +16011,14 @@ static int autopilot_frame(void) {
         } else if (!strcmp(st->act, "goto")) {      /* x,y,z,yaw: be there */
             PlayerState *gp = &local_state.players[0]; float gx, gy, gz, gw;
             if (sscanf(st->arg, "%f,%f,%f,%f", &gx, &gy, &gz, &gw) == 4) { gp->x = gx; gp->y = gy; gp->z = gz; gp->yaw = gw; gp->vx = gp->vy = gp->vz = 0; cam_yaw = norm_yaw_deg(gw); cam_pitch = 0.0f; if (g_bigo_active) bigo_city_apply(gx, gz, 1); }
+        } else if (!strcmp(st->act, "traffic")) {      /* ahead,right: stand so far in front of somebody who is driving about, and look at them */
+            float ahead = 20, right = 6; sscanf(st->arg, "%f,%f", &ahead, &right);
+            for (int k = 0; k < MAX_BUGGIES; k++) if (g_bigo.story.traffic.d[k].man) {
+                const BuggyState *tb = &local_state.buggies[k]; PlayerState *gp = &local_state.players[0]; float ra = -tb->yaw * 0.0174533f, y;
+                gp->x = tb->x + sinf(ra) * ahead + cosf(ra) * right; gp->z = tb->z - cosf(ra) * ahead + sinf(ra) * right; if (bigo_city_street_y(&g_bigo_city, gp->x, gp->z, &y)) gp->y = y; else gp->y = tb->y;
+                gp->vx = gp->vy = gp->vz = 0; gp->yaw = atan2f(-(tb->x - gp->x), -(tb->z - gp->z)) * 57.2958f; cam_yaw = norm_yaw_deg(gp->yaw); cam_pitch = 0.0f; bigo_city_apply(gp->x, gp->z, 1);
+                printf("[AUTOPILOT] traffic: car %d at %.0f,%.0f,%.0f, %d km/h\n", k, tb->x, tb->y, tb->z, bigo_cars_kmh(tb)); break;
+            }
         } else if (!strcmp(st->act, "heat")) {      /* STORY: that much heat, and nobody has seen you for a while */
             g_bigo.story.heat = atoi(st->arg); g_bigo.story.seen_ms = SDL_GetTicks() - 60000u;
         } else if (!strcmp(st->act, "where")) {
@@ -22867,6 +22875,9 @@ int main(int argc, char* argv[]) {
                         } else if (near_d && near_d->occupant_player_id < 0) {
                             drone_try_enter(p0, near_d);
                             p0->vehicle_cooldown = 30;
+                        } else if (g_bigo_active && g_bigo.story.on) {      /* STORY: the nearest one, whoever is in it */
+                            int bk = bigo_traffic_take(&g_bigo, &local_state, 14.0f, SDL_GetTicks());
+                            if (bk >= 0) { buggy_try_enter(p0, &local_state.buggies[bk]); p0->vehicle_cooldown = 30; }
                         } else if (near_b && near_b->occupant_player_id < 0 && !(g_bigo_active && near_b->health <= 0)) {
                             buggy_try_enter(p0, near_b);
                             p0->vehicle_cooldown = 30;

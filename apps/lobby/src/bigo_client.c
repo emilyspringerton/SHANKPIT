@@ -718,6 +718,7 @@ static void draw_cards(const BigoRun *r, const ServerState *s, unsigned now_ms) 
 
 const char *bigo_client_shield_note = "";     /* main.c says: the shield's own clock, the scent canister's */
 unsigned bigo_client_scent_ms = 0;
+int traffic_take_kmh(void);
 void bigo_client_car_hud(const BigoRun *r, const ServerState *s, unsigned now_ms) {
     if (!r || r->phase != BIGO_PHASE_PLAY) return;
     const PlayerState *h = &s->players[0];
@@ -733,12 +734,16 @@ void bigo_client_car_hud(const BigoRun *r, const ServerState *s, unsigned now_ms
         rect2d(540, 160, 200.0f * (hull < 0.0f ? 0.0f : hull > 1.0f ? 1.0f : hull), 8, hull < 0.35f ? 1.0f : 0.4f, hull < 0.35f ? 0.3f : 0.9f, 0.3f, 0.95f);
         text2d_c(hull <= 0.25f && ((now_ms / 250u) & 1u) ? "GET OUT  F   SHE IS GOING TO BLOW" : "F  OUT   SPACE  HANDBRAKE", 640, 150, 1.4f, 0.85f, 0.85f, 0.9f);
     } else if (!h->in_vehicle) {
+        int near_ = 0; float bd = 14.0f * 14.0f;
         for (int i = 0; i < MAX_BUGGIES; i++) {
             const BuggyState *b = &s->buggies[i];
             if (!b->active || !b->susp || b->health <= 0) continue;
-            float dx = b->x - h->x, dy = b->y - h->y, dz = b->z - h->z;
-            if (dx * dx + dy * dy + dz * dz < 14.0f * 14.0f) { text2d_c("F  DRIVE", 640, 260, 2.4f, 1.0f, 1.0f, 1.0f); break; }
+            float dx = b->x - h->x, dy = b->y - h->y, dz = b->z - h->z, d2 = dx * dx + dy * dy + dz * dz;
+            if (d2 >= bd) continue;
+            if (b->occupant_player_id >= 0 && (!r->story.on || !r->story.traffic.d[i].man || bigo_cars_kmh(b) > traffic_take_kmh())) { if (!r->story.on) { near_ = 1; bd = d2; } continue; }
+            near_ = b->occupant_player_id >= 0 ? 2 : 1; bd = d2;
         }
+        if (near_) text2d_c(near_ == 2 ? "F  TAKE THE CAR" : "F  DRIVE", 640, 260, 2.4f, 1.0f, 1.0f, 1.0f);
     }
     end2d();
 }

@@ -15,6 +15,7 @@
 #define SHANKPIT_BIGO_STORY_H
 
 #include "bigo_job.h"
+#include "bigo_traffic.h"
 
 #define BIGO_SHELF 3
 #define BIGO_GOOD_GUN 10                               /* + the weapon */
@@ -23,7 +24,7 @@ enum { BIGO_AT_NOWHERE = 0, BIGO_AT_BED, BIGO_AT_SHOP, BIGO_AT_JOB };
 /* what of ARCADE there is in it (story-has) */
 enum { BIGO_HAS_PACK = 0, BIGO_HAS_LEVELS, BIGO_HAS_RIVALS, BIGO_HAS_BUGS, BIGO_HAS_DUCK, BIGO_HAS_RIG, BIGO_HAS_STRAINS };
 enum { BIGO_DID_FARE = 1, BIGO_DID_GUN = 2, BIGO_DID_LOST = 4, BIGO_DID_SLEPT = 8 };       /* the first things there are to do */
-enum { BIGO_CRIME_CITIZEN = 0, BIGO_CRIME_MAN, BIGO_CRIME_CAR, BIGO_CRIME_PUMP, BIGO_CRIME_SHOT };
+enum { BIGO_CRIME_CITIZEN = 0, BIGO_CRIME_MAN, BIGO_CRIME_CAR, BIGO_CRIME_PUMP, BIGO_CRIME_SHOT, BIGO_CRIME_TAKE };
 
 typedef struct {
     int on;                                            /* STORY; 0 is ARCADE, and nothing below means anything */
@@ -44,6 +45,7 @@ typedef struct {
     float kerb_x, kerb_y, kerb_z, kerb_yaw; unsigned kerb_key;      /* there */
     int fares, deaths, hunted;                         /* for the record: fares paid, times you woke up, the most stars */
     int did;                                           /* BIGO_DID_*, for good */
+    BigoTraffic traffic;                               /* people driving about (bigo_traffic.h) */
     BigoJob job;                                       /* the mission there is (bigo_job.h) */
     unsigned next_look_ms;
     int citizens_was, men_was, wrecked_was, blown_was, crates_was, shrines_was, fares_was, rig_was, duck_was;

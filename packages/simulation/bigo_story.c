@@ -14,7 +14,7 @@ int story_home_block_x(void); int story_home_block_z(void); int story_home_house
 int story_has(int, int); int story_secs(int); int story_zombies(int, int); int story_citizens(int); int story_men_idle(int);
 int story_crime(int); int story_heat_max(void); int story_stars(int); int story_star_at(int); int story_cool(int); int story_cool_after_ms(void); int story_blind_after_ms(void);
 int story_purse(void); int story_fare_cash(int); int story_crate_cash(void); int story_shrine_cash(void); int story_wallet_cash(int); int story_boss_cash(void); int story_bill(int); int story_owned(int);
-int job_count(void); int story_good_price(int); int story_shelf(int, int); int story_guns(void); int story_car_kind(void); int story_car_paint(void); int story_car_near(void); int street_car_kinds(void); int story_gun_order(int); int story_heal(void);
+int job_count(void); int story_good_price(int); int story_shelf(int, int); int story_guns(void); int story_car_kind(void); int story_car_paint(void); int story_car_near(void); int traffic_parked(void); int street_car_kinds(void); int story_gun_order(int); int story_heal(void);
 
 static int phase_of(const ServerState *s) { return (int)day_night_clock_phase(&s->story_clock); }
 int bigo_story_has(const BigoRun *r, const ServerState *s, int what) { return !r->story.on || story_has(what, phase_of(s)); }
@@ -225,6 +225,7 @@ void bigo_story_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms
     int car = bigo_cars_driven(s); if (car >= 0) t->car = car + 1;
     look(r, s, city, now_ms);
     bigo_job_tick(r, s, city, now_ms);
+    bigo_traffic_tick(r, s, city, now_ms);
 }
 /* where you are */
 static void look(BigoRun *r, const ServerState *s, const BigoCity *city, unsigned now_ms) {
@@ -266,7 +267,7 @@ void bigo_story_wake(BigoRun *r, ServerState *s, int died, unsigned now_ms) {
 void bigo_story_start(BigoRun *r, ServerState *s, const BigoCity *city, const char *saved, unsigned now_ms) {
     BigoStory *t = &r->story;
     memset(t, 0, sizeof *t);
-    t->on = 1; t->day = 1; t->money = story_purse(); t->own_kind = story_car_kind(); t->own_livery = 2 + story_car_paint();
+    t->on = 1; t->day = 1; t->money = story_purse(); t->own_kind = story_car_kind(); t->own_livery = 2 + story_car_paint(); r->cars.most = traffic_parked();
     for (int w = 0; w < MAX_WEAPONS; w++) if (story_owned(w)) t->owns |= 1u << w;
     r->part[BIGO_PART_LASER] = 0; r->choice_count = 0; r->ult = -1;
     int minutes = story_first_hour() * 60;
@@ -293,7 +294,7 @@ void bigo_story_start(BigoRun *r, ServerState *s, const BigoCity *city, const ch
     if (t->owns >> WPN_MISSILE & 1u) r->launcher = 1;
     int at = day_night_clock_minute_of_day(&s->story_clock);
     day_night_clock_tick(&s->story_clock, (minutes - at + 1440) % 1440);
-    t->secs = story_secs(t->day);
+    t->secs = story_secs(t->day); witness_ai_set_zombie_target(story_zombies(phase_of(s), t->day));
     bigo_story_home(city, t);
     bigo_story_wake(r, s, 0, now_ms);
 }

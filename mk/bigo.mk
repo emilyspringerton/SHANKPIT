@@ -1,6 +1,6 @@
 # BIG_O -- the arcade roguelike (2026-12-21): the procedural city (packages/world/bigo_city.c) and the run with its
 # backpack that fires when you do (packages/simulation/bigo_run.c). Sources are on LOBBY_SRC in the Makefile.
-BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_rig.c packages/simulation/bigo_rig_rules.c packages/simulation/bigo_duck.c packages/simulation/bigo_duck_rules.c packages/simulation/bigo_taxi.c packages/simulation/taxi_rules.c packages/simulation/bigo_story.c packages/simulation/story_rules.c packages/simulation/bigo_job.c packages/simulation/story_jobs.c packages/simulation/sword_rules.c packages/simulation/sword_legend_rules.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_pumps.c packages/simulation/street_car_rules.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
+BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_rig.c packages/simulation/bigo_rig_rules.c packages/simulation/bigo_duck.c packages/simulation/bigo_duck_rules.c packages/simulation/bigo_taxi.c packages/simulation/taxi_rules.c packages/simulation/bigo_story.c packages/simulation/story_rules.c packages/simulation/bigo_job.c packages/simulation/bigo_traffic.c packages/simulation/story_jobs.c packages/simulation/sword_rules.c packages/simulation/sword_legend_rules.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_pumps.c packages/simulation/street_car_rules.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
 BIGO_TAPE_SRC := packages/simulation/run_tape.c packages/simulation/bigo_tape.c packages/simulation/run_tape_rules.c
 BIGO_CITY_SRC := packages/world/bigo_city.c packages/world/bigo_props.c packages/world/bigo_lots.c packages/world/bigo_ground.c packages/simulation/bigo_city_rules.c packages/world/terrain.c
 
@@ -77,6 +77,14 @@ test-bigo-story: | $(BIN_DIR)
 	./$(BIN_DIR)/bigo_story_test
 regen-story-rules:
 	scripts/gen_story_rules.sh
+
+# People driving about in it: in their lane, round the corners, stopping for you, and out of the car when you want it.
+.PHONY: test-bigo-traffic
+test-bigo-traffic: | $(BIN_DIR)
+	$(MAKE) --no-print-directory $(WAI_ASAN_OBJS)
+	$(CC) $(WAI_ASAN_FLAGS) -Wno-unused-function packages/simulation/bigo_traffic_test.c $(BIGO_RUN_SRC) packages/simulation/rally_rules.c packages/simulation/shield_regen_rules.c \
+	  $(BIGO_CITY_SRC) $(WAI_ASAN_OBJS) -o $(BIN_DIR)/bigo_traffic_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_traffic_test
 
 # Taxi missions (bigo_taxi.c, PARENA taxi_rules): who waits, the way there, the clock and the pay, driven in every kind of car. Seconds.
 .PHONY: test-bigo-taxi regen-taxi-rules

@@ -72,6 +72,12 @@ static void story_frame(unsigned now_ms) {
             int who = job_who(j->say) & 3; said = j->say; said_ms = j->say_ms; audio_play_tone(hz[who], ms[who], who == 3 ? 0.30f : 0.16f);
         }
     }
+    for (int k = 0; k < MAX_BUGGIES; k++) {      /* somebody is waiting for somebody to get out of the road */
+        static unsigned honked[MAX_BUGGIES]; const BigoDriver *d = &t->traffic.d[k]; const BuggyState *b = &local_state.buggies[k];
+        if (!d->man || d->honk_ms == honked[k]) continue;
+        honked[k] = d->honk_ms; float dx = b->x - hero->x, dz = b->z - hero->z, far_ = sqrtf(dx * dx + dz * dz);
+        if (d->honk_ms && far_ < 110.0f) { int hz = 330 + 24 * (b->street % 5); float gain = 0.34f * (1.0f - far_ / 110.0f); audio_play_tone(hz, 300, gain); audio_play_tone(hz * 5 / 4, 300, gain * 0.8f); }
+    }
     /* a gun you have not got does not come to your hand */
     if (!bigo_story_owns(&g_bigo, wpn_req)) wpn_req = hero->current_weapon;
     if (!bigo_story_owns(&g_bigo, wpn_req)) wpn_req = WPN_KNIFE;

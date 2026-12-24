@@ -1940,7 +1940,11 @@ char * words_page_14(int i __attribute__((unused)), int l __attribute__((unused)
     if ((i == 452)) {
     return say_in(l, "FIND", "BUSCAR", "À TROUVER", "FINDEN", "ACHAR", "寻找", "尋找", "探す", "찾기", "ตามหา", "TÌM", "CARI", "ढूँढो");
     } else {
+    if ((i == 453)) {
+    return say_in(l, "F  TAKE THE CAR", "F  ROBAR EL COCHE", "F  PRENDRE LA VOITURE", "F  AUTO NEHMEN", "F  PEGAR O CARRO", "F  抢车", "F  搶車", "F  車を奪う", "F  차 뺏기", "F  ยึดรถ", "F  CƯỚP XE", "F  AMBIL MOBILNYA", "F  गाड़ी छीनो");
+    } else {
     return "";
+    }
     }
     }
     }
@@ -1949,7 +1953,7 @@ char * words_page_14(int i __attribute__((unused)), int l __attribute__((unused)
 }
 
 int words_count(void) {
-    return 453;
+    return 454;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {

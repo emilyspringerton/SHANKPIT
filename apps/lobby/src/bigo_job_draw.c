@@ -61,8 +61,9 @@ void bigo_job_draw_hud(const BigoRun *r, const BigoCity *c, const GLdouble mv[16
     const BigoJob *j = &r->story.job; char b[64];
     if (!r->story.on || !j->placed) return;
     if (r->phase == BIGO_PHASE_PLAY && !r->taxi.riding) {
+        float far_ = sqrtf((r->hx - j->who_x) * (r->hx - j->who_x) + (r->hz - j->who_z) * (r->hz - j->who_z));      /* (from farther off she is only a dot on the map) */
         if (j->on && (r->hx - j->door_x) * (r->hx - j->door_x) + (r->hz - j->door_z) * (r->hz - j->door_z) > 14.0f * 14.0f) bigo_mark_way(c, mv, pr, r->hx, r->hz, r->taxi.at_wheel ? r->taxi.yaw : 999.0f, j->door_x, j->door_y + 12.0f, j->door_z, INK, now_ms);
-        else if (!j->on && j->state == 0 && j->who && (r->hx - j->who_x) * (r->hx - j->who_x) + (r->hz - j->who_z) * (r->hz - j->who_z) > 26.0f * 26.0f) bigo_mark_way(c, mv, pr, r->hx, r->hz, 999.0f, j->who_x, j->who_y + 14.0f, j->who_z, INK, now_ms);
+        else if (!j->on && j->state == 0 && j->who && far_ > 26.0f && far_ < 170.0f) bigo_mark_way(c, mv, pr, r->hx, r->hz, 999.0f, j->who_x, j->who_y + 14.0f, j->who_z, INK, now_ms);
     }
     /* you looked: everything goes white, and comes back */
     if (j->flash_ms && now_ms - j->flash_ms < 1100u) { float a = 1.0f - (float)(now_ms - j->flash_ms) / 1100.0f; gh_rect(0, 0, 1280, 720, 1, 1, 1, a * a); }
