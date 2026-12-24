@@ -75,7 +75,7 @@ static int city_look_surface(int i, const Box *b, const BoxOrient *bo) {
     if (!strcmp(m, "stucco")) return CITY_STUCCO;
     if (!strcmp(m, "plaster")) return CITY_CONCRETE;
     if (!strcmp(m, "metal") && !bo && b->w > 10.0f && b->d > 10.0f && b->h > 6.0f) return CITY_SIDING;   /* warehouses and containers, not railings */
-    return strcmp(m, "concrete") ? CITY_NOT : CITY_CONCRETE;      /* (the streets and the lots are no boxes: city_land.h) */
+    return strcmp(m, "concrete") && strcmp(m, "deck") ? CITY_NOT : CITY_CONCRETE;      /* (the streets and the lots are no boxes: city_land.h) */
 }
 
 /* a number 0..1 that belongs to this building: the same one every time, whoever asks */
@@ -236,7 +236,8 @@ static void city_look_dress_ground(const CityLookBox *q, const CityLookLight *L,
         float s = size[cell] * (cell == INK_MANHOLE || cell == INK_DRAIN ? 1.0f : k), half = s * 0.5f;
         if (cell == INK_DRAIN || cell == INK_PATCH || cell == INK_MANHOLE) turn = 1.5708f * floorf(turn);
         if (cell == INK_DRAIN) { if (b->d > b->w) { fx = fx < 0.5f ? 0.03f : 0.97f; turn = 1.5708f; } else { fz = fz < 0.5f ? 0.03f : 0.97f; turn = 0; } }
-        float x = b->x + (fx - 0.5f) * (b->w - s * 1.42f), z = b->z + (fz - 0.5f) * (b->d - s * 1.42f); bigo_street_bend_to(&g_bigo_city, &x, &z); float d = sqrtf((x - cam[0]) * (x - cam[0]) + (z - cam[2]) * (z - cam[2]));
+        float x = b->x + (fx - 0.5f) * (b->w - s * 1.42f), z = b->z + (fz - 0.5f) * (b->d - s * 1.42f); bigo_street_bend_to(&g_bigo_city, &x, &z); { float off = x - floorf(x / (float)g_bigo_city.pitch + 0.5f) * (float)g_bigo_city.pitch; if (fabsf(off) < 17.0f && fabsf(off) + half * 1.42f > BIGO_TRENCH && bigo_highway(&g_bigo_city, (int)floorf(x / (float)g_bigo_city.pitch + 0.5f))) continue; }      /* (not up the highway's wall) */
+        float d = sqrtf((x - cam[0]) * (x - cam[0]) + (z - cam[2]) * (z - cam[2]));
         if (d > reach) continue;
         float a = d < reach * 0.6f ? 1.0f : (reach - d) / (reach * 0.4f), r = L->lit[0][0] * 1.15f, g = L->lit[0][1] * 1.15f, bl = L->lit[0][2] * 1.15f, c = cosf(turn) * half, n = sinf(turn) * half;
         retro_apply_fog_rgb(&r, &g, &bl, L->l, d);

@@ -24,7 +24,7 @@ int bigo_city_keep_m(void);
 int bigo_city_core_size(void);
 int bigo_city_facade_size(void);
 int bigo_city_min_angle(void);
-int bigo_city_zoned(int, int);
+int bigo_city_zoned(int, int); int bigo_highway_exit(void); int bigo_highway_deep(void);
 int bigo_zone_period(void);
 int bigo_city_district_period(void);
 int bigo_city_lots(int, int);
@@ -215,29 +215,66 @@ static void roof_loot(BigoCity *c, int bx, int bz, int k, float x, float y, floa
 }
 
 /* ---- streets ------------------------------------------------------------------------------------------------------ */
-int bigo_city_street_y(const BigoCity *c, float x, float z, float *y) {
+int bigo_city_street_y(const BigoCity *c, float x, float z, float *y) { return bigo_city_floor_y(c, x, z, 1e9f, y); }
+int bigo_city_floor_y(const BigoCity *c, float x, float z, float near_y, float *y) {
     float s = (float)c->street * 0.5f, P = (float)c->pitch;
     float ox = x - floorf(x / P + 0.5f) * P, oz = z - floorf(z / P + 0.5f) * P;
     if (fabsf(ox) > s + 12.0f && fabsf(oz) > s + 12.0f) return 0;
     {   int i = (int)floorf(x / P + 0.5f), j = (int)floorf(z / P + 0.5f), bx = (int)floorf(x / P), bz = (int)floorf(z / P);
         if (fabsf(ox - bigo_street_off(c, i, bz, 1, z - (float)bz * P)) > s && fabsf(oz - bigo_street_off(c, bx, j, 0, x - (float)bx * P)) > s) return 0;
     }
+    if (bigo_highway_deck(c, x, z, y) && near_y > *y - 0.5f * (float)bigo_highway_deep()) return 1;
     *y = bigo_city_ground_y(c, x, z);
     return 1;
 }
 
 static int sgn(int v) { return (v > 0) - (v < 0); }
-int bigo_city_route(const BigoCity *c, float fx, float fz, float tx, float tz, float *wx, float *wz) {
+/* does the straight line between the two run into the highway's cutting? */
+static int cut_off(const BigoCity *c, float fx, float fz, float tx, float tz) {
+    float P = (float)c->pitch, y; int i = (int)floorf((fx + tx) * 0.5f / P + 0.5f);
+    if (!bigo_highway(c, i) || (fx - (float)i * P) * (tx - (float)i * P) >= 0.0f) return 0;
+    float z = fz + (tz - fz) * ((float)i * P - fx) / (tx - fx); int j = (int)floorf(z / P);
+    return bigo_highway_sunk(c, i, j, z - (float)j * P) > BIGO_WALLED && !bigo_highway_deck(c, (float)i * P, z, &y);
+}
+int bigo_city_route(const BigoCity *c, float fx, float fy, float fz, float tx, float ty, float tz, float *wx, float *wz) {
     float s = (float)c->street * 0.5f, P = (float)c->pitch;
     float dx = tx - fx, dz = tz - fz;
-    if (dx * dx + dz * dz < 40.0f * 40.0f) return 0;                 /* close: straight in */
+    int fd = bigo_highway_down(c, fx, fy, fz), td = bigo_highway_down(c, tx, ty, tz), cut = !fd && !td && cut_off(c, fx, fz, tx, tz);
+    if (fd == td && !cut && dx * dx + dz * dz < 40.0f * 40.0f) return 0;     /* close: straight in */
     int fi = (int)floorf(fx / P + 0.5f), fj = (int)floorf(fz / P + 0.5f);
     int on_x = fabsf(fx - (float)fi * P) <= s, on_z = fabsf(fz - (float)fj * P) <= s;
-    if (!on_x && !on_z) return 0;                                    /* off the streets: straight */
     int ti = (int)floorf(tx / P + 0.5f), tj = (int)floorf(tz / P + 0.5f);
     int t_on_x = fabsf(tx - (float)ti * P) <= s, t_on_z = fabsf(tz - (float)tj * P) <= s;
+    /* the highway. Down in it there is only along: to them, or to where it comes up; and that is where to get in after somebody, too */
+    if (!fd && on_x && bigo_highway_bridge(c, fi, fj)) on_z = 1;         /* (a bridge's pavement) */
+    int along_it = (fd || (on_x && bigo_highway(c, fi) && !bigo_highway_bridge(c, fi, fj)));
+    if (along_it && td && ti == fi) { *wx = (float)fi * P; *wz = tz; return 1; }
+    if (fd || td) {
+        float at = (fd ? fz : tz) / P, best = 1e9f; int e = bigo_highway_exit(), low = floordiv((int)floorf(at), e) * e, up = low;
+        for (int k = low; k <= low + e; k += e) { float d = fabsf(fz - (float)k * P) + fabsf(tz - (float)k * P); if (d < best) { best = d; up = k; } }
+        if (fd) { *wx = (float)fi * P; *wz = (float)up * P; return 1; }
+        tj = up; tx = (float)ti * P; tz = (float)up * P; t_on_z = 1;
+    } else if (along_it && !on_z) { *wx = (float)fi * P; *wz = (float)fj * P; return 1; }      /* on a ramp: up it */
+    if (!on_x && !on_z) {                                            /* off the streets: straight, unless the cutting is in the way */
+        if (!bigo_highway(c, fi) || fabsf(fx - (float)fi * P) > (cut || td ? 40.0f : 24.0f)) return 0;
+        if (!cut && !td && ti == fi && fabsf(tx - fx) < 12.0f) return 0;      /* up the same pavement */
+        float a = floorf(fz / P) * P, b = a + P;
+        *wx = fx; *wz = fabsf(fz - a) + fabsf(tz - a) <= fabsf(fz - b) + fabsf(tz - b) ? a : b;
+        return 1;
+    }
+    /* nobody walks along the highway's own street to somewhere beside it: they go to the next street on that side of it */
+    int aim = ti; float ax = tx;                                     /* (ax: where along x that is) */
+    if (bigo_highway(c, ti)) {
+        t_on_x = 0;
+        if (tj != fj) { aim = tx < (float)ti * P || (tx == (float)ti * P && fx < tx) ? ti - 1 : ti + 1; }
+    }
     if (on_x && on_z) {                                              /* at a crossing: one block along an axis */
-        int di = ti - fi, dj = tj - fj;
+        int di = aim - fi, dj = tj - fj;
+        if (bigo_highway(c, fi)) {                                   /* across it, whatever else */
+            if (di == 0 && fabsf(tx - fx) < 6.0f) return 0;
+            *wx = di ? (float)(fi + sgn(di)) * P : tx; *wz = (float)fj * P;
+            return 1;
+        }
         if (di == 0 && dj == 0) return 0;
         if (di == 0 && t_on_x) { *wx = (float)fi * P; *wz = tz; return 1; }   /* the target is down this street */
         if (dj == 0 && t_on_z) { *wx = tx; *wz = (float)fj * P; return 1; }
@@ -248,12 +285,14 @@ int bigo_city_route(const BigoCity *c, float fx, float fz, float tx, float tz, f
     }
     if (on_x) {                                                      /* on a street along z, column fi */
         if (ti == fi && t_on_x) { *wx = (float)fi * P; *wz = tz; return 1; }
-        int jn = tz > fz ? (int)ceilf(fz / P) : (int)floorf(fz / P);
+        int jn = (ti == fi ? tz : (float)tj * P) > fz ? (int)ceilf(fz / P) : (int)floorf(fz / P);
         *wx = (float)fi * P; *wz = (float)jn * P;
         return 1;
     }
     if (tj == fj && t_on_z) { *wx = tx; *wz = (float)fj * P; return 1; }   /* on a street along x, row fj */
-    int in = tx > fx ? (int)ceilf(fx / P) : (int)floorf(fx / P);
+    if (tj != fj) ax = (float)aim * P;
+    else if (bigo_highway(c, ti) && fabsf(tx - fx) < 6.0f) return 0;       /* on the pavement beside it: up that */
+    int in = ax > fx ? (int)ceilf(fx / P) : (int)floorf(fx / P);
     *wx = (float)in * P; *wz = (float)fj * P;
     return 1;
 }
@@ -541,6 +580,22 @@ static void emit_block_buildings(Emit *e, int bx, int bz) {
     }
 }
 
+/* ---- the highway's bridges, and the low walls along its edge (bigo_ground.c has dug it) ------------------------------------------------ */
+static void emit_highway(Emit *e, int i, int j) {
+    const BigoCity *c = e->c; float P = (float)c->pitch, x = (float)i * P, z = (float)j * P, y;
+    if (!bigo_highway(c, i)) return;
+    if (bigo_highway_bridge(c, i, j)) {
+        bigo_highway_deck(c, x, z, &y);
+        box(e, x, y - 1.5f, z, 2.0f * BIGO_DECK_X, 3.0f, 2.0f * BIGO_DECK_Z, 0.62f, 0.61f, 0.59f, e->mat_deck, 0, 0.0f);
+        for (int k = -1; k <= 1; k += 2) box(e, x, y + 0.2f, z + (float)k * (BIGO_DECK_Z - 0.4f), 2.0f * BIGO_DECK_X - 1.6f, 6.0f, 1.6f, 0.70f, 0.69f, 0.66f, e->mat_deck, 0, 0.0f);
+    }
+    for (int k = 0; k < 8; k++) {           /* in steps, as the street beside it climbs */
+        float a0 = BIGO_DECK_Z + 21.0f * (float)k, y0 = bigo_highway_top(c, i, j, a0), y1 = bigo_highway_top(c, i, j, a0 + 21.0f), hi = (y0 > y1 ? y0 : y1) + 3.2f, lo = (y0 < y1 ? y0 : y1) - 9.0f;
+        if (bigo_highway_sunk(c, i, j, a0 + 10.5f) < BIGO_WALLED) continue;
+        for (int side = -1; side <= 1; side += 2) city_detail(e, 190.0f, x + (float)side * 14.9f, (hi + lo) * 0.5f, z + a0 + 10.5f, 1.6f, hi - lo, 21.0f, 0.70f, 0.69f, 0.66f, e->mat_deck, 0, 0.0f);
+    }
+}
+
 /* ---- the founder's buildings: detail where it shows ---------------------------------------------------------------
  * Every one starts as a shell. The near ones are OPEN: no shell, all their floors, walls and stairs. What is left of the
  * box cap goes to the single boxes that look biggest from the focus: the small things of open buildings, and the big
@@ -688,6 +743,7 @@ int bigo_city_build_at(BigoCity *c, CustomLevelData *lvl, float fx, float fz) {
     e.mat_rowbrick = add_material(lvl, "rowbrick", "standard", 0.05f, 6.0f, 0.34f);   /* brick, or paint, and somebody still minds the windows */
     e.mat_rowplain = add_material(lvl, "rowplain", "standard", 0.05f, 6.0f, 0.34f);
     e.mat_tower = add_material(lvl, "tower", "standard", 0.4f, 60.0f, 0.3f);
+    e.mat_deck = add_material(lvl, "deck", "standard", 0.10f, 18.0f, 0.34f);          /* concrete that holds: a bridge does not break */
     e.mat_bark = add_material(lvl, "bark", "standard", 0.05f, 6.0f, 0.4f);   /* a tree: this box is its trunk; the client draws the rest of it */
 
     /* 1. the ground: a heightfield, not boxes (bigo_ground.c) */
@@ -697,6 +753,7 @@ int bigo_city_build_at(BigoCity *c, CustomLevelData *lvl, float fx, float fz) {
     /* 2. buildings; the founder's last, with every box that is left */
     for (int bx = cbx - R; bx <= cbx + R; bx++)
         for (int bz = cbz - R; bz <= cbz + R; bz++) emit_block_buildings(&e, bx, bz);
+    for (int i = cbx - R; i <= cbx + R + 1; i++) for (int j = cbz - R; j <= cbz + R; j++) emit_highway(&e, i, j);
     emit_founders(&e);
 
     /* the run starts at intersection (0,0) */

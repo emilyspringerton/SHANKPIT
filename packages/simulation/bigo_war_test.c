@@ -43,7 +43,7 @@ static void bot_step(Bot *b, int h) {   /* pref: a strain to hunt first, 0 anyth
     float tx = b->pref == -1 ? b->x : w.core_x[foe], tz = b->pref == -1 ? b->z : w.core_z[foe];
     if (best >= 0) { tx = w.units[best].x; tz = w.units[best].z; }
     float dx = tx - b->x, dz = tz - b->z, d = sqrtf(dx * dx + dz * dz);
-    if (d > 50.0f) { float wx, wz; if (bigo_city_route(&city, b->x, b->z, tx, tz, &wx, &wz)) { dx = wx - b->x; dz = wz - b->z; }
+    if (d > 50.0f) { float wx, wz; if (bigo_city_route(&city, b->x, 1e9f, b->z, tx, 1e9f, tz, &wx, &wz)) { dx = wx - b->x; dz = wz - b->z; }
         float n = sqrtf(dx * dx + dz * dz); if (n > 0.1f) { b->x += dx / n * 0.35f; b->z += dz / n * 0.35f; } }   /* 22 units/s */
     else if ((int)(w.now_ms - b->shot) >= 0 && b->pref != -1) { b->shot = w.now_ms + 200;
         if (best >= 0) bigo_war_hit(&w, best, b->dps / 5, b->side); else bigo_war_shoot_core(&w, foe, b->dps / 5); }

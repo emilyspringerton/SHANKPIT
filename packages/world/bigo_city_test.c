@@ -75,7 +75,7 @@ int main(void) {
     printf("== the hills: no street too steep, car parks level ==\n");
     {
         unsigned seeds[3] = { 1u, 0xB16B00B5u, 777u };
-        float worst = 0.0f, steep = 0.0f, tilt = 0.0f, lo = 1e9f, hi = -1e9f; int hilly = 0, streets = 0, parks = 0, tilted = 0;
+        float worst = 0.0f, steep = 0.0f, tilt = 0.0f, lo = 1e9f, hi = -1e9f, ramp = 0, deep = 1e9f; int hilly = 0, streets = 0, parks = 0, tilted = 0;
         CHECK((bigo_city_block() + bigo_city_street()) == BIGO_GROUND_CELL * BIGO_GROUND_N, "the ground's cells fit the blocks");
         for (int s = 0; s < 3; s++) {
             bigo_city_init(&g_city, seeds[s]);
@@ -91,7 +91,8 @@ int main(void) {
                 for (int axis = 0; axis < 2; axis++) {
                     float was = 0, P0 = (float)g_city.pitch, most = 0;
                     for (int k = 0; k <= 104; k++) {
-                        float a = (float)k * 2.0f, y = bigo_city_ground_y(&g_city, (float)i * P0 + (axis ? 0 : a), (float)j * P0 + (axis ? a : 0));
+                        float a = (float)k * 2.0f, y; if (axis) y = bigo_city_ground_y(&g_city, (float)i * P0, (float)j * P0 + a); else bigo_city_street_y(&g_city, (float)i * P0 + a, (float)j * P0, &y);
+                        if (axis && bigo_highway(&g_city, i)) { if (k && fabsf(y - was) * 0.5f > ramp) ramp = fabsf(y - was) * 0.5f; if (y < deep) deep = y; was = y; continue; }
                         if (k && fabsf(y - was) * 0.5f > most) most = fabsf(y - was) * 0.5f;
                         was = y;
                     }
@@ -106,6 +107,7 @@ int main(void) {
         CHECK(worst <= (float)bigo_hill_step() + 0.01f, "two neighbouring crossings are %.1f apart", worst);
         CHECK(lo >= 0.0f && hi - lo > 40.0f, "from %.0f to %.0f: real hills, never under the floor", lo, hi);
         CHECK(steep < 0.2126f, "the steepest street climbs %.1f degrees", atanf(steep) * 57.29578f);
+        CHECK(ramp < 0.287f && ramp > 0.10f && deep > 1.0f, "the highway climbs %.1f degrees where it comes up, and lies at %.0f at the lowest", atanf(ramp) * 57.29578f, deep);
         CHECK(hilly * 3 > streets, "%d of %d streets go up or down", hilly, streets);
         CHECK(parks > 20 && tilted * 20 < parks, "%d blocks of car park, %d not level", parks, tilted);
         printf("   crossings %.0f..%.0f high, neighbours at most %.1f apart, steepest street %.1f degrees, %d of %d not level\n", lo, hi, worst, atanf(steep) * 57.29578f, hilly, streets);
@@ -419,7 +421,7 @@ int main(void) {
                 int ok = 0;
                 for (int k = 0; k < 6000 && !ok; k++) {
                     float tx = hx, tz = hz, wx, wz;
-                    if (routed && bigo_city_route(&g_city, p.x, p.z, hx, hz, &wx, &wz)) { tx = wx; tz = wz; }
+                    if (routed && bigo_city_route(&g_city, p.x, p.y, p.z, hx, hy, hz, &wx, &wz)) { tx = wx; tz = wz; }
                     float dx = tx - p.x, dz = tz - p.z, dist = sqrtf(dx * dx + dz * dz);
                     if (dist > 0.01f) { p.vx = dx / dist * 0.45f; p.vz = dz / dist * 0.45f; }
                     p.vy -= 0.05f; if (p.vy < -2.0f) p.vy = -2.0f;
@@ -434,6 +436,56 @@ int main(void) {
         CHECK(routed_ok * 10 >= tried * 9, "only %d of %d routed walkers reached the spawn", routed_ok, tried);
         printf("   %d walkers from 120+ m out (%d starting below the spawn's terrace): straight at it %d arrive, along the route %d\n",
                tried, climbs, straight_ok, routed_ok);
+    }
+
+    printf("== the highway: down in its cutting, under the bridges, and nobody gets lost round it ==\n");
+    {
+        int bridges = 0, low = 0, over = 0, under = 0, ways = 0, lost = 0, close_by = 0, near_start = 0; float worst = 0;
+        for (unsigned s = 1; s <= 6; s++) {
+            bigo_city_init(&g_city, s * 7919u); float P0 = (float)g_city.pitch, y, x, z; int H = 0;
+            for (int i = -6; i <= 6; i++) if (bigo_highway(&g_city, i) && (!H || abs(i) < abs(H))) H = i;
+            CHECK(H && abs(H) >= 3, "seed %u: the highway is at %d", s, H);
+            near_start += abs(H) == 3;
+            bigo_city_build(&g_city, &g_lvl, H, 0); load_physics(&g_lvl);
+            for (int j = -2; j <= 3; j++) {
+                x = (float)H * P0; z = (float)j * P0;
+                if (!bigo_highway_bridge(&g_city, H, j)) { if (fabsf(bigo_city_ground_y(&g_city, x, z) - bigo_city_intersection_y(&g_city, H, j)) > 0.01f) low++; continue; }
+                bridges++; bigo_highway_deck(&g_city, x, z, &y);
+                if (y - 3.0f - bigo_city_ground_y(&g_city, x, z) < 14.0f) low++;
+                body_at(p, x - 60.0f, y + 6.0f, z + 5.0f); if (walk_to(p, x + 60.0f, z + 5.0f, 900)) { body_at(p, x, y + 2.0f, z + 5.0f); over += fabsf(p->y - y) < 0.3f; }     /* across it */
+                body_at(p, x + 4.0f, bigo_city_ground_y(&g_city, x, z - 60.0f) + 1.0f, z - 60.0f);
+                int ok = walk_to(p, x + 4.0f, z, 900) && p->y < y - 12.0f; under += ok && walk_to(p, x + 4.0f, z + 60.0f, 900) && p->y < y - 8.0f;                                       /* and under it */
+            }
+            unsigned rs = s * 977u;
+            for (int k = 0; k < 40; k++) {          /* from anywhere to anywhere: on the streets, down in it, beside it on the pavement */
+                float at[2][3]; int down[2];
+                for (int e = 0; e < 2; e++) {
+                    rs = rs * 1664525u + 1013904223u; int kind = (int)((rs >> 9) % 3u); float a = ((float)((rs >> 12) % 1000u) * 0.001f - 0.5f) * 4.0f * P0;
+                    rs = rs * 1664525u + 1013904223u; float b = ((float)((rs >> 12) % 1000u) * 0.001f - 0.5f) * 20.0f; int j = (int)((rs >> 7) % 4u) - 1;
+                    if (kind == 0) { at[e][0] = (float)H * P0 + a * 0.6f; at[e][2] = (float)j * P0 + b; }
+                    else if (kind == 1) { at[e][0] = (float)H * P0 + b; at[e][2] = a; }
+                    else { at[e][0] = (float)H * P0 + (b > 0 ? 19.0f : -19.0f); at[e][2] = a; }
+                    if (kind != 2) bigo_city_street_y(&g_city, at[e][0], at[e][2], &at[e][1]); else at[e][1] = bigo_city_ground_y(&g_city, at[e][0], at[e][2]);
+                    down[e] = bigo_highway_down(&g_city, at[e][0], at[e][1], at[e][2]);
+                }
+                PlayerState q; body_at(&q, at[0][0], at[0][1] + 0.5f, at[0][2]); int ok = 0;
+                for (int t = 0; t < 9000 && !ok; t++) {
+                    float tx = at[1][0], tz = at[1][2], wx, wz; if (bigo_city_route(&g_city, q.x, q.y, q.z, at[1][0], at[1][1], at[1][2], &wx, &wz)) { tx = wx; tz = wz; }
+                    float dx = tx - q.x, dz = tz - q.z, d = sqrtf(dx * dx + dz * dz);
+                    if (d > 0.01f) { q.vx = dx / d * 0.45f; q.vz = dz / d * 0.45f; }
+                    q.vy -= 0.05f; if (q.vy < -2.0f) q.vy = -2.0f;
+                    q.x += q.vx; q.y += q.vy; q.z += q.vz; resolve_collision(&q);
+                    ok = (at[1][0] - q.x) * (at[1][0] - q.x) + (at[1][2] - q.z) * (at[1][2] - q.z) < 36.0f && fabsf(q.y - at[1][1]) < 4.0f;
+                }
+                ways++; lost += !ok; close_by += down[0] != down[1];
+                if (!ok && lost <= 6) printf("   seed %u: lost at %.0f %.0f %.0f on the way from (%.0f %.0f %.0f%s) to (%.0f %.0f %.0f%s); the highway is at %.0f\n", s, q.x, q.y, q.z, at[0][0], at[0][1], at[0][2], down[0] ? " down" : "", at[1][0], at[1][1], at[1][2], down[1] ? " down" : "", (float)H * P0);
+                (void)worst;
+            }
+        }
+        CHECK(bridges >= 20 && !low && over == bridges && under == bridges, "%d bridges: %d too low or not where they should be, %d walked over, %d walked under", bridges, low, over, under);
+        CHECK(lost * 40 <= ways && close_by > 50, "%d of %d walkers got lost (%d of them had to get in or out of it)", lost, ways, close_by);
+        CHECK(near_start >= 4, "it is three streets from the start in %d of 6", near_start);
+        printf("   %d bridges, all of them walked over and under; %d walkers, %d into it or out of it: %d lost\n", bridges, ways, close_by, lost);
     }
 
     printf("\n%d checks, %d failures\n", g_checks, g_fail);

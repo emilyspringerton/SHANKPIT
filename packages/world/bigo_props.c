@@ -52,6 +52,11 @@ int bigo_city_props(const BigoCity *c, int bx, int bz, BigoProp *out, int max) {
         float x, z; on_side(c, bx, bz, side, 20.0f + (float)(mix(c->seed, bx, bz, 0xB3Bu + (unsigned)k) % 140u), 4.6f, &x, &z);
         PUT(BIGO_PROP_BIN, x, z, faces[side]);
     }
+    if (bigo_highway(c, bx)) for (int k = 0; k < 3 && n < max; k++) {        /* down on the highway: by its walls, left and right in turn */
+        float a = 44.0f + 56.0f * (float)k, side = k & 1 ? 1.0f : -1.0f;
+        if (bigo_highway_sunk(c, bx, bz, a) < 6.0f) continue;
+        PUT(BIGO_PROP_LAMP, (float)bx * P + side * 11.2f, (float)bz * P + a, side > 0 ? 270.0f : 90.0f);
+    }
     #undef PUT
     return n;
 }

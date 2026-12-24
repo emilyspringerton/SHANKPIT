@@ -18,7 +18,7 @@ typedef struct { LevelBox b; float reach; } CityDetail;
 typedef struct {
     BigoCity *c;
     CustomLevelData *lvl;
-    int mat_concrete, mat_brick, mat_glass, mat_metal, mat_wood, mat_plaster, mat_light, mat_bark, mat_boards, mat_shingle, mat_pump, mat_stucco, mat_rowbrick, mat_rowplain, mat_tower;
+    int mat_concrete, mat_brick, mat_glass, mat_metal, mat_wood, mat_plaster, mat_light, mat_bark, mat_boards, mat_shingle, mat_pump, mat_stucco, mat_rowbrick, mat_rowplain, mat_tower, mat_deck;
     Founder *founders;
     int founder_count;
     CityDetail *details;

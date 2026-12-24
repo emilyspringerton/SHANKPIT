@@ -2152,7 +2152,7 @@ static void draw_phone_app(Phone *p) {
 // LEVEL_BOXES_DEFAULT_MATERIAL already uses at the JSON-parsing layer.
 static GLuint material_texture_for_name(const char *name) {
     if (name) {
-        if (strcmp(name, "concrete") == 0) return g_wall_concrete_tex.tex_id;
+        if (strcmp(name, "concrete") == 0 || strcmp(name, "deck") == 0) return g_wall_concrete_tex.tex_id;
         if (strcmp(name, "rock") == 0) return g_wall_rock_tex.tex_id;
         if (strcmp(name, "stone") == 0) return g_wall_rock_tex.tex_id;
         if (strcmp(name, "granite") == 0) return g_wall_rock_tex.tex_id;
@@ -5370,8 +5370,9 @@ static int bigo_city_apply(float x, float z, int stream) {
 
 int bigo_director_kill_memory_ms(void);   /* PARENA, bigo_run_rules.c */
 static int bigo_floor_hook(float x, float z, float *y) { return bigo_city_street_y(&g_bigo_city, x, z, y); }
-static int bigo_route_hook(float fx, float fz, float tx, float tz, float *wx, float *wz) {
-    return bigo_city_route(&g_bigo_city, fx, fz, tx, tz, wx, wz);
+static int bigo_route_hook(float fx, float fy, float fz, float tx, float tz, float *wx, float *wz) {
+    const PlayerState *h = &local_state.players[0]; int you = fabsf(h->x - tx) + fabsf(h->z - tz) < 1.0f;      /* (whose height counts where the highway runs under a street) */
+    return bigo_city_route(&g_bigo_city, fx, fy, fz, tx, you ? h->y : 1e9f, tz, wx, wz);
 }
 static int bigo_bump_hook(float x, float y, float z) { return g_bigo_active && bigo_cars_bump(&local_state, x, y, z); }
 /* the car the hero is driving in the city, or NULL */

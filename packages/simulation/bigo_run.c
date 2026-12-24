@@ -808,7 +808,7 @@ static void clones_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now
         }
         }
         float sy;
-        c->y = (city && bigo_city_street_y(city, c->x, c->z, &sy)) ? sy : h->y;
+        c->y = (city && bigo_city_floor_y(city, c->x, c->z, c->y, &sy)) ? sy : h->y;
         if (c->target >= 0 && d <= 4.0f && now_ms >= c->next_bite_ms) {
             PlayerState *zp = &s->players[c->target];
             fx(r, BIGO_FX_BITE, c->x, c->y + 3.0f, c->z, zp->x, zp->y + 3.0f, zp->z, 0, now_ms, 220u);

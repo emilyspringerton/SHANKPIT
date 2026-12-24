@@ -119,6 +119,22 @@ static void tall_hoarding(const BigoRoof *r, float dist, float night) {
     }
 }
 
+/* on every bridge over the highway, to both sides: what is at the next way off it, and how far that is */
+static void tall_gantry(int i, int j, int words) {
+    static const float green[3] = { 0.05f, 0.36f, 0.20f }, white[3] = { 0.92f, 0.94f, 0.92f }, steel[3] = { 0.42f, 0.44f, 0.46f };
+    float y, P = (float)g_bigo_city.pitch; if (!bigo_highway_bridge(&g_bigo_city, i, j) || !bigo_highway_deck(&g_bigo_city, (float)i * P, (float)j * P, &y)) return;
+    for (int way = 0; way < 2; way++) {
+        BigoFrame f = { (float)i * P, y, (float)j * P, way ? 2 : 0 }; float dist = lot_far(&f, 0, -21.0f), v = -20.6f; int e = j;
+        if (dist > 420.0f) continue;
+        while (bigo_highway_bridge(&g_bigo_city, i, e)) e += way ? -1 : 1;
+        const char *name = bigo_city_district_name(bigo_city_district_of(&g_bigo_city, way ? i : i - 1, way ? e - 1 : e)); char line[32];
+        snprintf(line, sizeof line, "EXIT %d  %d M", 20 + e / 3, abs(e - j) * 100);
+        if (words) { float size = 0.34f; lot_sign(&f, 0, v - 0.15f, 5.6f, size, name, white[0], white[1], white[2]); lot_sign(&f, 0, v - 0.15f, 1.9f, 0.24f, line, white[0], white[1], white[2]); continue; }
+        for (int s = -1; s <= 1; s += 2) lot_rect(&f, v + 0.12f, (float)s * 8.0f - 0.4f, (float)s * 8.0f + 0.4f, -2.6f, 9.0f, steel, 1);
+        lot_rect(&f, v, -12.0f, 12.0f, 0.0f, 9.4f, white, 1); lot_rect(&f, v - 0.06f, -11.7f, 11.7f, 0.3f, 9.1f, green, 1); lot_rect_back(&f, v + 0.10f, -12.0f, 12.0f, 0.0f, 9.4f, steel, 1);
+    }
+}
+
 static void city_tall_draw(const RetroLightingState *lighting, const float *cam) {
     if (!city_here() || g_city_look_ready != 1 || phys_scene_id != SCENE_CUSTOM_LEVEL || !g_bigo_city.built) return;
     CityLookLight L; L.l = lighting; city_look_light(&L); float night = city_night(&L); int n = 0;
@@ -173,7 +189,9 @@ static void city_tall_draw(const RetroLightingState *lighting, const float *cam)
         tall_shop(q, q->open && abs(i % 7 - 3) <= 1 && abs(i / 7 - 3) <= 1, night);
         if (q->storeys >= 3 && (q->h >> 27) % 3u && lot_far(&q->s.at, q->s.u, q->s.v + q->s.d) < 330.0f) tall_escape(&q->s.at, q->s.u, q->s.v + q->s.d, q->H);
     }
+    for (int k = 0; k < 64; k++) tall_gantry(g_bigo_city.cbx - 3 + (k & 7), g_bigo_city.cbz - 3 + (k >> 3), 0);
     prop_flush(1.6f);
+    for (int k = 0; k < 64; k++) tall_gantry(g_bigo_city.cbx - 3 + (k & 7), g_bigo_city.cbz - 3 + (k >> 3), 1);
     for (int i = 0; i < 49; i++) for (int k = 0; k < rows[i]; k++) tall_name(&row[i][k]);
     for (int k = 0; k < g_bigo_city.roof_count; k++) { const BigoRoof *r = &g_bigo_city.roofs[k]; float dx = r->x - cam[0], dz = r->z - cam[2]; tall_hoarding(r, sqrtf(dx * dx + dz * dz), night); }
     glPopAttrib();

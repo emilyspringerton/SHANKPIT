@@ -309,7 +309,7 @@ static int foe_spawn(BigoRun *r, ServerState *s, const BigoCity *city, unsigned 
             float P = (float)city->pitch, gx = floorf(x / P + 0.5f) * P, gz = floorf(z / P + 0.5f) * P;
             if (fabsf(x - gx) < fabsf(z - gz)) x = gx; else z = gz;
             if (!bigo_city_street_y(city, x, z, &y)) continue;
-            if (!bigo_city_route(city, x, z, h->x, h->z, &wx, &wz)) { wx = h->x; wz = h->z; }
+            if (!bigo_city_route(city, x, y, z, h->x, h->y, h->z, &wx, &wz)) { wx = h->x; wz = h->z; }
         }
         float dx = x - h->x, dz = z - h->z, dd = sqrtf(dx * dx + dz * dz);
         if (dd < 120.0f || dd > 250.0f) continue;
@@ -359,11 +359,11 @@ static void foe_drive(BigoRun *r, ServerState *s, const BigoCity *city, int k, u
     if (lead > 40.0f) lead = 40.0f;
     float gx = h->x + hvx * lead, gz = h->z + hvz * lead, want = (float)bigo_men_car_kmh(r->men_level);
     float wx, wz;
-    int routed = city && city->built && hd > 45.0f && bigo_city_route(city, b->x, b->z, h->x, h->z, &wx, &wz);
+    int routed = city && city->built && hd > 45.0f && bigo_city_route(city, b->x, b->y, b->z, h->x, h->y, h->z, &wx, &wz);
     if (routed) {
         float nx, nz, tx = wx - b->x, tz = wz - b->z, td = sqrtf(tx * tx + tz * tz);
         gx = wx; gz = wz;
-        if (td < 75.0f && bigo_city_route(city, wx, wz, h->x, h->z, &nx, &nz)) {   /* a corner is coming: slow for it */
+        if (td < 75.0f && bigo_city_route(city, wx, b->y, wz, h->x, h->y, h->z, &nx, &nz)) {   /* a corner is coming: slow for it */
             float ux = nx - wx, uz = nz - wz, ul = sqrtf(ux * ux + uz * uz);
             if (ul > 1.0f && td > 1.0f && (ux * tx + uz * tz) / (ul * td) < 0.7f) want = 42.0f;
         }
@@ -452,6 +452,7 @@ static void park_streets(BigoCars *c, ServerState *s, const BigoCity *city, unsi
                 float a = half + (first ? 8.0f : B * 0.125f), side = (hh & 0x100u) ? half - 4.0f : 4.0f - half;
                 float x = (float)i * P + (axis ? side : a), z = (float)j * P + (axis ? a : side), y;
                 bigo_street_bend_to(city, &x, &z);
+                if (axis && bigo_highway(city, i)) { x = (float)i * P + (hh & 0x100u ? 8.6f : -8.6f); z = (float)j * P + P * 0.5f; }      /* left on the highway's hard shoulder */
                 float dx = x - h->x, dz = z - h->z, d2 = dx * dx + dz * dz;
                 if (d2 > 260.0f * 260.0f || (c->opened && d2 < 90.0f * 90.0f)) continue;   /* none pops up beside you */
                 if (street_has_car(c, s, key, now_ms) || !bigo_city_street_y(city, x, z, &y)) continue;

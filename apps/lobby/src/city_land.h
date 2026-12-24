@@ -40,13 +40,14 @@ static float land_noise(float x, float z, float size) {
     float a = v[0] + (v[1] - v[0]) * fx, b = v[2] + (v[3] - v[2]) * fx;
     return a + (b - a) * fz;
 }
+static int g_land_on; static float g_land_on_y;      /* not the ground: a bridge, this high */
 static int g_land_bent;      /* what is being laid belongs to the street, or is the land itself: it bends with the street */
 static int land_vert(int kind, float x, float z, float up, float a, float ox, float oz) {
     if (g_land_nv >= LAND_V) return 0;
     if (g_land_bent) bigo_street_bend_to(&g_bigo_city, &x, &z);
     LandVert *v = &g_land_v[g_land_nv]; LandMore *m = &g_land_m[g_land_nv]; float per = LAND_LOOK[kind].per;
-    v->x = x; v->y = land_y(x, z) + up; v->z = z; v->u = x * per - floorf(ox * per); v->v = z * per - floorf(oz * per);
-    float dx = land_y(x + 2, z) - land_y(x - 2, z), dz = land_y(x, z + 2) - land_y(x, z - 2), l = 1.0f / sqrtf(dx * dx + dz * dz + 16.0f);
+    v->x = x; v->y = (g_land_on ? g_land_on_y : land_y(x, z)) + up; v->z = z; v->u = x * per - floorf(ox * per); v->v = z * per - floorf(oz * per);
+    float dx = land_y(x + 2, z) - land_y(x - 2, z), dz = land_y(x, z + 2) - land_y(x, z - 2); if (g_land_on) dx = dz = 0; float l = 1.0f / sqrtf(dx * dx + dz * dz + 16.0f);
     m->nx = (signed char)(-dx * l * 120.0f); m->nz = (signed char)(-dz * l * 120.0f);
     m->k = kind == LAND_PAINT ? 1.0f : 0.80f + 0.24f * land_noise(x, z, 47.0f) + 0.16f * land_noise(x, z, 13.0f); m->kind = (unsigned char)kind; m->a = (unsigned char)(a * 255.0f);
     return g_land_nv++;
@@ -78,6 +79,14 @@ static float land_deal(int bx, int bz, int k) { return prop_deal((unsigned)bx * 
 static void land_paint(int bx, int bz, float ox, float oz, int fine) {
     #define STRIPE(X0, Z0, X1, Z1, A) land_drape(LAND_PAINT, X0, Z0, X1, Z1, 0.07f, A, fine ? 4.0f : 16.0f, ox, oz)
     for (int axis = 0; axis < 2; axis++) {      /* the streets this tile has along its two near sides: kerb lines, a broken middle, a crossing here and there */
+        if (axis && bigo_highway(&g_bigo_city, bx)) {        /* the highway: two lanes each way, on under the bridges */
+            float a0 = bigo_highway_bridge(&g_bigo_city, bx, bz) ? 0.0f : 15.0f, a1 = bigo_highway_bridge(&g_bigo_city, bx, bz + 1) ? 208.0f : 193.0f;
+            #define LANE(C0, C1, A0, A1, A) STRIPE(ox + (C0), oz + (A0), ox + (C1), oz + (A1), A)
+            LANE(-0.9f, -0.35f, a0, a1, 0.62f); LANE(0.35f, 0.9f, a0, a1, 0.62f); LANE(-11.0f, -10.5f, a0, a1, 0.62f); LANE(10.5f, 11.0f, a0, a1, 0.62f);
+            for (float a = a0 + 4.0f; a < a1 - 9.0f; a += 18.0f) for (int s = -1; s <= 1; s += 2) LANE((float)s * 5.7f - 0.3f, (float)s * 5.7f + 0.3f, a, a + 9.0f, 0.62f);
+            #undef LANE
+            continue;
+        }
         #define ALONG(A0, C0, A1, C1, A) do { if (axis) STRIPE(ox + (C0), oz + (A0), ox + (C1), oz + (A1), A); else STRIPE(ox + (A0), oz + (C0), ox + (A1), oz + (C1), A); } while (0)
         ALONG(14.0f, -12.6f, 194.0f, -12.1f, 0.40f); ALONG(14.0f, 12.1f, 194.0f, 12.6f, 0.40f);
         for (float a = 27.0f; a < 180.0f; a += 14.0f) ALONG(a, -0.3f, a + 6.0f, 0.3f, 0.55f);
@@ -102,6 +111,19 @@ static void land_paint(int bx, int bz, float ox, float oz, int fine) {
     }
     #undef STRIPE
 }
+/* the street over the highway: its asphalt, its kerbs, its pavements, the line down the middle */
+static void land_bridge(int bx, int bz, float ox, float oz) {
+    float y; if (!bigo_highway_deck(&g_bigo_city, ox, oz, &y) || !bigo_highway_bridge(&g_bigo_city, bx, bz)) return;
+    const float X = 16.4f; g_land_on = 1; g_land_on_y = y;
+    land_drape(LAND_ROAD, ox - X, oz - 14.0f, ox + X, oz + 14.0f, 0.06f, 1, 16.0f, ox, oz);
+    for (int s = -1; s <= 1; s += 2) {
+        float a = (float)s * 14.0f, b = (float)s * 14.7f, d = (float)s * 18.8f;
+        land_drape(LAND_KERB, ox - X, oz + a, ox + X, oz + b, 0.08f, 1, 16.0f, ox, oz); land_drape(LAND_PAVE, ox - X, oz + b, ox + X, oz + d, 0.07f, 1, 16.0f, ox, oz);
+        land_drape(LAND_PAINT, ox - X, oz + (float)s * 12.1f, ox + X, oz + (float)s * 12.6f, 0.13f, 0.40f, 16.0f, ox, oz);
+    }
+    for (int k = -1; k <= 1; k++) land_drape(LAND_PAINT, ox + (float)k * 11.0f - 3.0f, oz - 0.3f, ox + (float)k * 11.0f + 3.0f, oz + 0.3f, 0.13f, 0.55f, 16.0f, ox, oz);
+    g_land_on = 0;
+}
 static void land_yards(int bx, int bz, float ox, float oz) {
     BigoHouse q[BIGO_HOUSES_MAX]; int n = bigo_block_houses(&g_bigo_city, bx, bz, q);
     for (int i = 0; i < n; i++) {
@@ -117,7 +139,7 @@ static void land_build(LandTile *t, int bx, int bz, int fine) {
     const float P = (float)g_bigo_city.pitch, ox = (float)bx * P, oz = (float)bz * P;
     float s[80]; int n = 0, plan = bigo_block_plan_of(&g_bigo_city, bx, bz), d = bigo_city_district_of(&g_bigo_city, bx, bz);
     int yard = plan == BIGO_PLAN_HOUSES ? LAND_GRASS : plan != BIGO_PLAN_LOTS || d == BIGO_DISTRICT_PARK ? LAND_YARD : LAND_PAVE;
-    static const float edge[12] = { 0, 13.3f, 14.0f, 14.7f, 22.0f, 186.0f, 193.3f, 194.0f, 194.7f, 208.0f, 1e9f, 1e9f };
+    static const float edge[14] = { 0, 12.0f, 13.3f, 14.0f, 14.7f, 22.0f, 186.0f, 193.3f, 194.0f, 194.7f, 196.0f, 208.0f, 1e9f, 1e9f };
     int e = 0; float step = fine ? 4.0f : 16.0f;
     for (float a = 0; a <= P; a += step) { while (edge[e] < a - 0.01f) { if (fabsf(edge[e] - a) > 0.3f || 1) s[n++] = edge[e]; e++; } if (edge[e] < a + 0.01f) e++; s[n++] = a; }
     g_land_nv = 0; memset(g_land_ni, 0, sizeof g_land_ni); g_land_bent = 1;
@@ -126,6 +148,8 @@ static void land_build(LandTile *t, int bx, int bz, int fine) {
         float mx = (s[i] + s[i + 1]) * 0.5f, mz = (s[j] + s[j + 1]) * 0.5f, ex = mx < P * 0.5f ? mx : P - mx, ez = mz < P * 0.5f ? mz : P - mz, in = ex < ez ? ex : ez;   /* how far in from the middle of the nearer street */
         int kind = in < 13.3f ? LAND_ROAD : in < 14.0f ? LAND_GUTTER : in < 14.7f ? LAND_KERB : in < 22.0f ? LAND_PAVE : yard;
         if (in < 14.0f && ex < 14.0f && ez < 14.0f) kind = LAND_ROAD;                    /* no gutter across a crossing */
+        if (ex < 16.0f && bigo_highway_sunk(&g_bigo_city, mx < P * 0.5f ? bx : bx + 1, bz, mz) > 0.8f) kind = ex < 12.0f ? LAND_ROAD : LAND_BANK;       /* the highway: its floor, its walls */
+        else
         if (in >= 14.7f && kind != LAND_ROAD) {
             float y0 = land_y(ox + s[i], oz + s[j]), y1 = land_y(ox + s[i + 1], oz + s[j]), y2 = land_y(ox + s[i], oz + s[j + 1]), y3 = land_y(ox + s[i + 1], oz + s[j + 1]);
             float gx = fmaxf(fabsf(y1 - y0), fabsf(y3 - y2)) / (s[i + 1] - s[i]), gz = fmaxf(fabsf(y2 - y0), fabsf(y3 - y1)) / (s[j + 1] - s[j]);
@@ -136,6 +160,7 @@ static void land_build(LandTile *t, int bx, int bz, int fine) {
         land_quad(kind, c[0], c[1], c[2], c[3]);
     }
     land_paint(bx, bz, ox, oz, fine); g_land_bent = 0;
+    land_bridge(bx, bz, ox, oz);
     if (fine) land_yards(bx, bz, ox, oz);
     int ni = 0; for (int k = 0; k < LAND_KINDS; k++) ni += g_land_ni[k];
     free(t->v); free(t->m); free(t->i); memset(t, 0, sizeof *t);

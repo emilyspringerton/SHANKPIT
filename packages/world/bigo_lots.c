@@ -45,7 +45,8 @@ static BigoFrame part_of(const BigoFrame *f, float u, float v) { BigoFrame o = *
 
 /* ---- houses ------------------------------------------------------------------------------------------------------------------ */
 int bigo_houses_along(const BigoCity *c, int bx, int bz) {
-    float p = (float)bigo_city_district_period();
+    float p = (float)bigo_city_district_period(); int cx = (int)floorf((float)bx / p) * (int)p;
+    if (bigo_highway(c, cx) || bigo_highway(c, cx + (int)p)) return bigo_block_plan_of(c, bx, bz) == BIGO_PLAN_HOUSES ? 0 : -1;      /* nobody's door is on the highway */
     return bigo_block_plan_of(c, bx, bz) == BIGO_PLAN_HOUSES ? (int)(city_hash(c->seed, (int)floorf((float)bx / p), (int)floorf((float)bz / p), 0x4005Du) & 1u) : -1;      /* one way for a whole patch: long streets of them */
 }
 int bigo_block_houses(const BigoCity *c, int bx, int bz, BigoHouse *out) {
@@ -172,7 +173,8 @@ int bigo_block_strip(const BigoCity *c, int bx, int bz, BigoStrip *s) {
     s->plan = bigo_block_plan_of(c, bx, bz);
     if (s->plan != BIGO_PLAN_PETROL && s->plan != BIGO_PLAN_MARKET) return 0;
     s->h = city_hash(c->seed, bx, bz, 0x57819u);
-    s->at = block_front(c, bx, bz, (int)(s->h & 3u)); s->size = (float)(c->block - 2 * bigo_city_sidewalk());
+    int face = (int)(s->h & 3u); if (bigo_highway(c, face == 1 ? bx + 1 : face == 3 ? bx : -1)) face ^= 2;       /* not onto the highway */
+    s->at = block_front(c, bx, bz, face); s->size = (float)(c->block - 2 * bigo_city_sidewalk());
     #define SHOP(U, V, W, D, H, SIGN, BR, R_, G_, B_) do { BigoShop *q = &s->shop[s->shops++]; q->at = s->at; q->u = (U); q->v = (V); q->w = (W); q->d = (D); q->h = (H); q->sign = (SIGN); q->brick = (BR); q->r = (R_); q->g = (G_); q->b = (B_); q->h_ = s->h ^ (unsigned)s->shops * 40503u; q->at.oy = lie(c, &s->at, q->u, q->v); } while (0)
     #define BAY(U, V, BACK) do { if (s->bays < 40) { s->bay[s->bays].u = (U); s->bay[s->bays].v = (V); s->bay[s->bays].back = (BACK); s->bays++; } } while (0)
     if (s->plan == BIGO_PLAN_PETROL) {
@@ -237,7 +239,7 @@ int bigo_block_rows(const BigoCity *c, int bx, int bz, BigoRowUnit *out) {
     unsigned hb = city_hash(c->seed, bx, bz, 0x2085u); int n = 0, d = bigo_city_district_of(c, bx, bz);
     float size = (float)(c->block - 2 * bigo_city_sidewalk());
     for (int row = 0; row < 2; row++) {
-        BigoFrame f = block_front(c, bx, bz, (int)(hb & 1u) + 2 * row);
+        BigoFrame f = block_front(c, bx, bz, (bigo_highway(c, bx) || bigo_highway(c, bx + 1) ? 0 : (int)(hb & 1u)) + 2 * row);
         int units = bigo_rows_units((int)((hb >> (3 + 7 * row)) % 100u)), way_in = (int)((hb >> (17 + 4 * row)) % (unsigned)units);
         float w = size / (float)units, at = -size * 0.5f;
         for (int k = 0; k < units && n < BIGO_ROWS_MAX; k++) {

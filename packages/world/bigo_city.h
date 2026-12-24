@@ -123,12 +123,15 @@ int bigo_city_district_of(const BigoCity *c, int bx, int bz);
 /* The street surface under (x, z): 1 and *y when (x, z) is on a street or a crossing, 0 inside a block. Exactly what
  * physics.h stands you on; the zombie director's floor hook. */
 int bigo_city_street_y(const BigoCity *c, float x, float z, float *y);
+/* the same for something that is already at height `near`: where the highway runs under a bridge there are two answers (the one above gives
+ * the bridge) */
+int bigo_city_floor_y(const BigoCity *c, float x, float z, float near_y, float *y);
 /* the ground under (x, z) anywhere: the street, or the block's own floor (what stands on the block is not looked at) */
 float bigo_city_ground_y(const BigoCity *c, float x, float z);
 /* Where something on the streets at (fx, fz) should head next to reach (tx, tz): the next crossing along the street
  * grid (a Manhattan route, which never meets a terrace wall), or 0 for "go straight" (close, off the street, or on
  * the target's own street). The zombie director's route hook. */
-int bigo_city_route(const BigoCity *c, float fx, float fz, float tx, float tz, float *wx, float *wz);
+int bigo_city_route(const BigoCity *c, float fx, float fy, float fz, float tx, float ty, float tz, float *wx, float *wz);
 void bigo_city_spawn(const BigoCity *c, float *x, float *y, float *z);
 
 /* Pickups: mark taken (by id) so a rebuild does not bring it back. A pump that has gone up is the same; the city is built again at the

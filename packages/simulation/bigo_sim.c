@@ -57,7 +57,10 @@ static void load(void) {
     phys_set_scene(SCENE_CUSTOM_LEVEL);
 }
 static int floor_hook(float x, float z, float *y) { return bigo_city_street_y(&C, x, z, y); }
-static int route_hook(float fx, float fz, float tx, float tz, float *wx, float *wz) { return bigo_city_route(&C, fx, fz, tx, tz, wx, wz); }
+static int route_hook(float fx, float fy, float fz, float tx, float tz, float *wx, float *wz) {
+    const PlayerState *h = &local_state.players[0]; int you = fabsf(h->x - tx) + fabsf(h->z - tz) < 1.0f;
+    return bigo_city_route(&C, fx, fy, fz, tx, you ? h->y : 1e9f, tz, wx, wz);
+}
 static int bump_hook(float x, float y, float z) { return bigo_cars_bump(&local_state, x, y, z); }
 static void damage_hook(ServerState *s, int slot, int amount, unsigned now_ms) { katana_apply_damage(&s->players[0], &s->players[slot], amount, 0, now_ms, 3000u); }
 static int sees(const PlayerState *a, float x, float y, float z) {

@@ -115,7 +115,7 @@ void gh_map_begin(const BigoCity *c, float x, float z, float yaw, float reach) {
         float me = axis ? z : x;
         for (int i = (int)floorf((me - reach) / pitch); (float)i * pitch < me + reach + (float)c->street; i++) {
             float d = ((float)i * pitch - me) * g_mk;
-            glColor4f(0.40f, 0.38f, 0.35f, 0.95f);
+            if (!axis && bigo_highway(c, i)) glColor4f(0.24f, 0.36f, 0.50f, 0.95f); else glColor4f(0.40f, 0.38f, 0.35f, 0.95f);      /* the highway, under the others */
             for (int e = 0; e < 6; e++) {                  /* in six strips, along which it may bend */
                 glBegin(GL_TRIANGLE_STRIP);
                 for (int k = 0; k <= 20; k++) for (int side = 0; side < 2; side++) {

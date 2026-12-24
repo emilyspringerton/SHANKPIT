@@ -2,6 +2,7 @@
 #include "bigo_run.h"
 #include "witness_ai.h"
 #include "shield_packs.h"
+#include "../world/bigo_ground.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -53,7 +54,7 @@ static void say(BigoRun *r, int once, const char *line, unsigned now_ms) {
 static void act(BigoDuck *d, int what, unsigned now_ms, int ms) { d->act = what; d->act_ms = now_ms; d->act_end_ms = now_ms + (unsigned)ms; }
 
 /* ---- the ground, and ways over it --------------------------------------------------------------------------------------------- */
-static float ground(const BigoCity *c, float x, float z, float y) { return c && c->built ? bigo_city_ground_y(c, x, z) : y; }
+static float ground(const BigoCity *c, float x, float z, float y) { float deck; return c && c->built ? (bigo_highway_deck(c, x, z, &deck) && y > deck - 9.0f ? deck : bigo_city_ground_y(c, x, z)) : y; }
 static int street(const BigoCity *c, float x, float z) { float y; return !c || !c->built || bigo_city_street_y(c, x, z, &y); }
 static int blocked(float x, float y, float z, float deg, float m) {
     static PlayerState eye;                /* the probe wants a body to look out of */
@@ -67,7 +68,7 @@ static int walk_to(BigoDuck *d, const BigoCity *city, float tx, float tz, float 
     if (far_m < 2.0f) return 1;
     if (now_ms >= d->look_ms) {
         d->look_ms = now_ms + 140u;
-        if (city && city->built && bigo_city_route(city, d->x, d->z, tx, tz, &wx, &wz) && len2(wx - d->x, wz - d->z) > 3.0f) { dx = wx - d->x; dz = wz - d->z; }
+        if (city && city->built && bigo_city_route(city, d->x, d->y, d->z, tx, 1e9f, tz, &wx, &wz) && len2(wx - d->x, wz - d->z) > 3.0f) { dx = wx - d->x; dz = wz - d->z; }
         float want = atan2f(dx, dz) / RAD, probe = far_m < 9.0f ? far_m : 9.0f;
         d->head = want;
         for (int t = 0; t < 7; t++) {
@@ -296,7 +297,7 @@ int bigo_duck_drives(BigoRun *r, const BigoCity *city, int k, unsigned now_ms, f
         break;
     }
     c->going = 1; c->think_ms = 0;
-    if (city && bigo_city_street_y(city, c->x, c->z, &y)) c->y = y;
+    if (city && bigo_city_floor_y(city, c->x, c->z, c->y, &y)) c->y = y;
     tread(r, c->x, c->y, c->z, now_ms);
     return 1;
 }

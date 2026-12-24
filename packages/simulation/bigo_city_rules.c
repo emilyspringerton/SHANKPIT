@@ -16,6 +16,10 @@ int bigo_hill_step();
 int bigo_hill_keep_pm(int);
 int bigo_hill_bulge();
 int bigo_street_bend(int);
+int bigo_highway_period();
+int bigo_highway_at(int);
+int bigo_highway_exit();
+int bigo_highway_deep();
 int bigo_pad_margin();
 int bigo_plinth();
 int bigo_city_terrace();
@@ -89,7 +93,7 @@ int bigo_city_alley(void) {
 }
 
 int bigo_hill_base(int thick __attribute__((unused))) {
-    return (30 - ((thick * 28) / 100));
+    return (50 - ((thick * 28) / 100));
 }
 
 int bigo_hill_rough(int thick __attribute__((unused))) {
@@ -138,6 +142,22 @@ int bigo_hill_bulge(void) {
 
 int bigo_street_bend(int roll __attribute__((unused))) {
     return ((roll < 10) ? 0 : ((roll < 55) ? (7 + ((roll - 10) / 10)) : (0 - (7 + ((roll - 55) / 10)))));
+}
+
+int bigo_highway_period(void) {
+    return 12;
+}
+
+int bigo_highway_at(int roll __attribute__((unused))) {
+    return ((roll < 45) ? 3 : ((roll < 90) ? 9 : 6));
+}
+
+int bigo_highway_exit(void) {
+    return 3;
+}
+
+int bigo_highway_deep(void) {
+    return 18;
 }
 
 int bigo_pad_margin(void) {

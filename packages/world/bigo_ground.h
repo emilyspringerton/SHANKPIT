@@ -33,6 +33,21 @@ void bigo_street_bend_to(const BigoCity *c, float *x, float *z);
 /* how far the street on that side of a block comes in towards it at (x, z): side as a frame's face */
 float bigo_block_push(const BigoCity *c, int bx, int bz, int side, float x, float z);
 
+/* The highway: one street along z in every bigo-highway-period is sunk. The streets across it go over on bridges (a deck: one of the
+   level's boxes), but for every bigo-highway-exit'th crossing, where it comes up level with them. */
+int bigo_highway(const BigoCity *c, int i);                               /* is the street along z in column i one? */
+int bigo_highway_bridge(const BigoCity *c, int i, int j);                 /* does crossing (i, j) pass over it? */
+float bigo_highway_sunk(const BigoCity *c, int i, int j, float a);        /* how far below the street it would have been, a units along +z from crossing j */
+float bigo_highway_top(const BigoCity *c, int i, int j, float a);         /* and how high that street would have been: what its walls come up to */
+int bigo_highway_down(const BigoCity *c, float x, float y, float z);      /* is somebody at (x, y, z) down in it? */
+int bigo_highway_deck(const BigoCity *c, float x, float z, float *y);     /* is there a bridge at (x, z), and how high is it? */
+/* (*x, z) is a place near somebody at (hx, hy, hz): bring it to the side of the highway's wall that they are on */
+void bigo_highway_keep(const BigoCity *c, float hx, float hy, float hz, float *x, float z);
+#define BIGO_DECK_X 17.0f                /* half of a deck: across the highway... */
+#define BIGO_DECK_Z 20.0f                /* ...and along it */
+#define BIGO_WALLED 2.5f                 /* from this deep on there is a wall along its edge */
+#define BIGO_TRENCH 12.0f                /* half of the highway's own floor */
+
 /* levelled ground: a rectangle, and its height */
 typedef struct { float x0, z0, x1, z1, y; } BigoPad;
 #define BIGO_PADS_MAX 16

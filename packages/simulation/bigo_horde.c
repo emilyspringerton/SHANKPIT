@@ -4,6 +4,7 @@
  * number, and which strain is next, is PARENA (stdlib/shankpit/bigo_run_rules.prn, YOUR OWN HORDE). */
 #include "bigo_run.h"
 #include "witness_ai.h"
+#include "../world/bigo_ground.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -195,11 +196,12 @@ float bigo_horde_step(BigoRun *r, ServerState *s, const BigoCity *city, int k, u
         c->think_ms = now_ms + LOOK_MS + (unsigned)(k % 5) * 9u;
         c->target = choose_fight(r, s, k);
         choose_place(r, s, k, &x, &z);
+        if (city && c->target <= 0) bigo_highway_keep(city, h->x, h->y, h->z, &x, z);        /* (at your side is at your level) */
         float far2 = d2(c->x, c->z, x, z);
         c->going = far2 > 1.5f * 1.5f;
         c->stuck = c->going && far2 > 36.0f && d2(c->x, c->z, c->lx, c->lz) < 0.25f ? c->stuck + 1 : 0;
         c->lx = c->x; c->lz = c->z;
-        if (city && bigo_city_route(city, c->x, c->z, x, z, &wx, &wz) && d2(c->x, c->z, wx, wz) > 9.0f) { x = wx; z = wz; }   /* round the block, by the street */
+        if (city && bigo_city_route(city, c->x, c->y, c->z, x, h->y, z, &wx, &wz) && d2(c->x, c->z, wx, wz) > 9.0f) { x = wx; z = wz; }   /* round the block, by the street */
         float want = atan2f(x - c->x, z - c->z) * 57.29578f, probe = sqrtf(d2(c->x, c->z, x, z));
         if (probe > 7.0f) probe = 7.0f;
         if (c->going) {

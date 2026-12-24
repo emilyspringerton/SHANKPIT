@@ -156,7 +156,7 @@ void witness_ai_set_route_hook(WitnessRouteFn fn) { g_route_hook = fn; }
 /* the bearing a chaser takes: straight at (dx, dz) away, or the host's next waypoint */
 static float wai_chase_bearing(const PlayerState *zp, float dx, float dz) {
     float wx, wz;
-    if (g_route_hook && g_route_hook(zp->x, zp->z, zp->x + dx, zp->z + dz, &wx, &wz)) { dx = wx - zp->x; dz = wz - zp->z; }
+    if (g_route_hook && g_route_hook(zp->x, zp->y, zp->z, zp->x + dx, zp->z + dz, &wx, &wz)) { dx = wx - zp->x; dz = wz - zp->z; }
     return atan2f(dx, dz) * (180.0f / 3.14159f);
 }
 static int wai_map(const WaiBox **b) {

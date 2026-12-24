@@ -2,6 +2,7 @@
 #include "bigo_run.h"
 #include "witness_ai.h"
 #include "shield_packs.h"
+#include "../world/bigo_ground.h"
 
 #include <math.h>
 #include <string.h>
@@ -200,6 +201,7 @@ static int may_stand(const BigoRig *g, const BigoCity *c, float x, float z) {
     if (outside(c, g->cell_x, g->cell_z, x, z) > (float)rig_leash_m()) return 0;
     for (int k = 0; k < 4; k++) {
         float px = x + (k & 1 ? 10.0f : -10.0f), pz = z + (k & 2 ? 10.0f : -10.0f), y;
+        int i = (int)floorf(px / (float)c->pitch + 0.5f), j = (int)floorf(pz / (float)c->pitch); if (fabsf(px - (float)(i * c->pitch)) < 17.0f && bigo_highway_sunk(c, i, j, pz - (float)(j * c->pitch)) > 1.0f) return 0;      /* the highway's cutting, and its bridges would not bear him */
         if (!bigo_city_street_y(c, px, pz, &y) && bigo_city_district_of(c, bigo_city_block_of(c, px), bigo_city_block_of(c, pz)) != BIGO_DISTRICT_PARK) return 0;
     }
     return 1;

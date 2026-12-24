@@ -328,7 +328,7 @@ static void bot_think(ApocMatch *m, int h, unsigned now) {
     if (hurt || (sieged && d > 80.0f)) { gx = m->war.core_x[side]; gz = m->war.core_z[side]; close_m = 12.0f; }
     float wx, wz, gd = sqrtf((gx - p->x) * (gx - p->x) + (gz - p->z) * (gz - p->z)), mx = 0, mz = 0;
     if (gd > close_m) {
-        if (m->war.city && bigo_city_route(m->war.city, p->x, p->z, gx, gz, &wx, &wz)) { gx = wx; gz = wz; }
+        if (m->war.city && bigo_city_route(m->war.city, p->x, p->y, p->z, gx, 1e9f, gz, &wx, &wz)) { gx = wx; gz = wz; }
         mx = gx - p->x; mz = gz - p->z;
         a->stuck_ms = now + 400u;
     } else if (have && gd < 16.0f) { mx = p->x - tx; mz = p->z - tz; }

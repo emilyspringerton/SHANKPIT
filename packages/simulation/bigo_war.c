@@ -24,7 +24,7 @@ static int due(unsigned now, unsigned at) { return (int)(now - at) >= 0; }
 
 static void ground(const BigoWar *w, WarUnit *u) {
     float y;
-    if (w->city && bigo_city_street_y(w->city, u->x, u->z, &y)) u->y = y;
+    if (w->city && bigo_city_floor_y(w->city, u->x, u->z, u->y, &y)) u->y = y;
     else if (!w->city) u->y = 0.0f;
 }
 
@@ -179,7 +179,7 @@ int bigo_war_shoot_core(BigoWar *w, int core_side, int amount) {
 static void walk(BigoWar *w, WarUnit *u, float tx, float tz, float dt) {
     float gx = tx, gz = tz, wx, wz;
     /* CLIMBERs go straight, over whatever is there; everybody else keeps to the streets */
-    if (w->city && u->strain != CLIMBER && bigo_city_route(w->city, u->x, u->z, tx, tz, &wx, &wz)) {
+    if (w->city && u->strain != CLIMBER && bigo_city_route(w->city, u->x, u->y, u->z, tx, 1e9f, tz, &wx, &wz)) {
         gx = wx; gz = wz;
         /* the route aims at the middle of the street: keep your own place across it, or a wave becomes a single file */
         float half = (float)w->city->street * 0.4f;

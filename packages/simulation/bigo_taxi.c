@@ -1,5 +1,6 @@
 /* bigo_taxi.c -- see bigo_taxi.h. */
 #include "bigo_run.h"
+#include "../world/bigo_ground.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -27,6 +28,8 @@ static int ends(const BigoCity *c, float x, float z, int ei[2], int ej[2], float
     if (dx <= h && dz <= h) { ei[0] = i; ej[0] = j; *rx = x; *rz = z; return 1; }
     if (dx <= dz) {                      /* on (or by) the street along z in column i */
         ei[0] = ei[1] = i; ej[0] = (int)floorf(z / P); ej[1] = ej[0] + 1; *rx = (float)i * P; *rz = z;
+        while (bigo_highway_bridge(c, i, ej[0])) ej[0]--;            /* down on the highway: to where it comes up */
+        while (bigo_highway_bridge(c, i, ej[1])) ej[1]++;
     } else { ej[0] = ej[1] = j; ei[0] = (int)floorf(x / P); ei[1] = ei[0] + 1; *rx = x; *rz = (float)j * P; }
     return 2;
 }
@@ -44,6 +47,7 @@ int bigo_taxi_way(const BigoCity *c, float x, float z, float yaw, float tx, floa
         int ba = 0, bb = 0;
         for (int a = 0; a < na; a++) for (int b = 0; b < nb; b++) {
             float qx = (float)ai[a] * P, qz = (float)aj[a] * P, wx = (float)bi[b] * P, wz = (float)bj[b] * P;
+            if (aj[a] != bj[b] && bigo_highway(c, ai[a]) && bigo_highway(c, bi[b])) continue;      /* (not by the highway: you go over it) */
             float d = fabsf(ax - qx) + fabsf(az - qz) + fabsf(qx - wx) + fabsf(qz - wz) + fabsf(wx - bx) + fabsf(wz - bz);
             if (na == 2 && yaw <= 360.0f && (qx - ax) * fx + (qz - az) * fz < 0.0f) d += 50.0f;      /* turning round is no way to start */
             if (d < best) { best = d; ba = a; bb = b; }
@@ -52,6 +56,7 @@ int bigo_taxi_way(const BigoCity *c, float x, float z, float yaw, float tx, floa
         PUT(qx, qz);
         if (ai[ba] != bi[bb] && aj[ba] != bj[bb]) {          /* one corner between them: on the way you were going, if there is a choice */
             int along_x = na == 2 ? aj[0] == aj[1] : nb == 2 ? bi[0] == bi[1] : 1;
+            if (bigo_highway(c, along_x ? bi[bb] : ai[ba])) along_x = !along_x;
             if (along_x) PUT(wx, qz); else PUT(qx, wz);
         }
         if (ai[ba] != bi[bb] || aj[ba] != bj[bb]) PUT(wx, wz);
@@ -94,6 +99,7 @@ void bigo_taxi_drive(const BigoCity *c, const BuggyState *b, float tx, float tz,
 static int spot(const BigoCity *c, int i, int j, int axis, int right, float in, float *x, float *y, float *z) {
     float P = (float)c->pitch, h = (float)c->street * 0.5f, a = P - h - (float)c->block * 0.125f, s = right ? h - in : in - h;
     *x = (float)i * P + (axis ? s : a); *z = (float)j * P + (axis ? a : s);
+    if (axis && bigo_highway(c, i)) return 0;            /* nobody hails a cab down there */
     return bigo_city_street_y(c, *x, *z, y);
 }
 static unsigned street_of(int i, int j, int axis) { return ((unsigned)(i + 4096) << 14 | (unsigned)(j + 4096) << 1 | (unsigned)axis) + 1u; }

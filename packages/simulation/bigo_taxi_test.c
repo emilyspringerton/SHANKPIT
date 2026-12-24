@@ -4,6 +4,7 @@
  *   - stop in the ring and they get in; race through it and they jump back; on foot nothing happens;
  *   - the clock, the pay (quick, in a taxi, in a row), too late, the car blown up, a card chosen on the way;
  *   - a driver who brakes for the corners makes it in every kind of car, and one who dawdles does not. */
+#include "../world/bigo_ground.h"
 #include "../common/physics.h"
 #include "rally_rules_host.h"
 #include "bigo_run.h"
@@ -103,6 +104,7 @@ static int aboard(int k) {
     for (int i = 0; i < 80 && T.fare[k].state != BIGO_FARE_RIDES; i++) { tick(); R.phase = BIGO_PHASE_PLAY; }
     return T.fare[k].state == BIGO_FARE_RIDES;
 }
+static int on_highway(float x) { float P0 = (float)C.pitch; int i = (int)floorf(x / P0 + 0.5f); return bigo_highway(&C, i) && fabsf(x - (float)i * P0) <= 14.0f; }
 static int waiting(int tier) { for (int k = 0; k < BIGO_FARES_MAX; k++) if (T.fare[k].state == BIGO_FARE_WAITS && (!tier || T.fare[k].tier == tier)) return k; return -1; }
 static int count(void) { int n = 0; for (int k = 0; k < BIGO_FARES_MAX; k++) n += T.fare[k].state == BIGO_FARE_WAITS; return n; }
 
@@ -125,18 +127,20 @@ int main(void) {
     fresh(0x5EEDu);
     unsigned rng = 77;
     #define RND(n) ((rng = rng * 1103515245u + 12345u, (rng >> 8) % (unsigned)(n)))
-    int legs_off = 0, longer = 0, ways = 0, corners = 0;
+    int legs_off = 0, down = 0, longer = 0, ways = 0, corners = 0;
     float P = (float)C.pitch;
     for (int q = 0; q < 3000; q++) {
         /* two places on streets, anywhere in a dozen blocks */
         float a[2], b[2], px[BIGO_TAXI_WAY], pz[BIGO_TAXI_WAY]; int m;
         for (int e = 0; e < 2; e++) { float *v = e ? b : a; int ax = (int)RND(2); v[ax] = (float)((int)RND(12) - 6) * P + (float)RND(21) - 10.0f; v[1 - ax] = (float)RND((int)(12 * P)) - 6 * P; }
+        if (on_highway(a[0]) || on_highway(b[0])) continue;        /* nobody waits down there, and nobody wants to go there */
         int n = bigo_taxi_way(&C, a[0], a[1], 999.0f, b[0], b[1], px, pz, BIGO_TAXI_WAY, &m);
         ways++; corners += n - 1;
         CHECK(n >= 1 && n <= 5 && px[n - 1] == b[0] && pz[n - 1] == b[1], "it ends where they are going (%d points)", n);
         float lx = a[0], lz = a[1], y;
         for (int k = 0; k < n; k++) {
             for (int s = 1; s < 20; s++) if (!bigo_city_street_y(&C, lx + (px[k] - lx) * (float)s / 20.0f, lz + (pz[k] - lz) * (float)s / 20.0f, &y)) { legs_off++; break; }
+            down += on_highway(lx) && on_highway(px[k]) && fabsf(pz[k] - lz) > 30.0f;
             lx = px[k]; lz = pz[k];
         }
         /* the shortest there is: every crossing beside each end against every one beside the other */
@@ -144,12 +148,14 @@ int main(void) {
         for (int ia = 0; ia < 4; ia++) for (int ib = 0; ib < 4; ib++) {
             float qx = (floorf(a[0] / P) + (float)(ia & 1)) * P, qz = (floorf(a[1] / P) + (float)(ia >> 1)) * P, wx = (floorf(b[0] / P) + (float)(ib & 1)) * P, wz = (floorf(b[1] / P) + (float)(ib >> 1)) * P, my;
             if (!bigo_city_street_y(&C, (a[0] + qx) * 0.5f, (a[1] + qz) * 0.5f, &my) || !bigo_city_street_y(&C, (b[0] + wx) * 0.5f, (b[1] + wz) * 0.5f, &my)) continue;
+            if ((qz != wz && on_highway(qx) && on_highway(wx)) || (on_highway(qx) && fabsf(a[1] - qz) > 14.0f) || (on_highway(wx) && fabsf(b[1] - wz) > 14.0f)) continue;      /* (the streets go over the highway, not along it) */
             float d = fabsf(a[0] - qx) + fabsf(a[1] - qz) + fabsf(qx - wx) + fabsf(qz - wz) + fabsf(b[0] - wx) + fabsf(b[1] - wz);
             if (d < best) best = d;
         }
         if ((float)m * 2.0f > best + 50.0f) { longer++; if (longer < 4) printf("   (%.0f, %.0f) to (%.0f, %.0f): %d m, could be %.0f\n", a[0], a[1], b[0], b[1], m, best * 0.5f); }
     }
     CHECK(legs_off == 0, "it keeps to the streets (%d of %d did not)", legs_off, ways);
+    CHECK(down == 0 && ways > 2000, "nor does it go down onto the highway (%d of %d)", down, ways);
     CHECK(longer == 0, "and there is no shorter one (%d of %d)", longer, ways);
     printf("   %d ways, %.1f corners each\n", ways, (double)corners / ways);
     {   float px[BIGO_TAXI_WAY], pz[BIGO_TAXI_WAY]; int n = bigo_taxi_way(&C, 90.0f, 95.0f, 999.0f, 3 * P, 60.0f, px, pz, BIGO_TAXI_WAY, NULL);
