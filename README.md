@@ -347,7 +347,7 @@ keys and ENTER, and the menus, BIG_O, the runs you watch and the pause menu are 
 - The game goes on writing English everywhere. What draws a line passes it through `tr()` (`packages/ui/lang.c`), which knows the
   finished line with its numbers and names in it, so the simulation, the recorded runs and the tests know nothing of languages, and a
   run recorded in one is watched in another. Text that would not fit its box in a language is drawn smaller there.
-- The phrases are PARENA `stdlib/shankpit/words.prn`, every language side by side (365); the languages, how the 5x7 font writes their
+- The phrases are PARENA `stdlib/shankpit/words.prn`, every language side by side (376); the languages, how the 5x7 font writes their
   accents, and where a line of each may break, are `stdlib/ui/lang.prn`. `make regen-lang` after changing either. `make test-lang` reads
   all of it: nothing missing, the same gaps, a letter for everything.
 - **Letters the 5x7 font cannot be given** are bitmaps baked from open fonts into PARENA `stdlib/ui/glyphs.prn` (240 KB), only those the
@@ -433,6 +433,17 @@ nothing (PARENA `touch_rules.prn`, `touch-card-takes`). The Q, E and G icons ove
 horde or the gun's own, the pheromone; hold one to keep it down. When it is over there are two buttons, A NEW CITY and BACK. The F button
 is held like the key is (2026-12-24: it used to send the press alone, so a car's door never opened). `make lobby-touch` is the client on a computer with these controls, for a touch screen or the
 autopilot's `fdown` / `fmove` / `fup`.
+
+**Taxi missions (founder: "add Taxi missions just like crazy taxi citizens should flag you down").** Citizens stand at the kerb, waving, each in
+a ring: **red** is a block or two, **yellow** three or four, **green** five to seven. Stop any street car in the ring and they jump in.
+- The clock runs (a red one has about 15 s, a green one near a minute). The minimap draws the way along the streets, a marker floats over
+  where they are going with the metres left (at the side of the screen when it is behind you), and chevrons stand at the corners you turn at.
+- Stop in their ring in time and they pay XP, Flow and score: half as much again if you were quick, half as much again in a real taxi, and
+  10 % more for each one in a row. Too slow and they get out; blow the car up and you have lost them. The clock waits while you choose a card.
+- `packages/simulation/bigo_taxi.c`, PARENA `taxi_rules.prn` (`scripts/gen_taxi_rules.sh`), `apps/lobby/src/bigo_taxi_draw.c`.
+  `make test-bigo-taxi` drives them in all six cars through the real city: somebody who brakes for the corners needs about half the clock,
+  and at 32 km/h it is not enough. `SHANKPIT_BIGO_TAXISHOW=tier[,km/h]`: in a car, it drives itself, to look at. Runs recorded before this
+  still play; new ones have the fares in them. You cannot hit a waiting fare, they jump back, and nothing hunts them.
 
 **Cars (founder: "the city should have the bedrock racer cars and it should let you drive them through the zombie
 horde").** BEDROCK RACERS cars are parked in the streets, always one near the start. **F** gets in and out, W/S/A/D drive,

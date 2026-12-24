@@ -147,6 +147,8 @@ jobs:
           # the cars against the city: ramps, walls, the retaining wall of a raised street
           make test-vehicle-slots
           make test-bigo-cars
+          # taxi missions: who waits, the way there, the clock and the pay, with somebody at the wheel of every kind of car
+          make test-bigo-taxi
           # the katana as a sword: the rules and the blade; then in the real game (The Men's swordsmen, zombies, the combo, the
           # swing timer)
           make test-sword

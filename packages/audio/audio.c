@@ -22,7 +22,7 @@
 #define NUM_CHANNELS   2        /* stereo */
 #define BUFFER_FRAMES  512
 
-#define MAX_SOUNDS     50       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
+#define MAX_SOUNDS     55       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
 #define MAX_MIX        16       /* simultaneous effect voices */
 #define MAX_CLIP_VOICES 4       /* spoken clips (TYLER VO) have their own pool, never stolen by effects */
 #define NUM_VOICES     (MAX_MIX + MAX_CLIP_VOICES)
@@ -509,6 +509,26 @@ static SoundBuf synth_quack(float dur, float hz0, float hz1, float amp, float te
     free(dry);
     return b;
 }
+/* two fingers in the mouth: a short one up, then a long one up and over, with the breath in it */
+static SoundBuf synth_whistle(float dur, float amp) {
+    int n = (int)(SAMPLE_RATE * dur);
+    SoundBuf b = buf_alloc(n);
+    uint32_t rng = 0x7A1Cu;
+    float ph = 0, lo = 0;
+    for (int i = 0; i < n; i++) {
+        float t = (float)i / (float)n, u, hz, env;
+        rng = rng * 1664525u + 1013904223u;
+        if (t < 0.30f) { u = t / 0.30f; hz = 1650.0f + 950.0f * u; }
+        else if (t < 0.40f) { u = 0; hz = 1800.0f; }
+        else { u = (t - 0.40f) / 0.60f; hz = 1800.0f + 1250.0f * sinf(3.14159f * powf(u, 0.62f)); }
+        env = sinf(3.14159f * powf(u, 0.45f));
+        ph += hz / (float)SAMPLE_RATE * 6.2831853f; if (ph > 6.2831853f) ph -= 6.2831853f;
+        lo += 0.35f * ((float)(int32_t)rng / 2147483648.0f - lo);
+        float s = (sinf(ph) + 0.18f * sinf(2 * ph) + 0.16f * lo) * env * amp;
+        buf_write(&b, i, s, s);
+    }
+    return b;
+}
 static SoundBuf synth_swish(float dur, float amp) {
     int n = (int)(SAMPLE_RATE * dur);
     SoundBuf b = buf_alloc(n);
@@ -776,6 +796,17 @@ void audio_init(void) {
         a = synth_swish(0.34f, 0.40f); b = synth_quack(0.12f, 520.0f, 300.0f, 0.34f, 0.3f, 0.0f);      /* 49: a small cough, with fire in it */
         g_snd[49] = synth_layer(&a, &b); free(a.buf); free(b.buf);
     }
+    /* 50-54: a taxi. Two fingers in the mouth; a door; the till; the clock running out; and somebody getting out who will not pay */
+    {
+        g_snd[50] = synth_whistle(0.62f, 0.42f);
+        SoundBuf a = synth_kick(170.0f, 46.0f, 0.16f, 0.80f), b = synth_noise(0.05f, 0.40f, 40.0f);
+        g_snd[51] = synth_layer(&a, &b); free(a.buf); free(b.buf);
+        a = synth_tone(2093.0f, 0.9f, 0.30f, 5.0f); b = synth_tone(3136.0f, 0.8f, 0.22f, 6.0f); SoundBuf two = synth_layer(&a, &b), c = synth_noise(0.05f, 0.5f, 30.0f);
+        g_snd[52] = synth_layer(&two, &c); free(a.buf); free(b.buf); free(c.buf); free(two.buf);
+        g_snd[53] = synth_tone(1480.0f, 0.06f, 0.30f, 34.0f);
+        a = synth_quack(0.55f, 190.0f, 92.0f, 0.42f, 0.2f, 0.0f); b = synth_kick(150.0f, 46.0f, 0.15f, 0.70f);
+        g_snd[54] = synth_layer(&a, &b); free(a.buf); free(b.buf);
+    }
 
     {
         const char *chain = getenv("SHANKPIT_SOUND_CHAIN");
@@ -917,6 +948,14 @@ void audio_play_duck(int kind, float sx, float sy, float sz, float lx, float ly,
     float lgain, rgain, k = kind < 2 ? 0.35f : 0.8f;   /* "not raising its voice, which somehow carries anyway" */
     spatial_gains(lx + (sx - lx) * k, ly + (sy - ly) * k, lz + (sz - lz) * k, lx, ly, lz, lyaw, &lgain, &rgain);
     play_sound(42 + kind, lgain, rgain);
+}
+
+/* a taxi: 0 somebody whistles for you, 1 the door, 2 they paid, 3 the clock is running out, 4 they got out without */
+void audio_play_taxi(int kind, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {
+    if (!g_dev || !g_mutex || kind < 0 || kind > 4) return;
+    float lgain, rgain;
+    spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
+    play_sound(50 + kind, lgain, rgain);
 }
 
 /* The wind bed. Called every frame with numbers PARENA's weather rules already resolved (gain 0..1,

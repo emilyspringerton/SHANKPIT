@@ -5469,6 +5469,7 @@ static void offline_guns_heard(const GunWas *w) {
 /* per frame, after local_update: the run, then the city follows the hero */
 static float g_pack_gone_x, g_pack_gone_y, g_pack_gone_z;   /* shield pickup effect, see shield_fx_observe */
 static unsigned int g_pack_gone_ms;
+int taxi_hurry_ms(void);
 /* what this frame sounds like, from what changed in it (a tape has the same ears) */
 static void bigo_frame_heard(unsigned now_ms, int shots_were, int packs_were) {
     if (g_bigo.packs_taken > packs_were) {
@@ -5515,6 +5516,25 @@ static void bigo_frame_heard(unsigned now_ms, int shots_were, int packs_were) {
         if (g_bigo.legend && !legend) { DUCK_SAYS(6, lp->x, lp->y, lp->z); wpn_req = WPN_KATANA; }      /* and it is in your hands, and stays there */
         #undef DUCK_SAYS
         quacks = d->quacks; yanks = d->yanks; broken = d->broken; hatched = d->hatched; killed = d->killed; cracking = crack; smoke = d->smoke_ms; act = d->act_ms; legend = g_bigo.legend; (void)killed;
+    }
+    {   /* a taxi: whistled for, the door, the till, the clock */
+        static unsigned char hailed[BIGO_FARES_MAX]; static int riding, done, late, tick;
+        const BigoTaxi *t = &g_bigo.taxi;
+        const PlayerState *lp = &local_state.players[0];
+        #define TAXI(k, X, Y, Z) audio_play_taxi(k, X, Y, Z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f)
+        for (int k = 0; k < BIGO_FARES_MAX; k++) {
+            const BigoFare *f = &t->fare[k];
+            float dx = f->x - lp->x, dz = f->z - lp->z;
+            if (f->state != BIGO_FARE_WAITS) hailed[k] = 0;
+            else if (!hailed[k] && t->at_wheel && !t->riding && dx * dx + dz * dz < 95.0f * 95.0f) { hailed[k] = 1; TAXI(0, lp->x + dx * 0.4f, lp->y, lp->z + dz * 0.4f); }
+        }
+        int in = t->riding && t->fare[t->riding - 1].state == BIGO_FARE_RIDES, hurry = in && t->left_ms < taxi_hurry_ms() ? 1 + t->left_ms / 500 : 0;
+        if (in && !riding) TAXI(1, lp->x, lp->y, lp->z);
+        if (t->done == done + 1) { TAXI(2, lp->x, lp->y, lp->z); TAXI(1, lp->x, lp->y, lp->z); }
+        if (t->late + t->lost == late + 1) TAXI(4, lp->x, lp->y, lp->z);
+        if (hurry && hurry != tick) TAXI(3, lp->x, lp->y, lp->z);
+        riding = in; done = t->done; late = t->late + t->lost; tick = hurry;
+        #undef TAXI
     }
     if (g_bigo.men_shots != shots_were) {   /* The Men's guns, from where they stand */
         const PlayerState *lp = &local_state.players[0];
@@ -5782,6 +5802,23 @@ static int bigo_bar_action(int bank, int slot) {
 }
 static const char *bigo_bar_label(int id) { return id == BIGO_BAR_LOCKED ? "FIND" : ""; }
 static void bigo_bar_activate(int id) { if (id == BIGO_BAR_LOCKED) bigo_run_toast(&g_bigo, SDL_GetTicks(), "FIND THE ROCKET LAUNCHER: ROOFTOPS, OR THE DEAD"); }
+
+/* SHANKPIT_BIGO_TAXISHOW=tier[,km/h] (a debug view): in a street car, it drives itself: to the nearest fare of that colour (1 red, 2 yellow,
+   3 green, 0 any), there, and on to the next */
+static void bigo_taxi_show(const BuggyState *b, float *fwd, float *steer) {
+    const char *e = getenv("SHANKPIT_BIGO_TAXISHOW"); int tier = 0, kmh = 110, best = -1; float bd = 1e18f;
+    const BigoTaxi *t = &g_bigo.taxi;
+    if (!e) return;
+    sscanf(e, "%d,%d", &tier, &kmh);
+    if (t->riding) { const BigoFare *f = &t->fare[t->riding - 1]; if (f->state == BIGO_FARE_RIDES) bigo_taxi_drive(&g_bigo_city, b, f->to_x, f->to_z, kmh, fwd, steer); else { *steer = 0; *fwd = bigo_cars_kmh(b) > 4 ? -1.0f : 0.0f; } return; }
+    for (int k = 0; k < BIGO_FARES_MAX; k++) if (t->fare[k].state == BIGO_FARE_WAITS && (!tier || t->fare[k].tier == tier)) {
+        float dx = t->fare[k].ring_x - b->x, dz = t->fare[k].ring_z - b->z;
+        if (dx * dx + dz * dz < bd) { bd = dx * dx + dz * dz; best = k; }
+    }
+    if (best < 0) return;
+    if (bd < 12.0f * 12.0f) { *steer = 0; *fwd = bigo_cars_kmh(b) > 4 ? -1.0f : 0.0f; }
+    else bigo_taxi_drive(&g_bigo_city, b, t->fare[best].ring_x, t->fare[best].ring_z, kmh, fwd, steer);
+}
 
 /* the run's keys; 1 when the key was the run's */
 static void setup_lobby_2d();
@@ -15920,10 +15957,10 @@ static int autopilot_frame(void) {
             if (!g_bigo_active) printf("[AUTOPILOT] bigo: not in a BIG_O run\n");
             else { int can = 0, why = bigo_run_raise_check(&g_bigo, &local_state, &can);
                    const PlayerState *bp = &local_state.players[lobby_cv_pid()];
-                   printf("[AUTOPILOT] bigo: phase %d (0..3 = %s), biomatter %d, horde %d, raise %s (would raise %d, price %d each), kills %d, lvl %d, hp %d, weapon %d\n",
+                   printf("[AUTOPILOT] bigo: phase %d (0..3 = %s), biomatter %d, horde %d, raise %s (would raise %d, price %d each), kills %d, lvl %d, hp %d, taxi %s %d ms %d done, weapon %d\n",
                           g_bigo.phase, "see bigo_run.h", g_bigo.biomatter, bigo_run_horde(&g_bigo),
                           why == BIGO_RAISE_OK ? "OK" : why == BIGO_RAISE_NOT_NOW ? "NOT_NOW" : why == BIGO_RAISE_FULL ? "FULL" : "NEED_BIOMATTER",
-                          can, bigo_run_raise_price(), g_bigo.kills, g_bigo.level + 1, bp->health, bp->current_weapon); }
+                          can, bigo_run_raise_price(), g_bigo.kills, g_bigo.level + 1, bp->health, g_bigo.taxi.riding ? "riding" : "free", g_bigo.taxi.left_ms, g_bigo.taxi.done, bp->current_weapon); }
         } else if (!strcmp(st->act, "where")) {
             const PlayerState *wp = &local_state.players[lobby_cv_pid()];
             printf("[AUTOPILOT] where: hero %.1f,%.1f,%.1f heading %.1f, aimed %.1f/%.1f; camera %.1f/%.1f at %.1f units (%d%% clear of walls), %s; weapon %d ammo %d; cursor %d,%d\n", wp->x, wp->y, wp->z,
@@ -22466,6 +22503,7 @@ int main(int argc, char* argv[]) {
                 dp->in_drive_fwd = dp->in_drive_steer = 0.0f;
                 if (sc && !g_paused && !g_chat_open && level_shell_world_input()) {
                     race_client_drive_input(ap_keyboard_state(), g_shank_pad, &fwd, &str, &jump, &reload);
+                    bigo_taxi_show(sc, &fwd, &str);
                     dp->in_drive_fwd = fwd; dp->in_drive_steer = str;
                     shoot = 0; secondary = 0; ability = 0; crouch = 0; reload = 0;
                 }

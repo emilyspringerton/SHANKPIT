@@ -131,6 +131,25 @@ void gh_map_dot(float x, float z, float size, float r, float g, float b, int cla
     if (d > rim) { if (!clamp) return; dx *= rim / d; dy *= rim / d; }
     fan(GH_MAP_X + dx, GH_MAP_Y + dy, size + 1.0f, 0, 0, 0, 0.8f); fan(GH_MAP_X + dx, GH_MAP_Y + dy, size, r, g, b, 1);
 }
+void gh_map_way(const float *x, const float *z, int n, float wide, float r, float g, float b) {
+    float ax = 0, ay = 0, R = GH_MAP_R - 2.0f, h = wide * 0.5f;
+    for (int k = 0; k < n; k++) {
+        float bx = (x[k] - g_mx) * g_mk, by = -(z[k] - g_mz) * g_mk, dx = bx - ax, dy = by - ay, l = sqrtf(dx * dx + dy * dy);
+        if (l > 0.01f) {                                  /* the part of it inside the circle */
+            dx /= l; dy /= l;
+            float m = -(ax * dx + ay * dy), q = ax * ax + ay * ay - m * m, s = R * R - q;
+            if (s > 0) {
+                float w = sqrtf(s), t0 = m - w > 0 ? m - w : 0, t1 = m + w < l ? m + w : l;
+                if (t1 > t0) {
+                    float x0 = GH_MAP_X + ax + dx * t0, y0 = GH_MAP_Y + ay + dy * t0, x1 = GH_MAP_X + ax + dx * t1, y1 = GH_MAP_Y + ay + dy * t1;
+                    glColor4f(r, g, b, 1); glBegin(GL_QUADS); glVertex2f(x0 - dy * h, y0 + dx * h); glVertex2f(x1 - dy * h, y1 + dx * h); glVertex2f(x1 + dy * h, y1 - dx * h); glVertex2f(x0 + dy * h, y0 - dx * h); glEnd();
+                    if (t1 == l) fan(x1, y1, h, r, g, b, 1);
+                }
+            }
+        }
+        ax = bx; ay = by;
+    }
+}
 void gh_map_end(const char *under) {
     float a = -g_myaw * 0.0174533f, dx = sinf(a), dy = cosf(a);
     glColor3f(0, 0, 0); tri(GH_MAP_X + dx * 11, GH_MAP_Y + dy * 11, GH_MAP_X - dx * 7 - dy * 8, GH_MAP_Y - dy * 7 + dx * 8, GH_MAP_X - dx * 7 + dy * 8, GH_MAP_Y - dy * 7 - dx * 8);

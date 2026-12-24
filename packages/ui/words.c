@@ -1565,7 +1565,51 @@ char * words_page_11(int i __attribute__((unused)), int l __attribute__((unused)
     if ((i == 364)) {
     return say_in(l, "A NEW CITY", "OTRA CIUDAD", "NOUVELLE VILLE", "NEUE STADT", "NOVA CIDADE", "换一座城市", "換一座城市", "次の街へ", "새로운 도시", "เมืองใหม่", "THÀNH PHỐ MỚI", "KOTA BARU", "नया शहर");
     } else {
+    if ((i == 365)) {
+    return say_in(l, "NEXT STOP: %s", "PRÓXIMA PARADA: %s", "PROCHAIN ARRÊT : %s", "NÄCHSTER HALT: %s", "PRÓXIMA PARADA: %s", "下一站：%s", "下一站：%s", "行き先: %s", "다음 정류장: %s", "ป้ายต่อไป: %s", "ĐIỂM ĐẾN: %s", "TUJUAN: %s", "अगला पड़ाव: %s");
+    } else {
+    if ((i == 366)) {
+    return say_in(l, "YOU LOST YOUR FARE", "HAS PERDIDO A TU PASAJERO", "TU AS PERDU TON CLIENT", "FAHRGAST VERLOREN", "VOCÊ PERDEU O PASSAGEIRO", "乘客没了", "乘客沒了", "お客さんを失った", "승객을 잃었습니다", "เสียผู้โดยสารไปแล้ว", "BẠN ĐÃ MẤT KHÁCH", "PENUMPANGMU HILANG", "सवारी खो दी");
+    } else {
+    if ((i == 367)) {
+    return say_in(l, "TOO SLOW: THEY GOT OUT", "MUY LENTO: SE HA BAJADO", "TROP LENT : IL EST DESCENDU", "ZU LANGSAM: AUSGESTIEGEN", "LENTO DEMAIS: DESCEU DO CARRO", "太慢了：乘客下车了", "太慢了：乘客下車了", "遅すぎる: 降りてしまった", "너무 느려요: 승객이 내렸습니다", "ช้าไป: ผู้โดยสารลงแล้ว", "QUÁ CHẬM: KHÁCH ĐÃ XUỐNG", "TERLALU LAMBAT: PENUMPANG TURUN", "बहुत धीमे: सवारी उतर गई");
+    } else {
+    if ((i == 368)) {
+    return say_in(l, "SPEEDY  +%d XP", "VELOZ  +%d XP", "RAPIDE  +%d XP", "BLITZSCHNELL  +%d XP", "VELOZ  +%d XP", "神速  +%d XP", "神速  +%d XP", "スピーディー  +%d XP", "총알택시  +%d XP", "เร็วสุดๆ  +%d XP", "SIÊU TỐC  +%d XP", "KILAT  +%d XP", "तेज़  +%d XP");
+    } else {
+    if ((i == 369)) {
+    return say_in(l, "NICE ONE  +%d XP", "BIEN HECHO  +%d XP", "BIEN JOUÉ  +%d XP", "GUT GEFAHREN  +%d XP", "MANDOU BEM  +%d XP", "不错  +%d XP", "不錯  +%d XP", "いいね  +%d XP", "좋아요  +%d XP", "เยี่ยม  +%d XP", "TỐT LẮM  +%d XP", "BAGUS  +%d XP", "बढ़िया  +%d XP");
+    } else {
+    if ((i == 370)) {
+    return say_in(l, "JUST IN TIME  +%d XP", "POR LOS PELOS  +%d XP", "JUSTE À TEMPS  +%d XP", "GERADE NOCH  +%d XP", "POR POUCO  +%d XP", "刚好赶上  +%d XP", "剛好趕上  +%d XP", "ぎりぎりセーフ  +%d XP", "아슬아슬  +%d XP", "ทันพอดี  +%d XP", "VỪA KỊP  +%d XP", "NYARIS TELAT  +%d XP", "ठीक समय पर  +%d XP");
+    } else {
+    if ((i == 371)) {
+    return say_in(l, "%d IN A ROW", "%d SEGUIDOS", "%d D'AFFILÉE", "%d IN FOLGE", "%d SEGUIDOS", "连续 %d 单", "連續 %d 單", "%d 連続", "%d연속", "ติดต่อกัน %d", "%d LIÊN TIẾP", "%d BERTURUT-TURUT", "लगातार %d");
+    } else {
+    if ((i == 372)) {
+    return say_in(l, "STOP", "PARA", "STOP", "STOPP", "PARE", "停车", "停車", "止まれ", "정지", "หยุด", "DỪNG", "BERHENTI", "रुको");
+    } else {
+    if ((i == 373)) {
+    return say_in(l, "THEY NEED A RIDE: GET A CAR", "NECESITA UN VIAJE: BUSCA UN COCHE", "BESOIN D'UN TAXI : TROUVE UNE VOITURE", "WILL MITFAHREN: HOL EIN AUTO", "PRECISA DE CARONA: PEGUE UM CARRO", "有人要搭车：去开一辆车来", "有人要搭車：去開一輛車來", "乗せてほしい: 車を取ってこよう", "태워 주세요: 차를 가져오세요", "เขาอยากขึ้นรถ: ไปเอารถมา", "HỌ CẦN ĐI NHỜ: LẤY XE ĐI", "MEREKA BUTUH TUMPANGAN: AMBIL MOBIL", "इन्हें सवारी चाहिए: गाड़ी लाओ");
+    } else {
+    if ((i == 374)) {
+    return say_in(l, "TAXI  %d FARES   BEST %d IN A ROW   %d TOO LATE", "TAXI  %d VIAJES   MEJOR RACHA %d   %d TARDE", "TAXI  %d COURSES   SÉRIE %d   %d EN RETARD", "TAXI  %d FAHRTEN   SERIE %d   %d ZU SPÄT", "TÁXI  %d CORRIDAS   SEQUÊNCIA %d   %d ATRASOS", "出租车  %d 单   最多连续 %d   迟到 %d", "計程車  %d 單   最多連續 %d   遲到 %d", "タクシー  %d 回   最高 %d 連続   遅刻 %d", "택시  %d회   최고 %d연속   지각 %d", "แท็กซี่  %d เที่ยว   ติดต่อกัน %d   สาย %d", "TAXI  %d CUỐC   LIÊN TIẾP %d   TRỄ %d", "TAKSI  %d PENUMPANG   BERUNTUN %d   TELAT %d", "टैक्सी  %d सवारी   लगातार %d   देर %d");
+    } else {
+    if ((i == 375)) {
+    return say_in(l, "%d M", "%d M", "%d M", "%d M", "%d M", "%d 米", "%d 公尺", "%d M", "%d M", "%d ม.", "%d M", "%d M", "%d मी");
+    } else {
     return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -1582,7 +1626,7 @@ char * words_page_11(int i __attribute__((unused)), int l __attribute__((unused)
 }
 
 int words_count(void) {
-    return 365;
+    return 376;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {

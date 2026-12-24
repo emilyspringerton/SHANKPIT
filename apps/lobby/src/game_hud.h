@@ -35,6 +35,7 @@ void gh_unit(const GhUnit *u, float x, float y);
 #define GH_MAP_R 78.0f
 void gh_map_begin(const BigoCity *c, float x, float z, float yaw_deg, float reach);
 void gh_map_dot(float x, float z, float size, float r, float g, float b, int clamp);   /* clamp: keep it on the rim when it is farther */
+void gh_map_way(const float *x, const float *z, int n, float wide, float r, float g, float b);   /* a line from you through these */
 void gh_map_end(const char *under);
 /* the tracker: returns the y for the next line */
 #define GH_TRACK_X 1040.0f

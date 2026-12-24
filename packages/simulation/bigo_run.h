@@ -25,6 +25,7 @@
  *            know where you are, shoot, and later drive. A hard enemy, no more: nothing calls them and nothing hides you.
  *   CARS     BEDROCK RACERS rally cars stand in the streets (F in and out): run the horde down; the bodywork takes most
  *            of what is thrown at you until it burns.
+ *   TAXI     citizens flag you down (bigo_taxi.h): stop a car in the ring, take them where they are going, be quick.
  *   BIG RIG  a boss to every parking lot (bigo_rig.h): fifty metres of truck. He keeps to it.
  *   THE DUCK the raid boss (bigo_duck.h): the first time your horde is full, somebody arrives. Eggs, fear, and a legendary katana.
  *   DEAD     the run is over: time, kills, level, score, best. A new run is a new city seed.
@@ -39,6 +40,7 @@
 #include "../world/bigo_city.h"
 #include "bigo_rig.h"
 #include "bigo_duck.h"
+#include "bigo_taxi.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -272,6 +274,7 @@ typedef struct {
     BigoCars cars;
     BigoRig rig; unsigned rig_hit_ms;          /* the boss of the nearest parking lot (bigo_rig.h); when he last hurt you */
     BigoDuck duck; unsigned duck_hit_ms;       /* the raid boss (bigo_duck.h); when he or his last hurt you */
+    BigoTaxi taxi;                             /* fares (bigo_taxi.h) */
     int legend;                                /* the katana you were owed: BIGO_BLADE_*, 0 the plain one */
 } BigoRun;
 
@@ -294,6 +297,9 @@ void bigo_run_hit(BigoRun *r, ServerState *s, int slot, int amount, unsigned now
 void bigo_run_toast(BigoRun *r, unsigned now_ms, const char *msg);
 void bigo_run_pay(BigoRun *r, int xp, int flow);   /* for something you did */
 void bigo_rig_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt);   /* bigo_rig.c; by bigo_run_tick */
+void bigo_taxi_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt);  /* bigo_taxi.c; by bigo_run_tick */
+/* somebody who can drive (the test, a debug view): the pedals and the wheel to get car b to (tx, tz) and stop there, braking for the corners */
+void bigo_taxi_drive(const BigoCity *c, const BuggyState *b, float tx, float tz, int most_kmh, float *fwd, float *steer);
 /* bigo_duck.c: by bigo_run_tick; and what of yours meets an egg (its number, bigo_duck_egg_ray's) */
 void bigo_duck_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt);
 int  bigo_duck_drives(BigoRun *r, const BigoCity *city, int k, unsigned now_ms, float dt);   /* clone k is afraid: it was moved */

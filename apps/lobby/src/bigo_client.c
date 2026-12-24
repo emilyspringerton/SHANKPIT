@@ -4,6 +4,7 @@
 #include "bigo_bodies.h"
 #include "bigo_rig_draw.h"
 #include "bigo_duck_draw.h"
+#include "bigo_taxi_draw.h"
 #include "../../../packages/ui/lang.h"
 #include "../../../packages/simulation/bigo_rivals.h"
 #include "../../../packages/simulation/witness_ai.h"
@@ -318,6 +319,7 @@ void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float
     glDisable(GL_TEXTURE_2D); glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE);
     glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     float pulse = 0.5f + 0.5f * sinf((float)now_ms * 0.005f);
+    bigo_taxi_draw_world(r, c, now_ms);
     /* pickups: scrap crates, and the shrines on the rooftops with a column of light you can see across the city */
     if (c) {
         for (int k = 0; k < c->pickup_count; k++) {
@@ -895,7 +897,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
     if (!r) return;
     begin2d();
     if (r->phase == BIGO_PHASE_DRAFT || r->phase == BIGO_PHASE_OFFER) { draw_cards(r, s, now_ms); end2d(); return; }
-    if (r->phase == BIGO_PHASE_PLAY) { draw_tags(r, s, now_ms); draw_first_sight(r, now_ms); }
+    if (r->phase == BIGO_PHASE_PLAY) { draw_tags(r, s, now_ms); if (!r->taxi.riding) draw_first_sight(r, now_ms); if (g_have_world) bigo_taxi_draw_hud(r, c, g_wm, g_wp, now_ms); }
     unsigned t_ms = (r->phase == BIGO_PHASE_DEAD ? r->end_ms : now_ms) - r->start_ms;
     char buf[128];
     snprintf(buf, sizeof buf, "%02u:%02u", t_ms / 60000u, (t_ms / 1000u) % 60u);
@@ -935,6 +937,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         char under[48];
         int bx = bigo_city_block_of(c, hero->x), bz = bigo_city_block_of(c, hero->z);
         gh_map_begin(c, hero->x, hero->z, hero->yaw, 260.0f);
+        bigo_taxi_draw_map(r, c, now_ms);
         for (int k = 0; k < c->pickup_count; k++) {
             const BigoPickup *q = &c->pickups[k];
             if (q->taken) continue;
@@ -1041,6 +1044,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
             else snprintf(buf, sizeof buf, "THE DUCK  %d%% LEFT   %d DRAGONS HATCHED   %d EGGS BROKEN", r->duck.killed || r->duck.max_hp <= 0 ? 0 : (int)((long long)r->duck.hp * 100 / r->duck.max_hp), r->duck.hatched, r->duck.broken);
             text2d_c(buf, 640, 178, 1.5f, 0.86f, 0.72f, 1.0f);
         }
+        if (bigo_taxi_draw_summary(r, buf, (int)sizeof buf)) text2d_c(buf, 640, 164, 1.5f, 1.0f, 0.85f, 0.25f);
         if (!bigo_client_touch) text2d_c("R  A NEW CITY        ESC  BACK", 640, 230, 2.2f, 1.0f, 1.0f, 1.0f);
         else if (bigo_client_touch == 1) draw_end_buttons();
     }

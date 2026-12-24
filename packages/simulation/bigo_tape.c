@@ -130,6 +130,15 @@ static const TapeField EGG[] = { I(state), I(hp), PUT(x), PUT(y), PUT(z), PUT(x0
 #define S BigoSpit
 static const TapeField SPIT[] = { I(on), AT(x), AT(y), AT(z), SHS(vx), SHS(vz) };
 #undef S
+#define S BigoFare
+static const TapeField FARE[] = { AT(x), AT(y), AT(z), ANG(yaw), SH(back), I(ms), I(state), I(tier), I(look), I(glad), PUT(stand_x), PUT(stand_y), PUT(stand_z), PUT(ring_x), PUT(ring_z), PUT(to_x), PUT(to_y), PUT(to_z), I(metres) };
+#undef S
+#define S BigoTaxi
+static const TapeField TAXI[] = {
+    AT(x), AT(y), AT(z), ANG(yaw), I(kmh), I(left_ms), I(riding), I(car), I(all_ms), I(at_wheel), I(kind), I(done), I(streak), I(best_streak), I(late), I(lost), I(xp), I(score),
+    I(last), I(last_xp), I(last_mood), I(last_ago),
+};
+#undef S
 typedef struct { int on; WitnessAiPheromoneView v; } Scent;
 #define S Scent
 static const TapeField SCENT[] = { AT(v.x), AT(v.y), AT(v.z), SHS(v.spin), I(on), I(v.landed), SHS(v.age_s), SHS(v.detect_radius) };
@@ -155,7 +164,7 @@ static const TapeField RUN[] = {
 };
 #undef S
 #define N(a) (int)(sizeof a / sizeof *a)
-enum { T_HERO, T_BODY, T_CAR, T_SHOT, T_RUN, T_ALLY, T_BUG, T_RIVAL, T_STRAND, T_LUMP, T_THROW, T_TOSS, T_FX, T_PACK, T_SCENT, T_SKY, T_RIG, T_DUCK, T_EGG, T_SPIT, T_ALL };
+enum { T_HERO, T_BODY, T_CAR, T_SHOT, T_RUN, T_ALLY, T_BUG, T_RIVAL, T_STRAND, T_LUMP, T_THROW, T_TOSS, T_FX, T_PACK, T_SCENT, T_SKY, T_RIG, T_DUCK, T_EGG, T_SPIT, T_TAXI, T_FARE, T_ALL };
 static const TapeTable TABLES[T_ALL] = {
     { "hero", 1, 1, HERO, N(HERO), NULL },             { "body", MAX_CLIENTS, 0, BODY, N(BODY), "active" },
     { "car", MAX_BUGGIES, 0, CAR, N(CAR), "active" },  { "shot", MAX_PROJECTILES, 0, SHOT, N(SHOT), "active" },
@@ -168,6 +177,7 @@ static const TapeTable TABLES[T_ALL] = {
     { "rig", 1, 0, RIG, N(RIG), "state" },
     { "duck", 1, 0, DUCK, N(DUCK), "state" },          { "egg", BIGO_EGGS_MAX, 0, EGG, N(EGG), "state" },
     { "spit", BIGO_SPITS_MAX, 0, SPIT, N(SPIT), "on" },
+    { "taxi", 1, 0, TAXI, N(TAXI), NULL },             { "fare", BIGO_FARES_MAX, 0, FARE, N(FARE), "state" },
 };
 enum { E_BUILT, E_HIT, E_BLAST, E_BOOM, E_TOOK, E_REFLUX, E_ALL };
 #define P TAPE_PLACE
@@ -281,6 +291,8 @@ void bigo_tape_world(const ServerState *s, const BigoRun *r, const BigoCity *c, 
     ROW(T_DUCK, 0, &r->duck, NULL);
     for (int i = 0; i < BIGO_EGGS_MAX; i++) ROW(T_EGG, i, &r->duck.eggs[i], NULL);
     for (int i = 0; i < BIGO_SPITS_MAX; i++) ROW(T_SPIT, i, &r->duck.spits[i], NULL);
+    ROW(T_TAXI, 0, &r->taxi, NULL);
+    for (int i = 0; i < BIGO_FARES_MAX; i++) ROW(T_FARE, i, &r->taxi.fare[i], NULL);
 #undef ROW
     if (r->phase != BIGO_PHASE_DEAD) R.dead_ms = 0; else if (!R.dead_ms) R.dead_ms = R.now_ms;
     if (o->failed) { bigo_tape_stop(r, BIGO_TAPE_DISK); return; }
@@ -403,6 +415,9 @@ int bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoC
     if (s->players[0].sword.legend >= BIGO_BLADES) s->players[0].sword.legend = 0;
     for (int i = 0; i < BIGO_EGGS_MAX; i++) { BigoEgg *e = &r->duck.eggs[i]; ROW(T_EGG, i, e, NULL); if (e->state < 0 || e->state > BIGO_EGG_CRACKS) e->state = 0; }
     for (int i = 0; i < BIGO_SPITS_MAX; i++) ROW(T_SPIT, i, &r->duck.spits[i], NULL);
+    ROW(T_TAXI, 0, &r->taxi, NULL);
+    if (r->taxi.riding < 0 || r->taxi.riding > BIGO_FARES_MAX) r->taxi.riding = 0;
+    for (int i = 0; i < BIGO_FARES_MAX; i++) { BigoFare *f = &r->taxi.fare[i]; ROW(T_FARE, i, f, NULL); if (f->state < 0 || f->state > BIGO_FARE_LEAVES) f->state = 0; if (f->tier < 1 || f->tier > 3) f->tier = 1; }
 #undef ROW
     return !tape_in_over(&Q);
 }

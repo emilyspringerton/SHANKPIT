@@ -1227,7 +1227,7 @@ static int borrowed(BigoRun *r, ServerState *s, unsigned now_ms) {
 static void end_run(BigoRun *r, unsigned now_ms) {
     r->phase = BIGO_PHASE_DEAD;
     r->end_ms = now_ms;
-    r->score = bigo_score((int)((now_ms - r->start_ms) / 1000u), r->kills, r->level) + r->rig.killed * rig_score() + r->duck.killed * duck_score();
+    r->score = bigo_score((int)((now_ms - r->start_ms) / 1000u), r->kills, r->level) + r->rig.killed * rig_score() + r->duck.killed * duck_score() + r->taxi.score;
     if (r->score > r->best_score) r->best_score = r->score;
 }
 
@@ -1314,6 +1314,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
     bugs_tick(r, s, city, now_ms, dt);
     bigo_cars_tick(r, s, city, now_ms);
     bigo_throw_cars(r, s, city, now_ms);
+    bigo_taxi_tick(r, s, city, now_ms, dt);
     bigo_rig_tick(r, s, city, now_ms, dt);
     bigo_duck_tick(r, s, city, now_ms, dt);
 

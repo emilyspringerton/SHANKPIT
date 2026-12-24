@@ -14,9 +14,10 @@ enum { BIGO_BODY_MEN = 0,                 /* dark suit, white shirt, hat and gla
        BIGO_BODY_SHAMBLER, BIGO_BODY_WALKER, BIGO_BODY_RUNNER, BIGO_BODY_BRUTE, BIGO_BODY_ALPHA,          /* the wild horde, by class: ash */
        BIGO_BODY_FROST, BIGO_BODY_ROT, BIGO_BODY_JITTER, BIGO_BODY_TITAN, BIGO_BODY_CLIMBER,              /* the strains */
        BIGO_BODY_SCIENTIST,               /* lab coat, goggles, a tank of their strain on the back */
+       BIGO_BODY_CITIZEN,                 /* somebody who wants a taxi: ordinary clothes, a cap or hair, a bag */
        BIGO_BODY_COUNT };
 
-#define BIGO_BODY_IDS (MAX_CLIENTS + 32)   /* the players, then your own horde (bigo_run.h's clones) */
+#define BIGO_BODY_IDS (MAX_CLIENTS + 32 + 10)   /* the players, your own horde (bigo_run.h's clones), and who waits for a taxi (its fares) */
 typedef struct {
     int id;                    /* whose legs these are (0..BIGO_BODY_IDS-1): the walk is kept per body */
     float x, y, z;             /* where it is: the feet step with the ground it covers */
@@ -30,6 +31,8 @@ typedef struct {
     float light;               /* 0..1 */
     float mark[3];             /* the scientist's strain colour */
     float rim[4];              /* outline colour; rim[3] = 0: none */
+    float wave;                /* 0..1: one arm up, waving */
+    int look;                  /* the citizen's: whose clothes, any number */
     int blade;                 /* a katana in both hands (main.c draws it): the arms go to */
     float grip[3], along[3];   /* its guard, and the way the blade points, in the body's own frame (feet at the origin, +z forward) */
 } BigoBodyPose;
