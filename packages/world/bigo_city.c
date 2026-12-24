@@ -15,7 +15,7 @@ int bigo_city_block(void);
 int bigo_city_street(void);
 int bigo_city_sidewalk(void);
 int bigo_city_alley(void);
-int bigo_city_terrace(void); int bigo_plinth(void);
+int bigo_city_terrace(void); int bigo_plinth(void); int bigo_tower_style(int); int bigo_tower_pm(int, int, int);
 int bigo_city_radius(void);
 int bigo_city_refresh_m(void);
 int bigo_city_slack_m(void);
@@ -146,6 +146,10 @@ static void mat_color(const char *name, float *r, float *g, float *b) {
     *r = *g = *b = 0.6f;
 }
 
+void city_roof(BigoCity *c, float x, float y, float z, float w, float d, int kind, unsigned h) {
+    if (c->roof_count >= BIGO_CITY_ROOFS_MAX) return;
+    BigoRoof *r = &c->roofs[c->roof_count++]; r->x = x; r->y = y; r->z = z; r->w = w; r->d = d; r->kind = kind; r->h = h;
+}
 unsigned city_hash(unsigned seed, int bx, int bz, unsigned k) { return hash4(seed, bx, bz, k); }
 int bigo_city_was_taken(const BigoCity *c, unsigned id) { return taken_has(c, id); }
 void bigo_city_pump_gone(BigoCity *c, int k) {
@@ -355,18 +359,38 @@ static void emit_landmark(Emit *e, int bx, int bz, Rect lot, float base, int lev
     c->landmarks++;
 }
 
-/* A building that is not one of the founder's: shaped by its district. */
-static void emit_generic(Emit *e, int district, Rect lot, float base, float h, unsigned hh) {
+/* A building that is not one of the founder's: shaped by its district. How high its roof is, in the middle */
+static float emit_generic(Emit *e, int district, Rect lot, float base, float h, unsigned hh) {
     float cx = (lot.x0 + lot.x1) * 0.5f, cz = (lot.z0 + lot.z1) * 0.5f, lw = lot.x1 - lot.x0, ld = lot.z1 - lot.z0;
     switch (district) {
     case BIGO_DISTRICT_DOWNTOWN: {
-        float in = 4.0f, g = 0.40f + 0.12f * (float)(hh % 3u) / 2.0f;
-        stand(e, cx, cz, lw - 2 * in, h, ld - 2 * in, base, g, g + 0.04f, g + 0.12f, e->mat_glass);
-        if (hh & 1u) box(e, cx, base + h + h * 0.15f, cz, (lw - 2 * in) * 0.6f, h * 0.3f, (ld - 2 * in) * 0.6f,
-                         g * 0.9f, g * 0.95f, g * 1.1f, e->mat_glass, 0, 0.0f);
-        break;
+        int style = bigo_tower_style((int)((hh >> 5) % 100u)), pick = (int)((hh >> 13) % 4u); float t[3], w = lw - 8.0f, d = ld - 8.0f, F = 12.0f;
+        for (int k = 0; k < 3; k++) t[k] = (float)bigo_tower_pm(style, pick, k) * 0.001f;
+        h = F * ceilf(h / F);
+        if (style == 2) {        /* a brick block: broad, not so high, and a hut on the roof */
+            h = F * ceilf(h * 0.55f / F);
+            stand(e, cx, cz, w, h + 2.0f, d, base, 0.55f, 0.38f, 0.30f, e->mat_rowbrick);
+            box(e, cx, base + h + 6.0f, cz - d * 0.22f, 13.0f, 8.0f, 11.0f, 0.50f, 0.36f, 0.30f, e->mat_brick, 0, 0.0f);
+            city_roof(e->c, cx, base + h + 2.0f, cz, w, d, BIGO_ROOF_BRICK, hh);
+            return h + 2.0f;
+        }
+        if (style == 0) {        /* glass: a stone foot, the shaft, and now and then a smaller one on top */
+            float foot = F, top = h, k = 0.90f;
+            stand(e, cx, cz, w, foot, d, base, 0.62f, 0.62f, 0.62f, e->mat_tower);
+            box(e, cx, base + (foot + h) * 0.5f, cz, w * k, h - foot, d * k, t[0], t[1], t[2], e->mat_tower, 0, 0.0f);
+            if (hh & 1u) { top = h + F * ceilf(h * 0.25f / F); box(e, cx, base + (h + top) * 0.5f, cz, w * 0.6f, top - h, d * 0.6f, t[0] * 0.95f, t[1] * 0.95f, t[2], e->mat_tower, 0, 0.0f); }
+            city_roof(e->c, cx, base + top, cz, w * (hh & 1u ? 0.6f : k), d * (hh & 1u ? 0.6f : k), BIGO_ROOF_GLASS, hh);
+            return top;
+        }
+        float a = F * ceilf(h * 0.45f / F), b = F * ceilf(h * 0.80f / F), top = h + 2.0f * F;      /* stone: three steps */
+        stand(e, cx, cz, w, a, d, base, t[0], t[1], t[2], e->mat_rowplain);
+        box(e, cx, base + (a + b) * 0.5f, cz, w * 0.76f, b - a, d * 0.76f, t[0], t[1], t[2], e->mat_rowplain, 0, 0.0f);
+        box(e, cx, base + (b + top) * 0.5f, cz, w * 0.48f, top - b, d * 0.48f, t[0], t[1], t[2], e->mat_rowplain, 0, 0.0f);
+        city_roof(e->c, cx, base + top, cz, w * 0.48f, d * 0.48f, BIGO_ROOF_STONE, hh);
+        return top;
     }
     case BIGO_DISTRICT_LOFTS:
+        city_roof(e->c, cx, base + h, cz, lw - 8.0f, ld - 8.0f, BIGO_ROOF_BRICK, hh);
         stand(e, cx, cz, lw - 8.0f, h, ld - 8.0f, base, 0.55f, 0.38f, 0.22f, e->mat_brick);
         break;
     case BIGO_DISTRICT_MARKET: {
@@ -417,6 +441,7 @@ static void emit_generic(Emit *e, int district, Rect lot, float base, float h, u
         break;
     }
     }
+    return h;
 }
 
 static Rect inset(Rect r, float k) { Rect o = { r.x0 + k, r.z0 + k, r.x1 - k, r.z1 - k }; return o; }
@@ -489,9 +514,8 @@ static void emit_block_buildings(Emit *e, int bx, int bz) {
             }
         }
         float h = (float)bigo_city_height(d, (int)(hl % 100u));
-        emit_generic(e, d, lots[k], base, h, hl);
+        float top = emit_generic(e, d, lots[k], base, h, hl);
         if (d != BIGO_DISTRICT_PARK) {
-            float top = d == BIGO_DISTRICT_DOWNTOWN && (hl & 1u) ? h * 1.3f : h;
             float back = d == BIGO_DISTRICT_MARKET ? 4.0f : d == BIGO_DISTRICT_CIVIC ? 6.0f : d == BIGO_DISTRICT_INDUSTRIAL ? 7.0f : 0.0f;
             roof_loot(c, bx, bz, k, (lots[k].x0 + lots[k].x1) * 0.5f, base + top + 1.0f, (lots[k].z0 + lots[k].z1) * 0.5f + back,
                       d == BIGO_DISTRICT_INDUSTRIAL ? 1 : 2);
@@ -642,7 +666,7 @@ int bigo_city_build_at(BigoCity *c, CustomLevelData *lvl, float fx, float fz) {
     lvl->ground_plane_squares = 400;
     c->boxes = c->prefab_buildings = c->shell_buildings = c->ramps = c->landmarks = 0;
     memset(c->district_count, 0, sizeof c->district_count);
-    c->pickup_count = 0; c->route_count = 0; c->pump_count = 0;
+    c->pickup_count = 0; c->route_count = 0; c->pump_count = 0; c->roof_count = 0;
 
     static Founder founders[FOUNDERS_MAX];
     static CityDetail details[CITY_DETAILS_MAX];
@@ -658,6 +682,9 @@ int bigo_city_build_at(BigoCity *c, CustomLevelData *lvl, float fx, float fz) {
     e.mat_shingle = add_material(lvl, "shingle", "standard", 0.05f, 6.0f, 0.4f);
     e.mat_stucco = add_material(lvl, "stucco", "standard", 0.05f, 6.0f, 0.34f);
     e.mat_pump = add_material(lvl, "pump", "standard", 0.4f, 40.0f, 0.3f);
+    e.mat_rowbrick = add_material(lvl, "rowbrick", "standard", 0.05f, 6.0f, 0.34f);   /* brick, or paint, and somebody still minds the windows */
+    e.mat_rowplain = add_material(lvl, "rowplain", "standard", 0.05f, 6.0f, 0.34f);
+    e.mat_tower = add_material(lvl, "tower", "standard", 0.4f, 60.0f, 0.3f);
     e.mat_bark = add_material(lvl, "bark", "standard", 0.05f, 6.0f, 0.4f);   /* a tree: this box is its trunk; the client draws the rest of it */
 
     /* 1. the ground: a heightfield, not boxes (bigo_ground.c) */

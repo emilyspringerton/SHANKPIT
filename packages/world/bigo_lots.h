@@ -9,7 +9,7 @@
 #define SHANKPIT_BIGO_LOTS_H
 #include "bigo_city.h"
 
-enum { BIGO_PLAN_LOTS = 0, BIGO_PLAN_HOUSES, BIGO_PLAN_PETROL, BIGO_PLAN_MARKET };
+enum { BIGO_PLAN_LOTS = 0, BIGO_PLAN_HOUSES, BIGO_PLAN_PETROL, BIGO_PLAN_MARKET, BIGO_PLAN_ROWS, BIGO_PLANS };
 int bigo_block_plan_of(const BigoCity *c, int bx, int bz);
 
 /* A frame: o is the middle of a lot's front edge, on the ground. u runs along the front, to the right as you stand in the street and look
@@ -51,6 +51,12 @@ typedef struct {
     unsigned h;
 } BigoStrip;
 int bigo_block_strip(const BigoCity *c, int bx, int bz, BigoStrip *out);     /* 1 if the block is one */
+
+/* one shop in a row, with flats over it. s: the shop (its height is the ground floor's); H: the whole of it; open: you can go in */
+typedef struct { BigoShop s; float H; int storeys, open, brick; unsigned h; } BigoRowUnit;
+#define BIGO_ROWS_MAX 10                /* to a block */
+#define BIGO_FLOOR 12.0f                /* one storey over a shop, or of a tower */
+int bigo_block_rows(const BigoCity *c, int bx, int bz, BigoRowUnit *out);     /* how many: 0 if the block has none */
 
 /* where cars stand that are not in the street. key: never 0, never a street's */
 typedef struct { unsigned key; float x, y, z, yaw; int kind; unsigned h; } BigoCarSpot;

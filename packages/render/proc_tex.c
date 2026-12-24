@@ -778,6 +778,40 @@ void proctex_make_city_yard_rgba(ProcTexture *t, int w, int h, uint32_t seed, in
     }
 }
 
+void proctex_make_city_facade_rgba(ProcTexture *t, int w, int h, uint32_t seed, int kind, int lit) {
+    if (!t || !t->pixels || t->width != w || t->height != h) return;
+    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+        float u = (float)x / (float)w * 4.0f, v = (float)y / (float)h * 4.0f, r = 0, g = 0, b = 0, a = 0;      /* v goes up the wall */
+        int col, row = (int)v; float fv = v - (float)row, fu, grain = hash_2d(x, y, (int)seed + 71) - 0.5f;
+        if (kind == 0) {        /* two sashes to a bay */
+            col = (int)(u * 2.0f); fu = u * 2.0f - (float)col; float deal = hash_2d(col, row, (int)seed), deal2 = hash_2d(col, row, (int)seed + 9);
+            float dx = fabsf(fu - 0.5f), y0 = 0.17f, y1 = 0.80f;
+            int in = dx < 0.27f && fv > y0 && fv < y1, frame = dx < 0.33f && fv > y0 - 0.02f && fv < y1 + 0.03f, sill = dx < 0.38f && fv > y0 - 0.07f && fv <= y0 - 0.02f, head = dx < 0.40f && fv >= y1 + 0.03f && fv < y1 + 0.11f;
+            int bar = in && (fabsf(fv - 0.49f) < 0.018f || dx < 0.018f);
+            if (in && !bar) {
+                float up = (fv - y0) / (y1 - y0), sky = up > 0.52f ? 0.30f + 0.35f * up : 0.10f; r = 34 + 92 * sky; g = 44 + 116 * sky; b = 54 + 128 * sky; a = 255;
+                if (deal2 < 0.34f && up > 0.55f + 0.35f * deal) { r = 206; g = 196; b = 172; }          /* a blind, part of the way down */
+                if (deal > 0.93f) { r = 120 + 12 * grain; g = 92; b = 60; }                             /* boards */
+                if (lit) { if (deal < 0.36f && deal <= 0.93f) { float k = 0.75f + 0.25f * up; r = 255 * k; g = (deal2 < 0.3f ? 232 : 196) * k; b = (deal2 < 0.3f ? 200 : 118) * k; } else r = g = b = 0; }
+            } else if (frame) { r = 226; g = 222; b = 210; a = 255; }
+            else if (sill || head) { float k = 0.86f + 0.2f * grain; r = 206 * k; g = 200 * k; b = 186 * k; a = 255; if (sill && fv < y0 - 0.055f) { r *= 0.6f; g *= 0.6f; b *= 0.6f; } }
+            else if (fv >= y0 - 0.14f && fv < y0 - 0.07f && dx < 0.38f) { r = g = b = 20; a = 90; }     /* the shade under the sill */
+            if (lit && !(in && !bar)) { r = g = b = 0; a = 255; }
+            if (lit) a = 255;
+        } else {                /* mullions, a pane a third of a bay wide, a band at each floor */
+            col = (int)(u * 3.0f); fu = u * 3.0f - (float)col; float deal = hash_2d(col, row, (int)seed), cloud = fbm_2d_tiled((float)x / (float)w * 5.0f, (float)y / (float)h * 5.0f, 5, (int)seed + 3) / 0.875f;
+            float k = 0.22f + 0.40f * cloud + 0.14f * (deal - 0.5f) + 0.20f * fv, blue = 1.0f; a = 255;      /* the sky in it, a different piece in each pane */
+            if (fv < 0.16f) { k = 0.34f + 0.04f * grain; blue = 0; }                         /* the floor behind it */
+            if (fu < 0.07f || fu > 0.965f) { k = 0.80f; blue = 0; }
+            if (fv < 0.02f || (fv > 0.155f && fv < 0.18f)) { k = 0.80f; blue = 0; }
+            r = (232 - 26 * blue) * k; g = (240 + 6 * blue) * k; b = (244 + 22 * blue) * k;
+            if (lit) { int in = fv > 0.18f && fu >= 0.07f && fu <= 0.965f; if (in && hash_2d(col / 2, row, (int)seed + 5) < 0.30f) { float q = 0.55f + 0.45f * fv; r = 250 * q; g = 222 * q; b = 158 * q; } else r = g = b = 0; }
+        }
+        unsigned char *p = &t->pixels[((size_t)y * (size_t)w + (size_t)x) * 4u];
+        p[0] = city_u8(r); p[1] = city_u8(g); p[2] = city_u8(b); p[3] = city_u8(a);
+    }
+}
+
 /* What years do, to lay over the rest: soot and rust in colour, alpha = how much of the wall is left behind it (premultiplied,
  * so one pass both darkens and colours). It repeats every 60 units or so, shifted and mirrored from one building to the next. */
 void proctex_make_city_weather_rgba(ProcTexture *t, int w, int h, uint32_t seed, int kind) {

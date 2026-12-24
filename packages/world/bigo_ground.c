@@ -122,6 +122,9 @@ int bigo_block_pads(const BigoCity *c, int bx, int bz, BigoPad *out) {
             if (q[i].garage) { if (q[i].gu - q[i].gw * 0.5f < u0) u0 = q[i].gu - q[i].gw * 0.5f; if (q[i].gu + q[i].gw * 0.5f > u1) u1 = q[i].gu + q[i].gw * 0.5f; }
             frame_pad(&out[n++], &q[i].at, u0, u1, v0, q[i].v + q[i].d, q[i].at.oy);
         }
+    } else if (plan == BIGO_PLAN_ROWS) {      /* the open ones to their walls; the rest are solid, and only as much of them as leaves room for the ground to step */
+        BigoRowUnit q[BIGO_ROWS_MAX]; int k = bigo_block_rows(c, bx, bz, q);
+        for (int i = 0; i < k; i++) { const BigoShop *s = &q[i].s; float in = q[i].open ? 0.5f : 9.0f; frame_pad(&out[n++], &s->at, s->u - s->w * 0.5f + in, s->u + s->w * 0.5f - in, s->v - 1.0f, s->v + s->d, s->at.oy); }
     } else if (plan != BIGO_PLAN_LOTS) {
         BigoStrip s; if (!bigo_block_strip(c, bx, bz, &s)) return 0;
         for (int i = 0; i < s.shops; i++) frame_pad(&out[n++], &s.shop[i].at, s.shop[i].u - s.shop[i].w * 0.5f, s.shop[i].u + s.shop[i].w * 0.5f, s.shop[i].v - 5.0f, s.shop[i].v + s.shop[i].d, s.shop[i].at.oy);

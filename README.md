@@ -511,6 +511,8 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   pumps, a corner shop, a neon party shop, a row of small shops that are shut) and two supermarkets behind car parks,
   open when they are in the blocks next to yours. The pumps go up when shot, rammed or caught in a blast, and light each
   other (`packages/simulation/bigo_pumps.c`); cars stand in the driveways and car parks, and they are yours for the taking.
+  A **row of shops** (`bigo_block_rows`, `city_tall.h`) is four or five side by side with flats over them, two rows to a block
+  and a yard between: one in each row is open. **Towers** are glass, stepped stone or brick; their windows light up at night.
   Lamps, power poles with wires, hydrants, bins and leafy trees are
   `bigo_props.c` and `city_props.h`: drawn, not boxes, so they cost none of the cap, and you walk through them.
 - **Streaming (2026-12-22):** the city refreshes around you every 16 m you move, at any speed, and detail goes where it

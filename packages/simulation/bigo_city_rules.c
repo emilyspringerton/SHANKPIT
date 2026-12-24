@@ -47,6 +47,13 @@ int bigo_haze_pm(int);
 int bigo_haze_warm_pm(int);
 int bigo_night_pm(int);
 int bigo_block_plan(int, int, int);
+int bigo_rows_units(int);
+int bigo_row_storeys(int, int);
+int bigo_row_brick_pct();
+int bigo_row_wall_pm(int, int);
+int bigo_tower_style(int);
+int bigo_tower_pm(int, int, int);
+int bigo_roof_tank_pct();
 int bigo_houses_row(int);
 int bigo_house_storeys(int);
 int bigo_house_open_pct();
@@ -193,7 +200,7 @@ int bigo_city_height(int district __attribute__((unused)), int roll __attribute_
 }
 
 int bigo_city_landmark(int district __attribute__((unused)), int roll __attribute__((unused))) {
-    return ((district == 0) ? ((roll < 40) ? 1 : 0) : ((district == 1) ? ((roll < 22) ? 1 : 0) : ((district == 3) ? ((roll < 25) ? 1 : 0) : ((district == 5) ? ((roll < 15) ? 1 : 0) : 0))));
+    return ((district == 0) ? ((roll < 55) ? 1 : 0) : ((district == 1) ? ((roll < 22) ? 1 : 0) : ((district == 3) ? ((roll < 25) ? 1 : 0) : ((district == 5) ? ((roll < 15) ? 1 : 0) : 0))));
 }
 
 int bigo_city_crates(int district __attribute__((unused)), int roll __attribute__((unused))) {
@@ -297,7 +304,107 @@ int bigo_night_pm(int what __attribute__((unused))) {
 }
 
 int bigo_block_plan(int district __attribute__((unused)), int place __attribute__((unused)), int roll __attribute__((unused))) {
-    return ((district == 6) ? ((place == 0) ? ((roll < 45) ? 2 : 1) : ((place == 1) ? ((roll < 30) ? 3 : 1) : 1)) : ((district == 2) ? ((place == 0) ? 2 : ((place <= 2) ? 3 : 0)) : 0));
+    return ((district == 6) ? ((place == 0) ? ((roll < 45) ? 2 : 1) : ((place == 1) ? ((roll < 30) ? 3 : 1) : 1)) : ((district == 2) ? ((place == 0) ? 2 : ((place <= 2) ? 3 : 4)) : ((district == 0) ? ((place <= 2) ? 4 : 0) : 0)));
+}
+
+int bigo_rows_units(int roll __attribute__((unused))) {
+    if ((roll < 55)) {
+    return 4;
+    } else {
+    return 5;
+    }
+}
+
+int bigo_row_storeys(int district __attribute__((unused)), int roll __attribute__((unused))) {
+    return ((district == 0) ? (4 + ((roll * 3) / 100)) : ((district == 1) ? (3 + ((roll * 3) / 100)) : (2 + ((roll * 2) / 100))));
+}
+
+int bigo_row_brick_pct(void) {
+    return 58;
+}
+
+int bigo_row_wall_pm(int i __attribute__((unused)), int ch __attribute__((unused))) {
+    if ((i == 0)) {
+    if ((ch == 0)) {
+    return 880;
+    } else {
+    if ((ch == 1)) {
+    return 800;
+    } else {
+    return 660;
+    }
+    }
+    } else {
+    if ((i == 1)) {
+    if ((ch == 0)) {
+    return 720;
+    } else {
+    if ((ch == 1)) {
+    return 780;
+    } else {
+    return 760;
+    }
+    }
+    } else {
+    if ((i == 2)) {
+    if ((ch == 0)) {
+    return 860;
+    } else {
+    if ((ch == 1)) {
+    return 640;
+    } else {
+    return 520;
+    }
+    }
+    } else {
+    if ((i == 3)) {
+    if ((ch == 0)) {
+    return 780;
+    } else {
+    if ((ch == 1)) {
+    return 760;
+    } else {
+    return 700;
+    }
+    }
+    } else {
+    if ((i == 4)) {
+    if ((ch == 0)) {
+    return 610;
+    } else {
+    if ((ch == 1)) {
+    return 690;
+    } else {
+    return 640;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 900;
+    } else {
+    if ((ch == 1)) {
+    return 840;
+    } else {
+    return 740;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_tower_style(int roll __attribute__((unused))) {
+    return ((roll < 42) ? 0 : ((roll < 74) ? 1 : 2));
+}
+
+int bigo_tower_pm(int style __attribute__((unused)), int i __attribute__((unused)), int ch __attribute__((unused))) {
+    return ((style == 0) ? ((i == 0) ? ((ch == 0) ? 520 : ((ch == 1) ? 760 : 840)) : ((i == 1) ? ((ch == 0) ? 560 : ((ch == 1) ? 800 : 760)) : ((i == 2) ? ((ch == 0) ? 640 : ((ch == 1) ? 700 : 790)) : ((ch == 0) ? 760 : ((ch == 1) ? 720 : 640))))) : ((i == 0) ? ((ch == 0) ? 860 : ((ch == 1) ? 790 : 670)) : ((i == 1) ? ((ch == 0) ? 780 : ((ch == 1) ? 760 : 730)) : ((i == 2) ? ((ch == 0) ? 820 : ((ch == 1) ? 700 : 590)) : ((ch == 0) ? 690 : ((ch == 1) ? 700 : 710))))));
+}
+
+int bigo_roof_tank_pct(void) {
+    return 55;
 }
 
 int bigo_houses_row(int roll __attribute__((unused))) {

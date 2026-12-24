@@ -66,6 +66,11 @@ typedef struct {
 typedef struct { unsigned id; float x, y, z; int gone; } BigoPump;
 #define BIGO_CITY_PUMPS_MAX 48
 
+/* a flat roof, for what stands on one (drawn, not boxes): its middle, its size, how high, which kind of building (BIGO_ROOF_*) */
+typedef struct { float x, y, z, w, d; int kind; unsigned h; } BigoRoof;
+enum { BIGO_ROOF_BRICK = 0, BIGO_ROOF_GLASS, BIGO_ROOF_STONE };
+#define BIGO_CITY_ROOFS_MAX 320
+
 typedef struct {
     float x[BIGO_CITY_ROUTE_MAX], y[BIGO_CITY_ROUTE_MAX], z[BIGO_CITY_ROUTE_MAX];
     int n;
@@ -90,6 +95,8 @@ typedef struct {
     int route_count;
     BigoPump pumps[BIGO_CITY_PUMPS_MAX];
     int pump_count;
+    BigoRoof roofs[BIGO_CITY_ROOFS_MAX];
+    int roof_count;
     /* pickups taken this run (ids), and pumps that went up, kept across rebuilds so a shrine you emptied stays empty */
     unsigned taken[BIGO_CITY_TAKEN_MAX];
     int taken_count;

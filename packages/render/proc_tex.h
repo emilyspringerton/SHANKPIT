@@ -58,6 +58,9 @@ void proctex_make_hps_bulb_rgba(ProcTexture *t, int w, int h, uint32_t seed);
  * to sane values rather than producing an empty texture. */
 /* The BIG_O city's own surfaces (apps/lobby/src/city_look.h): 512 x 512, tiling. */
 void proctex_make_city_yard_rgba(ProcTexture *t, int w, int h, uint32_t seed, int kind);   /* 0 grass, 1 clapboard (near white), 2 shingles (near white), 3 stucco (near white) */
+/* what a wall is full of: four bays by four storeys. kind 0 sash windows (clear between them: the wall shows), 1 a curtain wall, near white
+   to tint. lit: only the windows somebody has a light on in, on black, to be added */
+void proctex_make_city_facade_rgba(ProcTexture *t, int w, int h, uint32_t seed, int kind, int lit);
 void proctex_make_city_brick_rgba(ProcTexture *t, int w, int h, uint32_t seed, int cols, int rows);
 void proctex_make_city_concrete_rgba(ProcTexture *t, int w, int h, uint32_t seed, int across, int up);
 void proctex_make_city_ground_rgba(ProcTexture *t, int w, int h, uint32_t seed, int slabs);   /* slabs 0 = asphalt */

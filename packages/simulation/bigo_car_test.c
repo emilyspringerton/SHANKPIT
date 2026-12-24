@@ -158,18 +158,19 @@ int main(void) {
     bigo_run_start(&R, 0x5EEDu, t, 0, NULL); bigo_run_choose(&R, 0, t);
     memset(R.have, 0, sizeof R.have);
     bigo_run_tick(&R, &S, &C, t += 16);
-    int n = 0, near = -1, off = 0;
+    int n = 0, near = -1, off = 0, lots0 = 0;
     for (int k = 0; k < MAX_BUGGIES; k++) {
         BuggyState *p = &S.buggies[k];
         if (!p->active) continue;
         n++;
-        float y; if (!bigo_city_street_y(&C, p->x, p->z, &y) || fabsf(p->y - 2.0f - y) > 0.01f) off++;
+        float y; int lot = (R.cars.home[k] & 0xC0000000u) == 0xC0000000u, street = bigo_city_street_y(&C, p->x, p->z, &y); if (lot) y = bigo_city_ground_y(&C, p->x, p->z); lots0 += lot;
+        if (street == lot || fabsf(p->y - 2.0f - y) > 0.01f) off++;      /* in the street, or in a car park: not half of each */
         float x0 = p->x, z0 = p->z;
         for (int i = 0; i < 60; i++) drive(p, 0, 0);
         if (fabsf(p->x - x0) + fabsf(p->z - z0) > 0.5f || fabsf(p->y - 2.0f - y) > 0.3f) off++;   /* it stands where it was put */
         if ((p->x - h->x) * (p->x - h->x) + (p->z - h->z) * (p->z - h->z) < 40 * 40) near = k;
     }
-    CHECK(n >= 3 && n <= 8 && off == 0 && near >= 0, "%d cars, %d badly parked, one by the start %d", n, off, near);
+    CHECK(n - lots0 >= 3 && n - lots0 <= bigo_car_max() && lots0 <= bigo_car_max() + bigo_lot_car_max() - (n - lots0) && off == 0 && near >= 0, "%d cars, %d badly parked, one by the start %d", n, off, near);
 
     int climbed = 0, tried = 0;
     for (int i = -2; i <= 2; i++) for (int j = -2; j <= 1; j++) {

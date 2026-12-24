@@ -7813,6 +7813,7 @@ void draw_grid() {
 #include "city_props.h"
 #include "city_lots.h"
 #include "city_land.h"
+#include "city_tall.h"
 
 void draw_map(const RetroLightingState *lighting) {
     if (!vs0_art_direction_enabled) {
@@ -8254,7 +8255,7 @@ void draw_map(const RetroLightingState *lighting) {
         }
     }
 
-    if (city_here()) { const float eye[3] = { rp->x, rp->y + EYE_HEIGHT, rp->z }; city_look_decor(lighting, eye); city_lots_draw(lighting, eye); city_props_draw(lighting, eye); }
+    if (city_here()) { const float eye[3] = { rp->x, rp->y + EYE_HEIGHT, rp->z }; city_look_decor(lighting, eye); city_tall_draw(lighting, eye); city_lots_draw(lighting, eye); city_props_draw(lighting, eye); }
 
     /* SHADER_GLASS boxes collected above: farthest first (simple painter's sort on centre
        distance to the camera), alpha-blended, depth-write off. GL state is the stock fixed-

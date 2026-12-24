@@ -112,7 +112,7 @@ int main(void) {
     }
     printf("== what is built stands on level ground, and the ground has no holes or walls in it ==\n");
     {
-        int pads = 0, off = 0, jumps = 0, plans[4] = { 0 }; float wall = 0.0f;
+        int pads = 0, off = 0, jumps = 0, plans[BIGO_PLANS] = { 0 }; float wall = 0.0f;
         for (unsigned s = 1; s <= 12; s++) {
             bigo_city_init(&g_city, s * 7919u);
             for (int bx = -4; bx <= 4; bx++) for (int bz = -4; bz <= 4; bz++) {
@@ -126,7 +126,7 @@ int main(void) {
                 for (int g = 0; g < BIGO_GROUND_N * (BIGO_GROUND_N + 1); g++) { float d = fabsf(h[g] - h[g + BIGO_GROUND_N + 1]); if (d > wall) wall = d; }
             }
         }
-        CHECK(pads > 1500 && plans[0] && plans[1] && plans[2] && plans[3] && off == 0, "%d levelled places (%d %d %d %d), %d corners of them off", pads, plans[0], plans[1], plans[2], plans[3], off);
+        CHECK(pads > 1500 && plans[0] && plans[1] && plans[2] && plans[3] && plans[4] && off == 0, "%d levelled places (%d %d %d %d %d), %d corners of them off", pads, plans[0], plans[1], plans[2], plans[3], plans[4], off);
         CHECK(jumps == 0, "%d steps at the seams", jumps);
         CHECK(wall < 14.0f, "the ground jumps %.1f in one cell somewhere", wall);
         printf("   %d levelled places; the sharpest bank climbs %.1f in %d\n", pads, wall, BIGO_GROUND_CELL);

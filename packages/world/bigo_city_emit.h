@@ -18,7 +18,7 @@ typedef struct { LevelBox b; float reach; } CityDetail;
 typedef struct {
     BigoCity *c;
     CustomLevelData *lvl;
-    int mat_concrete, mat_brick, mat_glass, mat_metal, mat_wood, mat_plaster, mat_light, mat_bark, mat_boards, mat_shingle, mat_pump, mat_stucco;
+    int mat_concrete, mat_brick, mat_glass, mat_metal, mat_wood, mat_plaster, mat_light, mat_bark, mat_boards, mat_shingle, mat_pump, mat_stucco, mat_rowbrick, mat_rowplain, mat_tower;
     Founder *founders;
     int founder_count;
     CityDetail *details;
@@ -32,5 +32,6 @@ unsigned city_hash(unsigned seed, int bx, int bz, unsigned k);
 float city_noise(unsigned seed, int i, int j, int period, float lo, float hi);      /* smooth, over crossings */
 int  bigo_city_radius(void);
 int  bigo_block_lots(const BigoCity *c, int bx, int bz, float out[4][5]);           /* x0, z0, x1, z1, the height it is levelled to */
+void city_roof(BigoCity *c, float x, float y, float z, float w, float d, int kind, unsigned h);
 void bigo_emit_lots(Emit *e, int bx, int bz);      /* bigo_lots.c: a block with a plan */
 #endif

@@ -9,6 +9,7 @@
 
 int bigo_city_sidewalk(void); int bigo_block_plan(int, int, int); int bigo_city_district_period(void); int bigo_houses_row(int); int bigo_house_storeys(int); int bigo_house_open_pct(void); int bigo_house_garage_pct(void);
 int bigo_house_siding_pm(int, int); int bigo_house_roof_pm(int, int); int bigo_lot_car_pct(int); int bigo_lot_car_kind(int, int); int bigo_shop_loot_pct(int); int bigo_yard_tree_pct(void); int bigo_plinth(void);
+int bigo_rows_units(int); int bigo_row_storeys(int, int); int bigo_row_wall_pm(int, int); int bigo_row_brick_pct(void);
 
 #define ALLEY 10.0f
 #define WALL 1.2f
@@ -187,7 +188,7 @@ int bigo_block_strip(const BigoCity *c, int bx, int bz, BigoStrip *s) {
 static void emit_shop(Emit *e, int bx, int bz, int idx, const BigoShop *q, int near_) {
     const BigoFrame *f = &q->at;
     const float wall[3] = { q->r, q->g, q->b }, dark[3] = { 0.34f, 0.35f, 0.38f }, pane[3] = { 0.55f, 0.72f, 0.80f }, tile[3] = { 0.70f, 0.68f, 0.62f }, metal[3] = { 0.62f, 0.64f, 0.66f };
-    int mat = q->brick ? e->mat_brick : e->mat_stucco;
+    int mat = q->brick == 1 ? e->mat_brick : q->brick == 2 ? e->mat_rowbrick : q->brick == 3 ? e->mat_rowplain : e->mat_stucco;
     float u0 = q->u - q->w * 0.5f, u1 = q->u + q->w * 0.5f, v0 = q->v, v1 = q->v + q->d, vm = (v0 + v1) * 0.5f, T = 1.4f, way = 9.0f, glass = 9.6f;
     float under = (float)bigo_plinth();
     if (!near_) { put(e, 0, f, q->u, vm, -under, q->w, q->h + under, q->d, wall, 1, mat); return; }
@@ -220,6 +221,45 @@ static void emit_shop(Emit *e, int bx, int bz, int idx, const BigoShop *q, int n
 
 #undef DOWN
 #define DOWN(U, V) (g = down(c, &s->at, (U), (V)), &g)
+/* ---- rows of shops ------------------------------------------------------------------------------------------------------------- */
+int bigo_block_rows(const BigoCity *c, int bx, int bz, BigoRowUnit *out) {
+    if (bigo_block_plan_of(c, bx, bz) != BIGO_PLAN_ROWS) return 0;
+    unsigned hb = city_hash(c->seed, bx, bz, 0x2085u); int n = 0, d = bigo_city_district_of(c, bx, bz);
+    float size = (float)(c->block - 2 * bigo_city_sidewalk());
+    for (int row = 0; row < 2; row++) {
+        BigoFrame f = block_front(c, bx, bz, (int)(hb & 1u) + 2 * row);
+        int units = bigo_rows_units((int)((hb >> (3 + 7 * row)) % 100u)), way_in = (int)((hb >> (17 + 4 * row)) % (unsigned)units);
+        float w = size / (float)units, at = -size * 0.5f;
+        for (int k = 0; k < units && n < BIGO_ROWS_MAX; k++) {
+            unsigned h = city_hash(c->seed, bx * 16 + n, bz, 0x2086u); BigoRowUnit *q = &out[n++]; memset(q, 0, sizeof *q);
+            float to = k + 1 == units ? size * 0.5f : -size * 0.5f + w * (float)(k + 1) + (float)((int)(h % 9u) - 4);
+            q->h = h; q->open = k == way_in; q->storeys = bigo_row_storeys(d, (int)((h >> 5) % 100u)); q->brick = (int)((h >> 12) % 100u) < bigo_row_brick_pct();
+            q->s.at = f; q->s.u = (at + to) * 0.5f; q->s.w = to - at; q->s.v = 2.0f; q->s.d = 50.0f; q->s.h = 13.0f; q->s.sign = BIGO_SIGN_ROW; q->s.h_ = h >> 3; q->s.brick = q->brick ? 2 : 3;
+            q->H = q->s.h + BIGO_FLOOR * (float)(q->storeys - 1) + 2.0f; q->s.at.oy = lie(c, &f, q->s.u, 0.0f);
+            int p = (int)((h >> 19) % 6u); q->s.r = q->brick ? 0.60f : (float)bigo_row_wall_pm(p, 0) * 0.001f; q->s.g = q->brick ? 0.42f : (float)bigo_row_wall_pm(p, 1) * 0.001f; q->s.b = q->brick ? 0.36f : (float)bigo_row_wall_pm(p, 2) * 0.001f;
+            at = to;
+        }
+    }
+    return n;
+}
+static void emit_rows(Emit *e, int bx, int bz, const BigoRowUnit *q, int n, int near_) {
+    static const float GREEN[3] = { 0.16f, 0.34f, 0.24f }, BARK[3] = { 0.40f, 0.28f, 0.18f };
+    BigoCity *c = e->c; BigoFrame g; float under = (float)bigo_plinth(), x, z;
+    for (int k = 0; k < n; k++) {
+        const BigoShop *s = &q[k].s; const float wall[3] = { s->r, s->g, s->b }; int mat = q[k].brick ? e->mat_rowbrick : e->mat_rowplain;
+        if (near_ && q[k].open) { emit_shop(e, bx, bz, 2 + k, s, 1); put(e, 0, &s->at, s->u, s->v + s->d * 0.5f, s->h, s->w, q[k].H - s->h, s->d, wall, 1, mat); }
+        else put(e, 0, &s->at, s->u, s->v + s->d * 0.5f, -under, s->w, q[k].H + under, s->d, wall, 1, mat);
+        bigo_frame_at(&s->at, s->u, s->v + s->d * 0.5f, &x, &z);
+        city_roof(c, x, s->at.oy + q[k].H, z, s->at.face & 1 ? s->d : s->w, s->at.face & 1 ? s->w : s->d, BIGO_ROOF_BRICK, q[k].h);
+    }
+    /* the yard behind them */
+    const BigoFrame *f = &q[0].s.at;
+    #define HERE(U, V) (g = down(c, f, (U), (V)), &g)
+    for (int k = 0; k < 2; k++) { float u = k ? 58.0f : -40.0f, v = k ? 58.0f : 106.0f; put(e, 130, HERE(u, v), u, v, 0, 8.0f, 4.8f, 5.0f, GREEN, 1, e->mat_pump); }
+    put(e, 0, HERE(-70.0f, 82.0f), -70.0f, 82.0f, 0, 1.6f, 11.0f, 1.6f, BARK, 1, e->mat_bark);
+    #undef HERE
+}
+
 static void emit_strip(Emit *e, int bx, int bz, const BigoStrip *s, int near_) {
     static const float WHITE[3] = { 0.92f, 0.91f, 0.87f }, RED[3] = { 0.78f, 0.20f, 0.14f }, BURNT[3] = { 0.08f, 0.07f, 0.07f }, GREEN[3] = { 0.16f, 0.34f, 0.24f }, YELLOW[3] = { 0.90f, 0.72f, 0.12f }, BARK[3] = { 0.40f, 0.28f, 0.18f }, SHOPS[3] = { 0.80f, 0.74f, 0.62f }, STEEL[3] = { 0.60f, 0.62f, 0.64f };
     BigoFrame under_canopy = s->at, back = s->at, g; const BigoFrame *f = &under_canopy; BigoCity *c = e->c; float x, z;
@@ -258,7 +298,9 @@ void bigo_emit_lots(Emit *e, int bx, int bz) {
     BigoHouse q[BIGO_HOUSES_MAX]; BigoStrip s;
     int n = bigo_block_houses(e->c, bx, bz, q);
     for (int k = 0; k < n; k++) { if (!near_) q[k].open = 0; emit_house(e, bx, bz, k, &q[k], k == 0 || k == n / 2); }
-    if (!n && bigo_block_strip(e->c, bx, bz, &s)) emit_strip(e, bx, bz, &s, near_);
+    BigoRowUnit r[BIGO_ROWS_MAX]; int m = n ? 0 : bigo_block_rows(e->c, bx, bz, r);
+    if (m) emit_rows(e, bx, bz, r, m, near_);
+    else if (!n && bigo_block_strip(e->c, bx, bz, &s)) emit_strip(e, bx, bz, &s, near_);
 }
 
 /* ---- cars that are not in the street ------------------------------------------------------------------------------------------------- */
@@ -271,6 +313,8 @@ int bigo_city_car_spots(const BigoCity *c, int bx, int bz, BigoCarSpot *out, int
     if (plan == BIGO_PLAN_HOUSES) {
         BigoHouse q[BIGO_HOUSES_MAX]; int k = bigo_block_houses(c, bx, bz, q);
         for (int i = 0; i < k; i++) SPOT(&q[i].at, q[i].gu, q[i].gv - (q[i].garage ? 8.0f : -4.0f), (q[i].h >> 20) & 1u, i);
+    } else if (plan == BIGO_PLAN_ROWS) {      /* in the yard, against the backs of them */
+        BigoRowUnit r[BIGO_ROWS_MAX]; if (bigo_block_rows(c, bx, bz, r)) for (int i = 0; i < 8; i++) SPOT(&r[0].s.at, -48.0f + 9.0f * (float)i + (i > 3 ? 24.0f : 0.0f), 66.0f, i & 1, i);
     } else {
         BigoStrip s;
         if (bigo_block_strip(c, bx, bz, &s)) for (int i = 0; i < s.bays && i < 63; i += 1 + (int)(city_hash(s.h, i, 0, 5u) % 6u)) SPOT(&s.at, s.bay[i].u, s.bay[i].v, s.bay[i].back, i);

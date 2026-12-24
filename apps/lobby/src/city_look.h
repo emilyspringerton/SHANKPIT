@@ -15,9 +15,9 @@
 #ifndef CITY_LOOK_H
 #define CITY_LOOK_H
 
-enum { CITY_NOT = 0, CITY_BRICK, CITY_CONCRETE, CITY_ASPHALT, CITY_PAVEMENT, CITY_SIDING, CITY_BOARDS, CITY_SHINGLE, CITY_GRASS, CITY_PUMP, CITY_STUCCO };   /* the last five: city_lots.h dresses them */
+enum { CITY_NOT = 0, CITY_BRICK, CITY_CONCRETE, CITY_ASPHALT, CITY_PAVEMENT, CITY_SIDING, CITY_ROWS, CITY_TOWER, CITY_BOARDS, CITY_SHINGLE, CITY_GRASS, CITY_PUMP, CITY_STUCCO };   /* the last five: city_lots.h dresses them */
 
-static ProcTexture g_city_brick_tex, g_city_concrete_tex, g_city_asphalt_tex, g_city_pavement_tex, g_city_siding_tex, g_city_weather_tex[3], g_city_yard_tex[4];
+static ProcTexture g_city_brick_tex, g_city_concrete_tex, g_city_asphalt_tex, g_city_pavement_tex, g_city_siding_tex, g_city_weather_tex[3], g_city_yard_tex[4], g_city_front_tex[4];   /* front: sash windows, those with a light on, curtain wall, its lights */
 static int g_city_look_ready = 0;
 
 static int city_look_texture(ProcTexture *t, int n) { return proc_tex_create(t, n, n); }
@@ -33,6 +33,7 @@ static void city_look_init(void) {
     proctex_make_city_ground_rgba(&g_city_pavement_tex, 512, 512, 0x6228u, 4);
     proctex_make_city_siding_rgba(&g_city_siding_tex, 512, 512, 0x5511u, 16, 2);
     for (int k = 0; k < 3; k++) proctex_make_city_weather_rgba(&g_city_weather_tex[k], k == 2 ? 1024 : 512, k == 2 ? 1024 : 512, 0x2b31u + 0x111u * (unsigned)k, k);
+    for (int k = 0; k < 4; k++) { if (!city_look_texture(&g_city_front_tex[k], 512)) return; proctex_make_city_facade_rgba(&g_city_front_tex[k], 512, 512, 0x4c1du, k / 2, k & 1); proc_tex_upload(&g_city_front_tex[k]); free(g_city_front_tex[k].pixels); g_city_front_tex[k].pixels = NULL; }
     for (int k = 0; k < 4; k++) proctex_make_city_yard_rgba(&g_city_yard_tex[k], k ? 256 : 512, k ? 256 : 512, 0x7a2du + (unsigned)k, k);
     ProcTexture *all[] = { &g_city_brick_tex, &g_city_concrete_tex, &g_city_asphalt_tex, &g_city_pavement_tex, &g_city_siding_tex, &g_city_weather_tex[0], &g_city_weather_tex[1], &g_city_weather_tex[2], &g_city_yard_tex[0], &g_city_yard_tex[1], &g_city_yard_tex[2], &g_city_yard_tex[3] };
     for (int i = 0; i < 12; i++) { proc_tex_upload(all[i]); free(all[i]->pixels); all[i]->pixels = NULL; }
@@ -67,6 +68,8 @@ static int city_look_surface(int i, const Box *b, const BoxOrient *bo) {
     const char *m = mi >= 0 && mi < g_custom_level_material_count ? g_custom_level_material_name[mi] : "";
     if (!strcmp(m, "brick")) return CITY_BRICK;
     if (!strcmp(m, "clapboard")) return CITY_BOARDS;
+    if (!strcmp(m, "rowbrick") || !strcmp(m, "rowplain")) return CITY_ROWS;
+    if (!strcmp(m, "tower")) return CITY_TOWER;
     if (!strcmp(m, "shingle")) return CITY_SHINGLE;
     if (!strcmp(m, "pump")) return CITY_PUMP;
     if (!strcmp(m, "stucco")) return CITY_STUCCO;
@@ -93,6 +96,13 @@ static GLuint city_look_base(int kind, int i, const Box *b, float *density, floa
     case CITY_BRICK:    *density = 1.0f / 12.0f; if (mass) { const float *c = bricks[(int)(city_look_deal(b, 1, 1) * 7.99f)]; for (int n = 0; n < 3; n++) rgb[n] = k * c[n]; } return g_city_brick_tex.tex_id;
     case CITY_ASPHALT:  *density = 1.0f / 20.0f; rgb[0] = rgb[1] = 0.94f; rgb[2] = 0.95f; return g_city_asphalt_tex.tex_id;
     case CITY_PAVEMENT: *density = 1.0f / 18.0f; rgb[0] = rgb[1] = rgb[2] = 0.90f; return g_city_pavement_tex.tex_id;
+    case CITY_ROWS:     /* brick, or the paint it was given (bare brick is told by its colour: bigo_lots.c, bigo_city.c) */
+        *density = 1.0f / 12.0f;
+        if (g_custom_level_r[i] > g_custom_level_b[i] * 1.55f || (g_custom_level_r[i] < 0.62f && g_custom_level_r[i] > g_custom_level_b[i] * 1.4f)) { const float *c = bricks[(int)(city_look_deal(b, 1, 1) * 7.99f)]; for (int n = 0; n < 3; n++) rgb[n] = k * c[n] * 1.12f; return g_city_brick_tex.tex_id; }
+        *density = 1.0f / 24.0f; /* fall through */
+    case CITY_TOWER:
+        if (kind == CITY_TOWER) *density = 1.0f / 24.0f;
+        rgb[0] = 1.04f * g_custom_level_r[i]; rgb[1] = 1.04f * g_custom_level_g[i]; rgb[2] = 1.04f * g_custom_level_b[i]; return g_city_yard_tex[3].tex_id;
     case CITY_SIDING:   *density = 1.0f / 16.0f;   /* the colour the city gave it: slate warehouses; red, blue and green containers */
         rgb[0] = 0.30f + g_custom_level_r[i]; rgb[1] = 0.30f + g_custom_level_g[i]; rgb[2] = 0.30f + g_custom_level_b[i];
         return g_city_siding_tex.tex_id;
@@ -258,7 +268,7 @@ static void city_look_decor(const RetroLightingState *lighting, const float *cam
         const Box *b = broken ? &g_custom_level_orig_geo[i] : &map_geo[i];
         if (phys_box_orient(i)) continue;
         int kind = city_look_surface(i, b, NULL);
-        if (!kind || kind >= CITY_BOARDS) continue;
+        if (!kind || kind >= CITY_ROWS) continue;      /* (city_tall.h has the rows and the towers) */
         float dx = fabsf(cam[0] - b->x) - b->w * 0.5f, dz = fabsf(cam[2] - b->z) - b->d * 0.5f;
         if (dx < 0.0f) dx = 0.0f;
         if (dz < 0.0f) dz = 0.0f;
