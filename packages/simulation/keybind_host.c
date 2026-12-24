@@ -101,6 +101,22 @@ int kb_host_event(int scan, int mods, int ctx, int op) {
     return 0;
 }
 
+static unsigned char g_spent[KB_NUM_SCANCODES];
+void kb_host_spend(int scan) { if (scan > 0 && scan < KB_NUM_SCANCODES) g_spent[scan] = 1; }
+void kb_host_spend_held(const unsigned char *keys) {
+    int i;
+    for (i = 1; i < KB_NUM_SCANCODES; i++) if (keys[i]) g_spent[i] = 1;
+}
+const unsigned char *kb_host_unspent(const unsigned char *keys) {
+    static unsigned char left[KB_NUM_SCANCODES];
+    int i;
+    for (i = 0; i < KB_NUM_SCANCODES; i++) {
+        if (!keys[i]) g_spent[i] = 0;
+        left[i] = (unsigned char)(keys[i] && !g_spent[i]);
+    }
+    return left;
+}
+
 int kb_host_serialize(char *out, int cap) {
     int n, op;
     n = snprintf(out, (size_t)cap, "SHANKPIT_KEYBINDS 1\n");

@@ -5407,6 +5407,7 @@ static int lobby_start_bigo_mode(unsigned seed) {
     phys_respawn(hero, SDL_GetTicks());
     bigo_city_spawn(&g_bigo_city, &hero->x, &hero->y, &hero->z);
     hero->health = BIGO_HERO_MAX_HEALTH;
+    hero->current_weapon = wpn_req = WPN_AR;      /* a run starts on the rifle, whatever the last one ended on and whichever card you take */
     {   const char *sp = getenv("SHANKPIT_START_POS"); float sx, sy, sz, syaw;
         if (sp && sscanf(sp, "%f,%f,%f,%f", &sx, &sy, &sz, &syaw) == 4) {
             hero->x = sx; hero->y = sy; hero->z = sz; hero->yaw = syaw; cam_yaw = norm_yaw_deg(syaw);
@@ -5772,11 +5773,12 @@ static void bigo_bar_activate(int id) { if (id == BIGO_BAR_LOCKED) bigo_run_toas
 
 /* the run's keys; 1 when the key was the run's */
 static void setup_lobby_2d();
+static int bigo_choosing(void) { return g_bigo_active && !g_tape.on && (g_bigo.phase == BIGO_PHASE_DRAFT || g_bigo.phase == BIGO_PHASE_OFFER); }
 static int bigo_key(SDL_Keycode k) {
     if (!g_bigo_active) return 0;
     if (g_tape.on) return tape_play_key(k);
     unsigned now = SDL_GetTicks();
-    if (g_bigo.phase == BIGO_PHASE_DRAFT || g_bigo.phase == BIGO_PHASE_OFFER) {
+    if (bigo_choosing()) {
         if (k == SDLK_1 || k == SDLK_KP_1) { if (bigo_run_choose(&g_bigo, 0, now)) g_tape_hands.take = 1; return 1; }
         if (k == SDLK_2 || k == SDLK_KP_2) { if (bigo_run_choose(&g_bigo, 1, now)) g_tape_hands.take = 2; return 1; }
         if (k == SDLK_3 || k == SDLK_KP_3) { if (bigo_run_choose(&g_bigo, 2, now)) g_tape_hands.take = 3; return 1; }
@@ -21694,7 +21696,10 @@ int main(int argc, char* argv[]) {
                 if (e.type == SDL_KEYDOWN) {
                     /* BIG_O: 1/2/3 on the cards, Q the ultimate, R a new city, Esc back to CONSTRUCT after a run */
                     if (app_state == STATE_GAME_LOCAL && !g_paused && !g_story_phone.open && !g_orb_open && !g_chat_open &&
-                        !e.key.repeat && (apoc_key(e.key.keysym.sym) || bigo_key(e.key.keysym.sym))) continue;
+                        !e.key.repeat && (apoc_key(e.key.keysym.sym) || bigo_key(e.key.keysym.sym))) {
+                        kb_host_spend((int)e.key.keysym.scancode);   /* 1 took a card: it is not the knife's as well */
+                        continue;
+                    }
                     /* TYLER cutscene advance — SPACE or ENTER while in cutscene */
                     if ((local_state.game_mode == MODE_STORY || local_state.game_mode == MODE_STORY_CAVE) &&
                         (local_state.story_phase == STORY_PHASE_CUTSCENE ||
@@ -22470,9 +22475,11 @@ int main(int argc, char* argv[]) {
                        (defaults 1..9,0 and L/R Shift, Ctrl, Alt); abh_poll still sees plain digit scancodes. */
                     unsigned char abk[KB_NUM_SCANCODES];
                     int abn;
+                    if (bigo_choosing()) kb_host_spend_held(k);      /* the cards are up: nothing on the bar, a finger on it either */
+                    const unsigned char *bark = kb_host_unspent(k);
                     memset(abk, 0, sizeof abk);
                     for (abn = 1; abn <= 10; abn++)
-                        if (kb_host_down(k, kb_m, kb_c, KB_AB(abn))) abk[abn == 10 ? 39 : 29 + abn] = 1;
+                        if (kb_host_down(bark, kb_m, kb_c, KB_AB(abn))) abk[abn == 10 ? 39 : 29 + abn] = 1;
                     abh_poll(abk, kb_host_down(k, kb_m, kb_c, KB_AB_SHIFT), kb_host_down(k, kb_m, kb_c, KB_AB_CTRL),
                              kb_host_down(k, kb_m, kb_c, KB_AB_ALT), &wpn_req);
                 }

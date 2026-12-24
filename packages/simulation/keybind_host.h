@@ -63,6 +63,12 @@ int kb_host_down(const unsigned char *keys, int mods, int ctx, int op);
 /* Edge: does a keydown event (scan, mods) trigger `op`? */
 int kb_host_event(int scan, int mods, int ctx, int op);
 
+/* A key does one thing. Something on the screen that takes a key by its event (a card is chosen with 1) spends it: what reads held
+ * keys (the action bar) then asks kb_host_unspent(), where it is up until it has been let go. spend_held: all that are down now. */
+void kb_host_spend(int scan);
+void kb_host_spend_held(const unsigned char *keys);
+const unsigned char *kb_host_unspent(const unsigned char *keys);   /* once a frame; good until the next call */
+
 /* Persistence: "SHANKPIT_KEYBINDS 1" then one "op k1 k2 k3" line per non-default op. */
 int kb_host_serialize(char *out, int cap);     /* bytes written (excl. NUL), -1 if cap too small */
 int kb_host_deserialize(const char *text);     /* ops loaded, -1 on bad header; bad lines are skipped */

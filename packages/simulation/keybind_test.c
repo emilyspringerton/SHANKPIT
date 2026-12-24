@@ -163,9 +163,29 @@ static void test_reset(void) {
     ok(kb_host_get(KB_INTERACT, 1) == SC_F && kb_host_get(KB_RELOAD, 1) == SC_R, "reset all");
 }
 
+/* a card chosen with 1 does not change your gun as well (founder, 2026-12-23) */
+static int bar(int n) { return kb_host_down(kb_host_unspent(keys), 0, KB_CTX_FOOT, KB_AB(n)); }
+static void test_spent(void) {
+    kb_host_init(); clear();
+    press(SC_1); ok(bar(1) && bar(1), "1 is the bar's, for as long as it is held");
+    clear(); ok(!bar(1), "and let go");
+    press(SC_1); press(SC_W); kb_host_spend(SC_1);
+    ok(!bar(1) && !bar(1), "a card took it: the bar never sees it, however long it is held");
+    ok(kb_host_down(kb_host_unspent(keys), 0, KB_CTX_FOOT, KB_FWD), "walking goes on");
+    press(SC_9); ok(bar(9) && !bar(1), "another key is another key");
+    clear(); ok(!bar(1), "let go");
+    press(SC_1); ok(bar(1), "pressed again it is the bar's");
+    kb_host_spend_held(keys); ok(!bar(1), "with the cards up, what is down is theirs");
+    press(SC_9); ok(!bar(1) && bar(9), "but not what comes after");
+    kb_host_bind(KB_AB(9), 1, kb_key_make(SC_G, 0)); clear(); press(SC_G); kb_host_spend(SC_G); ok(!bar(9), "a key of your own binding too");
+    clear(); (void)bar(1);
+    kb_host_spend(-1); kb_host_spend(0); kb_host_spend(KB_NUM_SCANCODES); ok(!bar(1), "no such key");
+    kb_host_init();
+}
+
 int main(void) {
     test_defaults(); test_three_slots(); test_conflict_steal(); test_context_separation();
-    test_modifiers(); test_serialize(); test_reset();
+    test_modifiers(); test_serialize(); test_reset(); test_spent();
     printf("keybind_test: %d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }
