@@ -4,6 +4,7 @@
 #include "bigo_bodies.h"
 #include "bigo_rig_draw.h"
 #include "bigo_duck_draw.h"
+#include "../../../packages/ui/lang.h"
 #include "../../../packages/simulation/bigo_rivals.h"
 #include "../../../packages/simulation/witness_ai.h"
 
@@ -23,8 +24,9 @@ void draw_string(const char *str, float x, float y, float size);   /* main.c: th
 static const float k_gold[3] = { 1.0f, 0.82f, 0.2f };
 static const float k_cyan[3] = { 0.35f, 0.95f, 1.0f };
 
-/* ---- 2D ------------------------------------------------------------------------------------------------------------- */
+/* ---- 2D: what is written here in English is drawn in the player's language (packages/ui/lang.h) --------------------------- */
 static void text2d(const char *s, float x, float y, float size, float r, float g, float b) {
+    s = tr(s);
     glDisable(GL_BLEND);                /* words are words, whatever was drawn before them */
     glColor4f(0.0f, 0.0f, 0.0f, 1.0f);
     draw_string(s, x + size * 0.7f, y - size * 0.7f, size);
@@ -32,9 +34,14 @@ static void text2d(const char *s, float x, float y, float size, float r, float g
     draw_string(s, x, y, size);
     glEnable(GL_BLEND);
 }
-static float text_w(const char *s, float size) { return (float)strlen(s) * 6.0f * size; }
+static float text_w(const char *s, float size) { return gh_text_w(s, size); }
 static void text2d_c(const char *s, float cx, float y, float size, float r, float g, float b) {
+    size = gh_fit(s, size, 1250.0f);
     text2d(s, cx - text_w(s, size) * 0.5f, y, size, r, g, b);
+}
+static void text2d_in(const char *s, float cx, float y, float size, float w, float r, float g, float b) {   /* no wider than w */
+    float k = gh_fit(s, size, w);
+    text2d_c(s, cx, y - (size - k) * 3.5f, k, r, g, b);
 }
 static void rect2d(float x, float y, float w, float h, float r, float g, float b, float a) {
     glColor4f(r, g, b, a);
@@ -566,7 +573,7 @@ static void draw_pack(const BigoRun *r, const ServerState *s, float x0, float yt
         if (!r->part[i]) continue;
         float cr, cg, cb, k = i == r->last_part && fresh ? 0.7f + 0.3f * pulse : 1.0f;
         part_color(i, &cr, &cg, &cb);
-        text2d(bigo_run_part_name(i), x0, y, 1.5f, cr * k, cg * k, cb * k);
+        text2d(bigo_run_part_name(i), x0, y, gh_fit(bigo_run_part_name(i), 1.5f, 194.0f), cr * k, cg * k, cb * k);
         pips(x0 + 200.0f, y - 8.0f, r->part[i], bigo_run_part_max(i), cr, cg, cb);
         y -= row;
     }
@@ -581,26 +588,37 @@ static void draw_pack(const BigoRun *r, const ServerState *s, float x0, float yt
         int lit = bigo_run_card_status(r, s, i, now_ms, st, (int)sizeof st);
         card_color(i, &cr, &cg, &cb);
         float k = i == r->last_card && fresh ? 0.7f + 0.3f * pulse : 1.0f;
-        text2d(bigo_run_card_name(i), x0, y, 1.5f, cr * k, cg * k, cb * k);
-        if (st[0]) text2d(st, x0 + 254.0f - text_w(st, 1.4f), y, 1.4f, lit ? 1.0f : 0.6f, lit ? 0.9f : 0.6f, lit ? 0.4f : 0.65f);
+        float sw = st[0] ? gh_fit(st, 1.4f, 118.0f) : 0.0f;
+        text2d(bigo_run_card_name(i), x0, y, gh_fit(bigo_run_card_name(i), 1.5f, 246.0f - (st[0] ? text_w(st, sw) : 0.0f)), cr * k, cg * k, cb * k);
+        if (st[0]) text2d(st, x0 + 254.0f - text_w(st, sw), y, sw, lit ? 1.0f : 0.6f, lit ? 0.9f : 0.6f, lit ? 0.4f : 0.65f);
         y -= row;
     }
 }
 
+/* letters, not bytes, to a line; the pitch leaves room for an accent */
 static void wrap_text(const char *s, float cx, float y, float size, int width_chars, float r, float g, float b) {
-    char line[64];
-    int n = (int)strlen(s), start = 0;
-    while (start < n) {
-        int end = start + width_chars;
-        if (end >= n) end = n;
-        else { int k = end; while (k > start && s[k] != ' ') k--; if (k > start) end = k; }
-        int len = end - start;
-        if (len > 63) len = 63;
-        memcpy(line, s + start, (size_t)len); line[len] = 0;
-        text2d_c(line, cx, y, size, r, g, b);
-        y -= size * 10.0f;
-        start = end;
-        while (start < n && s[start] == ' ') start++;
+    char line[200];
+    float pitch = size * (lang_get() ? 11.0f : 10.0f);
+    s = tr(s);
+    while (*s) {
+        const char *p = s, *end = NULL, *space = NULL;
+        for (int n = 0; ; n++) {
+            const char *at = p;
+            unsigned c = lang_next(&p);
+            if (c == ' ' || !c) space = at;
+            if (!c || n == width_chars) { end = space ? space : at; break; }
+        }
+        int len = (int)(end - s);
+        if (len > (int)sizeof line - 1) len = (int)sizeof line - 1;
+        memcpy(line, s, (size_t)len); line[len] = 0;
+        float w = (float)lang_len(line) * 6.0f * size;
+        glDisable(GL_BLEND);                               /* it is translated already: text2d() would look a piece of it up */
+        glColor4f(0, 0, 0, 1); draw_string(line, cx - w * 0.5f + size * 0.7f, y - size * 0.7f, size);
+        glColor4f(r, g, b, 1); draw_string(line, cx - w * 0.5f, y, size);
+        glEnable(GL_BLEND);
+        y -= pitch;
+        s = end;
+        while (*s == ' ') s++;
     }
 }
 
@@ -620,7 +638,7 @@ static void draw_cards(const BigoRun *r, const ServerState *s, unsigned now_ms) 
         snprintf(key, sizeof key, "%d", k + 1);
         text2d_c(key, cx, y + h - 40.0f, 3.0f, k_gold[0], k_gold[1], k_gold[2]);
         if (draft) {
-            text2d_c(bigo_run_ult_name(r->choices[k]), cx, y + h - 80.0f, 2.4f, 1.0f, 1.0f, 1.0f);
+            text2d_in(bigo_run_ult_name(r->choices[k]), cx, y + h - 80.0f, 2.4f, 324.0f, 1.0f, 1.0f, 1.0f);
             wrap_text(bigo_run_ult_blurb(r->choices[k]), cx, y + 90.0f, 1.6f, 30, 0.8f, 0.85f, 0.9f);
         } else if (bigo_run_choice_part(r->choices[k]) >= 0) {
             int it = bigo_run_choice_part(r->choices[k]), max = bigo_run_part_max(it);
@@ -628,7 +646,7 @@ static void draw_cards(const BigoRun *r, const ServerState *s, unsigned now_ms) 
             char st[32];
             part_color(it, &cr, &cg, &cb);
             text2d_c(it < BIGO_WEAPONS ? "WEAPON" : "POWER-UP", cx, y + h - 66.0f, 1.3f, 0.65f, 0.65f, 0.7f);
-            text2d_c(bigo_run_part_name(it), cx, y + h - 98.0f, 2.8f, cr, cg, cb);
+            text2d_in(bigo_run_part_name(it), cx, y + h - 98.0f, 2.8f, 324.0f, cr, cg, cb);
             wrap_text(bigo_run_part_blurb(it), cx, y + h - 134.0f, 1.7f, 28, 0.92f, 0.94f, 0.97f);
             if (r->part[it]) snprintf(st, sizeof st, "LEVEL %d TO %d", r->part[it], r->part[it] + 1);
             else snprintf(st, sizeof st, "NEW");
@@ -641,13 +659,13 @@ static void draw_cards(const BigoRun *r, const ServerState *s, unsigned now_ms) 
             card_color(it, &cr, &cg, &cb);
             text2d_c("POWER", cx, y + h - 20.0f, 1.2f, k_gold[0], k_gold[1], k_gold[2]);
             text2d_c(kinds[kind], cx, y + h - 66.0f, 1.3f, 0.65f, 0.65f, 0.7f);
-            text2d_c(bigo_run_card_name(it), cx, y + h - 98.0f, 2.8f, cr, cg, cb);
+            text2d_in(bigo_run_card_name(it), cx, y + h - 98.0f, 2.8f, 324.0f, cr, cg, cb);
             wrap_text(bigo_run_card_rule(it), cx, y + h - 134.0f, 1.7f, 28, 0.92f, 0.94f, 0.97f);
             wrap_text(bigo_run_card_price(it), cx, y + 58.0f, 1.6f, 30, 1.0f, 0.42f, 0.36f);
             if (kind == 0 && old >= 0) {
                 char st[64];
                 snprintf(st, sizeof st, "REPLACES %s", bigo_run_card_name(old));
-                text2d_c(st, cx, y + 12.0f, 1.3f, k_gold[0], k_gold[1], k_gold[2]);
+                text2d_in(st, cx, y + 12.0f, 1.3f, 330.0f, k_gold[0], k_gold[1], k_gold[2]);
             }
         }
     }
@@ -756,10 +774,10 @@ static void draw_first_sight(const BigoRun *r, unsigned now_ms) {
     bigo_client_strain_rgb(k, &cr, &cg, &cb);
     rect2d(390, 548, 500, 72, 0, 0, 0, 0.62f); rect2d(390, 548, 5, 72, cr, cg, cb, 1.0f);
     text2d(bigo_run_strain_name(k), 408, 598, 2.6f, cr, cg, cb);
-    text2d(bigo_run_strain_look(k), 408 + text_w(bigo_run_strain_name(k), 2.6f) + 10.0f, 598, 1.4f, 0.85f, 0.85f, 0.9f);
-    text2d(bigo_run_strain_text(k), 408, 577, 1.6f, 1.0f, 0.55f, 0.45f);
+    text2d(bigo_run_strain_look(k), 408 + text_w(bigo_run_strain_name(k), 2.6f) + 10.0f, 598, gh_fit(bigo_run_strain_look(k), 1.4f, 464.0f - text_w(bigo_run_strain_name(k), 2.6f)), 0.85f, 0.85f, 0.9f);
+    text2d(bigo_run_strain_text(k), 408, 577, gh_fit(bigo_run_strain_text(k), 1.6f, 474.0f), 1.0f, 0.55f, 0.45f);
     if (need > 0) snprintf(b, sizeof b, "TAKE ITS DNA. %d MORE: %s", need, bigo_run_splice_text(k)); else snprintf(b, sizeof b, "%s", bigo_run_splice_text(k));
-    text2d(b, 408, 557, 1.4f, 0.6f, 1.0f, 0.7f);
+    text2d(b, 408, 557, gh_fit(b, 1.4f, 474.0f), 0.6f, 1.0f, 0.7f);
 }
 
 /* the knife or the hammer is out: how many E would raise, in the colours of the strains that would rise, and what you have */
@@ -768,7 +786,7 @@ static void draw_raise(const BigoRun *r, int why, int n) {
     char b[64];
     rect2d(470, 186, 340, 58, 0, 0, 0, 0.62f); rect2d(470, 186, 4, 58, ok ? 0.25f : 0.5f, ok ? 0.85f : 0.5f, ok ? 1.0f : 0.55f, 1.0f);
     if (full) snprintf(b, sizeof b, "YOUR HORDE IS FULL"); else if (ok) snprintf(b, sizeof b, "E  RAISE %d", n); else snprintf(b, sizeof b, "E  RAISE YOUR HORDE");
-    text2d_c(b, 640, 224, 2.2f, ok ? 0.45f : 0.75f, ok ? 0.95f : 0.75f, ok ? 1.0f : 0.8f);
+    text2d_in(b, 640, 224, 2.2f, 322.0f, ok ? 0.45f : 0.75f, ok ? 0.95f : 0.75f, ok ? 1.0f : 0.8f);
     if (ok) {
         int k[BIGO_CLONES_MAX];
         bigo_run_raise_list(r, k, n);
@@ -792,7 +810,7 @@ static void draw_rig_bar(const BigoRun *r, unsigned now_ms) {
     if (f < 0.0f) f = 0.0f;
     if (f > 1.0f) f = 1.0f;
     gh_panel(400, 624, 480, 42);
-    text2d_c(g->state == BIGO_RIG_HOME ? "BIG RIG  IS GOING HOME" : g->mad ? "BIG RIG  IS MAD" : bigo_rig_name(), 640, 663, 2.0f, 1.0f, g->mad ? 0.35f : 0.62f, g->mad ? 0.2f : 0.25f);
+    text2d_in(g->state == BIGO_RIG_HOME ? "BIG RIG  IS GOING HOME" : g->mad ? "BIG RIG  IS MAD" : bigo_rig_name(), 640, 663, 2.0f, 460.0f, 1.0f, g->mad ? 0.35f : 0.62f, g->mad ? 0.2f : 0.25f);
     rect2d(412, 630, 456, 11, 0.0f, 0.0f, 0.0f, 0.75f);
     rect2d(414, 632, 452.0f * f, 7, 0.95f + hit, (g->mad ? 0.16f : 0.45f) + hit, 0.08f + hit, 0.98f);
     if (!g->mad) rect2d(414.0f + 226.0f, 630, 2, 11, 1.0f, 1.0f, 1.0f, 0.55f);
@@ -810,17 +828,22 @@ static void draw_duck_hud(const BigoRun *r, const PlayerState *h, unsigned now_m
         int p = d->phase < 0 ? 0 : d->phase > 2 ? 2 : d->phase, eggs = bigo_duck_eggs(d), babies = bigo_duck_whelps(d);
         f = f < 0 ? 0 : f > 1 ? 1 : f; if (rise < 1.0f) f *= rise;
         gh_panel(340, 620, 600, 48);
-        text2d_c(HOW[p], 640, 662, 2.2f, 0.97f, 0.96f - 0.22f * (float)p, 0.93f - 0.36f * (float)p);
+        text2d_in(HOW[p], 640, 662, 2.2f, 580.0f, 0.97f, 0.96f - 0.22f * (float)p, 0.93f - 0.36f * (float)p);
         rect2d(352, 626, 576, 13, 0.0f, 0.0f, 0.0f, 0.8f);
         rect2d(354, 628, 572.0f * f, 9, 0.62f + 0.18f * (float)p + hit, 0.36f - 0.12f * (float)p + hit, 0.95f - 0.35f * (float)p + hit, 0.98f);
         rect2d(354.0f + 572.0f * 0.65f, 626, 2, 13, 1, 1, 1, 0.6f); rect2d(354.0f + 572.0f * 0.30f, 626, 2, 13, 1, 1, 1, 0.6f);
-        if (eggs || babies) { snprintf(buf, sizeof buf, "%d EGG%s   %d DRAGON%s", eggs, eggs == 1 ? "" : "S", babies, babies == 1 ? "" : "S"); text2d_c(buf, 640, 608, 1.5f, 1.0f, 0.74f, 0.32f); }
+        if (eggs || babies) { snprintf(buf, sizeof buf, eggs == 1 ? (babies == 1 ? "%d EGG   %d DRAGON" : "%d EGG   %d DRAGONS") : babies == 1 ? "%d EGGS   %d DRAGON" : "%d EGGS   %d DRAGONS", eggs, babies); text2d_c(buf, 640, 608, 1.5f, 1.0f, 0.74f, 0.32f); }
         float dx = h->x - d->x, dz = h->z - d->z; int in = dx * dx + dz * dz < (float)(duck_quack_m() * duck_quack_m());
         if (d->act == BIGO_DUCK_QUACK) {
             float b = 0.88f + 0.12f * sinf((float)now_ms * 0.02f);
-            rect2d(640 - (in && d->quacks < 3 ? 366.0f : in ? 170.0f : 292.0f), in && d->quacks < 3 ? 542 : 566, in && d->quacks < 3 ? 732.0f : in ? 340.0f : 584.0f, in && d->quacks < 3 ? 54 : 28, 0.04f, 0.02f, 0.08f, 0.62f);
-            text2d_c(in ? "HE IS ABOUT TO QUACK" : "HE IS ABOUT TO QUACK.  YOU ARE CLEAR", 640, 571, 2.6f, (in ? 0.92f : 0.75f) * b, (in ? 0.72f : 1.0f) * b, 1.0f * b);
-            if (in && d->quacks < 3) text2d_c("OUT OF THE RING, OR CLEAN GROUND BEHIND YOU, OR A SWORD UP AT THE LAST MOMENT", 640, 548, 1.5f, 0.92f, 0.90f, 0.98f);
+            static const char *const HOWTO = "OUT OF THE RING, OR CLEAN GROUND BEHIND YOU, OR A SWORD UP AT THE LAST MOMENT";
+            const char *say = in ? "HE IS ABOUT TO QUACK" : "HE IS ABOUT TO QUACK.  YOU ARE CLEAR";
+            int how = in && d->quacks < 3;
+            float w = text_w(say, 2.6f), hw = how ? text_w(HOWTO, 1.5f) : 0.0f;
+            w = (hw > w ? hw : w) + 28.0f;
+            rect2d(640 - w * 0.5f, how ? 542 : 566, w, how ? 54 : 28, 0.04f, 0.02f, 0.08f, 0.62f);
+            text2d_c(say, 640, 571, 2.6f, (in ? 0.92f : 0.75f) * b, (in ? 0.72f : 1.0f) * b, 1.0f * b);
+            if (how) text2d_c(HOWTO, 640, 548, 1.5f, 0.92f, 0.90f, 0.98f);
         } else if (d->act == BIGO_DUCK_YANK && d->yanks < 3) text2d_c("STEP OFF THE LINE", 640, 572, 2.2f, 0.55f, 0.92f, 1.0f);
         else if (d->act == BIGO_DUCK_LIFT) text2d_c("TOTAL TELEKINESIS", 640, 572, 2.6f, 0.62f, 0.94f, 1.0f);
         else if (d->phase == 2 && d->lifts && (int)(d->quack_ms - now_ms) > 0 && (int)(d->quack_ms - now_ms) < 2700) text2d_c("BREAK A GAP IN THE EGGS", 640, 572, 2.2f, 1.0f, 0.62f, 0.28f);
@@ -937,7 +960,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
             bigo_client_strain_rgb(k, &cr, &cg, &cb);
             y = gh_track_dna(bigo_run_strain_name(k), r->dna[k], bigo_run_dna_need(r, k), r->spliced[k], y, cr, cg, cb);
             gh_rect(GH_TRACK_X, y + 1, GH_TRACK_W, 14, 0, 0, 0, 0.38f);   /* what it gives */
-            gh_text(bigo_run_splice_text(k), GH_TRACK_X + 10, y + 4, 1.1f, r->spliced[k] ? cr : 0.62f, r->spliced[k] ? cg : 0.62f, r->spliced[k] ? cb : 0.66f);
+            gh_text(bigo_run_splice_text(k), GH_TRACK_X + 10, y + 4, gh_fit(bigo_run_splice_text(k), 1.1f, GH_TRACK_W - 16), r->spliced[k] ? cr : 0.62f, r->spliced[k] ? cg : 0.62f, r->spliced[k] ? cb : 0.66f);
             y -= 14.0f;
         }
         snprintf(n, sizeof n, "%d/%d", bigo_run_horde(r), bigo_run_horde_max());
@@ -1002,7 +1025,8 @@ static float g_cab_floor = 0.0f;
 void bigo_cabinet_set_launch(int (*launch)(void)) { g_launch = launch; }
 
 static void cab_face_text(const char *s, float cx, float cy, float z, float w, float r, float g, float b) {
-    float units = (float)strlen(s) * 6.0f - 1.0f, k = w / units;
+    s = tr(s);
+    float units = (float)lang_len(s) * 6.0f - 1.0f, k = w / units;
     glPushMatrix();
     glTranslatef(cx - w * 0.5f, cy + 3.5f * k, z);
     glScalef(k, k, 1.0f);

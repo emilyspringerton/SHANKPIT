@@ -238,7 +238,7 @@ static void sword_hud(const PlayerState *p, unsigned now_ms) {
         static const float RGB_[6][3] = { { 1, 1, 1 }, { 0.95f, 0.80f, 0.40f }, { 1.0f, 0.88f, 0.30f }, { 0.55f, 0.95f, 1.0f }, { 1.0f, 0.35f, 0.25f }, { 0.80f, 0.86f, 0.95f } };
         float k = ago < 380u ? 1.0f : 1.0f - (float)(ago - 380u) / 240.0f, size = 2.0f + (g_sword_said == 2 || g_sword_said == 3 ? 0.7f : 0.0f) * (ago < 90u ? 1.6f - (float)ago / 150.0f : 1.0f);
         glColor4f(RGB_[g_sword_said][0], RGB_[g_sword_said][1], RGB_[g_sword_said][2], k);
-        draw_string(SAID[g_sword_said], 640.0f - 3.0f * size * (float)strlen(SAID[g_sword_said]), 294.0f, size);
+        { const char *t = tr(SAID[g_sword_said]); draw_string(t, 640.0f - 3.0f * size * (float)lang_len(t), 294.0f, size); }
     }
     /* how tired the guard is */
     if (w->tired > 1500) { float f = (float)w->tired / 100000.0f; if (f > 1) f = 1; sword_quad(558, 246, 722, 251, 0.03f, 0.03f, 0.05f, 0.6f); sword_quad(559, 247, 559 + 162 * (1 - f), 250, 0.35f + 0.65f * f, 0.85f - 0.55f * f, 0.95f - 0.75f * f, 0.9f); }
@@ -260,7 +260,7 @@ static void sword_hud(const PlayerState *p, unsigned now_ms) {
         static const char *const HOW[2] = { "CLICK AS THE BAR MEETS THE LINE: +1 SLASH", "MOVE AS YOU CLICK: THE SIDE YOU CUT FROM    RIGHT MOUSE: GUARD    HOLD: WAIT" };
 #endif
         glColor4f(0.95f, 0.93f, 0.85f, 0.9f);
-        for (int i = period > 0 ? 0 : 1; i < 2; i++) draw_string(HOW[i], 640.0f - 3.0f * 1.5f * (float)strlen(HOW[i]), 226.0f - 16.0f * (float)i, 1.5f);
+        for (int i = period > 0 ? 0 : 1; i < 2; i++) { const char *t = tr(HOW[i]); draw_string(t, 640.0f - 3.0f * 1.5f * (float)lang_len(t), 226.0f - 16.0f * (float)i, 1.5f); }
     }
     glDisable(GL_BLEND);
 }

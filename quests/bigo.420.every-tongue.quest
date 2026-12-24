@@ -25,3 +25,8 @@ Steps:
 
 How it completes: check `make check-translations` (to be written): the missing-string check passes in
 CI for all 22 languages.
+
+Begun 2026-12-23, not done: packages/ui/lang.c with PARENA stdlib/ui/lang.prn and stdlib/shankpit/words.prn, buttons on the main
+menu, BIG_O and its menus in 5 of the 22 languages (en, es, fr, de, pt-BR). It is keyed by the English line rather than by an id, and
+a phrase has all its languages on one line rather than a file each. `make lang-missing` is step 3's check, as a list. Left: the other
+17 languages (those not in Latin letters need a font), the journal, the forest's fo-text, and `make check-translations`.

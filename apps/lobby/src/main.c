@@ -108,6 +108,7 @@ static int hud_own(void);   /* PLAY or APOCALYPSE_CITY is on and draws its own H
 #include "../../../packages/simulation/tyler_clock_mod.h" /* ARCADE-0..2 (SECTION 638): the CONSTRUCT hub's arcade cabinet; decisions are PARENA lm-arcade-* */
 #include "level_shell.h" /* T0: BRAWLPIT as a WASM level inside the world (docs/T0_LEVEL_WASM_CONTRACT.md) */
 #include "../../../packages/ui/turtle_text.h"
+#include "../../../packages/ui/lang.h"   /* tr(): the game in the player's language */
 #define UI_BRIDGE_DECL static
 #include "../../../packages/ui/menu_gen.h" /* PARENA stdlib/ui/menu.prn (card #483) */
 #include "../../../packages/ui/ui_bridge.h"
@@ -2947,7 +2948,23 @@ static void client_apply_spawn_transition_sync(PlayerState *p, const NetPlayer *
 
 void draw_string(const char* str, float x, float y, float size) {
     TurtlePen pen = turtle_pen_create(x, y, size);
-    turtle_draw_text(&pen, str);
+    for (unsigned c; (c = lang_next(&str)) != 0; ) {
+        if (c < 128) { turtle_draw_glyph(&pen, (char)c); continue; }
+        /* a letter past ASCII (PARENA ui/lang.prn): one the font has with a mark over it, in cells three quarters high so that
+           a line of capitals keeps its height, or a shape of its own */
+        int base = glyph_base((int)c), mark = glyph_mark((int)c);
+        float px = pen.x, top = y + size - (base >= 'a' && base <= 'z' && base != 'i' ? 2.0f * size : 0.0f), h = size * 0.75f;
+        for (int row = 0; row < 7 && !base; row++) {
+            int bits = glyph_own_row((int)c, row);
+            for (int col = 0; col < 5; col++) if (bits & (16 >> col)) turtle_draw_rect(px + size * (float)col, y - size * (float)row, size, size);
+        }
+        turtle_draw_glyph(&pen, (char)(base ? base : ' '));
+        for (int row = 0; row < 2 && mark; row++) {
+            int bits = glyph_mark_row(mark, row);
+            float my = mark == 7 ? y - size * 6.0f - h * (float)(row + 1) : top + size * 0.5f + h * (float)(1 - row);
+            for (int col = 0; col < 5; col++) if (bits & (16 >> col)) turtle_draw_rect(px + size * (float)col, my, size, h);
+        }
+    }
 }
 
 typedef enum OverlayMode {
@@ -6688,6 +6705,7 @@ static void save_display_config(void) {
             g_opt_ambient_level, level_boxes_live_download, g_stream_grade, g_stream_skip_kernel, abh_visible());
     /* lines 9-13 (UNIFY-4): camera follow / recenter speed / terrain / smoothing, click-to-move */
     fprintf(f, "%d\n%d\n%d\n%d\n%d\n", g_cv.opt_follow, g_cv.opt_recenter, g_cv.opt_terrain, g_cv.opt_smooth, g_cv.opt_click_move);
+    fprintf(f, "%s\n", lang_code(lang_get()));   /* line 14: the language, by its code */
     fclose(f);
 }
 
@@ -6727,6 +6745,10 @@ static void load_display_config(void) {
             if (sm >= 0 && sm <= 2) g_cv.opt_smooth = sm;
             g_cv.opt_click_move = cm ? 1 : 0;
         }
+    }
+    {   /* the language; an older cfg without it stays English */
+        char code[16] = "";
+        if (fscanf(f, "%15s", code) == 1) lang_set(lang_from_code(code));
     }
     fclose(f);
     apply_ambient_level();
@@ -6776,6 +6798,14 @@ static int lobby_menu_count() {
     return GAMES_VIS_COUNT + 1;
 }
 
+/* the languages on the main menu (founder 2026-12-23): buttons under its tiles, numbered on from them, so the arrow keys and ENTER
+   reach them too. One press and everything is in it, from then on */
+static int lobby_lang_buttons(void) { return menu_play_only() && lobby_page == 0 && !ui_use_server ? lang_count() : 0; }
+static void lobby_lang_pick(int l) {
+    lang_set(l);
+    save_display_config();
+}
+
 static const char *lobby_menu_label(int idx) {
     int last_idx = lobby_menu_count() - 1;
     if (lobby_page == 1) {
@@ -6810,7 +6840,7 @@ static const char *lobby_menu_label(int idx) {
         }
         return "";
     }
-    if (menu_play_only() && !ui_use_server) return idx == 0 ? "PLAY" : idx == 1 ? "RUNS" : "";
+    if (menu_play_only() && !ui_use_server) return idx == 0 ? tr("PLAY") : idx == 1 ? tr("RUNS") : "";
     if (idx == last_idx) {
         return "CUSTOMIZE";
     }
@@ -7515,6 +7545,7 @@ static void lobby_start_action(int action) {
     }
     int play_tile = menu_play_only() && !ui_use_server && !lobby_modes_bypass && action == 0;
     if (menu_play_only() && !ui_use_server && !lobby_modes_bypass && action == 1) { runs_open_list(); return; }
+    if (!lobby_modes_bypass && action >= lobby_menu_count() && action < lobby_menu_count() + lobby_lang_buttons()) { lobby_lang_pick(action - lobby_menu_count()); return; }
     if (play_tile) action = LOBBY_PLAY;
     else if (!lobby_modes_bypass && action == lobby_menu_count() - 1) {   /* a CLI flag passes an action, not a tile: --zombies is 1, the one-button menu's last */
         lobby_page = LOBBY_PAGE_CUSTOMIZE;
@@ -17539,7 +17570,7 @@ static void draw_pause_overlay(void) {
     glEnd();
     glDisable(GL_BLEND);
     glColor3f(0.0f, 1.0f, 1.0f);
-    draw_string("PAUSED", 427, 478, 9);
+    { const char *t = tr("PAUSED"); draw_string(t, 589.0f - 27.0f * (float)lang_len(t), 478, 9); }
     char ambient_label[40];
     {   /* "AMBIENT LIGHT: [#####-----]" -- a bar so it reads as a slider */
         char bar[11];
@@ -17575,10 +17606,10 @@ static void draw_pause_overlay(void) {
         } else {
             glColor3f(0.65f, 0.65f, 0.65f);
         }
-        draw_string(items[i], 330, y, 2.4f);
+        draw_string(tr(items[i]), 330, y, 2.4f);
     }
     glColor3f(0.38f, 0.38f, 0.38f);
-    draw_string("ESC: RESUME   ENTER: SELECT   LEFT/RIGHT: ADJUST", 300, 92, 2.3f);
+    draw_string(tr("ESC: RESUME   ENTER: SELECT   LEFT/RIGHT: ADJUST"), 300, 92, 2.3f);
     glEnable(GL_DEPTH_TEST);
     glMatrixMode(GL_PROJECTION); glPopMatrix();
     glMatrixMode(GL_MODELVIEW); glPopMatrix();
@@ -18604,6 +18635,33 @@ static void lobby_osm_draw(int menu_count) {
 }
 
 static int lobby_osm_hit(float mx, float my, int menu_count) { return osm_hit(mx, my, menu_count); }
+
+/* the language buttons: in the tiles' two columns, under them. The one in use is lit; the yellow frame is the keyboard's, as on a tile */
+static void lobby_lang_rect(int l, float *x, float *y, float *w, float *h) {
+    *x = l % 2 ? 493.0f : 112.0f; *w = 351.0f; *h = 54.0f;
+    *y = 372.0f - 68.0f * (float)(l / 2);
+}
+static int lobby_lang_hit(float mx, float my) {
+    float x, y, w, h;
+    for (int l = 0; l < lobby_lang_buttons(); l++) {
+        lobby_lang_rect(l, &x, &y, &w, &h);
+        if (mx >= x && mx <= x + w && my >= y && my <= y + h) return l;
+    }
+    return -1;
+}
+static void lobby_lang_draw(int menu_count) {
+    float x, y, w, h;
+    for (int l = 0; l < lobby_lang_buttons(); l++) {
+        int on = l == lang_get();
+        const char *name = lang_name(l);
+        lobby_lang_rect(l, &x, &y, &w, &h);
+        if (lobby_selection == menu_count + l) { glColor3f(1.0f, 0.9f, 0.0f); glRectf(x - 3.0f, y - 3.0f, x + w + 3.0f, y + h + 3.0f); }
+        if (on) glColor3f(0.0f, 0.45f, 0.50f); else glColor3f(0.13f, 0.16f, 0.22f);
+        glRectf(x, y, x + w, y + h);
+        if (on) { glColor3f(0.0f, 1.0f, 1.0f); glRectf(x, y, x + 6.0f, y + h); glColor3f(1.0f, 1.0f, 1.0f); } else glColor3f(0.68f, 0.74f, 0.82f);
+        draw_string(name, x + 24.0f, y + h * 0.5f + 8.0f, 3.0f);
+    }
+}
 
 // lobby_page_toggle_rect / _draw / _hit_test -- the real "second page" affordance itself: a
 // small, always-visible button near the title, independent of the main button grid (and its
@@ -21392,19 +21450,19 @@ int main(int argc, char* argv[]) {
                         }
                     } else {
                         if (e.key.keysym.sym == SDLK_UP) {
-                            int count = lobby_menu_count();
+                            int count = lobby_menu_count() + lobby_lang_buttons();
                             lobby_selection = lobby_nav_move(lobby_selection, count, 0, -1);
                         }
                         if (e.key.keysym.sym == SDLK_DOWN) {
-                            int count = lobby_menu_count();
+                            int count = lobby_menu_count() + lobby_lang_buttons();
                             lobby_selection = lobby_nav_move(lobby_selection, count, 0, 1);
                         }
                         if (e.key.keysym.sym == SDLK_LEFT) {
-                            int count = lobby_menu_count();
+                            int count = lobby_menu_count() + lobby_lang_buttons();
                             lobby_selection = lobby_nav_move(lobby_selection, count, -1, 0);
                         }
                         if (e.key.keysym.sym == SDLK_RIGHT) {
-                            int count = lobby_menu_count();
+                            int count = lobby_menu_count() + lobby_lang_buttons();
                             lobby_selection = lobby_nav_move(lobby_selection, count, 1, 0);
                         }
                         if (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_KP_ENTER) {
@@ -21507,6 +21565,8 @@ int main(int argc, char* argv[]) {
                     }
 
                     int menu_count = lobby_menu_count();
+                    int lang_hit = lobby_lang_hit(mx, my);
+                    if (lang_hit >= 0) { lobby_selection = menu_count + lang_hit; lobby_lang_pick(lang_hit); continue; }
                     int hit = lobby_osm_ready() ? lobby_osm_hit(mx, my, menu_count) : lobby_hit_test(mx, my, menu_count, &LOBBY_LAYOUT);
                     if (hit >= 0 && menu_play_only() && lobby_page == 0 && !ui_use_server) {   /* one button: one click */
                         lobby_selection = hit;
@@ -22123,6 +22183,7 @@ int main(int argc, char* argv[]) {
              int menu_count = lobby_menu_count();
              if (lobby_osm_ready()) lobby_osm_draw(menu_count);
              else draw_lobby_buttons(menu_count, &LOBBY_LAYOUT);
+             lobby_lang_draw(menu_count);
              if (skin_menu_open) {
                  draw_skin_chooser_overlay();
              }
@@ -22142,7 +22203,7 @@ int main(int argc, char* argv[]) {
              }
 
              glColor3f(0.4f, 0.6f, 0.7f);
-             draw_string(menu_play_only() && lobby_page == 0 ? "CLICK OR PRESS ENTER" : "DOUBLE CLICK TO SELECT MODE",
+             draw_string(menu_play_only() && lobby_page == 0 ? tr("CLICK OR PRESS ENTER") : "DOUBLE CLICK TO SELECT MODE",
                          LOBBY_LAYOUT.footer_x, LOBBY_LAYOUT.footer_y, 3.5f);
              draw_runs();
              if (!autopilot_frame()) running = 0;

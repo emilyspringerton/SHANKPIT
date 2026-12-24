@@ -339,6 +339,20 @@ second the run has lasted (90,000 at most). Nothing takes more than 700 off him 
   `SHANKPIT_BIGO_LEGEND=1|2|3` hands you a blade.
 - Seen in the Linux client only. Not played by hand, not heard, not run on a tablet or on Windows.
 
+**Languages** (founder, 2026-12-23: "Add buttons to the main menu for the translations start with a few"). Under PLAY and RUNS on the
+main menu there is a button for each: English, Spanish, French, German, Brazilian Portuguese. Click one, or reach it with the arrow
+keys and ENTER, and the menus, BIG_O, the runs you watch and the pause menu are in it, now and the next time you start.
+
+- The game goes on writing English everywhere. What draws a line passes it through `tr()` (`packages/ui/lang.c`), which knows the
+  finished line with its numbers and names in it, so the simulation, the recorded runs and the tests know nothing of languages, and a
+  run recorded in one is watched in another. Text that would not fit its box in a language is drawn smaller there.
+- The phrases are PARENA `stdlib/shankpit/words.prn`, a line each with every language side by side (363); the languages, and how the
+  5x7 font writes their accents, are `stdlib/ui/lang.prn`. `make regen-lang` after changing either. `make test-lang` reads all of
+  it: nothing missing, the same gaps, letters the font has. `make lang-missing` lists what BIG_O says that the file does not have.
+- **The translations are Claude's first pass and no native speaker has read them.** Other modes are English but for the words their
+  HUD shares, and so are the forest, the quests and the key bindings screen. This is five of the 22 languages of quest `bigo.420`;
+  those not written in Latin letters need a real font first. Seen in the Linux client only, not on a tablet or on Windows.
+
 **Every run is recorded** (founder, 2026-12-23: "so we can watch them again in the client ... as data for ML ... clips for the
 trailer"). **RUNS** on the menu lists them, newest first; click one and it plays. **SPACE** holds it, **ESC** goes back, the wheel zooms
 (Android: a tap, and the Back key). **F3** gives you the broadcast cameras, **F2** films through them into an mp4 beside the recording

@@ -13,7 +13,8 @@
 
 void gh_begin(void);
 void gh_end(void);
-float gh_text_w(const char *s, float size);
+float gh_text_w(const char *s, float size);                  /* in the player's language, as all of these are drawn */
+float gh_fit(const char *s, float size, float w);
 void gh_text(const char *s, float x, float y, float size, float r, float g, float b);
 void gh_text_c(const char *s, float cx, float y, float size, float r, float g, float b);
 void gh_text_r(const char *s, float right, float y, float size, float r, float g, float b);

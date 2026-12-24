@@ -1,6 +1,7 @@
 /* apps/lobby/src/game_hud.c -- see game_hud.h. Immediate-mode GL, no textures: every icon and face is a few shapes. */
 #include "game_hud.h"
 #include "hero_client.h"
+#include "../../../packages/ui/lang.h"
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_opengl.h>
 #include <math.h>
@@ -9,9 +10,11 @@
 
 void draw_string(const char *str, float x, float y, float size);   /* main.c: the 5x7 turtle font, hung from its top left */
 
-float gh_text_w(const char *s, float size) { return (float)strlen(s) * 6.0f * size; }
+float gh_text_w(const char *s, float size) { return (float)lang_len(tr(s)) * 6.0f * size; }
+/* size, or as much of it as goes into w: a word is longer in some languages than in others */
+float gh_fit(const char *s, float size, float w) { float is = gh_text_w(s, size); return is > w && w > 0.0f ? size * w / is : size; }
 void gh_text(const char *s, float x, float y, float size, float r, float g, float b) {
-    y += size * 7.0f;
+    s = tr(s); y += size * 7.0f;
     glColor4f(0, 0, 0, 1); draw_string(s, x + 1.0f, y - 1.0f, size);
     glColor4f(r, g, b, 1); draw_string(s, x, y, size);
 }
@@ -62,7 +65,7 @@ void gh_bar(float x, float y, float w, float h, float f, float r, float g, float
     gh_rect(x, y, w, h, 0.02f, 0.02f, 0.03f, 0.85f);
     if (f > 0.0f) { grad(x, y, w * f, h, lo, hi); gh_rect(x, y + h * 0.62f, w * f, h * 0.2f, 1, 1, 1, 0.16f); }
     glLineWidth(1.0f); line_rect(x, y, w, h, 0, 0, 0, 0.9f);
-    if (label && label[0]) { float size = h >= 14.0f ? 1.5f : 1.1f; gh_text_c(label, x + w * 0.5f, y + (h - size * 7.0f) * 0.5f, size, 1, 1, 1); }
+    if (label && label[0]) { float size = gh_fit(label, h >= 14.0f ? 1.5f : 1.1f, w - 4.0f); gh_text_c(label, x + w * 0.5f, y + (h - size * 7.0f) * 0.5f, size, 1, 1, 1); }
 }
 
 /* ---- faces ---- */
@@ -139,22 +142,22 @@ void gh_map_end(const char *under) {
 float gh_track_head(const char *s, const char *right, float y) {
     const float a[4] = { 0.05f, 0.04f, 0.04f, 0.75f }, b[4] = { 0.20f, 0.16f, 0.10f, 0.75f };
     grad(GH_TRACK_X, y - 4, GH_TRACK_W, 20, a, b); gh_rect(GH_TRACK_X, y - 5, GH_TRACK_W, 1, 0.62f, 0.50f, 0.28f, 1);
-    gh_text(s, GH_TRACK_X + 6, y, 1.6f, 1.0f, 0.82f, 0.25f);
+    gh_text(s, GH_TRACK_X + 6, y, gh_fit(s, 1.6f, GH_TRACK_W - 24 - (right ? gh_text_w(right, 1.6f) : 0)), 1.0f, 0.82f, 0.25f);
     if (right) gh_text_r(right, GH_TRACK_X + GH_TRACK_W - 6, y, 1.6f, 1, 1, 1);
     return y - 23.0f;
 }
 float gh_track_line(const char *s, const char *right, float y, float r, float g, float b) {
     gh_rect(GH_TRACK_X, y - 4, GH_TRACK_W, 19, 0, 0, 0, 0.38f);
-    gh_text(s, GH_TRACK_X + 10, y, 1.4f, r, g, b);
+    gh_text(s, GH_TRACK_X + 10, y, gh_fit(s, 1.4f, GH_TRACK_W - 24 - (right ? gh_text_w(right, 1.4f) : 0)), r, g, b);
     if (right) gh_text_r(right, GH_TRACK_X + GH_TRACK_W - 6, y, 1.4f, 0.92f, 0.92f, 0.95f);
     return y - 19.0f;
 }
 float gh_track_dna(const char *name, int have, int need, int marks, float y, float r, float g, float b) {
     char t[16] = "FULL";
     gh_rect(GH_TRACK_X, y - 4, GH_TRACK_W, 19, 0, 0, 0, 0.38f);
-    gh_text(name, GH_TRACK_X + 10, y, 1.4f, r, g, b);
+    gh_text(name, GH_TRACK_X + 10, y, gh_fit(name, 1.4f, 84), r, g, b);
     if (need > 0) snprintf(t, sizeof t, "%d/%d", have, need);
-    gh_text(t, GH_TRACK_X + 100, y, 1.4f, 0.92f, 0.92f, 0.95f);
+    gh_text(t, GH_TRACK_X + 100, y, gh_fit(t, 1.4f, 72), 0.92f, 0.92f, 0.95f);
     for (int i = 0; i < 3; i++) gh_rect(GH_TRACK_X + 176 + 17.0f * (float)i, y, 13, 10, i < marks ? r : 0.16f, i < marks ? g : 0.16f, i < marks ? b : 0.18f, 0.95f);
     return y - 19.0f;
 }
@@ -204,9 +207,9 @@ void gh_xp(float f) {
 void gh_ammo(const char *weapon, int rounds, int full, int reloading) {
     char b[16];
     gh_panel(932, 12, 118, 48);
-    gh_text(weapon, 940, 45, 1.3f, 1.0f, 0.82f, 0.25f);
+    gh_text(weapon, 940, 45, gh_fit(weapon, 1.3f, 106), 1.0f, 0.82f, 0.25f);
     if (full <= 0) return;
-    if (reloading) { gh_text("RELOADING", 940, 22, 1.7f, 1.0f, 0.5f, 0.25f); return; }
+    if (reloading) { gh_text("RELOADING", 940, 22, gh_fit("RELOADING", 1.7f, 106), 1.0f, 0.5f, 0.25f); return; }
     snprintf(b, sizeof b, "%d", rounds); gh_text(b, 940, 18, 3.2f, rounds * 4 <= full ? 1.0f : 1, rounds * 4 <= full ? 0.35f : 1, rounds * 4 <= full ? 0.25f : 1);
     float x = 940 + gh_text_w(b, 3.2f); snprintf(b, sizeof b, "/%d", full); gh_text(b, x, 18, 1.8f, 0.65f, 0.65f, 0.7f);
 }
