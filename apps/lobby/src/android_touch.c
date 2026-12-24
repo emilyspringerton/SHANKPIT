@@ -12,26 +12,31 @@
 
 typedef struct { int active; SDL_FingerID id; float x0, y0, x, y; } Finger;
 static Finger g_stick, g_look, g_fire_at, g_guard_at;         /* FIRE and GUARD turn you too, once dragged (touch_drag_turns) */
-static SDL_FingerID g_jump_id, g_crouch_id, g_use_id, g_slot_id;
+static SDL_FingerID g_jump_id, g_crouch_id, g_use_id;
 static int g_fire, g_jump, g_crouch, g_use, g_guard;
-static int g_slot, g_slot_down;                               /* the action bar slot a finger tapped, 1..10 */
-static Uint32 g_slot_until, g_fire_until;                     /* a tap that is over already still counts till then */
-static int (*g_slot_at)(int px, int py);
-static int (*g_card_at)(int px, int py);                      /* cards to choose from are up */
-static Uint32 g_cards_since, g_card_went_down;
-static int g_card, g_card_on;                                 /* the card a finger went down on, and whether it is still on it */
-static SDL_FingerID g_card_id;
+static Uint32 g_fire_until;                                   /* a tap that is over already still counts till then */
+typedef struct { SDL_Keycode key; SDL_FingerID id; int down; Uint32 until; } Held;
+static Held g_held[4];                                        /* the keys fingers hold: a slot's, an icon's, USE's F */
+static int (*g_key_at)(int px, int py);
+static int (*g_choice_at)(int px, int py);                    /* there is something to choose from */
+static Uint32 g_choices_since, g_choice_went_down;
+static int g_choice, g_choice_on;                             /* the one a finger went down on, and whether it is still on it */
+static SDL_FingerID g_choice_id;
 static Uint8 g_keys[SDL_NUM_SCANCODES];
 static int g_racing = 0;      /* BEDROCK RACERS: the buttons are pedals while a race is on (touch_race_role) */
 static int g_stick_ax = 0;    /* the stick's x axis, permille, for the race's analog steering */
 
 void android_touch_set_racing(int racing) { g_racing = racing != 0; }
-void android_touch_set_slots(int (*at)(int px, int py)) { g_slot_at = at; }
-void android_touch_set_cards(int (*at)(int px, int py), Uint32 up_since) {
-    if (!at || up_since != g_cards_since) g_card = 0;         /* others now, or none */
-    g_card_at = at; g_cards_since = up_since;
+void android_touch_set_keys(int (*at)(int px, int py)) { g_key_at = at; }
+void android_touch_set_choices(int (*at)(int px, int py), Uint32 up_since) {
+    if (!at || up_since != g_choices_since) g_choice = 0;     /* others now, or none */
+    g_choice_at = at; g_choices_since = up_since;
 }
-int android_touch_card(void) { return g_card_at && g_card_on ? g_card : 0; }
+int android_touch_key(void) {
+    if (g_choice_at) return g_choice_on ? g_choice : 0;
+    for (int i = 0; i < 4; i++) if (g_held[i].down) return g_held[i].key;
+    return 0;
+}
 int android_touch_steer_permille(void) { return g_stick.active ? touch_race_steer_permille(g_stick_ax) : 0; }
 
 /* the button region a held control came from, for touch_race_role */
@@ -39,13 +44,31 @@ static int held_role(int region) { return touch_race_role(region); }
 
 static int in_game(void) { return SDL_GetRelativeMouseMode() == SDL_TRUE; }
 
-/* a real key press/release, as a keyboard would send it (the USE button is the F key: the arcade cabinet etc.) */
-static void push_key(SDL_Keycode sym, SDL_Scancode sc, int down) {
+/* where it is on the board: the letters, the digits and Escape, which is all a finger can press here */
+static SDL_Scancode board(SDL_Keycode k) {
+    return k >= 'a' && k <= 'z' ? (SDL_Scancode)(SDL_SCANCODE_A + (k - 'a')) : k >= '1' && k <= '9' ? (SDL_Scancode)(SDL_SCANCODE_1 + (k - '1')) :
+           k == '0' ? SDL_SCANCODE_0 : k == SDLK_ESCAPE ? SDL_SCANCODE_ESCAPE : SDL_SCANCODE_UNKNOWN;
+}
+/* a real key press/release, as a keyboard would send it */
+static void push_key(SDL_Keycode sym, int down) {
     SDL_Event k; SDL_zero(k);
     k.type = down ? SDL_KEYDOWN : SDL_KEYUP;
     k.key.state = down ? SDL_PRESSED : SDL_RELEASED;
-    k.key.keysym.sym = sym; k.key.keysym.scancode = sc;
+    k.key.keysym.sym = sym; k.key.keysym.scancode = board(sym);
     SDL_PushEvent(&k);
+}
+/* a finger on a key, till it lets go: the event a keyboard sends, for what waits for one (Q), and held, for what asks each frame (E, G,
+   the bar, F at a car's door) */
+static void hold_key(SDL_Keycode key, SDL_FingerID id) {
+    Held *at = NULL;
+    for (int i = 0; i < 4; i++) if (g_held[i].down && g_held[i].key == key) return;      /* another finger has it */
+    for (int i = 0; i < 4; i++) if (!g_held[i].down && (!at || g_held[i].key == key)) at = &g_held[i];
+    if (!at) return;
+    *at = (Held){ key, id, 1, SDL_GetTicks() + (Uint32)touch_tap_hold_ms() };
+    push_key(key, 1);
+}
+static void let_go(int all, SDL_FingerID id) {
+    for (int i = 0; i < 4; i++) if (g_held[i].down && (all || g_held[i].id == id)) { g_held[i].down = 0; push_key(g_held[i].key, 0); }
 }
 
 static void recompute_keys(int w, int h) {
@@ -81,7 +104,8 @@ static void recompute_keys(int w, int h) {
 static void release_all(void) {
     memset(&g_stick, 0, sizeof g_stick); memset(&g_look, 0, sizeof g_look);
     memset(&g_fire_at, 0, sizeof g_fire_at); memset(&g_guard_at, 0, sizeof g_guard_at);
-    g_fire = g_jump = g_crouch = g_use = g_guard = g_slot = g_slot_down = 0; g_slot_until = g_fire_until = 0;
+    let_go(1, 0); memset(g_held, 0, sizeof g_held);
+    g_fire = g_jump = g_crouch = g_use = g_guard = 0; g_fire_until = 0;
     memset(g_keys, 0, sizeof g_keys);
 }
 
@@ -106,13 +130,12 @@ int android_touch_handle(const SDL_Event *e, int w, int h) {
     if ((e->type == SDL_KEYDOWN || e->type == SDL_KEYUP) && e->key.keysym.sym == SDLK_AC_BACK) {
         if (e->type == SDL_KEYDOWN && !e->key.repeat) {
             if (touch_back_action(level_shell_owns_input()) == touch_back_to_world()) level_shell_arcade_command(lm_cmd_suspend());
-            else { push_key(SDLK_ESCAPE, SDL_SCANCODE_ESCAPE, 1); push_key(SDLK_ESCAPE, SDL_SCANCODE_ESCAPE, 0); }
+            else { push_key(SDLK_ESCAPE, 1); push_key(SDLK_ESCAPE, 0); }
         }
         return 1;
     }
     if (!in_game()) {
-        if (g_use) push_key(SDLK_f, SDL_SCANCODE_F, 0);
-        if (g_stick.active || g_look.active || g_fire || g_jump || g_crouch || g_use || g_guard || g_slot) release_all();
+        if (g_stick.active || g_look.active || g_fire || g_jump || g_crouch || g_use || g_guard || android_touch_key()) release_all();
         return 0;
     }
     /* SDL turns every touch into a mouse event as well; in a game the touch rules own the finger. */
@@ -122,18 +145,18 @@ int android_touch_handle(const SDL_Event *e, int w, int h) {
     if (e->type != SDL_FINGERDOWN && e->type != SDL_FINGERMOTION && e->type != SDL_FINGERUP) return 0;
 
     const SDL_TouchFingerEvent *f = &e->tfinger;
-    if (g_card_at) {
-        int on = g_card_at((int)(f->x * w), (int)(f->y * h));
+    if (g_choice_at) {
+        int on = g_choice_at((int)(f->x * w), (int)(f->y * h));
         if (e->type == SDL_FINGERDOWN) {
-            if (!g_card && on > 0) { g_card = on; g_card_on = 1; g_card_id = f->fingerId; g_card_went_down = SDL_GetTicks(); }
+            if (!g_choice && on > 0) { g_choice = on; g_choice_on = 1; g_choice_id = f->fingerId; g_choice_went_down = SDL_GetTicks(); }
             return 1;                                         /* it is nobody's shot, step or look */
         }
-        if (g_card && f->fingerId == g_card_id) {
-            g_card_on = on == g_card;
+        if (g_choice && f->fingerId == g_choice_id) {
+            g_choice_on = on == g_choice;
             if (e->type == SDL_FINGERUP) {
-                int took = touch_card_takes(g_card, on, (int)(g_card_went_down - g_cards_since));
-                g_card = 0;
-                if (took > 0) { push_key(SDLK_1 + took - 1, (SDL_Scancode)(SDL_SCANCODE_1 + took - 1), 1); push_key(SDLK_1 + took - 1, (SDL_Scancode)(SDL_SCANCODE_1 + took - 1), 0); }
+                int took = touch_card_takes(g_choice, on, (int)(g_choice_went_down - g_choices_since));
+                g_choice = 0;
+                if (took > 0) { push_key(took, 1); push_key(took, 0); }
             }
             return 1;
         }                                                     /* the others were down already: they are still let go of below */
@@ -141,8 +164,8 @@ int android_touch_handle(const SDL_Event *e, int w, int h) {
     if (e->type == SDL_FINGERDOWN && tyler_deck_touch((int)(f->x * 1000), (int)(f->y * 1000))) return 1;
     if (e->type == SDL_FINGERDOWN) {
         int region = touch_region_at((int)(f->x * 1000), (int)(f->y * 1000));
-        int slot = g_slot_at && !g_racing && !g_slot_down && touch_slot_wins(region) ? g_slot_at((int)(f->x * w), (int)(f->y * h)) : 0;
-        if (slot > 0 && slot <= 10) { g_slot = slot; g_slot_down = 1; g_slot_id = f->fingerId; g_slot_until = SDL_GetTicks() + (Uint32)touch_tap_hold_ms(); return 1; }
+        int key = g_key_at && !g_racing && touch_slot_wins(region) ? g_key_at((int)(f->x * w), (int)(f->y * h)) : 0;
+        if (key > 0) { hold_key(key, f->fingerId); return 1; }
         switch (region) {
         case 1: if (!g_stick.active) { g_stick = (Finger){1, f->fingerId, f->x, f->y, f->x, f->y}; } break;
         case 2: if (!g_look.active)  { g_look  = (Finger){1, f->fingerId, f->x, f->y, f->x, f->y}; } break;
@@ -150,7 +173,7 @@ int android_touch_handle(const SDL_Event *e, int w, int h) {
         case 7: if (!g_guard) { g_guard = 1; g_guard_at = (Finger){1, f->fingerId, f->x, f->y, f->x, f->y}; } break;
         case 4: g_jump = 1;   g_jump_id = f->fingerId; break;
         case 5: g_crouch = 1; g_crouch_id = f->fingerId; break;
-        case 6: if (!g_use) { g_use = 1; g_use_id = f->fingerId; push_key(SDLK_f, SDL_SCANCODE_F, 1); } break;
+        case 6: if (!g_use) { g_use = 1; g_use_id = f->fingerId; hold_key(SDLK_f, f->fingerId); } break;
         default: break;
         }
     } else if (e->type == SDL_FINGERMOTION) {
@@ -162,10 +185,10 @@ int android_touch_handle(const SDL_Event *e, int w, int h) {
         if (g_look.active && f->fingerId == g_look.id) memset(&g_look, 0, sizeof g_look);
         if (g_fire && f->fingerId == g_fire_at.id) { g_fire = 0; g_fire_at.active = 0; }
         if (g_guard && f->fingerId == g_guard_at.id) { g_guard = 0; g_guard_at.active = 0; }
-        if (g_slot_down && f->fingerId == g_slot_id) g_slot_down = 0;
+        let_go(0, f->fingerId);
         if (g_jump && f->fingerId == g_jump_id) g_jump = 0;
         if (g_crouch && f->fingerId == g_crouch_id) g_crouch = 0;
-        if (g_use && f->fingerId == g_use_id) { g_use = 0; push_key(SDLK_f, SDL_SCANCODE_F, 0); }
+        if (g_use && f->fingerId == g_use_id) g_use = 0;
     }
     recompute_keys(w, h);
     return 1;
@@ -175,7 +198,8 @@ const Uint8 *android_touch_keys(void) {
     static Uint8 merged[SDL_NUM_SCANCODES];
     const Uint8 *real = SDL_GetKeyboardState(NULL);
     for (int i = 0; i < SDL_NUM_SCANCODES; i++) merged[i] = real[i] | g_keys[i];
-    if (g_slot && (g_slot_down || (Sint32)(g_slot_until - SDL_GetTicks()) > 0)) merged[SDL_SCANCODE_1 + g_slot - 1] = 1;   /* 1..9, 0: they follow each other */
+    for (int i = 0; i < 4 && !g_racing; i++)                  /* racing: USE is R there (touch_race_role) */
+        if (g_held[i].key && (g_held[i].down || (Sint32)(g_held[i].until - SDL_GetTicks()) > 0)) merged[board(g_held[i].key)] = 1;
     return merged;
 }
 
@@ -194,7 +218,7 @@ static void disc(float cx, float cy, float rx, float ry, float a) {
 }
 
 void android_touch_draw(int w, int h) {
-    if (!in_game() || g_card_at) return;      /* over the cards they would only be in the way */
+    if (!in_game() || g_choice_at) return;    /* over the cards they would only be in the way */
     glPushAttrib(GL_ALL_ATTRIB_BITS);
     glMatrixMode(GL_PROJECTION); glPushMatrix(); glLoadIdentity(); glOrtho(0, w, h, 0, -1, 1);
     glMatrixMode(GL_MODELVIEW); glPushMatrix(); glLoadIdentity();

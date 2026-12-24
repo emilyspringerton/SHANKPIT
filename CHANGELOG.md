@@ -1,3 +1,8 @@
+## 2026-12-24
+- fix(android): **the F button gets you into a car.** It sent the press of the key, for what waits for one, and was never held, which is what a car's door, a helicopter's and everything else that asks each frame looks at. So on a tablet nothing could be driven.
+- feat(bigo): **Q, E and G on a tablet**: a finger on the icon is the key, held as long as it is there: the ultimate, your horde (or the gun's own ability), the pheromone. Before, a tablet could choose an ultimate and never use it. When a run is over there are two buttons, A NEW CITY and BACK, taken the way a card is.
+  - `android_touch.c`: whatever is drawn on the screen and has a key (the bar, the icons) names the key, and a finger there presses and holds it as a keyboard would; up to four at once. Tried in `make lobby-touch` with fingers only: hammer, ten raised, a pheromone, into the car, REQUIEM at 300, a new city.
+
 ## 2026-12-23
 - feat(bigo): **tap a card to take it, on a tablet.** Founder: "Should I make the level-up cards tappable on the tablet? yes". The ultimates at the start and every offer after: before, a finger could not take one at all. The card lights under your finger and is taken when you let go on it; slide off and it is not. A thumb that was on FIRE or the stick when the cards came up takes nothing, nor does one that lands in the first third of a second. The stick and buttons are out of the way while you choose, and the line under the cards says TAP A CARD, in all 13 languages.
   - `make lobby-touch` (new): the client on a computer with the tablet's controls, and `fdown` / `fmove` / `fup` for the autopilot. A run was started and two level-ups taken in it with fingers only. Not yet seen on a tablet.

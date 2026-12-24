@@ -5785,7 +5785,7 @@ static void bigo_bar_activate(int id) { if (id == BIGO_BAR_LOCKED) bigo_run_toas
 
 /* the run's keys; 1 when the key was the run's */
 static void setup_lobby_2d();
-static Uint32 g_bigo_cards_ms = 0;       /* the cards on the screen came up then; 0: there are none */
+static Uint32 g_bigo_cards_ms = 0;       /* the cards on the screen, or the end of the run, came up then; 0: neither */
 static int bigo_choosing(void) { return g_bigo_active && !g_tape.on && (g_bigo.phase == BIGO_PHASE_DRAFT || g_bigo.phase == BIGO_PHASE_OFFER); }
 static int bigo_key(SDL_Keycode k) {
     if (!g_bigo_active) return 0;
@@ -5797,7 +5797,7 @@ static int bigo_key(SDL_Keycode k) {
         return k != SDLK_ESCAPE;   /* the cards own the keys; Esc still pauses */
     }
     if (g_bigo.phase == BIGO_PHASE_DEAD) {
-        if (k == SDLK_r) { int hub = g_bigo_from_hub; lobby_start_bigo_mode(0); g_bigo_from_hub = hub; return 1; }
+        if (k == SDLK_r) { int hub = g_bigo_from_hub; lobby_start_bigo_mode(0); g_bigo_from_hub = hub; g_bigo_cards_ms = 0; return 1; }
         if (k == SDLK_ESCAPE) {   /* back where the run was started from: the menu (the one button), or the CONSTRUCT */
             bigo_leave();
             if (g_bigo_from_hub) lobby_start_construct_mode();
@@ -6791,18 +6791,20 @@ static void remap_mouse(int wx, int wy, int *vx, int *vy) {
 }
 
 #ifdef SHANKPIT_TOUCH
-/* BIG_O's card under a finger (android_touch_set_cards) */
-static int touch_card_at(int px, int py) {
+/* BIG_O's card, or a button when it is over, under a finger (android_touch_set_choices) */
+static int touch_choice_at(int px, int py) {
     int x, y;
     remap_mouse(px, py, &x, &y);
-    return bigo_client_card_at(&g_bigo, (float)x, (float)y);
+    return bigo_client_choice_at(&g_bigo, (float)x, (float)y);
 }
-/* the action bar's slot under a finger (android_touch_set_slots) */
-static int touch_slot_at(int px, int py) {
-    int x, y;
-    if (!abh_visible() || !level_shell_world_input()) return 0;
+/* the key of what is under a finger: a slot of the action bar, or one of BIG_O's icons (android_touch_set_keys) */
+static int touch_key_at(int px, int py) {
+    int x, y, slot;
+    if (!level_shell_world_input()) return 0;
     remap_mouse(px, py, &x, &y);
-    return abh_hit((float)x, (float)y);
+    slot = abh_visible() ? abh_hit((float)x, (float)y) : 0;
+    if (slot > 0) return '0' + slot % 10;
+    return g_bigo_active && app_state == STATE_GAME_LOCAL ? bigo_client_key_at(&g_bigo, (float)x, (float)y) : 0;
 }
 #endif
 
@@ -22430,15 +22432,16 @@ int main(int argc, char* argv[]) {
             }
             race_cabinet_service();
             vip_cabinet_service();
-            if (!bigo_choosing()) g_bigo_cards_ms = 0; else if (!g_bigo_cards_ms) g_bigo_cards_ms = SDL_GetTicks();
+            int bigo_asks = bigo_choosing() || (g_bigo_active && !g_tape.on && g_bigo.phase == BIGO_PHASE_DEAD);
+            if (!bigo_asks) g_bigo_cards_ms = 0; else if (!g_bigo_cards_ms) g_bigo_cards_ms = SDL_GetTicks();
 #ifdef __ANDROID__
             race_menu_poll(ap_keyboard_state(), SDL_GetTicks());
 #endif
 #ifdef SHANKPIT_TOUCH
-            android_touch_set_slots(touch_slot_at);
-            bigo_client_touch = 1;
-            android_touch_set_cards(app_state == STATE_GAME_LOCAL && bigo_choosing() && !g_paused && !g_chat_open && level_shell_world_input() ? touch_card_at : NULL, g_bigo_cards_ms);
-            bigo_client_card_held = android_touch_card();
+            android_touch_set_keys(touch_key_at);
+            bigo_client_touch = g_tape.on ? 2 : 1;
+            android_touch_set_choices(app_state == STATE_GAME_LOCAL && bigo_asks && !g_paused && !g_chat_open && level_shell_world_input() ? touch_choice_at : NULL, g_bigo_cards_ms);
+            bigo_client_key_held = android_touch_key();
             android_touch_set_racing(app_state == STATE_GAME_NET && race_client_active(SDL_GetTicks()));
 #endif
             race_client_audio(SDL_GetTicks(), 0.0f);   /* BEDROCK RACERS: engines, tyres, the lights' pips (silent off-race) */

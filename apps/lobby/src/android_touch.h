@@ -20,13 +20,14 @@ Uint32 android_touch_mouse_state(int *x, int *y);
 /* BEDROCK RACERS: while racing the buttons are pedals (PARENA touch_race_role) and the stick steers analog */
 void android_touch_set_racing(int racing);
 int android_touch_steer_permille(void);   /* -1000..1000 (+ right), 0 with no thumb on the stick */
-/* which action bar slot (1..10, 0 none) is at this pixel of the window: a tap there is that slot's number key */
-void android_touch_set_slots(int (*at)(int px, int py));
-/* Cards to choose from are on the screen, and have been since up_since (SDL_GetTicks): at() says which one is at this pixel of the
- * window, 1.. or 0. Every new finger is for them, and the one taken arrives as its number key (PARENA touch-card-takes). NULL:
- * there are none. Call it once a frame. */
-void android_touch_set_cards(int (*at)(int px, int py), Uint32 up_since);
-int android_touch_card(void);             /* the card a finger is on now, 1.., 0 none: light it */
+/* What is drawn at this pixel of the window and has a key: the slots of the action bar, an ability's icon. at() names the key ('1', 'q':
+ * SDL's keycode; 0 none). A finger there holds it, as one on a keyboard would. */
+void android_touch_set_keys(int (*at)(int px, int py));
+/* Something to choose from is on the screen, cards or the buttons of an end screen, and has been since up_since (SDL_GetTicks): at()
+ * names the key of the one at this pixel, or 0. Every new finger is for them, and the one taken arrives as its key, pressed once
+ * (PARENA touch-card-takes). NULL: there is none. Call it once a frame. */
+void android_touch_set_choices(int (*at)(int px, int py), Uint32 up_since);
+int android_touch_key(void);              /* the key of what a finger is on now, a choice or an icon, 0 none: light it */
 /* Draws the stick and buttons (GL, call just before the buffer swap). No-op outside a game. */
 void android_touch_draw(int win_w, int win_h);
 #endif

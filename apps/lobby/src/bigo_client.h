@@ -21,8 +21,11 @@ void bigo_cabinet_hud(void);
 /* the host fills these each frame for the portrait and the buttons */
 extern const char *bigo_client_shield_note;
 extern unsigned bigo_client_scent_ms;
-extern int bigo_client_touch;             /* 1: fingers, not keys */
-extern int bigo_client_card_held;         /* the card a finger is on, 1.., 0 none */
+extern int bigo_client_touch;             /* 1: fingers, not keys; 2: and a run is being watched, there is nothing to press */
+extern int bigo_client_key_held;          /* the key of what a finger is on ('1', 'q'), 0 none */
 
-int bigo_client_card_at(const BigoRun *r, float x, float y);   /* the card at this place on the 1280x720 screen (y up), 1.., 0 none or no cards */
+/* What is drawn at this place on the 1280x720 screen (y up), by its key ('1', 'q', 27 is Escape), 0 none: a card or a button of the
+   end screen; Q, E or G over the bar while you play. */
+int bigo_client_choice_at(const BigoRun *r, float x, float y);
+int bigo_client_key_at(const BigoRun *r, float x, float y);
 #endif

@@ -616,16 +616,39 @@ static void wrap_text(const char *s, float cx, float y, float size, int width_ch
     }
 }
 
-int bigo_client_touch = 0, bigo_client_card_held = 0;
+int bigo_client_touch = 0, bigo_client_key_held = 0;
 #define CARD_W 340.0f
 #define CARD_H 270.0f
 #define CARD_Y 290.0f
 static float card_x(int k) { return 640.0f + (float)(k - 1) * 380.0f; }      /* its middle */
-int bigo_client_card_at(const BigoRun *r, float x, float y) {
-    if (!r || (r->phase != BIGO_PHASE_DRAFT && r->phase != BIGO_PHASE_OFFER)) return 0;
-    for (int k = 0; k < r->choice_count; k++)                                  /* a little past its edge is still it: that was a thumb */
-        if (fabsf(x - card_x(k)) <= CARD_W * 0.5f + 16.0f && y >= CARD_Y - 24.0f && y <= CARD_Y + CARD_H + 24.0f) return k + 1;
+/* when it is over, for a finger: another city, or back */
+static const struct { int key; const char *say; float x; } k_end[2] = { { 'r', "A NEW CITY", 460.0f }, { 27, "BACK", 820.0f } };
+#define END_W 320.0f
+#define END_H 74.0f
+#define END_Y 74.0f
+/* a little past its edge is still it: that was a thumb */
+static int near_box(float x, float y, float cx, float y0, float w, float h, float px, float py) { return fabsf(x - cx) <= w * 0.5f + px && y >= y0 - py && y <= y0 + h + py; }
+int bigo_client_choice_at(const BigoRun *r, float x, float y) {
+    if (!r) return 0;
+    if (r->phase == BIGO_PHASE_DEAD) for (int k = 0; k < 2; k++) if (near_box(x, y, k_end[k].x, END_Y, END_W, END_H, 16.0f, 20.0f)) return k_end[k].key;
+    if (r->phase == BIGO_PHASE_DRAFT || r->phase == BIGO_PHASE_OFFER)
+        for (int k = 0; k < r->choice_count; k++) if (near_box(x, y, card_x(k), CARD_Y, CARD_W, CARD_H, 16.0f, 24.0f)) return '1' + k;
     return 0;
+}
+int bigo_client_key_at(const BigoRun *r, float x, float y) {
+    if (r && r->phase == BIGO_PHASE_PLAY)
+        for (int k = 0; k < 3; k++) if (near_box(x, y, gh_slots_x(3) + (float)k * 54.0f + GH_SLOT * 0.5f, GH_SLOT_Y, GH_SLOT, GH_SLOT, 4.0f, 7.0f)) return "qeg"[k];
+    return 0;
+}
+static void draw_end_buttons(void) {
+    for (int k = 0; k < 2; k++) {
+        int held = bigo_client_key_held == k_end[k].key;
+        float x = k_end[k].x - END_W * 0.5f, l = k ? 0.75f : 1.0f;
+        if (held) rect2d(x - 5.0f, END_Y - 5.0f, END_W + 10.0f, END_H + 10.0f, k_gold[0], k_gold[1], k_gold[2], 1.0f);
+        rect2d(x, END_Y, END_W, END_H, held ? 0.17f : 0.05f, held ? 0.15f : 0.05f, 0.08f, 1.0f);
+        frame2d(x, END_Y, END_W, END_H, k_gold[0] * l, k_gold[1] * l, k_gold[2] * l, 1.0f);
+        text2d_in(k_end[k].say, k_end[k].x, END_Y + 44.0f, 2.8f, END_W - 24.0f, l, l, l);
+    }
 }
 
 static void draw_cards(const BigoRun *r, const ServerState *s, unsigned now_ms) {
@@ -637,7 +660,7 @@ static void draw_cards(const BigoRun *r, const ServerState *s, unsigned now_ms) 
                    : "A PART FOR THE BACKPACK. IT FIRES WHEN YOU DO", 640, 596, 1.8f, 0.9f, 0.9f, 0.95f);
     for (int k = 0; k < r->choice_count; k++) {
         float cx = card_x(k), w = CARD_W, h = CARD_H, y = CARD_Y;
-        int held = bigo_client_card_held == k + 1;
+        int held = bigo_client_key_held == '1' + k;
         float pulse = 0.5f + 0.5f * sinf((float)now_ms * 0.004f + (float)k);
         if (held) rect2d(cx - w * 0.5f - 6.0f, y - 6.0f, w + 12.0f, h + 12.0f, k_gold[0], k_gold[1], k_gold[2], 1.0f);
         rect2d(cx - w * 0.5f, y, w, h, held ? 0.17f : 0.05f, held ? 0.15f : 0.05f, 0.08f, held ? 1.0f : 0.92f);
@@ -901,6 +924,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         if (hammer) gh_slot(x + 54.0f, y, "E", GH_ICON_HAND, 0.0f, 0.0f, why == BIGO_RAISE_OK, 0.95f, 0.45f, 0.35f);
         else gh_slot(x + 54.0f, y, "E", GH_ICON_HAND, hero->ability_cooldown > 0 ? (float)hero->ability_cooldown / (float)most : 0.0f, (float)hero->ability_cooldown / 60.0f, 1, 0.35f, 0.8f, 1.0f);
         gh_slot(x + 108.0f, y, "G", GH_ICON_SCENT, (float)cd / 2000.0f, (float)cd / 1000.0f, 1, 0.95f, 0.4f, 0.85f);
+        for (int k = 0; k < 3; k++) if (bigo_client_key_held == "qeg"[k]) gh_rect(x + (float)k * 54.0f, y, GH_SLOT, GH_SLOT, 1, 1, 1, 0.35f);   /* a finger is on it */
     }
     {   /* you */
         GhUnit u = { "THE BIG O", 8, r->level + 1, hero->health, r->max_hp > 0 ? r->max_hp : 100, hero->shield, 100, bigo_client_shield_note, (float)r->flow / 300.0f, buf, { 0.62f, 0.50f, 0.28f }, GH_UNIT_SCALE };
@@ -1017,7 +1041,8 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
             else snprintf(buf, sizeof buf, "THE DUCK  %d%% LEFT   %d DRAGONS HATCHED   %d EGGS BROKEN", r->duck.killed || r->duck.max_hp <= 0 ? 0 : (int)((long long)r->duck.hp * 100 / r->duck.max_hp), r->duck.hatched, r->duck.broken);
             text2d_c(buf, 640, 178, 1.5f, 0.86f, 0.72f, 1.0f);
         }
-        text2d_c("R  A NEW CITY        ESC  BACK", 640, 230, 2.2f, 1.0f, 1.0f, 1.0f);
+        if (!bigo_client_touch) text2d_c("R  A NEW CITY        ESC  BACK", 640, 230, 2.2f, 1.0f, 1.0f, 1.0f);
+        else if (bigo_client_touch == 1) draw_end_buttons();
     }
     end2d();
 }
