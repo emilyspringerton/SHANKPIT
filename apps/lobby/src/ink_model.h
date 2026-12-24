@@ -24,8 +24,9 @@ enum { INK_STEEL = 0, INK_PANEL, INK_VENT, INK_FLUTE, INK_WOOD, INK_CHECKER, INK
 enum { INK_WINDOW = 0, INK_BOARDED, INK_ROLLER, INK_DOOR, INK_POSTER_O, INK_POSTER_MEN, INK_TAG_BIGO, INK_TAG_SKULL,
        INK_GRILLE, INK_MANHOLE, INK_PATCH, INK_CRACK, INK_STAIN, INK_DRAIN, INK_NUMBER, INK_LITTER, INK_CITY_CELLS };
 
-/* the truck sheet, 4 x 4 with room to spare (bigo_rig_draw.c): paint that has been out in the weather for years, and what is under it */
-enum { INK_PAINT = 0, INK_DOOR_PANEL, INK_RADIATOR, INK_TREAD, INK_HUB, INK_FRAME, INK_HAZARD, INK_SCREEN, INK_RAM, INK_CHROME, INK_LOUVRE, INK_GREASE, INK_RIG_CELLS };
+/* the truck sheet, 4 x 4 (bigo_rig_draw.c): paint that has been out in the weather for years, and what is under it */
+enum { INK_PAINT = 0, INK_DOOR_PANEL, INK_RADIATOR, INK_TREAD, INK_HUB, INK_FRAME, INK_HAZARD, INK_SCREEN, INK_RAM, INK_CHROME, INK_LOUVRE, INK_GREASE,
+       INK_BODYWORK, INK_GLASS, INK_ALLOY, INK_LAMP, INK_RIG_CELLS };   /* the last four: the cars in the streets (street_car_draw.c), looked after better than he is */
 
 typedef struct { unsigned char side, front, back, cap; } InkCells;
 

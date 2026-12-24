@@ -127,7 +127,7 @@ typedef struct {
     unsigned start_ms, end_ms;
 } BigoFx;
 
-/* the rally cars in the streets (bigo_cars.c) */
+/* the cars in the streets (bigo_cars.c): Bedrock Racers' rally car and, on the same wheels, the kinds in PARENA street_car_rules.prn */
 #define BIGO_CARS_SPENT 16
 typedef struct {
     int opened;                          /* the first streets have been parked */
@@ -331,6 +331,9 @@ int  bigo_run_raise(BigoRun *r, int kind, int strain, float x, float y, float z,
 void bigo_cars_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms);
 int  bigo_cars_driven(const ServerState *s);           /* the car the hero is driving, -1 none */
 int  bigo_cars_kmh(const BuggyState *b);
+int  bigo_cars_hull(const BuggyState *b);             /* what it stands when it is whole */
+int  bigo_cars_paint(const BuggyState *b);            /* PARENA street-paint-pm's number, -1 The Men's black. The car's own: whoever is in it */
+void bigo_cars_show(BigoRun *r, ServerState *s, const BigoCity *city, float x, float z, float yaw, float ahead, float turn, int only);   /* a debug view: one of each, in a row, so far ahead and turned so; only >= 0: that kind alone */
 int  bigo_cars_foes(const BigoRun *r);                /* The Men's cars on the street */
 /* a ray (unit direction) against the cars: the first within max_dist, its slot and *dist, or -1. The hero's own is skipped */
 int  bigo_cars_ray(const BigoRun *r, const ServerState *s, float ox, float oy, float oz, float dx, float dy, float dz, float max_dist, float *dist);

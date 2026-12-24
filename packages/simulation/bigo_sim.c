@@ -16,6 +16,7 @@
  *   SKILL=0|1|2 (one skill only), TAPE=dir (every run on tape, as the client records yours: bigo_tape.h), CSV=1 (a line per run), CARDS=1 (how runs with each card went), FIRST=seed */
 #include "../common/physics.h"
 #include "rally_rules_host.h"
+int street_car_pm(int kind, int what);   /* PARENA */
 #include "local_game.h"
 #include "bigo_run.h"
 #include "witness_ai.h"
@@ -280,6 +281,7 @@ int main(int argc, char **argv) {
     if (seeds > 256) seeds = 256;
     static Out o[256];
     setvbuf(stdout, NULL, _IOLBF, 0);
+    phys_set_street_car_rules(street_car_pm);
     rally_rules_install();   /* without them The Men's cars never leave the kerb */
     int trace = getenv("TRACE") != NULL; g_trace = trace; g_horde = getenv("HORDE") ? atoi(getenv("HORDE")) : 0; g_blade = getenv("SWORD") != NULL;
     if (g_blade) { groove_host_install(local_state.players, sword_combo_phase); groove_host_set_enabled(1); sword_combo_install(); }

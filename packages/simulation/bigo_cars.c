@@ -9,7 +9,10 @@
  * Founder 2026-12-22: "cars can blow up if you shoot them or if you drive them into things with too much force ... some
  * enemies should drive cars and try to kill you (the men)". A crash is read off the car itself: speed gone between two
  * ticks that no tyre could have taken. The Men's cars are the same rally car with a Man in the seat; this file is his
- * hands (in_drive_fwd / in_drive_steer), the street grid is his map, and he still shoots (witness_ai). */
+ * hands (in_drive_fwd / in_drive_steer), the street grid is his map, and he still shoots (witness_ai).
+ *
+ * Founder 2026-12-23: "can we add a few new cars?" -- a street has one of six kinds in it, by the seed: the rally car, a
+ * hatchback, a taxi, a pickup, a van, a muscle car. What each is like is PARENA street_car_rules.prn. */
 #include "bigo_run.h"
 #include "witness_ai.h"
 
@@ -22,6 +25,7 @@ int bigo_ram_slow_pct(int);
 int bigo_ram_hull(int);
 int bigo_ram_gap_ms(void);
 int bigo_car_hull(void);
+int street_car_kinds(void); int street_car_pick(int); int street_car_pm(int, int); int street_car_hull(int); int street_car_ram_pct(int); int street_car_top_cu(int); int street_car_paint(int, int);
 int bigo_car_block_pct(void);
 int bigo_car_max(void);
 int bigo_car_wreck_ms(void);
@@ -65,6 +69,9 @@ int bigo_cars_driven(const ServerState *s) {
     return -1;
 }
 
+int bigo_cars_hull(const BuggyState *b) { return b->street > 0 ? street_car_hull(b->street) : bigo_car_hull(); }
+int bigo_cars_paint(const BuggyState *b) { return b->livery == 1 ? -1 : b->livery >= 2 ? b->livery - 2 : b->id & 7; }
+
 int bigo_cars_kmh(const BuggyState *b) { return (int)(sqrtf(b->vx * b->vx + b->vz * b->vz) * CAR_KMH + 0.5f); }
 
 int bigo_cars_bump(const ServerState *s, float x, float y, float z) {
@@ -77,15 +84,16 @@ int bigo_cars_bump(const ServerState *s, float x, float y, float z) {
     return 0;
 }
 
-static void park(BigoCars *c, ServerState *s, int slot, unsigned key, float x, float y, float z, float yaw) {
+static void park(BigoCars *c, ServerState *s, int slot, unsigned key, int kind, int livery, float x, float y, float z, float yaw) {
     BuggyState *b = &s->buggies[slot];
     memset(b, 0, sizeof *b);
     b->active = 1; b->id = slot; b->scene_id = s->scene_id;
     b->x = x; b->y = y + CAR_RIDE; b->z = z; b->yaw = yaw;
     b->occupant_player_id = -1;
     b->grounded = 1;
-    b->health = bigo_car_hull();
     b->rally = 1; b->susp = 1;
+    b->street = kind; b->livery = livery;
+    b->health = bigo_cars_hull(b);
     b->gear = 1; b->rpm = 950.0f;
     c->home[slot] = key;
     c->wreck_ms[slot] = 0;
@@ -111,7 +119,7 @@ int bigo_cars_ray(const BigoRun *r, const ServerState *s, float ox, float oy, fl
         float rad = -b->yaw * 0.0174533f, fx = sinf(rad), fz = -cosf(rad), rx = cosf(rad), rz = sinf(rad);
         float px = ox - b->x, py = oy - b->y, pz = oz - b->z;
         float o[3] = { px * rx + pz * rz, py, px * fx + pz * fz }, d[3] = { dx * rx + dz * rz, dy, dx * fx + dz * fz };
-        const float lo[3] = { -CAR_HALF_WID, -CAR_RIDE, -CAR_HALF_LEN }, hi[3] = { CAR_HALF_WID, 1.9f, CAR_HALF_LEN };
+        const float lo[3] = { -CAR_HALF_WID, -CAR_RIDE, -CAR_HALF_LEN }, hi[3] = { CAR_HALF_WID, b->street > 0 ? (float)street_car_top_cu(b->street) * 0.01f - CAR_RIDE : 1.9f, CAR_HALF_LEN };
         float t0 = 0.0f, t1 = bt;
         for (int a = 0; a < 3 && t0 <= t1; a++) {
             if (fabsf(d[a]) < 1e-6f) { if (o[a] < lo[a] || o[a] > hi[a]) t1 = -1.0f; continue; }
@@ -243,9 +251,10 @@ static void crashes(BigoRun *r, ServerState *s) {
         b->x += nx * deep * 0.5f; b->z += nz * deep * 0.5f;
         float closing = (a->vx - b->vx) * nx + (a->vz - b->vz) * nz;
         if (closing <= 0.0f) continue;
-        float push = closing * 0.6f;
-        a->vx -= nx * push; a->vz -= nz * push;
-        b->vx += nx * push; b->vz += nz * push;
+        /* the light one is thrown, the heavy one hardly feels it */
+        float ma = (float)street_car_pm(a->street, 0), mb = (float)street_car_pm(b->street, 0), push = closing * 1.2f / (ma + mb);
+        a->vx -= nx * push * mb; a->vz -= nz * push * mb;
+        b->vx += nx * push * ma; b->vz += nz * push * ma;
         int kmh = (int)(closing * CAR_KMH), hero = a->occupant_player_id == 0 || b->occupant_player_id == 0;
         crash(r, s, i, kmh, bigo_bump_share_pct()); crash(r, s, j, kmh, bigo_bump_share_pct());
         if (hero && kmh >= bigo_crash_min_kmh()) c->yours[i] = c->yours[j] = 1;
@@ -305,9 +314,9 @@ static int foe_spawn(BigoRun *r, ServerState *s, const BigoCity *city, unsigned 
         int man = witness_ai_spawn_the_men(s, 0, 85, 15, x, y, z, now_ms);
         if (man <= 0) return 0;
         PlayerState *p = &s->players[man];
-        park(c, s, slot, 0u, x, y, z, atan2f(-(wx - x), -(wz - z)) * 57.29578f);
+        park(c, s, slot, 0u, 0, 1, x, y, z, atan2f(-(wx - x), -(wz - z)) * 57.29578f);   /* The Men drive black */
         BuggyState *b = &s->buggies[slot];
-        b->occupant_player_id = man; b->livery = 1;
+        b->occupant_player_id = man;
         p->in_vehicle = 1; p->vehicle_type = VEH_BUGGY;
         p->health = bigo_men_hp(r->men_level) * 100 / (100 - bigo_car_soak_pct());   /* the bodywork is between you and him */
         c->foe[slot] = man;
@@ -414,10 +423,22 @@ static void park_streets(BigoCars *c, ServerState *s, const BigoCity *city, unsi
                 int slot = -1;
                 for (int k = 0; k < MAX_BUGGIES && slot < 0; k++) if (!s->buggies[k].active) slot = k;
                 if (slot < 0) return;
-                park(c, s, slot, key, x, y, z, axis ? 180.0f : 270.0f);
+                int kind = street_car_pick((int)((hh >> 9) % 100u));      /* the same car in the same street, in the same paint */
+                park(c, s, slot, key, kind, 2 + street_car_paint(kind, (int)((hh >> 17) % 97u)), x, y, z, axis ? 180.0f : 270.0f);
                 live++;
             }
     c->opened = 1;
+}
+
+void bigo_cars_show(BigoRun *r, ServerState *s, const BigoCity *city, float x, float z, float yaw, float ahead, float turn, int only) {
+    float rad = -yaw * 0.0174533f, fx = sinf(rad), fz = -cosf(rad), rx = cosf(rad), rz = sinf(rad), y = s->players[0].y;
+    for (int k = 0; k < MAX_BUGGIES; k++) if (r->cars.mine[k]) { s->buggies[k].active = 0; r->cars.mine[k] = 0; }
+    for (int kind = 0; kind < street_car_kinds() && kind < MAX_BUGGIES; kind++) {
+        float at = only >= 0 ? 0.0f : ((float)kind - 0.5f * (float)(street_car_kinds() - 1)) * 8.0f, px = x + fx * ahead + rx * at, pz = z + fz * ahead + rz * at;
+        if (only >= 0 && kind != only) continue;
+        if (city && city->built) bigo_city_street_y(city, px, pz, &y);
+        park(&r->cars, s, kind, 0xC0u + (unsigned)kind, kind, 2 + street_car_paint(kind, kind), px, y, pz, yaw + turn);
+    }
 }
 
 /* running them down: whatever the bodywork is on top of, faster than a walk. Yours, or one of The Men's (who will run you
@@ -442,11 +463,11 @@ static void run_down(BigoRun *r, ServerState *s, int k, unsigned now_ms) {
             hurt_hero(r, s, kmh * bigo_men_car_ram_pct() / 100, bvx, bvz, now_ms);
             c->hero_hit_ms = now_ms;
         } else if (foe) {
-            p->health -= bigo_ram_damage(kmh);
+            p->health -= bigo_ram_damage(kmh) * street_car_ram_pct(b->street) / 100;
             if (p->health <= 0) { p->health = 0; p->state = STATE_DEAD; c->not_yours[i] = 1; }
         } else {
             c->rammed++;
-            bigo_run_hit(r, s, i, bigo_ram_damage(kmh), now_ms);
+            bigo_run_hit(r, s, i, bigo_ram_damage(kmh) * street_car_ram_pct(b->street) / 100, now_ms);
         }
         if (kind != 2) {   /* thrown up the way the car was going */
             p->vx = bvx * 0.9f; p->vz = bvz * 0.9f; p->vy = 0.35f + 0.1f * v;
@@ -456,7 +477,7 @@ static void run_down(BigoRun *r, ServerState *s, int k, unsigned now_ms) {
         b->vx *= keep; b->vz *= keep;
         if (!foe && kind == 1 && r->have[BIGO_CARD_GETAWAY]) {   /* GETAWAY: the road mends her */
             b->health += bigo_getaway_hull();
-            if (b->health > bigo_car_hull()) b->health = bigo_car_hull();
+            if (b->health > bigo_cars_hull(b)) b->health = bigo_cars_hull(b);
             r->card_used[BIGO_CARD_GETAWAY]++;
         } else lose(b, bigo_ram_hull(kind));
     }

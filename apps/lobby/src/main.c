@@ -181,7 +181,8 @@ static int g_city_ground_gpu_dirty = 0;
 #include "../../../packages/simulation/horse_interact.h"    /* the request channel (mount/goal/feed) */
 #include "../../../packages/simulation/heli_rules_host.h"
 #include "../../../packages/simulation/rocket_car_rules_host.h"   /* the rocket car's PARENA model */
-#include "../../../packages/simulation/rally_rules_host.h"   /* BEDROCK RACERS: the rally car's PARENA model (prediction) */
+#include "../../../packages/simulation/rally_rules_host.h"
+int street_car_pm(int kind, int what);   /* PARENA street_car_rules.prn */   /* BEDROCK RACERS: the rally car's PARENA model (prediction) */
 #include "../../../packages/simulation/drone_flight.h"   /* the two quadcopters (RECON / micro FLY) */
 #include "../../../packages/simulation/drone_rules_host.h"
 #include "../../../packages/simulation/airplane_flight.h"   /* the C-110 fixed-wing transport */
@@ -5677,6 +5678,14 @@ static void bigo_frame(unsigned now_ms) {
             shield_packs_drop(h->x + sinf(a) * 18.0f, h->y, h->z - cosf(a) * 18.0f, h->x, h->z);
         }
     }
+    {   /* SHANKPIT_BIGO_CARSHOW=ahead[,turn[,kind]] (a debug view): one of every car in the street in a row in front of you, or one kind alone */
+        static unsigned shown = 0; const PlayerState *cp = &local_state.players[0];
+        if (g_bigo.phase == BIGO_PHASE_PLAY && getenv("SHANKPIT_BIGO_CARSHOW") && shown != g_bigo.start_ms && now_ms - g_bigo.start_ms > 300u) {
+            float ahead = 26.0f, turn = 145.0f; int only = -1;
+            sscanf(getenv("SHANKPIT_BIGO_CARSHOW"), "%f,%f,%d", &ahead, &turn, &only);
+            shown = g_bigo.start_ms; bigo_cars_show(&g_bigo, &local_state, &g_bigo_city, cp->x, cp->z, cp->yaw, ahead, turn, only);
+        }
+    }
     /* SHANKPIT_BIGO_HORDESHOW=1 (a debug view): rich, and DNA of every strain collected; =2: mostly CLIMBER, for the throws; =3: the launcher and its jets; =4: you
        in a car, and a TITAN beside it a second later; =5: enough to fill your horde, which brings THE DUCK */
     {
@@ -9385,7 +9394,7 @@ static void draw_buggy_entity(const BuggyState *b) {
     if (!b || !b->active) return;
     PlayerState style_driver;
     memset(&style_driver, 0, sizeof(style_driver));
-    style_driver.id = (b->occupant_player_id >= 0) ? b->occupant_player_id : b->id;
+    style_driver.id = b->id;      /* the car's own colours. They were its driver's, so every car you got into turned into the same one (founder 2026-12-23) */
     glPushMatrix();
     glTranslatef(b->x, b->y + 0.2f, b->z);
     /* Founder 2026-12-19: "the car is going backwards when it should be going forwards". Same bug as #537 (players)
@@ -20896,6 +20905,7 @@ int main(int argc, char* argv[]) {
     horse_reflux_install(reflux_host_dispatch); /* a horse's events land in THIS peer's own REFLUX log */
     heli_rules_install(); /* PARENA helicopter flight model (#542) */
     rocket_car_rules_install(); /* PARENA rocket car (Bedrock Racers port) */
+    phys_set_street_car_rules(street_car_pm);   /* and the other cars in BIG_O's streets: PARENA street_car_rules.prn */
     rally_rules_install(); /* PARENA rally car (BEDROCK RACERS) -- the client predicts the car the server drives */
     race_client_set_ground(race_ground_sample);
     atexit(race_host_stop);

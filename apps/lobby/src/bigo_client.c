@@ -677,7 +677,7 @@ void bigo_client_car_hud(const BigoRun *r, const ServerState *s, unsigned now_ms
     begin2d();
     if (k >= 0) {
         const BuggyState *b = &s->buggies[k];
-        float hull = (float)b->health / 300.0f;
+        float hull = (float)b->health / (float)bigo_cars_hull(b);
         snprintf(buf, sizeof buf, "%d KM/H", bigo_cars_kmh(b));
         text2d_c(buf, 640, 196, 3.2f, 1.0f, 1.0f, 1.0f);   /* over the buttons */
         rect2d(538, 158, 204, 12, 0.0f, 0.0f, 0.0f, 0.6f);

@@ -3,7 +3,8 @@
  *   - the car climbs the city's ramps onto the next terrace (every wheeled car used to stop dead at a ramp);
  *   - the suspension: it settles level, rides over a 1 m block and over bodies without stopping, a wall still stops it,
  *     a race car (no long-travel springs) still treats that block as a wall;
- *   - driven through a crowd it kills, throws and keeps going, and wears; a wreck throws you out. */
+ *   - driven through a crowd it kills, throws and keeps going, and wears; a wreck throws you out;
+ *   - six kinds of car, each its own to drive, all of them able for the city; whoever gets in, a car stays the one it was. */
 #include "../common/physics.h"
 #include "rally_rules_host.h"
 #include "bigo_run.h"
@@ -12,12 +13,18 @@
 #include "zombie_values.h"
 #include "shield_regen.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 PlayerState *get_best_bot(void) { return NULL; }
 void evolve_bot(PlayerState *a, PlayerState *b) { (void)a; (void)b; }
 static int g_fail, g_checks;
 #define CHECK(c, ...) do { g_checks++; if (!(c)) { printf("FAIL %s:%d  ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); g_fail++; } } while (0)
+
+int street_car_kinds(void); int street_car_pick(int); int street_car_pm(int, int); int street_car_hull(int); int street_car_ram_pct(int); int street_car_voice_pm(int); int street_car_top_cu(int);
+int street_car_paint(int, int); int street_paint_pm(int, int); int street_car_wheel(int, int); char *street_car_shape(int); char *street_car_sign(int);
+int rally_mass_kg(void);
+static const char *const NAME[] = { "rally car", "hatchback", "taxi", "pickup", "van", "muscle car" };
 
 static CustomLevelData L;
 static BigoCity C;
@@ -104,6 +111,7 @@ static int into_wall(int kmh, unsigned *t) {
 
 int main(void) {
     rally_rules_install();
+    phys_set_street_car_rules(street_car_pm);
     witness_ai_set_map_hook(map_cb);
     unsigned t = 1000;
 
@@ -174,6 +182,99 @@ int main(void) {
         else printf("   street %d,%d stuck at %.0f,%.1f,%.0f (want z %.0f)\n", i, j, b.x, b.y, b.z, z1);
     }
     CHECK(tried > 0 && climbed == tried, "%d of %d ramped streets driven up", climbed, tried);
+
+    printf("== every kind of car ==\n");
+    CHECK(street_car_kinds() == (int)(sizeof NAME / sizeof *NAME), "a name for each");
+    for (int kind = 0; kind < street_car_kinds(); kind++) {
+        int up = 0, of = 0;
+        for (int i = -2; i <= 2; i++) for (int j = -2; j <= 1; j++) {      /* up every ramp the rally car went up */
+            int la = bigo_city_level(&C, i, j), lb = bigo_city_level(&C, i, j + 1), way = lb > la;
+            if (lb == la) continue;
+            float z0 = (float)((way ? j : j + 1) * C.pitch), z1 = (float)((way ? j + 1 : j) * C.pitch);
+            car(&b, (float)(i * C.pitch), (float)((way ? la : lb) * C.terrace), z0, way ? 180.0f : 0.0f, 1); b.street = kind; of++;
+            for (int k = 0; k < 1800 && (way ? b.z < z1 : b.z > z1); k++) drive(&b, 0.7f, 0);
+            up += fabsf(b.y - 2.0f - (float)((way ? lb : la) * C.terrace)) < 1.5f && (way ? b.z >= z1 : b.z <= z1);
+        }
+        CHECK(up == of, "the %s goes up %d of %d ramps", NAME[kind], up, of);
+    }
+    flat(); add(0, 0, 9000, 4, 2, 4); load();
+    float t60[8], t140[8], top_kmh[8], turn[8], stop_u[8];
+    for (int kind = 0; kind < street_car_kinds(); kind++) {
+        car(&b, 0, 0, 0, 0, 1); b.street = kind;
+        int k = 0; while (k < 3000 && bigo_cars_kmh(&b) < 60) { drive(&b, 1, 0); k++; }
+        t60[kind] = (float)k * 0.016f;
+        while (k < 6000 && bigo_cars_kmh(&b) < 140) { drive(&b, 1, 0); k++; }
+        t140[kind] = (float)k * 0.016f;
+        for (int q_ = 0; q_ < 4000; q_++) drive(&b, 1, 0);
+        top_kmh[kind] = (float)bigo_cars_kmh(&b);
+        car(&b, 0, 0, 0, 0, 1); b.street = kind;
+        while (bigo_cars_kmh(&b) < 60) drive(&b, 1, 0);
+        float y0 = b.yaw, z0 = b.z; for (int q_ = 0; q_ < 60; q_++) drive(&b, 0.3f, 1);   /* a second of full lock at 60 */
+        turn[kind] = fabsf(fmodf(b.yaw - y0 + 540.0f, 360.0f) - 180.0f);
+        car(&b, 0, 0, 0, 0, 1); b.street = kind; while (bigo_cars_kmh(&b) < 60) drive(&b, 1, 0);
+        z0 = b.z; for (int q_ = 0; q_ < 600 && b.vz < -0.01f; q_++) drive(&b, -1, 0);
+        stop_u[kind] = z0 - b.z;
+        CHECK(b.y > 1.5f && b.y < 2.5f && t60[kind] < 12.0f, "the %s stays on the road (%.2f) and gets going (%.1f s)", NAME[kind], b.y, t60[kind]);
+        printf("   %-10s 0-60 in %4.1f s, 0-140 in %4.1f, flat out %3.0f km/h, %3.0f degrees in a second at 60, stops from 60 in %3.0f units, hull %d, runs down %d%%\n", NAME[kind], t60[kind], t140[kind], top_kmh[kind], turn[kind], stop_u[kind], street_car_hull(kind), street_car_ram_pct(kind));
+    }
+    for (int k = 0; k < street_car_kinds(); k++) CHECK(k == 5 || (t140[5] < t140[k] && top_kmh[5] > top_kmh[k] + 10), "nothing catches the muscle car: the %s is %.1f s to 140 and %.0f flat out (%.1f, %.0f)", NAME[k], t140[k], top_kmh[k], t140[5], top_kmh[5]);
+    CHECK(top_kmh[4] < top_kmh[2] && top_kmh[4] < top_kmh[0] && top_kmh[4] > 80, "the van runs out of legs, not of road (%.0f)", top_kmh[4]);
+    CHECK(turn[1] > turn[4] + 5 && stop_u[4] > stop_u[1], "the hatchback turns and stops where the van does not");
+    {   /* the race car, and the rally car in the street, are what they were: no kind, no change */
+        BuggyState was, is;
+        car(&was, 0, 0, 0, 0, 1); car(&is, 0, 0, 0, 0, 1);
+        phys_set_street_car_rules(0); for (int k = 0; k < 900; k++) drive(&was, k % 200 < 150 ? 1.0f : -1.0f, sinf((float)k * 0.02f));
+        phys_set_street_car_rules(street_car_pm); for (int k = 0; k < 900; k++) drive(&is, k % 200 < 150 ? 1.0f : -1.0f, sinf((float)k * 0.02f));
+        CHECK(was.x == is.x && was.z == is.z && was.yaw == is.yaw && was.rpm == is.rpm, "the rally car drives to the bit as before");
+        car(&is, 0, 0, 0, 0, 0); is.street = 4; car(&was, 0, 0, 0, 0, 0);
+        for (int k = 0; k < 300; k++) { drive(&is, 1, 0.2f); drive(&was, 1, 0.2f); }
+        CHECK(was.x == is.x && was.z == is.z, "a race car has no kind");
+    }
+    int kinds = 0, share[8] = { 0 };
+    for (int k = 0; k < 100; k++) share[street_car_pick(k)]++;
+    for (int k = 0; k < street_car_kinds(); k++) {
+        int n_ = 0; const char *sh = street_car_shape(k); while (*sh) { strtol(sh, (char **)&sh, 10); if (*sh) { if (*sh != ' ') n_++; sh++; } }
+        int toks = 0; for (sh = street_car_shape(k); *sh; ) { while (*sh == ' ') sh++; if (*sh) toks++; while (*sh && *sh != ' ') sh++; }
+        CHECK(n_ > 12 && n_ <= 72 && toks == n_ * 11, "the %s is %d pieces of eleven words (%d)", NAME[k], n_, toks);
+        CHECK(share[k] >= 10, "one in ten or more is a %s (%d)", NAME[k], share[k]);
+        CHECK(street_car_wheel(k, 0) > 70 && street_car_wheel(k, 3) > 200 && street_car_wheel(k, 4) < -200 && street_car_top_cu(k) > 280, "it stands on wheels");
+        CHECK(k == 0 || street_car_top_cu(k) < 520, "and goes under things");
+        for (int r_ = 0; r_ < 97; r_++) { int p_ = street_car_paint(k, r_); for (int ch = 0; ch < 6; ch++) if (street_paint_pm(p_, ch) < 0 || street_paint_pm(p_, ch) > 1000) kinds = -99; if (p_ < 0 || p_ > 20) kinds = -99; }
+        kinds++;
+    }
+    CHECK(kinds == street_car_kinds(), "every paint is a colour");
+
+    printf("== whoever gets in, it is the same car ==\n");
+    {
+        memset(&S, 0, sizeof S); S.game_mode = MODE_ZOMBIES; S.scene_id = SCENE_CUSTOM_LEVEL;
+        h->active = 1; h->state = STATE_ALIVE; h->health = 100;
+        day_night_clock_init(&S.story_clock, 7u, 10); witness_ai_reset(3u, 0);
+        int seen = 0, paints = 0, first_kind[MAX_BUGGIES], first_paint[MAX_BUGGIES];
+        for (unsigned seed = 1; seed <= 12; seed++) {
+            bigo_city_init(&C, seed); bigo_city_build(&C, &L, 0, 0); load();
+            for (int again = 0; again < 2; again++) {
+                memset(S.buggies, 0, sizeof S.buggies);
+                bigo_city_spawn(&C, &h->x, &h->y, &h->z);
+                bigo_run_start(&R, seed, t, 0, NULL); bigo_run_choose(&R, 0, t);
+                bigo_run_tick(&R, &S, &C, t += 16);
+                for (int k = 0; k < MAX_BUGGIES; k++) {
+                    BuggyState *p = &S.buggies[k];
+                    int paint = p->active ? bigo_cars_paint(p) : -2;
+                    if (again) { CHECK(paint == first_paint[k] && (!p->active || p->street == first_kind[k]), "the same car in the same street for a seed"); continue; }
+                    first_kind[k] = p->street; first_paint[k] = paint;
+                    if (!p->active) continue;
+                    CHECK(p->health == bigo_cars_hull(p) && p->health == (p->street ? street_car_hull(p->street) : 300), "a whole %s (%d)", NAME[p->street], p->health);
+                    seen |= 1 << p->street; paints |= 1 << paint;
+                    for (int who = 0; who < 4; who++) { p->occupant_player_id = who; CHECK(bigo_cars_paint(p) == paint, "driver %d in a %s: paint %d, it was %d", who, NAME[p->street], bigo_cars_paint(p), paint); }
+                    p->occupant_player_id = -1;
+                }
+            }
+        }
+        int np = 0; for (int k = 0; k < 21; k++) np += paints >> k & 1;
+        CHECK(seen == (1 << street_car_kinds()) - 1 && np >= 10, "all six are out there, in %d paints", np);
+        BuggyState m; memset(&m, 0, sizeof m); m.livery = 1; m.id = 3; CHECK(bigo_cars_paint(&m) == -1, "The Men's is black"); m.livery = 0; CHECK(bigo_cars_paint(&m) == 3, "an old tape's cars are painted by number, as they were");
+        printf("   %d paints over twelve cities\n", np);
+    }
 
     printf("== through the horde ==\n");
     flat(); add(0, 0, 900, 4, 2, 4); load();
@@ -292,6 +393,13 @@ int main(void) {
     for (int k = 0; k < 900 && !R.cars.crashes; k++) { h->in_drive_fwd = 1; tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16); }
     CHECK(R.cars.crashes == 2 && c->health < 300 && S.buggies[1].health < 300 && S.buggies[1].vz < -0.1f, "both are hurt and the parked one is shoved (%d, %d at %d km/h)", c->health, S.buggies[1].health, R.cars.last_crash_kmh);
 
+    fresh_run(t, 0);
+    c = put(0, 0, 0, 0); c->street = 4; put(1, 0, -9.0f, 0); S.buggies[1].street = 1; c->vz = -0.5f;      /* a van into a hatchback */
+    bigo_run_tick(&R, &S, NULL, t += 16);
+    bigo_run_tick(&R, &S, NULL, t += 16);
+    for (int k = 0; k < 30 && S.buggies[1].vz > -0.05f; k++) { c->z += c->vz; bigo_run_tick(&R, &S, NULL, t += 16); }
+    CHECK(S.buggies[1].vz < -0.35f && c->vz < -0.3f, "the van goes on and the hatchback goes flying (%.2f, %.2f)", c->vz, S.buggies[1].vz);
+
     printf("== the cards at the wheel: GETAWAY and CAR BOMB ==\n");
     fresh_run(t, 0);
     c = put(0, 0, 0, 0); seat(c); c->health = 200;
@@ -320,16 +428,20 @@ int main(void) {
     CHECK(h->health > 60, "you are clear of it (%d)", h->health);
 
     printf("== The Men drive: standing in the open, five minutes in ==\n");
-    fresh_run(t, 0);
-    unsigned t0 = t, first = 0;
-    for (int k = 0; k < 4000 && R.phase == BIGO_PHASE_PLAY; k++) {
-        clock_at(335, t);
-        tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16);
-        for (int i = 1; i < MAX_CLIENTS; i++) if (S.players[i].active && !S.players[i].in_vehicle) S.players[i].active = 0;   /* only the drivers */
-        if (R.cars.hero_hit_ms && !first) first = t;
+    int run_over = 0; const int starts = 8;      /* when a run starts decides where they come from: one start in eight or so they only wing you */
+    for (int s_ = 0; s_ < starts; s_++) {
+        fresh_run(t += 7777u, 0);
+        unsigned t0 = t, first = 0;
+        for (int k = 0; k < 4000 && R.phase == BIGO_PHASE_PLAY; k++) {
+            clock_at(335, t);
+            tick_cars(); bigo_run_tick(&R, &S, NULL, t += 16);
+            for (int i = 1; i < MAX_CLIENTS; i++) if (S.players[i].active && !S.players[i].in_vehicle) S.players[i].active = 0;   /* only the drivers */
+            if (R.cars.hero_hit_ms && !first) first = t;
+        }
+        run_over += R.phase == BIGO_PHASE_DEAD && R.hp_men && first;
+        printf("   first hit after %.1f s, over after %.1f s, %d cars\n", first ? (first - t0) / 1000.0 : -1.0, (t - t0) / 1000.0, R.cars.foes_came);
     }
-    CHECK(R.phase == BIGO_PHASE_DEAD && R.hp_men && first, "they run you over (first hit %.1f s, dead %.1f s, %d cars)", first ? (first - t0) / 1000.0 : -1.0, (t - t0) / 1000.0, R.cars.foes_came);
-    printf("   first hit after %.1f s, dead after %.1f s\n", first ? (first - t0) / 1000.0 : -1.0, (t - t0) / 1000.0);
+    CHECK(run_over >= starts - 2, "they run you over (%d of %d)", run_over, starts);
 
     printf("== ...in their first minute: none; on fire they pull up and get out ==\n");
     CHECK(bigo_men_cars(1) == 0 && bigo_men_cars(2) == 1 && bigo_men_cars(5) == 3, "how many");

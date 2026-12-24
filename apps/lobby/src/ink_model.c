@@ -367,6 +367,24 @@ static void paint_rig(Pad *p, int cell) {
         pad_shade(p, 0.3f, 0.7f, 0.5f, 0.4f, 1.5f);
         PATH(p, W * 0.5f, 0.62f, 0.52f, 0.95f, 0.80f); PATH(p, W * 0.5f, 0.62f, 0.52f, 0.30f, 0.90f); PATH(p, W * 0.5f, 0.62f, 0.52f, 0.12f, 0.36f); PATH(p, W * 0.5f, 0.62f, 0.52f, 0.72f, 0.06f); PATH(p, W * 0.5f, 0.62f, 0.52f, 0.96f, 0.40f);
         PATH(p, W * 0.4f, 0.48f, 0.70f, 0.78f, 0.66f, 0.80f, 0.45f, 0.67f, 0.30f, 0.42f, 0.44f, 0.48f, 0.70f); pad_edge(p, W * 1.6f, 1.2f); return;
+    case INK_BODYWORK:                               /* a car's paint: lit from above, dusty along the bottom, a few scratches */
+        pad_mosaic(p, 20, 0.10f); EACH(p) { AT(p); float k = 0.86f + 0.20f * v; mul(q, k, k, k); }
+        for (int i = 0; i < 5; i++) pad_stain(p, h2(i, 1, p->seed), 0.02f, 0.16f, 0.12f, 0.74f, 0.70f, 0.64f, 0.7f);
+        pad_scratches(p, 7, 0.10f, 1.25f); pad_scratches(p, 5, 0.12f, 0.75f); pad_edge(p, W * 0.42f, 1.35f); return;
+    case INK_GLASS:                                  /* a window: dark, the sky in the top of it, two bars of light across */
+        EACH(p) { AT(p); float k = 0.34f + 0.62f * v * v, a = u * 0.9f + v * 0.55f + 0.02f * (noise(u * 6.0f, v * 6.0f, p->seed) - 0.5f); mul(q, k, k, k);
+            if ((a > 0.62f && a < 0.80f) || (a > 0.85f && a < 0.89f)) mul(q, 1.75f, 1.75f, 1.70f); }
+        pad_edge(p, W * 0.9f, 1.0f); return;
+    case INK_ALLOY:                                  /* a road wheel from the side: rubber, a rim, five spokes */
+        EACH(p) { AT(p); float dx = u - 0.5f, dy = v - 0.5f, d = sqrtf(dx * dx + dy * dy), a = atan2f(dy, dx) * 0.7957747f, f = fabsf(a - floorf(a) - 0.5f) * 2.0f;
+            if (d > 0.325f) { mul(q, 0.24f, 0.24f, 0.25f); if (d > 0.40f && d < 0.415f) mul(q, 1.8f, 1.8f, 1.8f); }
+            else if (d > 0.305f) mul(q, 0.12f, 0.12f, 0.13f); else if (d > 0.262f) mul(q, 1.05f, 1.06f, 1.08f);
+            else if (d < 0.065f) mul(q, 0.80f, 0.80f, 0.82f); else if (d < 0.080f) mul(q, 0.16f, 0.16f, 0.17f);
+            else { float in = 0.30f + 0.10f * d / 0.26f; if (f < in) mul(q, 0.98f, 0.99f, 1.01f); else if (f < in + 0.13f) mul(q, 0.16f, 0.16f, 0.17f); else mul(q, 0.24f, 0.23f, 0.23f); } }
+        rust(p, 2); return;
+    case INK_LAMP:                                   /* a lens: ribs, and brighter in the middle */
+        EACH(p) { AT(p); float a = u * 7.0f, f = a - floorf(a); if (f < 0.16f) mul(q, 0.78f, 0.78f, 0.78f); }
+        pad_shade(p, 0.5f, 0.5f, 0.5f, 0.5f, 1.22f); pad_edge(p, W * 1.6f, 1.0f); return;
     case INK_RAM: pad_shade(p, 0.36f, 0.5f, 0.13f, 0.9f, 1.8f); pad_shade(p, 0.80f, 0.5f, 0.22f, 0.9f, 0.45f); PATH(p, W * 1.4f, 0.0f, 0.62f, 1.0f, 0.62f); PATH(p, W, 0.0f, 0.55f, 1.0f, 0.55f); pad_scratches(p, 8, 0.08f, 0.6f); pad_edge(p, W, 1.3f); return;
     case INK_CHROME: pad_shade(p, 0.5f, 0.74f, 0.7f, 0.18f, 1.6f); pad_shade(p, 0.5f, 0.42f, 0.7f, 0.14f, 0.55f); rust(p, 6); pad_scratches(p, 12, 0.10f, 1.5f); pad_shade(p, 0.24f, 0.5f, 0.12f, 0.2f, 0.6f); pad_edge(p, W, 1.6f); return;
     case INK_LOUVRE:

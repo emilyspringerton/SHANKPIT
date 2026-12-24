@@ -40,6 +40,22 @@ static void city_look_init(void) {
 
 static int city_look_is_ground(const Box *b) { return b->y - b->h * 0.5f < -29.0f && b->w > 20.0f && b->d > 20.0f; }   /* bigo_city.c GROUND_BOTTOM */
 
+/* the box that i is a piece of: 0 = it is none, or the box is gone. Found once for a piece */
+static int city_look_parent(int i, const Box *b) {
+    static struct { float x, y, z; int of; } known[CUSTOM_LEVEL_SLOT_CAP];
+    if (i <= g_custom_level_authored || i >= CUSTOM_LEVEL_SLOT_CAP) return 0;
+    if (known[i].of > 0 && known[i].of <= g_custom_level_authored && g_custom_level_hidden[known[i].of] && known[i].x == b->x && known[i].y == b->y && known[i].z == b->z) return known[i].of;
+    const float *o = g_custom_level_uv_off[i];       /* from the box's middle to this piece's */
+    for (int k = 1; k <= g_custom_level_authored; k++) {
+        const Box *g = &g_custom_level_orig_geo[k];
+        if (g_custom_level_hidden[k] && fabsf(g->x + o[0] - b->x) < 0.05f && fabsf(g->y + o[1] - b->y) < 0.05f && fabsf(g->z + o[2] - b->z) < 0.05f) {
+            known[i].x = b->x; known[i].y = b->y; known[i].z = b->z; known[i].of = k;
+            return k;
+        }
+    }
+    return 0;
+}
+
 /* what box i of the level is; CITY_NOT = it keeps the level materials it has */
 static int city_look_surface(int i, const Box *b, const BoxOrient *bo) {
     if (!g_bigo_active || g_city_look_ready != 1 || phys_scene_id != SCENE_CUSTOM_LEVEL || i >= CUSTOM_LEVEL_SLOT_CAP) return CITY_NOT;
@@ -49,6 +65,10 @@ static int city_look_surface(int i, const Box *b, const BoxOrient *bo) {
     if (!strcmp(m, "plaster")) return CITY_CONCRETE;
     if (!strcmp(m, "metal") && !bo && b->w > 10.0f && b->d > 10.0f && b->h > 6.0f) return CITY_SIDING;   /* warehouses and containers, not railings */
     if (strcmp(m, "concrete")) return CITY_NOT;
+    {   /* a street with a hole blown in it is still a street: a piece is what it came off */
+        int k = city_look_parent(i, b);
+        if (k) b = &g_custom_level_orig_geo[k];
+    }
     float y;
     if (bo) return bo->ramp && b->w > 20.0f && bigo_city_street_y(&g_bigo_city, b->x, b->z, &y) ? CITY_ASPHALT : CITY_CONCRETE;
     if (!city_look_is_ground(b)) return CITY_CONCRETE;
@@ -249,12 +269,9 @@ static void city_look_decor(const RetroLightingState *lighting, const float *cam
         q->foot = b->y - b->h * 0.5f;
         q->whole = *b; q->big = q->tall;
         if (piece) {
-            const float *o = g_custom_level_uv_off[i];   /* from the wall's middle to this piece's */
+            int of = city_look_parent(i, b);
             Box w = { 0 };
-            for (int k = 1; k <= g_custom_level_authored; k++) {
-                const Box *g = &g_custom_level_orig_geo[k];
-                if (g_custom_level_hidden[k] && fabsf(g->x + o[0] - b->x) < 0.05f && fabsf(g->y + o[1] - b->y) < 0.05f && fabsf(g->z + o[2] - b->z) < 0.05f) { w = *g; break; }
-            }
+            if (of) w = g_custom_level_orig_geo[of];
             if (w.w > 22.0f && w.d > 22.0f && w.h > 12.0f) {
                 q->foot = w.y - w.h * 0.5f; q->whole = w; q->big = 1;
                 if (fabsf(b->z + b->d * 0.5f - w.z - w.d * 0.5f) < 0.05f) q->faces |= 1 << 1;

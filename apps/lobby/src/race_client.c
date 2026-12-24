@@ -3,6 +3,7 @@
  * bedrock racers as a game mode within shankpit os ... be sure to include sounds ... i want to race a real rally car
  * with gears and everything". The server owns the race; this file is what it looks, sounds and feels like. */
 #include "race_client.h"
+#include "street_car_draw.h"
 
 #include <SDL2/SDL_opengl.h>
 #include <math.h>
@@ -212,13 +213,14 @@ static float pan_from(float lx, float lz, float lyaw, float x, float z) {
     return p * 0.8f;
 }
 
+int street_car_voice_pm(int kind);   /* PARENA */
 /* one street car's engine and tyres (BIG_O): voice 0, the race's own synth. NULL = nobody is driving */
 void race_client_street_audio(const BuggyState *b, int kmh) {
     static int live = 0;
     if (!b) { if (live) { audio_set_engine(0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 600, 0); live = 0; } return; }
     live = 1;
     int thr = (int)(g_last_throttle * 1000.0f), rpm = (int)b->rpm;
-    audio_set_engine(0, rally_audio_fire_hz_milli(rpm), rally_audio_engine_gain_pm(1, 0, thr) * 0.001f,
+    audio_set_engine(0, (int)((long long)rally_audio_fire_hz_milli(rpm) * street_car_voice_pm(b->street) / 1000), rally_audio_engine_gain_pm(1, 0, thr) * 0.001f,
                      rally_audio_bright_pm(thr, rpm) * 0.001f, 0.0f, rally_audio_skid_gain_pm((int)(b->slip * 255.0f), kmh) * 0.001f,
                      rally_audio_skid_hz(b->surface), rally_audio_limiter(rpm));
 }
@@ -347,7 +349,7 @@ static const char *ordinal(int p) {
     return b;
 }
 
-/* car liveries, by player id: body, stripe */
+/* race liveries, by player id: body, stripe (a car in the street has its own: PARENA street-paint-pm, whose first eight are these) */
 static const float k_livery[8][6] = {
     {0.08f, 0.22f, 0.62f, 0.95f, 0.78f, 0.10f},   /* blue/yellow */
     {0.85f, 0.12f, 0.10f, 0.95f, 0.95f, 0.95f},   /* red/white */
@@ -363,14 +365,12 @@ static const float k_livery[8][6] = {
 /* the rally car model (inside draw_buggy_entity's transform: +z is the nose, +x the car's LEFT, ground at y -2.2)  */
 int race_client_draw_car(const BuggyState *b, unsigned int now_ms) {
     int racing = race_client_active(now_ms);
-    if (!b || (!racing && !b->susp)) return 0;   /* susp: a street car (BIG_O), no race behind it */
+    if (!b || (!racing && !b->susp)) return 0;
+    if (!racing) { street_car_draw(b, now_ms); return 1; }   /* susp: a street car (BIG_O), no race behind it. Its paint is its own */
     const NetRaceCar *row = racing && b->occupant_player_id >= 0 ? row_for_player(b->occupant_player_id) : NULL;
     int liv = (b->occupant_player_id >= 0 ? b->occupant_player_id : b->id) & 7;
-    static const float k_men[6] = { 0.05f, 0.05f, 0.06f, 0.16f, 0.16f, 0.18f }, k_burnt[6] = { 0.07f, 0.06f, 0.05f, 0.10f, 0.07f, 0.05f };
     const float *L = k_livery[liv];
-    if (!racing && b->livery == 1) L = k_men;        /* The Men drive black */
-    if (!racing && b->health <= 0) L = k_burnt;      /* a wreck */
-    int braking = row ? (row->flags & RACE_CARF_BRAKING) != 0 : (!racing && b->occupant_player_id >= 0 && b->braking);
+    int braking = row && (row->flags & RACE_CARF_BRAKING) != 0;
     int mine_car = row && row->player_id == g_my_id;
     glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glDisable(GL_LIGHTING);

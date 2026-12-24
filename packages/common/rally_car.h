@@ -114,6 +114,16 @@ static RallySurfaceFn g_rally_surface_fn = 0;
 static inline void phys_set_rally_surface_fn(RallySurfaceFn fn) { g_rally_surface_fn = fn; }
 static inline int rally_surface_at(float x, float z) { return g_rally_surface_fn ? g_rally_surface_fn(x, z) : 0; }
 
+/* The other cars in the street (BIG_O, 2026-12-23): the same car with other weights. pm(kind, what) is thousandths of the rally
+   car's own (PARENA street_car_rules.prn, street-car-pm). A race car, or no rules: exactly 1, so nothing it does changes. */
+enum { STREET_MASS = 0, STREET_POWER, STREET_GRIP, STREET_LOCK, STREET_DRAG, STREET_BRAKE, STREET_GEAR };
+typedef int (*StreetCarFn)(int kind, int what);
+static StreetCarFn g_street_car_fn = 0;
+static inline void phys_set_street_car_rules(StreetCarFn fn) { g_street_car_fn = fn; }
+static inline float street_car_k(const BuggyState *b, int what) {
+    return g_street_car_fn && b->street > 0 && buggy_sprung(b) ? (float)g_street_car_fn(b->street, what) * 0.001f : 1.0f;
+}
+
 /* What the driver asks for this tick. throttle and brake 0..1, steer -1..1 (positive = turn RIGHT, the way a strafe-
    right key or a stick pushed right reads; SHANKPIT's yaw grows to the LEFT, so the sim turns it into -yaw), the
    handbrake, and this tick's shift buttons (held state; the car edge-detects them). */
@@ -194,7 +204,7 @@ static inline float rally_clutch_drive(BuggyState *b, const PhysRallyRules *R, f
     const float eff = (float)R->drivetrain_eff_permille() * 0.001f;
     const float inertia = (float)R->engine_inertia_gm2() * 0.001f;
     const int in_gear = b->gear != RALLY_GEAR_N;
-    const float ratio = in_gear ? (float)R->gear_ratio_milli(b->gear) * 0.001f * (float)R->final_drive_milli() * 0.001f : 0.0f;
+    const float ratio = in_gear ? (float)R->gear_ratio_milli(b->gear) * 0.001f * (float)R->final_drive_milli() * 0.001f * street_car_k(b, STREET_GEAR) : 0.0f;
     const float dir = b->gear == 0 ? -1.0f : 1.0f;
     const float to_rpm = 60.0f / (2.0f * RALLY_PI);
     /* the speed the wheels would turn the engine at through this gear (negative = rolling against it) */
@@ -237,7 +247,7 @@ static inline float rally_clutch_drive(BuggyState *b, const PhysRallyRules *R, f
 /* After the car has moved: a locked engine turns with the wheels; then stalling, the starter and bump starts. */
 static inline void rally_clutch_settle(BuggyState *b, const PhysRallyRules *R, float v_new) {
     if (b->clutch_locked && b->gear != RALLY_GEAR_N) {
-        float ratio = (float)R->gear_ratio_milli(b->gear) * 0.001f * (float)R->final_drive_milli() * 0.001f;
+        float ratio = (float)R->gear_ratio_milli(b->gear) * 0.001f * (float)R->final_drive_milli() * 0.001f * street_car_k(b, STREET_GEAR);
         float dir = b->gear == 0 ? -1.0f : 1.0f;
         b->rpm = dir * v_new / ((float)R->wheel_radius_mm() * 0.001f) * ratio * (60.0f / (2.0f * RALLY_PI));
     }
@@ -267,9 +277,11 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     const PhysRallyRules *R = g_phys_rally_rules;
     if (!b || !b->active || !R || dt <= 0.0f) return;
     const float to_ms = RALLY_M_PER_UNIT / dt;          /* units/tick -> m/s */
-    const float m = (float)R->mass_kg();
+    const float m = (float)R->mass_kg() * street_car_k(b, STREET_MASS);
+    const float power = street_car_k(b, STREET_POWER);
     const float wr = (float)R->wheel_radius_mm() * 0.001f;
-    const float fd = (float)R->final_drive_milli() * 0.001f;
+    const float gearing = street_car_k(b, STREET_GEAR);
+    const float fd = (float)R->final_drive_milli() * 0.001f * gearing;
     const float idle = (float)R->idle_rpm();
     const float limiter = (float)R->limiter_rpm();
     const int ngear = R->gear_count();
@@ -314,7 +326,7 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
             if (down && b->gear > 0) target = b->gear - 1;
             if (target == 0 && fabsf(v) > 1.5f) target = b->gear;          /* no reverse on the move */
         } else {
-            float rpm_below = b->gear > 1 ? rally_rpm_for_gear(R, b->gear - 1, v) : 0.0f;
+            float rpm_below = b->gear > 1 ? rally_rpm_for_gear(R, b->gear - 1, v * gearing) : 0.0f;
             target = R->auto_gear(b->gear, (int)b->rpm, (int)rpm_below, (int)(fwd_throttle * 1000.0f));
         }
     }
@@ -345,10 +357,12 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     float ratio = b->gear == RALLY_GEAR_N ? 0.0f : (float)R->gear_ratio_milli(b->gear) * 0.001f * fd;
     float drive = 0.0f;
     if (clutch_mode) {
-        drive = rally_clutch_drive(b, R, v, throttle, shifting, grip_n, dt);
+        drive = rally_clutch_drive(b, R, v, throttle, shifting, grip_n, dt) * power;
+        if (drive > grip_n) drive = grip_n;
+        if (drive < -grip_n) drive = -grip_n;
     } else {
     /* ---- the engine ---- */
-    float wheel_rpm_engine = rally_rpm_for_gear(R, b->gear, v);
+    float wheel_rpm_engine = rally_rpm_for_gear(R, b->gear, v * gearing);
     float launch = (float)R->launch_rpm();
     float target_rpm;
     if (shifting) {
@@ -368,7 +382,7 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     /* ---- longitudinal forces (newtons along the nose) ---- */
     float eff = (float)R->drivetrain_eff_permille() * 0.001f;
     if (!shifting && throttle > 0.0f && b->rpm < limiter) {
-        drive = dir * throttle * (float)R->torque_nm((int)b->rpm) * ratio * eff / wr;
+        drive = dir * throttle * (float)R->torque_nm((int)b->rpm) * power * ratio * eff / wr;
     } else if (!shifting && throttle <= 0.0f && fabsf(v) > 0.5f) {
         /* engine braking: the engine's drag at these revs, back through the gear */
         drive = -(v > 0.0f ? 1.0f : -1.0f) * (float)R->engine_drag_nm((int)b->rpm) * ratio / wr;
@@ -383,12 +397,12 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     float brake_f = 0.0f;
     b->braking = (brake > 0.05f || in->handbrake) ? 1 : 0;
     if (brake > 0.0f || in->handbrake) {
-        float ask = (float)R->brake_g_permille() * 0.001f * m * RALLY_G * brake;
+        float ask = (float)R->brake_g_permille() * 0.001f * street_car_k(b, STREET_BRAKE) * m * RALLY_G * brake;
         if (in->handbrake) ask += 0.45f * m * RALLY_G;           /* the locked rears */
         if (ask > grip_n) ask = grip_n;
         brake_f = ask;
     }
-    float cda = (float)R->cda_milli() * 0.001f;
+    float cda = (float)R->cda_milli() * 0.001f * street_car_k(b, STREET_DRAG);
     float resist = 0.5f * RALLY_AIR_DENSITY * cda * v * v + (fabsf(v) > 0.05f ? roll * m * RALLY_G : 0.0f);
     float stop = brake_f + resist;                                  /* both only ever oppose motion */
     /* the rotating parts make the car heavier to accelerate only while the tyres hold: spinning wheels are decoupled from
@@ -408,7 +422,7 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
                ? (float)R->steer_on_milli() * 0.001f : (float)R->steer_off_milli() * 0.001f;
     float d = want - b->steer_wheel, step = rate * dt;
     b->steer_wheel += d > step ? step : (d < -step ? -step : d);
-    float lock = (float)R->steer_lock_mdeg((int)(fabsf(v_new) * 3.6f)) * 0.001f * (RALLY_PI / 180.0f);
+    float lock = (float)R->steer_lock_mdeg((int)(fabsf(v_new) * 3.6f)) * 0.001f * (RALLY_PI / 180.0f) * street_car_k(b, STREET_LOCK);
     float delta = b->steer_wheel * lock;
     /* the yaw the front wheels ask for, capped by what the tyres can corner at (with headroom: a rally car can be
        thrown past its grip, and the slide below is what happens then) */
@@ -416,7 +430,7 @@ static inline void simulate_rally_car_state(BuggyState *b, const RallyInput *in,
     /* slow corners get extra sideways grip (only sideways: the drive and the brakes keep mu), so a slow hairpin is not
        a boat; it fades out by 70 km/h (rally-low-speed-grip-permille) */
     const int street = buggy_sprung(b), kmh_i = (int)(fabsf(v_new) * 3.6f);
-    float mu_side = mu * (float)(street ? R->street_grip_permille(kmh_i, b->surface) : R->low_speed_grip_permille(kmh_i, b->surface)) * 0.001f;
+    float mu_side = mu * (float)(street ? R->street_grip_permille(kmh_i, b->surface) : R->low_speed_grip_permille(kmh_i, b->surface)) * 0.001f * street_car_k(b, STREET_GRIP);
     float headroom = (float)(street ? R->street_headroom_permille(kmh_i) : R->yaw_headroom_permille(kmh_i)) * 0.001f;
     float omega_cap = headroom * (mu_side * RALLY_G) / (fabsf(v_new) > 3.0f ? fabsf(v_new) : 3.0f);
     if (omega > omega_cap) omega = omega_cap;

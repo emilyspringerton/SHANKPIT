@@ -72,7 +72,7 @@ typedef struct { int mine, foe; unsigned wreck_ms; } CarMore;
 static const TapeField CAR[] = {
     AT(x), AT(y), AT(z), ANG(yaw), ANG(pitch), ANG(roll), SH(rpm), SH(steer_wheel),
     SH(vx), SH(vy), SH(vz), SH(steer), SH(throttle), SH(slip), I(gear), I(health),
-    I(active), I(id), I(scene_id), I(occupant_player_id), I(grounded), I(rally), I(livery), I(susp), I(braking), I(wheelspin), I(surface), I(stalled), I(shift_ticks), I(origin),
+    I(active), I(id), I(scene_id), I(occupant_player_id), I(grounded), I(rally), I(livery), I(susp), I(braking), I(wheelspin), I(surface), I(stalled), I(shift_ticks), I(origin), I(street),
     I1(mine), I1(foe), { "wreck_ms", offsetof(S1, wreck_ms), 1, TAPE_MS, 0, 0, 0 },
 };
 #undef S1

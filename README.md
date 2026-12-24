@@ -433,7 +433,12 @@ Space is the handbrake. Running things over scales with speed and counts as your
 70 % of a hit on your health and wears out. These cars have a long-travel **suspension** (`BuggyState.susp`,
 numbers in `rally_rules.prn`): they ride over bodies, kerbs and blocks up to about 1.2 m, and lean with the ground.
 Race cars are untouched by it.
-- **They blow up** (2026-12-22). Bullets, rockets, blasts and hard crashes all wear the hull (300). At a quarter it burns, with
+- **Six kinds** (2026-12-23, founder: "can we add a few new cars?"), the same one in the same street for a city: the rally car, and on its
+  wheels a hatchback (light, turns best, 170 km/h), a taxi, a pickup (heavy, strong, hull 400), a van (slowest, hull 440, hits hardest) and a
+  muscle car (0-140 in 6 s, 250 km/h). Mass, power, grip, gearing, hull, paint, shape and engine note are PARENA
+  `street_car_rules.prn` (`scripts/gen_street_car_rules.sh`); `apps/lobby/src/street_car_draw.c` draws them in the enemies' ink. **A car
+  keeps its paint whoever gets in.** `make test-bigo-cars` drives them all; `SHANKPIT_BIGO_CARSHOW=1` lines them up in front of you.
+- **They blow up** (2026-12-22). Bullets, rockets, blasts and hard crashes all wear the hull (300 on the rally car). At a quarter it burns, with
   a 5 s fuse and a GET OUT warning; at nothing it explodes. A blast hurts everything within 12 m, sets off cars beside it
   and pays you for what it kills. Five magnum rounds do it. Into a wall: 30 km/h is free, 70 costs about half the car,
   120 destroys it, throws you out and takes 45 health.

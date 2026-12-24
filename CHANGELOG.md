@@ -1,4 +1,11 @@
 ## 2026-12-23
+- feat(bigo): **five new cars in the streets, and a car stays the car it was when you get in.** Founder: "can we add a few new cars? also whenever we get in a car it makes it the same blue car its probably time to fix that bug".
+  - **The bug:** a car was painted by its own number while it was parked and by its driver's once somebody was in it, and you are always driver 0, the blue one. Its paint is its own now (`bigo_cars_paint`), and so are the sandbox buggy's colours, which had the same fault.
+  - **New:** a hatchback, a taxi, a pickup, a van and a muscle car, beside the rally car. Each has its own weight, power, grip, brakes, gearing, hull, engine note and paints; a heavy one shoves a light one aside. All in PARENA `street_car_rules.prn`. The rally car drives to the bit as before, in the street and in a race.
+  - All six are drawn in the same ink as the enemies and the guns, with wheels that turn. The Men still drive black.
+  - A recorded run keeps which car was which. Runs recorded before today show rally cars, as they were.
+  - fix(look): a street a car had blown up in turned from asphalt to pavement. A piece of broken ground keeps the surface it came off.
+  - `make test-bigo-cars` is 717 checks: every kind up every ramp, and the same car for a seed whoever drives. Seen in the Linux client only.
 - fix(bigo): **choosing a card no longer changes your gun.** Founder: "choosing a card should not change your gun". The card took the press of 1, 2 or 3, and the action bar, which reads held keys, took the same key for its slot. A key something on the screen has taken is now spent until you let go of it (`kb_host_spend`, `packages/simulation/keybind_host.h`), for any screen that takes one; the bar is dead while the cards are up. A run starts on the rifle: it used to start on whichever gun shared a number with the ultimate you picked.
 - feat(menu): **eight Asian languages: Simplified and Traditional Chinese, Japanese, Korean, Thai, Vietnamese, Indonesian, Hindi.** Founder: "can we get a thoughtful and demure collection of the asian languages added? korean and simplified chinese and the rest?". 13 now.
   - The buttons are three to a row, each name in its own letters. Everything that was in the first five languages is in these: the menu, all of BIG_O, RUNS and replays, the pause menu, the sword's hints.
