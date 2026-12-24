@@ -508,7 +508,9 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   `apps/lobby/src/city_lots.h` draws the rest): a suburb block is six or eight houses round an alley, boards in eight
   colours, pitched roofs, lawns, fences, garages, two of them open. A shopping patch has one petrol station (canopy, four
   pumps, a corner shop, a neon party shop, a row of small shops that are shut) and two supermarkets behind car parks,
-  open when they are in the blocks next to yours. Lamps, power poles with wires, hydrants, bins and leafy trees are
+  open when they are in the blocks next to yours. The pumps go up when shot, rammed or caught in a blast, and light each
+  other (`packages/simulation/bigo_pumps.c`); cars stand in the driveways and car parks, and they are yours for the taking.
+  Lamps, power poles with wires, hydrants, bins and leafy trees are
   `bigo_props.c` and `city_props.h`: drawn, not boxes, so they cost none of the cap, and you walk through them.
 - **Streaming (2026-12-22):** the city refreshes around you every 16 m you move, at any speed, and detail goes where it
   shows. A founder building starts as a shell, wears its own big walls and windows as you approach (biggest on screen

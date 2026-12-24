@@ -156,6 +156,14 @@ typedef struct {
     unsigned hero_hit_ms;                       /* one of them ran you down */
 } BigoCars;
 
+/* petrol pumps (bigo_pumps.c): those with something on the way to them, and what went up a moment ago that may have reached one */
+#define BIGO_PUMP_FUSES 12
+typedef struct {
+    struct { unsigned id, at_ms; unsigned char yours; } fuse[BIGO_PUMP_FUSES];     /* id 0: free */
+    struct { float x, y, z, reach; unsigned char yours; } heat[8]; int heats;
+    int blown, chain; unsigned last_ms;        /* chain: how many went up one off another, this time */
+} BigoPumps;
+
 /* the enemy scientists (bigo_rivals.h drives them) */
 #define BIGO_RIVALS_MAX 3
 enum { BIGO_PLAN_BREED = 0, BIGO_PLAN_HARVEST, BIGO_PLAN_HUNT, BIGO_PLAN_FLEE, BIGO_PLAN_ROAM };
@@ -272,6 +280,7 @@ typedef struct {
     int blade_hurt;                            /* a Man's blade has just been in him (sword_world.h) */
     unsigned char person[MAX_CLIENTS];         /* last frame: 0 no, 1 citizen, 2 Man, 3 Man at the wheel (alive) */
     BigoCars cars;
+    BigoPumps pumps;
     BigoRig rig; unsigned rig_hit_ms;          /* the boss of the nearest parking lot (bigo_rig.h); when he last hurt you */
     BigoDuck duck; unsigned duck_hit_ms;       /* the raid boss (bigo_duck.h); when he or his last hurt you */
     BigoTaxi taxi;                             /* fares (bigo_taxi.h) */
@@ -347,6 +356,13 @@ int  bigo_cars_ray(const BigoRun *r, const ServerState *s, float ox, float oy, f
 void bigo_cars_shoot(BigoRun *r, ServerState *s, int k, int amount);
 /* one of your explosions (a rocket, a grenade) near cars */
 void bigo_cars_splash(BigoRun *r, ServerState *s, float x, float y, float z, float radius, int amount);
+/* the bang itself, for a car or a pump: everybody within reach, the horde, the cars, the pumps */
+void bigo_burst(BigoRun *r, ServerState *s, float x, float y, float z, float reach, int full, int yours, int car, int rider, unsigned now_ms);
+/* petrol pumps: shot, rammed or caught in a blast one goes up like a car, and lights the next. tick is called by bigo_run_tick, before the cars' */
+void bigo_pumps_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms);
+void bigo_pumps_heat(BigoRun *r, float x, float y, float z, float reach, int yours);      /* something went up here */
+int  bigo_pumps_ray(const BigoCity *city, float ox, float oy, float oz, float dx, float dy, float dz, float max_dist, float *dist);   /* the pump a shot meets, -1 none */
+void bigo_pumps_shoot(BigoRun *r, const BigoCity *city, int pump, unsigned now_ms);
 int  bigo_cars_bump(const ServerState *s, float x, float y, float z);   /* physics.h's bump hook: a body lies there */
 
 int  bigo_run_tier(const BigoRun *r);              /* 0..3: what Q would fire now */

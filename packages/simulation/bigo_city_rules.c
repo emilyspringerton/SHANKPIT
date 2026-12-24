@@ -49,10 +49,12 @@ int bigo_yard_tree_pct();
 int bigo_house_siding_pm(int, int);
 int bigo_house_roof_pm(int, int);
 int bigo_lot_car_pct(int);
+int bigo_lot_car_max();
 int bigo_lot_car_kind(int, int);
 int bigo_shop_loot_pct(int);
 int bigo_pump_blast_u();
 int bigo_pump_damage();
+int bigo_pump_chain_u();
 int bigo_pump_fuse_ms(int);
 int bigo_pump_ram_kmh();
 
@@ -454,6 +456,10 @@ int bigo_lot_car_pct(int plan __attribute__((unused))) {
     }
 }
 
+int bigo_lot_car_max(void) {
+    return 4;
+}
+
 int bigo_lot_car_kind(int plan __attribute__((unused)), int roll __attribute__((unused))) {
     if ((plan == 1)) {
     return ((roll < 40) ? 1 : ((roll < 72) ? 3 : ((roll < 86) ? 5 : 4)));
@@ -476,6 +482,10 @@ int bigo_pump_blast_u(void) {
 
 int bigo_pump_damage(void) {
     return 170;
+}
+
+int bigo_pump_chain_u(void) {
+    return 38;
 }
 
 int bigo_pump_fuse_ms(int roll __attribute__((unused))) {

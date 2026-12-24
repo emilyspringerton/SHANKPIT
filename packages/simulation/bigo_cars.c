@@ -15,6 +15,7 @@
  * hatchback, a taxi, a pickup, a van, a muscle car. What each is like is PARENA street_car_rules.prn. */
 #include "bigo_run.h"
 #include "witness_ai.h"
+#include "../world/bigo_lots.h"
 
 #include <math.h>
 #include <string.h>
@@ -28,6 +29,7 @@ int bigo_car_hull(void);
 int street_car_kinds(void); int street_car_pick(int); int street_car_pm(int, int); int street_car_hull(int); int street_car_ram_pct(int); int street_car_top_cu(int); int street_car_paint(int, int);
 int bigo_car_block_pct(void);
 int bigo_car_max(void);
+int bigo_lot_car_max(void);
 int bigo_car_wreck_ms(void);
 int bigo_car_eject_damage(void);
 int bigo_car_shot_pct(void);
@@ -157,31 +159,14 @@ static void hurt_hero(BigoRun *r, ServerState *s, int amount, float ax, float az
     witness_ai_hurt_hero(s, amount, ax, az, now_ms);
 }
 
-static void blow_up(BigoRun *r, ServerState *s, int k, unsigned now_ms) {
-    BuggyState *b = &s->buggies[k];
+/* something went up at (x, y, z): everybody and everything within `reach`. car: the one it was, or -1; rider: who sat in it, or -1 */
+void bigo_burst(BigoRun *r, ServerState *s, float x, float y, float z, float reach, int full, int yours, int car, int rider, unsigned now_ms) {
     BigoCars *c = &r->cars;
-    PlayerState *h = &s->players[0];
-    float reach = (float)bigo_blast_m();
-    int full = bigo_blast_damage(), rider = b->occupant_player_id, foe = c->foe[k];
-    int yours = c->yours[k] || rider == 0;
-    b->occupant_player_id = -1;
-    c->foe[k] = 0;
-    c->foes_wrecked += foe > 0;
-    if (rider == 0) {   /* thrown clear of it */
-        h->in_vehicle = 0; h->vehicle_type = VEH_NONE;
-        h->y = b->y; h->vy = 0.5f;
-        if (now_ms >= r->will_until_ms) {
-            h->health -= bigo_car_eject_damage();
-            if (h->health <= 0) { h->health = 0; h->state = STATE_DEAD; }
-        }
-        bigo_run_toast(r, now_ms, "THE CAR IS GONE");
-    }
-    if (rider > 0 && rider < MAX_CLIENTS) s->players[rider].in_vehicle = 0;
     for (int i = 0; i < MAX_CLIENTS; i++) {
         PlayerState *p = &s->players[i];
         if (!p->active || p->state == STATE_DEAD || (i == 0 ? rider == 0 : !bigo_run_target_kind(s, i))) continue;
         if (p->in_vehicle && i != rider) continue;   /* in another car: the car takes it */
-        float dx = p->x - b->x, dy = p->y - b->y, dz = p->z - b->z, d = sqrtf(dx * dx + dy * dy + dz * dz);
+        float dx = p->x - x, dy = p->y - y, dz = p->z - z, d = sqrtf(dx * dx + dy * dy + dz * dz);
         float f = i == rider ? 1.0f : falloff(d, reach);
         if (f <= 0.0f) continue;
         int amount = i == rider ? 9999 : (int)((float)full * f);
@@ -198,20 +183,43 @@ static void blow_up(BigoRun *r, ServerState *s, int k, unsigned now_ms) {
     for (int i = 0; i < BIGO_CLONES_MAX; i++) {
         BigoClone *q = &r->clones[i];
         if (!q->active) continue;
-        float dx = q->x - b->x, dz = q->z - b->z, f = falloff(sqrtf(dx * dx + dz * dz), reach);
+        float dx = q->x - x, dz = q->z - z, f = falloff(sqrtf(dx * dx + dz * dz), reach);
         q->hp -= (int)((float)full * f);
     }
     for (int j = 0; j < MAX_BUGGIES; j++) {   /* the next one along: it goes up on the next tick */
         BuggyState *q = &s->buggies[j];
-        if (j == k || !c->mine[j] || !q->active || q->health <= 0) continue;
-        float dx = q->x - b->x, dy = q->y - b->y, dz = q->z - b->z;
+        if (j == car || !c->mine[j] || !q->active || q->health <= 0) continue;
+        float dx = q->x - x, dy = q->y - y, dz = q->z - z;
         float f = falloff(sqrtf(dx * dx + dy * dy + dz * dz), reach);
         if (f <= 0.0f) continue;
         lose(q, (int)((float)full * f) * bigo_blast_car_pct() / 100);
         q->vy += 0.2f * f;
         if (yours) c->yours[j] = 1;
     }
-    if (r->blast) r->blast(b->x, b->y + 1.0f, b->z, reach, now_ms);
+    bigo_pumps_heat(r, x, y, z, reach, yours);
+    if (r->blast) r->blast(x, y + 1.0f, z, reach, now_ms);
+}
+
+static void blow_up(BigoRun *r, ServerState *s, int k, unsigned now_ms) {
+    BuggyState *b = &s->buggies[k];
+    BigoCars *c = &r->cars;
+    PlayerState *h = &s->players[0];
+    int rider = b->occupant_player_id, foe = c->foe[k];
+    int yours = c->yours[k] || rider == 0;
+    b->occupant_player_id = -1;
+    c->foe[k] = 0;
+    c->foes_wrecked += foe > 0;
+    if (rider == 0) {   /* thrown clear of it */
+        h->in_vehicle = 0; h->vehicle_type = VEH_NONE;
+        h->y = b->y; h->vy = 0.5f;
+        if (now_ms >= r->will_until_ms) {
+            h->health -= bigo_car_eject_damage();
+            if (h->health <= 0) { h->health = 0; h->state = STATE_DEAD; }
+        }
+        bigo_run_toast(r, now_ms, "THE CAR IS GONE");
+    }
+    if (rider > 0 && rider < MAX_CLIENTS) s->players[rider].in_vehicle = 0;
+    bigo_burst(r, s, b->x, b->y, b->z, (float)bigo_blast_m(), bigo_blast_damage(), yours, k, rider, now_ms);
     b->vy = 0.35f;   /* the shell jumps */
 }
 
@@ -402,6 +410,31 @@ static int street_has_car(const BigoCars *c, const ServerState *s, unsigned key,
     return 0;
 }
 
+/* and in the driveways and the car parks round you (bigo_lots.c says where, and what), the nearest first */
+static void park_lots(BigoCars *c, ServerState *s, const BigoCity *city, unsigned now_ms) {
+    const PlayerState *h = &s->players[0];
+    int hx = bigo_city_block_of(city, h->x), hz = bigo_city_block_of(city, h->z), live = 0;
+    for (int k = 0; k < MAX_BUGGIES; k++) live += c->mine[k] && s->buggies[k].active && c->home[k] && !c->foe[k];
+    while (live < bigo_car_max() + bigo_lot_car_max()) {
+        BigoCarSpot best = { 0 }; float bd = 1e18f; int slot = -1;
+        for (int k = 0; k < MAX_BUGGIES && slot < 0; k++) if (!s->buggies[k].active) slot = k;
+        if (slot < 0) return;
+        for (int n = 0; n < 9; n++) {
+            BigoCarSpot q[16]; int m = bigo_city_car_spots(city, hx - 1 + n % 3, hz - 1 + n / 3, q, 16);
+            for (int i = 0; i < m; i++) {
+                float dx = q[i].x - h->x, dz = q[i].z - h->z, d2 = dx * dx + dz * dz;
+                if (d2 > bd || d2 > 230.0f * 230.0f || (c->opened && d2 < 90.0f * 90.0f) || street_has_car(c, s, q[i].key, now_ms)) continue;
+                int near_ = 0;      /* somebody has left one there */
+                for (int k = 0; k < MAX_BUGGIES && !near_; k++) near_ = s->buggies[k].active && fabsf(s->buggies[k].x - q[i].x) < 9.0f && fabsf(s->buggies[k].z - q[i].z) < 9.0f;
+                if (!near_) { best = q[i]; bd = d2; }
+            }
+        }
+        if (bd > 1e17f) return;
+        park(c, s, slot, best.key, best.kind, 2 + street_car_paint(best.kind, (int)(best.h % 97u)), best.x, best.y, best.z, best.yaw);
+        live++;
+    }
+}
+
 static void park_streets(BigoCars *c, ServerState *s, const BigoCity *city, unsigned seed, unsigned now_ms) {
     const PlayerState *h = &s->players[0];
     int live = 0;
@@ -427,6 +460,7 @@ static void park_streets(BigoCars *c, ServerState *s, const BigoCity *city, unsi
                 park(c, s, slot, key, kind, 2 + street_car_paint(kind, (int)((hh >> 17) % 97u)), x, y, z, axis ? 180.0f : 270.0f);
                 live++;
             }
+    park_lots(c, s, city, now_ms);
     c->opened = 1;
 }
 

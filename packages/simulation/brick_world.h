@@ -225,6 +225,8 @@ static inline int brick_world_kind_for_material(const char *name) {
     if (strcmp(name, "tile") == 0) return BF_KIND_BRICK;
     if (strcmp(name, "marble") == 0) return BF_KIND_CONCRETE;
     if (strcmp(name, "plaster") == 0) return BF_KIND_CONCRETE;
+    if (strcmp(name, "clapboard") == 0) return BF_KIND_WOOD;        /* BIG_O's houses and shops (packages/world/bigo_lots.c) */
+    if (strcmp(name, "stucco") == 0) return BF_KIND_CONCRETE;
     return -1;
 }
 

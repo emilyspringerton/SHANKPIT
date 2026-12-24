@@ -346,6 +346,7 @@ int bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoC
             unsigned id = (unsigned)a[0] << 16 | (unsigned)a[1];
             if (c->taken_count < BIGO_CITY_TAKEN_MAX) c->taken[c->taken_count++] = id;
             for (int i = 0; i < c->pickup_count; i++) if (c->pickups[i].id == id) c->pickups[i].taken = 1;
+            for (int i = 0; i < c->pump_count; i++) if (c->pumps[i].id == id) c->pumps[i].gone = 1;
             break; }
         default: break;
         }

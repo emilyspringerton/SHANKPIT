@@ -34,10 +34,36 @@ static void lot_rect_side(const BigoFrame *f, float u, float v0, float v1, float
 }
 static float lot_far(const BigoFrame *f, float u, float v) { float x, z; bigo_frame_at(f, u, v, &x, &z); x -= g_prop_cam[0]; z -= g_prop_cam[2]; return sqrtf(x * x + z * z); }
 
+/* a house somebody has shot at: what is left of its walls. NULL = it is whole */
+static short g_lot_left[700]; static int g_lot_left_n = -1;
+static void lot_look_at(const BigoHouse *h) {
+    float x, z, r = (h->w > h->d ? h->w : h->d) * 0.5f + 14.0f; int broken = 0;
+    g_lot_left_n = -1;
+    if (map_count <= g_custom_level_authored + 1) return;
+    bigo_frame_at(&h->at, h->u, h->v + h->d * 0.5f, &x, &z);
+    for (int i = 1; i <= g_custom_level_authored && !broken; i++) broken = g_custom_level_hidden[i] && fabsf(map_geo[i].x - x) < r && fabsf(map_geo[i].z - z) < r && map_geo[i].y > h->at.oy;
+    if (!broken) return;
+    g_lot_left_n = 0;
+    for (int i = 1; i < map_count && i < CUSTOM_LEVEL_SLOT_CAP && g_lot_left_n < 700; i++)
+        if (!g_custom_level_hidden[i] && fabsf(map_geo[i].x - x) < r && fabsf(map_geo[i].z - z) < r && map_geo[i].y > h->at.oy) g_lot_left[g_lot_left_n++] = (short)i;
+}
+/* is there still wall here? (u, v) on its face; in_u, in_v: the way in */
+static int lot_wall(const BigoFrame *f, float u, float v, float y, float in_u, float in_v) {
+    float x, z;
+    if (g_lot_left_n < 0) return 1;
+    bigo_frame_at(f, u + in_u * 0.35f, v + in_v * 0.35f, &x, &z);
+    for (int k = 0; k < g_lot_left_n; k++) { const Box *b = &map_geo[g_lot_left[k]]; if (fabsf(x - b->x) <= b->w * 0.5f && fabsf(z - b->z) <= b->d * 0.5f && fabsf(f->oy + y - b->y) <= b->h * 0.5f) return 1; }
+    return 0;
+}
+
 /* a sash window: frame, glass with the sky in it, the bars. where: 0 front (at v), 1 back (at v), 2 the +u side (at u), 3 the -u side */
 static void lot_window(const BigoFrame *f, int where, float at, float mid, float y, float w, float h, float dist, float night, unsigned hh) {
     static const float frame[3] = { 0.93f, 0.92f, 0.88f }, dark[3] = { 0.15f, 0.19f, 0.23f }, sky[3] = { 0.38f, 0.47f, 0.52f }, warm[3] = { 1.0f, 0.80f, 0.42f };
     float o = where == 1 || where == 2 ? 0.10f : -0.10f, lit = night > 0.4f && prop_deal(hh, 31) < 0.42f;
+    for (int e = -1; e <= 1; e++) {       /* its middle and two corners */
+        float s = mid + (float)e * w * 0.45f, h_ = y + h * (0.5f + 0.45f * (float)e);
+        if (!(where < 2 ? lot_wall(f, s, at, h_, 0, where ? -1.0f : 1.0f) : lot_wall(f, at, s, h_, where == 2 ? -1.0f : 1.0f, 0))) return;
+    }
     #define PANE(OUT, M, HW, Y0, Y1, C, L) do { if (where == 0) lot_rect(f, at + o * (OUT), (M) - (HW), (M) + (HW), Y0, Y1, C, L); else if (where == 1) lot_rect_back(f, at + o * (OUT), (M) - (HW), (M) + (HW), Y0, Y1, C, L); \
         else lot_rect_side(f, at + o * (OUT), (M) - (HW), (M) + (HW), Y0, Y1, where == 2, C, L); } while (0)
     if (dist < 260.0f) PANE(1.0f, mid, w * 0.5f + 0.45f, y - 0.45f, y + h + 0.45f, frame, 1);
@@ -50,6 +76,7 @@ static void lot_window(const BigoFrame *f, int where, float at, float mid, float
 }
 static void lot_door(const BigoFrame *f, float v, float u, float w, float h, const float rgb[3], int back) {
     static const float frame[3] = { 0.93f, 0.92f, 0.88f }, brass[3] = { 0.80f, 0.64f, 0.24f }, glass[3] = { 0.20f, 0.26f, 0.30f };
+    if (!lot_wall(f, u, v, h * 0.5f, 0, back ? -1.0f : 1.0f)) return;
     float o = back ? 0.1f : -0.1f; void (*r)(const BigoFrame *, float, float, float, float, float, const float *, int) = back ? lot_rect_back : lot_rect;
     r(f, v + o, u - w * 0.5f - 0.5f, u + w * 0.5f + 0.5f, 0, h + 0.5f, frame, 1); r(f, v + o * 1.7f, u - w * 0.5f, u + w * 0.5f, 0, h, rgb, 1);
     r(f, v + o * 2.3f, u - w * 0.28f, u + w * 0.28f, h * 0.62f, h * 0.90f, glass, 1); r(f, v + o * 2.6f, u + w * 0.32f, u + w * 0.42f, h * 0.42f, h * 0.48f, brass, 1);
@@ -84,6 +111,7 @@ static void city_house(const BigoHouse *q, int whole, float night) {
         lot_rect_side(f, u1 + o, v0 - 1.6f, v1 + 1.6f, y0, y1, 1, trim, 1); lot_rect_side(f, u0 - o, v0 - 1.6f, v1 + 1.6f, y0, y1, 0, trim, 1);
     }
     if (!whole) return;
+    lot_look_at(q);
     float ww = 4.4f, wh = 6.0f, cols = q->w > 29.0f ? 3.0f : 2.0f;
     for (int s = 0; s < q->storeys; s++) {
         float y = s ? 14.0f : 3.2f;
@@ -104,12 +132,12 @@ static void city_house(const BigoHouse *q, int whole, float night) {
         float u = e ? q->u + (q->u - q->door) : q->door; void (*r)(const BigoFrame *, float, float, float, float, float, const float *, int) = e ? lot_rect_back : lot_rect; float v = e ? v1 + 0.1f : v0 - 0.1f;
         r(f, v, u - 3.9f, u - 3.25f, 0, 9.9f, trim, 1); r(f, v, u + 3.25f, u + 3.9f, 0, 9.9f, trim, 1); r(f, v, u - 3.9f, u + 3.9f, 9.2f, 9.9f, trim, 1);
     }
-    if (dist < 240.0f) for (int e = 0; e < 2; e++) {           /* corner boards */
+    if (dist < 240.0f && g_lot_left_n < 0) for (int e = 0; e < 2; e++) {           /* corner boards */
         float u = e ? u1 : u0, in = e ? -0.9f : 0.9f;
         lot_rect(f, v0 - 0.08f, fminf(u, u + in), fmaxf(u, u + in), 0, q->eaves, trim, 1); lot_rect_back(f, v1 + 0.08f, fminf(u, u + in), fmaxf(u, u + in), 0, q->eaves, trim, 1);
         lot_rect_side(f, u + (e ? 0.08f : -0.08f), v0, v0 + 0.9f, 0, q->eaves, e, trim, 1); lot_rect_side(f, u + (e ? 0.08f : -0.08f), v1 - 0.9f, v1, 0, q->eaves, e, trim, 1);
     }
-    if (q->garage) {
+    if (q->garage && lot_wall(f, q->gu, q->gv, 4.0f, 0, 1.0f)) {
         lot_rect(f, q->gv - 0.1f, q->gu - 5.0f, q->gu + 5.0f, 0, 8.4f, trim, 1); lot_rect(f, q->gv - 0.18f, q->gu - 4.5f, q->gu + 4.5f, 0, 7.9f, white, 1);
         if (dist < 160.0f) { static const float seam[3] = { 0.60f, 0.60f, 0.58f }; for (int i = 1; i < 4; i++) lot_rect(f, q->gv - 0.24f, q->gu - 4.5f, q->gu + 4.5f, 1.97f * (float)i - 0.12f, 1.97f * (float)i + 0.08f, seam, 1); }
     }
@@ -267,7 +295,7 @@ static void city_lots_draw(const RetroLightingState *lighting, const float *cam)
         for (int k = 0; k < g_lot[i].houses; k++) {
             BigoHouse h = g_lot[i].house[k]; int j = g_lot[i].body[k];
             if (abs(i % 7 - 3) > 1 || abs(i / 7 - 3) > 1) h.open = 0;         /* as bigo_lots.c has it */
-            city_house(&h, j && !g_custom_level_hidden[j], night);
+            city_house(&h, j, night);
         }
         if (g_lot[i].strip) city_strip(&g_lot[i].lot, night);
     }

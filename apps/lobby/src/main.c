@@ -5251,6 +5251,10 @@ static void bigo_on_hitscan(int scene_id, float ox, float oy, float oz, float dx
     int egg = bigo_duck_egg_ray(&g_bigo.duck, SDL_GetTicks(), ox, oy, oz, dx, dy, dz, range, &at);      /* an egg of THE DUCK's */
     if (egg) range = at;
     int k = blade ? -1 : bigo_cars_ray(&g_bigo, &local_state, ox, oy, oz, dx, dy, dz, range, &at);
+    if (k < 0 && !egg && !blade) {      /* a petrol pump: a box of the level's, so the shot stops at its face */
+        int pump = bigo_pumps_ray(&g_bigo_city, ox, oy, oz, dx, dy, dz, range + 0.6f, &at);
+        if (pump >= 0) { bigo_pumps_shoot(&g_bigo, &g_bigo_city, pump, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; return; }
+    }
     if (k < 0 && egg) { bigo_duck_hit_egg(&g_bigo, egg, WPN_STATS[weapon].dmg, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; }
     if (k < 0) return;
     int dmg = WPN_STATS[weapon].dmg;
@@ -5266,6 +5270,7 @@ static void bigo_on_blast(int scene_id, float x, float y, float z, float radius,
         const PlayerState *lp = &local_state.players[0];
         audio_play_explosion(x, y, z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f);   /* a rocket, a grenade (a car's own blast plays itself) */
         bigo_cars_splash(&g_bigo, &local_state, x, y, z, radius, damage);
+        bigo_pumps_heat(&g_bigo, x, y, z, radius * 1.25f, 1);
         bigo_duck_splash(&g_bigo, x, y, z, radius, damage, SDL_GetTicks());
         int rig = bigo_rig_splash(&g_bigo.rig, x, y, z, radius, damage);
         if (rig > 0 && g_bigo.rig.slot) { bigo_run_hit(&g_bigo, &local_state, g_bigo.rig.slot, rig, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; }

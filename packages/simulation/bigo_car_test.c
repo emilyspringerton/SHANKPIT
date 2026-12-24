@@ -8,6 +8,7 @@
 #include "../common/physics.h"
 #include "rally_rules_host.h"
 #include "bigo_run.h"
+#include "../world/bigo_lots.h"
 #include "witness_ai.h"
 #include "day_night_clock.h"
 #include "zombie_values.h"
@@ -23,7 +24,7 @@ static int g_fail, g_checks;
 
 int street_car_kinds(void); int street_car_pick(int); int street_car_pm(int, int); int street_car_hull(int); int street_car_ram_pct(int); int street_car_voice_pm(int); int street_car_top_cu(int);
 int street_car_paint(int, int); int street_paint_pm(int, int); int street_car_wheel(int, int); char *street_car_shape(int); char *street_car_sign(int);
-int rally_mass_kg(void);
+int rally_mass_kg(void); int bigo_car_max(void); int bigo_lot_car_max(void); int bigo_pump_ram_kmh(void);
 static const char *const NAME[] = { "rally car", "hatchback", "taxi", "pickup", "van", "muscle car" };
 
 static CustomLevelData L;
@@ -486,6 +487,98 @@ int main(void) {
             printf("   seed %u: %d came, nearest %.0f, %s after %.0f s, %d crashed to bits\n", seed, R.cars.foes_came, best, R.cars.hero_hit_ms ? "hit you" : "no hit", (t - a0) / 1000.0, R.cars.foes_wrecked);
         }
         CHECK(came == 6 && reached >= 5 && stuck == 0, "in 6 cities: %d sent one, %d reached you, %d wrecked, %d stuck", came, reached, blown, stuck);
+    }
+
+    printf("== driveways and car parks ==\n");
+    {
+        int spots = 0, bad = 0, on = 0, kinds[6] = { 0 }, runs = 0, most = 0, lots = 0, early = 0, inside = 0;
+        for (unsigned seed = 1; seed <= 24; seed++) {
+            bigo_city_init(&C, seed * 7919u);
+            for (int bz = -3; bz <= 3; bz++) for (int bx = -3; bx <= 3; bx++) {
+                BigoCarSpot q[16]; int m = bigo_city_car_spots(&C, bx, bz, q, 16); float x0 = (float)(bx * C.pitch) + 14.0f, z0 = (float)(bz * C.pitch) + 14.0f, y;
+                for (int i = 0; i < m; i++) {
+                    spots++; if (q[i].kind >= 0 && q[i].kind < 6) kinds[q[i].kind]++; else bad++;
+                    on += bigo_city_street_y(&C, q[i].x, q[i].z, &y);
+                    if (q[i].x < x0 + 4 || q[i].x > x0 + 176 || q[i].z < z0 + 4 || q[i].z > z0 + 176 || fabsf(q[i].y - bigo_city_ground_y(&C, q[i].x, q[i].z)) > 0.01f) bad++;
+                    for (int j = 0; j < i; j++) if (q[j].key == q[i].key || ((q[j].x - q[i].x) * (q[j].x - q[i].x) + (q[j].z - q[i].z) * (q[j].z - q[i].z) < 36.0f)) bad++;
+                }
+            }
+            if (seed > 8) continue;
+            bigo_city_build(&C, &L, 0, 0); load(); fresh_run(t, 0); bigo_city_spawn(&C, &h->x, &h->y, &h->z);
+            bigo_run_tick(&R, &S, &C, t += 16);
+            int had[MAX_BUGGIES];
+            for (int k = 0; k < 1500; k++) {      /* a walk down the street: nothing appears near */
+                for (int i = 0; i < MAX_BUGGIES; i++) had[i] = S.buggies[i].active;
+                h->z += 0.35f; h->health = R.hero_hp_last = 100; h->state = STATE_ALIVE; float y; if (bigo_city_street_y(&C, h->x, h->z, &y)) h->y = y;
+                bigo_run_tick(&R, &S, &C, t += 16); R.xp = 0;
+                int live = 0;
+                for (int i = 0; i < MAX_BUGGIES; i++) if (S.buggies[i].active) {
+                    float dx = S.buggies[i].x - h->x, dz = S.buggies[i].z - h->z; live++; early += !had[i] && dx * dx + dz * dz < 85.0f * 85.0f;
+                }
+                if (live > most) most = live;
+            }
+            for (int i = 0; i < MAX_BUGGIES; i++) if (S.buggies[i].active && (R.cars.home[i] & 0xC0000000u) == 0xC0000000u) {
+                BuggyState *b_ = &S.buggies[i]; float x_ = b_->x, z_ = b_->z, y_ = b_->y; lots++;
+                for (int k = 0; k < 90; k++) drive(b_, 0, 0);
+                inside += fabsf(b_->x - x_) + fabsf(b_->z - z_) > 0.5f || fabsf(b_->y - y_) > 0.5f;
+            }
+            runs++;
+        }
+        CHECK(spots > 300 && !bad && !on, "%d places over 24 cities, %d wrong, %d in the street", spots, bad, on);
+        CHECK(kinds[1] && kinds[2] && kinds[3] && kinds[4] && kinds[5], "every kind but the rally car (%d %d %d %d %d)", kinds[1], kinds[2], kinds[3], kinds[4], kinds[5]);
+        CHECK(!early && most <= bigo_car_max() + bigo_lot_car_max() && lots > 4 && !inside, "in %d runs: %d at once, %d in lots, %d appeared near you, %d stand in something", runs, most, lots, early, inside);
+    }
+
+    printf("== petrol ==\n");
+    {
+        BigoStrip q; int bx = 0, bz = 0, found = 0;
+        for (unsigned seed = 1; seed < 400 && !found; seed++) { bigo_city_init(&C, seed); if (bigo_block_strip(&C, 0, 0, &q) && q.plan == BIGO_PLAN_PETROL) found = 1; }
+        float mx = (float)C.pitch * 0.5f, mz = mx, x, y, z;
+        #define STATION() do { C.taken_count = 0; bigo_city_build_at(&C, &L, mx, mz); load(); fresh_run(t += 5000, 0); bigo_run_tick(&R, &S, &C, t += 16); \
+            for (int i = 0; i < MAX_BUGGIES; i++) { S.buggies[i].active = 0; R.cars.mine[i] = 0; } R.cars.next_park_ms = t + 9999999u; } while (0)
+        CHECK(found, "a petrol station somewhere");
+        STATION();
+        int mine[4] = { -1, -1, -1, -1 }, pumps = 0;
+        for (int k = 0; k < C.pump_count; k++) for (int i = 0; i < 4; i++) { bigo_frame_at(&q.at, q.pu[i], q.pv[i], &x, &z); if (fabsf(C.pumps[k].x - x) < 0.1f && fabsf(C.pumps[k].z - z) < 0.1f) { mine[i] = k; pumps++; } }
+        CHECK(pumps == 4, "four pumps (%d)", pumps);
+        const BigoPump *p = &C.pumps[mine[0]]; y = p->y + 3.0f;
+        float at = 0;
+        CHECK(bigo_pumps_ray(&C, p->x, y, p->z - 12.0f, 0, 0, 1, 40.0f, &at) >= 0 && at > 9.0f && at < 12.0f, "a shot meets it (%.1f)", at);
+        CHECK(bigo_pumps_ray(&C, p->x, y + 5.0f, p->z - 12.0f, 0, 0, 1, 40.0f, &at) < 0, "over it, it does not");
+        h->x = p->x; h->z = p->z - 70.0f; h->y = p->y;                 /* you, well back */
+        if (fabsf(p->z - 70.0f - q.at.oz) < 4) h->z -= 10;
+        int z1 = witness_ai_spawn_zombie(&S, p->x + 5.0f, p->y, p->z + 3.0f, t), z2 = witness_ai_spawn_zombie(&S, p->x + 90.0f, p->y, p->z, t);
+        bigo_run_tick(&R, &S, &C, t += 16);
+        S.players[z1].x = p->x + 5.0f; S.players[z1].z = p->z + 3.0f; S.players[z2].x = p->x + 90.0f; S.players[z2].z = p->z;
+        int kills = R.kills, hp2 = S.players[z2].health; unsigned t0 = t;
+        bigo_pumps_shoot(&R, &C, mine[0], t);
+        bigo_run_tick(&R, &S, &C, t += 16);
+        CHECK(C.pumps[mine[0]].gone && R.pumps.blown == 1 && g_blasts == 1, "shot, it goes up at once (%d gone)", R.pumps.blown);
+        CHECK(bigo_city_needs_refresh(&C, mx, mz), "and the city wants to be drawn again");
+        while (t - t0 < 2500u) { bigo_run_tick(&R, &S, &C, t += 16); h->health = R.hero_hp_last = 100; R.xp = 0; }
+        CHECK(R.pumps.blown == 4 && g_blasts == 4, "and the other three after it (%d)", R.pumps.blown);
+        CHECK(R.kills == kills + 1 && S.players[z1].state == STATE_DEAD && S.players[z2].health == hp2, "the one beside it is yours (%d), the one ninety off never felt it", R.kills - kills);
+        bigo_city_build_at(&C, &L, mx, mz);
+        int back = 0; for (int k = 0; k < C.pump_count; k++) for (int i = 0; i < 4; i++) { bigo_frame_at(&q.at, q.pu[i], q.pv[i], &x, &z); back += fabsf(C.pumps[k].x - x) < 0.1f && fabsf(C.pumps[k].z - z) < 0.1f && !C.pumps[k].gone; }
+        CHECK(!back && bigo_pumps_ray(&C, p->x, y, p->z - 12.0f, 0, 0, 1, 40.0f, &at) < 0, "they stay gone when the city is built again (%d back)", back);
+        /* driven into */
+        for (int fast = 0; fast < 2; fast++) {
+            STATION();
+            float rad, yaw = 0, sx, sz; bigo_frame_at(&q.at, q.pu[0], q.pv[0] - 40.0f, &sx, &sz);
+            for (yaw = 0; yaw < 360; yaw += 90) { rad = -yaw * 0.0174533f; if (sinf(rad) * (C.pumps[mine[0]].x - sx) - cosf(rad) * (C.pumps[mine[0]].z - sz) > 30.0f) break; }
+            bigo_frame_at(&q.at, q.pu[0], q.pv[0] - 16.0f, &sx, &sz);
+            car(&S.buggies[0], sx, p->y, sz, yaw, 1); S.buggies[0].scene_id = SCENE_CUSTOM_LEVEL; R.cars.mine[0] = 1; S.buggies[0].health = 5000; h->x = sx; h->z = sz; h->y = p->y;
+            float v = (fast ? 60.0f : 9.0f) / 112.5f; rad = -yaw * 0.0174533f;
+            seat(&S.buggies[0]); S.buggies[0].vx = sinf(rad) * v; S.buggies[0].vz = -cosf(rad) * v;
+            for (int k = 0; k < 160; k++) { tick_cars(); bigo_run_tick(&R, &S, &C, t += 16); h->health = R.hero_hp_last = 100; h->state = STATE_ALIVE; R.xp = 0; }
+            CHECK(fast ? R.pumps.blown == 4 : R.pumps.blown == 0, "driven into at %d km/h: %d went up", fast ? 60 : 9, R.pumps.blown);
+        }
+        /* and a car that goes up beside one */
+        STATION(); bigo_frame_at(&q.at, q.pu[0] - 14.0f, q.pv[0], &x, &z);
+        car(&S.buggies[0], x, p->y, z, 0, 1); S.buggies[0].scene_id = SCENE_CUSTOM_LEVEL; R.cars.mine[0] = 1; h->x = p->x; h->z = p->z - 90.0f; S.buggies[0].health = 0;
+        for (int k = 0; k < 160; k++) { bigo_run_tick(&R, &S, &C, t += 16); h->health = R.hero_hp_last = 100; h->state = STATE_ALIVE; }
+        CHECK(R.pumps.blown == 4, "a car blown up on the forecourt takes the pumps with it (%d)", R.pumps.blown);
+        (void)bx; (void)bz;
     }
 
     printf("\n%d checks, %d failures\n", g_checks, g_fail);
