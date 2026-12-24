@@ -11,13 +11,13 @@
 #include <string.h>
 
 int story_home_block_x(void); int story_home_block_z(void); int story_home_house(void); int story_first_hour(void); int story_wake_hour(void); int story_sleep_to(int);
-int story_has(int, int); int story_secs(int); int story_zombies(int, int); int story_citizens(int); int story_men_idle(int);
-int story_crime(int); int story_heat_max(void); int story_stars(int); int story_star_at(int); int story_cool(int); int story_cool_after_ms(void); int story_blind_after_ms(void);
+int story_has(int, int, int); int story_secs(int); int story_zombies(int, int); int story_citizens(int); int story_men_idle(int);
+int story_crime(int); int story_heat_max(void); int story_nose(int, int); int story_men_eyes(int, int); int story_told_heat(int); int story_shot_excuse_u(void); int story_stars(int); int story_star_at(int); int story_cool(int); int story_cool_after_ms(void); int story_blind_after_ms(void);
 int story_purse(void); int story_fare_cash(int); int story_crate_cash(void); int story_shrine_cash(void); int story_wallet_cash(int); int story_boss_cash(void); int story_bill(int); int story_owned(int);
 int job_count(void); int story_good_price(int); int story_shelf(int, int); int story_guns(void); int story_car_kind(void); int story_car_paint(void); int story_car_near(void); int traffic_parked(void); int street_car_kinds(void); int story_gun_order(int); int story_heal(void);
 
 static int phase_of(const ServerState *s) { return (int)day_night_clock_phase(&s->story_clock); }
-int bigo_story_has(const BigoRun *r, const ServerState *s, int what) { return !r->story.on || story_has(what, phase_of(s)); }
+int bigo_story_has(const BigoRun *r, const ServerState *s, int what) { return !r->story.on || story_has(what, phase_of(s), r->story.day); }
 int bigo_story_price(int good) { return story_good_price(good); }
 int bigo_story_owns(const BigoRun *r, int w) { return !r->story.on ? w != WPN_MISSILE || r->launcher : w >= 0 && w < MAX_WEAPONS && (r->story.owns >> w & 1u); }
 int bigo_story_sleep_to(const ServerState *s) { return story_sleep_to(day_night_clock_minute_of_day(&s->story_clock) / 60); }
@@ -170,6 +170,22 @@ void bigo_story_wanted(BigoRun *r, float x, float y, float z, int stars, unsigne
     if (t->heat < at) t->heat = at;
     t->seen_ms = now_ms; t->last_x = x; t->last_y = y; t->last_z = z;
 }
+void bigo_story_told(BigoRun *r, float x, float y, float z, int stars, unsigned now_ms) {
+    BigoStory *t = &r->story; int at = story_told_heat(stars);
+    if (t->heat >= at) return;                                             /* they are after you already */
+    t->heat = at; t->last_x = x; t->last_y = y; t->last_z = z;
+    t->seen_ms = now_ms - (unsigned)story_blind_after_ms() - 1u;
+}
+static void noses(const BigoStory *t, int phase) {
+    WitnessNoses n = { (float)story_nose(phase, 0), (float)story_nose(phase, 1), (float)story_nose(phase, 2), (float)story_nose(phase, 3), story_nose(phase, 4), (float)story_nose(phase, 5), story_nose(phase, 6), story_nose(phase, 7), story_nose(phase, 8), story_nose(phase, 9) };
+    (void)t; witness_ai_set_noses(&n);
+}
+/* one of the dead near enough that nobody asks why you fired */
+static int excused(const ServerState *s) {
+    const PlayerState *h = &s->players[0]; float most = (float)story_shot_excuse_u();
+    for (int i = 1; i < MAX_CLIENTS; i++) { int k = bigo_run_target_kind(s, i); float dx = s->players[i].x - h->x, dz = s->players[i].z - h->z; if (k != 0 && k != 3 && k != 4 && dx * dx + dz * dz < most * most) return 1; }
+    return 0;
+}
 static void heat_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt) {
     BigoStory *t = &r->story; const PlayerState *h = &s->players[0];
     #define NEW(NOW, WAS, WHAT) for (; t->WAS < (NOW); t->WAS++) bigo_story_crime(r, s, WHAT, now_ms)
@@ -180,14 +196,17 @@ static void heat_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt) {
     #undef NEW
     /* a gun, where somebody hears it */
     int w = h->current_weapon, gun = w == WPN_MAGNUM || w == WPN_AR || w == WPN_SHOTGUN || w == WPN_SNIPER || w == WPN_MISSILE;
-    if (gun && h->is_shooting > 0 && !h->in_vehicle && now_ms - t->shot_ms > 700u)
+    if (gun && h->is_shooting > 0 && !h->in_vehicle && now_ms - t->shot_ms > 700u && !excused(s))
         for (int i = 1; i < MAX_CLIENTS; i++) {
             int k = bigo_run_target_kind(s, i); float dx = s->players[i].x - h->x, dz = s->players[i].z - h->z;
             if ((k == 3 || k == 4) && dx * dx + dz * dz < 60.0f * 60.0f) { t->shot_ms = now_ms; bigo_story_crime(r, s, BIGO_CRIME_SHOT, now_ms); break; }
         }
     /* do they see you: on foot, or from a car */
     int seen = witness_ai_men_watching(s) > 0;
-    for (int k = 0; k < MAX_BUGGIES && !seen; k++) if (r->cars.foe[k]) { float dx = s->buggies[k].x - h->x, dz = s->buggies[k].z - h->z; seen = dx * dx + dz * dz < 75.0f * 75.0f; }
+    for (int k = 0; k < MAX_BUGGIES && !seen; k++) if (r->cars.foe[k]) {
+        float dx = s->buggies[k].x - h->x, dz = s->buggies[k].z - h->z, far_ = t->blind ? (float)story_men_eyes(phase_of(s), 1) : 75.0f;
+        seen = dx * dx + dz * dz < far_ * far_ && witness_ai_clear_between(&s->players[r->cars.foe[k]], h);
+    }
     if (seen && t->stars > 0) { t->seen_ms = now_ms; t->last_x = h->x; t->last_y = h->y; t->last_z = h->z; }
     unsigned lost = now_ms - t->seen_ms;
     t->blind = t->stars > 0 && lost > (unsigned)story_blind_after_ms();
@@ -210,7 +229,7 @@ void bigo_story_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms
     BigoStory *t = &r->story; PlayerState *h = &s->players[0];
     if (!t->on) return;
     t->secs = story_secs(t->day);
-    witness_ai_set_zombie_target(story_zombies(phase_of(s), t->day));
+    witness_ai_set_zombie_target(story_zombies(phase_of(s), t->day)); noses(t, phase_of(s));
     heat_tick(r, s, now_ms, dt);
     /* money */
     for (; t->crates_was < r->crates; t->crates_was++) bigo_story_earn(r, story_crate_cash(), now_ms);
@@ -294,7 +313,7 @@ void bigo_story_start(BigoRun *r, ServerState *s, const BigoCity *city, const ch
     if (t->owns >> WPN_MISSILE & 1u) r->launcher = 1;
     int at = day_night_clock_minute_of_day(&s->story_clock);
     day_night_clock_tick(&s->story_clock, (minutes - at + 1440) % 1440);
-    t->secs = story_secs(t->day); witness_ai_set_zombie_target(story_zombies(phase_of(s), t->day));
+    t->secs = story_secs(t->day); witness_ai_set_zombie_target(story_zombies(phase_of(s), t->day)); noses(t, phase_of(s));
     bigo_story_home(city, t);
     bigo_story_wake(r, s, 0, now_ms);
 }

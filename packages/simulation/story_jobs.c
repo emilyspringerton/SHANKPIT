@@ -50,7 +50,7 @@ int job_num(int j __attribute__((unused)), int what __attribute__((unused))) {
     return 45;
     } else {
     if ((what == 5)) {
-    return 2;
+    return 1;
     } else {
     if ((what == 6)) {
     return 6;

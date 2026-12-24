@@ -120,6 +120,8 @@ int bigo_cars_put(BigoRun *r, ServerState *s, unsigned key, int kind, int livery
     return slot;
 }
 
+int story_car_pct(int);
+static int soft(const BigoRun *r, int amount, int what) { return r->story.on && amount > 0 ? (amount * story_car_pct(what) + 99) / 100 : amount; }      /* a city you live in is kinder to cars */
 static void lose(BuggyState *b, int amount) {
     if (amount <= 0) return;
     b->health -= amount;
@@ -155,7 +157,7 @@ int bigo_cars_ray(const BigoRun *r, const ServerState *s, float ox, float oy, fl
 
 void bigo_cars_shoot(BigoRun *r, ServerState *s, int k, int amount) {
     if (k < 0 || k >= MAX_BUGGIES || !r->cars.mine[k] || !s->buggies[k].active || s->buggies[k].health <= 0) return;
-    lose(&s->buggies[k], amount * bigo_car_shot_pct() / 100);
+    lose(&s->buggies[k], soft(r, amount * bigo_car_shot_pct() / 100, s->buggies[k].occupant_player_id == 0 ? 2 : -1));
     r->cars.yours[k] = 1;
     r->cars.shot++;
 }
@@ -209,7 +211,7 @@ void bigo_burst(BigoRun *r, ServerState *s, float x, float y, float z, float rea
         float dx = q->x - x, dy = q->y - y, dz = q->z - z;
         float f = falloff(sqrtf(dx * dx + dy * dy + dz * dz), reach);
         if (f <= 0.0f) continue;
-        lose(q, (int)((float)full * f) * bigo_blast_car_pct() / 100);
+        lose(q, soft(r, (int)((float)full * f) * bigo_blast_car_pct() / 100, q->occupant_player_id == 0 ? 1 : -1));
         q->vy += 0.2f * f;
         if (yours) c->yours[j] = 1;
     }
@@ -245,6 +247,7 @@ static void crash(BigoRun *r, ServerState *s, int k, int kmh, int share) {
     BuggyState *b = &s->buggies[k];
     int d = bigo_crash_damage(kmh) * share / 100;
     if (r->have[BIGO_CARD_GETAWAY] && b->occupant_player_id == 0) d = d * bigo_getaway_crash_pct() / 100;
+    if (r->story.on) d = d * story_car_pct(0) / 100;
     if (d <= 0) return;
     lose(b, d);
     r->cars.crashes++; r->cars.last_crash_kmh = kmh;
@@ -415,7 +418,7 @@ static void foes(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_
         }
         foe_drive(r, s, city, k, now_ms);
     }
-    if (!bigo_men_cars(r->men_level)) return;
+    if (!bigo_men_cars(r->men_level) || (r->story.on && r->story.blind)) return;      /* (STORY: they do not find you by driving up to you) */
     if (!c->next_foe_ms) c->next_foe_ms = now_ms + 3000u;
     if (now_ms >= c->next_foe_ms && bigo_cars_foes(r) < bigo_men_cars(r->men_level)) {
         c->next_foe_ms = now_ms + (foe_spawn(r, s, city, now_ms) ? (unsigned)bigo_men_car_gap_ms(r->men_level) : 1000u);
@@ -495,6 +498,20 @@ void bigo_cars_show(BigoRun *r, ServerState *s, const BigoCity *city, float x, f
     }
 }
 
+/* STORY: people jump out of your way. (What you do to those who do not make it is still your doing) */
+int story_aside_u(void); int story_aside_kmh(void); int story_aside_cu(void);
+static void aside(BigoRun *r, ServerState *s, int k) {
+    const BuggyState *b = &s->buggies[k]; float v = sqrtf(b->vx * b->vx + b->vz * b->vz);
+    if (!r->story.on || b->occupant_player_id != 0 || bigo_cars_kmh(b) < story_aside_kmh()) return;
+    float fx = b->vx / v, fz = b->vz / v, out = (float)story_aside_cu() * 0.01f;
+    for (int i = 1; i < MAX_CLIENTS; i++) {
+        PlayerState *p = &s->players[i]; float dx = p->x - b->x, dz = p->z - b->z, on = dx * fx + dz * fz, side = dz * fx - dx * fz;
+        if (on < 0.0f || on > (float)story_aside_u() || fabsf(side) > CAR_HALF_WID + BODY_R + 1.5f || fabsf(p->y - b->y) > 6.0f || p->in_vehicle || bigo_run_target_kind(s, i) != 3) continue;
+        float to = side < 0.0f ? -1.0f : 1.0f;
+        p->vx = -fz * to * out; p->vz = fx * to * out; if (p->on_ground) p->vy = 0.16f;
+    }
+}
+
 /* running them down: whatever the bodywork is on top of, faster than a walk. Yours, or one of The Men's (who will run you
    down too, and whose kills are nobody's) */
 static void run_down(BigoRun *r, ServerState *s, int k, unsigned now_ms) {
@@ -514,7 +531,7 @@ static void run_down(BigoRun *r, ServerState *s, int k, unsigned now_ms) {
         float bvx = b->vx, bvz = b->vz, v = sqrtf(bvx * bvx + bvz * bvz);
         c->ram_until_ms[i] = now_ms + (unsigned)bigo_ram_gap_ms() * (i == 0 ? 3u : 1u);
         if (i == 0) {
-            hurt_hero(r, s, kmh * bigo_men_car_ram_pct() / 100, bvx, bvz, now_ms);
+            hurt_hero(r, s, soft(r, kmh * bigo_men_car_ram_pct() / 100, 3), bvx, bvz, now_ms);
             c->hero_hit_ms = now_ms;
         } else if (foe) {
             p->health -= bigo_ram_damage(kmh) * street_car_ram_pct(b->street) / 100;
@@ -602,7 +619,7 @@ void bigo_cars_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned n
     foes(r, s, city, now_ms);
 
     for (int k = 0; k < MAX_BUGGIES; k++)
-        if (c->mine[k] && s->buggies[k].active && s->buggies[k].health > 0 && s->buggies[k].occupant_player_id >= 0) run_down(r, s, k, now_ms);
+        if (c->mine[k] && s->buggies[k].active && s->buggies[k].health > 0 && s->buggies[k].occupant_player_id >= 0) { aside(r, s, k); run_down(r, s, k, now_ms); }
     for (int k = 0; k < MAX_BUGGIES; k++) {   /* what the cars are doing now, for the next tick's crashes */
         c->seen_v[k] = (unsigned char)(c->mine[k] && s->buggies[k].active);
         c->pvx[k] = s->buggies[k].vx; c->pvz[k] = s->buggies[k].vz;

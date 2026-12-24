@@ -1943,7 +1943,15 @@ char * words_page_14(int i __attribute__((unused)), int l __attribute__((unused)
     if ((i == 453)) {
     return say_in(l, "F  TAKE THE CAR", "F  ROBAR EL COCHE", "F  PRENDRE LA VOITURE", "F  AUTO NEHMEN", "F  PEGAR O CARRO", "F  抢车", "F  搶車", "F  車を奪う", "F  차 뺏기", "F  ยึดรถ", "F  CƯỚP XE", "F  AMBIL MOBILNYA", "F  गाड़ी छीनो");
     } else {
+    if ((i == 454)) {
+    return say_in(l, "THEY SEE YOU", "TE VEN", "ILS TE VOIENT", "SIE SEHEN DICH", "ELES VEEM VOCÊ", "他们看见你了", "他們看見你了", "見られている", "놈들이 당신을 보고 있다", "พวกนั้นเห็นคุณแล้ว", "CHÚNG THẤY BẠN", "MEREKA MELIHATMU", "वे तुम्हें देख रहे हैं");
+    } else {
+    if ((i == 455)) {
+    return say_in(l, "THEY ARE LOOKING FOR YOU: KEEP OUT OF SIGHT", "TE BUSCAN: QUE NO TE VEAN", "ILS TE CHERCHENT : NE TE MONTRE PAS", "SIE SUCHEN DICH: BLEIB AUSSER SICHT", "ESTÃO TE PROCURANDO: NÃO SEJA VISTO", "他们在找你：别被看见", "他們在找你：別被看見", "捜されている：姿を見せるな", "놈들이 찾고 있다: 눈에 띄지 마라", "พวกนั้นกำลังตามหาคุณ: อย่าให้เห็นตัว", "CHÚNG ĐANG TÌM BẠN: ĐỪNG ĐỂ BỊ THẤY", "MEREKA MENCARIMU: JANGAN SAMPAI TERLIHAT", "वे तुम्हें ढूँढ रहे हैं: नज़र से दूर रहो");
+    } else {
     return "";
+    }
+    }
     }
     }
     }
@@ -1953,7 +1961,7 @@ char * words_page_14(int i __attribute__((unused)), int l __attribute__((unused)
 }
 
 int words_count(void) {
-    return 454;
+    return 456;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {

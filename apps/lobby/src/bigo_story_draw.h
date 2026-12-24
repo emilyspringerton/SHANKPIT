@@ -7,7 +7,7 @@
 void bigo_story_draw_top(const BigoRun *r, const ServerState *s, unsigned now_ms);        /* the hour, and the wrenches under it */
 float bigo_story_draw_track(const BigoRun *r, unsigned now_ms, float y);                  /* money, the day, what to do; the y under them */
 void bigo_story_draw_prompt(const BigoRun *r, const ServerState *s, unsigned now_ms);
-void bigo_story_draw_map(const BigoRun *r, const BigoCity *c, unsigned now_ms);           /* between gh_map_begin and gh_map_end */
+void bigo_story_draw_map(const BigoRun *r, const ServerState *s, const BigoCity *c, unsigned now_ms);           /* between gh_map_begin and gh_map_end */
 void bigo_story_draw_shop(const BigoRun *r, const ServerState *s, unsigned now_ms);
 void bigo_story_draw_dead(const BigoRun *r, unsigned now_ms);
 int  bigo_story_choice_at(const BigoRun *r, float x, float y);                            /* the counter's: '1'..'3', 27 the way out, 0 none */

@@ -180,17 +180,24 @@ The same engine, city and fighting as ARCADE below, without the run: no draft, n
 - **Traffic:** people drive about, up to four near you by day. They stop for you and honk. **F** beside one that is slow or standing takes the
   car and leaves them in the road (`packages/simulation/bigo_traffic.c`, `make test-bigo-traffic`).
 - **Heat:** five wrenches under the clock. Killing people, blowing up cars and pumps and shooting in earshot fill them, and that many of
-  The Men come, on foot and in cars. Get out of their sight and they search where they last saw you; the wrenches blink, then go out.
+  The Men come, on foot and in cars. They have to see you: what is in front of them, 62 units off on foot, 44 in a car, 30 crouched, less
+  at night. Under the wrenches it says whether they do, and the map shows what each of them sees and where they are searching. Out of
+  sight they search where they last saw you, nobody new comes, and the wrenches blink, then go out.
+- **The dead** notice you with their eyes (13 units by day, 18 at dusk, 24 at night; about half that when you stand still or crouch, less
+  than half from behind) or by a shot. By day they are few and slow and you can walk away from one. None of them hang about your house.
 - **Day and night:** citizens by day and hardly a zombie; after dark the other way round. Killed zombies are biomatter, and E with the
   knife or hammer out raises your horde, as in ARCADE.
 - **Death** is a morning: 08:00, at home, a tenth of your money gone. The street outside is clear.
 - **Saved** in `var/bigo_story.txt`: money, guns, the car, the day and the hour, every few seconds and whenever you leave.
 - **Missions:** one so far, THE BLACK CASE. Hana waits near your house (violet on the map) and gives you a case for the door with ARCHIVIST
-  on it, downtown. The Men hear of it on the way; lose them, then knock (E). $600. Q, twice, looks into the case, and she said not to.
+  on it, downtown; the violet line leads to where the yard behind the shops opens. The Men hear of it on the way. Knock (E): the door opens
+  unless one of them is close behind you and looking. $600. Q, twice, looks into the case, and she said not to.
   A mission is data: `story_jobs.prn` (`scripts/gen_story_jobs.sh`), run by `packages/simulation/bigo_job.c`.
 - **Not there yet:** more missions; people behind the counters. No tapes are recorded of it. Seen in the Linux client with simulated input, not on a tablet or on Windows.
 - `packages/simulation/bigo_story.{h,c}` (on ARCADE's own `bigo_run_tick`), `apps/lobby/src/bigo_story_draw.c`, `story_host.h`; every number
-  in PARENA `story_rules.prn` (`scripts/gen_story_rules.sh`); `make test-bigo-story`. `bin/shank_lobby --story-city` goes straight in.
+  in PARENA `story_rules.prn` (`scripts/gen_story_rules.sh`); `make test-bigo-story`, and
+  `make test-bigo-story-play`, a player who plays the mission from the bed to the door through the whole game (`make sim-bigo-story-play` for a table).
+  `bin/shank_lobby --story-city` goes straight in.
   To look at things: `SHANKPIT_STORY_FRESH=1`, `SHANKPIT_STORY_CASH=dollars`, `SHANKPIT_STORY_HEAT=points`, `SHANKPIT_START_POS=x,y,z,yaw`.
 
 ## BIG_O: an arcade roguelike in an endless generated city (2026-12-21)

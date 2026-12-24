@@ -2,7 +2,7 @@
  *
  * What there is, who says what and what it pays is PARENA stdlib/shankpit/story_jobs.prn; the first is the founder's opening scene
  * (BIG_O/docs/OPENING_SCENE.md). She stands by your house until you talk to her and is gone when you look away. Part of the way there
- * somebody tells The Men; the door does not open while they are behind you. You can look inside the case: then there is no pay, and
+ * somebody tells The Men; the door does not open with one of them close behind you and looking. You can look inside the case: then there is no pay, and
  * They all come. Dying, or looking, only means that she is back another morning. */
 #ifndef SHANKPIT_BIGO_JOB_H
 #define SHANKPIT_BIGO_JOB_H
@@ -21,7 +21,8 @@ typedef struct {
     int who; float who_x, who_y, who_z, who_yaw;   /* she is there, and where */
     BigoFrame door; float door_u, door_v;      /* the door, in the back wall of a row of shops: its frame, with the yard's floor as its height */
     float door_x, door_y, door_z;              /* in front of it */
-    int placed;
+    float way_x, way_z; int way_side;          /* where to go for it now: the side of the block its yard is open on, and the door once you can see that */
+    int placed; unsigned quiet_ms, way_ms;
 } BigoJob;
 
 /* the back door nearest to home that has ARCHIVIST on it; 0 if this city has no rows of shops near */

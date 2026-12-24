@@ -959,7 +959,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         char under[48];
         int bx = bigo_city_block_of(c, hero->x), bz = bigo_city_block_of(c, hero->z);
         gh_map_begin(c, hero->x, hero->z, hero->yaw, 260.0f);
-        if (story) bigo_story_draw_map(r, c, now_ms);
+        if (story) bigo_story_draw_map(r, s, c, now_ms);
         bigo_taxi_draw_map(r, c, now_ms); bigo_job_draw_map(r, c, now_ms);
         for (int k = 0; k < c->pickup_count; k++) {
             const BigoPickup *q = &c->pickups[k];

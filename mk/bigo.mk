@@ -175,6 +175,16 @@ sim-apoc: | $(BIN_DIR)
 regen-apoc-rules:
 	./scripts/gen_apoc_rules.sh
 
+# Somebody plays STORY's mission from the bed to the door: the real legs, cars, city, zombies and Men (founder: "theres no way for me to complete the mission").
+.PHONY: test-bigo-story-play sim-bigo-story-play
+STORY_PLAY_SRC = packages/simulation/bigo_story_play_test.c $(filter-out apps/server/src/main.c,$(SERVER_SRC)) $(filter-out $(SERVER_SRC),$(BIGO_RUN_SRC) $(BIGO_CITY_SRC) $(GROOVE_RULES))
+test-bigo-story-play: | $(BIN_DIR)
+	$(CC) -O2 -g -w $(INCLUDES) $(STORY_PLAY_SRC) -o $(BIN_DIR)/bigo_story_play_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_story_play_test
+sim-bigo-story-play: | $(BIN_DIR)
+	$(CC) -O2 -g -w $(INCLUDES) $(STORY_PLAY_SRC) -o $(BIN_DIR)/bigo_story_play_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_story_play_test sim $(or $(GAMES),8)
+
 # THE DUCK, the raid boss (bigo_duck.c, PARENA bigo_duck_rules): when he comes, his eggs, the quack, the yank, what hatches, the three katanas
 .PHONY: test-bigo-duck regen-bigo-duck-rules regen-sword-legend-rules
 test-bigo-duck: | $(BIN_DIR)

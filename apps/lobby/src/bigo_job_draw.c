@@ -49,9 +49,9 @@ void bigo_job_draw_world(const BigoRun *r, const BigoCity *c, unsigned now_ms) {
 void bigo_job_draw_map(const BigoRun *r, const BigoCity *c, unsigned now_ms) {
     const BigoJob *j = &r->story.job; float beat = 1.2f * sinf((float)now_ms * 0.008f);
     if (!r->story.on || !j->placed || r->taxi.riding) return;
-    if (j->on && (r->hx - j->door_x) * (r->hx - j->door_x) + (r->hz - j->door_z) * (r->hz - j->door_z) < 90.0f * 90.0f) { gh_map_dot(j->door_x, j->door_z, 6.0f + beat, INK[0], INK[1], INK[2], 1); gh_map_dot(j->door_x, j->door_z, 2.6f, 1, 1, 1, 1); }
+    if (j->on && !j->way_side) { gh_map_dot(j->door_x, j->door_z, 6.0f + beat, INK[0], INK[1], INK[2], 1); gh_map_dot(j->door_x, j->door_z, 2.6f, 1, 1, 1, 1); }
     else if (j->on) {
-        float px[BIGO_TAXI_WAY], pz[BIGO_TAXI_WAY]; int n = c && c->built ? bigo_taxi_way(c, r->hx, r->hz, r->taxi.at_wheel ? r->taxi.yaw : 999.0f, j->door_x, j->door_z, px, pz, BIGO_TAXI_WAY, NULL) : 0;
+        float px[BIGO_TAXI_WAY], pz[BIGO_TAXI_WAY]; int n = c && c->built ? bigo_taxi_way(c, r->hx, r->hz, r->taxi.at_wheel ? r->taxi.yaw : 999.0f, j->way_x, j->way_z, px, pz, BIGO_TAXI_WAY, NULL) : 0;
         gh_map_way(px, pz, n, 7.0f, 0, 0, 0); gh_map_way(px, pz, n, 4.0f, INK[0], INK[1], INK[2]);
         gh_map_dot(j->door_x, j->door_z, 6.0f + beat, INK[0], INK[1], INK[2], 1); gh_map_dot(j->door_x, j->door_z, 2.6f, 1, 1, 1, 1);
     } else if (j->state == 0 && j->who) { gh_map_dot(j->who_x, j->who_z, 6.0f + beat, INK[0], INK[1], INK[2], 1); gh_map_dot(j->who_x, j->who_z, 2.6f, 1, 1, 1, 1); }
@@ -62,7 +62,7 @@ void bigo_job_draw_hud(const BigoRun *r, const BigoCity *c, const GLdouble mv[16
     if (!r->story.on || !j->placed) return;
     if (r->phase == BIGO_PHASE_PLAY && !r->taxi.riding) {
         float far_ = sqrtf((r->hx - j->who_x) * (r->hx - j->who_x) + (r->hz - j->who_z) * (r->hz - j->who_z));      /* (from farther off she is only a dot on the map) */
-        if (j->on && (r->hx - j->door_x) * (r->hx - j->door_x) + (r->hz - j->door_z) * (r->hz - j->door_z) > 14.0f * 14.0f) bigo_mark_way(c, mv, pr, r->hx, r->hz, r->taxi.at_wheel ? r->taxi.yaw : 999.0f, j->door_x, j->door_y + 12.0f, j->door_z, INK, now_ms);
+        if (j->on && (r->hx - j->door_x) * (r->hx - j->door_x) + (r->hz - j->door_z) * (r->hz - j->door_z) > 14.0f * 14.0f) bigo_mark_way(c, mv, pr, r->hx, r->hz, r->taxi.at_wheel ? r->taxi.yaw : 999.0f, j->way_x, j->door_y + 12.0f, j->way_z, INK, now_ms);
         else if (!j->on && j->state == 0 && j->who && far_ > 26.0f && far_ < 170.0f) bigo_mark_way(c, mv, pr, r->hx, r->hz, 999.0f, j->who_x, j->who_y + 14.0f, j->who_z, INK, now_ms);
     }
     /* you looked: everything goes white, and comes back */

@@ -12,11 +12,22 @@ int story_home_house();
 int story_first_hour();
 int story_wake_hour();
 int story_sleep_to(int);
-int story_has(int, int);
+int story_has(int, int, int);
+int story_bugs_most(int);
+int story_bug_nose();
 int story_secs(int);
 int story_zombies(int, int);
 int story_citizens(int);
 int story_men_idle(int);
+int story_nose(int, int);
+int story_men_eyes(int, int);
+int story_men_most(int);
+int story_men_blades(int);
+int story_blade_pct();
+int story_told_heat(int);
+int story_shot_excuse_u();
+int story_quiet_u();
+int story_door_men_u();
 int story_crime(int);
 int story_heat_max();
 int story_star_at(int);
@@ -40,6 +51,10 @@ int story_car_kind();
 int story_car_paint();
 int story_car_near();
 int story_heal();
+int story_aside_u();
+int story_aside_kmh();
+int story_aside_cu();
+int story_car_pct(int);
 int traffic_cars(int);
 int traffic_parked();
 int traffic_kmh();
@@ -83,9 +98,9 @@ int story_sleep_to(int hour __attribute__((unused))) {
     }
 }
 
-int story_has(int what __attribute__((unused)), int phase __attribute__((unused))) {
+int story_has(int what __attribute__((unused)), int phase __attribute__((unused)), int day __attribute__((unused))) {
     if ((what == 3)) {
-    if ((phase == 3)) {
+    if (((phase == 3) && (day > 3))) {
     return 1;
     } else {
     return 0;
@@ -111,6 +126,18 @@ int story_has(int what __attribute__((unused)), int phase __attribute__((unused)
     }
 }
 
+int story_bugs_most(int day __attribute__((unused))) {
+    if ((day < 10)) {
+    return 1;
+    } else {
+    return 2;
+    }
+}
+
+int story_bug_nose(void) {
+    return 55;
+}
+
 int story_secs(int day __attribute__((unused))) {
     return (45 + (12 * ((day > 20) ? 20 : day)));
 }
@@ -131,9 +158,9 @@ int story_zombies(int phase __attribute__((unused)), int day __attribute__((unus
     }
     } else {
     if ((phase == 2)) {
-    return 9;
+    return 6;
     } else {
-    return 18;
+    return 11;
     }
     }
     }
@@ -163,9 +190,218 @@ int story_men_idle(int phase __attribute__((unused))) {
     }
 }
 
+int story_nose(int phase __attribute__((unused)), int what __attribute__((unused))) {
+    if ((phase == 3)) {
+    if ((what == 0)) {
+    return 12;
+    } else {
+    if ((what == 1)) {
+    return 24;
+    } else {
+    if ((what == 2)) {
+    return 75;
+    } else {
+    if ((what == 3)) {
+    return 24;
+    } else {
+    if ((what == 4)) {
+    return 4000;
+    } else {
+    if ((what == 5)) {
+    return 12;
+    } else {
+    if ((what == 6)) {
+    return 66;
+    } else {
+    if ((what == 7)) {
+    return 0;
+    } else {
+    if ((what == 8)) {
+    return 65;
+    } else {
+    if ((what == 9)) {
+    return 2;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((phase == 2)) {
+    if ((what == 0)) {
+    return 9;
+    } else {
+    if ((what == 1)) {
+    return 18;
+    } else {
+    if ((what == 2)) {
+    return 60;
+    } else {
+    if ((what == 3)) {
+    return 18;
+    } else {
+    if ((what == 4)) {
+    return 3000;
+    } else {
+    if ((what == 5)) {
+    return 6;
+    } else {
+    if ((what == 6)) {
+    return 58;
+    } else {
+    if ((what == 7)) {
+    return 0;
+    } else {
+    if ((what == 8)) {
+    return 55;
+    } else {
+    if ((what == 9)) {
+    return 3;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((what == 0)) {
+    return 7;
+    } else {
+    if ((what == 1)) {
+    return 13;
+    } else {
+    if ((what == 2)) {
+    return 50;
+    } else {
+    if ((what == 3)) {
+    return 12;
+    } else {
+    if ((what == 4)) {
+    return 2200;
+    } else {
+    if ((what == 5)) {
+    return 0;
+    } else {
+    if ((what == 6)) {
+    return 46;
+    } else {
+    if ((what == 7)) {
+    return 0;
+    } else {
+    if ((what == 8)) {
+    return 45;
+    } else {
+    if ((what == 9)) {
+    return 4;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int story_men_eyes(int phase __attribute__((unused)), int what __attribute__((unused))) {
+    int v __attribute__((unused)) = ((what == 0) ? 62 : ((what == 1) ? 44 : ((what == 2) ? 30 : ((what == 3) ? 14 : ((what == 4) ? 900 : 0)))));
+    if (((phase == 3) && (what < 3))) {
+    return ((v * 2) / 3);
+    } else {
+    return v;
+    }
+}
+
+int story_men_most(int stars __attribute__((unused))) {
+    if ((stars == 0)) {
+    return 0;
+    } else {
+    if ((stars == 1)) {
+    return 1;
+    } else {
+    if ((stars == 2)) {
+    return 2;
+    } else {
+    if ((stars == 3)) {
+    return 4;
+    } else {
+    if ((stars == 4)) {
+    return 5;
+    } else {
+    return 7;
+    }
+    }
+    }
+    }
+    }
+}
+
+int story_men_blades(int stars __attribute__((unused))) {
+    if ((stars == 0)) {
+    return 0;
+    } else {
+    if ((stars == 1)) {
+    return 0;
+    } else {
+    if ((stars == 2)) {
+    return 0;
+    } else {
+    if ((stars == 3)) {
+    return 30;
+    } else {
+    if ((stars == 4)) {
+    return 45;
+    } else {
+    return 60;
+    }
+    }
+    }
+    }
+    }
+}
+
+int story_blade_pct(void) {
+    return 55;
+}
+
+int story_told_heat(int stars __attribute__((unused))) {
+    return (story_star_at((stars + 1)) - 1);
+}
+
+int story_shot_excuse_u(void) {
+    return 50;
+}
+
+int story_quiet_u(void) {
+    return 60;
+}
+
+int story_door_men_u(void) {
+    return 34;
+}
+
 int story_crime(int what __attribute__((unused))) {
     if ((what == 0)) {
-    return 130;
+    return 90;
     } else {
     if ((what == 1)) {
     return 90;
@@ -224,15 +460,15 @@ int story_stars(int heat __attribute__((unused))) {
 }
 
 int story_cool_after_ms(void) {
-    return 7000;
+    return 4500;
 }
 
 int story_cool(int stars __attribute__((unused))) {
-    return (8 + (3 * stars));
+    return (16 + (4 * stars));
 }
 
 int story_blind_after_ms(void) {
-    return 3500;
+    return 2500;
 }
 
 int story_purse(void) {
@@ -365,6 +601,38 @@ int story_car_near(void) {
 
 int story_heal(void) {
     return 100;
+}
+
+int story_aside_u(void) {
+    return 30;
+}
+
+int story_aside_kmh(void) {
+    return 14;
+}
+
+int story_aside_cu(void) {
+    return 42;
+}
+
+int story_car_pct(int what __attribute__((unused))) {
+    if ((what == 0)) {
+    return 35;
+    } else {
+    if ((what == 1)) {
+    return 40;
+    } else {
+    if ((what == 2)) {
+    return 60;
+    } else {
+    if ((what == 3)) {
+    return 40;
+    } else {
+    return 100;
+    }
+    }
+    }
+    }
 }
 
 int traffic_cars(int phase __attribute__((unused))) {

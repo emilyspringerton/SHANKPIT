@@ -154,6 +154,17 @@ void gh_map_way(const float *x, const float *z, int n, float wide, float r, floa
         ax = bx; ay = by;
     }
 }
+void gh_map_look(float x, float z, float yaw, float half_deg, float reach, float r, float g, float b, float a) {
+    float cx = (x - g_mx) * g_mk, cy = -(z - g_mz) * g_mk, w = reach * g_mk, R = GH_MAP_R - 1.0f;
+    if (sqrtf(cx * cx + cy * cy) > R) return;
+    glColor4f(r, g, b, a); glBegin(GL_TRIANGLE_FAN); glVertex2f(GH_MAP_X + cx, GH_MAP_Y + cy);
+    for (int k = 0; k <= 24; k++) {
+        float t = (yaw + half_deg * ((float)k / 12.0f - 1.0f)) * 0.0174533f, dx = sinf(t), dy = -cosf(t), m = cx * dx + cy * dy, l = sqrtf(m * m + R * R - cx * cx - cy * cy) - m;      /* as far as the rim */
+        if (l > w) l = w;
+        glVertex2f(GH_MAP_X + cx + dx * l, GH_MAP_Y + cy + dy * l);
+    }
+    glEnd();
+}
 void gh_map_end(const char *under) {
     float a = -g_myaw * 0.0174533f, dx = sinf(a), dy = cosf(a);
     glColor3f(0, 0, 0); tri(GH_MAP_X + dx * 11, GH_MAP_Y + dy * 11, GH_MAP_X - dx * 7 - dy * 8, GH_MAP_Y - dy * 7 + dx * 8, GH_MAP_X - dx * 7 + dy * 8, GH_MAP_Y - dy * 7 - dx * 8);

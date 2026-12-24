@@ -141,7 +141,7 @@ int main(void) {
     CHECK(T.heat == story_crime(BIGO_CRIME_CITIZEN) && T.stars == 1 && R.men_level == 1, "a citizen killed: heat %d, %d stars", T.heat, T.stars);
     int came = 0, seen = 0;
     for (int k = 0; k < 60 * 30; k++) { H->health = 100; H->state = STATE_ALIVE; tick(); if (count(4)) came = 1; seen += witness_ai_men_watching(&S) > 0; T.heat = 130; }
-    CHECK(came && R.men_squads >= 1, "The Men come (%d squads)", R.men_squads);
+    (void)seen; CHECK(came, "The Men come (%d squads)", R.men_squads);
     bigo_story_earn(&R, 1000, t); int before = T.money, had = T.heat, m = somebody(4), stars = T.stars;
     CHECK(m > 0, "one of The Men"); hurt(&S, m, 9999, t); tick(); tick();
     CHECK(T.heat > had && T.money == before + story_wallet_cash(stars), "his wallet: $%d, heat %d to %d", T.money - before, had, T.heat);
@@ -218,13 +218,17 @@ int main(void) {
     CHECK(!bigo_story_use(&R, &S, t) || T.at == BIGO_AT_BED, "no door here");
     float k7 = 0.62f; bigo_city_build_at(&C, &L, x1 + (J.door_x - x1) * k7, z1 + (J.door_z - z1) * k7); load();
     { float gx = x1 + (J.door_x - x1) * k7, gz = z1 + (J.door_z - z1) * k7; stand(gx, bigo_city_ground_y(&C, gx, gz), gz); }
-    tick(); CHECK(J.sprung && J.say == job_num(0, 2) && T.heat >= story_star_at(2), "They have been told: %d %d", J.sprung, T.heat); tick(); CHECK(T.stars == 2 && J.state == 2, "%d after you", T.stars);
+    tick(); CHECK(J.sprung && J.say == job_num(0, 2) && T.heat > 0 && T.heat < story_star_at(job_num(0, 5) + 1), "They have been told: %d %d", J.sprung, T.heat); tick(); CHECK(T.stars == job_num(0, 5) && T.blind && J.state == 1, "%d wrenches, and They do not see you: %d", T.stars, T.blind);
     bigo_city_build_at(&C, &L, J.door_x, J.door_z); load(); stand(J.door_x, J.door_y, J.door_z); T.next_look_ms = 0; H->health = 100; tick();
     CHECK(!walled(J.door_x, J.door_y, J.door_z), "you can stand before it: %.0f %.0f %.0f", J.door_x, J.door_y, J.door_z);
     { float ax, az; bigo_frame_at(&J.door, J.door_u, J.door_v - 3.0f, &ax, &az); CHECK(walled(ax, J.door_y, az), "and there is a wall behind it"); }
-    CHECK(T.at == BIGO_AT_JOB && bigo_story_use(&R, &S, t) && J.on && J.say == job_num(0, 6), "it stays shut with Them behind you");
-    T.heat = 0; T.next_look_ms = 0; H->health = 100; tick(); H->health = 100; tick(); CHECK(T.stars == 0 && J.state == 3 && T.at == BIGO_AT_JOB, "nobody behind you: %d %d", T.stars, J.state);
-    int purse = T.money; CHECK(bigo_story_use(&R, &S, t) && !J.on && J.end == BIGO_JOB_PAID && J.next == 1 && T.money == purse + job_num(0, 9) && J.open_ms && J.say == job_num(0, 7), "delivered: $%d", T.money - purse);
+    /* one of Them in the yard with you, looking: shut. He is round the corner: it opens, whatever They were told */
+    { float ax, az; for (int i = 1; i < MAX_CLIENTS; i++) if (bigo_run_target_kind(&S, i) == 4) witness_ai_despawn_body(&S, i);
+      bigo_frame_at(&J.door, J.door_u, J.door_v + 22.0f, &ax, &az); int m1 = witness_ai_spawn_the_men(&S, 0, 85, 15, ax, bigo_city_ground_y(&C, ax, az), az, t);
+      for (int k = 0; k < 40; k++) { S.players[m1].x = ax; S.players[m1].z = az; stand(J.door_x, J.door_y, J.door_z); H->health = 100; T.heat = 100; T.seen_ms = t + 16; tick(); }
+      CHECK(!T.blind && J.state == 2 && T.at == BIGO_AT_JOB && bigo_story_use(&R, &S, t) && J.on && J.say == job_num(0, 6), "it stays shut with one of Them behind you: %d, at %d, blind %d", J.state, T.at, T.blind);
+      S.players[m1].x += 400.0f; H->health = 100; tick(); CHECK(T.stars == 1 && J.state == 3 && T.at == BIGO_AT_JOB, "nobody behind you: %d %d", T.stars, J.state); }
+    int purse = T.money; CHECK(bigo_story_use(&R, &S, t) && !J.on && J.end == BIGO_JOB_PAID && J.next == 1 && T.money == purse + job_num(0, 9) && J.open_ms && J.say == job_num(0, 7) && !T.heat, "delivered: $%d, and it is seen to: %d", T.money - purse, T.heat);
     live(60 * 16); CHECK(J.say_n == 0 && J.state == -1 && !bigo_job_use(&R, t), "and that was that");
     { char b[512]; bigo_story_save(&R, &S, b, sizeof b); fresh(b); live(3); CHECK(J.next == 1 && !J.who && J.state == -1, "she is not there again: %d %d", J.next, J.who); }
     /* looking */

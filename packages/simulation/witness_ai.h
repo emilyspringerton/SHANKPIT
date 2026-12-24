@@ -273,6 +273,7 @@ typedef struct {
     int hunt;                  /* The Men come for the hero: they know where he is, and shoot on sight */
     int blind; float last_x, last_z;   /* ...only where he was: they search round there until one of them sees him */
     float sight_m, range_m;
+    float eyes_foot, eyes_car, eyes_low, eyes_near; int notice_ms;      /* STORY: how far one sees a hero he has not got yet, in front of him, on foot, in a car, crouched; this near all round; for so long before he is sure. eyes_foot 0 = sight_m, at once */
     int react_ms;              /* from first sight to the first shot */
     int cooldown_ms, damage, hit_pct;
     /* some of The Men carry a katana (sword.h) and come to you with it: this many in a hundred of those who arrive. The rest is
@@ -282,6 +283,11 @@ typedef struct {
 } WitnessCityOrders;
 void witness_ai_set_city_orders(const WitnessCityOrders *o);
 int witness_ai_men_watching(const ServerState *s);     /* how many of The Men have the hero in sight now */
+/* STORY: how the city's own dead find the hero, instead of the director's "across a block, whatever it is doing" and hunger's scent.
+ * Distances with a clear line; NULL = as ever. */
+typedef struct { float still, moving, shot, car; int memory_ms; float pack; int pace_pct, scent, bite_pct, looks; } WitnessNoses;
+void witness_ai_set_noses(const WitnessNoses *n);
+int  witness_ai_zombie_after_hero(int player_id);      /* 1: it has the hero, or still remembers where he was */
 void witness_ai_set_zombie_target(int n);              /* so many in the streets round the hero, whatever the hour; -1 = the director's own */
 /* teeth are about to land on the hero: 1 = they do not (a guard kept them off) */
 typedef int (*WitnessGuardFn)(ServerState *s, int by, int damage, unsigned int now_ms);

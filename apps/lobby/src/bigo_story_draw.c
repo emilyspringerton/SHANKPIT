@@ -11,6 +11,8 @@
 #include <stdio.h>
 #include <string.h>
 
+int story_men_eyes(int phase, int what);
+
 static const float GOLD[3] = { 1.0f, 0.82f, 0.2f }, CASH[3] = { 0.45f, 0.92f, 0.45f }, BAD[3] = { 1.0f, 0.36f, 0.28f };
 
 /* 1234567 -> "$1,234,567" */
@@ -51,6 +53,11 @@ void bigo_story_draw_top(const BigoRun *r, const ServerState *s, unsigned now_ms
         if (!on) wrench(x, y, 15.0f, 0.26f, 0.26f, 0.30f, 0.85f);
         else if ((t->blind || fresh) && blink) wrench(x, y, 15.0f, 0.95f, 0.95f, 0.98f, 1.0f);          /* they are looking, not seeing: it is about to cool */
         else wrench(x, y, 15.0f, GOLD[0], GOLD[1], GOLD[2], 1.0f);
+    }
+    if (t->stars > 0) {      /* what They know, which is what to do about it */
+        const char *say = t->blind ? "THEY ARE LOOKING FOR YOU: KEEP OUT OF SIGHT" : "THEY SEE YOU"; float w = gh_text_w(say, 1.8f);
+        gh_rect(630.0f - w * 0.5f, 608, w + 20.0f, 21, 0.03f, 0.03f, 0.04f, 0.72f);
+        gh_text_c(say, 640, 612, 1.8f, 1.0f, t->blind ? 0.80f : 0.36f, t->blind ? 0.30f : 0.28f);
     }
 }
 
@@ -111,8 +118,13 @@ static void doors_look(const BigoCity *c, int hx, int hz) {
         }
     }
 }
-void bigo_story_draw_map(const BigoRun *r, const BigoCity *c, unsigned now_ms) {
-    const BigoStory *t = &r->story; const PlayerState *h = NULL; (void)h;
+void bigo_story_draw_map(const BigoRun *r, const ServerState *s, const BigoCity *c, unsigned now_ms) {
+    const BigoStory *t = &r->story; const PlayerState *h = &s->players[0];
+    if (t->stars > 0) {      /* where They look for you, and what each of them sees: go round it */
+        int ph = (int)day_night_clock_phase(&s->story_clock); float reach = (float)story_men_eyes(ph, h->in_vehicle ? 1 : h->crouching ? 2 : 0), g = t->blind ? 0.72f : 0.25f;
+        if (t->blind) gh_map_look(t->last_x, t->last_z, 0, 180.0f, 46.0f, 1.0f, 0.72f, 0.20f, 0.16f + 0.06f * sinf((float)now_ms * 0.006f));
+        for (int i = 1; i < MAX_CLIENTS; i++) if (s->players[i].active && s->players[i].state != STATE_DEAD && bigo_run_target_kind(s, i) == 4) gh_map_look(s->players[i].x, s->players[i].z, s->players[i].yaw, s->players[i].in_vehicle ? 180.0f : 80.0f, reach, 1.0f, g, 0.20f, 0.42f);
+    }
     doors_look(c, c->cbx, c->cbz);
     int party = -1; float bd = 1e18f;
     for (int k = 0; k < g_doors; k++) {

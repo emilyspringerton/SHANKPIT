@@ -170,7 +170,7 @@ int bigo_public_beams(int);
 int bigo_citizens(void);
 int bigo_zombie_tough_pct(int);
 int bigo_car_soak_pct(void);
-int story_citizens(int); int story_men_idle(int);   /* story_rules.c */
+int story_citizens(int); int story_men_idle(int); int story_men_eyes(int, int); int story_men_most(int); int story_men_blades(int); int story_blade_pct(void); int story_car_pct(int); int story_bugs_most(int); int story_bug_nose(void);   /* story_rules.c */
 int rig_hit_cap(void);   /* bigo_rig_rules.c */
 int rig_score(void);
 int duck_hit_cap(void);   /* bigo_duck_rules.c */
@@ -936,7 +936,7 @@ static void bugs_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_m
         b->hp = bp->health;
     }
     if (r->story.on && !bigo_story_has(r, s, BIGO_HAS_BUGS)) return;
-    if (secs >= (unsigned)bigo_bug_start_s() && live < bigo_bug_max((int)secs) && now_ms >= r->next_bug_ms) {
+    if (secs >= (unsigned)bigo_bug_start_s() && live < (r->story.on ? story_bugs_most(r->story.day) : bigo_bug_max((int)secs)) && now_ms >= r->next_bug_ms) {
         bug_spawn(r, s, city, now_ms);
         r->next_bug_ms = now_ms + (unsigned)bigo_bug_gap_ms();
     }
@@ -1142,8 +1142,8 @@ static void men_tick(BigoRun *r, ServerState *s, unsigned now_ms) {
     int secs = bigo_run_secs(r, now_ms), was = r->men_level;
     r->men_level = r->story.on ? r->story.stars : bigo_men_level(secs, HAS(PUBLIC_ENEMY));
     if (r->story.on && !r->men_level) r->men_due = r->men_squads = 0;          /* they have given up: the ones that are here go home */
-    if (r->men_level > 0 && (!was || now_ms >= r->next_men_ms)) {
-        int squad = bigo_men_squad(r->men_level, HAS(GRAVEDIGGER)), room = bigo_men_max(r->men_level) - (r->men_on - bigo_cars_foes(r)) - r->men_due;
+    if (r->men_level > 0 && (!was || (now_ms >= r->next_men_ms && !(r->story.on && r->story.blind)))) {      /* (STORY: nobody new while they have lost you) */
+        int squad = bigo_men_squad(r->men_level, HAS(GRAVEDIGGER)), room = (r->story.on ? story_men_most(r->men_level) : bigo_men_max(r->men_level)) - (r->men_on - bigo_cars_foes(r)) - r->men_due;
         if (squad > room) squad = room;
         if (squad > 0) {
             r->men_due += squad;
@@ -1174,7 +1174,7 @@ static void men_tick(BigoRun *r, ServerState *s, unsigned now_ms) {
         if (k == 4) {
             r->men_on++;
             if (had < 2 && !p->in_vehicle && r->men_due > 0) r->men_due--;   /* one of the squad is here */
-        } else if (had == 2 && !down && r->men_level > 0) r->men_due++;   /* you outran him: he comes round again */
+        } else if (had == 2 && !down && r->men_level > 0 && !r->story.on) r->men_due++;   /* you outran him: he comes round again */
         r->person[i] = (unsigned char)(k == 3 ? 1 : k != 4 ? 0 : p->in_vehicle ? 3 : 2);
     }
 
@@ -1189,12 +1189,16 @@ static void men_tick(BigoRun *r, ServerState *s, unsigned now_ms) {
     o.gap_ms = bigo_men_gap_ms();
     o.hunt = r->men_level > 0;
     o.sight_m = (float)bigo_men_sight_m(); o.range_m = (float)bigo_men_range_m();
+    if (r->story.on) {      /* somebody you can hide from */
+        int ph = (int)day_night_clock_phase(&s->story_clock);
+        o.eyes_foot = (float)story_men_eyes(ph, 0); o.eyes_car = (float)story_men_eyes(ph, 1); o.eyes_low = (float)story_men_eyes(ph, 2); o.eyes_near = (float)story_men_eyes(ph, 3); o.notice_ms = story_men_eyes(ph, 4);
+    }
     o.react_ms = bigo_men_react_ms();
     o.cooldown_ms = bigo_men_cooldown_ms(r->men_level);
     o.damage = bigo_men_damage(r->men_level);
     o.hit_pct = bigo_men_hit_pct();
-    o.blade_level = r->men_level; o.blade_pct = r->blades ? (r->blades < 0 ? 0 : r->blades) : sword_foe_pct(r->men_level);
-    o.blade_damage_pct = sword_foe_damage_pct(r->men_level); o.blade_wind_pct = sword_foe_wind_pct(r->men_level);
+    o.blade_level = r->men_level; o.blade_pct = r->blades ? (r->blades < 0 ? 0 : r->blades) : r->story.on ? story_men_blades(r->men_level) : sword_foe_pct(r->men_level);
+    o.blade_damage_pct = sword_foe_damage_pct(r->men_level) * (r->story.on ? story_blade_pct() : 100) / 100; o.blade_wind_pct = sword_foe_wind_pct(r->men_level);
     o.blade_read_pct = sword_foe_read_pct(r->men_level); o.blade_react_ms = sword_foe_react_ms(r->men_level);
     o.blade_rest_ms = sword_foe_rest_ms; o.blade_hold_ms = sword_foe_hold_ms; o.blade_side = sword_foe_side;
     witness_ai_set_city_orders(&o);
@@ -1261,7 +1265,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
             int back = pct(hit, bigo_bulwark_soak_pct(r->part[BIGO_PART_BULWARK])), car = bigo_cars_driven(s);   /* the Bulwark */
             if (car >= 0) {   /* the bodywork takes it first, and wears */
                 int soak = (hit - back) * bigo_car_soak_pct() / 100;
-                s->buggies[car].health -= soak;
+                s->buggies[car].health -= r->story.on ? (soak * story_car_pct(2) + 50) / 100 : soak;
                 if (s->buggies[car].health < 0) s->buggies[car].health = 0;
                 back += soak;
             }
@@ -1296,16 +1300,16 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
     unsigned secs = (unsigned)bigo_run_secs(r, now_ms);
     int story = r->story.on;
     #define GOT(WHAT) (!story || bigo_story_has(r, s, BIGO_HAS_##WHAT))
-    if (!story) witness_ai_set_zombie_target(-1);
+    if (!story) { witness_ai_set_zombie_target(-1); witness_ai_set_noses(NULL); }
     witness_ai_set_target_bonus(bigo_director_bonus((int)secs));   /* the run's climb */
     strains_on(GOT(STRAINS) ? (int)secs : 0);                      /* the horde's specialists */
     witness_ai_set_bugs_unleashed(1);                              /* the city's bugs are feral */
-    witness_ai_set_bug_perception((float)bigo_bug_perception_m());
+    witness_ai_set_bug_perception((float)(story ? story_bug_nose() : bigo_bug_perception_m()));
     int beat = 0;
     /* the beat, once a second: the pack is loud (the horde within earshot locks on), the Mender heals */
     if (now_ms >= r->next_beat_ms) {
         beat = 1;
-        if (!story || h->is_shooting > 0) witness_ai_alert_horde(s, 0, (float)bigo_pack_noise_m((int)secs), now_ms + (unsigned)bigo_pack_noise_lock_ms(), now_ms);
+        if (!story) witness_ai_alert_horde(s, 0, (float)bigo_pack_noise_m((int)secs), now_ms + (unsigned)bigo_pack_noise_lock_ms(), now_ms);
         if (r->part[BIGO_PART_MENDER] && h->state != STATE_DEAD && h->health > 0 && !r->borrowed_until_ms) {
             h->health += bigo_mender_hp_per_s(r->part[BIGO_PART_MENDER]);
             if (h->health > r->max_hp) h->health = r->max_hp;

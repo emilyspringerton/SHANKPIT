@@ -53,6 +53,7 @@ typedef struct {
     NpcBrain brain;
     unsigned int last_melee_ms; /* The Men only: cooldown for fighting zombies off */
     unsigned int dead_ms;        /* city orders: when it fell (0 = alive) */
+    unsigned int notice_ms; float face_x, face_z;        /* STORY: he thinks he sees somebody, since; and the way he is looking */
     unsigned int look_ms, eyes_ms, shot_ms, search_ms;   /* The Men hunting: next look, eyes on since (0 = none), last shot, end of this leg round the hero */
     float search_x, search_z;
     int blade, blade_key, blade_guard;                   /* a swordsman; the cut of the hero's he has made up his mind about; the side he will guard + 1, 0 = none */
@@ -99,6 +100,7 @@ typedef struct {
     int pher_owner_pid1;         /* player_id+1 whose canister recruited this zombie, 0 = none */
     unsigned int pher_grace_until_ms; /* ...and the fading memory that spares that player until here */
     unsigned int held_until_ms;  /* witness_ai_hold */
+    unsigned int look_ms; int sees;   /* STORY's noses: the next look for a clear line, and what the last one found */
 } WitnessAiZombie;
 
 /* Giant Zombie Bug -- founder real-time, 2026-09-22: "add giant zombie bugs (feral AI units)."
@@ -136,6 +138,8 @@ void witness_ai_set_kill_memory_ms(unsigned int ms) { g_kill_mem_override = ms; 
 static int g_target_bonus;   /* witness_ai_set_target_bonus */
 void witness_ai_set_target_bonus(int n) { g_target_bonus = n; }
 static int g_target_all = -1;
+static WitnessNoses g_noses; static int g_noses_on; static unsigned int g_hero_shot_ms;
+void witness_ai_set_noses(const WitnessNoses *n) { g_noses_on = n != NULL; if (n) g_noses = *n; }
 void witness_ai_set_zombie_target(int n) { g_target_all = n; }
 static const WitnessStrain *g_strains; static int g_strain_n; static int (*g_strain_roll)(unsigned int seed);
 static int g_strain_bites[WITNESS_AI_STRAINS_MAX];
@@ -531,6 +535,7 @@ static int spawn_human(ServerState *s, NpcArchetype archetype, int zone, int bas
     c->player_id = slot;
     c->npc_index = npc_index;
     c->men_last_target_pid = -1;
+    c->notice_ms = 0; c->face_x = c->face_z = 0;
     c->last_melee_ms = c->dead_ms = c->look_ms = c->eyes_ms = c->shot_ms = c->search_ms = 0;
     c->blade = c->blade_key = c->blade_guard = 0; c->cut_ms = c->up_ms = c->read_ms = c->keep_ms = 0;
     if (g_orders_on && archetype == NPC_ARCHETYPE_THE_MEN && g_orders.men_hp > 0) s->players[slot].health = g_orders.men_hp;
@@ -1007,6 +1012,7 @@ int witness_ai_spawn_zombie(ServerState *s, float x, float y, float z, unsigned 
     zc->held_until_ms = 0;
     zc->prey_pid1 = zc->grudge_pid1 = 0;   /* 2026-12-22: a new body kept the last one's prey -- often its own reused slot, and
                                               it bit itself to death ("zombie 10 bit 10") */
+    zc->look_ms = 0; zc->sees = 0;
     zc->prey_until_ms = zc->grudge_until_ms = zc->last_prey_bite_ms = 0;
     zombie_state_init(&zc->zstate, now_ms);
     /* A real body, not one monster: class and level rolled from the slot and the clock, weighted
@@ -1041,6 +1047,10 @@ float witness_ai_zombie_aggression(int player_id) {
     return -1.0f;
 }
 
+int witness_ai_zombie_after_hero(int player_id) {
+    for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++) if (g_zombies[i].active && g_zombies[i].player_id == player_id) return g_zombies[i].lock_until_ms != 0 && (int)(g_zombies[i].lock_until_ms - g_zombies[i].last_tick_ms) > 0;
+    return 0;
+}
 float witness_ai_zombie_hunger(int player_id) {
     if (g_puppets_on) { const WitnessAiPuppet *q = puppet(player_id); return q && q->role1 == WITNESS_AI_ROLE_ZOMBIE + 1 ? q->hunger : -1.0f; }
     for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++)
@@ -1365,13 +1375,22 @@ static void wai_man_hunt(ServerState *s, WitnessAiCitizen *man, PlayerState *mp,
     mp->in_strafe = 0.0f;
     if ((int)(g_man_held_ms[man->player_id] - now_ms) > 0 && g_man_held_ms[man->player_id]) { mp->in_fwd = 0.0f; man->eyes_ms = 0; mp->in_shoot = mp->in_ability2 = 0; return; }
     g_men_goal_x = g_orders.blind ? g_orders.last_x : h->x; g_men_goal_z = g_orders.blind ? g_orders.last_z : h->z;
-    if (man->blade && wai_man_blade(s, man, mp, now_ms)) { man->search_ms = 0; return; }
+    if (man->blade && wai_man_blade(s, man, mp, now_ms)) { man->search_ms = 0; if (!man->eyes_ms) man->eyes_ms = now_ms ? now_ms : 1u; return; }
     if (now_ms >= man->look_ms) {
         man->look_ms = now_ms + 300u;
-        int see = h->scene_id == mp->scene_id && d <= g_orders.sight_m &&
+        float reach = g_orders.sight_m;
+        if (g_orders.eyes_foot > 0.0f && !man->eyes_ms) {      /* he has not got you: he sees what is in front of him, and not for ever far */
+            reach = h->in_vehicle ? g_orders.eyes_car : h->crouching ? g_orders.eyes_low : g_orders.eyes_foot;
+            float fx = sinf(mp->yaw * 0.0174533f), fz = cosf(mp->yaw * 0.0174533f);
+            if (d > g_orders.eyes_near && d > 0.1f && (dx * fx + dz * fz) / d < 0.17f) reach = 0.0f;
+        }
+        int see = h->scene_id == mp->scene_id && d <= reach &&
                   wai_line_clear(mp->x, mp->y + 5.0f, mp->z, h->x, h->y + 4.0f, h->z);
-        if (!see) man->eyes_ms = 0;
-        else if (!man->eyes_ms) man->eyes_ms = now_ms ? now_ms : 1u;
+        if (!see) man->eyes_ms = man->notice_ms = 0;
+        else if (!man->eyes_ms) {
+            if (!man->notice_ms) man->notice_ms = now_ms ? now_ms : 1u;
+            if (g_orders.eyes_foot <= 0.0f || (int)(now_ms - man->notice_ms) >= g_orders.notice_ms || d < 8.0f) man->eyes_ms = now_ms ? now_ms : 1u;
+        }
     }
     if (man->eyes_ms) {
         man->search_ms = 0;
@@ -1928,6 +1947,9 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
 
     PlayerState *hero_p = &s->players[0];
     int hero_live = hero_p->active && hero_p->state != STATE_DEAD;
+    {   int w = hero_p->current_weapon;      /* noise */
+        if (hero_p->is_shooting > 0 && !hero_p->in_vehicle && (w == WPN_MAGNUM || w == WPN_AR || w == WPN_SHOTGUN || w == WPN_SNIPER || w == WPN_MISSILE)) g_hero_shot_ms = now_ms ? now_ms : 1u;
+    }
 
     for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++) {
         WitnessAiZombie *z = &g_zombies[i];
@@ -2013,13 +2035,28 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
                     if (sense < floor_m) sense = floor_m;
                     lock_mem = (unsigned int)zombies_lock_memory_ms(ph);
                 }
+                float pack = (float)zombies_pack_alert_m((int)day_night_clock_phase(&s->story_clock));
+                int had = z->lock_until_ms != 0 && (int)(z->lock_until_ms - now_ms) > 0;
+                if (g_noses_on && s->game_mode == MODE_ZOMBIES) {      /* STORY: with its eyes, or by the noise you make */
+                    int bang = g_hero_shot_ms && now_ms - g_hero_shot_ms < 900u;
+                    float v2 = hero_p->vx * hero_p->vx + hero_p->vz * hero_p->vz;
+                    sense = hero_p->in_vehicle ? g_noses.car : hero_p->crouching || v2 < 0.08f * 0.08f ? g_noses.still : g_noses.moving;
+                    if (had) sense = (sense > g_noses.moving ? sense : g_noses.moving) * 1.25f;
+                    else if (hdist > 0.1f && (hdx * sinf(zp->yaw * 0.0174533f) + hdz * cosf(zp->yaw * 0.0174533f)) / hdist < 0.2f) sense *= 0.4f;      /* behind its back */
+                    if (hdist <= sense && now_ms >= z->look_ms) {
+                        z->look_ms = now_ms + 260u; z->sees = hdist < 5.0f || had ? g_noses.looks : z->sees + 1;
+                        if (hdist >= 5.0f && !wai_line_clear(zp->x, zp->y + 5.0f, zp->z, hero_p->x, hero_p->y + 4.0f, hero_p->z)) z->sees = 0;
+                    } else if (hdist > sense) z->sees = 0;
+                    if (z->sees < g_noses.looks) sense = 0.0f;
+                    if (bang && sense < g_noses.shot) sense = g_noses.shot;
+                    lock_mem = (unsigned int)g_noses.memory_ms; pack = g_noses.pack;
+                }
                 if (wai_climbs(z)) { sense *= 2.0f; lock_mem = 60000u; }   /* it hunts you down */
                 if (hdist <= sense) {
                     int was_locked = z->lock_until_ms != 0 && (int)(z->lock_until_ms - now_ms) > 0;
                     z->lock_until_ms = now_ms + lock_mem;
                     if (!was_locked && s->game_mode == MODE_ZOMBIES)
-                        wai_pack_alert(s, zp, (float)zombies_pack_alert_m((int)day_night_clock_phase(&s->story_clock)),
-                                       now_ms + lock_mem, now_ms);
+                        if (pack > 0.0f) wai_pack_alert(s, zp, pack, now_ms + lock_mem, now_ms);
                 }
                 has_target = (z->lock_until_ms != 0 && (int)(z->lock_until_ms - now_ms) > 0);
             } else {
@@ -2088,7 +2125,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
             }
             if (!z->prey_pid1 && (hungry_or_angry || grudge)) {
                 int pid = wai_find_prey(s, z->player_id, grudge ? z->grudge_pid1 - 1 : -1,
-                                        WITNESS_AI_ZOMBIE_PREY_RADIUS, grace_hero ? 0 : -1);
+                                        WITNESS_AI_ZOMBIE_PREY_RADIUS, grace_hero || g_noses_on ? 0 : -1);      /* (STORY: a hungry one does not find you by hunger alone) */
                 if (pid > 0) {
                     z->prey_pid1 = pid + 1;
                     z->prey_until_ms = now_ms + 10000u;
@@ -2180,7 +2217,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
                 float hunger = z->zstate.hunger;
                 z->wander_yaw = (float)(h % 360u) - 180.0f;
                 z->wander_pause = (int)((h >> 9) % 100u) < (int)(30.0f * (1.0f - hunger));
-                if (hero_live && hunger >= 0.4f && (int)((h >> 17) % 100u) < (int)(hunger * 100.0f)) {
+                if (hero_live && hunger >= 0.4f && !(g_noses_on && !g_noses.scent) && (int)((h >> 17) % 100u) < (int)(hunger * 100.0f)) {
                     z->wander_yaw = atan2f(hdx, hdz) * (180.0f / 3.14159f) + (float)((int)((h >> 5) % 61u) - 30);
                     z->wander_pause = 0;
                 }
@@ -2188,7 +2225,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
                     /* starving: smell the nearest zombie / citizen / Man much further out than it
                        can bite, and drift toward it (a wider "scent" than the 45-unit hunt radius) */
                     int sp = wai_find_prey(s, z->player_id, -1, WITNESS_AI_ZOMBIE_PREY_RADIUS * 3.0f,
-                                           grace_hero ? 0 : -1);
+                                           grace_hero || g_noses_on ? 0 : -1);
                     if (sp > 0) {
                         z->wander_yaw = atan2f(s->players[sp].x - zp->x, s->players[sp].z - zp->z) * (180.0f / 3.14159f) +
                                         (float)((int)((h >> 5) % 41u) - 20);
@@ -2234,6 +2271,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
                 zp->yaw = wai_chase_bearing(zp, hdx, hdz);
                 zp->in_fwd = ((z->zstate.mood == ZOMBIE_MOOD_FRENZIED) ? 1.0f : 0.7f) * class_speed;
             }
+            if (g_noses_on && targeting_hero && !wai_climbs(z)) { zp->in_fwd *= (float)g_noses.pace_pct * 0.01f; zp->in_strafe *= (float)g_noses.pace_pct * 0.01f; }
             if (wai_climbs(z) && targeting_hero) { wai_climb(s, z, zp, hero_p, hdx, hdz, now_ms); continue; }
             g_wai_breach[z->player_id] = (unsigned char)wai_zombie_breach(s, zp, z->player_id, now_ms);
             if (!g_wai_breach[z->player_id] && zp->anim_override == 1) zp->anim_override = 0;
@@ -2260,7 +2298,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
             if (g_guard_hook && g_guard_hook(s, z->player_id, wai_zombie_profile_of(z).melee_damage, now_ms)) continue;
             z->zstate.hunger -= WITNESS_AI_ZOMBIE_FEED_HUNGER; /* ...and a feeding one */
             if (z->zstate.hunger < 0.0f) z->zstate.hunger = 0.0f;
-            witness_ai_hero_melee_hit(s, hero_p, wai_zombie_profile_of(z).melee_damage, hdx, hdz, now_ms);
+            witness_ai_hero_melee_hit(s, hero_p, wai_zombie_profile_of(z).melee_damage * (g_noses_on ? g_noses.bite_pct : 100) / 100, hdx, hdz, now_ms);
             g_strain_bites[z->strain]++;
         }
     }
@@ -2923,14 +2961,15 @@ void witness_ai_zombies_tick(ServerState *s, unsigned int now_ms) {
         g_zlast_spawn_ms = now_ms;
         if (zdir_pick_spot(s, hero, hcx, hcz, phase, now_ms, &x, &z)) {
             int id = witness_ai_spawn_zombie(s, x, zdir_spawn_y(x, z), z, now_ms);
-            if (id > 0) { witness_ai_force_zombie_mood(id, ZOMBIE_MOOD_HUNTING); g_zdir_spawned++; }
+            if (id > 0) { if (!g_noses_on) witness_ai_force_zombie_mood(id, ZOMBIE_MOOD_HUNTING); g_zdir_spawned++; }
         }
     }
     if (now_ms - g_zlast_civ_ms < (g_orders_on ? (unsigned int)g_orders.gap_ms : 2500u)) return;
     g_zlast_civ_ms = now_ms;
+    PlayerState told = *hero; told.x = g_orders.last_x; told.z = g_orders.last_z;      /* The Men who only know where you were come to there */
     if (nc < want_c && !(g_orders_on && g_orders.hunt && nm < want_m && (g_civ_turn++ & 1)) && zombies_ring_spot(hero, 60.0f, 150.0f, &x, &z)) {
         witness_ai_spawn_citizen(s, ZONE_PUBLIC, 30 + (int)(zrand() % 30u), 20 + (int)(zrand() % 30u), x, zdir_spawn_y(x, z), z, now_ms);
-    } else if (nm < want_m && zombies_ring_spot(hero, 80.0f, 160.0f, &x, &z)) {
+    } else if (nm < want_m && zombies_ring_spot(g_orders_on && g_orders.hunt && g_orders.blind ? &told : hero, 80.0f, 160.0f, &x, &z)) {
         witness_ai_spawn_the_men(s, ZONE_PUBLIC, 85, 15, x, zdir_spawn_y(x, z), z, now_ms);
     }
 }
