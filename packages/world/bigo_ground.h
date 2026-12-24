@@ -25,6 +25,14 @@ float bigo_ground_shape(const BigoCity *c, float x, float z);
 /* the window round block (cbx, cbz), as one field of w x w heights from (x0, z0). Good until the next call for another window */
 const float *bigo_ground_field(const BigoCity *c, int cbx, int cbz, int *w, float *x0, float *z0);
 
+/* streets between houses bend. How far the one from crossing (i, j) along +x (axis 0) or +z (axis 1) is off its straight line, a units
+   along it: towards +z (axis 0) or +x (axis 1). 0 at both ends */
+float bigo_street_off(const BigoCity *c, int i, int j, int axis, float a);
+/* the same for whatever stands by a street: where (x, z) of the straight city is moved to */
+void bigo_street_bend_to(const BigoCity *c, float *x, float *z);
+/* how far the street on that side of a block comes in towards it at (x, z): side as a frame's face */
+float bigo_block_push(const BigoCity *c, int bx, int bz, int side, float x, float z);
+
 /* levelled ground: a rectangle, and its height */
 typedef struct { float x0, z0, x1, z1, y; } BigoPad;
 #define BIGO_PADS_MAX 16

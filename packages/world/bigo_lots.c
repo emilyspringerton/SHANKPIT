@@ -44,10 +44,15 @@ static BigoFrame down(const BigoCity *c, const BigoFrame *f, float u, float v) {
 static BigoFrame part_of(const BigoFrame *f, float u, float v) { BigoFrame o = *f; bigo_frame_at(f, u, v, &o.ox, &o.oz); return o; }
 
 /* ---- houses ------------------------------------------------------------------------------------------------------------------ */
+int bigo_houses_along(const BigoCity *c, int bx, int bz) {
+    float p = (float)bigo_city_district_period();
+    return bigo_block_plan_of(c, bx, bz) == BIGO_PLAN_HOUSES ? (int)(city_hash(c->seed, (int)floorf((float)bx / p), (int)floorf((float)bz / p), 0x4005Du) & 1u) : -1;      /* one way for a whole patch: long streets of them */
+}
 int bigo_block_houses(const BigoCity *c, int bx, int bz, BigoHouse *out) {
-    if (bigo_block_plan_of(c, bx, bz) != BIGO_PLAN_HOUSES) return 0;
+    int along = bigo_houses_along(c, bx, bz);
+    if (along < 0) return 0;
     unsigned hb = city_hash(c->seed, bx, bz, 0x4005Eu);
-    int along = (int)(hb & 1u), per = bigo_houses_row((int)((hb >> 3) % 100u)), n = 0;
+    int per = bigo_houses_row((int)((hb >> 3) % 100u)), n = 0;
     float size = (float)(c->block - 2 * bigo_city_sidewalk()), lw = size / (float)per;
     if (per > BIGO_HOUSES_MAX / 2) per = BIGO_HOUSES_MAX / 2;
     for (int row = 0; row < 2; row++) {
@@ -72,6 +77,11 @@ int bigo_block_houses(const BigoCity *c, int bx, int bz, BigoHouse *out) {
             q->u = (float)side * (q->garage ? -q->gw * 0.5f : big ? -4.0f : -2.0f);
             q->gu = q->u + (float)side * (q->w * 0.5f + (q->garage ? q->gw * 0.5f : big ? 6.0f : 5.0f)); q->gv = q->v + 3.5f;      /* (no garage: where the car stands) */
             q->door = q->u - (float)side * q->w * 0.20f; q->porch = R(21, 100) < 68; q->fence_side = side;
+            {   /* the street may come nearer half way along it: everything moves back as far as it comes */
+                float x, z, most = 0; for (int e = -1; e <= 1; e++) { bigo_frame_at(&q->at, (float)e * lw * 0.5f, 0, &x, &z); float p = bigo_block_push(c, bx, bz, q->at.face, x, z); if (p > most) most = p; }
+                q->v += most; q->gv += most;
+                bigo_frame_at(&q->at, q->door, 0, &x, &z); q->edge = bigo_block_push(c, bx, bz, q->at.face, x, z); bigo_frame_at(&q->at, q->gu, 0, &x, &z); q->edge_g = bigo_block_push(c, bx, bz, q->at.face, x, z);
+            }
             q->at.oy = lie(c, &q->at, q->door, q->v - 4.0f);
             #undef R
         }
@@ -152,7 +162,7 @@ static void emit_house(Emit *e, int bx, int bz, int idx, const BigoHouse *q, int
     put(e, 140, DOWN((-lw + gate - 4.0f) * 0.5f, back), (-lw + gate - 4.0f) * 0.5f, back, -4.0f, gate - 4.0f + lw, fence + 4.0f, 0.6f, PLANK, 0.95f, e->mat_wood);
     put(e, 140, DOWN((gate + 4.0f + lw) * 0.5f, back), (gate + 4.0f + lw) * 0.5f, back, -4.0f, lw - gate - 4.0f, fence + 4.0f, 0.6f, PLANK, 0.95f, e->mat_wood);
     static const float BARK[3] = { 0.40f, 0.28f, 0.18f };
-    if ((int)((q->h >> 6) % 100u) < bigo_yard_tree_pct()) put(e, 0, DOWN(-(float)q->fence_side * (lw - 7.0f), 6.0f), -(float)q->fence_side * (lw - 7.0f), 6.0f, 0, 1.5f, 8.0f + (float)(q->h % 5u), 1.5f, BARK, 1, e->mat_bark);
+    if ((int)((q->h >> 6) % 100u) < bigo_yard_tree_pct()) put(e, 0, DOWN(-(float)q->fence_side * (lw - 7.0f), 6.0f + fmaxf(q->edge, 0)), -(float)q->fence_side * (lw - 7.0f), 6.0f + fmaxf(q->edge, 0), 0, 1.5f, 8.0f + (float)(q->h % 5u), 1.5f, BARK, 1, e->mat_bark);
     if ((int)((q->h >> 14) % 100u) < bigo_yard_tree_pct()) put(e, 0, DOWN((float)q->fence_side * (lw - 9.0f) * -0.8f, q->lot_d - 13.0f), (float)q->fence_side * (lw - 9.0f) * -0.8f, q->lot_d - 13.0f, 0, 1.7f, 10.0f + (float)((q->h >> 4) % 5u), 1.7f, BARK, 1, e->mat_bark);
 }
 

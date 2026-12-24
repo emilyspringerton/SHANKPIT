@@ -16,6 +16,7 @@
 #include "bigo_run.h"
 #include "witness_ai.h"
 #include "../world/bigo_lots.h"
+#include "../world/bigo_ground.h"
 
 #include <math.h>
 #include <string.h>
@@ -450,6 +451,7 @@ static void park_streets(BigoCars *c, ServerState *s, const BigoCity *city, unsi
                 /* on the flat landing past the crossing, at the kerb, nose down the street; one always waits by the start */
                 float a = half + (first ? 8.0f : B * 0.125f), side = (hh & 0x100u) ? half - 4.0f : 4.0f - half;
                 float x = (float)i * P + (axis ? side : a), z = (float)j * P + (axis ? a : side), y;
+                bigo_street_bend_to(city, &x, &z);
                 float dx = x - h->x, dz = z - h->z, d2 = dx * dx + dz * dz;
                 if (d2 > 260.0f * 260.0f || (c->opened && d2 < 90.0f * 90.0f)) continue;   /* none pops up beside you */
                 if (street_has_car(c, s, key, now_ms) || !bigo_city_street_y(city, x, z, &y)) continue;

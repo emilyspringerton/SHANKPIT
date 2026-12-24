@@ -7809,6 +7809,7 @@ void draw_grid() {
 
 // --- NEON BRUTALIST BLOCK RENDERER ---
 #include "../../../packages/world/bigo_lots.h"
+#include "../../../packages/world/bigo_ground.h"
 #include "city_look.h"
 #include "city_props.h"
 #include "city_lots.h"

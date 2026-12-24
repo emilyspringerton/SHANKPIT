@@ -502,7 +502,8 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   **It stands on hills (2026-12-24):** every crossing has its own height (low and gentle where the city is thick, high and
   rough where it thins out into houses), the streets roll from one to the next, never steeper than ten degrees, and
   whatever is built stands on ground levelled for it. The ground is a heightfield (`packages/world/bigo_ground.{h,c}`, a
-  height every 4 units, drawn by `apps/lobby/src/city_land.h`), not boxes, and every point outdoors is walkable. Landmark towers carry switchback ramps to a roof shrine. The founder's lofts (`build_loft_city`) and municipal
+  height every 4 units, drawn by `apps/lobby/src/city_land.h`), not boxes, and every point outdoors is walkable. Streets between houses bend (`bigo_street_off`).
+  Landmark towers carry switchback ramps to a roof shrine. The founder's lofts (`build_loft_city`) and municipal
   buildings are baked at phi^2 (`tools/bake_bigo_prefabs.py` -> `packages/world/bigo_prefabs_gen.h`) and stamped into
   the lots near you, walk-in; farther ones are shells.
 - **Houses and shops (2026-12-24)**, after a painting by the founder (`packages/world/bigo_lots.{h,c}` puts the boxes,

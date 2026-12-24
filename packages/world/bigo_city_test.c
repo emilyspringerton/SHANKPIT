@@ -110,6 +110,29 @@ int main(void) {
         CHECK(parks > 20 && tilted * 20 < parks, "%d blocks of car park, %d not level", parks, tilted);
         printf("   crossings %.0f..%.0f high, neighbours at most %.1f apart, steepest street %.1f degrees, %d of %d not level\n", lo, hi, worst, atanf(steep) * 57.29578f, hilly, streets);
     }
+    printf("== streets between houses bend, and straight on is still on the road ==\n");
+    {
+        int bent = 0, off = 0, in = 0, houses = 0, gaps = 0, streets = 0; float most = 0;
+        for (unsigned s = 1; s <= 12; s++) {
+            bigo_city_init(&g_city, s * 7919u); float P0 = (float)g_city.pitch, y, x, z;
+            for (int i = -4; i <= 4; i++) for (int j = -4; j <= 4; j++) {
+                for (int axis = 0; axis < 2; axis++) {
+                    float half = fabsf(bigo_street_off(&g_city, i, j, axis, P0 * 0.5f)); streets++; bent += half > 5.0f; if (half > most) most = half;
+                    for (int k = 0; k <= 26; k++) { float a = (float)k * 8.0f; x = (float)i * P0 + (axis ? 0 : a); z = (float)j * P0 + (axis ? a : 0); off += !bigo_city_street_y(&g_city, x, z, &y); }      /* from crossing to crossing as the crow flies */
+                }
+                BigoHouse q[BIGO_HOUSES_MAX]; int n = bigo_block_houses(&g_city, i, j, q); houses += n;
+                for (int k = 0; k < n; k++) {
+                    for (int c = 0; c < 6; c++) { bigo_frame_at(&q[k].at, q[k].u + q[k].w * 0.5f * (float)(c % 3 - 1), q[k].v - (c > 2 && q[k].porch ? 7.0f : 0.0f), &x, &z); in += bigo_city_street_y(&g_city, x, z, &y); }
+                    if (q[k].v + q[k].d > q[k].lot_d - 6.0f) in++;
+                    bigo_frame_at(&q[k].at, q[k].gu, q[k].edge_g - 9.0f, &x, &z); gaps += !bigo_city_street_y(&g_city, x, z, &y);       /* the driveway reaches the kerb */
+                }
+            }
+        }
+        CHECK(bent > 25 && most <= 11.5f, "%d of %d streets bend, the most %.1f", bent, streets, most);
+        CHECK(!off, "%d places on the way from one crossing to the next are off the road", off);
+        CHECK(houses > 500 && !in && !gaps, "%d houses: %d corners in the street or over the alley, %d driveways that end short of it", houses, in, gaps);
+        printf("   %d of %d streets bend, up to %.1f\n", bent, streets, most);
+    }
     printf("== what is built stands on level ground, and the ground has no holes or walls in it ==\n");
     {
         int pads = 0, off = 0, jumps = 0, plans[BIGO_PLANS] = { 0 }; float wall = 0.0f;

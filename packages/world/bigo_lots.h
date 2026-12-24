@@ -31,9 +31,11 @@ typedef struct {
     float gu, gv, gw, gd, gh;           /* it */
     float door;                         /* the front door's u */
     int porch, fence_side;
+    float edge, edge_g;                 /* where the pavement ends at the door and at the driveway: 0, or more or less where the street bends */
     unsigned h;
 } BigoHouse;
 #define BIGO_HOUSES_MAX 8               /* to a block */
+int bigo_houses_along(const BigoCity *c, int bx, int bz);                   /* which streets its houses look at: 0 those along x, 1 those along z; -1 it has none */
 int bigo_block_houses(const BigoCity *c, int bx, int bz, BigoHouse *out);
 
 /* a shop you can walk into: a glass front, a flat roof, things on shelves */

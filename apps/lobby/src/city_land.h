@@ -40,8 +40,10 @@ static float land_noise(float x, float z, float size) {
     float a = v[0] + (v[1] - v[0]) * fx, b = v[2] + (v[3] - v[2]) * fx;
     return a + (b - a) * fz;
 }
+static int g_land_bent;      /* what is being laid belongs to the street, or is the land itself: it bends with the street */
 static int land_vert(int kind, float x, float z, float up, float a, float ox, float oz) {
     if (g_land_nv >= LAND_V) return 0;
+    if (g_land_bent) bigo_street_bend_to(&g_bigo_city, &x, &z);
     LandVert *v = &g_land_v[g_land_nv]; LandMore *m = &g_land_m[g_land_nv]; float per = LAND_LOOK[kind].per;
     v->x = x; v->y = land_y(x, z) + up; v->z = z; v->u = x * per - floorf(ox * per); v->v = z * per - floorf(oz * per);
     float dx = land_y(x + 2, z) - land_y(x - 2, z), dz = land_y(x, z + 2) - land_y(x, z - 2), l = 1.0f / sqrtf(dx * dx + dz * dz + 16.0f);
@@ -83,6 +85,7 @@ static void land_paint(int bx, int bz, float ox, float oz, int fine) {
         #undef ALONG
     }
     if (!fine) return;
+    g_land_bent = 0;
     int plan = bigo_block_plan_of(&g_bigo_city, bx, bz);
     if (plan == BIGO_PLAN_LOTS && bigo_city_district_of(&g_bigo_city, bx, bz) == BIGO_DISTRICT_PARK) {       /* a great empty car park */
         float x0 = ox + 14.0f, x1 = ox + 194.0f, z0 = oz + 14.0f, z1 = oz + 194.0f;
@@ -103,9 +106,9 @@ static void land_yards(int bx, int bz, float ox, float oz) {
     BigoHouse q[BIGO_HOUSES_MAX]; int n = bigo_block_houses(&g_bigo_city, bx, bz, q);
     for (int i = 0; i < n; i++) {
         const BigoHouse *h = &q[i];
-        land_in_frame(LAND_PATH, &h->at, h->door - 2.2f, h->door + 2.2f, 0, h->v, 0.05f, 1, ox, oz);                                                  /* to the door */
+        land_in_frame(LAND_PATH, &h->at, h->door - 2.2f, h->door + 2.2f, h->edge - 0.5f, h->v, 0.05f, 1, ox, oz);                                                  /* to the door */
         if (h->porch) { float pw = h->w * 0.31f, pu = h->door + (h->u - h->door) * 0.5f; land_in_frame(LAND_PATH, &h->at, pu - pw, pu + pw, h->v - 6.8f, h->v, 0.06f, 1, ox, oz); }
-        land_in_frame(LAND_PATH, &h->at, h->gu - 5.2f, h->gu + 5.2f, -8.0f, h->garage ? h->gv : h->v + 12.0f, 0.05f, 1, ox, oz);                          /* the driveway */
+        land_in_frame(LAND_PATH, &h->at, h->gu - 5.2f, h->gu + 5.2f, h->edge_g - 8.0f, h->garage ? h->gv : h->v + 12.0f, 0.05f, 1, ox, oz);                          /* the driveway */
     }
     if (n) { float a = q[0].lot_d, o = -q[0].lot_w * 0.5f; land_in_frame(LAND_LANE, &q[0].at, o - 8.0f, o + 172.0f, a, a + 10.0f, 0.05f, 1, ox, oz); }        /* the alley between the yards */
 }
@@ -117,7 +120,7 @@ static void land_build(LandTile *t, int bx, int bz, int fine) {
     static const float edge[12] = { 0, 13.3f, 14.0f, 14.7f, 22.0f, 186.0f, 193.3f, 194.0f, 194.7f, 208.0f, 1e9f, 1e9f };
     int e = 0; float step = fine ? 4.0f : 16.0f;
     for (float a = 0; a <= P; a += step) { while (edge[e] < a - 0.01f) { if (fabsf(edge[e] - a) > 0.3f || 1) s[n++] = edge[e]; e++; } if (edge[e] < a + 0.01f) e++; s[n++] = a; }
-    g_land_nv = 0; memset(g_land_ni, 0, sizeof g_land_ni);
+    g_land_nv = 0; memset(g_land_ni, 0, sizeof g_land_ni); g_land_bent = 1;
     static int seen[LAND_KINDS][80 * 80]; memset(seen, 0xFF, sizeof seen);
     for (int j = 0; j + 1 < n; j++) for (int i = 0; i + 1 < n; i++) {
         float mx = (s[i] + s[i + 1]) * 0.5f, mz = (s[j] + s[j + 1]) * 0.5f, ex = mx < P * 0.5f ? mx : P - mx, ez = mz < P * 0.5f ? mz : P - mz, in = ex < ez ? ex : ez;   /* how far in from the middle of the nearer street */
@@ -132,7 +135,7 @@ static void land_build(LandTile *t, int bx, int bz, int fine) {
         for (int k = 0; k < 4; k++) { int *at = &seen[kind][(j + dj[k]) * 80 + i + di[k]]; if (*at < 0) *at = land_vert(kind, ox + s[i + di[k]], oz + s[j + dj[k]], 0, 1, ox, oz); c[k] = *at; }
         land_quad(kind, c[0], c[1], c[2], c[3]);
     }
-    land_paint(bx, bz, ox, oz, fine);
+    land_paint(bx, bz, ox, oz, fine); g_land_bent = 0;
     if (fine) land_yards(bx, bz, ox, oz);
     int ni = 0; for (int k = 0; k < LAND_KINDS; k++) ni += g_land_ni[k];
     free(t->v); free(t->m); free(t->i); memset(t, 0, sizeof *t);

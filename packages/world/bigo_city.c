@@ -218,7 +218,10 @@ static void roof_loot(BigoCity *c, int bx, int bz, int k, float x, float y, floa
 int bigo_city_street_y(const BigoCity *c, float x, float z, float *y) {
     float s = (float)c->street * 0.5f, P = (float)c->pitch;
     float ox = x - floorf(x / P + 0.5f) * P, oz = z - floorf(z / P + 0.5f) * P;
-    if (fabsf(ox) > s && fabsf(oz) > s) return 0;
+    if (fabsf(ox) > s + 12.0f && fabsf(oz) > s + 12.0f) return 0;
+    {   int i = (int)floorf(x / P + 0.5f), j = (int)floorf(z / P + 0.5f), bx = (int)floorf(x / P), bz = (int)floorf(z / P);
+        if (fabsf(ox - bigo_street_off(c, i, bz, 1, z - (float)bz * P)) > s && fabsf(oz - bigo_street_off(c, bx, j, 0, x - (float)bx * P)) > s) return 0;
+    }
     *y = bigo_city_ground_y(c, x, z);
     return 1;
 }

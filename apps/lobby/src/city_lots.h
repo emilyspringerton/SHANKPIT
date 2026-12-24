@@ -142,7 +142,7 @@ static void city_house(const BigoHouse *q, int whole, float night) {
         if (dist < 160.0f) { static const float seam[3] = { 0.60f, 0.60f, 0.58f }; for (int i = 1; i < 4; i++) lot_rect(f, q->gv - 0.24f, q->gu - 4.5f, q->gu + 4.5f, 1.97f * (float)i - 0.12f, 1.97f * (float)i + 0.08f, seam, 1); }
     }
     if (dist < 150.0f) {      /* the letter box, at the end of the path */
-        float x, z, s = 0, c = 1; bigo_frame_at(f, q->door + 4.6f, 1.6f, &x, &z); float y = bigo_city_ground_y(&g_bigo_city, x, z); if (f->face & 1) { s = 1; c = 0; }
+        float x, z, s = 0, c = 1; bigo_frame_at(f, q->door + 4.6f, 1.6f + q->edge, &x, &z); float y = bigo_city_ground_y(&g_bigo_city, x, z); if (f->face & 1) { s = 1; c = 0; }
         prop_box(x, y + 1.7f, z, 0.35f, 3.4f, 0.35f, s, c, 0.45f, 0.33f, 0.22f, 1); prop_box(x, y + 3.8f, z, 1.1f, 1.1f, 2.0f, s, c, 0.30f, 0.34f, 0.42f, 1);
     }
 }

@@ -1,5 +1,6 @@
 /* apps/lobby/src/game_hud.c -- see game_hud.h. Immediate-mode GL, no textures: every icon and face is a few shapes. */
 #include "game_hud.h"
+#include "../../../packages/world/bigo_ground.h"
 #include "hero_client.h"
 #include "../../../packages/ui/lang.h"
 #include <SDL2/SDL.h>
@@ -114,15 +115,18 @@ void gh_map_begin(const BigoCity *c, float x, float z, float yaw, float reach) {
         float me = axis ? z : x;
         for (int i = (int)floorf((me - reach) / pitch); (float)i * pitch < me + reach + (float)c->street; i++) {
             float d = ((float)i * pitch - me) * g_mk;
-            glColor4f(0.40f, 0.38f, 0.35f, 0.95f); glBegin(GL_TRIANGLE_STRIP);
-            for (int e = 0; e <= 6; e++) {
-                float q = d - half + half * (float)e / 3.0f, h2 = GH_MAP_R * GH_MAP_R - q * q, h = h2 > 0 ? sqrtf(h2) : 0;
-                if (q > GH_MAP_R) q = GH_MAP_R;
-                if (q < -GH_MAP_R) q = -GH_MAP_R;
-                if (axis) { glVertex2f(GH_MAP_X - h, GH_MAP_Y - q); glVertex2f(GH_MAP_X + h, GH_MAP_Y - q); }
-                else { glVertex2f(GH_MAP_X + q, GH_MAP_Y - h); glVertex2f(GH_MAP_X + q, GH_MAP_Y + h); }
+            glColor4f(0.40f, 0.38f, 0.35f, 0.95f);
+            for (int e = 0; e < 6; e++) {                  /* in six strips, along which it may bend */
+                glBegin(GL_TRIANGLE_STRIP);
+                for (int k = 0; k <= 20; k++) for (int side = 0; side < 2; side++) {
+                    float q = d - half + half * (float)(e + side) / 3.0f, h2 = GH_MAP_R * GH_MAP_R - q * q, h = h2 > 0 ? sqrtf(h2) : 0, u = h * ((float)k * 0.1f - 1.0f), v = q, w = (axis ? x : z) + u / g_mk;
+                    int b = (int)floorf(w / pitch);
+                    v += (axis ? bigo_street_off(c, b, i, 0, w - (float)b * pitch) : bigo_street_off(c, i, b, 1, w - (float)b * pitch)) * g_mk;
+                    float l = sqrtf(u * u + v * v); if (l > GH_MAP_R) { u *= GH_MAP_R / l; v *= GH_MAP_R / l; }
+                    if (axis) glVertex2f(GH_MAP_X + u, GH_MAP_Y - v); else glVertex2f(GH_MAP_X + v, GH_MAP_Y - u);
+                }
+                glEnd();
             }
-            glEnd();
         }
     }
 }
