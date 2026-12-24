@@ -56,6 +56,11 @@ static int city_look_parent(int i, const Box *b) {
     return 0;
 }
 
+/* a tree's trunk: city_props.h draws the whole tree, so draw_map leaves the box out */
+static int city_look_is_bark(int i) {
+    int mi = i < CUSTOM_LEVEL_SLOT_CAP ? g_custom_level_material_idx[i] : -1;
+    return g_bigo_active && g_city_look_ready == 1 && phys_scene_id == SCENE_CUSTOM_LEVEL && mi >= 0 && mi < g_custom_level_material_count && !strcmp(g_custom_level_material_name[mi], "bark");
+}
 /* what box i of the level is; CITY_NOT = it keeps the level materials it has */
 static int city_look_surface(int i, const Box *b, const BoxOrient *bo) {
     if (!g_bigo_active || g_city_look_ready != 1 || phys_scene_id != SCENE_CUSTOM_LEVEL || i >= CUSTOM_LEVEL_SLOT_CAP) return CITY_NOT;
@@ -245,6 +250,14 @@ static void city_look_dress_ground(const CityLookBox *q, const CityLookLight *L,
     }
 }
 
+static void city_look_light(CityLookLight *L) {
+    const RetroLightingState *l = L->l;
+    retro_eval_brush_lighting_rgb(l, 0.0f, 1.0f, 0.0f, 0.72f, &L->lit[0][0], &L->lit[0][1], &L->lit[0][2]);
+    retro_eval_brush_lighting_rgb(l, 0.0f, 0.0f, 1.0f, 0.64f, &L->lit[1][0], &L->lit[1][1], &L->lit[1][2]);
+    retro_eval_brush_lighting_rgb(l, 0.0f, 0.0f, -1.0f, 0.62f, &L->lit[2][0], &L->lit[2][1], &L->lit[2][2]);
+    retro_eval_brush_lighting_rgb(l, -1.0f, 0.0f, 0.0f, 0.60f, &L->lit[3][0], &L->lit[3][1], &L->lit[3][2]);
+    retro_eval_brush_lighting_rgb(l, 1.0f, 0.0f, 0.0f, 0.60f, &L->lit[4][0], &L->lit[4][1], &L->lit[4][2]);
+}
 static void city_look_decor(const RetroLightingState *lighting, const float *cam) {
     static CityLookBox list[CITY_LOOK_MAX];
     const float reach = 420.0f;
@@ -284,12 +297,7 @@ static void city_look_decor(const RetroLightingState *lighting, const float *cam
         q->i = (short)i; q->b = *b; q->kind = (unsigned char)kind; q->ground = (unsigned char)ground; q->broken = (unsigned char)broken; q->dist = dist;
         n++;
     }
-    CityLookLight L; L.l = lighting;
-    retro_eval_brush_lighting_rgb(lighting, 0.0f, 1.0f, 0.0f, 0.72f, &L.lit[0][0], &L.lit[0][1], &L.lit[0][2]);
-    retro_eval_brush_lighting_rgb(lighting, 0.0f, 0.0f, 1.0f, 0.64f, &L.lit[1][0], &L.lit[1][1], &L.lit[1][2]);
-    retro_eval_brush_lighting_rgb(lighting, 0.0f, 0.0f, -1.0f, 0.62f, &L.lit[2][0], &L.lit[2][1], &L.lit[2][2]);
-    retro_eval_brush_lighting_rgb(lighting, -1.0f, 0.0f, 0.0f, 0.60f, &L.lit[3][0], &L.lit[3][1], &L.lit[3][2]);
-    retro_eval_brush_lighting_rgb(lighting, 1.0f, 0.0f, 0.0f, 0.60f, &L.lit[4][0], &L.lit[4][1], &L.lit[4][2]);
+    CityLookLight L; L.l = lighting; city_look_light(&L);
 
     glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_POLYGON_BIT | GL_CURRENT_BIT);
     glDisable(GL_CULL_FACE); glDisable(GL_LIGHTING);

@@ -137,7 +137,7 @@ typedef struct {   /* one of the founder's buildings, waiting for its detail */
 typedef struct {
     BigoCity *c;
     CustomLevelData *lvl;
-    int mat_concrete, mat_brick, mat_glass, mat_metal, mat_wood, mat_plaster, mat_light;
+    int mat_concrete, mat_brick, mat_glass, mat_metal, mat_wood, mat_plaster, mat_light, mat_bark;
     Founder *founders;
     int founder_count;
 } Emit;
@@ -347,7 +347,7 @@ static void emit_prefab(Emit *e, int p, int q, float cx, float cz, float base, f
 
 int bigo_city_stamp_prefab(CustomLevelData *lvl, int prefab, int quarter_turns, float cx, float cz, float base) {
     static BigoCity scratch;
-    Emit e = { &scratch, lvl, 0, 0, 0, 0, 0, 0, 0, NULL, 0 };
+    Emit e = { .c = &scratch, .lvl = lvl };
     if (prefab < 0 || prefab >= BIGO_PREFAB_COUNT) return 0;
     e.mat_concrete = add_material(lvl, "concrete", "standard", 0.10f, 18.0f, 0.34f);
     emit_prefab(&e, prefab, quarter_turns, cx, cz, base, (float)bigo_city_prefab_scale_permille() / 1000.0f);
@@ -455,9 +455,7 @@ static void emit_generic(Emit *e, int district, Rect lot, float base, float h, u
             float tx = lot.x0 + (0.5f + (float)a) * lw / 4.0f + (float)((int)(t % 9u) - 4);
             float tz = lot.z0 + (0.5f + (float)b) * ld / 4.0f + (float)((int)((t >> 4) % 9u) - 4);
             float th = 9.0f + (float)(t % 6u);
-            box(e, tx, base + th * 0.5f, tz, 1.6f, th, 1.6f, 0.40f, 0.28f, 0.18f, e->mat_wood, 0, 0.0f);
-            box(e, tx, base + th + 3.0f, tz, 11.0f, 7.0f, 11.0f, 0.22f, 0.45f + 0.1f * (float)(t % 3u) / 2.0f, 0.20f,
-                e->mat_wood, 0, 0.0f);
+            box(e, tx, base + th * 0.5f, tz, 1.6f, th, 1.6f, 0.40f, 0.28f, 0.18f, e->mat_bark, 0, 0.0f);
         }
         break;
     }
@@ -698,7 +696,7 @@ int bigo_city_build_at(BigoCity *c, CustomLevelData *lvl, float fx, float fz) {
     c->pickup_count = 0; c->route_count = 0;
 
     static Founder founders[FOUNDERS_MAX];
-    Emit e = { c, lvl, 0, 0, 0, 0, 0, 0, 0, founders, 0 };
+    Emit e = { .c = c, .lvl = lvl, .founders = founders };
     e.mat_concrete = add_material(lvl, "concrete", "standard", 0.10f, 18.0f, 0.34f);
     e.mat_brick = add_material(lvl, "brick", "standard", 0.06f, 8.0f, 0.30f);
     e.mat_glass = add_material(lvl, "glass", "glass", 0.6f, 90.0f, 0.2f);
@@ -706,6 +704,7 @@ int bigo_city_build_at(BigoCity *c, CustomLevelData *lvl, float fx, float fz) {
     e.mat_wood = add_material(lvl, "wood", "standard", 0.05f, 6.0f, 0.4f);
     e.mat_plaster = add_material(lvl, "plaster", "standard", 0.05f, 6.0f, 0.34f);
     e.mat_light = add_material(lvl, "hps_light", "hps_light", 0.1f, 8.0f, 0.3f);
+    e.mat_bark = add_material(lvl, "bark", "standard", 0.05f, 6.0f, 0.4f);   /* a tree: this box is its trunk; the client draws the rest of it */
 
     /* 1. the ground: every intersection, every street, every block's floor -- the walkable network comes first */
     for (int i = cbx - R; i <= cbx + R + 1; i++)

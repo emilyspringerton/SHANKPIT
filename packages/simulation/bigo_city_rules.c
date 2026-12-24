@@ -29,6 +29,15 @@ int bigo_city_crates(int, int);
 int bigo_city_roof_shield_pct(int);
 int bigo_city_roof_launcher_pct(int);
 int bigo_city_prefab_scale_permille();
+int bigo_prop_lamp_gap();
+int bigo_prop_poles(int);
+int bigo_prop_poles_street();
+int bigo_prop_wires();
+int bigo_prop_hydrant_pct();
+int bigo_prop_bin_pct(int);
+int bigo_haze_far(int);
+int bigo_haze_pm(int);
+int bigo_haze_warm_pm(int);
 
 int bigo_city_block(void) {
     return 180;
@@ -140,5 +149,53 @@ int bigo_city_roof_launcher_pct(int way __attribute__((unused))) {
 
 int bigo_city_prefab_scale_permille(void) {
     return 2618;
+}
+
+int bigo_prop_lamp_gap(void) {
+    return 72;
+}
+
+int bigo_prop_poles(int district __attribute__((unused))) {
+    return ((district == 0) ? 0 : ((district == 3) ? 0 : ((district == 4) ? 0 : 1)));
+}
+
+int bigo_prop_poles_street(void) {
+    return 3;
+}
+
+int bigo_prop_wires(void) {
+    return 3;
+}
+
+int bigo_prop_hydrant_pct(void) {
+    return 70;
+}
+
+int bigo_prop_bin_pct(int district __attribute__((unused))) {
+    if ((district == 4)) {
+    return 20;
+    } else {
+    return 65;
+    }
+}
+
+int bigo_haze_far(int light_pm __attribute__((unused))) {
+    return (2600 - ((light_pm * 115) / 100));
+}
+
+int bigo_haze_pm(int ch __attribute__((unused))) {
+    if ((ch == 0)) {
+    return 930;
+    } else {
+    if ((ch == 1)) {
+    return 850;
+    } else {
+    return 690;
+    }
+    }
+}
+
+int bigo_haze_warm_pm(int light_pm __attribute__((unused))) {
+    return ((light_pm * 820) / 1000);
 }
 

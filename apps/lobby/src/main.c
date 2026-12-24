@@ -7797,6 +7797,7 @@ void draw_grid() {
 
 // --- NEON BRUTALIST BLOCK RENDERER ---
 #include "city_look.h"
+#include "city_props.h"
 
 void draw_map(const RetroLightingState *lighting) {
     if (!vs0_art_direction_enabled) {
@@ -7905,7 +7906,7 @@ void draw_map(const RetroLightingState *lighting) {
            brick courses line up across piece seams, and without the per-box outline/accent lines
            (those would trace the arbitrary piece boundaries across the wall face). */
         const int is_custom_scene = (phys_scene_id == SCENE_CUSTOM_LEVEL && i < CUSTOM_LEVEL_SLOT_CAP);
-        if (is_custom_scene && g_custom_level_hidden[i]) continue;
+        if (is_custom_scene && (g_custom_level_hidden[i] || (i <= g_custom_level_authored && city_look_is_bark(i)))) continue;
         const int is_fracture_piece = (is_custom_scene && i > g_custom_level_authored);
         /* Deferred material passes (packages/render/material_draw.h): glass is not drawn here at
            all -- it is collected and drawn after every opaque box (farthest first) so a pane never
@@ -8238,7 +8239,7 @@ void draw_map(const RetroLightingState *lighting) {
         }
     }
 
-    if (g_bigo_active) { const float eye[3] = { rp->x, rp->y + EYE_HEIGHT, rp->z }; city_look_decor(lighting, eye); }
+    if (g_bigo_active) { const float eye[3] = { rp->x, rp->y + EYE_HEIGHT, rp->z }; city_look_decor(lighting, eye); city_props_draw(lighting, eye); }
 
     /* SHADER_GLASS boxes collected above: farthest first (simple painter's sort on centre
        distance to the camera), alpha-blended, depth-write off. GL state is the stock fixed-
@@ -13336,7 +13337,7 @@ static void draw_edu_widgets(unsigned int now_ms) {
 }
 
 static int orb_available(void) {
-    return app_state == STATE_GAME_LOCAL && local_state.game_mode != MODE_QUEUE;
+    return app_state == STATE_GAME_LOCAL && local_state.game_mode != MODE_QUEUE && !g_bigo_active;   /* nor in a BIG_O run: E is the horde's there */
 }
 
 static void orb_toggle(void) {
@@ -18431,6 +18432,7 @@ void draw_scene(PlayerState *render_p) {
         world_lighting.fog_near = 1.0e8f;
         world_lighting.fog_far = 2.0e8f;
         sky_weather_fog_on(&g_sky_weather);
+        if (g_bigo_active) { const float eye[3] = { render_p->x, render_p->y + EYE_HEIGHT, render_p->z }; city_haze(&g_sky_weather, eye); }
     }
 
     draw_grid();
@@ -18533,7 +18535,7 @@ void draw_scene(PlayerState *render_p) {
     }
     race_client_draw_world(SDL_GetTicks());   /* BEDROCK RACERS: the start gantry, the edge posts */
     vip_client_draw_world(SDL_GetTicks());    /* PROTECT THE VIP: extraction beacons, the VIP marker, planted charges */
-    draw_edu_widgets(SDL_GetTicks());
+    if (!g_bigo_active) draw_edu_widgets(SDL_GetTicks());
     draw_lab_world(SDL_GetTicks());
     /* The one draw_player_3rd call for "me" -- the imported-skin choice is per-client, so the skin
        code must not apply it to the other bodies this same loop draws. */
