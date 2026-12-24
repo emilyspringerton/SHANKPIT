@@ -1,6 +1,8 @@
 /* bigo_city.c -- see bigo_city.h. Geometry only; every number and choice is PARENA (bigo_city_rules.prn). */
 #include "bigo_city.h"
 #include "bigo_prefabs_gen.h"
+#include "bigo_city_emit.h"
+#include "bigo_lots.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -23,7 +25,8 @@ int bigo_city_keep_m(void);
 int bigo_city_core_size(void);
 int bigo_city_facade_size(void);
 int bigo_city_min_angle(void);
-int bigo_city_district(int);
+int bigo_city_zoned(int, int);
+int bigo_zone_period(void);
 int bigo_city_district_period(void);
 int bigo_city_lots(int, int);
 int bigo_city_height(int, int);
@@ -82,14 +85,22 @@ int bigo_city_level(const BigoCity *c, int i, int j) {
 
 float bigo_city_intersection_y(const BigoCity *c, int i, int j) { return (float)(bigo_city_level(c, i, j) * c->terrace); }
 
+static int patch_district(const BigoCity *c, int cx, int cz, unsigned again) {
+    float thick = value_noise(c->seed ^ 0x2A0E5u, cx, cz, bigo_zone_period(), -12.0f, 112.0f);
+    return bigo_city_zoned(thick < 0.0f ? 0 : thick > 99.0f ? 99 : (int)thick, roll100(c->seed, cx, cz, 0xD15u + again * 0x51u));
+}
 int bigo_city_district_of(const BigoCity *c, int bx, int bz) {
-    int p = bigo_city_district_period();
-    int cx = floordiv(bx, p), cz = floordiv(bz, p);
-    return bigo_city_district(roll100(c->seed, cx, cz, 0xD15u));
+    int p = bigo_city_district_period(), cx = floordiv(bx, p), cz = floordiv(bz, p), d = patch_district(c, cx, cz, 0);
+    if (((cx + cz) & 1) == 0) return d;
+    for (unsigned again = 1; again <= 4; again++) {      /* every other patch asks its neighbours first: two alike make one dull one */
+        if (d != patch_district(c, cx - 1, cz, 0) && d != patch_district(c, cx + 1, cz, 0) && d != patch_district(c, cx, cz - 1, 0) && d != patch_district(c, cx, cz + 1, 0)) break;
+        d = patch_district(c, cx, cz, again);
+    }
+    return d;
 }
 
 const char *bigo_city_district_name(int d) {
-    static const char *const n[BIGO_DISTRICTS] = { "DOWNTOWN", "LOFTS", "MARKET", "CIVIC", "PARK", "INDUSTRIAL" };
+    static const char *const n[BIGO_DISTRICTS] = { "DOWNTOWN", "LOFTS", "MARKET", "CIVIC", "PARK", "INDUSTRIAL", "SUBURBS" };
     return (d >= 0 && d < BIGO_DISTRICTS) ? n[d] : "?";
 }
 
@@ -127,21 +138,6 @@ void bigo_city_take(BigoCity *c, int k) {
 }
 
 /* ---- the level being written ---------------------------------------------------------------------------------------- */
-typedef struct {   /* one of the founder's buildings, waiting for its detail */
-    unsigned id;
-    int p, q, district, open;
-    float cx, cz, base, dist;
-} Founder;
-#define FOUNDERS_MAX 256
-
-typedef struct {
-    BigoCity *c;
-    CustomLevelData *lvl;
-    int mat_concrete, mat_brick, mat_glass, mat_metal, mat_wood, mat_plaster, mat_light, mat_bark;
-    Founder *founders;
-    int founder_count;
-} Emit;
-
 static int add_material(CustomLevelData *lvl, const char *name, const char *shader, float spec, float shin, float fric) {
     for (int i = 0; i < lvl->material_count; i++) if (!strcmp(lvl->materials[i].name, name)) return i;
     if (lvl->material_count >= LEVEL_BOXES_MAX_MATERIALS) return 0;
@@ -167,6 +163,15 @@ static void mat_color(const char *name, float *r, float *g, float *b) {
     *r = *g = *b = 0.6f;
 }
 
+unsigned city_hash(unsigned seed, int bx, int bz, unsigned k) { return hash4(seed, bx, bz, k); }
+int bigo_city_was_taken(const BigoCity *c, unsigned id) { return taken_has(c, id); }
+void bigo_city_pump_gone(BigoCity *c, int k) {
+    if (k < 0 || k >= c->pump_count || c->pumps[k].gone) return;
+    c->pumps[k].gone = 1;
+    if (c->taken_count < BIGO_CITY_TAKEN_MAX && !taken_has(c, c->pumps[k].id)) c->taken[c->taken_count++] = c->pumps[k].id;
+    c->fx += 4.0f * (float)bigo_city_refresh_m();       /* bigo_city_needs_refresh: now */
+}
+
 static int box(Emit *e, float cx, float cy, float cz, float w, float h, float d, float r, float g, float b, int mat,
                int ramp, float rot_y) {
     CustomLevelData *lvl = e->lvl;
@@ -178,6 +183,18 @@ static int box(Emit *e, float cx, float cy, float cz, float w, float h, float d,
     bx->ramp = ramp; bx->rot_y = rot_y;
     if (ramp) e->c->ramps++;
     return lvl->count++;
+}
+int city_box(Emit *e, float cx, float cy, float cz, float w, float h, float d, float r, float g, float b, int mat, int ramp, float rot_y) { return box(e, cx, cy, cz, w, h, d, r, g, b, mat, ramp, rot_y); }
+void city_detail(Emit *e, float reach, float cx, float cy, float cz, float w, float h, float d, float r, float g, float b, int mat, int ramp, float rot_y) {
+    float dx = fabsf(e->c->fx - cx) - w * 0.5f, dz = fabsf(e->c->fz - cz) - d * 0.5f;
+    if (dx < 0.0f) dx = 0.0f;
+    if (dz < 0.0f) dz = 0.0f;
+    if (dx * dx + dz * dz > reach * reach || e->detail_count >= CITY_DETAILS_MAX || w <= 0.01f || h <= 0.01f || d <= 0.01f) return;
+    CityDetail *q = &e->details[e->detail_count++];
+    memset(q, 0, sizeof *q);
+    q->reach = reach;
+    q->b.x = cx; q->b.y = cy; q->b.z = cz; q->b.w = w; q->b.h = h; q->b.d = d; q->b.r = r; q->b.g = g; q->b.b = b;
+    q->b.friction = 0.8f; q->b.material_idx = mat; q->b.ramp = ramp; q->b.rot_y = rot_y;
 }
 /* a slab from GROUND_BOTTOM up to `top` */
 static void slab(Emit *e, float x0, float z0, float x1, float z1, float top, float r, float g, float b) {
@@ -201,6 +218,8 @@ static void add_pickup(BigoCity *c, int bx, int bz, int k, float x, float y, flo
     p->x = x; p->y = y; p->z = z; p->kind = kind;
     p->taken = taken_has(c, p->id);
 }
+
+void city_pickup(BigoCity *c, int bx, int bz, int k, float x, float y, float z, int kind) { add_pickup(c, bx, bz, k, x, y, z, kind); }
 
 /* a shield pack or the rocket launcher on a roof, or nothing. way: how you get up (the PARENA rule) */
 static void roof_loot(BigoCity *c, int bx, int bz, int k, float x, float y, float z, int way) {
@@ -504,7 +523,7 @@ static void emit_block_ground(Emit *e, int bx, int bz) {
     if (l2 < m) m = l2;
     if (l3 < m) m = l3;
     float x0 = (float)(bx * c->pitch) + (float)c->street * 0.5f, z0 = (float)(bz * c->pitch) + (float)c->street * 0.5f;
-    if (d == BIGO_DISTRICT_PARK) slab(e, x0, z0, x0 + (float)c->block, z0 + (float)c->block, (float)(m * c->terrace), 0.30f, 0.46f, 0.24f);
+    if (d == BIGO_DISTRICT_PARK || bigo_block_plan_of(c, bx, bz) == BIGO_PLAN_HOUSES) slab(e, x0, z0, x0 + (float)c->block, z0 + (float)c->block, (float)(m * c->terrace), 0.30f, 0.46f, 0.24f);
     else slab(e, x0, z0, x0 + (float)c->block, z0 + (float)c->block, (float)(m * c->terrace), PAVEMENT);
 }
 
@@ -521,6 +540,7 @@ static void emit_block_buildings(Emit *e, int bx, int bz) {
     float x0 = (float)(bx * c->pitch) + (float)c->street * 0.5f, z0 = (float)(bz * c->pitch) + (float)c->street * 0.5f;
     Rect blk = { x0, z0, x0 + (float)c->block, z0 + (float)c->block };
     Rect usable = inset(blk, (float)bigo_city_sidewalk());
+    if (bigo_block_plan_of(c, bx, bz) != BIGO_PLAN_LOTS) { bigo_emit_lots(e, bx, bz, base); c->shell_buildings++; return; }
     Rect lots[4];
     unsigned hb = hash4(c->seed, bx, bz, 0xB10Cu);
     int n = split_lots(usable, bigo_city_lots(d, (int)(hb % 100u)), (float)bigo_city_alley(), hb >> 7, lots);
@@ -582,6 +602,7 @@ static void emit_block_buildings(Emit *e, int bx, int bz) {
  * walls and windows of closed ones, worn over the shell (which stands a little inside them, so a wall that did not make
  * the cut reads as wall). So a building is never swapped in front of you: it is dressed as you come, big things first. */
 #define SHELL_INSET 1.0f
+#define SURE 82.0f                       /* what is this near goes in first, however small: nothing may come within 60 */
 typedef struct { float score; int f, k; } DetailRef;
 
 static float prefab_box_size(const BigoPrefabBox *b, float scale) {
@@ -616,7 +637,7 @@ static int was_open(const BigoCity *c, unsigned id) {
 }
 
 static void emit_founders(Emit *e) {
-    static DetailRef refs[FOUNDERS_MAX * 64];
+    static DetailRef refs[FOUNDERS_MAX * 64 + CITY_DETAILS_MAX];
     BigoCity *c = e->c;
     const float scale = (float)bigo_city_prefab_scale_permille() / 1000.0f;
     const float facade = (float)bigo_city_facade_size(), min_angle = (float)bigo_city_min_angle() * 0.001f;
@@ -660,11 +681,17 @@ static void emit_founders(Emit *e) {
             float dist = rect_dist(c->fx, c->fz, f->cx + x, f->cz + z, (f->q & 1 ? b->d : b->w) * scale, (f->q & 1 ? b->w : b->d) * scale);
             float score = size / (dist > 1.0f ? dist : 1.0f);
             if (score < min_angle || nref >= (int)(sizeof refs / sizeof refs[0])) continue;
-            refs[nref].score = score; refs[nref].f = i; refs[nref].k = k; nref++;
+            refs[nref].score = score + (dist < SURE ? 100.0f : 0.0f); refs[nref].f = i; refs[nref].k = k; nref++;
         }
+    }
+    for (int i = 0; i < e->detail_count && nref < (int)(sizeof refs / sizeof refs[0]); i++) {   /* the houses' and the shops' own */
+        const LevelBox *b = &e->details[i].b;
+        float dist = rect_dist(c->fx, c->fz, b->x, b->z, b->w, b->d);
+        refs[nref].score = min_angle * e->details[i].reach / (dist > 1.0f ? dist : 1.0f) + (dist < SURE ? 100.0f : 0.0f); refs[nref].f = -1; refs[nref].k = i; nref++;
     }
     qsort(refs, (size_t)nref, sizeof refs[0], cmp_detail);
     for (int r = 0; r < nref && e->lvl->count < BOX_CAP; r++) {
+        if (refs[r].f < 0) { e->lvl->boxes[e->lvl->count++] = e->details[refs[r].k].b; continue; }
         const Founder *f = &e->founders[refs[r].f];
         emit_prefab_box(e, f->p, refs[r].k, f->q, f->cx, f->cz, f->base, scale);
     }
@@ -693,10 +720,11 @@ int bigo_city_build_at(BigoCity *c, CustomLevelData *lvl, float fx, float fz) {
     lvl->ground_plane_squares = 400;
     c->boxes = c->prefab_buildings = c->shell_buildings = c->ramps = c->landmarks = 0;
     memset(c->district_count, 0, sizeof c->district_count);
-    c->pickup_count = 0; c->route_count = 0;
+    c->pickup_count = 0; c->route_count = 0; c->pump_count = 0;
 
     static Founder founders[FOUNDERS_MAX];
-    Emit e = { .c = c, .lvl = lvl, .founders = founders };
+    static CityDetail details[CITY_DETAILS_MAX];
+    Emit e = { .c = c, .lvl = lvl, .founders = founders, .details = details };
     e.mat_concrete = add_material(lvl, "concrete", "standard", 0.10f, 18.0f, 0.34f);
     e.mat_brick = add_material(lvl, "brick", "standard", 0.06f, 8.0f, 0.30f);
     e.mat_glass = add_material(lvl, "glass", "glass", 0.6f, 90.0f, 0.2f);
@@ -704,6 +732,10 @@ int bigo_city_build_at(BigoCity *c, CustomLevelData *lvl, float fx, float fz) {
     e.mat_wood = add_material(lvl, "wood", "standard", 0.05f, 6.0f, 0.4f);
     e.mat_plaster = add_material(lvl, "plaster", "standard", 0.05f, 6.0f, 0.34f);
     e.mat_light = add_material(lvl, "hps_light", "hps_light", 0.1f, 8.0f, 0.3f);
+    e.mat_boards = add_material(lvl, "clapboard", "standard", 0.05f, 6.0f, 0.34f);
+    e.mat_shingle = add_material(lvl, "shingle", "standard", 0.05f, 6.0f, 0.4f);
+    e.mat_stucco = add_material(lvl, "stucco", "standard", 0.05f, 6.0f, 0.34f);
+    e.mat_pump = add_material(lvl, "pump", "standard", 0.4f, 40.0f, 0.3f);
     e.mat_bark = add_material(lvl, "bark", "standard", 0.05f, 6.0f, 0.4f);   /* a tree: this box is its trunk; the client draws the rest of it */
 
     /* 1. the ground: every intersection, every street, every block's floor -- the walkable network comes first */

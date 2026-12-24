@@ -745,6 +745,39 @@ void proctex_make_city_siding_rgba(ProcTexture *t, int w, int h, uint32_t seed, 
     }
 }
 
+/* a yard: 0 a lawn nobody has cut, 1 painted boards one over the next, 2 shingles in rows, 3 stucco. All but the lawn are near white: a tint gives the colour */
+void proctex_make_city_yard_rgba(ProcTexture *t, int w, int h, uint32_t seed, int kind) {
+    if (!t || !t->pixels || t->width != w || t->height != h) return;
+    for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+        float u = (float)x / (float)w, v = (float)y / (float)h;
+        float cloud = fbm_2d_tiled(u * 5.0f, v * 5.0f, 5, (int)seed) / 0.875f, grain = hash_2d(x, y, (int)seed + 71) - 0.5f;
+        if (kind == 0) {
+            float blade = hash_2d(x, y / 3, (int)seed + 5) - 0.5f, tuft = value_noise_2d_tiled(u * 40.0f, v * 40.0f, 40, (int)seed + 9), bare = city_step(0.66f, 0.80f, fbm_2d_tiled(u * 7.0f, v * 7.0f, 7, (int)seed + 33) / 0.875f);
+            float lum = 0.78f + 0.34f * cloud + 0.20f * blade + 0.16f * (tuft - 0.5f), dry = value_noise_2d_tiled(u * 9.0f, v * 9.0f, 9, (int)seed + 21);
+            float r = (104.0f + 34.0f * dry) * lum, g = (142.0f + 8.0f * dry) * lum, b = 62.0f * lum, d = 0.86f + 0.2f * grain;
+            city_put(t, x, y, r + (142.0f * d - r) * bare, g + (118.0f * d - g) * bare, b + (82.0f * d - b) * bare);
+        } else if (kind == 1) {
+            float bh = (float)h / 12.0f, ey = fmodf((float)y, bh); int row = (int)((float)y / bh);
+            float wood = value_noise_2d_tiled(u * 8.0f, v * 160.0f, 160, (int)seed + 3) - 0.5f, lum = 0.94f + 0.10f * (hash_2d(row, 1, (int)seed) - 0.5f) + 0.10f * wood + 0.10f * (cloud - 0.5f) + 0.03f * grain;
+            if (ey > bh - 3.0f) lum *= 0.62f;                                    /* in the shade of the board above */
+            else if (ey < 2.0f) lum *= 1.07f;
+            int joint = (int)(hash_2d(row, 7, (int)seed) * (float)w); if (x == joint || x == (joint + w / 2) % w) lum *= 0.74f;
+            float peel = city_step(0.72f, 0.80f, fbm_2d_tiled(u * 11.0f, v * 11.0f, 11, (int)seed + 40) / 0.875f) * 0.55f;   /* and the paint coming off */
+            city_put(t, x, y, 236.0f * lum + (168.0f - 236.0f) * peel, 236.0f * lum + (150.0f - 236.0f) * peel, 234.0f * lum + (128.0f - 234.0f) * peel);
+        } else if (kind == 3) {
+            float lump = value_noise_2d_tiled(u * 60.0f, v * 60.0f, 60, (int)seed + 3) - 0.5f, stain = city_step(0.56f, 0.86f, fbm_2d_tiled(u * 6.0f, v * 6.0f, 6, (int)seed + 14) / 0.875f);
+            float lum = 0.95f + 0.10f * (cloud - 0.5f) + 0.07f * lump + 0.05f * grain - 0.16f * stain;
+            city_put(t, x, y, 236.0f * lum, 235.0f * lum, 230.0f * lum);
+        } else {
+            float rh = (float)h / 16.0f, ey = fmodf((float)y, rh); int row = (int)((float)y / rh); float sw = (float)w / 14.0f, xx = (float)x + (row & 1 ? sw * 0.5f : 0.0f); int col = (int)(xx / sw) % 14;
+            float ex = fmodf(xx, sw), one = hash_2d(col, row, (int)seed), lum = 0.80f + 0.30f * one + 0.14f * (cloud - 0.5f) + 0.12f * grain, low = 2.0f * hash_2d(col, row, (int)seed + 4);
+            if (ey < 2.5f + low) lum *= 0.55f;
+            if (ex < 1.6f) lum *= 0.62f;
+            city_put(t, x, y, 214.0f * lum, 212.0f * lum, 208.0f * lum);
+        }
+    }
+}
+
 /* What years do, to lay over the rest: soot and rust in colour, alpha = how much of the wall is left behind it (premultiplied,
  * so one pass both darkens and colours). It repeats every 60 units or so, shifted and mirrored from one building to the next. */
 void proctex_make_city_weather_rgba(ProcTexture *t, int w, int h, uint32_t seed, int kind) {

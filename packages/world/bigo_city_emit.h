@@ -1,0 +1,33 @@
+/* bigo_city_emit.h -- between bigo_city.c and bigo_lots.c only: writing boxes into the level being built. */
+#ifndef BIGO_CITY_EMIT_H
+#define BIGO_CITY_EMIT_H
+#include "bigo_city.h"
+
+typedef struct {   /* one of the founder's buildings, waiting for its detail */
+    unsigned id;
+    int p, q, district, open;
+    float cx, cz, base, dist;
+} Founder;
+#define FOUNDERS_MAX 256
+/* A small thing that is only there while you are near: `reach` units. It waits with the founder's details for what is left of the level's
+ * 2048 boxes, and goes in in order of how much it matters from here, which is reach over distance. Nothing under 85 units: nothing may
+ * come or go within 60 of you (bigo_city_test). */
+typedef struct { LevelBox b; float reach; } CityDetail;
+#define CITY_DETAILS_MAX 9000
+
+typedef struct {
+    BigoCity *c;
+    CustomLevelData *lvl;
+    int mat_concrete, mat_brick, mat_glass, mat_metal, mat_wood, mat_plaster, mat_light, mat_bark, mat_boards, mat_shingle, mat_pump, mat_stucco;
+    Founder *founders;
+    int founder_count;
+    CityDetail *details;
+    int detail_count;
+} Emit;
+
+int  city_box(Emit *e, float cx, float cy, float cz, float w, float h, float d, float r, float g, float b, int mat, int ramp, float rot_y);
+void city_detail(Emit *e, float reach, float cx, float cy, float cz, float w, float h, float d, float r, float g, float b, int mat, int ramp, float rot_y);
+void city_pickup(BigoCity *c, int bx, int bz, int k, float x, float y, float z, int kind);
+unsigned city_hash(unsigned seed, int bx, int bz, unsigned k);
+void bigo_emit_lots(Emit *e, int bx, int bz, float base);      /* bigo_lots.c: a block with a plan */
+#endif

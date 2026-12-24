@@ -21,7 +21,8 @@ int bigo_city_core_size();
 int bigo_city_facade_size();
 int bigo_city_min_angle();
 int bigo_city_district_period();
-int bigo_city_district(int);
+int bigo_zone_period();
+int bigo_city_zoned(int, int);
 int bigo_city_lots(int, int);
 int bigo_city_height(int, int);
 int bigo_city_landmark(int, int);
@@ -38,6 +39,22 @@ int bigo_prop_bin_pct(int);
 int bigo_haze_far(int);
 int bigo_haze_pm(int);
 int bigo_haze_warm_pm(int);
+int bigo_night_pm(int);
+int bigo_block_plan(int, int, int);
+int bigo_houses_row(int);
+int bigo_house_storeys(int);
+int bigo_house_open_pct();
+int bigo_house_garage_pct();
+int bigo_yard_tree_pct();
+int bigo_house_siding_pm(int, int);
+int bigo_house_roof_pm(int, int);
+int bigo_lot_car_pct(int);
+int bigo_lot_car_kind(int, int);
+int bigo_shop_loot_pct(int);
+int bigo_pump_blast_u();
+int bigo_pump_damage();
+int bigo_pump_fuse_ms(int);
+int bigo_pump_ram_kmh();
 
 int bigo_city_block(void) {
     return 180;
@@ -103,16 +120,20 @@ int bigo_city_district_period(void) {
     return 3;
 }
 
-int bigo_city_district(int v __attribute__((unused))) {
-    return ((v < 16) ? 0 : ((v < 38) ? 1 : ((v < 54) ? 2 : ((v < 68) ? 3 : ((v < 80) ? 4 : 5)))));
+int bigo_zone_period(void) {
+    return 3;
+}
+
+int bigo_city_zoned(int thick __attribute__((unused)), int roll __attribute__((unused))) {
+    return ((thick >= 60) ? ((roll < 38) ? 0 : ((roll < 74) ? 1 : ((roll < 96) ? 3 : 2))) : ((thick >= 42) ? ((roll < 18) ? 2 : ((roll < 56) ? 1 : ((roll < 82) ? 3 : ((roll < 90) ? 6 : 4)))) : ((roll < 46) ? 6 : ((roll < 71) ? 4 : ((roll < 82) ? 2 : ((roll < 89) ? 1 : 5))))));
 }
 
 int bigo_city_lots(int district __attribute__((unused)), int roll __attribute__((unused))) {
-    return ((district == 0) ? ((roll < 35) ? 1 : ((roll < 75) ? 2 : 4)) : ((district == 1) ? ((roll < 30) ? 2 : 4) : ((district == 2) ? 4 : ((district == 3) ? ((roll < 50) ? 1 : 2) : ((district == 4) ? 1 : ((roll < 50) ? 2 : 4))))));
+    return ((district == 0) ? ((roll < 35) ? 1 : ((roll < 75) ? 2 : 4)) : ((district == 1) ? ((roll < 30) ? 2 : 4) : ((district == 2) ? 4 : ((district == 3) ? ((roll < 50) ? 1 : 2) : ((district == 4) ? 1 : ((district == 6) ? 1 : ((roll < 50) ? 2 : 4)))))));
 }
 
 int bigo_city_height(int district __attribute__((unused)), int roll __attribute__((unused))) {
-    return ((district == 0) ? (60 + roll) : ((district == 1) ? (34 + ((roll * 40) / 100)) : ((district == 2) ? (14 + ((roll * 10) / 100)) : ((district == 3) ? (30 + ((roll * 20) / 100)) : ((district == 4) ? 0 : (20 + ((roll * 16) / 100)))))));
+    return ((district == 0) ? (60 + roll) : ((district == 1) ? (34 + ((roll * 40) / 100)) : ((district == 2) ? (14 + ((roll * 10) / 100)) : ((district == 3) ? (30 + ((roll * 20) / 100)) : ((district == 4) ? 0 : ((district == 6) ? 0 : (20 + ((roll * 16) / 100))))))));
 }
 
 int bigo_city_landmark(int district __attribute__((unused)), int roll __attribute__((unused))) {
@@ -197,5 +218,271 @@ int bigo_haze_pm(int ch __attribute__((unused))) {
 
 int bigo_haze_warm_pm(int light_pm __attribute__((unused))) {
     return ((light_pm * 820) / 1000);
+}
+
+int bigo_night_pm(int what __attribute__((unused))) {
+    if ((what == 0)) {
+    return 800;
+    } else {
+    if ((what == 1)) {
+    return 430;
+    } else {
+    if ((what == 2)) {
+    return 800;
+    } else {
+    if ((what == 3)) {
+    return 900;
+    } else {
+    return 1120;
+    }
+    }
+    }
+    }
+}
+
+int bigo_block_plan(int district __attribute__((unused)), int place __attribute__((unused)), int roll __attribute__((unused))) {
+    return ((district == 6) ? ((place == 0) ? ((roll < 45) ? 2 : 1) : ((place == 1) ? ((roll < 30) ? 3 : 1) : 1)) : ((district == 2) ? ((place == 0) ? 2 : ((place <= 2) ? 3 : 0)) : 0));
+}
+
+int bigo_houses_row(int roll __attribute__((unused))) {
+    if ((roll < 65)) {
+    return 3;
+    } else {
+    return 4;
+    }
+}
+
+int bigo_house_storeys(int roll __attribute__((unused))) {
+    if ((roll < 58)) {
+    return 2;
+    } else {
+    return 1;
+    }
+}
+
+int bigo_house_open_pct(void) {
+    return 34;
+}
+
+int bigo_house_garage_pct(void) {
+    return 62;
+}
+
+int bigo_yard_tree_pct(void) {
+    return 72;
+}
+
+int bigo_house_siding_pm(int i __attribute__((unused)), int ch __attribute__((unused))) {
+    int __case0 __attribute__((unused)) = (i % 9);
+    if ((__case0 == 0)) {
+    if ((ch == 0)) {
+    return 930;
+    } else {
+    if ((ch == 1)) {
+    return 850;
+    } else {
+    return 600;
+    }
+    }
+    } else {
+    if ((__case0 == 1)) {
+    if ((ch == 0)) {
+    return 560;
+    } else {
+    if ((ch == 1)) {
+    return 740;
+    } else {
+    return 690;
+    }
+    }
+    } else {
+    if ((__case0 == 2)) {
+    if ((ch == 0)) {
+    return 620;
+    } else {
+    if ((ch == 1)) {
+    return 720;
+    } else {
+    return 820;
+    }
+    }
+    } else {
+    if ((__case0 == 3)) {
+    if ((ch == 0)) {
+    return 900;
+    } else {
+    if ((ch == 1)) {
+    return 640;
+    } else {
+    return 640;
+    }
+    }
+    } else {
+    if ((__case0 == 4)) {
+    if ((ch == 0)) {
+    return 930;
+    } else {
+    if ((ch == 1)) {
+    return 910;
+    } else {
+    return 850;
+    }
+    }
+    } else {
+    if ((__case0 == 5)) {
+    if ((ch == 0)) {
+    return 760;
+    } else {
+    if ((ch == 1)) {
+    return 690;
+    } else {
+    return 560;
+    }
+    }
+    } else {
+    if ((__case0 == 6)) {
+    if ((ch == 0)) {
+    return 720;
+    } else {
+    if ((ch == 1)) {
+    return 380;
+    } else {
+    return 340;
+    }
+    }
+    } else {
+    if ((__case0 == 7)) {
+    if ((ch == 0)) {
+    return 640;
+    } else {
+    if ((ch == 1)) {
+    return 700;
+    } else {
+    return 540;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 850;
+    } else {
+    if ((ch == 1)) {
+    return 720;
+    } else {
+    return 460;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_house_roof_pm(int i __attribute__((unused)), int ch __attribute__((unused))) {
+    int __case1 __attribute__((unused)) = (i % 5);
+    if ((__case1 == 0)) {
+    if ((ch == 0)) {
+    return 560;
+    } else {
+    if ((ch == 1)) {
+    return 360;
+    } else {
+    return 280;
+    }
+    }
+    } else {
+    if ((__case1 == 1)) {
+    if ((ch == 0)) {
+    return 340;
+    } else {
+    if ((ch == 1)) {
+    return 350;
+    } else {
+    return 380;
+    }
+    }
+    } else {
+    if ((__case1 == 2)) {
+    if ((ch == 0)) {
+    return 450;
+    } else {
+    if ((ch == 1)) {
+    return 360;
+    } else {
+    return 280;
+    }
+    }
+    } else {
+    if ((__case1 == 3)) {
+    if ((ch == 0)) {
+    return 380;
+    } else {
+    if ((ch == 1)) {
+    return 420;
+    } else {
+    return 400;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 620;
+    } else {
+    if ((ch == 1)) {
+    return 330;
+    } else {
+    return 240;
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_lot_car_pct(int plan __attribute__((unused))) {
+    if ((plan == 1)) {
+    return 55;
+    } else {
+    if ((plan == 3)) {
+    return 62;
+    } else {
+    return 45;
+    }
+    }
+}
+
+int bigo_lot_car_kind(int plan __attribute__((unused)), int roll __attribute__((unused))) {
+    if ((plan == 1)) {
+    return ((roll < 40) ? 1 : ((roll < 72) ? 3 : ((roll < 86) ? 5 : 4)));
+    } else {
+    return ((roll < 30) ? 1 : ((roll < 48) ? 2 : ((roll < 68) ? 3 : ((roll < 90) ? 4 : 5))));
+    }
+}
+
+int bigo_shop_loot_pct(int what __attribute__((unused))) {
+    if ((what == 0)) {
+    return 75;
+    } else {
+    return 30;
+    }
+}
+
+int bigo_pump_blast_u(void) {
+    return 26;
+}
+
+int bigo_pump_damage(void) {
+    return 170;
+}
+
+int bigo_pump_fuse_ms(int roll __attribute__((unused))) {
+    return (140 + (roll * 3));
+}
+
+int bigo_pump_ram_kmh(void) {
+    return 24;
 }
 

@@ -1598,7 +1598,11 @@ char * words_page_11(int i __attribute__((unused)), int l __attribute__((unused)
     if ((i == 375)) {
     return say_in(l, "%d M", "%d M", "%d M", "%d M", "%d M", "%d 米", "%d 公尺", "%d M", "%d M", "%d ม.", "%d M", "%d M", "%d मी");
     } else {
+    if ((i == 376)) {
+    return say_in(l, "SUBURBS", "SUBURBIOS", "BANLIEUE", "VORSTADT", "SUBÚRBIOS", "郊区", "郊區", "郊外", "교외", "ชานเมือง", "NGOẠI Ô", "PINGGIRAN KOTA", "उपनगर");
+    } else {
     return "";
+    }
     }
     }
     }
@@ -1626,7 +1630,7 @@ char * words_page_11(int i __attribute__((unused)), int l __attribute__((unused)
 }
 
 int words_count(void) {
-    return 376;
+    return 377;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {

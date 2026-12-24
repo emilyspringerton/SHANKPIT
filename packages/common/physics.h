@@ -332,7 +332,7 @@ static float g_custom_level_box_authored_y[CUSTOM_LEVEL_SLOT_CAP];
 // LevelBoxMaterial table, packages/world/level_boxes.h). #define'd here (not
 // LEVEL_BOXES_MAX_MATERIALS from level_boxes.h) so physics.h keeps its own real, existing "zero
 // dependency on the JSON-parsing loader" boundary -- the two constants are kept equal by hand.
-#define CUSTOM_LEVEL_MAX_MATERIALS 16
+#define CUSTOM_LEVEL_MAX_MATERIALS 24
 #define CUSTOM_LEVEL_MATERIAL_NAME_LEN 32
 static int g_custom_level_material_idx[CUSTOM_LEVEL_SLOT_CAP];
 static char g_custom_level_material_name[CUSTOM_LEVEL_MAX_MATERIALS][CUSTOM_LEVEL_MATERIAL_NAME_LEN];

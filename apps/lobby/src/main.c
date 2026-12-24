@@ -5670,6 +5670,10 @@ static void bigo_frame(unsigned now_ms) {
         }
         if (el && g_bigo.phase == BIGO_PHASE_PLAY && !g_bigo.legend && atoi(el) > 0 && atoi(el) < BIGO_BLADES) g_bigo.legend = atoi(el);
     }
+    {   /* SHANKPIT_BIGO_HOUR=0..23 (a debug view): the hour the run starts at */
+        const char *eh = getenv("SHANKPIT_BIGO_HOUR");
+        if (eh && *eh) local_state.story_clock.start_minute = (atoi(eh) % 24 + 24) % 24 * 60;
+    }
     /* SHANKPIT_BIGO_CLOCK=s (a debug view): the run starts as if s seconds had gone by */
     {
         static int wound = 0;
@@ -7729,6 +7733,7 @@ void add_trail(int x, int z) {
 }
 
 void update_and_draw_trails() {
+    if (g_bigo_active) return;           /* no neon squares behind you on a city street */
     glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     for(int i=0; i<MAX_CLIENTS; i++) {
         PlayerState *p = &local_state.players[i];
@@ -7763,6 +7768,7 @@ void draw_grid() {
     // footprint the player actually collides with (or nothing at all when the plane is
     // disabled), matching the NOCK editor's own preview grid square-for-square. Every OTHER
     // scene's own real, existing infinite grid is completely unchanged.
+    if (g_bigo_active) return;           /* the city has streets of its own; at height 0 the grid lay over them */
     if (phys_scene_id == SCENE_CUSTOM_LEVEL) {
         if (g_city_ground.ready) return;   /* real ground (draw_city_ground, from draw_terrain) replaces the grid */
         if (!g_custom_level_ground_plane_enabled) return; // no floor at all -- no grid to show either
@@ -7796,8 +7802,10 @@ void draw_grid() {
 }
 
 // --- NEON BRUTALIST BLOCK RENDERER ---
+#include "../../../packages/world/bigo_lots.h"
 #include "city_look.h"
 #include "city_props.h"
+#include "city_lots.h"
 
 void draw_map(const RetroLightingState *lighting) {
     if (!vs0_art_direction_enabled) {
@@ -8239,7 +8247,7 @@ void draw_map(const RetroLightingState *lighting) {
         }
     }
 
-    if (g_bigo_active) { const float eye[3] = { rp->x, rp->y + EYE_HEIGHT, rp->z }; city_look_decor(lighting, eye); city_props_draw(lighting, eye); }
+    if (g_bigo_active) { const float eye[3] = { rp->x, rp->y + EYE_HEIGHT, rp->z }; city_look_decor(lighting, eye); city_lots_draw(lighting, eye); city_props_draw(lighting, eye); }
 
     /* SHADER_GLASS boxes collected above: farthest first (simple painter's sort on centre
        distance to the camera), alpha-blended, depth-write off. GL state is the stock fixed-
@@ -18381,6 +18389,13 @@ void draw_scene(PlayerState *render_p) {
        already-smoothed cover/rain/storm/fog state now dims ambient/sun/moon and tightens world
        fog toward the sky's own matching colour, for every mode (lighting isn't story-only). */
     sky_weather_light_state(&g_sky_weather, &world_lighting);
+    if (g_bigo_active) {      /* the city's walls know it is night; the presets above only know the scene */
+        float n = g_sky_weather.night, k[5];
+        for (int i = 0; i < 5; i++) k[i] = 1.0f + ((float)bigo_night_pm(i) * 0.001f - 1.0f) * n;
+        world_lighting.ambient_intensity *= k[0]; world_lighting.sun_intensity *= k[1];
+        world_lighting.ambient_r *= k[2]; world_lighting.ambient_g *= k[3]; world_lighting.ambient_b *= k[4];
+        world_lighting.sun_r *= k[2]; world_lighting.sun_g *= k[3]; world_lighting.sun_b *= k[4];
+    }
 
     /* THE UNIFIED ENVIRONMENT MATRIX (founder real-time, 2026-10-30: "we have cool weather effects but
        it doesnt work with the ambient lighting like it always looks too dark everywhere ... all the

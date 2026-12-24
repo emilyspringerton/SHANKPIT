@@ -34,6 +34,12 @@ static unsigned t;
 static BigoRig *G = &R.rig;
 #define H (&S.players[0])
 
+/* a city that starts in a parking lot */
+static unsigned lot_seed(void) {
+    static unsigned found; BigoCity c;
+    for (unsigned q = 1; !found && q < 500; q++) { bigo_city_init(&c, q); if (bigo_city_district_of(&c, 0, 0) == BIGO_DISTRICT_PARK) found = q; }
+    return found;
+}
 static float dist(float ax, float az, float bx, float bz) { return sqrtf((ax - bx) * (ax - bx) + (az - bz) * (az - bz)); }
 static float gy(float x, float z) { return bigo_city_ground_y(&C, x, z); }
 static void stand(float x, float z) { H->x = x; H->z = z; H->y = gy(x, z); H->on_ground = 1; H->vx = H->vy = H->vz = 0; }
@@ -85,7 +91,7 @@ static void middle(float *x, float *z) { float x1, z1; bigo_rig_lot(&C, G->cell_
 /* he is up, facing you `d` metres off, with everything ready but only `what` allowed */
 static void face_off(float d, int what) {
     float mx, mz;
-    fresh(0x12);
+    fresh(lot_seed());
     run(1100);
     middle(&mx, &mz);
     stand(mx + d, mz); G->yaw = 90.0f;
@@ -100,7 +106,7 @@ int main(void) {
     witness_ai_set_map_hook(map_cb);
 
     printf("== one to a lot, asleep ==\n");
-    fresh(0x12); run(1100);
+    fresh(lot_seed()); run(1100);
     CHECK(G->state == BIGO_RIG_ASLEEP && G->slot > 0, "a lot is right here: he is in it (%d)", G->state);
     middle(&mx, &mz);
     CHECK(dist(G->x, G->z, mx, mz) < 1.0f && G->crouch > 0.99f, "in the middle, on his knees");
@@ -116,7 +122,7 @@ int main(void) {
     }
 
     printf("== waking ==\n");
-    fresh(0x12); run(1100); middle(&mx, &mz);
+    fresh(lot_seed()); run(1100); middle(&mx, &mz);
     stand(mx + (float)rig_wake_m() + 6.0f, mz); run(500);
     CHECK(G->state == BIGO_RIG_ASLEEP, "not yet");
     stand(mx + (float)rig_wake_m() - 4.0f, mz); run(100);
@@ -124,13 +130,13 @@ int main(void) {
     CHECK(G->max_hp == rig_hp((int)((t - R.start_ms) / 1000u)) && S.players[G->slot].health == G->max_hp && G->max_hp >= 14000, "a ton of it (%d)", G->max_hp);
     run(3000);
     { BigoRigPose p; bigo_rig_pose(G, &p); CHECK(G->state == BIGO_RIG_FIGHT && p.cab[1] - G->y > 36.0f, "standing: his cab is %.0f up", p.cab[1] - G->y); }
-    fresh(0x12); run(1100);
+    fresh(lot_seed()); run(1100);
     S.players[G->slot].health -= 20; run(48);
     CHECK(G->state == BIGO_RIG_RISING, "a shot from anywhere wakes him");
 
     printf("== his lot ==\n");
     g_nan = g_out = g_slid = g_checked = 0; g_top = 0;
-    fresh(0x12); run(1100); S.players[G->slot].health -= 1;
+    fresh(lot_seed()); run(1100); S.players[G->slot].health -= 1;
     bigo_rig_lot(&C, G->cell_x, G->cell_z, &x0, &z0, &x1, &z1);
     int on_roof = 0;
     for (int k = 0; k < 9000; k++) {   /* two and a half minutes round and round outside of it, sixty metres off */
@@ -305,7 +311,8 @@ int main(void) {
         CHECK(!g_nan && G->killed == 1 && G->state != BIGO_RIG_DOWN, "his wreck lies there a minute (%d)", G->state);
         run(5000);
         CHECK(G->state == BIGO_RIG_NONE || G->cell_x != cx || G->cell_z != cz, "and the lot stays empty: if there is one, it is another lot's");
-        H->health = 0; H->state = STATE_DEAD; g_mortal = 1; tick(); g_mortal = 0;
+        for (int k = 0; k < 8 && R.phase != BIGO_PHASE_DEAD; k++) {   /* a card still to choose may heal; and BORROWED TIME needs more than 1 to lend on */
+            R.max_hp = 1; H->health = 0; H->state = STATE_DEAD; g_mortal = 1; tick(); g_mortal = 0; }
         CHECK(R.phase == BIGO_PHASE_DEAD && R.score >= 2500, "it is in the score (%d)", R.score);
     }
     printf("%d checks, %d failures\n", g_checks, g_fail);

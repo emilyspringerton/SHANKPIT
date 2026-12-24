@@ -347,7 +347,7 @@ keys and ENTER, and the menus, BIG_O, the runs you watch and the pause menu are 
 - The game goes on writing English everywhere. What draws a line passes it through `tr()` (`packages/ui/lang.c`), which knows the
   finished line with its numbers and names in it, so the simulation, the recorded runs and the tests know nothing of languages, and a
   run recorded in one is watched in another. Text that would not fit its box in a language is drawn smaller there.
-- The phrases are PARENA `stdlib/shankpit/words.prn`, every language side by side (376); the languages, how the 5x7 font writes their
+- The phrases are PARENA `stdlib/shankpit/words.prn`, every language side by side (377); the languages, how the 5x7 font writes their
   accents, and where a line of each may break, are `stdlib/ui/lang.prn`. `make regen-lang` after changing either. `make test-lang` reads
   all of it: nothing missing, the same gaps, a letter for everything.
 - **Letters the 5x7 font cannot be given** are bitmaps baked from open fonts into PARENA `stdlib/ui/glyphs.prn` (240 KB), only those the
@@ -497,12 +497,19 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   zeroes strafe.
 
 - **The city** (`packages/world/bigo_city.{h,c}`, numbers in `PARENA/stdlib/shankpit/bigo_city_rules.prn`): a seeded,
-  endless grid of 180 m blocks and 28 m streets in six districts (downtown, lofts, market, civic, park, industrial).
+  endless grid of 180 m blocks and 28 m streets in seven districts (downtown, lofts, market, civic, park, industrial,
+  suburbs), each a patch about three blocks across: houses where the city is thin, towers where it is thick.
   Height is value noise over the intersections, rounded to 14 m terraces (4 levels). **Route guarantee:** neighbouring
   crossings never differ by more than one terrace, so every street is flat or one ramp, and every point is reachable on
   foot. Landmark towers carry switchback ramps to a roof shrine. The founder's lofts (`build_loft_city`) and municipal
   buildings are baked at phi^2 (`tools/bake_bigo_prefabs.py` -> `packages/world/bigo_prefabs_gen.h`) and stamped into
   the lots near you, walk-in; farther ones are shells.
+- **Houses and shops (2026-12-24)**, after a painting by the founder (`packages/world/bigo_lots.{h,c}` puts the boxes,
+  `apps/lobby/src/city_lots.h` draws the rest): a suburb block is six or eight houses round an alley, boards in eight
+  colours, pitched roofs, lawns, fences, garages, two of them open. A shopping patch has one petrol station (canopy, four
+  pumps, a corner shop, a neon party shop, a row of small shops that are shut) and two supermarkets behind car parks,
+  open when they are in the blocks next to yours. Lamps, power poles with wires, hydrants, bins and leafy trees are
+  `bigo_props.c` and `city_props.h`: drawn, not boxes, so they cost none of the cap, and you walk through them.
 - **Streaming (2026-12-22):** the city refreshes around you every 16 m you move, at any speed, and detail goes where it
   shows. A founder building starts as a shell, wears its own big walls and windows as you approach (biggest on screen
   first), opens up about 130 m out, and then gains its small things. `make test-bigo-city` drives 12 cities: no box comes

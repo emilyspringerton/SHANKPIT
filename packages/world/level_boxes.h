@@ -56,7 +56,7 @@
    their textures" / "registries for everything". LEVEL_BOXES_MAX_MATERIALS is a real, small,
    sane cap -- IDUNA's own export embeds every real, currently-defined material (a handful:
    brick/concrete/wood/metal plus whatever's been added), not hundreds. */
-#define LEVEL_BOXES_MAX_MATERIALS 16
+#define LEVEL_BOXES_MAX_MATERIALS 24
 #define LEVEL_BOXES_DEFAULT_MATERIAL "brick" /* mirrors IDUNA/internal/shankpit.DefaultMaterialName exactly */
 
 typedef struct {

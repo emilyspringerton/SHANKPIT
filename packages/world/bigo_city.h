@@ -45,7 +45,7 @@ extern "C" {
 #endif
 
 enum { BIGO_DISTRICT_DOWNTOWN = 0, BIGO_DISTRICT_LOFTS, BIGO_DISTRICT_MARKET, BIGO_DISTRICT_CIVIC, BIGO_DISTRICT_PARK,
-       BIGO_DISTRICT_INDUSTRIAL, BIGO_DISTRICTS };
+       BIGO_DISTRICT_INDUSTRIAL, BIGO_DISTRICT_SUBURBS, BIGO_DISTRICTS };
 
 enum { BIGO_PICKUP_CRATE = 0, BIGO_PICKUP_SHRINE = 1, BIGO_PICKUP_SHIELD = 2, BIGO_PICKUP_LAUNCHER = 3 };   /* 2 and 3 on roofs */
 
@@ -61,6 +61,10 @@ typedef struct {
     int kind;             /* BIGO_PICKUP_* */
     int taken;
 } BigoPickup;
+
+/* a petrol pump (bigo_lots.c put it there; bigo_run blows it up). gone: it has been */
+typedef struct { unsigned id; float x, y, z; int gone; } BigoPump;
+#define BIGO_CITY_PUMPS_MAX 48
 
 typedef struct {
     float x[BIGO_CITY_ROUTE_MAX], y[BIGO_CITY_ROUTE_MAX], z[BIGO_CITY_ROUTE_MAX];
@@ -84,7 +88,9 @@ typedef struct {
     int pickup_count;
     BigoRoute routes[BIGO_CITY_MAX_LANDMARKS];   /* one per landmark: the way to its roof */
     int route_count;
-    /* pickups taken this run (ids), kept across rebuilds so a shrine you emptied stays empty */
+    BigoPump pumps[BIGO_CITY_PUMPS_MAX];
+    int pump_count;
+    /* pickups taken this run (ids), and pumps that went up, kept across rebuilds so a shrine you emptied stays empty */
     unsigned taken[BIGO_CITY_TAKEN_MAX];
     int taken_count;
 } BigoCity;
@@ -122,8 +128,11 @@ float bigo_city_ground_y(const BigoCity *c, float x, float z);
 int bigo_city_route(const BigoCity *c, float fx, float fz, float tx, float tz, float *wx, float *wz);
 void bigo_city_spawn(const BigoCity *c, float *x, float *y, float *z);
 
-/* Pickups: mark taken (by id) so a rebuild does not bring it back. */
+/* Pickups: mark taken (by id) so a rebuild does not bring it back. A pump that has gone up is the same; the city is built again at the
+ * next chance, without it. */
 void bigo_city_take(BigoCity *c, int pickup_index);
+void bigo_city_pump_gone(BigoCity *c, int pump);
+int  bigo_city_was_taken(const BigoCity *c, unsigned id);
 
 const char *bigo_city_district_name(int district);
 

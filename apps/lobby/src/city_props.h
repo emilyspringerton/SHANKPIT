@@ -8,7 +8,7 @@
 #define CITY_PROPS_H
 #include "../../../packages/world/bigo_props.h"
 
-int bigo_prop_wires(void); int bigo_haze_far(int); int bigo_haze_pm(int); int bigo_haze_warm_pm(int);
+int bigo_prop_wires(void); int bigo_haze_far(int); int bigo_night_pm(int); int bigo_haze_pm(int); int bigo_haze_warm_pm(int);
 
 /* ---- faces and lines, gathered ------------------------------------------------------------------------------------------------ */
 typedef struct { float x, y, z; unsigned char c[4]; } PropVert;
@@ -178,7 +178,19 @@ static void city_bin(const BigoProp *p) {
 }
 
 /* 1 when it is dark enough for the lamps */
-static float city_night(const CityLookLight *L) { float k = (L->lit[0][0] + L->lit[0][1] + L->lit[0][2]) / 3.0f; return k > 0.75f ? 0.0f : k < 0.40f ? 1.0f : (0.75f - k) / 0.35f; }
+static float city_night(const CityLookLight *L) { (void)L; float k = (g_sky_weather.night - 0.12f) / 0.30f; return k < 0.0f ? 0.0f : k > 1.0f ? 1.0f : k; }
+
+static void prop_begin(const CityLookLight *L, const float *cam) { g_prop_light = L; memcpy(g_prop_cam, cam, sizeof g_prop_cam); g_prop_n = g_prop_ln = 0; }
+static void prop_flush(float line) {
+    glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT | GL_LINE_BIT);
+    glDisable(GL_TEXTURE_2D); glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE); glDisable(GL_BLEND);
+    glEnableClientState(GL_VERTEX_ARRAY); glEnableClientState(GL_COLOR_ARRAY);
+    if (g_prop_n) { glVertexPointer(3, GL_FLOAT, sizeof(PropVert), &g_prop_v[0].x); glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(PropVert), g_prop_v[0].c); glDrawArrays(GL_TRIANGLES, 0, g_prop_n); }
+    if (g_prop_ln) { glLineWidth(line); glVertexPointer(3, GL_FLOAT, sizeof(PropVert), &g_prop_l[0].x); glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(PropVert), g_prop_l[0].c); glDrawArrays(GL_LINES, 0, g_prop_ln); }
+    glDisableClientState(GL_COLOR_ARRAY); glDisableClientState(GL_VERTEX_ARRAY);
+    glPopAttrib();
+    g_prop_n = g_prop_ln = 0;
+}
 
 static void city_props_draw(const RetroLightingState *lighting, const float *cam) {
     static BigoProp props[49][BIGO_PROPS_MAX]; static short count[49]; static unsigned seed; static int cx = 1 << 30, cz;
@@ -189,7 +201,7 @@ static void city_props_draw(const RetroLightingState *lighting, const float *cam
         for (int i = 0; i < 49; i++) count[i] = (short)bigo_city_props(&g_bigo_city, cx - 3 + i % 7, cz - 3 + i / 7, props[i], BIGO_PROPS_MAX);
     }
     CityLookLight L; L.l = lighting; city_look_light(&L);
-    g_prop_light = &L; memcpy(g_prop_cam, cam, sizeof g_prop_cam); g_prop_n = g_prop_ln = 0;
+    prop_begin(&L, cam);
     float night = city_night(&L);
     for (int i = 1; i < map_count && i <= g_custom_level_authored; i++) {
         if (g_custom_level_hidden[i] || !city_look_is_bark(i)) continue;
@@ -203,13 +215,7 @@ static void city_props_draw(const RetroLightingState *lighting, const float *cam
         else if (p->kind == BIGO_PROP_LAMP) { if (d < 480.0f) city_lamp(p, d, night); }
         else if (d < 150.0f) { if (p->kind == BIGO_PROP_HYDRANT) city_hydrant(p); else city_bin(p); }
     }
-    glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT | GL_LINE_BIT);
-    glDisable(GL_TEXTURE_2D); glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE); glDisable(GL_BLEND);
-    glEnableClientState(GL_VERTEX_ARRAY); glEnableClientState(GL_COLOR_ARRAY);
-    if (g_prop_n) { glVertexPointer(3, GL_FLOAT, sizeof(PropVert), &g_prop_v[0].x); glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(PropVert), g_prop_v[0].c); glDrawArrays(GL_TRIANGLES, 0, g_prop_n); }
-    if (g_prop_ln) { glLineWidth(1.5f); glVertexPointer(3, GL_FLOAT, sizeof(PropVert), &g_prop_l[0].x); glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(PropVert), g_prop_l[0].c); glDrawArrays(GL_LINES, 0, g_prop_ln); }
-    glDisableClientState(GL_COLOR_ARRAY); glDisableClientState(GL_VERTEX_ARRAY);
-    glPopAttrib();
+    prop_flush(1.5f);
 }
 
 /* ---- the air ---------------------------------------------------------------------------------------------------------------------------- */
