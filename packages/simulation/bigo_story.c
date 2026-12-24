@@ -11,10 +11,10 @@
 #include <string.h>
 
 int story_home_block_x(void); int story_home_block_z(void); int story_home_house(void); int story_first_hour(void); int story_wake_hour(void); int story_sleep_to(int);
-int story_has(int, int); int story_secs(int); int story_zombies(int); int story_citizens(int); int story_men_idle(int);
-int story_crime(int); int story_heat_max(void); int story_stars(int); int story_cool(int); int story_cool_after_ms(void); int story_blind_after_ms(void);
+int story_has(int, int); int story_secs(int); int story_zombies(int, int); int story_citizens(int); int story_men_idle(int);
+int story_crime(int); int story_heat_max(void); int story_stars(int); int story_star_at(int); int story_cool(int); int story_cool_after_ms(void); int story_blind_after_ms(void);
 int story_purse(void); int story_fare_cash(int); int story_crate_cash(void); int story_shrine_cash(void); int story_wallet_cash(int); int story_boss_cash(void); int story_bill(int); int story_owned(int);
-int story_good_price(int); int story_shelf(int, int); int story_guns(void); int story_car_kind(void); int story_car_paint(void); int story_car_near(void); int street_car_kinds(void); int story_gun_order(int); int story_heal(void);
+int job_count(void); int story_good_price(int); int story_shelf(int, int); int story_guns(void); int story_car_kind(void); int story_car_paint(void); int story_car_near(void); int street_car_kinds(void); int story_gun_order(int); int story_heal(void);
 
 static int phase_of(const ServerState *s) { return (int)day_night_clock_phase(&s->story_clock); }
 int bigo_story_has(const BigoRun *r, const ServerState *s, int what) { return !r->story.on || story_has(what, phase_of(s)); }
@@ -64,7 +64,7 @@ static void take_yours(BigoRun *r, const ServerState *s, unsigned now_ms) {
     if (b->street == t->own_kind && b->livery == t->own_livery) return;
     t->own_kind = b->street; t->own_livery = b->livery; bigo_run_toast(r, now_ms, "LEFT AT YOUR DOOR: THIS ONE IS YOURS NOW");
 }
-static int home_house(const BigoCity *city, BigoHouse *h) {
+int bigo_story_house(const BigoCity *city, BigoHouse *h) {
     BigoHouse q[BIGO_HOUSES_MAX]; int n = bigo_block_houses(city, story_home_block_x(), story_home_block_z(), q), k = story_home_house();
     if (k >= n || !q[k].open) { for (k = 0; k < n && !q[k].open; k++) { } if (k >= n) return 0; }      /* (another city, in a test) */
     *h = q[k];
@@ -72,7 +72,7 @@ static int home_house(const BigoCity *city, BigoHouse *h) {
 }
 void bigo_story_home(const BigoCity *city, BigoStory *t) {
     BigoHouse h;
-    if (!home_house(city, &h)) { bigo_city_spawn(city, &t->home_x, &t->home_y, &t->home_z); t->home_yaw = 0; t->home_u0 = t->home_u1 = 0; return; }
+    if (!bigo_story_house(city, &h)) { bigo_city_spawn(city, &t->home_x, &t->home_y, &t->home_z); t->home_yaw = 0; t->home_u0 = t->home_u1 = 0; return; }
     bigo_frame_at(&h.at, h.door, h.v + 7.5f, &t->home_x, &t->home_z);      /* behind your own front door, looking out of it */
     t->home_y = h.at.oy + 0.6f; t->home_yaw = bigo_frame_out(&h.at) + 180.0f;
     {   /* the kerb by your path: out from the door to where the street begins */
@@ -125,6 +125,7 @@ static void stock(BigoRun *r, const ServerState *s) {
 int bigo_story_use(BigoRun *r, ServerState *s, unsigned now_ms) {
     BigoStory *t = &r->story;
     if (!t->on || r->phase != BIGO_PHASE_PLAY || t->at == BIGO_AT_NOWHERE || s->players[0].in_vehicle) return 0;
+    if (t->at == BIGO_AT_JOB) return bigo_job_use(r, now_ms);
     if (t->at == BIGO_AT_SHOP) { stock(r, s); t->open = 1; t->no_ms = 0; r->phase = BIGO_PHASE_SHOP; return 1; }
     if (t->stars > 0) { bigo_run_toast(r, now_ms, "NOT WHILE THEY ARE LOOKING FOR YOU"); return 1; }
     int min = day_night_clock_minute_of_day(&s->story_clock), to = story_sleep_to(min / 60) * 60, gone = (to - min + 1440) % 1440;
@@ -164,6 +165,11 @@ void bigo_story_crime(BigoRun *r, const ServerState *s, int what, unsigned now_m
     t->heat += story_crime(what); if (t->heat > story_heat_max()) t->heat = story_heat_max();
     if (story_stars(t->heat) > 0) { t->seen_ms = now_ms; t->last_x = h->x; t->last_y = h->y; t->last_z = h->z; }      /* somebody rang, and said where */
 }
+void bigo_story_wanted(BigoRun *r, float x, float y, float z, int stars, unsigned now_ms) {
+    BigoStory *t = &r->story; int at = story_star_at(stars);
+    if (t->heat < at) t->heat = at;
+    t->seen_ms = now_ms; t->last_x = x; t->last_y = y; t->last_z = z;
+}
 static void heat_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt) {
     BigoStory *t = &r->story; const PlayerState *h = &s->players[0];
     #define NEW(NOW, WAS, WHAT) for (; t->WAS < (NOW); t->WAS++) bigo_story_crime(r, s, WHAT, now_ms)
@@ -199,11 +205,12 @@ static void heat_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt) {
 }
 
 /* ---- every frame ------------------------------------------------------------------------------------------------------------------------ */
+static void look(BigoRun *r, const ServerState *s, const BigoCity *city, unsigned now_ms);
 void bigo_story_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms, float dt) {
     BigoStory *t = &r->story; PlayerState *h = &s->players[0];
     if (!t->on) return;
     t->secs = story_secs(t->day);
-    witness_ai_set_zombie_target(story_zombies(phase_of(s)));
+    witness_ai_set_zombie_target(story_zombies(phase_of(s), t->day));
     heat_tick(r, s, now_ms, dt);
     /* money */
     for (; t->crates_was < r->crates; t->crates_was++) bigo_story_earn(r, story_crate_cash(), now_ms);
@@ -216,13 +223,19 @@ void bigo_story_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms
     if (r->legend) t->owns |= 1u << WPN_KATANA;
     if (!bigo_story_owns(r, h->current_weapon)) h->current_weapon = WPN_KNIFE;
     int car = bigo_cars_driven(s); if (car >= 0) t->car = car + 1;
+    look(r, s, city, now_ms);
+    bigo_job_tick(r, s, city, now_ms);
+}
+/* where you are */
+static void look(BigoRun *r, const ServerState *s, const BigoCity *city, unsigned now_ms) {
+    BigoStory *t = &r->story; const PlayerState *h = &s->players[0];
     if (now_ms < t->next_look_ms || !city || !city->built) return;
     t->next_look_ms = now_ms + 150u;
     t->at = BIGO_AT_NOWHERE;
     if (h->in_vehicle || h->state == STATE_DEAD) return;
     take_yours(r, s, now_ms);
     BigoHouse q; float u, v;
-    if (fabsf(h->x - t->home_x) < 60.0f && fabsf(h->z - t->home_z) < 60.0f && home_house(city, &q)) {
+    if (fabsf(h->x - t->home_x) < 60.0f && fabsf(h->z - t->home_z) < 60.0f && bigo_story_house(city, &q)) {
         in_frame(&q.at, h->x, h->z, &u, &v);
         if (u > t->home_u0 && u < t->home_u1 && v > t->home_v0 && v < t->home_v1 && fabsf(h->y - q.at.oy) < 8.0f) { t->at = BIGO_AT_BED; return; }
     }
@@ -235,6 +248,7 @@ void bigo_story_wake(BigoRun *r, ServerState *s, int died, unsigned now_ms) {
     BigoStory *t = &r->story; PlayerState *h = &s->players[0];
     int min = day_night_clock_minute_of_day(&s->story_clock), gone = (story_wake_hour() * 60 - min + 1440) % 1440;
     if (died) {
+        bigo_job_woke(r, now_ms);
         t->deaths++; t->day += min >= story_wake_hour() * 60;
         day_night_clock_tick(&s->story_clock, gone);
         bigo_story_earn(r, -story_bill(t->money), now_ms);
@@ -268,6 +282,8 @@ void bigo_story_start(BigoRun *r, ServerState *s, const BigoCity *city, const ch
             else if (!strcmp(key, "deaths")) t->deaths = i;
             else if (!strcmp(key, "hunted")) t->hunted = i > 5 ? 5 : i;
             else if (!strcmp(key, "did")) t->did = i & 15;
+            else if (!strcmp(key, "job")) t->job.next = i < job_count() ? i : job_count();
+            else if (!strcmp(key, "jobday")) t->job.day = i > 99999 ? 0 : i;
             else if (!strcmp(key, "car")) t->own_kind = i < street_car_kinds() ? i : 0;
             else if (!strcmp(key, "paint")) t->own_livery = i == 1 || i > 40 ? 2 : i;
             else if (!strcmp(key, "legend")) r->legend = i < BIGO_BLADES ? i : 0;
@@ -284,7 +300,7 @@ void bigo_story_start(BigoRun *r, ServerState *s, const BigoCity *city, const ch
 
 int bigo_story_save(const BigoRun *r, const ServerState *s, char *out, int n) {
     const BigoStory *t = &r->story;
-    int w = snprintf(out, (size_t)n, "story 1\nmoney %d\nowns %u\nday %d\nminute %d\nfares %d\ndeaths %d\nhunted %d\nlegend %d\ndid %d\ncar %d\npaint %d\n", t->money, t->owns, t->day,
-                     day_night_clock_minute_of_day(&s->story_clock), t->fares, t->deaths, t->hunted, r->legend, t->did, t->own_kind, t->own_livery);
+    int w = snprintf(out, (size_t)n, "story 1\nmoney %d\nowns %u\nday %d\nminute %d\nfares %d\ndeaths %d\nhunted %d\nlegend %d\ndid %d\ncar %d\npaint %d\njob %d\njobday %d\n", t->money, t->owns, t->day,
+                     day_night_clock_minute_of_day(&s->story_clock), t->fares, t->deaths, t->hunted, r->legend, t->did, t->own_kind, t->own_livery, t->job.next, t->job.day);
     return w > 0 && w < n ? w : 0;
 }

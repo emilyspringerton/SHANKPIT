@@ -22,7 +22,7 @@ void evolve_bot(PlayerState *a, PlayerState *b) { (void)a; (void)b; }
 static int g_fail, g_checks;
 #define CHECK(c, ...) do { g_checks++; if (!(c)) { printf("FAIL %s:%d  ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); g_fail++; } } while (0)
 
-int story_city(void); int story_purse(void); int story_bill(int); int story_good_price(int); int story_crate_cash(void); int story_wallet_cash(int); int story_zombies(int); int story_star_at(int); int story_stars(int); int story_crime(int); int story_men_idle(int);
+int story_city(void); int story_purse(void); int story_bill(int); int story_good_price(int); int story_crate_cash(void); int story_wallet_cash(int); int story_zombies(int, int); int story_star_at(int); int story_stars(int); int story_crime(int); int story_men_idle(int); int job_count(void); int job_num(int, int);
 
 static CustomLevelData L;
 static BigoCity C;
@@ -69,6 +69,17 @@ static void tick(void) {
     witness_ai_zombies_tick(&S, t);
     bigo_run_tick(&R, &S, &C, t);
 }
+/* is this spot, as wide as a body, inside something? */
+static int walled(float x, float y, float z) {
+    for (int i = 0; i < L.count; i++) {
+        const LevelBox *b = &L.boxes[i];
+        if (b->rot_x || b->rot_y || b->rot_z || b->ramp) continue;
+        if (fabsf(x - b->x) < b->w * 0.5f + 1.0f && fabsf(z - b->z) < b->d * 0.5f + 1.0f && y + 1.5f < b->y + b->h * 0.5f && y + 6.0f > b->y - b->h * 0.5f) return 1;
+    }
+    return 0;
+}
+/* n ticks, and nobody dies of them */
+static void live(int n) { while (n-- > 0) { H->health = 100; H->state = STATE_ALIVE; tick(); } }
 static int count(int kind) { int n = 0; for (int i = 1; i < MAX_CLIENTS; i++) n += bigo_run_target_kind(&S, i) == kind; return n; }
 static int somebody(int kind) { for (int i = 1; i < MAX_CLIENTS; i++) if (bigo_run_target_kind(&S, i) == kind) return i; return 0; }
 static void hour(int h) { int m = day_night_clock_minute_of_day(&S.story_clock); day_night_clock_tick(&S.story_clock, (h * 60 - m + 1440) % 1440); }
@@ -112,7 +123,7 @@ int main(void) {
     int day_z = count(1), day_c = count(3);
     CHECK(R.phase == BIGO_PHASE_PLAY && !R.level && !R.xp && !R.flow, "nothing counts and nobody asks: level %d xp %d", R.level, R.xp);
     CHECK(R.shots[0] + R.shots[1] + R.shots[2] == 0, "no pack fires for you");
-    CHECK(day_z <= story_zombies(1) + 1 && day_c >= 5, "by day %d of the dead, %d of the living", day_z, day_c);
+    CHECK(day_z <= story_zombies(1, 2) + 1 && day_c >= 5, "by day %d of the dead, %d of the living", day_z, day_c);
     CHECK(T.stars == 0 && R.men_level == 0 && count(4) <= story_men_idle(1), "nobody is after you: %d stars, %d of The Men on their round", T.stars, count(4));
     hour(23);
     for (int k = 0; k < 60 * 30; k++) { H->health = 100; H->state = STATE_ALIVE; tick(); }
@@ -193,6 +204,38 @@ int main(void) {
     CHECK(T.money == 4321 && T.owns == owns && T.day == day && T.fares == fares && T.own_kind == 5 && T.own_livery == 18 && S.buggies[T.car - 1].street == 5 && R.launcher && R.legend == 1 && day_night_clock_minute_of_day(&S.story_clock) == 1020, "and read: $%d day %d minute %d", T.money, T.day, day_night_clock_minute_of_day(&S.story_clock));
     const char *bad[] = { "", "\n\n\n", "money", "money -5\nday -3\nowns 4294967295\nlegend 77\nminute 99999", "gar\xff\xfe bage 12\nmoney 7\n", "money 99999999999999999999\n" };
     for (int k = 0; k < 6; k++) { fresh(bad[k]); tick(); CHECK(R.phase == BIGO_PHASE_PLAY && T.money >= 0 && T.day >= 1 && T.owns < (1u << MAX_WEAPONS) && R.legend < BIGO_BLADES, "a spoiled file %d: $%d day %d", k, T.money, T.day); }
+
+    printf("== the black case ==\n");
+    #define J R.story.job
+    fresh(NULL); live(3); float x1 = J.who_x, z1 = J.who_z;
+    CHECK(J.placed && J.next == 0 && J.who && J.state == 0 && !J.on && job_count() >= 1, "somebody waits: %d %d %d", J.placed, J.who, J.state);
+    CHECK(!walled(J.who_x, J.who_y, J.who_z) && fabsf(J.who_x - T.home_x) + fabsf(J.who_z - T.home_z) < 110.0f, "on the pavement by your house: %.0f %.0f", J.who_x, J.who_z);
+    { BigoFrame f; float u, v; CHECK(bigo_job_door(&C, &f, &u, &v) && fabsf(J.door_x - T.home_x) + fabsf(J.door_z - T.home_z) > 300.0f, "a door, and not next door"); }
+    stand(x1 + 6.0f, J.who_y, z1); T.next_look_ms = 0; tick();
+    CHECK(J.on && J.say_n == job_num(0, 1) && J.say == 0 && J.state == 1 && J.who, "she speaks, and you have it");
+    live(60 * 14); CHECK(J.say_n == 0 && J.on && !J.sprung, "and is done");
+    stand(x1 + 40.0f, J.who_y, z1); H->yaw = 270.0f; tick(); CHECK(!J.who, "you looked away");
+    CHECK(!bigo_story_use(&R, &S, t) || T.at == BIGO_AT_BED, "no door here");
+    float k7 = 0.62f; bigo_city_build_at(&C, &L, x1 + (J.door_x - x1) * k7, z1 + (J.door_z - z1) * k7); load();
+    { float gx = x1 + (J.door_x - x1) * k7, gz = z1 + (J.door_z - z1) * k7; stand(gx, bigo_city_ground_y(&C, gx, gz), gz); }
+    tick(); CHECK(J.sprung && J.say == job_num(0, 2) && T.heat >= story_star_at(2), "They have been told: %d %d", J.sprung, T.heat); tick(); CHECK(T.stars == 2 && J.state == 2, "%d after you", T.stars);
+    bigo_city_build_at(&C, &L, J.door_x, J.door_z); load(); stand(J.door_x, J.door_y, J.door_z); T.next_look_ms = 0; H->health = 100; tick();
+    CHECK(!walled(J.door_x, J.door_y, J.door_z), "you can stand before it: %.0f %.0f %.0f", J.door_x, J.door_y, J.door_z);
+    { float ax, az; bigo_frame_at(&J.door, J.door_u, J.door_v - 3.0f, &ax, &az); CHECK(walled(ax, J.door_y, az), "and there is a wall behind it"); }
+    CHECK(T.at == BIGO_AT_JOB && bigo_story_use(&R, &S, t) && J.on && J.say == job_num(0, 6), "it stays shut with Them behind you");
+    T.heat = 0; T.next_look_ms = 0; H->health = 100; tick(); H->health = 100; tick(); CHECK(T.stars == 0 && J.state == 3 && T.at == BIGO_AT_JOB, "nobody behind you: %d %d", T.stars, J.state);
+    int purse = T.money; CHECK(bigo_story_use(&R, &S, t) && !J.on && J.end == BIGO_JOB_PAID && J.next == 1 && T.money == purse + job_num(0, 9) && J.open_ms && J.say == job_num(0, 7), "delivered: $%d", T.money - purse);
+    live(60 * 16); CHECK(J.say_n == 0 && J.state == -1 && !bigo_job_use(&R, t), "and that was that");
+    { char b[512]; bigo_story_save(&R, &S, b, sizeof b); fresh(b); live(3); CHECK(J.next == 1 && !J.who && J.state == -1, "she is not there again: %d %d", J.next, J.who); }
+    /* looking */
+    fresh(NULL); live(2); CHECK(!bigo_job_check(&R, &S, t), "nothing to look into");
+    stand(J.who_x + 6.0f, J.who_y, J.who_z); tick(); CHECK(J.on, "again");
+    CHECK(bigo_job_check(&R, &S, t) && J.on && J.ask_ms, "sure?"); live(300); CHECK(bigo_job_check(&R, &S, t) && J.on, "too late: asked again");
+    CHECK(bigo_job_check(&R, &S, t) && !J.on && J.end == BIGO_JOB_CHECKED && J.next == 0 && J.say == job_num(0, 10), "you looked"); H->health = 100; tick(); H->health = 100; tick(); CHECK(T.stars == 4 && J.state == -1, "%d after you", T.stars);
+    T.heat = 0; live(3); CHECK(J.state == -1, "not today"); T.day++; stand(T.home_x, T.home_y, T.home_z); live(3); CHECK(J.state == 0 && J.who, "tomorrow she is back: %d %d", J.state, J.who);
+    /* dying with it */
+    stand(J.who_x + 6.0f, J.who_y, J.who_z); tick(); CHECK(J.on, "and again"); H->health = 0; H->state = STATE_DEAD; tick(); bigo_story_wake(&R, &S, 1, t); live(3);
+    CHECK(!J.on && J.end == BIGO_JOB_TAKEN && J.next == 0 && J.state == 0 && !J.say_n, "They took it: she waits");
 
     printf("== ARCADE is what it was ==\n");
     memset(&R, 0, sizeof R); bigo_run_start(&R, 5, t, 0, hurt);

@@ -2,6 +2,7 @@
 #include "bigo_client.h"
 #include "game_hud.h"
 #include "bigo_story_draw.h"
+#include "bigo_job_draw.h"
 #include "bigo_bodies.h"
 #include "bigo_rig_draw.h"
 #include "bigo_duck_draw.h"
@@ -327,7 +328,7 @@ void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float
     glDisable(GL_TEXTURE_2D); glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE);
     glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     float pulse = 0.5f + 0.5f * sinf((float)now_ms * 0.005f);
-    bigo_taxi_draw_world(r, c, now_ms);
+    bigo_taxi_draw_world(r, c, now_ms); bigo_job_draw_world(r, c, now_ms);
     /* pickups: scrap crates, and the shrines on the rooftops with a column of light you can see across the city */
     if (c) {
         for (int k = 0; k < c->pickup_count; k++) {
@@ -648,7 +649,7 @@ int bigo_client_choice_at(const BigoRun *r, float x, float y) {
 }
 int bigo_client_key_at(const BigoRun *r, float x, float y) {
     if (r && r->phase == BIGO_PHASE_PLAY)
-        for (int k = r->story.on ? 1 : 0; k < 3; k++) if (near_box(x, y, gh_slots_x(3) + (float)k * 54.0f + GH_SLOT * 0.5f, GH_SLOT_Y, GH_SLOT, GH_SLOT, 4.0f, 7.0f)) return "qeg"[k];
+        for (int k = r->story.on && !bigo_job_case(r) ? 1 : 0; k < 3; k++) if (near_box(x, y, gh_slots_x(3) + (float)k * 54.0f + GH_SLOT * 0.5f, GH_SLOT_Y, GH_SLOT, GH_SLOT, 4.0f, 7.0f)) return "qeg"[k];
     return 0;
 }
 static void draw_end_buttons(void) {
@@ -910,7 +911,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
     int story = r->story.on;
     if (r->phase == BIGO_PHASE_DRAFT || r->phase == BIGO_PHASE_OFFER) { draw_cards(r, s, now_ms); end2d(); return; }
     if (r->phase == BIGO_PHASE_SHOP) { bigo_story_draw_shop(r, s, now_ms); end2d(); return; }
-    if (r->phase == BIGO_PHASE_PLAY) { draw_tags(r, s, now_ms); if (!r->taxi.riding) draw_first_sight(r, now_ms); if (g_have_world) bigo_taxi_draw_hud(r, c, g_wm, g_wp, now_ms); }
+    if (r->phase == BIGO_PHASE_PLAY) { draw_tags(r, s, now_ms); if (!r->taxi.riding) draw_first_sight(r, now_ms); if (g_have_world) { bigo_taxi_draw_hud(r, c, g_wm, g_wp, now_ms); bigo_job_draw_hud(r, c, g_wm, g_wp, now_ms); } }
     unsigned t_ms = (r->phase == BIGO_PHASE_DEAD ? r->end_ms : now_ms) - r->start_ms;
     char buf[128];
     snprintf(buf, sizeof buf, "%02u:%02u", t_ms / 60000u, (t_ms / 1000u) % 60u);
@@ -933,6 +934,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         if (!story) gh_xp(need > 0.0f ? (float)r->xp / need : 0.0f);
         float x = gh_slots_x(3), y = GH_SLOT_Y;
         if (!story) gh_slot(x, y, "Q", GH_ICON_ULT, tier ? 0.0f : 1.0f - (float)r->flow / 100.0f, 0.0f, tier, tier > 2 ? 1.0f : 0.8f, tier > 1 ? 0.8f : 0.4f, tier > 2 ? 0.3f : 1.0f);
+        if (bigo_job_case(r)) gh_slot(x, y, "Q", GH_ICON_CASE, 0.0f, 0.0f, 1, 0.80f, 0.55f, 1.0f);           /* what she gave you. Q looks into it */
         if (tier && !story) { snprintf(buf, sizeof buf, "%s %d", bigo_run_ult_name(r->ult), tier * 100); gh_text_r(buf, x - 10.0f, y + 18.0f, 1.5f, 1.0f, 0.82f, 0.25f); }
         static int most = 1;
         if (hero->ability_cooldown <= 0) most = 1; else if (hero->ability_cooldown > most) most = hero->ability_cooldown;
@@ -953,7 +955,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         int bx = bigo_city_block_of(c, hero->x), bz = bigo_city_block_of(c, hero->z);
         gh_map_begin(c, hero->x, hero->z, hero->yaw, 260.0f);
         if (story) bigo_story_draw_map(r, c, now_ms);
-        bigo_taxi_draw_map(r, c, now_ms);
+        bigo_taxi_draw_map(r, c, now_ms); bigo_job_draw_map(r, c, now_ms);
         for (int k = 0; k < c->pickup_count; k++) {
             const BigoPickup *q = &c->pickups[k];
             if (q->taken) continue;

@@ -20,6 +20,7 @@ char * words_page_10(int, int);
 char * words_page_11(int, int);
 char * words_page_12(int, int);
 char * words_page_13(int, int);
+char * words_page_14(int, int);
 int words_count();
 char * words_get(int, int);
 
@@ -1825,7 +1826,91 @@ char * words_page_13(int i __attribute__((unused)), int l __attribute__((unused)
     if ((i == 426)) {
     return say_in(l, "LEFT AT YOUR DOOR: THIS ONE IS YOURS NOW", "APARCADO EN TU PUERTA: AHORA ES TUYO", "GARÉE DEVANT CHEZ TOI : ELLE EST À TOI", "VOR DEINER TÜR ABGESTELLT: JETZT IST ES DEINS", "DEIXADO NA SUA PORTA: AGORA É SEU", "停在你家门口：这辆归你了", "停在你家門口：這輛歸你了", "家の前に停めた：この車はもうあなたのものだ", "집 앞에 세웠습니다: 이제 당신 차입니다", "จอดไว้หน้าบ้าน: คันนี้เป็นของคุณแล้ว", "ĐỖ TRƯỚC CỬA NHÀ: GIỜ NÓ LÀ CỦA BẠN", "DIPARKIR DI DEPAN RUMAHMU: KINI MILIKMU", "आपके दरवाज़े पर खड़ी की: अब यह आपकी है");
     } else {
+    if ((i == 427)) {
+    return say_in(l, "THE BLACK CASE", "EL MALETÍN NEGRO", "LA MALLETTE NOIRE", "DER SCHWARZE KOFFER", "A MALETA PRETA", "黑色手提箱", "黑色手提箱", "黒いケース", "검은 가방", "กระเป๋าดำ", "CHIẾC VALI ĐEN", "KOPER HITAM", "काला बक्सा");
+    } else {
+    if ((i == 428)) {
+    return say_in(l, "SOMEBODY IS WAITING FOR YOU", "ALGUIEN TE ESPERA", "QUELQU'UN T'ATTEND", "JEMAND WARTET AUF DICH", "ALGUÉM ESTÁ TE ESPERANDO", "有人在等你", "有人在等你", "誰かがあなたを待っている", "누군가 당신을 기다립니다", "มีคนรอคุณอยู่", "CÓ NGƯỜI ĐANG ĐỢI BẠN", "ADA YANG MENUNGGUMU", "कोई आपका इंतज़ार कर रहा है");
+    } else {
+    if ((i == 429)) {
+    return say_in(l, "TAKE THE CASE TO THE DOOR", "LLEVA EL MALETÍN A LA PUERTA", "PORTE LA MALLETTE À LA PORTE", "BRING DEN KOFFER ZUR TÜR", "LEVE A MALETA ATÉ A PORTA", "把箱子送到那扇门", "把箱子送到那扇門", "ケースを扉まで届ける", "가방을 그 문까지 가져가기", "เอากระเป๋าไปส่งที่ประตู", "MANG CHIẾC VALI ĐẾN CÁNH CỬA", "BAWA KOPERNYA KE PINTU ITU", "बक्सा दरवाज़े तक पहुँचाओ");
+    } else {
+    if ((i == 430)) {
+    return say_in(l, "LOSE THE MEN FIRST", "PRIMERO DESPISTA A LOS HOMBRES", "SÈME D'ABORD LES HOMMES", "HÄNG ERST DIE MÄNNER AB", "PRIMEIRO DESPISTE OS HOMENS", "先甩掉那些人", "先甩掉那些人", "まずあの男たちをまく", "먼저 그 남자들 따돌리기", "สลัดคนพวกนั้นให้หลุดก่อน", "CẮT ĐUÔI BỌN CHÚNG TRƯỚC", "LEPAS DULU DARI ORANG-ORANG ITU", "पहले उन आदमियों से पीछा छुड़ाओ");
+    } else {
+    if ((i == 431)) {
+    return say_in(l, "KNOCK", "LLAMAR A LA PUERTA", "FRAPPER", "ANKLOPFEN", "BATER NA PORTA", "敲门", "敲門", "ノックする", "노크하기", "เคาะประตู", "GÕ CỬA", "KETUK PINTU", "दस्तक दो");
+    } else {
+    if ((i == 432)) {
+    return say_in(l, "SMALL IS HOW IT SPREADS.", "EN PEQUEÑO ES COMO SE PROPAGA.", "C'EST EN PETIT QUE ÇA SE RÉPAND.", "IM KLEINEN BREITET ES SICH AUS.", "É PEQUENO QUE ISSO SE ESPALHA.", "它就是从小处蔓延的。", "它就是從小處蔓延的。", "小さいから、広がるの。", "작게 퍼지는 거야.", "มันแพร่ไปทีละนิดนี่แหละ", "NHỎ THÔI, NÓ LAN RA NHƯ THẾ ĐẤY.", "DARI YANG KECIL, BEGITULAH IA MENYEBAR.", "छोटे से ही यह फैलता है।");
+    } else {
+    if ((i == 433)) {
+    return say_in(l, "WHAT SPREADS?", "¿QUÉ SE PROPAGA?", "QU'EST-CE QUI SE RÉPAND ?", "WAS BREITET SICH AUS?", "O QUE SE ESPALHA?", "什么在蔓延？", "什麼在蔓延？", "何が広がるんだ？", "뭐가 퍼진다는 거야?", "อะไรแพร่?", "CÁI GÌ LAN RA?", "APA YANG MENYEBAR?", "क्या फैलता है?");
+    } else {
+    if ((i == 434)) {
+    return say_in(l, "TAKE THIS TO THE DOOR YOU'RE THINKING ABOUT.", "LLEVA ESTO A LA PUERTA EN LA QUE ESTÁS PENSANDO.", "PORTE ÇA À LA PORTE À LAQUELLE TU PENSES.", "BRING DAS ZU DER TÜR, AN DIE DU GERADE DENKST.", "LEVE ISTO ATÉ A PORTA EM QUE VOCÊ ESTÁ PENSANDO.", "把这个送到你正在想的那扇门。", "把這個送到你正在想的那扇門。", "これを、あなたが今思い浮かべている扉へ。", "이걸 네가 지금 생각하는 그 문으로 가져가.", "เอานี่ไปที่ประตูที่คุณกำลังนึกถึง", "MANG CÁI NÀY ĐẾN CÁNH CỬA MÀ ANH ĐANG NGHĨ TỚI.", "BAWA INI KE PINTU YANG SEDANG KAU PIKIRKAN.", "इसे उस दरवाज़े पर ले जाओ जिसके बारे में तुम सोच रहे हो।");
+    } else {
+    if ((i == 435)) {
+    return say_in(l, "DON'T CHECK ANYTHING TODAY.", "HOY NO COMPRUEBES NADA.", "NE VÉRIFIE RIEN AUJOURD'HUI.", "PRÜF HEUTE NICHTS NACH.", "NÃO CONFIRA NADA HOJE.", "今天什么都别查看。", "今天什麼都別查看。", "今日は何も確かめないで。", "오늘은 아무것도 확인하지 마.", "วันนี้อย่าตรวจดูอะไรทั้งนั้น", "HÔM NAY ĐỪNG KIỂM TRA GÌ CẢ.", "JANGAN PERIKSA APA PUN HARI INI.", "आज कुछ भी मत जाँचना।");
+    } else {
+    if ((i == 436)) {
+    return say_in(l, "YOU'RE GETTING FOLLOWED.", "TE ESTÁN SIGUIENDO.", "ON TE SUIT.", "MAN FOLGT DIR.", "ESTÃO TE SEGUINDO.", "有人在跟踪你。", "有人在跟蹤你。", "尾けられているぞ。", "미행당하고 있군.", "มีคนตามคุณอยู่", "ANH ĐANG BỊ THEO DÕI.", "KAU SEDANG DIIKUTI.", "तुम्हारा पीछा हो रहा है।");
+    } else {
+    if ((i == 437)) {
+    return say_in(l, "NO. YOU'RE GETTING PRICED.", "NO. TE ESTÁN PONIENDO PRECIO.", "NON. ON TE MET UN PRIX.", "NEIN. MAN SCHÄTZT DEINEN PREIS.", "NÃO. ESTÃO TE DANDO UM PREÇO.", "不。他们在给你估价。", "不。他們在給你估價。", "いや。値を付けられているんだ。", "아니. 값이 매겨지고 있는 거야.", "ไม่ใช่ เขากำลังตีราคาคุณ", "KHÔNG. ANH ĐANG BỊ ĐỊNH GIÁ.", "BUKAN. KAU SEDANG DITAKSIR HARGANYA.", "नहीं। तुम्हारी क़ीमत लगाई जा रही है।");
+    } else {
+    if ((i == 438)) {
+    return say_in(l, "NOT WITH THEM BEHIND YOU.", "NO CON ELLOS DETRÁS DE TI.", "PAS AVEC EUX DERRIÈRE TOI.", "NICHT, WENN SIE HINTER DIR SIND.", "NÃO COM ELES ATRÁS DE VOCÊ.", "他们跟在你后面，不行。", "他們跟在你後面，不行。", "奴らを連れたままでは開けない。", "그들을 달고 온 채로는 안 됩니다.", "ไม่ได้ ถ้ายังมีคนพวกนั้นตามหลัง", "KHÔNG, KHI CHÚNG CÒN SAU LƯNG ANH.", "TIDAK SELAGI MEREKA DI BELAKANGMU.", "उनके पीछे रहते नहीं।");
+    } else {
+    if ((i == 439)) {
+    return say_in(l, "YOU DIDN'T CHECK.", "NO LO COMPROBASTE.", "TU N'AS PAS VÉRIFIÉ.", "DU HAST NICHT NACHGESEHEN.", "VOCÊ NÃO CONFERIU.", "你没有查看。", "你沒有查看。", "確かめなかったのですね。", "확인하지 않으셨군요.", "คุณไม่ได้เปิดดู", "ANH ĐÃ KHÔNG KIỂM TRA.", "KAU TIDAK MEMERIKSANYA.", "तुमने जाँचा नहीं।");
+    } else {
+    if ((i == 440)) {
+    return say_in(l, "IT IS NOTED.", "QUEDA ANOTADO.", "C'EST NOTÉ.", "ES IST VERMERKT.", "ESTÁ ANOTADO.", "已记录在案。", "已記錄在案。", "記録しておきます。", "기록해 두겠습니다.", "บันทึกไว้แล้ว", "ĐÃ GHI NHẬN.", "SUDAH DICATAT.", "यह दर्ज कर लिया गया है।");
+    } else {
+    if ((i == 441)) {
+    return say_in(l, "THE DEBT IS SMALLER NOW.", "LA DEUDA ES MENOR AHORA.", "LA DETTE A DIMINUÉ.", "DIE SCHULD IST JETZT KLEINER.", "A DÍVIDA ESTÁ MENOR AGORA.", "债少了一些。", "債少了一些。", "負債は少し減りました。", "빚이 조금 줄었습니다.", "หนี้ลดลงแล้ว", "MÓN NỢ GIỜ ĐÃ NHỎ HƠN.", "UTANGNYA KINI LEBIH KECIL.", "क़र्ज़ अब कम हुआ।");
+    } else {
+    if ((i == 442)) {
+    return say_in(l, "DEBT COLLECTION: SCHEDULED.", "COBRO DE DEUDA: PROGRAMADO.", "RECOUVREMENT : PROGRAMMÉ.", "INKASSO: TERMIN STEHT.", "COBRANÇA: AGENDADA.", "收债：已排定。", "收債：已排定。", "取り立て：予定済み。", "채무 회수: 예정됨.", "การทวงหนี้: กำหนดวันแล้ว", "THU NỢ: ĐÃ LÊN LỊCH.", "PENAGIHAN UTANG: DIJADWALKAN.", "क़र्ज़ वसूली: तय हो चुकी है।");
+    } else {
+    if ((i == 443)) {
+    return say_in(l, "MY NAME. AND TOMORROW'S DATE.", "MI NOMBRE. Y LA FECHA DE MAÑANA.", "MON NOM. ET LA DATE DE DEMAIN.", "MEIN NAME. UND DAS DATUM VON MORGEN.", "MEU NOME. E A DATA DE AMANHÃ.", "我的名字。还有明天的日期。", "我的名字。還有明天的日期。", "俺の名前だ。それと、明日の日付。", "내 이름이야. 그리고 내일 날짜.", "ชื่อผม กับวันที่ของพรุ่งนี้", "TÊN TÔI. VÀ NGÀY CỦA NGÀY MAI.", "NAMAKU. DAN TANGGAL BESOK.", "मेरा नाम। और कल की तारीख़।");
+    } else {
+    if ((i == 444)) {
+    return say_in(l, "YOU CHECKED.", "LO COMPROBASTE.", "TU AS VÉRIFIÉ.", "DU HAST NACHGESEHEN.", "VOCÊ CONFERIU.", "你查看了。", "你查看了。", "確かめたな。", "확인했군.", "คุณเปิดดูแล้ว", "ANH ĐÃ KIỂM TRA.", "KAU MEMERIKSANYA.", "तुमने जाँच लिया।");
+    } else {
+    if ((i == 445)) {
+    return say_in(l, "UNKNOWN NUMBER", "NÚMERO DESCONOCIDO", "NUMÉRO INCONNU", "UNBEKANNTE NUMMER", "NÚMERO DESCONHECIDO", "未知号码", "未知號碼", "非通知", "발신 번호 없음", "ไม่ทราบหมายเลข", "SỐ LẠ", "NOMOR TAK DIKENAL", "अनजान नंबर");
+    } else {
+    if ((i == 446)) {
+    return say_in(l, "ARCHIVIST", "ARCHIVISTA", "ARCHIVISTE", "ARCHIVAR", "ARQUIVISTA", "档案员", "檔案員", "記録係", "기록관", "ผู้เก็บเอกสาร", "NGƯỜI LƯU TRỮ", "ARSIPARIS", "अभिलेखपाल");
+    } else {
+    if ((i == 447)) {
+    return say_in(l, "SHE SAID DON'T. AGAIN TO LOOK INSIDE", "ELLA DIJO QUE NO. OTRA VEZ PARA MIRAR DENTRO", "ELLE A DIT NON. ENCORE UNE FOIS POUR REGARDER", "SIE SAGTE NEIN. NOCH MAL, UM HINEINZUSEHEN", "ELA DISSE QUE NÃO. DE NOVO PARA OLHAR DENTRO", "她说过别看。再按一次就打开", "她說過別看。再按一次就打開", "見るなと言われた。もう一度押すと中を見る", "보지 말라고 했습니다. 한 번 더 누르면 열어 봅니다", "เธอบอกว่าอย่า กดอีกครั้งเพื่อเปิดดู", "CÔ ẤY BẢO ĐỪNG. NHẤN LẦN NỮA ĐỂ NHÌN VÀO TRONG", "DIA BILANG JANGAN. TEKAN LAGI UNTUK MELIHAT ISINYA", "उसने मना किया था। अंदर देखने के लिए फिर दबाएँ");
+    } else {
     return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -1839,8 +1924,32 @@ char * words_page_13(int i __attribute__((unused)), int l __attribute__((unused)
     }
 }
 
+char * words_page_14(int i __attribute__((unused)), int l __attribute__((unused))) {
+    if ((i == 448)) {
+    return say_in(l, "DELIVERED   +$%d", "ENTREGADO   +$%d", "LIVRÉ   +$%d", "ABGELIEFERT   +$%d", "ENTREGUE   +$%d", "已送达   +$%d", "已送達   +$%d", "届けた   +$%d", "전달 완료   +$%d", "ส่งแล้ว   +$%d", "ĐÃ GIAO   +$%d", "TERKIRIM   +$%d", "पहुँचा दिया   +$%d");
+    } else {
+    if ((i == 449)) {
+    return say_in(l, "YOU LOOKED", "MIRASTE", "TU AS REGARDÉ", "DU HAST HINEINGESEHEN", "VOCÊ OLHOU", "你看了", "你看了", "見てしまった", "당신은 봤습니다", "คุณเปิดดู", "BẠN ĐÃ NHÌN", "KAMU MELIHATNYA", "आपने देख लिया");
+    } else {
+    if ((i == 450)) {
+    return say_in(l, "THEY TOOK IT", "SE LO LLEVARON", "ILS L'ONT PRISE", "SIE HABEN IHN MITGENOMMEN", "ELES LEVARAM", "被他们拿走了", "被他們拿走了", "奴らに持っていかれた", "그들이 가져갔습니다", "พวกเขาเอาไปแล้ว", "CHÚNG ĐÃ LẤY MẤT", "MEREKA MENGAMBILNYA", "वे उसे ले गए");
+    } else {
+    if ((i == 451)) {
+    return say_in(l, "BUY IT AT A PARTY STORE", "CÓMPRALO EN UNA TIENDA DE FIESTAS", "ACHÈTE-LA DANS UN MAGASIN DE FÊTES", "KAUF SIE IM PARTYLADEN", "COMPRE NUMA LOJA DE FESTAS", "去派对用品店买", "去派對用品店買", "パーティーショップで買える", "파티용품점에서 살 수 있습니다", "หาซื้อได้ที่ร้านของปาร์ตี้", "MUA Ở TIỆM ĐỒ TIỆC", "BELI DI TOKO PESTA", "इसे पार्टी की दुकान से खरीदो");
+    } else {
+    if ((i == 452)) {
+    return say_in(l, "FIND", "BUSCAR", "À TROUVER", "FINDEN", "ACHAR", "寻找", "尋找", "探す", "찾기", "ตามหา", "TÌM", "CARI", "ढूँढो");
+    } else {
+    return "";
+    }
+    }
+    }
+    }
+    }
+}
+
 int words_count(void) {
-    return 427;
+    return 453;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {
@@ -1887,7 +1996,11 @@ char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {
     if ((__case0 == 13)) {
     return words_page_13(i, l);
     } else {
+    if ((__case0 == 14)) {
+    return words_page_14(i, l);
+    } else {
     return "";
+    }
     }
     }
     }

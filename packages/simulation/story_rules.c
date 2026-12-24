@@ -14,7 +14,7 @@ int story_wake_hour();
 int story_sleep_to(int);
 int story_has(int, int);
 int story_secs(int);
-int story_zombies(int);
+int story_zombies(int, int);
 int story_citizens(int);
 int story_men_idle(int);
 int story_crime(int);
@@ -105,12 +105,20 @@ int story_secs(int day __attribute__((unused))) {
     return (45 + (12 * ((day > 20) ? 20 : day)));
 }
 
-int story_zombies(int phase __attribute__((unused))) {
+int story_zombies(int phase __attribute__((unused)), int day __attribute__((unused))) {
     if ((phase == 0)) {
-    return 5;
+    if ((day == 1)) {
+    return 0;
+    } else {
+    return 4;
+    }
     } else {
     if ((phase == 1)) {
+    if ((day == 1)) {
+    return 1;
+    } else {
     return 3;
+    }
     } else {
     if ((phase == 2)) {
     return 9;

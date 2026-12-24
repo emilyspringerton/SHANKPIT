@@ -77,6 +77,10 @@ static void corner_sign(float x, float y, float z, float ix, float iz, float ox,
     glDepthMask(GL_TRUE);
 }
 
+void bigo_mark_ring(float x, float y, float z, float rad, float tall, const float c[3], float a, float turn) { ring(x, y, z, rad, tall, c[0], c[1], c[2], a, turn); }
+void bigo_mark_column(float x, float y, float z, float w, float tall, const float c[3], float a) { column(x, y, z, w, tall, c[0], c[1], c[2], a); }
+void bigo_mark_stone(float x, float y, float z, float s, float turn, const float c[3]) { pointer(x, y, z, s, turn, c[0], c[1], c[2]); }
+
 void bigo_taxi_draw_world(const BigoRun *r, const BigoCity *c, unsigned now_ms) {
     const BigoTaxi *t = &r->taxi;
     float turn = (float)(now_ms % 62832u) * 0.004f, pulse = 0.5f + 0.5f * sinf(turn * 1.5f);
@@ -170,6 +174,23 @@ static void arrow(float x, float y, float ang, float s, float r, float g, float 
     glEnd();
 }
 
+/* the waypoint: over the place itself, or round the middle of the screen on the side it is; and how far it is, along the streets */
+void bigo_mark_way(const BigoCity *c, const GLdouble mv[16], const GLdouble pr[16], float x, float z, float yaw, float tx, float ty, float tz, const float rgb[3], unsigned now_ms) {
+    char b[24]; float sx = 0, sy = 0, ex, ez, px[BIGO_TAXI_WAY], pz[BIGO_TAXI_WAY], cr = rgb[0], cg = rgb[1], cb = rgb[2]; int metres = 0;
+    float near_ = sqrtf((tx - x) * (tx - x) + (tz - z) * (tz - z));
+    if (near_ < 90.0f) metres = (int)(near_ * 0.5f + 0.5f); else if (c && c->built) bigo_taxi_way(c, x, z, yaw, tx, tz, px, pz, BIGO_TAXI_WAY, &metres);      /* (across a yard: not round by the street) */
+    int seen = on_screen(mv, pr, tx, ty, tz, &sx, &sy, &ex, &ez) && sx > 60 && sx < 1000 && sy > 230 && sy < 540;
+    if (!seen) {
+        float ang = atan2f(ex, ez);
+        if (fabsf(ang) < 0.35f && sx > 60 && sx < 1000) sy = sy < 230 ? 230 : 540;       /* ahead, only too high or too low */
+        else { sx = 640.0f + sinf(ang) * 330.0f; sy = 440.0f + cosf(ang) * (cosf(ang) > 0 ? 90.0f : 180.0f); arrow(sx + sinf(ang) * 30.0f, sy + cosf(ang) * 30.0f, ang, 13.0f, 0, 0, 0, 0.8f); arrow(sx + sinf(ang) * 30.0f, sy + cosf(ang) * 30.0f, ang, 10.0f, cr, cg, cb, 1); }
+    }
+    float bob = seen ? 3.0f * sinf((float)now_ms * 0.006f) : 0.0f;
+    diamond(sx, sy + bob, 17.0f, 0, 0, 0, 0.85f); diamond(sx, sy + bob, 13.5f, cr, cg, cb, 1); diamond(sx, sy + bob, 6.0f, 1, 1, 1, 0.95f);
+    snprintf(b, sizeof b, "%d M", metres > 95 ? (metres + 5) / 10 * 10 : metres);
+    gh_text_c(b, sx, sy - 40.0f, 2.2f, 1, 1, 1);
+}
+
 void bigo_taxi_draw_hud(const BigoRun *r, const BigoCity *c, const GLdouble mv[16], const GLdouble pr[16], unsigned now_ms) {
     const BigoTaxi *t = &r->taxi;
     char b[96];
@@ -202,21 +223,9 @@ void bigo_taxi_draw_hud(const BigoRun *r, const BigoCity *c, const GLdouble mv[1
         return;
     }
     const BigoFare *f = &t->fare[t->riding - 1];
-    int hurry = t->left_ms < taxi_hurry_ms(), on = !hurry || (now_ms / 140u) & 1u, metres = 0;
-    float px[BIGO_TAXI_WAY], pz[BIGO_TAXI_WAY];
-    if (c && c->built) bigo_taxi_way(c, t->x, t->z, t->at_wheel ? t->yaw : 999.0f, f->to_x, f->to_z, px, pz, BIGO_TAXI_WAY, &metres);
+    int hurry = t->left_ms < taxi_hurry_ms(), on = !hurry || (now_ms / 140u) & 1u;
     rgb_of(f->tier, &cr, &cg, &cb);
-    /* the waypoint: over the place itself, or round the middle of the screen on the side it is */
-    int seen = on_screen(mv, pr, f->to_x, f->to_y + 16.0f, f->to_z, &sx, &sy, &ex, &ez) && sx > 60 && sx < 1000 && sy > 230 && sy < 540;
-    if (!seen) {
-        float ang = atan2f(ex, ez);
-        if (fabsf(ang) < 0.35f && sx > 60 && sx < 1000) sy = sy < 230 ? 230 : 540;       /* ahead, only too high or too low */
-        else { sx = 640.0f + sinf(ang) * 330.0f; sy = 440.0f + cosf(ang) * (cosf(ang) > 0 ? 90.0f : 180.0f); arrow(sx + sinf(ang) * 30.0f, sy + cosf(ang) * 30.0f, ang, 13.0f, 0, 0, 0, 0.8f); arrow(sx + sinf(ang) * 30.0f, sy + cosf(ang) * 30.0f, ang, 10.0f, cr, cg, cb, 1); }
-    }
-    float bob = seen ? 3.0f * sinf((float)now_ms * 0.006f) : 0.0f;
-    diamond(sx, sy + bob, 17.0f, 0, 0, 0, 0.85f); diamond(sx, sy + bob, 13.5f, cr, cg, cb, 1); diamond(sx, sy + bob, 6.0f, 1, 1, 1, 0.95f);
-    snprintf(b, sizeof b, "%d M", metres > 95 ? (metres + 5) / 10 * 10 : metres);
-    gh_text_c(b, sx, sy - 40.0f, 2.2f, 1, 1, 1);
+    bigo_mark_way(c, mv, pr, t->x, t->z, t->at_wheel ? t->yaw : 999.0f, f->to_x, f->to_y + 16.0f, f->to_z, (const float[3]){ cr, cg, cb }, now_ms);
     /* the clock */
     float left = t->all_ms > 0 ? (float)t->left_ms / (float)t->all_ms : 0;
     int tenths = t->left_ms > 0 ? t->left_ms / 100 : 0;

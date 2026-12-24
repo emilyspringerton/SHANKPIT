@@ -5,7 +5,8 @@
 #define STORY_HOST_H
 
 #define STORY_FILE "var/bigo_story.txt"
-int story_city(void);
+int story_city(void); int job_who(int);
+static int g_story_e;                      /* that E was a door, a bed, a counter: until it is let go it is not the gun's too */
 static int g_story_kept = 1;               /* what is on disk is what there is */
 
 static int story_saved(char *out, int n) {
@@ -64,6 +65,13 @@ static void story_frame(unsigned now_ms) {
         cam_yaw = norm_yaw_deg(hero->yaw); cam_pitch = 0.0f; death_cam_blend = 0.0f;
         story_keep();
     }
+    {   /* somebody speaks: a tone to each */
+        static unsigned said_ms; static int said = -1; const BigoJob *j = &t->job;
+        if (j->say_n > 0 && (said != j->say || said_ms != j->say_ms)) {
+            static const int hz[4] = { 587, 330, 196, 98 }, ms[4] = { 70, 60, 260, 190 };
+            int who = job_who(j->say) & 3; said = j->say; said_ms = j->say_ms; audio_play_tone(hz[who], ms[who], who == 3 ? 0.30f : 0.16f);
+        }
+    }
     /* a gun you have not got does not come to your hand */
     if (!bigo_story_owns(&g_bigo, wpn_req)) wpn_req = hero->current_weapon;
     if (!bigo_story_owns(&g_bigo, wpn_req)) wpn_req = WPN_KNIFE;
@@ -86,8 +94,14 @@ static int story_key(SDL_Keycode k) {
         } else if (k == SDLK_e || k == SDLK_ESCAPE || k == SDLK_f) bigo_story_leave_shop(&g_bigo, now);
         return 1;
     }
-    if (k == SDLK_e && g_bigo.story.at != BIGO_AT_NOWHERE && !lp->in_vehicle && !g_paused) { if (bigo_story_use(&g_bigo, &local_state, now) && g_bigo.phase != BIGO_PHASE_SHOP) story_keep(); return 1; }
-    return k == SDLK_q;        /* there is no ultimate here */
+    if (k == SDLK_e && g_bigo.story.at != BIGO_AT_NOWHERE && !lp->in_vehicle && !g_paused) {
+        g_story_e = 1; if (bigo_story_use(&g_bigo, &local_state, now) && g_bigo.phase != BIGO_PHASE_SHOP) story_keep(); return 1; }
+    if (k == SDLK_q) {         /* there is no ultimate here; there may be a case */
+        int had = g_bigo.story.job.on;
+        if (!g_paused && bigo_job_check(&g_bigo, &local_state, now) && had && !g_bigo.story.job.on) { audio_play_taxi(4, lp->x, lp->y, lp->z, lp->x, lp->y, lp->z, 0.0f); story_keep(); }
+        return 1;
+    }
+    return 0;
 }
 /* the menu is up: what you had when you left it */
 static void story_left(void) { if (!g_story_kept) { story_keep(); g_story_kept = 1; } }

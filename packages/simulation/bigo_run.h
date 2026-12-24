@@ -360,6 +360,12 @@ int  bigo_story_price(int good);
 int  bigo_story_owns(const BigoRun *r, int weapon);                                                /* 1 in ARCADE, but for the launcher */
 void bigo_story_crime(BigoRun *r, const ServerState *s, int what, unsigned now_ms);
 void bigo_story_earn(BigoRun *r, int money, unsigned now_ms);
+void bigo_story_wanted(BigoRun *r, float x, float y, float z, int stars, unsigned now_ms);         /* They have been told that you are there: at least that many */
+int  bigo_story_house(const BigoCity *city, BigoHouse *h);                                         /* yours; 0 = this city has none */
+void bigo_job_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms);             /* the missions (bigo_job.h), by bigo_story_tick */
+int  bigo_job_use(BigoRun *r, unsigned now_ms);
+int  bigo_job_check(BigoRun *r, ServerState *s, unsigned now_ms);                                  /* Q: look into the case. The first time only asks */
+void bigo_job_woke(BigoRun *r, unsigned now_ms);
 int  bigo_story_sleep_to(const ServerState *s);                                                    /* the hour your bed takes you to now */
 
 /* the cars. tick is called by bigo_run_tick */

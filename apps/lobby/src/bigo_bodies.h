@@ -15,9 +15,10 @@ enum { BIGO_BODY_MEN = 0,                 /* dark suit, white shirt, hat and gla
        BIGO_BODY_FROST, BIGO_BODY_ROT, BIGO_BODY_JITTER, BIGO_BODY_TITAN, BIGO_BODY_CLIMBER,              /* the strains */
        BIGO_BODY_SCIENTIST,               /* lab coat, goggles, a tank of their strain on the back */
        BIGO_BODY_CITIZEN,                 /* somebody who wants a taxi: ordinary clothes, a cap or hair, a bag */
+       BIGO_BODY_HANA,                    /* a long dark coat, black hair cut straight; look 1: with a black case in her hand */
        BIGO_BODY_COUNT };
 
-#define BIGO_BODY_IDS (MAX_CLIENTS + 32 + 10)   /* the players, your own horde (bigo_run.h's clones), and who waits for a taxi (its fares) */
+#define BIGO_BODY_IDS (MAX_CLIENTS + 32 + 10 + 1)   /* the players, your own horde (bigo_run.h's clones), who waits for a taxi (its fares), and who waits for you (STORY) */
 typedef struct {
     int id;                    /* whose legs these are (0..BIGO_BODY_IDS-1): the walk is kept per body */
     float x, y, z;             /* where it is: the feet step with the ground it covers */

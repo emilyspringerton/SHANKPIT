@@ -183,7 +183,10 @@ The same engine, city and fighting as ARCADE below, without the run: no draft, n
   knife or hammer out raises your horde, as in ARCADE.
 - **Death** is a morning: 08:00, at home, a tenth of your money gone. The street outside is clear.
 - **Saved** in `var/bigo_story.txt`: money, guns, the car, the day and the hour, every few seconds and whenever you leave.
-- **Not there yet:** missions. No tapes are recorded of it. Seen in the Linux client with simulated input, not on a tablet or on Windows.
+- **Missions:** one so far, THE BLACK CASE. Hana waits near your house (violet on the map) and gives you a case for the door with ARCHIVIST
+  on it, downtown. The Men hear of it on the way; lose them, then knock (E). $600. Q, twice, looks into the case, and she said not to.
+  A mission is data: `story_jobs.prn` (`scripts/gen_story_jobs.sh`), run by `packages/simulation/bigo_job.c`.
+- **Not there yet:** more missions; people behind the counters. No tapes are recorded of it. Seen in the Linux client with simulated input, not on a tablet or on Windows.
 - `packages/simulation/bigo_story.{h,c}` (on ARCADE's own `bigo_run_tick`), `apps/lobby/src/bigo_story_draw.c`, `story_host.h`; every number
   in PARENA `story_rules.prn` (`scripts/gen_story_rules.sh`); `make test-bigo-story`. `bin/shank_lobby --story-city` goes straight in.
   To look at things: `SHANKPIT_STORY_FRESH=1`, `SHANKPIT_STORY_CASH=dollars`, `SHANKPIT_STORY_HEAT=points`, `SHANKPIT_START_POS=x,y,z,yaw`.

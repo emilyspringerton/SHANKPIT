@@ -5826,7 +5826,7 @@ static int bigo_bar_action(int bank, int slot) {
     if (!g_bigo.launcher && ab_default(1, slot) == ab_pack(AB_KIND_WEAPON, WPN_MISSILE)) return ab_pack(AB_KIND_MOD, BIGO_BAR_LOCKED);
     return 0;
 }
-static const char *bigo_bar_label(int id) { return id == BIGO_BAR_LOCKED ? (g_bigo.story.on ? "BUY" : "FIND") : ""; }
+static const char *bigo_bar_label(int id) { return id == BIGO_BAR_LOCKED ? tr(g_bigo.story.on ? "BUY" : "FIND") : ""; }
 static void bigo_bar_activate(int id) { if (id == BIGO_BAR_LOCKED) bigo_run_toast(&g_bigo, SDL_GetTicks(), g_bigo.story.on ? "BUY IT AT A PARTY STORE" : "FIND THE ROCKET LAUNCHER: ROOFTOPS, OR THE DEAD"); }
 
 /* SHANKPIT_BIGO_TAXISHOW=tier[,km/h] (a debug view): in a street car, it drives itself: to the nearest fare of that colour (1 red, 2 yellow,
@@ -16007,7 +16007,12 @@ static int autopilot_frame(void) {
                           g_bigo.phase, "see bigo_run.h", g_bigo.biomatter, bigo_run_horde(&g_bigo),
                           why == BIGO_RAISE_OK ? "OK" : why == BIGO_RAISE_NOT_NOW ? "NOT_NOW" : why == BIGO_RAISE_FULL ? "FULL" : "NEED_BIOMATTER",
                           can, bigo_run_raise_price(), g_bigo.kills, g_bigo.level + 1, bp->health, g_bigo.taxi.riding ? "riding" : "free", g_bigo.taxi.left_ms, g_bigo.taxi.done, bp->current_weapon);
-                   if (g_bigo.story.on) printf("[AUTOPILOT] story: day %d %02d:%02d $%d heat %d stars %d%s at %d sign %d owns %x men %d, hero %.0f,%.0f,%.0f\n", g_bigo.story.day, day_night_clock_minute_of_day(&local_state.story_clock) / 60, day_night_clock_minute_of_day(&local_state.story_clock) % 60, g_bigo.story.money, g_bigo.story.heat, g_bigo.story.stars, g_bigo.story.blind ? " (lost)" : "", g_bigo.story.at, g_bigo.story.sign, g_bigo.story.owns, g_bigo.men_on, bp->x, bp->y, bp->z); }
+                   if (g_bigo.story.on) { printf("[AUTOPILOT] story: day %d %02d:%02d $%d heat %d stars %d%s at %d sign %d owns %x men %d, hero %.0f,%.0f,%.0f\n", g_bigo.story.day, day_night_clock_minute_of_day(&local_state.story_clock) / 60, day_night_clock_minute_of_day(&local_state.story_clock) % 60, g_bigo.story.money, g_bigo.story.heat, g_bigo.story.stars, g_bigo.story.blind ? " (lost)" : "", g_bigo.story.at, g_bigo.story.sign, g_bigo.story.owns, g_bigo.men_on, bp->x, bp->y, bp->z); { const BigoJob *jb = &g_bigo.story.job; printf("[AUTOPILOT] job: %d state %d on %d end %d she %d at %.0f,%.0f,%.0f door %.0f,%.0f,%.0f out %.0f\n", jb->next, jb->state, jb->on, jb->end, jb->who, jb->who_x, jb->who_y, jb->who_z, jb->door_x, jb->door_y, jb->door_z, bigo_frame_out(&jb->door)); } } }
+        } else if (!strcmp(st->act, "goto")) {      /* x,y,z,yaw: be there */
+            PlayerState *gp = &local_state.players[0]; float gx, gy, gz, gw;
+            if (sscanf(st->arg, "%f,%f,%f,%f", &gx, &gy, &gz, &gw) == 4) { gp->x = gx; gp->y = gy; gp->z = gz; gp->yaw = gw; gp->vx = gp->vy = gp->vz = 0; cam_yaw = norm_yaw_deg(gw); cam_pitch = 0.0f; if (g_bigo_active) bigo_city_apply(gx, gz, 1); }
+        } else if (!strcmp(st->act, "heat")) {      /* STORY: that much heat, and nobody has seen you for a while */
+            g_bigo.story.heat = atoi(st->arg); g_bigo.story.seen_ms = SDL_GetTicks() - 60000u;
         } else if (!strcmp(st->act, "where")) {
             const PlayerState *wp = &local_state.players[lobby_cv_pid()];
             printf("[AUTOPILOT] where: hero %.1f,%.1f,%.1f heading %.1f, aimed %.1f/%.1f; camera %.1f/%.1f at %.1f units (%d%% clear of walls), %s; weapon %d ammo %d; cursor %d,%d\n", wp->x, wp->y, wp->z,
@@ -22480,7 +22485,8 @@ int main(int argc, char* argv[]) {
                grenade launcher to the M4" control, plus the controller's LEFT trigger below.
                Separate from `ability` on purpose -- RMB is also the sniper's zoom, and E must not be
                duplicated there or scoping would spend the storm charges. */
-            int secondary = mouse_rmb;
+            if (g_story_e) { if (!ability) g_story_e = 0; ability = 0; }      /* (story_host.h) */
+                int secondary = mouse_rmb;
             g_input_paint_next = k[SDL_SCANCODE_RIGHTBRACKET] ? 1 : 0;
             g_input_paint_prev = k[SDL_SCANCODE_LEFTBRACKET] ? 1 : 0;
             int pheromone = kb_host_down(k, kb_m, kb_c, KB_PHEROMONE); /* MODE_ZOMBIES/MODE_SURVIVAL pheromone throw, BIG_O/

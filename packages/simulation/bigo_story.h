@@ -8,15 +8,18 @@
  *           store sells guns. You start with a knife, a hammer and a magnum.
  *   HEAT    killing people, blowing things up and shooting where people hear it: up to five stars, and that many of The Men (their
  *           level on the ARCADE clock). Out of their sight they search where they saw you last, and it cools.
+ *   A JOB   somebody waits by your house (bigo_job.h).
  *   DEATH   you wake up at home at eight, a tenth poorer. Nothing is over.
  * It is saved as a few lines of text (bigo_story_save). Every number is PARENA, stdlib/shankpit/story_rules.prn. */
 #ifndef SHANKPIT_BIGO_STORY_H
 #define SHANKPIT_BIGO_STORY_H
 
+#include "bigo_job.h"
+
 #define BIGO_SHELF 3
 #define BIGO_GOOD_GUN 10                               /* + the weapon */
 enum { BIGO_GOOD_FOOD = 0, BIGO_GOOD_ARMOUR, BIGO_GOOD_REPAIR };
-enum { BIGO_AT_NOWHERE = 0, BIGO_AT_BED, BIGO_AT_SHOP };
+enum { BIGO_AT_NOWHERE = 0, BIGO_AT_BED, BIGO_AT_SHOP, BIGO_AT_JOB };
 /* what of ARCADE there is in it (story-has) */
 enum { BIGO_HAS_PACK = 0, BIGO_HAS_LEVELS, BIGO_HAS_RIVALS, BIGO_HAS_BUGS, BIGO_HAS_DUCK, BIGO_HAS_RIG, BIGO_HAS_STRAINS };
 enum { BIGO_DID_FARE = 1, BIGO_DID_GUN = 2, BIGO_DID_LOST = 4, BIGO_DID_SLEPT = 8 };       /* the first things there are to do */
@@ -41,6 +44,7 @@ typedef struct {
     float kerb_x, kerb_y, kerb_z, kerb_yaw; unsigned kerb_key;      /* there */
     int fares, deaths, hunted;                         /* for the record: fares paid, times you woke up, the most stars */
     int did;                                           /* BIGO_DID_*, for good */
+    BigoJob job;                                       /* the mission there is (bigo_job.h) */
     unsigned next_look_ms;
     int citizens_was, men_was, wrecked_was, blown_was, crates_was, shrines_was, fares_was, rig_was, duck_was;
 } BigoStory;

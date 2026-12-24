@@ -1,6 +1,7 @@
 /* bigo_story_draw.c -- see bigo_story_draw.h. */
 #include "bigo_story_draw.h"
 #include "bigo_client.h"
+#include "bigo_job_draw.h"
 #include "game_hud.h"
 #include "../../../packages/simulation/day_night_clock.h"
 #include "../../../packages/world/bigo_lots.h"
@@ -54,7 +55,7 @@ void bigo_story_draw_top(const BigoRun *r, const ServerState *s, unsigned now_ms
 }
 
 float bigo_story_draw_track(const BigoRun *r, unsigned now_ms, float y) {
-    const BigoStory *t = &r->story; char b[48], d[24];
+    const BigoStory *t = &r->story; char b[48], d[24]; int n = 0;
     y -= 16.0f;                                                              /* (the map says where you are up there) */
     snprintf(b, sizeof b, "DAY %d", t->day);
     dollars(t->money, d, sizeof d);
@@ -67,10 +68,12 @@ float bigo_story_draw_track(const BigoRun *r, unsigned now_ms, float y) {
     }
     gh_text(b, GH_TRACK_X + 4.0f, y, 1.6f, 0.85f, 0.85f, 0.9f);
     y -= 26.0f;
+    {   const char *title = NULL, *say = bigo_job_todo(r, &title);
+        if (say) { y = gh_track_head(title ? title : "THINGS TO DO", "", y); y = gh_track_line(say, "", y, 0.86f, 0.72f, 1.0f); if (title) y -= 5.0f; else n = 1; }
+    }
     /* what there is to do, until you have done it */
     static const struct { int bit; const char *say; } todo[] = {
         { BIGO_DID_FARE, "DRIVE A FARE: STOP IN A RING" }, { BIGO_DID_GUN, "BUY A GUN AT A PARTY STORE" }, { BIGO_DID_LOST, "LOSE THE MEN" }, { BIGO_DID_SLEPT, "SLEEP IN YOUR OWN BED" } };
-    int n = 0;
     for (int k = 0; k < 4; k++) if (!(t->did & todo[k].bit)) {
         if (!n++) y = gh_track_head("THINGS TO DO", "", y);
         y = gh_track_line(todo[k].say, "", y, 0.92f, 0.92f, 0.86f);
@@ -82,6 +85,7 @@ void bigo_story_draw_prompt(const BigoRun *r, const ServerState *s, unsigned now
     const BigoStory *t = &r->story; char b[64];
     if (t->at == BIGO_AT_NOWHERE || s->players[0].in_vehicle) return;
     if (t->at == BIGO_AT_BED) { if (t->stars) snprintf(b, sizeof b, "NOT WHILE THEY ARE LOOKING FOR YOU"); else snprintf(b, sizeof b, "SLEEP UNTIL %02d:00", bigo_story_sleep_to(s)); }
+    else if (t->at == BIGO_AT_JOB) snprintf(b, sizeof b, "%s", "KNOCK");
     else snprintf(b, sizeof b, "%s", t->sign == BIGO_SIGN_PARTY ? "SEE WHAT IS UNDER THE COUNTER" : "SEE WHAT THEY HAVE");
     float w = gh_text_w(b, 2.2f), x = 640.0f - (w + 46.0f) * 0.5f, up = 1.5f * sinf((float)now_ms * 0.005f);
     gh_panel(x - 12.0f, 172, w + 70.0f, 36);

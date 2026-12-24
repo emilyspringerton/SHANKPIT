@@ -67,8 +67,10 @@ static const Build k_build[BIGO_BODY_COUNT] = {
         { 0.86f, 0.72f, 0.62f }, { 0.94f, 0.95f, 0.97f }, { 0.20f, 0.22f, 0.28f }, { 0.0f, 0.0f, 0.0f } },
     [BIGO_BODY_CITIZEN] = { "CITIZEN", 3.25f, 0.56f, 0.50f, 2.15f, 1.55f, 1.35f, 0.80f, 0, 1.00f, 0.44f, 1.12f, 1.08f, 1.0f, 4, 6, 6, 14, 28, 1.0f,
         { 0.86f, 0.68f, 0.56f }, { 0.30f, 0.45f, 0.60f }, { 0.20f, 0.24f, 0.36f }, { 0.08f, 0.07f, 0.08f } },
+    [BIGO_BODY_HANA] = { "HANA", 3.3f, 0.48f, 0.42f, 2.1f, 1.42f, 1.22f, 0.70f, 0, 0.92f, 0.40f, 1.06f, 1.04f, 0.98f, 3, 4, 5, 12, 24, 0.4f,
+        { 0.93f, 0.80f, 0.71f }, { 0.16f, 0.17f, 0.21f }, { 0.09f, 0.09f, 0.11f }, { 0.05f, 0.04f, 0.05f } },
 };
-#define LIVING(b) ((b) == BIGO_BODY_MEN || (b) == BIGO_BODY_SCIENTIST || (b) == BIGO_BODY_CITIZEN)
+#define LIVING(b) ((b) == BIGO_BODY_MEN || (b) == BIGO_BODY_SCIENTIST || (b) == BIGO_BODY_CITIZEN || (b) == BIGO_BODY_HANA)
 const char *bigo_body_name(int body) { return body >= 0 && body < BIGO_BODY_COUNT ? k_build[body].name : ""; }
 
 /* ---- the walk: a phase per body, driven by the ground it covers ---- */
@@ -284,6 +286,17 @@ static void dress(int body, const Build *b, const BigoBodyPose *p) {
             glPushMatrix(); glTranslatef(0, h * 0.5f, cd * 0.5f + 0.05f); glRotatef(38.0f, 0, 0, 1); box(0, 0, 0, 0.16f, h * 1.15f, 0.07f, 0.36f * k, 0.25f * k, 0.14f * k); glPopMatrix();
         }
         break; }
+    case BIGO_BODY_HANA:                         /* the coat, to below the knee, open on a white shirt */
+        box(0, -0.95f, -0.04f, b->waist_w + 0.34f, 2.3f, cd + 0.30f, 0.14f, 0.15f, 0.19f);
+        box(0, -0.95f, cd * 0.5f + 0.13f, 0.26f, 2.2f, 0.05f, 0.07f, 0.07f, 0.09f);
+        box(0, h * 0.66f, cd * 0.5f + 0.03f, 0.40f, h * 0.62f, 0.06f, 0.94f, 0.94f, 0.92f);
+        for (int s = -1; s <= 1; s += 2) { glPushMatrix(); glTranslatef((float)s * 0.27f, h * 0.70f, cd * 0.5f + 0.07f); glRotatef((float)s * -13.0f, 0, 0, 1); box(0, 0, 0, 0.20f, h * 0.66f, 0.06f, 0.20f, 0.21f, 0.26f); glPopMatrix(); }
+        box(0, 0.10f, cd * 0.5f + 0.05f, b->waist_w * 1.04f, 0.20f, 0.07f, 0.08f, 0.08f, 0.10f);
+        if (p->look) {                           /* the case hangs by her knee */
+            box(-b->shoulder - 0.42f, -1.55f, 0.08f, 0.52f, 1.45f, 2.05f, 0.035f, 0.035f, 0.045f);
+            box(-b->shoulder - 0.42f, -0.72f, 0.08f, 0.14f, 0.14f, 0.70f, 0.48f, 0.48f, 0.50f); for (int e = -1; e <= 1; e += 2) box(-b->shoulder - 0.70f, -1.05f, 0.08f + 0.62f * (float)e, 0.06f, 0.24f, 0.22f, 0.70f, 0.66f, 0.50f);
+        }
+        break;
     case BIGO_BODY_SCIENTIST: {
         float gl = 0.75f + 0.25f * sinf(t * 4.0f);
         box(0, -0.75f, -0.05f, b->waist_w + 0.35f, 1.9f, cd + 0.3f, 0.88f, 0.89f, 0.92f);               /* the coat, to the knee */
@@ -349,6 +362,15 @@ static void head(int body, const Build *b, const BigoBodyPose *p) {
             bar(0, -s * 0.04f, s * 0.82f, s * 1.24f, s * 1.08f, s * 1.12f, s * 0.78f, s * 0.82f, 0, 0.45f, INK_HAIR, INK_HAIR, INK_HAIR, hc, 1.0f);
             bar(0, -s * 0.42f, s * (cap == 1 ? 0.30f : -0.30f), s * 0.90f, s * 1.02f, s * 0.34f, s * 1.08f, s * 0.36f, 0, 0.35f, INK_HAIR, INK_HAIR, INK_HAIR, hc, 0.92f);
         }
+        return; }
+    case BIGO_BODY_HANA: {                       /* cut straight: over the brow, and at the jaw */
+        static const float hc[3] = { 0.075f, 0.065f, 0.085f };
+        for (int i = -1; i <= 1; i += 2) { box((float)i * s * 0.22f, s * 0.60f, f, s * 0.20f, s * 0.17f, 0.04f, 0.96f, 0.96f, 0.95f); box((float)i * s * 0.22f, s * 0.60f, f + 0.03f, s * 0.11f, s * 0.15f, 0.04f, C(b->eyes)); }
+        box(0, s * 0.27f, f, s * 0.24f, s * 0.05f, 0.05f, 0.56f, 0.20f, 0.20f);
+        bar(0, -s * 0.02f, s * 0.84f, s * 1.24f, s * 1.14f, s * 1.16f, s * 0.80f, s * 0.86f, 0, 0.45f, INK_HAIR, INK_HAIR, INK_HAIR, hc, 1.0f);
+        box(0, s * 0.80f, f + 0.02f, s * 1.02f, s * 0.20f, 0.10f, hc[0], hc[1], hc[2]);
+        for (int i = -1; i <= 1; i += 2) box((float)i * s * 0.53f, s * 0.50f, s * 0.02f, s * 0.14f, s * 0.80f, s * 0.92f, hc[0], hc[1], hc[2]);
+        box(0, s * 0.48f, -s * 0.50f, s * 1.10f, s * 0.86f, s * 0.20f, hc[0], hc[1], hc[2]);
         return; }
     case BIGO_BODY_SCIENTIST:
         box(0, s * 1.12f, -0.08f, s * 1.05f, s * 0.3f, s * 1.05f, 0.80f, 0.80f, 0.84f);                 /* white hair, on end */

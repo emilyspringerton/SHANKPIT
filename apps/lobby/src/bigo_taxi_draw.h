@@ -10,4 +10,9 @@ void bigo_taxi_draw_world(const BigoRun *r, const BigoCity *c, unsigned now_ms);
 void bigo_taxi_draw_hud(const BigoRun *r, const BigoCity *c, const GLdouble mv[16], const GLdouble pr[16], unsigned now_ms);
 void bigo_taxi_draw_map(const BigoRun *r, const BigoCity *c, unsigned now_ms);       /* between gh_map_begin and gh_map_end, under the rest */
 int  bigo_taxi_draw_summary(const BigoRun *r, char *out, int n);                     /* the end screen's line; 0: there is none */
+/* the same marks, for others: a ring on the ground, light straight up, a stone over a head, and the waypoint over the picture (yaw: the car's, or 999) */
+void bigo_mark_ring(float x, float y, float z, float rad, float tall, const float rgb[3], float a, float turn);
+void bigo_mark_column(float x, float y, float z, float w, float tall, const float rgb[3], float a);
+void bigo_mark_stone(float x, float y, float z, float s, float turn, const float rgb[3]);
+void bigo_mark_way(const BigoCity *c, const GLdouble mv[16], const GLdouble pr[16], float x, float z, float yaw, float tx, float ty, float tz, const float rgb[3], unsigned now_ms);
 #endif

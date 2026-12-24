@@ -46,7 +46,7 @@ float gh_track_line(const char *s, const char *right, float y, float r, float g,
 float gh_track_dna(const char *name, int have, int need, int marks, float y, float r, float g, float b);
 /* an icon button; left < 0: not to be had now. cooldown: 1 just used .. 0 ready */
 enum { GH_ICON_BOLT = 1, GH_ICON_DASH, GH_ICON_PULL, GH_ICON_ZONE, GH_ICON_BURST, GH_ICON_HEAL, GH_ICON_SHIELD, GH_ICON_BLINK, GH_ICON_VEIL, GH_ICON_FUSE,
-       GH_ICON_ULT, GH_ICON_SCENT, GH_ICON_HAND };
+       GH_ICON_ULT, GH_ICON_SCENT, GH_ICON_HAND, GH_ICON_CASE };
 #define GH_SLOT 46.0f
 #define GH_SLOT_Y 80.0f
 void gh_slot(float x, float y, const char *key, int icon, float cooldown, float secs, int usable, float r, float g, float b);

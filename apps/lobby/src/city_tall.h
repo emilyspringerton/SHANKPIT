@@ -8,6 +8,7 @@
 #define CITY_TALL_H
 
 int bigo_roof_tank_pct(void);
+#include "city_door.h"
 
 /* one side of box b as part of `whole`, which stands on `foot`: u in bays from whole's corner, v in storeys from the foot */
 static void tall_face(const Box *b, const Box *whole, int face, float foot, float from, float o, float bay) {
@@ -190,9 +191,11 @@ static void city_tall_draw(const RetroLightingState *lighting, const float *cam)
         if (q->storeys >= 3 && (q->h >> 27) % 3u && lot_far(&q->s.at, q->s.u, q->s.v + q->s.d) < 330.0f) tall_escape(&q->s.at, q->s.u, q->s.v + q->s.d, q->H);
     }
     for (int k = 0; k < 64; k++) tall_gantry(g_bigo_city.cbx - 3 + (k & 7), g_bigo_city.cbz - 3 + (k >> 3), 0);
+    city_door_boxes(night, now_ms);
     prop_flush(1.6f);
     for (int k = 0; k < 64; k++) tall_gantry(g_bigo_city.cbx - 3 + (k & 7), g_bigo_city.cbz - 3 + (k >> 3), 1);
     for (int i = 0; i < 49; i++) for (int k = 0; k < rows[i]; k++) tall_name(&row[i][k]);
+    city_door_name(night, now_ms);
     for (int k = 0; k < g_bigo_city.roof_count; k++) { const BigoRoof *r = &g_bigo_city.roofs[k]; float dx = r->x - cam[0], dz = r->z - cam[2]; tall_hoarding(r, sqrtf(dx * dx + dz * dz), night); }
     glPopAttrib();
 }
