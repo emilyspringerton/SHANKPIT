@@ -17,12 +17,21 @@ static int g_fire, g_jump, g_crouch, g_use, g_guard;
 static int g_slot, g_slot_down;                               /* the action bar slot a finger tapped, 1..10 */
 static Uint32 g_slot_until, g_fire_until;                     /* a tap that is over already still counts till then */
 static int (*g_slot_at)(int px, int py);
+static int (*g_card_at)(int px, int py);                      /* cards to choose from are up */
+static Uint32 g_cards_since, g_card_went_down;
+static int g_card, g_card_on;                                 /* the card a finger went down on, and whether it is still on it */
+static SDL_FingerID g_card_id;
 static Uint8 g_keys[SDL_NUM_SCANCODES];
 static int g_racing = 0;      /* BEDROCK RACERS: the buttons are pedals while a race is on (touch_race_role) */
 static int g_stick_ax = 0;    /* the stick's x axis, permille, for the race's analog steering */
 
 void android_touch_set_racing(int racing) { g_racing = racing != 0; }
 void android_touch_set_slots(int (*at)(int px, int py)) { g_slot_at = at; }
+void android_touch_set_cards(int (*at)(int px, int py), Uint32 up_since) {
+    if (!at || up_since != g_cards_since) g_card = 0;         /* others now, or none */
+    g_card_at = at; g_cards_since = up_since;
+}
+int android_touch_card(void) { return g_card_at && g_card_on ? g_card : 0; }
 int android_touch_steer_permille(void) { return g_stick.active ? touch_race_steer_permille(g_stick_ax) : 0; }
 
 /* the button region a held control came from, for touch_race_role */
@@ -113,6 +122,22 @@ int android_touch_handle(const SDL_Event *e, int w, int h) {
     if (e->type != SDL_FINGERDOWN && e->type != SDL_FINGERMOTION && e->type != SDL_FINGERUP) return 0;
 
     const SDL_TouchFingerEvent *f = &e->tfinger;
+    if (g_card_at) {
+        int on = g_card_at((int)(f->x * w), (int)(f->y * h));
+        if (e->type == SDL_FINGERDOWN) {
+            if (!g_card && on > 0) { g_card = on; g_card_on = 1; g_card_id = f->fingerId; g_card_went_down = SDL_GetTicks(); }
+            return 1;                                         /* it is nobody's shot, step or look */
+        }
+        if (g_card && f->fingerId == g_card_id) {
+            g_card_on = on == g_card;
+            if (e->type == SDL_FINGERUP) {
+                int took = touch_card_takes(g_card, on, (int)(g_card_went_down - g_cards_since));
+                g_card = 0;
+                if (took > 0) { push_key(SDLK_1 + took - 1, (SDL_Scancode)(SDL_SCANCODE_1 + took - 1), 1); push_key(SDLK_1 + took - 1, (SDL_Scancode)(SDL_SCANCODE_1 + took - 1), 0); }
+            }
+            return 1;
+        }                                                     /* the others were down already: they are still let go of below */
+    }
     if (e->type == SDL_FINGERDOWN && tyler_deck_touch((int)(f->x * 1000), (int)(f->y * 1000))) return 1;
     if (e->type == SDL_FINGERDOWN) {
         int region = touch_region_at((int)(f->x * 1000), (int)(f->y * 1000));
@@ -169,7 +194,7 @@ static void disc(float cx, float cy, float rx, float ry, float a) {
 }
 
 void android_touch_draw(int w, int h) {
-    if (!in_game()) return;
+    if (!in_game() || g_card_at) return;      /* over the cards they would only be in the way */
     glPushAttrib(GL_ALL_ATTRIB_BITS);
     glMatrixMode(GL_PROJECTION); glPushMatrix(); glLoadIdentity(); glOrtho(0, w, h, 0, -1, 1);
     glMatrixMode(GL_MODELVIEW); glPushMatrix(); glLoadIdentity();

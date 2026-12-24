@@ -36,13 +36,16 @@
 #include <SDL2/SDL_opengl.h>
 #include <GL/glu.h>
 #ifdef __ANDROID__
-#include "android_touch.h"
 #include <dlfcn.h>   /* dladdr: the race cabinet finds its executables in the native library dir */
 #include "android_platform.h"
-/* Native Android: SDL polls keyboard/mouse state, so the touch controls are merged in at the read site. */
+#define SDL_GL_SwapWindow(w) (android_gl_frame(), SDL_GL_SwapWindow(w))
+#define SHANKPIT_TOUCH 1
+#endif
+#ifdef SHANKPIT_TOUCH        /* a tablet or a phone; `make lobby-touch` is this client on a computer, with its controls, to try them */
+#include "android_touch.h"
+/* SDL polls keyboard/mouse state, so the touch controls are merged in at the read site. */
 #define SDL_GetKeyboardState(n) android_touch_keys()
 #define SDL_GetMouseState(x, y) android_touch_mouse_state((x), (y))
-#define SDL_GL_SwapWindow(w) (android_gl_frame(), SDL_GL_SwapWindow(w))
 #endif
 
 #include "player_model.h"
@@ -5782,15 +5785,15 @@ static void bigo_bar_activate(int id) { if (id == BIGO_BAR_LOCKED) bigo_run_toas
 
 /* the run's keys; 1 when the key was the run's */
 static void setup_lobby_2d();
+static Uint32 g_bigo_cards_ms = 0;       /* the cards on the screen came up then; 0: there are none */
 static int bigo_choosing(void) { return g_bigo_active && !g_tape.on && (g_bigo.phase == BIGO_PHASE_DRAFT || g_bigo.phase == BIGO_PHASE_OFFER); }
 static int bigo_key(SDL_Keycode k) {
     if (!g_bigo_active) return 0;
     if (g_tape.on) return tape_play_key(k);
     unsigned now = SDL_GetTicks();
     if (bigo_choosing()) {
-        if (k == SDLK_1 || k == SDLK_KP_1) { if (bigo_run_choose(&g_bigo, 0, now)) g_tape_hands.take = 1; return 1; }
-        if (k == SDLK_2 || k == SDLK_KP_2) { if (bigo_run_choose(&g_bigo, 1, now)) g_tape_hands.take = 2; return 1; }
-        if (k == SDLK_3 || k == SDLK_KP_3) { if (bigo_run_choose(&g_bigo, 2, now)) g_tape_hands.take = 3; return 1; }
+        int take = k == SDLK_1 || k == SDLK_KP_1 ? 1 : k == SDLK_2 || k == SDLK_KP_2 ? 2 : k == SDLK_3 || k == SDLK_KP_3 ? 3 : 0;
+        if (take) { if (bigo_run_choose(&g_bigo, take - 1, now)) { g_tape_hands.take = take; g_bigo_cards_ms = now; } return 1; }   /* more of them may be up already: those are new */
         return k != SDLK_ESCAPE;   /* the cards own the keys; Esc still pauses */
     }
     if (g_bigo.phase == BIGO_PHASE_DEAD) {
@@ -6010,7 +6013,7 @@ static int g_wm_aiming = 0;              /* firing or casting this frame: the he
 static int lobby_wm_overlay(void);       /* the phone or the Orb owns the mouse */
 /* The cursor is free: zoomed out, on foot, in play. */
 static int lobby_cv_cursor_free(void) {
-#ifdef __ANDROID__
+#ifdef SHANKPIT_TOUCH
     if (!g_cv.opt_click_move) return 0;
 #endif
     return g_cv_ready && !g_cv.fp && !g_wm_pad && !g_paused && !g_chat_open && !lobby_wm_overlay() && lobby_cv_eligible() &&
@@ -6787,7 +6790,13 @@ static void remap_mouse(int wx, int wy, int *vx, int *vy) {
     *vy = (int)((float)(g_win_h - wy - g_vp_y) / g_vp_h * VIRTUAL_H);
 }
 
-#ifdef __ANDROID__
+#ifdef SHANKPIT_TOUCH
+/* BIG_O's card under a finger (android_touch_set_cards) */
+static int touch_card_at(int px, int py) {
+    int x, y;
+    remap_mouse(px, py, &x, &y);
+    return bigo_client_card_at(&g_bigo, (float)x, (float)y);
+}
 /* the action bar's slot under a finger (android_touch_set_slots) */
 static int touch_slot_at(int px, int py) {
     int x, y;
@@ -15898,6 +15907,13 @@ static int autopilot_frame(void) {
                 { ev.button.button = !strcmp(st->arg, "right") ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT; ev.button.x = g_wm_x; ev.button.y = g_wm_y; }
             } else { ev.type = SDL_MOUSEMOTION; ev.motion.x = g_wm_x + a; ev.motion.y = g_wm_y + b; ev.motion.xrel = a; ev.motion.yrel = b; }
             SDL_PushEvent(&ev);
+        } else if (!strcmp(st->act, "fdown") || !strcmp(st->act, "fmove") || !strcmp(st->act, "fup")) {   /* a finger, at x,y[,id] in window pixels (make lobby-touch) */
+            SDL_Event ev; memset(&ev, 0, sizeof ev);
+            int a = 0, b = 0, id = 1, ww = 1280, wh = 720; sscanf(st->arg, "%d,%d,%d", &a, &b, &id);
+            if (g_win) SDL_GetWindowSize(g_win, &ww, &wh);
+            ev.type = st->act[1] == 'd' ? SDL_FINGERDOWN : st->act[1] == 'm' ? SDL_FINGERMOTION : SDL_FINGERUP;
+            ev.tfinger.fingerId = id; ev.tfinger.x = (float)a / (float)ww; ev.tfinger.y = (float)b / (float)wh;
+            SDL_PushEvent(&ev);
         } else if (!strcmp(st->act, "bigo")) {   /* BIG_O state for agents: phase, biomatter, horde, and what E would do now */
             if (!g_bigo_active) printf("[AUTOPILOT] bigo: not in a BIG_O run\n");
             else { int can = 0, why = bigo_run_raise_check(&g_bigo, &local_state, &can);
@@ -21338,7 +21354,7 @@ int main(int argc, char* argv[]) {
         int lv_text_focus = g_chat_open || g_orb_open ||
                             (g_story_phone.open && (g_story_phone.app == BP_APP_PELLEGRINO || g_story_phone.app == BP_APP_GFD));
         while(SDL_PollEvent(&e)) {
-#ifdef __ANDROID__
+#ifdef SHANKPIT_TOUCH
             if (tape_play_touch(&e)) continue;   /* watching a run: a tap holds it */
             if (android_touch_handle(&e, g_win_w, g_win_h)) continue;   /* PARENA touch rules own the fingers in a game */
 #endif
@@ -22414,9 +22430,15 @@ int main(int argc, char* argv[]) {
             }
             race_cabinet_service();
             vip_cabinet_service();
+            if (!bigo_choosing()) g_bigo_cards_ms = 0; else if (!g_bigo_cards_ms) g_bigo_cards_ms = SDL_GetTicks();
 #ifdef __ANDROID__
             race_menu_poll(ap_keyboard_state(), SDL_GetTicks());
+#endif
+#ifdef SHANKPIT_TOUCH
             android_touch_set_slots(touch_slot_at);
+            bigo_client_touch = 1;
+            android_touch_set_cards(app_state == STATE_GAME_LOCAL && bigo_choosing() && !g_paused && !g_chat_open && level_shell_world_input() ? touch_card_at : NULL, g_bigo_cards_ms);
+            bigo_client_card_held = android_touch_card();
             android_touch_set_racing(app_state == STATE_GAME_NET && race_client_active(SDL_GetTicks()));
 #endif
             race_client_audio(SDL_GetTicks(), 0.0f);   /* BEDROCK RACERS: engines, tyres, the lights' pips (silent off-race) */
@@ -22429,7 +22451,7 @@ int main(int argc, char* argv[]) {
                    walk vector), Space is the handbrake, R puts you back on the track; the chase camera swings
                    in behind the car's heading (the mouse can still look round, it springs back) */
                 race_client_drive_input(ap_keyboard_state(), g_shank_pad, &fwd, &str, &jump, &reload);
-#ifdef __ANDROID__
+#ifdef SHANKPIT_TOUCH
                 { int sp = android_touch_steer_permille(); if (sp) str = (float)sp / 1000.0f; }   /* the stick is a wheel */
 #endif
                 /* the camera's heading is the race chase camera's (draw_scene, race_client_chase_cam) */
@@ -22884,7 +22906,7 @@ int main(int argc, char* argv[]) {
             draw_lab_term();       /* the LAB terminal, when open */
             if (!race_client_active(SDL_GetTicks())) draw_devquest_hud();   /* DEVQUEST: over every layer, BRAWLPIT included -- the first quest is opening it and putting it away */
             draw_dev_server_banner(); /* --dev */
-#ifdef __ANDROID__
+#ifdef SHANKPIT_TOUCH
             if (!g_tape.on) android_touch_draw(g_win_w, g_win_h);   /* a run being watched has no buttons */
 #endif
             if (!autopilot_frame()) running = 0;

@@ -254,7 +254,7 @@ static void sword_hud(const PlayerState *p, unsigned now_ms) {
     /* the first few cuts of a sitting: how it is done */
     static int cuts_seen, last_cuts; if (w->cuts != last_cuts) { cuts_seen++; last_cuts = w->cuts; }
     if (cuts_seen < 14) {
-#ifdef __ANDROID__
+#ifdef SHANKPIT_TOUCH
         static const char *const HOW[2] = { "HIT FIRE AS THE BAR MEETS THE LINE: +1 SLASH", "DRAG AS YOU PRESS: THE SIDE YOU CUT FROM    SHIELD BUTTON: GUARD" };
 #else
         static const char *const HOW[2] = { "CLICK AS THE BAR MEETS THE LINE: +1 SLASH", "MOVE AS YOU CLICK: THE SIDE YOU CUT FROM    RIGHT MOUSE: GUARD    HOLD: WAIT" };

@@ -347,7 +347,7 @@ keys and ENTER, and the menus, BIG_O, the runs you watch and the pause menu are 
 - The game goes on writing English everywhere. What draws a line passes it through `tr()` (`packages/ui/lang.c`), which knows the
   finished line with its numbers and names in it, so the simulation, the recorded runs and the tests know nothing of languages, and a
   run recorded in one is watched in another. Text that would not fit its box in a language is drawn smaller there.
-- The phrases are PARENA `stdlib/shankpit/words.prn`, every language side by side (363); the languages, how the 5x7 font writes their
+- The phrases are PARENA `stdlib/shankpit/words.prn`, every language side by side (364); the languages, how the 5x7 font writes their
   accents, and where a line of each may break, are `stdlib/ui/lang.prn`. `make regen-lang` after changing either. `make test-lang` reads
   all of it: nothing missing, the same gaps, a letter for everything.
 - **Letters the 5x7 font cannot be given** are bitmaps baked from open fonts into PARENA `stdlib/ui/glyphs.prn` (240 KB), only those the
@@ -426,6 +426,12 @@ silence you").** Heat, stars, witnesses and the crows' eyes are gone. Nothing yo
 - **Shield packs:** the queue mode's, dropped now and then by what you kill (zombies 4 %, The Men 25 %, giant bugs 40 %).
   Walk or drive over one to fill your shield.
 - The horde also hardens with time: from the first minute, 1 % more health a second, six times at most.
+
+**On a tablet** (`ShankPit_OG`): tap a card to take it, the ultimates at the start as well (2026-12-23). It lights under your finger and is
+taken when you let go on it; slide off to change your mind. Thumbs that were already on the glass when the cards came up take
+nothing (PARENA `touch_rules.prn`, `touch-card-takes`). Still keyboard only: Q the ultimate, E your horde, G the pheromone, and R for a new
+city when it is over (Back goes to the menu). `make lobby-touch` is the client on a computer with these controls, for a touch screen or the
+autopilot's `fdown` / `fmove` / `fup`.
 
 **Cars (founder: "the city should have the bedrock racer cars and it should let you drive them through the zombie
 horde").** BEDROCK RACERS cars are parked in the streets, always one near the start. **F** gets in and out, W/S/A/D drive,

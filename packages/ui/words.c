@@ -1559,7 +1559,11 @@ char * words_page_11(int i __attribute__((unused)), int l __attribute__((unused)
     if ((i == 362)) {
     return "ASH";
     } else {
+    if ((i == 363)) {
+    return say_in(l, "TAP A CARD", "TOCA UNA CARTA", "TOUCHE UNE CARTE", "TIPP EINE KARTE AN", "TOQUE EM UMA CARTA", "点选一张卡", "點選一張卡", "カードをタップ", "카드를 누르세요", "แตะการ์ดหนึ่งใบ", "CHẠM VÀO MỘT THẺ", "KETUK SATU KARTU", "एक कार्ड छुएँ");
+    } else {
     return "";
+    }
     }
     }
     }
@@ -1574,7 +1578,7 @@ char * words_page_11(int i __attribute__((unused)), int l __attribute__((unused)
 }
 
 int words_count(void) {
-    return 363;
+    return 364;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {

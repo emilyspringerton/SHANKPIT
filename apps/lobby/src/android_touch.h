@@ -22,6 +22,11 @@ void android_touch_set_racing(int racing);
 int android_touch_steer_permille(void);   /* -1000..1000 (+ right), 0 with no thumb on the stick */
 /* which action bar slot (1..10, 0 none) is at this pixel of the window: a tap there is that slot's number key */
 void android_touch_set_slots(int (*at)(int px, int py));
+/* Cards to choose from are on the screen, and have been since up_since (SDL_GetTicks): at() says which one is at this pixel of the
+ * window, 1.. or 0. Every new finger is for them, and the one taken arrives as its number key (PARENA touch-card-takes). NULL:
+ * there are none. Call it once a frame. */
+void android_touch_set_cards(int (*at)(int px, int py), Uint32 up_since);
+int android_touch_card(void);             /* the card a finger is on now, 1.., 0 none: light it */
 /* Draws the stick and buttons (GL, call just before the buffer swap). No-op outside a game. */
 void android_touch_draw(int win_w, int win_h);
 #endif

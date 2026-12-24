@@ -20,6 +20,8 @@ int touch_region_at(int, int);
 int touch_region_turns(int);
 int touch_drag_turns(int, int, int);
 int touch_slot_wins(int);
+int touch_card_wait_ms();
+int touch_card_takes(int, int, int);
 int touch_tap_hold_ms();
 int touch_back_to_world();
 int touch_back_escape();
@@ -144,6 +146,18 @@ int touch_drag_turns(int region __attribute__((unused)), int dx_permille __attri
 int touch_slot_wins(int region __attribute__((unused))) {
     if ((region <= 2)) {
     return 1;
+    } else {
+    return 0;
+    }
+}
+
+int touch_card_wait_ms(void) {
+    return 350;
+}
+
+int touch_card_takes(int down __attribute__((unused)), int up __attribute__((unused)), int up_for_ms __attribute__((unused))) {
+    if (((down == up) && (up_for_ms >= touch_card_wait_ms()))) {
+    return down;
     } else {
     return 0;
     }

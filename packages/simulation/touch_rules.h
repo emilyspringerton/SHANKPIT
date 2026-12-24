@@ -20,6 +20,9 @@ int touch_stick_axis_permille(int offset_px, int radius_px);
 int touch_axis_key_down(int axis_permille, int positive);
 int touch_look_delta_px(int drag_px, int sens_permille);
 /* the phone's Back key: touch_back_to_world() with a level (BRAWLPIT) in front, else touch_back_escape() */
+/* cards to choose from: the one a finger took (down on it, up on it, not before they had been up for a moment), 0 none */
+int touch_card_wait_ms(void);
+int touch_card_takes(int down, int up, int up_for_ms);
 int touch_back_to_world(void);
 int touch_back_escape(void);
 int touch_back_action(int level_in_front);

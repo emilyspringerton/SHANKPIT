@@ -21,4 +21,8 @@ void bigo_cabinet_hud(void);
 /* the host fills these each frame for the portrait and the buttons */
 extern const char *bigo_client_shield_note;
 extern unsigned bigo_client_scent_ms;
+extern int bigo_client_touch;             /* 1: fingers, not keys */
+extern int bigo_client_card_held;         /* the card a finger is on, 1.., 0 none */
+
+int bigo_client_card_at(const BigoRun *r, float x, float y);   /* the card at this place on the 1280x720 screen (y up), 1.., 0 none or no cards */
 #endif

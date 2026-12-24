@@ -27,6 +27,11 @@ int main(void) {
     CHECK(touch_drag_turns(touch_region_jump(), 200, 0) == 0 && touch_drag_turns(touch_region_crouch(), 200, 0) == 0);
     CHECK(touch_drag_turns(touch_region_use(), 200, 0) == 0 && touch_drag_turns(touch_region_move(), 200, 0) == 0);
     CHECK(touch_slot_wins(touch_region_look()) == 1 && touch_slot_wins(touch_region_move()) == 1);
+    /* cards: down on it, up on it, and not in the first moment */
+    CHECK(touch_card_takes(2, 2, touch_card_wait_ms()) == 2 && touch_card_takes(3, 3, 100000) == 3);
+    CHECK(touch_card_takes(2, 2, touch_card_wait_ms() - 1) == 0 && touch_card_takes(2, 2, -50) == 0);
+    CHECK(touch_card_takes(2, 1, 5000) == 0 && touch_card_takes(1, 0, 5000) == 0 && touch_card_takes(0, 0, 5000) == 0);
+    CHECK(touch_card_wait_ms() >= 200 && touch_card_wait_ms() <= 600);
     CHECK(touch_slot_wins(touch_region_crouch()) == 0 && touch_slot_wins(touch_region_guard()) == 0);
     CHECK(touch_tap_hold_ms() >= 34 && touch_tap_hold_ms() <= 100);   /* two frames at 60, and not a burst */
     CHECK(touch_back_action(1) == touch_back_to_world());       /* BRAWLPIT in front: Back returns to the world */

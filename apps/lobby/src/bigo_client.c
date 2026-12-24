@@ -616,6 +616,18 @@ static void wrap_text(const char *s, float cx, float y, float size, int width_ch
     }
 }
 
+int bigo_client_touch = 0, bigo_client_card_held = 0;
+#define CARD_W 340.0f
+#define CARD_H 270.0f
+#define CARD_Y 290.0f
+static float card_x(int k) { return 640.0f + (float)(k - 1) * 380.0f; }      /* its middle */
+int bigo_client_card_at(const BigoRun *r, float x, float y) {
+    if (!r || (r->phase != BIGO_PHASE_DRAFT && r->phase != BIGO_PHASE_OFFER)) return 0;
+    for (int k = 0; k < r->choice_count; k++)                                  /* a little past its edge is still it: that was a thumb */
+        if (fabsf(x - card_x(k)) <= CARD_W * 0.5f + 16.0f && y >= CARD_Y - 24.0f && y <= CARD_Y + CARD_H + 24.0f) return k + 1;
+    return 0;
+}
+
 static void draw_cards(const BigoRun *r, const ServerState *s, unsigned now_ms) {
     rect2d(0, 0, 1280, 720, 0.0f, 0.0f, 0.02f, 0.62f);
     int draft = r->phase == BIGO_PHASE_DRAFT;
@@ -624,10 +636,12 @@ static void draw_cards(const BigoRun *r, const ServerState *s, unsigned now_ms) 
                    : r->offer_powers ? "TWO POWERS, EACH WITH ITS PRICE. OR A PART, AND NO PRICE"
                    : "A PART FOR THE BACKPACK. IT FIRES WHEN YOU DO", 640, 596, 1.8f, 0.9f, 0.9f, 0.95f);
     for (int k = 0; k < r->choice_count; k++) {
-        float cx = 640.0f + (float)(k - 1) * 380.0f, w = 340.0f, h = 270.0f, y = 290.0f;
+        float cx = card_x(k), w = CARD_W, h = CARD_H, y = CARD_Y;
+        int held = bigo_client_card_held == k + 1;
         float pulse = 0.5f + 0.5f * sinf((float)now_ms * 0.004f + (float)k);
-        rect2d(cx - w * 0.5f, y, w, h, 0.05f, 0.05f, 0.08f, 0.92f);
-        frame2d(cx - w * 0.5f, y, w, h, k_gold[0], k_gold[1], k_gold[2], 0.5f + 0.4f * pulse);
+        if (held) rect2d(cx - w * 0.5f - 6.0f, y - 6.0f, w + 12.0f, h + 12.0f, k_gold[0], k_gold[1], k_gold[2], 1.0f);
+        rect2d(cx - w * 0.5f, y, w, h, held ? 0.17f : 0.05f, held ? 0.15f : 0.05f, 0.08f, held ? 1.0f : 0.92f);
+        frame2d(cx - w * 0.5f, y, w, h, k_gold[0], k_gold[1], k_gold[2], held ? 1.0f : 0.5f + 0.4f * pulse);
         char key[8];
         snprintf(key, sizeof key, "%d", k + 1);
         text2d_c(key, cx, y + h - 40.0f, 3.0f, k_gold[0], k_gold[1], k_gold[2]);
@@ -664,7 +678,7 @@ static void draw_cards(const BigoRun *r, const ServerState *s, unsigned now_ms) 
         }
     }
     if (!draft) draw_pack(r, s, 24.0f, 270.0f + 20.0f, now_ms);
-    text2d_c("PRESS 1 2 OR 3", 640, 40, 2.0f, 1.0f, 1.0f, 1.0f);
+    text2d_c(bigo_client_touch ? "TAP A CARD" : "PRESS 1 2 OR 3", 640, 40, 2.0f, 1.0f, 1.0f, 1.0f);
 }
 
 const char *bigo_client_shield_note = "";     /* main.c says: the shield's own clock, the scent canister's */

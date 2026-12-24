@@ -124,7 +124,7 @@ static int tape_play_key(SDL_Keycode k) {
     else if (k == SDLK_SPACE) g_tape.held = !g_tape.held;
     return 1;                                             /* nobody is playing: the rest do nothing */
 }
-#ifdef __ANDROID__
+#ifdef SHANKPIT_TOUCH
 #define TAPE_KEYS "TAP: %s    BACK KEY: LEAVE"
 /* a finger on the picture holds it; there is no stick and no trigger here */
 static int tape_play_touch(const SDL_Event *e) {

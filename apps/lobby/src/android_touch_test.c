@@ -37,6 +37,9 @@ static Uint32 mouse(void) { return android_touch_mouse_state(NULL, NULL); }
 static int turned(int *dy) { int x = 0, y = 0; for (int i = 0; i < n_pushed; i++) if (pushed[i].type == SDL_MOUSEMOTION) { x += pushed[i].motion.xrel; y += pushed[i].motion.yrel; } n_pushed = 0; if (dy) *dy = y; return x; }
 static int slots(int px, int py) { return py > 910 && py < 985 && px >= 450 && px < 1150 ? (px - 450) / 70 + 1 : 0; }
 
+static int cards(int px, int py) { return py < 200 || py > 600 ? 0 : px > 100 && px < 540 ? 1 : px > 580 && px < 1020 ? 2 : px > 1060 && px < 1500 ? 3 : 0; }
+static int keys_sent(SDL_Keycode k) { int n = 0; for (int i = 0; i < n_pushed; i++) n += pushed[i].type == SDL_KEYDOWN && (!k || pushed[i].key.keysym.sym == k); return n; }
+
 int main(void) {
     int dy;
     android_touch_set_slots(slots);
@@ -72,6 +75,27 @@ int main(void) {
     DOWN(4, 0.15f, 0.72f); DRAG(4, 0.15f, 0.55f); CHECK(android_touch_keys()[SDL_SCANCODE_W] == 1, "the stick walks");
     DOWN(5, 0.60f, 0.30f); n_pushed = 0; DRAG(5, 0.603f, 0.30f); CHECK(turned(NULL) > 0, "LOOK has no slack");
     DOWN(2, 0.585f, 0.745f); CHECK(android_touch_keys()[SDL_SCANCODE_W] && mouse() == SDL_BUTTON(SDL_BUTTON_RIGHT), "three fingers, three jobs");
+    UP(2); UP(4); UP(5); clock_ms += 500; n_pushed = 0;
+    /* cards to choose from. A thumb is on FIRE and one on the stick when they come up, 5 s in */
+    DOWN(1, 0.88f, 0.78f); DOWN(4, 0.15f, 0.72f); DRAG(4, 0.15f, 0.55f); n_pushed = 0;
+    clock_ms = 5000; android_touch_set_cards(cards, 5000);
+    DRAG(1, 0.80f, 0.45f); UP(1); CHECK(!keys_sent(0) && !android_touch_card(), "a thumb that was on FIRE, dragged over a card and let go, takes nothing");
+    clock_ms += 100; CHECK(mouse() == 0, "and FIRE is let go of");
+    DOWN(1, 0.80f, 0.45f); CHECK(android_touch_card() == 3, "a card is lit under a finger"); clock_ms += 900; UP(1);
+    CHECK(!keys_sent(0) && !android_touch_card(), "one that came down in the first moment was meant for something else");
+    n_pushed = 0; DOWN(1, 0.50f, 0.45f); clock_ms += 60; CHECK(android_touch_card() == 2 && !keys_sent(0), "pressed, not taken yet"); UP(1);
+    CHECK(keys_sent(SDLK_2) == 1 && n_pushed == 2 && pushed[0].type == SDL_KEYDOWN && pushed[1].type == SDL_KEYUP && pushed[0].key.keysym.scancode == SDL_SCANCODE_2, "let go on it: the 2 key, once, down and up");
+    CHECK(!android_touch_keys()[SDL_SCANCODE_2], "it is not held: the bar does not see it");
+    n_pushed = 0; DOWN(1, 0.50f, 0.45f); DRAG(1, 0.80f, 0.45f); CHECK(!android_touch_card(), "slid off: not lit"); UP(1); CHECK(!keys_sent(0), "and not taken, nor is the one it came off on");
+    DOWN(1, 0.50f, 0.45f); DRAG(1, 0.80f, 0.45f); DRAG(1, 0.51f, 0.46f); CHECK(android_touch_card() == 2, "slid back"); UP(1); CHECK(keys_sent(SDLK_2) == 1, "is taken");
+    n_pushed = 0; DOWN(1, 0.50f, 0.45f); DOWN(6, 0.20f, 0.45f); UP(6); CHECK(!keys_sent(0) && android_touch_card() == 2, "a second finger is nobody's"); UP(1); CHECK(keys_sent(SDLK_2) == 1, "the first one's counts");
+    n_pushed = 0; DOWN(1, 0.88f, 0.78f); DOWN(3, 0.51f, 0.95f);
+    CHECK(mouse() == 0 && !android_touch_keys()[SDL_SCANCODE_6] && !keys_sent(0), "beside the cards there is no FIRE and no bar"); UP(1); UP(3);
+    CHECK(android_touch_keys()[SDL_SCANCODE_W] == 1, "the stick that was held is still held"); UP(4); CHECK(!android_touch_keys()[SDL_SCANCODE_W], "till it is let go");
+    n_pushed = 0; DOWN(1, 0.50f, 0.45f); android_touch_set_cards(cards, clock_ms); CHECK(!android_touch_card(), "the next cards: not the ones it pressed"); UP(1); CHECK(!keys_sent(0), "and it takes none of them");
+    clock_ms += 400; DOWN(1, 0.20f, 0.45f); android_touch_set_cards(NULL, 0); CHECK(!android_touch_card(), "chosen some other way meanwhile"); UP(1); CHECK(!keys_sent(0) && mouse() == 0, "nothing more comes of it");
+    DOWN(1, 0.88f, 0.78f); CHECK(mouse() == SDL_BUTTON(SDL_BUTTON_LEFT), "and FIRE is FIRE again"); UP(1); clock_ms += 500; n_pushed = 0;
+    DOWN(4, 0.15f, 0.72f); DRAG(4, 0.15f, 0.55f); DOWN(2, 0.585f, 0.745f);
     /* a menu takes the screen: everything is let go */
     in_a_game = SDL_FALSE; DRAG(4, 0.15f, 0.5f);
     CHECK(mouse() == 0 && !android_touch_keys()[SDL_SCANCODE_W], "a menu lets go of everything"); in_a_game = SDL_TRUE;

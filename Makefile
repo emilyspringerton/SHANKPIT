@@ -279,6 +279,11 @@ LOBBY_BROWSER_OBJS := $(PGB_OBJS)
 endif
 
 # ---- CLIENT / LOBBY ----
+ifdef TOUCH          # make lobby-touch: this client with the tablet's controls on it, in its own objects
+LOBBY_SRC    += apps/lobby/src/android_touch.c packages/simulation/touch_rules.c
+CFLAGS       += -DSHANKPIT_TOUCH
+LOBBY_BIN    := $(BIN_DIR)/shank_lobby_touch
+endif
 lobby: $(LOBBY_BIN)
 
 # Hamr World's object for this machine (x86-64 Linux); none elsewhere -> SURVIVAL keeps the old mode
@@ -295,7 +300,7 @@ MUSIC_DEF := $(if $(MUSIC_OBJ),-DKIKORYU_MUSIC)
 # core. The flags are the exact ones the single call used, so the binaries are the same program. Lobby and server
 # objects live apart because their flags differ (the lobby adds HAMR_WORLD_NATIVE). CI's mingw/gcc lines still
 # read the source lists through print-lobby-src / print-server-src, unchanged.
-OBJ_DIR      := $(BIN_DIR)/obj
+OBJ_DIR      := $(BIN_DIR)/obj$(if $(TOUCH),_touch)
 LOBBY_OBJS   := $(patsubst %.c,$(OBJ_DIR)/lobby/%.o,$(LOBBY_SRC))
 SERVER_OBJS  := $(patsubst %.c,$(OBJ_DIR)/server/%.o,$(SERVER_SRC))
 
