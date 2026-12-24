@@ -104,6 +104,22 @@ static void park(BigoCars *c, ServerState *s, int slot, unsigned key, int kind, 
     c->yours[slot] = 0; c->seen_v[slot] = 0; c->foe[slot] = 0;
 }
 
+int bigo_cars_put(BigoRun *r, ServerState *s, unsigned key, int kind, int livery, float x, float y, float z, float yaw) {
+    BigoCars *c = &r->cars; int slot = -1; float far_ = -1.0f;
+    for (int k = 0; k < MAX_BUGGIES; k++) {
+        BuggyState *b = &s->buggies[k];
+        if (!b->active || !c->mine[k] || b->occupant_player_id >= 0) continue;
+        if (c->home[k] == key || (fabsf(b->x - x) < 9.0f && fabsf(b->z - z) < 9.0f)) { b->active = 0; c->mine[k] = 0; }
+    }
+    for (int k = 0; k < MAX_BUGGIES && slot < 0; k++) if (!s->buggies[k].active) slot = k;
+    if (slot < 0) for (int k = 0; k < MAX_BUGGIES; k++) {      /* the street is full: the one furthest away goes */
+        const BuggyState *b = &s->buggies[k]; float dx = b->x - x, dz = b->z - z;
+        if (c->mine[k] && b->occupant_player_id < 0 && dx * dx + dz * dz > far_) { far_ = dx * dx + dz * dz; slot = k; }
+    }
+    if (slot >= 0) park(c, s, slot, key, kind, livery, x, y, z, yaw);
+    return slot;
+}
+
 static void lose(BuggyState *b, int amount) {
     if (amount <= 0) return;
     b->health -= amount;
@@ -350,20 +366,21 @@ static void foe_drive(BigoRun *r, ServerState *s, const BigoCity *city, int k, u
         if (kmh <= 8) foe_out(c, s, k);
         return;
     }
-    /* where to: along the streets, then straight at you with a little lead */
-    float hd = sqrtf((h->x - b->x) * (h->x - b->x) + (h->z - b->z) * (h->z - b->z));
-    float hvx = h->vx, hvz = h->vz;
+    /* where to: along the streets, then straight at you with a little lead; to where you were, when that is all they know */
+    float tox = h->x, toy = h->y, toz = h->z; int blind = r->story.on && r->story.blind; if (blind) { tox = r->story.last_x; toy = r->story.last_y; toz = r->story.last_z; }
+    float hd = sqrtf((tox - b->x) * (tox - b->x) + (toz - b->z) * (toz - b->z));
+    float hvx = blind ? 0 : h->vx, hvz = blind ? 0 : h->vz;
     int mine = bigo_cars_driven(s);
-    if (mine >= 0) { hvx = s->buggies[mine].vx; hvz = s->buggies[mine].vz; }
+    if (mine >= 0 && !blind) { hvx = s->buggies[mine].vx; hvz = s->buggies[mine].vz; }
     float speed = sqrtf(b->vx * b->vx + b->vz * b->vz), lead = speed > 0.1f ? hd / speed * 0.6f : 0.0f;
     if (lead > 40.0f) lead = 40.0f;
-    float gx = h->x + hvx * lead, gz = h->z + hvz * lead, want = (float)bigo_men_car_kmh(r->men_level);
+    float gx = tox + hvx * lead, gz = toz + hvz * lead, want = (float)bigo_men_car_kmh(r->men_level);
     float wx, wz;
-    int routed = city && city->built && hd > 45.0f && bigo_city_route(city, b->x, b->y, b->z, h->x, h->y, h->z, &wx, &wz);
+    int routed = city && city->built && hd > 45.0f && bigo_city_route(city, b->x, b->y, b->z, tox, toy, toz, &wx, &wz);
     if (routed) {
         float nx, nz, tx = wx - b->x, tz = wz - b->z, td = sqrtf(tx * tx + tz * tz);
         gx = wx; gz = wz;
-        if (td < 75.0f && bigo_city_route(city, wx, b->y, wz, h->x, h->y, h->z, &nx, &nz)) {   /* a corner is coming: slow for it */
+        if (td < 75.0f && bigo_city_route(city, wx, b->y, wz, tox, toy, toz, &nx, &nz)) {   /* a corner is coming: slow for it */
             float ux = nx - wx, uz = nz - wz, ul = sqrtf(ux * ux + uz * uz);
             if (ul > 1.0f && td > 1.0f && (ux * tx + uz * tz) / (ul * td) < 0.7f) want = 42.0f;
         }
@@ -566,7 +583,7 @@ void bigo_cars_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned n
         if (b->health <= 0) {
             if (!c->wreck_ms[k]) {
                 c->wreck_ms[k] = now_ms ? now_ms : 1u;
-                c->wrecked++;
+                c->wrecked++; c->wrecked_yours += c->yours[k] != 0;
                 int q = c->spent_head++ % BIGO_CARS_SPENT;
                 c->spent[q] = c->home[k]; c->spent_until_ms[q] = now_ms + 90000u;
                 blow_up(r, s, k, now_ms);

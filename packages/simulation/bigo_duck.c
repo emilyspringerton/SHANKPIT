@@ -168,7 +168,7 @@ static int hatch(BigoRun *r, ServerState *s, BigoEgg *e, unsigned now_ms) {
     int slot = witness_ai_spawn_zombie(s, e->x, e->y + 0.3f, e->z, now_ms);
     if (slot <= 0) return 0;
     witness_ai_set_zombie_strain(s, slot, 0);
-    s->players[slot].health = whelp_hp((int)((now_ms - r->start_ms) / 1000u));
+    s->players[slot].health = whelp_hp(bigo_run_secs(r, now_ms));
     s->players[slot].body_scale = (float)whelp_size_pct() * 0.01f;
     s->players[slot].yaw = rnd(r, (unsigned)slot, now_ms) * 360.0f;
     d->whelp[slot] = 1; d->breath_ms[slot] = now_ms + 900u + (unsigned)(rnd(r, 7u, now_ms) * 1500.0f);
@@ -426,7 +426,7 @@ static int arrive(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now
     if (slot <= 0) return 0;
     d->slot = slot; d->x = x; d->z = z; d->y = ground(city, x, z, h->y);
     d->yaw = atan2f(h->x - x, h->z - z) / RAD; d->head = d->yaw; d->side = r->seed & 1u ? 1 : -1;
-    d->max_hp = d->hp = d->last_hp = duck_hp((int)((now_ms - r->start_ms) / 1000u));
+    d->max_hp = d->hp = d->last_hp = duck_hp(bigo_run_secs(r, now_ms));
     s->players[slot].health = d->hp;
     d->state = BIGO_DUCK_FIGHT; d->state_ms = now_ms; act(d, BIGO_DUCK_WALK, now_ms, 0);
     d->lay_ms = now_ms + 3200u; d->peck_ms = now_ms; d->yank_ms = now_ms + 6500u; d->quack_ms = now_ms + (unsigned)duck_quack_first_ms(); d->lift_ms = now_ms;

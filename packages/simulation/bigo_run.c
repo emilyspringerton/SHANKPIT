@@ -5,6 +5,7 @@
 int bigo_shield_drop_pct(int);
 int bigo_launcher_drop_permille(int);
 int bigo_shield_reach_dm(int);
+#include "day_night_clock.h"
 #include "witness_ai.h"
 
 #include <math.h>
@@ -169,6 +170,7 @@ int bigo_public_beams(int);
 int bigo_citizens(void);
 int bigo_zombie_tough_pct(int);
 int bigo_car_soak_pct(void);
+int story_citizens(int); int story_men_idle(int);   /* story_rules.c */
 int rig_hit_cap(void);   /* bigo_rig_rules.c */
 int rig_score(void);
 int duck_hit_cap(void);   /* bigo_duck_rules.c */
@@ -892,7 +894,7 @@ static void bug_spawn(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_m
 }
 
 static void bugs_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms, float dt) {
-    unsigned secs = (now_ms - r->start_ms) / 1000u;
+    unsigned secs = (unsigned)bigo_run_secs(r, now_ms);
     int live = 0;
     for (int k = 0; k < BIGO_BUGS_MAX; k++) {
         BigoBug *b = &r->bugs[k];
@@ -933,6 +935,7 @@ static void bugs_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_m
         b->x = bp->x; b->y = bp->y; b->z = bp->z; b->yaw = bp->yaw; b->moving = bp->in_fwd;
         b->hp = bp->health;
     }
+    if (r->story.on && !bigo_story_has(r, s, BIGO_HAS_BUGS)) return;
     if (secs >= (unsigned)bigo_bug_start_s() && live < bigo_bug_max((int)secs) && now_ms >= r->next_bug_ms) {
         bug_spawn(r, s, city, now_ms);
         r->next_bug_ms = now_ms + (unsigned)bigo_bug_gap_ms();
@@ -1122,6 +1125,7 @@ int bigo_run_choose(BigoRun *r, int k, unsigned now_ms) {
 
 /* XP and Flow for something you did, with what the Aether Ore and the Battery add (whole ones, the rest carried) */
 static void pay(BigoRun *r, int xp, int flow) {
+    if (r->story.on) return;                       /* there it is money (bigo_story.c) */
     r->xp_c += xp * bigo_aether_xp_pct(r->part[BIGO_PART_AETHER]);
     r->xp += r->xp_c / 100; r->xp_c %= 100;
     r->flow_c += flow * bigo_battery_flow_pct(r->part[BIGO_PART_BATTERY]);
@@ -1135,8 +1139,9 @@ void bigo_run_pay(BigoRun *r, int xp, int flow) { pay(r, xp, flow); }
 /* once a frame: send the next squad when it is time, hand the street its orders, count who fell */
 static void men_tick(BigoRun *r, ServerState *s, unsigned now_ms) {
     const PlayerState *h = &s->players[0];
-    int secs = (int)((now_ms - r->start_ms) / 1000u), was = r->men_level;
-    r->men_level = bigo_men_level(secs, HAS(PUBLIC_ENEMY));
+    int secs = bigo_run_secs(r, now_ms), was = r->men_level;
+    r->men_level = r->story.on ? r->story.stars : bigo_men_level(secs, HAS(PUBLIC_ENEMY));
+    if (r->story.on && !r->men_level) r->men_due = r->men_squads = 0;          /* they have given up: the ones that are here go home */
     if (r->men_level > 0 && (!was || now_ms >= r->next_men_ms)) {
         int squad = bigo_men_squad(r->men_level, HAS(GRAVEDIGGER)), room = bigo_men_max(r->men_level) - (r->men_on - bigo_cars_foes(r)) - r->men_due;
         if (squad > room) squad = room;
@@ -1169,14 +1174,16 @@ static void men_tick(BigoRun *r, ServerState *s, unsigned now_ms) {
         if (k == 4) {
             r->men_on++;
             if (had < 2 && !p->in_vehicle && r->men_due > 0) r->men_due--;   /* one of the squad is here */
-        } else if (had == 2 && !down) r->men_due++;   /* you outran him: he comes round again */
+        } else if (had == 2 && !down && r->men_level > 0) r->men_due++;   /* you outran him: he comes round again */
         r->person[i] = (unsigned char)(k == 3 ? 1 : k != 4 ? 0 : p->in_vehicle ? 3 : 2);
     }
 
     WitnessCityOrders o;
     memset(&o, 0, sizeof o);
-    o.citizens = bigo_citizens();
+    o.citizens = r->story.on ? story_citizens((int)day_night_clock_phase(&s->story_clock)) : bigo_citizens();
     o.men = r->men_on + r->men_due;   /* nobody replaces the fallen before the next squad */
+    if (r->story.on && !r->men_level) o.men = story_men_idle((int)day_night_clock_phase(&s->story_clock));      /* on their round: the dead are a mess in the street */
+    o.blind = r->story.on && r->story.blind; o.last_x = r->story.last_x; o.last_z = r->story.last_z;
     if (o.citizens > WITNESS_AI_MAX_CITIZENS - o.men) o.citizens = WITNESS_AI_MAX_CITIZENS - o.men;   /* one pool of people: they clear the street */
     o.men_hp = bigo_men_hp(r->men_level);
     o.gap_ms = bigo_men_gap_ms();
@@ -1286,16 +1293,19 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
         }
     }
 
-    unsigned secs = (now_ms - r->start_ms) / 1000u;
+    unsigned secs = (unsigned)bigo_run_secs(r, now_ms);
+    int story = r->story.on;
+    #define GOT(WHAT) (!story || bigo_story_has(r, s, BIGO_HAS_##WHAT))
+    if (!story) witness_ai_set_zombie_target(-1);
     witness_ai_set_target_bonus(bigo_director_bonus((int)secs));   /* the run's climb */
-    strains_on((int)secs);                                         /* the horde's specialists */
+    strains_on(GOT(STRAINS) ? (int)secs : 0);                      /* the horde's specialists */
     witness_ai_set_bugs_unleashed(1);                              /* the city's bugs are feral */
     witness_ai_set_bug_perception((float)bigo_bug_perception_m());
     int beat = 0;
     /* the beat, once a second: the pack is loud (the horde within earshot locks on), the Mender heals */
     if (now_ms >= r->next_beat_ms) {
         beat = 1;
-        witness_ai_alert_horde(s, 0, (float)bigo_pack_noise_m((int)secs), now_ms + (unsigned)bigo_pack_noise_lock_ms(), now_ms);
+        if (!story || h->is_shooting > 0) witness_ai_alert_horde(s, 0, (float)bigo_pack_noise_m((int)secs), now_ms + (unsigned)bigo_pack_noise_lock_ms(), now_ms);
         if (r->part[BIGO_PART_MENDER] && h->state != STATE_DEAD && h->health > 0 && !r->borrowed_until_ms) {
             h->health += bigo_mender_hp_per_s(r->part[BIGO_PART_MENDER]);
             if (h->health > r->max_hp) h->health = r->max_hp;
@@ -1304,13 +1314,13 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
         if (r->next_beat_ms < now_ms) r->next_beat_ms = now_ms + 1000u;
     }
     jets(r, h);
-    pack_tick(r, s, now_ms, dt);
+    if (GOT(PACK)) pack_tick(r, s, now_ms, dt);
     strains_tick(r, s, now_ms, dt, beat);
     clones_grow(r, h, now_ms);
     clones_tick(r, s, city, now_ms, dt, beat);
     bigo_horde_tick(r, s, now_ms);
     bigo_throw_tick(r, s, city, now_ms, dt, beat);
-    bigo_rivals_tick(r, s, city, now_ms);
+    if (GOT(RIVALS)) bigo_rivals_tick(r, s, city, now_ms);
     bugs_tick(r, s, city, now_ms, dt);
     bigo_pumps_tick(r, s, city, now_ms);
     bigo_cars_tick(r, s, city, now_ms);
@@ -1395,6 +1405,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
     }
 
     body_tick(r, s, now_ms);
+    if (story) bigo_story_tick(r, s, city, now_ms, dt);
     men_tick(r, s, now_ms);
     if (beat) music(r, s, (int)secs);
     memset(r->cars.not_yours, 0, sizeof r->cars.not_yours);
@@ -1427,6 +1438,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
             fx(r, BIGO_FX_PICKUP, pk->x, pk->y, pk->z, pk->x, pk->y + 30.0f, pk->z, 3.0f, now_ms, 700u);
             if (pk->kind == BIGO_PICKUP_SHRINE) {
                 r->shrines++;
+                if (story) { toast(r, now_ms, "A SHRINE. SOMEBODY LEFT MONEY"); continue; }
                 r->flow += bigo_flow_per_shrine();
                 if (r->flow > bigo_flow_max()) r->flow = bigo_flow_max();
                 toast(r, now_ms, "SHRINE: CHOOSE A POWER");
@@ -1440,6 +1452,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
                 take_launcher(r, s, now_ms);
             } else {
                 r->crates++;
+                if (story) continue;
                 r->xp += bigo_xp_per_crate();
                 toast(r, now_ms, "SCRAP +XP");
             }
@@ -1447,6 +1460,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
     }
 
     /* levels */
+    if (story) { r->xp = r->flow = 0; r->pending_levels = r->pending_notes = r->pending_scrap = 0; }
     while (r->xp >= bigo_xp_to_next(r->level)) {
         r->xp -= bigo_xp_to_next(r->level);
         r->level++;

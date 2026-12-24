@@ -357,7 +357,7 @@ static void wake(BigoRun *r, ServerState *s, unsigned now_ms) {
     BigoRig *g = &r->rig;
     if (g->state != BIGO_RIG_ASLEEP) return;
     set_state(g, BIGO_RIG_RISING, now_ms);
-    g->max_hp = g->hp = g->last_hp = s->players[g->slot].health = rig_hp((int)((now_ms - r->start_ms) / 1000u));
+    g->max_hp = g->hp = g->last_hp = s->players[g->slot].health = rig_hp(bigo_run_secs(r, now_ms));
     g->mad = 0; g->horn_ms = now_ms; g->woken++;
     g->next_ms[1] = g->next_ms[2] = now_ms + (unsigned)rig_rise_ms() + 900u; g->next_ms[3] = now_ms;
     shake(g, 500, now_ms);
@@ -553,7 +553,7 @@ static void spawn(BigoRun *r, ServerState *s, const BigoCity *city, int cx, int 
     g->slot = slot; g->cell_x = cx; g->cell_z = cz; g->x = x; g->y = y; g->z = z; g->swing = -1;
     g->yaw = wrap(atan2f(s->players[0].x - x, s->players[0].z - z) * 57.29578f);
     g->crouch = 1.0f; g->lean = 26.0f;
-    g->max_hp = g->hp = g->last_hp = rig_hp((int)((now_ms - r->start_ms) / 1000u));
+    g->max_hp = g->hp = g->last_hp = rig_hp(bigo_run_secs(r, now_ms));
     s->players[slot].health = g->hp;
     plant(g, city);
     set_state(g, BIGO_RIG_ASLEEP, now_ms);

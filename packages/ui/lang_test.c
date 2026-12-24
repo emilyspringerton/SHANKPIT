@@ -184,11 +184,12 @@ int main(int argc, char **argv) {
     lang_set(lang_from_code("th"));
     { int found = 0; for (int i = 0; i < words_count() && !found; i++) { const char *say = words_get(i, lang_get()), *z = strstr(say, "\xE2\x80\x8B"); if (z) { found = 1; const char *next, *end = lang_line(say, 1.0f, 60.0f, &next); CHECK(next > say && end > say, "Thai breaks at %s", say); } } CHECK(found, "Thai says where it may break"); }
 
-    /* the arrow keys: two tiles, then rows of languages */
-    { int seen[64] = { 0 }, n = 2 + lang_count(), cols = lang_cols();
-      for (int s0 = 0; s0 < n; s0++) for (int d = 0; d < 4; d++) { int to = lang_nav(s0, 2, d == 0 ? -1 : d == 1, d == 2 ? -1 : d == 3); CHECK(to >= 0 && to < n, "from %d to %d", s0, to); if (to != s0) seen[to] = 1; }
+    /* the arrow keys: a tile, the tiles under it, then rows of languages */
+    for (int tiles = 2; tiles <= 4; tiles++) { int seen[64] = { 0 }, n = tiles + lang_count(), cols = lang_cols();
+      for (int s0 = 0; s0 < n; s0++) for (int d = 0; d < 4; d++) { int to = lang_nav(s0, tiles, d == 0 ? -1 : d == 1, d == 2 ? -1 : d == 3); CHECK(to >= 0 && to < n, "from %d to %d of %d", s0, to, n); if (to != s0) seen[to] = 1; }
       for (int k = 0; k < n; k++) CHECK(seen[k], "%d can be reached", k);
-      CHECK(lang_nav(0, 2, 0, 1) == 2 && lang_nav(1, 2, 0, 1) == 2 + cols - 1 && lang_nav(2, 2, 0, -1) == 0 && lang_nav(2, 2, 0, 1) == 2 + cols && lang_nav(2, 2, -1, 0) == 1 + cols, "down is down"); }
+      CHECK(lang_nav(0, tiles, 0, 1) == 1 && lang_nav(1, tiles, 0, -1) == 0 && lang_nav(1, tiles, 0, 1) == tiles && lang_nav(tiles, tiles, 0, -1) == 1 && lang_nav(tiles, tiles, 0, 1) == tiles + cols && lang_nav(tiles, tiles, -1, 0) == tiles + cols - 1, "down is down");
+      if (tiles > 2) CHECK(lang_nav(tiles - 1, tiles, 1, 0) == 1 && lang_nav(tiles - 1, tiles, 0, 1) == tiles + cols - 1 && lang_nav(tiles + cols - 1, tiles, 0, -1) == tiles - 1, "and the last is over the last"); }
 
     { const char *q = "\xC3"; CHECK(lang_next(&q) == ' ' && lang_next(&q) == 0, "half a letter at the end is a blank, and the end is the end"); }
     { const char *q = "\xE2\x80Z"; lang_next(&q); CHECK(lang_next(&q) == 'Z', "a broken one does not eat the next"); }

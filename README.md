@@ -134,9 +134,9 @@ fighter select, plus PARENA's per-slot behaviour test). Quest 13 is repeatable (
 fighter). Seen in the real client under Xvfb; not played on Windows itself.
 
 ## Boot behaviour (2026-10-16, 2026-11-08, 2026-12-21)
-**Since 2026-12-21 `./bin/shank_lobby` boots onto a bare menu: ARCADE** (it was PLAY until 2026-12-24), which starts a BIG_O run, and since 2026-12-23
-**RUNS**, the runs you have played, to watch again (founder: "just
-have 1 button for now play thats all we need just play"). Click it or press Enter. Esc on the run's death screen comes
+**`./bin/shank_lobby` boots onto a bare menu: STORY** (since 2026-12-24), the open city; **ARCADE** (PLAY until then), a BIG_O run; **RUNS**,
+the runs you have played, to watch again; once there is a saved story **NEW STORY**, which asks before it starts over; and the languages
+(it began on 2026-12-21 with "just have 1 button for now play thats all we need just play"). Click one, or the arrow keys and Enter. Esc on the run's death screen comes
 back to it. The old menu (QUEUE / STORY / TRAINING / CONSTRUCT, CUSTOMIZE, the LOGIN / SETTINGS / APPS corner buttons)
 and the old boot into the CONSTRUCT hub are kept behind `SHANKPIT_FULL_MENU=1`. Explicit flags (`--bigo`, `--construct`,
 `--survival`, `--lab`, `--city`, `--edit-map`, `--menu`) still win. Before that it booted into the CONSTRUCT hub, and
@@ -166,6 +166,27 @@ Rules: `PARENA/stdlib/camera/mouse_drag_mod.prn` with the other camera mods; the
 drawn at 6 units), and looking down put the camera under the hero instead of above. **Tests:** `make test-camera-unify`,
 `make test-camera-view`. The autopilot can now use the mouse (`wheel`, `cursor`, `mdown`, `mup`, `move`, `where`).
 Checked in the real client under Xvfb in BIG_O. **Not tested:** by hand, online, on Windows, or with a gamepad.
+
+## STORY: BIG_O's city as an open world (2026-12-24)
+
+Founder: "ok lets name the current mode ARCADE and start working on STORY", "STORY can mostly be sandbox for now GTA style open world".
+The same engine, city and fighting as ARCADE below, without the run: no draft, no level-ups, no pack that fires for you, no clock.
+
+- **Home:** a house in the suburbs of one city that never changes, with a bed (E: sleep to 20:00 or 08:00, and save) and a car in the
+  driveway. Leave another car at your door and that one is yours instead.
+- **Money:** you start with $120. Taxi fares pay, and crates, shrines, The Men's wallets, BIG RIG and THE DUCK. Stand in a shop and press
+  E (or tap the hand): supermarkets, petrol stations and corner shops sell food, armour and a repair; the party store (pink on the map)
+  sells a shotgun $350, rifle $500, sniper $900, katana $1,600 and launcher $4,000. You begin with the knife, the hammer and a magnum.
+- **Heat:** five wrenches under the clock. Killing people, blowing up cars and pumps and shooting in earshot fill them, and that many of
+  The Men come, on foot and in cars. Get out of their sight and they search where they last saw you; the wrenches blink, then go out.
+- **Day and night:** citizens by day and hardly a zombie; after dark the other way round. Killed zombies are biomatter, and E with the
+  knife or hammer out raises your horde, as in ARCADE.
+- **Death** is a morning: 08:00, at home, a tenth of your money gone. The street outside is clear.
+- **Saved** in `var/bigo_story.txt`: money, guns, the car, the day and the hour, every few seconds and whenever you leave.
+- **Not there yet:** missions. No tapes are recorded of it. Seen in the Linux client with simulated input, not on a tablet or on Windows.
+- `packages/simulation/bigo_story.{h,c}` (on ARCADE's own `bigo_run_tick`), `apps/lobby/src/bigo_story_draw.c`, `story_host.h`; every number
+  in PARENA `story_rules.prn` (`scripts/gen_story_rules.sh`); `make test-bigo-story`. `bin/shank_lobby --story-city` goes straight in.
+  To look at things: `SHANKPIT_STORY_FRESH=1`, `SHANKPIT_STORY_CASH=dollars`, `SHANKPIT_STORY_HEAT=points`, `SHANKPIT_START_POS=x,y,z,yaw`.
 
 ## BIG_O: an arcade roguelike in an endless generated city (2026-12-21)
 
@@ -340,7 +361,7 @@ second the run has lasted (90,000 at most). Nothing takes more than 700 off him 
 - Seen in the Linux client only. Not played by hand, not heard, not run on a tablet or on Windows.
 
 **Languages** (founder, 2026-12-23: "Add buttons to the main menu for the translations start with a few", then "a thoughtful and demure
-collection of the asian languages"). Under ARCADE and RUNS on the main menu there is a button for each of 13, in its own letters: English,
+collection of the asian languages"). Under the tiles on the main menu there is a button for each of 13, in its own letters: English,
 Spanish, French, German, Brazilian Portuguese, Simplified and Traditional Chinese, Japanese, Korean, Thai, Vietnamese, Indonesian, Hindi. Click one, or reach it with the arrow
 keys and ENTER, and the menus, BIG_O, the runs you watch and the pause menu are in it, now and the next time you start.
 

@@ -7,7 +7,8 @@ import os, re
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 FILES = """apps/lobby/src/bigo_client.c apps/lobby/src/run_tape_host.h apps/lobby/src/sword_client.h apps/lobby/src/game_hud.c
 packages/simulation/bigo_run.c packages/simulation/bigo_horde.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rig.c
-packages/simulation/bigo_duck.c packages/simulation/bigo_throw.c packages/simulation/bigo_cars.c packages/world/bigo_city.c""".split()
+packages/simulation/bigo_duck.c packages/simulation/bigo_throw.c packages/simulation/bigo_cars.c packages/world/bigo_city.c
+apps/lobby/src/bigo_taxi_draw.c apps/lobby/src/bigo_story_draw.c packages/simulation/bigo_story.c""".split()
 seen = {}
 for f in FILES:
     src = open(os.path.join(ROOT, f), encoding="utf-8").read()

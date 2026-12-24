@@ -20,6 +20,7 @@ int lang_closes(int);
 int lang_opens(int);
 int break_between(int, int);
 int lang_cols();
+int lang_nav_tile(int, int, int, int);
 int lang_nav(int, int, int, int);
 int glyph_upper(int);
 int glyph_letter(int);
@@ -465,24 +466,43 @@ int lang_cols(void) {
     return 3;
 }
 
+int lang_nav_tile(int sel __attribute__((unused)), int tiles __attribute__((unused)), int dx __attribute__((unused)), int dy __attribute__((unused))) {
+    int m __attribute__((unused)) = (tiles - 1);
+    int c __attribute__((unused)) = (sel - 1);
+    int cols __attribute__((unused)) = lang_cols();
+    if ((!((dx == 0)))) {
+    return (1 + (((c + dx) + m) % m));
+    } else {
+    if ((dy == 0)) {
+    return sel;
+    } else {
+    if ((dy < 0)) {
+    return 0;
+    } else {
+    return (tiles + ((m > 1) ? ((c * (cols - 1)) / (m - 1)) : 0));
+    }
+    }
+    }
+}
+
 int lang_nav(int sel __attribute__((unused)), int tiles __attribute__((unused)), int dx __attribute__((unused)), int dy __attribute__((unused))) {
     int cols __attribute__((unused)) = lang_cols();
     int n __attribute__((unused)) = lang_count();
     int l __attribute__((unused)) = (sel - tiles);
     int rows __attribute__((unused)) = ((lang_count() + (lang_cols() - 1)) / lang_cols());
-    if ((l < 0)) {
-    if ((!((dx == 0)))) {
-    return (((sel + dx) + tiles) % tiles);
-    } else {
+    if ((sel == 0)) {
     if ((dy == 0)) {
-    return sel;
+    return 0;
     } else {
-    int c __attribute__((unused)) = ((tiles > 1) ? ((sel * (cols - 1)) / (tiles - 1)) : 0);
-    int r __attribute__((unused)) = ((dy > 0) ? 0 : (rows - 1));
-    int at __attribute__((unused)) = ((r * cols) + c);
-    return (tiles + ((at >= n) ? (n - 1) : at));
+    if ((dy > 0)) {
+    return 1;
+    } else {
+    return (tiles + ((rows - 1) * cols));
     }
     }
+    } else {
+    if ((l < 0)) {
+    return lang_nav_tile(sel, tiles, dx, dy);
     } else {
     int r __attribute__((unused)) = (l / cols);
     int c __attribute__((unused)) = (l % cols);
@@ -494,11 +514,20 @@ int lang_nav(int sel __attribute__((unused)), int tiles __attribute__((unused)),
     return sel;
     } else {
     int to __attribute__((unused)) = (r + dy);
-    if (((to < 0) || (to >= rows))) {
-    return ((c * (tiles - 1)) / (cols - 1));
+    if ((to < 0)) {
+    if ((tiles > 1)) {
+    return (1 + ((c * (tiles - 2)) / (cols - 1)));
+    } else {
+    return 0;
+    }
+    } else {
+    if ((to >= rows)) {
+    return 0;
     } else {
     int at __attribute__((unused)) = ((to * cols) + c);
     return (tiles + ((at >= n) ? (n - 1) : at));
+    }
+    }
     }
     }
     }

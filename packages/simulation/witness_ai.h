@@ -271,6 +271,7 @@ typedef struct {
     int men_hp;
     int gap_ms;                /* between arrivals */
     int hunt;                  /* The Men come for the hero: they know where he is, and shoot on sight */
+    int blind; float last_x, last_z;   /* ...only where he was: they search round there until one of them sees him */
     float sight_m, range_m;
     int react_ms;              /* from first sight to the first shot */
     int cooldown_ms, damage, hit_pct;
@@ -280,6 +281,8 @@ typedef struct {
     int (*blade_rest_ms)(int level, int roll), (*blade_hold_ms)(int level, int roll), (*blade_side)(int roll);
 } WitnessCityOrders;
 void witness_ai_set_city_orders(const WitnessCityOrders *o);
+int witness_ai_men_watching(const ServerState *s);     /* how many of The Men have the hero in sight now */
+void witness_ai_set_zombie_target(int n);              /* so many in the streets round the hero, whatever the hour; -1 = the director's own */
 /* teeth are about to land on the hero: 1 = they do not (a guard kept them off) */
 typedef int (*WitnessGuardFn)(ServerState *s, int by, int damage, unsigned int now_ms);
 void witness_ai_set_guard_hook(WitnessGuardFn fn);

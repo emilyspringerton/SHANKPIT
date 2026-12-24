@@ -71,3 +71,7 @@ var/labbox/
 
 # recorded BIG_O runs (bigo_tape.h)
 /var/runs/
+
+# your STORY
+/var/bigo_story.txt
+/var/bigo_story.txt.new

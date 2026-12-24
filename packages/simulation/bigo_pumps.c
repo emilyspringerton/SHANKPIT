@@ -81,7 +81,7 @@ void bigo_pumps_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms
             BigoPump *p = &city->pumps[k];
             if (p->id != id || p->gone) continue;
             bigo_city_pump_gone(city, k);
-            q->blown++; q->chain++; q->last_ms = now_ms;
+            q->blown++; q->yours += yours != 0; q->chain++; q->last_ms = now_ms;
             bigo_burst(r, s, p->x, p->y + 2.0f, p->z, (float)bigo_pump_blast_u(), bigo_pump_damage(), yours, -1, -1, now_ms);
             bigo_pumps_heat(r, p->x, p->y + 2.0f, p->z, (float)bigo_pump_chain_u() * 1.25f, yours);   /* (0.8 of it reaches a pump) */
         }

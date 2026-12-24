@@ -1,0 +1,14 @@
+/* apps/lobby/src/bigo_story_draw.h -- STORY on screen (packages/simulation/bigo_story.h): the clock, the money, the heat, what E is for
+ * here, the shop's counter, the morning after. bigo_client.c calls these inside its own 2D (1280x720, y up). */
+#ifndef SHANKPIT_BIGO_STORY_DRAW_H
+#define SHANKPIT_BIGO_STORY_DRAW_H
+#include "../../../packages/simulation/bigo_run.h"
+
+void bigo_story_draw_top(const BigoRun *r, const ServerState *s, unsigned now_ms);        /* the hour, and the wrenches under it */
+float bigo_story_draw_track(const BigoRun *r, unsigned now_ms, float y);                  /* money, the day, what to do; the y under them */
+void bigo_story_draw_prompt(const BigoRun *r, const ServerState *s, unsigned now_ms);
+void bigo_story_draw_map(const BigoRun *r, const BigoCity *c, unsigned now_ms);           /* between gh_map_begin and gh_map_end */
+void bigo_story_draw_shop(const BigoRun *r, const ServerState *s, unsigned now_ms);
+void bigo_story_draw_dead(const BigoRun *r, unsigned now_ms);
+int  bigo_story_choice_at(const BigoRun *r, float x, float y);                            /* the counter's: '1'..'3', 27 the way out, 0 none */
+#endif

@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 
-int taxi_tier_pm(int, int); int taxi_ring_cu(void); int taxi_drop_cu(void); int taxi_stop_kmh(void); int taxi_drop_kmh(void); int taxi_hurry_ms(void); int taxi_board_ms(void);
+int story_fare_cash(int); int taxi_tier_pm(int, int); int taxi_ring_cu(void); int taxi_drop_cu(void); int taxi_stop_kmh(void); int taxi_drop_kmh(void); int taxi_hurry_ms(void); int taxi_board_ms(void);
 
 static void rgb_of(int tier, float *r, float *g, float *b) { *r = (float)taxi_tier_pm(tier, 0) * 0.001f; *g = (float)taxi_tier_pm(tier, 1) * 0.001f; *b = (float)taxi_tier_pm(tier, 2) * 0.001f; }
 static int in_ring(const BigoTaxi *t, float x, float z, float cu) { float dx = t->x - x, dz = t->z - z; return dx * dx + dz * dz < cu * cu * 0.0001f; }
@@ -178,7 +178,8 @@ void bigo_taxi_draw_hud(const BigoRun *r, const BigoCity *c, const GLdouble mv[1
     /* how the last one went */
     if (t->last == BIGO_TAXI_PAID && t->last_ago < 2600) {
         float pop = t->last_ago < 160 ? 1.0f + 0.5f * (1.0f - (float)t->last_ago / 160.0f) : 1.0f;
-        snprintf(b, sizeof b, t->last_mood == 2 ? "SPEEDY  +%d XP" : t->last_mood == 1 ? "NICE ONE  +%d XP" : "JUST IN TIME  +%d XP", t->last_xp);
+        if (r->story.on) snprintf(b, sizeof b, t->last_mood == 2 ? "SPEEDY  +$%d" : t->last_mood == 1 ? "NICE ONE  +$%d" : "JUST IN TIME  +$%d", story_fare_cash(t->last_xp));
+        else snprintf(b, sizeof b, t->last_mood == 2 ? "SPEEDY  +%d XP" : t->last_mood == 1 ? "NICE ONE  +%d XP" : "JUST IN TIME  +%d XP", t->last_xp);
         gh_text_c(b, 640, 456, 4.2f * pop, t->last_mood == 2 ? 0.45f : 1.0f, t->last_mood ? 1.0f : 0.85f, t->last_mood == 2 ? 0.5f : 0.4f);
         if (t->streak > 1) { snprintf(b, sizeof b, "%d IN A ROW", t->streak); gh_text_c(b, 640, 432, 2.2f, 1.0f, 0.82f, 0.25f); }
     }

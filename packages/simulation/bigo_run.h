@@ -41,12 +41,13 @@
 #include "bigo_rig.h"
 #include "bigo_duck.h"
 #include "bigo_taxi.h"
+#include "bigo_story.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-enum { BIGO_PHASE_DRAFT = 0, BIGO_PHASE_PLAY, BIGO_PHASE_OFFER, BIGO_PHASE_DEAD };
+enum { BIGO_PHASE_DRAFT = 0, BIGO_PHASE_PLAY, BIGO_PHASE_OFFER, BIGO_PHASE_DEAD, BIGO_PHASE_SHOP /* STORY: at a counter */ };
 enum { BIGO_ULT_FINAL_SPARK = 0, BIGO_ULT_GLACIAL_PRISON, BIGO_ULT_UNBREAKABLE_WILL, BIGO_ULT_REQUIEM, BIGO_ULT_WISH,
        BIGO_ULT_MONSOON, BIGO_ULT_COUNT };
 enum { BIGO_FX_LASER = 1, BIGO_FX_RAIL, BIGO_FX_SHELL, BIGO_FX_BEAM, BIGO_FX_RING, BIGO_FX_FREEZE, BIGO_FX_PICKUP, BIGO_FX_BITE, BIGO_FX_RISE, BIGO_FX_HUSK, BIGO_FX_SHOT, BIGO_FX_RAY, BIGO_FX_SLAM /* a body lands: radius; x1 = its strain */,
@@ -140,7 +141,7 @@ typedef struct {
     unsigned spent[BIGO_CARS_SPENT], spent_until_ms[BIGO_CARS_SPENT];   /* streets whose car was wrecked: empty for a while */
     int spent_head;
     unsigned ram_until_ms[MAX_CLIENTS];
-    int rammed, wrecked;
+    int rammed, wrecked, wrecked_yours;
     /* blowing up (2026-12-22) */
     unsigned char yours[MAX_BUGGIES];    /* you did this to it (shot it, drove it into something): the blast is yours */
     unsigned char seen_v[MAX_BUGGIES];
@@ -161,7 +162,7 @@ typedef struct {
 typedef struct {
     struct { unsigned id, at_ms; unsigned char yours; } fuse[BIGO_PUMP_FUSES];     /* id 0: free */
     struct { float x, y, z, reach; unsigned char yours; } heat[8]; int heats;
-    int blown, chain; unsigned last_ms;        /* chain: how many went up one off another, this time */
+    int blown, yours, chain; unsigned last_ms; /* yours: of those blown */        /* chain: how many went up one off another, this time */
 } BigoPumps;
 
 /* the enemy scientists (bigo_rivals.h drives them) */
@@ -285,7 +286,10 @@ typedef struct {
     BigoDuck duck; unsigned duck_hit_ms;       /* the raid boss (bigo_duck.h); when he or his last hurt you */
     BigoTaxi taxi;                             /* fares (bigo_taxi.h) */
     int legend;                                /* the katana you were owed: BIGO_BLADE_*, 0 the plain one */
+    BigoStory story;                           /* STORY (bigo_story.h); .on is 0 in ARCADE */
 } BigoRun;
+/* how far the run has got, which is how hard it is */
+static inline int bigo_run_secs(const BigoRun *r, unsigned now_ms) { return r->story.on ? r->story.secs : (int)((now_ms - r->start_ms) / 1000u); }
 
 /* A new run (draft first). seed also seeds the city; best_score is carried in by the host. */
 void bigo_run_start(BigoRun *r, unsigned seed, unsigned now_ms, int best_score, BigoDamageFn damage);
@@ -342,8 +346,25 @@ float bigo_throw_ground(const BigoRun *r, int b, float y);   /* the ground under
 /* one more of yours (BIGO_ALLY_*), 1 if there was room */
 int  bigo_run_raise(BigoRun *r, int kind, int strain, float x, float y, float z, unsigned now_ms);
 
+/* STORY (bigo_story.c). start: after bigo_run_start and with the city there; saved: what bigo_story_save wrote last time, or NULL */
+void bigo_story_start(BigoRun *r, ServerState *s, const BigoCity *city, const char *saved, unsigned now_ms);
+void bigo_story_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms, float dt);      /* by bigo_run_tick */
+int  bigo_story_has(const BigoRun *r, const ServerState *s, int what);                             /* BIGO_HAS_*: 1 in ARCADE */
+int  bigo_story_use(BigoRun *r, ServerState *s, unsigned now_ms);                                  /* E: 1 if it was for this */
+int  bigo_story_buy(BigoRun *r, ServerState *s, int k, unsigned now_ms);                           /* the k'th thing on the shelf; 1 if you have it now */
+void bigo_story_leave_shop(BigoRun *r, unsigned now_ms);
+void bigo_story_home(const BigoCity *city, BigoStory *t);                                          /* finds the house: home_* */
+void bigo_story_wake(BigoRun *r, ServerState *s, int died, unsigned now_ms);                       /* in your bed, at eight; the city must be there */
+int  bigo_story_save(const BigoRun *r, const ServerState *s, char *out, int n);                    /* bytes written, 0 if it did not fit */
+int  bigo_story_price(int good);
+int  bigo_story_owns(const BigoRun *r, int weapon);                                                /* 1 in ARCADE, but for the launcher */
+void bigo_story_crime(BigoRun *r, const ServerState *s, int what, unsigned now_ms);
+void bigo_story_earn(BigoRun *r, int money, unsigned now_ms);
+int  bigo_story_sleep_to(const ServerState *s);                                                    /* the hour your bed takes you to now */
+
 /* the cars. tick is called by bigo_run_tick */
 void bigo_cars_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms);
+int  bigo_cars_put(BigoRun *r, ServerState *s, unsigned key, int kind, int livery, float x, float y, float z, float yaw);   /* one just there, instead of what is in the way and of the last one with that key; its slot, -1 none */
 int  bigo_cars_driven(const ServerState *s);           /* the car the hero is driving, -1 none */
 int  bigo_cars_kmh(const BuggyState *b);
 int  bigo_cars_hull(const BuggyState *b);             /* what it stands when it is whole */

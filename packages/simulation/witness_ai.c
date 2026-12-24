@@ -135,6 +135,8 @@ static unsigned int g_kill_mem_override;   /* witness_ai_set_kill_memory_ms; 0 =
 void witness_ai_set_kill_memory_ms(unsigned int ms) { g_kill_mem_override = ms; }
 static int g_target_bonus;   /* witness_ai_set_target_bonus */
 void witness_ai_set_target_bonus(int n) { g_target_bonus = n; }
+static int g_target_all = -1;
+void witness_ai_set_zombie_target(int n) { g_target_all = n; }
 static const WitnessStrain *g_strains; static int g_strain_n; static int (*g_strain_roll)(unsigned int seed);
 static int g_strain_bites[WITNESS_AI_STRAINS_MAX];
 void witness_ai_set_strains(const WitnessStrain *t, int n, int (*roll)(unsigned int seed)) {
@@ -460,6 +462,7 @@ void witness_ai_reset(unsigned int seed, unsigned int now_ms) {
     memset(g_scientists, 0, sizeof g_scientists);
     g_rig = g_duck = 0;
     for (int k = 0; k <= WITNESS_AI_OWNERS_MAX; k++) g_horde_orders[k] = (WaiHordeOrder){ -1, 0.0f, 0.0f };
+    g_target_all = -1;
     g_have_last_sim_tick = 0;
     g_zlast_spawn_ms = 0;
     zchunks_reset();          /* the director's chunk memory belongs to this world */
@@ -1349,6 +1352,11 @@ static int wai_man_blade(ServerState *s, WitnessAiCitizen *man, PlayerState *mp,
     }
     return 1;
 }
+int witness_ai_men_watching(const ServerState *s) {
+    int n = 0;
+    for (int i = 0; i < WITNESS_AI_MAX_CITIZENS; i++) if (g_citizens[i].active && !g_citizens[i].dead_ms && g_citizens[i].eyes_ms && g_citizens[i].brain.archetype == NPC_ARCHETYPE_THE_MEN && s->players[g_citizens[i].player_id].state != STATE_DEAD) n++;
+    return g_orders_on && g_orders.hunt ? n : 0;
+}
 /* One Man on the hunt. He knows where the hero is and comes by the streets; three times a second he looks for a clear line,
  * and with one he stands off and fires after a beat. Close with no line (a roof, a wall) he works his way round. */
 static void wai_man_hunt(ServerState *s, WitnessAiCitizen *man, PlayerState *mp, unsigned int now_ms) {
@@ -1356,7 +1364,7 @@ static void wai_man_hunt(ServerState *s, WitnessAiCitizen *man, PlayerState *mp,
     float dx = h->x - mp->x, dz = h->z - mp->z, d = sqrtf(dx * dx + dz * dz);
     mp->in_strafe = 0.0f;
     if ((int)(g_man_held_ms[man->player_id] - now_ms) > 0 && g_man_held_ms[man->player_id]) { mp->in_fwd = 0.0f; man->eyes_ms = 0; mp->in_shoot = mp->in_ability2 = 0; return; }
-    g_men_goal_x = h->x; g_men_goal_z = h->z;
+    g_men_goal_x = g_orders.blind ? g_orders.last_x : h->x; g_men_goal_z = g_orders.blind ? g_orders.last_z : h->z;
     if (man->blade && wai_man_blade(s, man, mp, now_ms)) { man->search_ms = 0; return; }
     if (now_ms >= man->look_ms) {
         man->look_ms = now_ms + 300u;
@@ -2837,6 +2845,7 @@ void witness_ai_zombies_tick(ServerState *s, unsigned int now_ms) {
         case DNC_DUSK:  want_c = 5; break;
         default:        want_c = 2; break; /* night */
     }
+    if (g_target_all >= 0) want_z = g_target_all;                          /* STORY: the host says how many */
     if (want_z > WITNESS_AI_MAX_ZOMBIES) want_z = WITNESS_AI_MAX_ZOMBIES;
     int want_m = 2;
     if (g_orders_on) {
