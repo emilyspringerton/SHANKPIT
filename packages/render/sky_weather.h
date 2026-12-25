@@ -58,6 +58,11 @@ typedef struct {
     /* derived each update */
     float sun[3], moon[3], sun_e;  /* sun direction, moon direction, sun elevation (-1..1) */
     float zen[3], hor[3], glow[3], glow_amt, light[3], clear[3], fog[3], fog_density, night;
+    float storm_real;              /* the storm there is, whatever is drawn: what flies through it feels the same either way */
+    /* legacy: for a machine that cannot keep up. Always clear: a plain sky, the sun, the moon and the stars; no clouds, no weather,
+     * no lightning. The dome is a few triangles, coloured again only when the light has changed. */
+    int legacy;
+    float haze[4];                 /* legacy: the haze low in it, r g b and how much (the host's; 0: none), so nobody has to lay it over */
     /* world fog (see sky_weather_cfg.h's fog model): fog_density above is in sky units; these are the real,
      * world-space values the scene is fogged with. */
     float visibility;              /* meteorological visibility, world units */
@@ -74,6 +79,7 @@ void sky_weather_set_config(SkyWeather *s, const SkyWeatherConfig *c);
  * left unchanged). */
 int sky_weather_load_config(SkyWeather *s, const char *path, char *err, size_t errsz);
 
+void sky_weather_set_legacy(SkyWeather *s, int on);
 void sky_weather_update(SkyWeather *s, float minute, int weather, unsigned int now_ms);
 void sky_weather_draw(SkyWeather *s);
 

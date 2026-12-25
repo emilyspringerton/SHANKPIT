@@ -2,6 +2,7 @@
 #include "bigo_music.h"
 #include "../../../packages/audio/audio.h"
 #include <SDL2/SDL.h>
+#include "game_clock.h"
 #include <stdlib.h>
 #include <math.h>
 

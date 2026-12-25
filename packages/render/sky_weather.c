@@ -84,11 +84,15 @@ void sky_weather_update(SkyWeather *s, float minute, int weather, unsigned int n
     s->last_ms = now_ms; s->minute = minute; s->weather = weather;
     const SkyWeatherConfig *cf = &s->cfg;
     int w = weather < 0 ? 0 : (weather > 3 ? 3 : weather);
-    const SkwWeatherProfile *wp = &cf->weather[w];
     float k = 1.0f - expf(-cf->smoothing * dt);
+    s->storm_real += (cf->weather[w].storm - s->storm_real) * k;
+    if (s->legacy) { w = 0; k = 1.0f; }
+    const SkwWeatherProfile *wp = &cf->weather[w];
     s->cover += (wp->cover - s->cover) * k; s->rain += (wp->rain - s->rain) * k; s->storm += (wp->storm - s->storm) * k;
     s->dark += (wp->darkness - s->dark) * k; s->grey += (wp->grey - s->grey) * k; s->fogadd += (wp->fog - s->fogadd) * k;
     for (int i = 0; i < 3; i++) { s->tint[i] += (wp->cloud_tint[i] - s->tint[i]) * k; s->grey_tone[i] += (wp->grey_tone[i] - s->grey_tone[i]) * k; }
+
+    if (s->legacy) s->cover = 0.0f;
 
     float a = 2 * SKYW_PI * (minute - 360.0f) / 1440.0f;
     float sx = cosf(a), sy = sinf(a), sz = cf->sun_tilt;
@@ -132,7 +136,7 @@ void sky_weather_update(SkyWeather *s, float minute, int weather, unsigned int n
     { float ni[3] = { 0.10f, 0.13f, 0.26f }; float nt = s->night; for (int i = 0; i < 3; i++) s->light[i] = sw_mix(s->light[i], ni[i] * (1.0f - 0.4f * s->cover), nt * 0.8f); }
 
     /* --- fog: the weather's fog density becomes a real visibility the world is fogged against --- */
-    float dawn = skw_dawn_fog_weight(minute, s->rain, s->storm);
+    float dawn = s->legacy ? 0.0f : skw_dawn_fog_weight(minute, s->rain, s->storm);
     s->fog_density = cf->fog_base + 0.0016f * s->night + s->fogadd + cf->fog_dawn * dawn;
     s->visibility = skw_fog_visibility(cf, s->fog_density);
     s->fog_world_density = skw_fog_exp2_density(s->visibility);
@@ -179,11 +183,78 @@ static void sw_push_sky_matrix(void) {
     m[12] = m[13] = m[14] = 0; glPushMatrix(); glLoadMatrixf(m);
 }
 
+/* ---- legacy ----------------------------------------------------------------------------------------------------------------- */
+#define LEG_R 9
+#define LEG_S 16
+static struct { float v[(LEG_R + 1) * (LEG_S + 1)][3], sv[SKYW_STARS][3]; unsigned char c[(LEG_R + 1) * (LEG_S + 1)][4], sc[SKYW_STARS][4]; unsigned short i[LEG_R * LEG_S * 6]; int made, stars; float of[12]; } L;
+void sky_weather_set_legacy(SkyWeather *s, int on) {
+    s->legacy = on ? 1 : 0; L.of[0] = -1.0f;
+    if (on) { s->flash = 0.0f; s->bolt_age = -1.0f; s->next_bolt_ms = 0; }
+}
+static void legacy_colours(const SkyWeather *s) {
+    static const float EL[LEG_R + 1] = { -0.35f, -0.05f, 0.03f, 0.10f, 0.20f, 0.34f, 0.55f, 0.85f, 1.20f, 1.5708f };
+    static const float AT[5] = { -0.35f, 0.05f, 0.18f, 0.38f, 0.75f }, HOW[5] = { 0.96f, 0.92f, 0.70f, 0.34f, 0.0f };      /* the haze: how high, how thick */
+    if (!L.made) {
+        int n = 0; L.made = 1;
+        for (int i = 0; i <= LEG_R; i++) for (int j = 0; j <= LEG_S; j++) {
+            float az = 2 * SKYW_PI * (float)j / LEG_S, *v = L.v[i * (LEG_S + 1) + j]; v[0] = cosf(EL[i]) * cosf(az) * SKYW_R; v[1] = sinf(EL[i]) * SKYW_R; v[2] = cosf(EL[i]) * sinf(az) * SKYW_R;
+            if (i < LEG_R && j < LEG_S) { unsigned short a = (unsigned short)(i * (LEG_S + 1) + j), b = (unsigned short)(a + LEG_S + 1); L.i[n++] = a; L.i[n++] = b; L.i[n++] = (unsigned short)(a + 1); L.i[n++] = (unsigned short)(a + 1); L.i[n++] = b; L.i[n++] = (unsigned short)(b + 1); }
+        }
+        for (int i = 0; i < SKYW_STARS; i++) for (int q = 0; q < 3; q++) L.sv[i][q] = s->star[i][q] * SKYW_R * 0.98f;
+    }
+    for (int i = 0; i <= LEG_R; i++) {
+        float y = sinf(EL[i]), t = powf(sw_clamp(y, 0, 1), s->cfg.horizon_curve), up = tanf(sw_clamp(EL[i], -1.2f, 1.2f)), h = 0.0f;
+        if (s->haze[3] > 0.0f) { h = up <= AT[0] ? HOW[0] : 0.0f; for (int k = 0; k < 4; k++) if (up > AT[k] && up <= AT[k + 1]) h = sw_mix(HOW[k], HOW[k + 1], (up - AT[k]) / (AT[k + 1] - AT[k])); h *= s->haze[3]; }
+        for (int j = 0; j <= LEG_S; j++) {
+            int n = i * (LEG_S + 1) + j; const float *v = L.v[n]; float c[3]; sw_mix3(c, s->hor, s->zen, t);
+            float dot = sw_clamp((v[0] * s->sun[0] + v[1] * s->sun[1] + v[2] * s->sun[2]) / SKYW_R, 0, 1), g = dot * dot * dot * dot * s->glow_amt * (1.0f - 0.6f * t) * 0.85f;
+            for (int q = 0; q < 3; q++) { float o = sw_clamp(c[q] + s->glow[q] * g, 0, 1); if (y < 0) o = sw_mix(o, s->fog[q], 0.8f); L.c[n][q] = (unsigned char)(sw_clamp(sw_mix(o, s->haze[q], h), 0, 1) * 255.0f); }
+            L.c[n][3] = 255;
+        }
+    }
+    float sa = sw_clamp(s->night * 1.25f - 0.10f, 0, 1) * s->cfg.star_brightness; int n = (int)s->cfg.star_count;
+    L.stars = sa > 0.01f ? n : 0;
+    for (int i = 0; i < L.stars; i++) {
+        float b = sw_clamp(s->star[i][3] * sa, 0, 1); int warm = i % 5 == 0;
+        L.sc[i][0] = (unsigned char)(255.0f * (warm ? 0.82f : 0.95f)); L.sc[i][1] = 230; L.sc[i][2] = warm ? 191 : 255; L.sc[i][3] = (unsigned char)(b * 255.0f);
+    }
+}
+static void legacy_disc(const float d[3], float size, float r, float g, float b, float a, unsigned tex) {      /* one square, facing you */
+    float n = sqrtf(d[2] * d[2] + d[0] * d[0]); if (n < 0.001f) n = 0.001f;
+    const float rt[3] = { d[2] / n, 0, -d[0] / n }, u[3] = { d[1] * rt[2], d[2] * rt[0] - d[0] * rt[2], -d[1] * rt[0] };
+    if (tex) { glEnable(GL_TEXTURE_2D); glBindTexture(GL_TEXTURE_2D, tex); } else glDisable(GL_TEXTURE_2D);
+    glColor4f(r, g, b, a); glBegin(tex ? GL_QUADS : GL_TRIANGLE_FAN);
+    for (int q = 0, m = tex ? 4 : 16; q < m; q++) {
+        float an = 2 * SKYW_PI * ((float)q + (tex ? 0.5f : 0.0f)) / (float)m, x = cosf(an) * (tex ? 1.4142f : 1.0f), y = sinf(an) * (tex ? 1.4142f : 1.0f);
+        glTexCoord2f(x * 0.5f + 0.5f, y * 0.5f + 0.5f); glVertex3f(d[0] * SKYW_R * 0.94f + (rt[0] * x + u[0] * y) * size, d[1] * SKYW_R * 0.94f + (rt[1] * x + u[1] * y) * size, d[2] * SKYW_R * 0.94f + (rt[2] * x + u[2] * y) * size);
+    }
+    glEnd();
+}
+static void legacy_draw(const SkyWeather *s) {
+    const float is[12] = { s->hor[0], s->hor[1], s->hor[2], s->zen[0], s->zen[2], s->sun[0], s->sun[1], s->glow_amt, s->night, s->haze[0], s->haze[2], s->haze[3] };
+    float off = 0; for (int i = 0; i < 12; i++) off = fmaxf(off, fabsf(is[i] - L.of[i]));
+    if (off > 0.004f) { memcpy(L.of, is, sizeof L.of); legacy_colours(s); }
+    glDisable(GL_TEXTURE_2D); glDisable(GL_BLEND);
+    glEnableClientState(GL_VERTEX_ARRAY); glEnableClientState(GL_COLOR_ARRAY);
+    glVertexPointer(3, GL_FLOAT, 0, L.v); glColorPointer(4, GL_UNSIGNED_BYTE, 0, L.c); glDrawElements(GL_TRIANGLES, LEG_R * LEG_S * 6, GL_UNSIGNED_SHORT, L.i);
+    glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    if (L.stars > 0) { glPointSize(2.0f); glVertexPointer(3, GL_FLOAT, 0, L.sv); glColorPointer(4, GL_UNSIGNED_BYTE, 0, L.sc); glDrawArrays(GL_POINTS, 0, L.stars); glPointSize(1.0f); }
+    glDisableClientState(GL_COLOR_ARRAY); glDisableClientState(GL_VERTEX_ARRAY);
+    float sun = sw_smooth(-0.14f, 0.02f, s->sun_e), moon = sw_smooth(-0.05f, -0.25f, s->sun_e);
+    if (sun > 0.01f && s->sun[1] > -0.12f) {
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE); legacy_disc(s->sun, s->cfg.sun_size * 3.0f, 1.0f, 0.85f, 0.62f, 0.55f * sun, s->glow_tex); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        legacy_disc(s->sun, s->cfg.sun_size, 1.0f, 0.96f, 0.86f, sun, 0);
+    }
+    if (moon > 0.01f && s->moon[1] > -0.12f) legacy_disc(s->moon, s->cfg.moon_size, 0.93f, 0.95f, 1.0f, moon, 0);
+}
+
 void sky_weather_draw(SkyWeather *s) {
     if (!s->ready) return;
     glMatrixMode(GL_MODELVIEW); sw_push_sky_matrix();
     glDisable(GL_DEPTH_TEST); glDepthMask(GL_FALSE); glDisable(GL_FOG); glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE);
     glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+    if (s->legacy) { legacy_draw(s); glDisable(GL_TEXTURE_2D); glDisable(GL_BLEND); glDepthMask(GL_TRUE); glEnable(GL_DEPTH_TEST); glPopMatrix(); return; }
 
     /* --- dome: vertex-coloured gradient + sun-side glow; extends below the horizon so the seam never shows --- */
     const int R = 28, S = 48;

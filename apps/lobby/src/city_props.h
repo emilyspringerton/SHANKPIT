@@ -291,14 +291,19 @@ static void city_props_draw(const RetroLightingState *lighting, const float *cam
 /* ---- the air ---------------------------------------------------------------------------------------------------------------------------- */
 /* after sky_weather_fog_on: the city's haze over the weather's own, and the same colour low in the sky behind everything */
 static float g_city_fog;      /* what it set */
-static void city_haze(const SkyWeather *sky, const float *cam) {
-    float light = 1.0f - sky->night, pm[3]; int l = (int)((light < 0 ? 0 : light > 1 ? 1 : light) * 1000.0f);
-    if (!city_here() || phys_scene_id != SCENE_CUSTOM_LEVEL) return;
+static int city_haze_is(const SkyWeather *sky, float pm[3], float *thick) {
+    float light = 1.0f - sky->night; int l = (int)((light < 0 ? 0 : light > 1 ? 1 : light) * 1000.0f);
+    if (!city_here() || phys_scene_id != SCENE_CUSTOM_LEVEL) return 0;
     float far_ = (float)bigo_haze_far(l), density = 1.98f / (far_ > 100.0f ? far_ : 100.0f), warm = (float)bigo_haze_warm_pm(l) * 0.001f * (1.0f - 0.8f * sky->cover * sky->cover);
     if (density < sky->fog_world_density) density = sky->fog_world_density;
     for (int i = 0; i < 3; i++) pm[i] = sky->fog[i] + (city_tint(6, i) - sky->fog[i]) * warm;
+    *thick = density; return 1;
+}
+static void city_haze(const SkyWeather *sky, const float *cam) {
+    float pm[3], density; if (!city_haze_is(sky, pm, &density)) return;
     const float c[4] = { pm[0], pm[1], pm[2], 1.0f };
     glFogfv(GL_FOG_COLOR, c); glFogf(GL_FOG_DENSITY, density); g_city_fog = density;
+    if (sky->legacy) return;      /* its dome has it already */
     glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_CURRENT_BIT);
     glDisable(GL_FOG); glDisable(GL_TEXTURE_2D); glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE); glDisable(GL_DEPTH_TEST); glDepthMask(GL_FALSE);
     glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glShadeModel(GL_SMOOTH);

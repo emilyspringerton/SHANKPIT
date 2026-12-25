@@ -1233,6 +1233,10 @@ Key traits in the current renderer include:
 - **retro sky and retro lighting systems**
 - **procedural texture hooks**
 - **distance fog / haze tuning per scene**
+- **WEATHER: FULL / LEGACY** (2026-12-25): for a machine that cannot keep up. LEGACY is a clear day whatever the weather is: a plain sky in a
+  few triangles, the sun, the moon and the stars; no clouds, no overcast, rain, storm or lightning, no fog lying on the ground, no wind. Night and day
+  go on. SETTINGS on the main menu, the in-game menu (Esc), or `/weather legacy`; kept in `shankpit_display.cfg`. What it saves: the clouds
+  and the fog. Drawn without a graphics card, a frame takes 20 to 27 % less in overcast and in a storm, and the same as before on a clear day.
 - **weather-driven fog** (`packages/render/sky_weather.c`, 2026-09-27): each weather profile's fog in
   `assets/skybox/default.cfg` becomes a real visibility distance (clear noon ~3000 world units, rain ~850,
   storm ~540, plus dawn radiation fog that burns off by mid-morning). The whole world pass -- fixed-function
@@ -2099,7 +2103,7 @@ if you are crouching when you land a jump you get a speed boost while you slide
 - `F10`: vehicle worklights toggle.
 - `F11`: scene points debug.
 - `F12`: VS0 art direction toggle.
-- `Esc`: in a match, opens the pause menu (RESUME / BULLET HOLES / BRICK DEBRIS / FULLSCREEN / QUIT TO LOBBY;
+- `Esc` (Back on a tablet): in any game, BIG_O too, opens the in-game menu, by keys, mouse or finger; a run in BIG_O stands still behind it (RESUME / WEATHER / BULLET HOLES / BRICK DEBRIS / FULLSCREEN / QUIT TO LOBBY;
   the three toggles persist in `shankpit_display.cfg`); in the lobby, backs out of overlays.
 
 ## System Architecture
