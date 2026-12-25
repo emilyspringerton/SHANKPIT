@@ -27,4 +27,11 @@ int cav_sat(int kind, int kit, int path, int industry, int sociability);
 int cav_val(int kind, int kit, int path, int ambition);
 int cav_hsv(int hue, int sat, int val, int channel);
 
+/* the face, the hair, what they wear and carry; and what a job puts them in (-1: as they are) */
+int cav_tone(int seed, int slot); int cav_tone_pm(int tone, int ch);
+int cav_hair(int seed, int slot, int tone); int cav_hair_pm(int hair, int ch);
+int cav_cut(int seed, int slot, int sex_bias); int cav_carry(int seed, int slot, int path); int cav_top(int seed, int slot);
+int cav_fashion(void); int cav_beard(int seed, int slot, int sex_bias); int cav_patch(int seed, int slot);
+int cav_jobs(void); int cav_job_pm(int job, int part, int ch, int roll); int cav_job_cut(int job, int cut); int cav_job_top(int job, int top, int sex_bias);
+
 #endif

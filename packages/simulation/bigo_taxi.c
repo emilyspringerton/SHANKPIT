@@ -1,6 +1,7 @@
 /* bigo_taxi.c -- see bigo_taxi.h. */
 #include "bigo_run.h"
 #include "../world/bigo_ground.h"
+#include "witness_ai.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -10,6 +11,7 @@
 int taxi_waiting_max(void); int taxi_near_m(void); int taxi_far_m(void); int taxi_gone_m(void); int taxi_every_ms(void); int taxi_rest_ms(void);
 int taxi_tier_pick(int); int taxi_blocks_min(int); int taxi_blocks_max(int); int taxi_ring_cu(void); int taxi_drop_cu(void);
 int taxi_stop_kmh(void); int taxi_drop_kmh(void); int taxi_board_ms(void); int taxi_bye_ms(void); int taxi_time_ms(int, int);
+int folk_fare_fear_u(void); int folk_fare_prey_pct(void); int folk_prey_ms(void);
 int taxi_mood(int); int taxi_xp(int); int taxi_flow(int); int taxi_score(int); int taxi_tip_pct(int); int taxi_cab_pct(int); int taxi_streak_pct(int);
 
 #define UNITS 2.0f                       /* to a metre */
@@ -161,6 +163,26 @@ static void out(BigoFare *f, const BuggyState *b, int glad, const BigoCity *c) {
     f->yaw = atan2f(b->x - f->x, b->z - f->z) * 57.29578f;
 }
 
+/* one of the dead comes: nobody waits for a taxi then. They are a citizen like any other, and run like one */
+static int fright(BigoTaxi *t, BigoFare *f, ServerState *s, unsigned now_ms) {
+    float best = (float)(folk_fare_fear_u() * folk_fare_fear_u()); int by = 0;
+    for (int i = 1; i < MAX_CLIENTS; i++) {
+        const PlayerState *p = &s->players[i];
+        if (!p->active || p->state == STATE_DEAD || fabsf(p->y - f->y) > 9.0f) continue;
+        float d2 = near2(p->x, p->z, f->x, f->z);
+        if (d2 >= best || witness_ai_role_for_player(i) != WITNESS_AI_ROLE_ZOMBIE || witness_ai_zombie_owner(i)) continue;
+        best = d2; by = i;
+    }
+    if (!by) return 0;
+    CitizenAvatar who; witness_ai_person((unsigned)f->look, 0, &who);
+    int id = witness_ai_spawn_person(s, &who, f->x, f->y + 0.2f, f->z, f->yaw, now_ms);
+    if (id <= 0) return 0;                       /* (no room in the street: they stay, and hope) */
+    witness_ai_startle(s, id, s->players[by].x, s->players[by].z, now_ms);
+    if ((int)(roll(t) % 100u) < folk_fare_prey_pct() && !witness_ai_zombie_after_hero(by)) witness_ai_set_prey(by, id, now_ms + (unsigned)folk_prey_ms());
+    rest(t, f->street); f->state = BIGO_FARE_NONE; t->frights++;
+    return id;
+}
+
 void bigo_taxi_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsigned now_ms, float dt) {
     BigoTaxi *t = &r->taxi;
     const PlayerState *h = &s->players[0];
@@ -175,6 +197,7 @@ void bigo_taxi_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsigned now_
     t->x = d >= 0 ? s->buggies[d].x : h->x; t->y = d >= 0 ? s->buggies[d].y : h->y; t->z = d >= 0 ? s->buggies[d].z : h->z;
     t->yaw = d >= 0 ? s->buggies[d].yaw : h->yaw;
     for (int k = 0; k < BIGO_TAXI_RESTS; k++) if (t->rest_ms[k] > 0) t->rest_ms[k] -= ms;
+    int look = (t->look_ms -= ms) <= 0; if (look) t->look_ms = 300;
 
     t->next_ms -= ms;
     if (t->last_ago < 60000) t->last_ago += ms;
@@ -191,6 +214,7 @@ void bigo_taxi_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsigned now_
         f->ms += ms;
         if (f->state == BIGO_FARE_WAITS) {
             if (near2(h->x, h->z, f->stand_x, f->stand_z) > gone * gone) { f->state = BIGO_FARE_NONE; continue; }
+            if (look && fright(t, f, s, now_ms)) continue;
             /* back from a car that is not stopping */
             float want = 0.0f;
             for (int q = 0; q < MAX_BUGGIES; q++) {

@@ -34,6 +34,20 @@ int cav_region_r(int, int, int, int, int);
 int cav_region_g(int, int, int, int, int);
 int cav_region_b(int, int, int, int, int);
 int cav_hsv(int, int, int, int);
+int cav_tone(int, int);
+int cav_tone_pm(int, int);
+int cav_hair(int, int, int);
+int cav_hair_pm(int, int);
+int cav_cut(int, int, int);
+int cav_carry(int, int, int);
+int cav_top(int, int);
+int cav_fashion();
+int cav_beard(int, int, int);
+int cav_patch(int, int);
+int cav_jobs();
+int cav_job_pm(int, int, int, int);
+int cav_job_cut(int, int);
+int cav_job_top(int, int, int);
 
 int cav_mod(int a __attribute__((unused)), int n __attribute__((unused))) {
     if ((n <= 0)) {
@@ -385,6 +399,810 @@ int cav_hsv(int hue __attribute__((unused)), int sat __attribute__((unused)), in
     return cav_region_g(region, p, q, t, v);
     } else {
     return cav_region_b(region, p, q, t, v);
+    }
+    }
+}
+
+int cav_tone(int seed __attribute__((unused)), int slot __attribute__((unused))) {
+    return cav_range(cav_hash(cav_hash(seed, 71), ((slot * 29) + 5)), 0, 6);
+}
+
+int cav_tone_pm(int tone __attribute__((unused)), int ch __attribute__((unused))) {
+    if ((tone == 0)) {
+    if ((ch == 0)) {
+    return 950;
+    } else {
+    if ((ch == 1)) {
+    return 800;
+    } else {
+    return 700;
+    }
+    }
+    } else {
+    if ((tone == 1)) {
+    if ((ch == 0)) {
+    return 900;
+    } else {
+    if ((ch == 1)) {
+    return 720;
+    } else {
+    return 600;
+    }
+    }
+    } else {
+    if ((tone == 2)) {
+    if ((ch == 0)) {
+    return 850;
+    } else {
+    if ((ch == 1)) {
+    return 660;
+    } else {
+    return 520;
+    }
+    }
+    } else {
+    if ((tone == 3)) {
+    if ((ch == 0)) {
+    return 760;
+    } else {
+    if ((ch == 1)) {
+    return 560;
+    } else {
+    return 420;
+    }
+    }
+    } else {
+    if ((tone == 4)) {
+    if ((ch == 0)) {
+    return 620;
+    } else {
+    if ((ch == 1)) {
+    return 430;
+    } else {
+    return 310;
+    }
+    }
+    } else {
+    if ((tone == 5)) {
+    if ((ch == 0)) {
+    return 500;
+    } else {
+    if ((ch == 1)) {
+    return 330;
+    } else {
+    return 235;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 390;
+    } else {
+    if ((ch == 1)) {
+    return 255;
+    } else {
+    return 185;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int cav_hair(int seed __attribute__((unused)), int slot __attribute__((unused)), int tone __attribute__((unused))) {
+    int r __attribute__((unused)) = cav_range(cav_hash(cav_hash(seed, 113), ((slot * 43) + 9)), 0, 99);
+    if ((r >= 86)) {
+    if ((r >= 95)) {
+    return 6;
+    } else {
+    return 5;
+    }
+    } else {
+    if ((tone >= 3)) {
+    if ((r < 62)) {
+    return 0;
+    } else {
+    return 1;
+    }
+    } else {
+    if ((r < 24)) {
+    return 0;
+    } else {
+    if ((r < 46)) {
+    return 1;
+    } else {
+    if ((r < 64)) {
+    return 2;
+    } else {
+    if ((r < 79)) {
+    return 3;
+    } else {
+    return 4;
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int cav_hair_pm(int hair __attribute__((unused)), int ch __attribute__((unused))) {
+    if ((hair == 0)) {
+    if ((ch == 0)) {
+    return 110;
+    } else {
+    if ((ch == 1)) {
+    return 95;
+    } else {
+    return 100;
+    }
+    }
+    } else {
+    if ((hair == 1)) {
+    if ((ch == 0)) {
+    return 220;
+    } else {
+    if ((ch == 1)) {
+    return 150;
+    } else {
+    return 105;
+    }
+    }
+    } else {
+    if ((hair == 2)) {
+    if ((ch == 0)) {
+    return 370;
+    } else {
+    if ((ch == 1)) {
+    return 235;
+    } else {
+    return 135;
+    }
+    }
+    } else {
+    if ((hair == 3)) {
+    if ((ch == 0)) {
+    return 790;
+    } else {
+    if ((ch == 1)) {
+    return 620;
+    } else {
+    return 330;
+    }
+    }
+    } else {
+    if ((hair == 4)) {
+    if ((ch == 0)) {
+    return 590;
+    } else {
+    if ((ch == 1)) {
+    return 230;
+    } else {
+    return 110;
+    }
+    }
+    } else {
+    if ((hair == 5)) {
+    if ((ch == 0)) {
+    return 560;
+    } else {
+    if ((ch == 1)) {
+    return 560;
+    } else {
+    return 580;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 860;
+    } else {
+    if ((ch == 1)) {
+    return 860;
+    } else {
+    return 850;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int cav_cut(int seed __attribute__((unused)), int slot __attribute__((unused)), int sex_bias __attribute__((unused))) {
+    int r __attribute__((unused)) = cav_range(cav_hash(cav_hash(seed, 173), ((slot * 59) + 21)), 0, 99);
+    if ((sex_bias >= 500)) {
+    if ((r < 48)) {
+    return 1;
+    } else {
+    if ((r < 74)) {
+    return 3;
+    } else {
+    if ((r < 88)) {
+    return 0;
+    } else {
+    return 2;
+    }
+    }
+    }
+    } else {
+    if ((r < 46)) {
+    return 0;
+    } else {
+    if ((r < 72)) {
+    return 4;
+    } else {
+    if ((r < 90)) {
+    return 2;
+    } else {
+    return 1;
+    }
+    }
+    }
+    }
+}
+
+int cav_carry(int seed __attribute__((unused)), int slot __attribute__((unused)), int path __attribute__((unused))) {
+    int r __attribute__((unused)) = cav_range(cav_hash(cav_hash(seed, 211), ((slot * 37) + 33)), 0, 99);
+    if ((path == 3)) {
+    if ((r < 62)) {
+    return 1;
+    } else {
+    return 2;
+    }
+    } else {
+    if ((r < 40)) {
+    return 0;
+    } else {
+    if ((r < 68)) {
+    return 1;
+    } else {
+    return 2;
+    }
+    }
+    }
+}
+
+int cav_top(int seed __attribute__((unused)), int slot __attribute__((unused))) {
+    return cav_range(cav_hash(cav_hash(seed, 251), ((slot * 61) + 3)), 0, 2);
+}
+
+int cav_fashion(void) {
+    return 1;
+}
+
+int cav_beard(int seed __attribute__((unused)), int slot __attribute__((unused)), int sex_bias __attribute__((unused))) {
+    int r __attribute__((unused)) = cav_range(cav_hash(cav_hash(seed, 307), ((slot * 23) + 41)), 0, 99);
+    if ((sex_bias >= 460)) {
+    return 0;
+    } else {
+    if ((r < 26)) {
+    return 0;
+    } else {
+    if ((r < 40)) {
+    return 1;
+    } else {
+    if ((r < 68)) {
+    return 2;
+    } else {
+    return 3;
+    }
+    }
+    }
+    }
+}
+
+int cav_patch(int seed __attribute__((unused)), int slot __attribute__((unused))) {
+    int r __attribute__((unused)) = cav_range(cav_hash(cav_hash(seed, 401), ((slot * 19) + 13)), 0, 99);
+    if ((r < 8)) {
+    return 1;
+    } else {
+    if ((r < 16)) {
+    return 2;
+    } else {
+    return 0;
+    }
+    }
+}
+
+int cav_jobs(void) {
+    return 7;
+}
+
+int cav_job_pm(int job __attribute__((unused)), int part __attribute__((unused)), int ch __attribute__((unused)), int roll __attribute__((unused))) {
+    if ((job == 1)) {
+    if ((part == 0)) {
+    int __case0 __attribute__((unused)) = (roll % 6);
+    if ((__case0 == 0)) {
+    if ((ch == 0)) {
+    return 860;
+    } else {
+    if ((ch == 1)) {
+    return 880;
+    } else {
+    return 920;
+    }
+    }
+    } else {
+    if ((__case0 == 1)) {
+    if ((ch == 0)) {
+    return 560;
+    } else {
+    if ((ch == 1)) {
+    return 690;
+    } else {
+    return 860;
+    }
+    }
+    } else {
+    if ((__case0 == 2)) {
+    if ((ch == 0)) {
+    return 880;
+    } else {
+    if ((ch == 1)) {
+    return 780;
+    } else {
+    return 760;
+    }
+    }
+    } else {
+    if ((__case0 == 3)) {
+    if ((ch == 0)) {
+    return 720;
+    } else {
+    if ((ch == 1)) {
+    return 820;
+    } else {
+    return 740;
+    }
+    }
+    } else {
+    if ((__case0 == 4)) {
+    if ((ch == 0)) {
+    return 540;
+    } else {
+    if ((ch == 1)) {
+    return 560;
+    } else {
+    return 640;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 900;
+    } else {
+    if ((ch == 1)) {
+    return 860;
+    } else {
+    return 720;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((part == 1)) {
+    int __case1 __attribute__((unused)) = (roll % 3);
+    if ((__case1 == 0)) {
+    if ((ch == 0)) {
+    return 170;
+    } else {
+    if ((ch == 1)) {
+    return 190;
+    } else {
+    return 270;
+    }
+    }
+    } else {
+    if ((__case1 == 1)) {
+    if ((ch == 0)) {
+    return 240;
+    } else {
+    if ((ch == 1)) {
+    return 240;
+    } else {
+    return 260;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 480;
+    } else {
+    if ((ch == 1)) {
+    return 420;
+    } else {
+    return 330;
+    }
+    }
+    }
+    }
+    } else {
+    int __case2 __attribute__((unused)) = (roll % 5);
+    if ((__case2 == 0)) {
+    if ((ch == 0)) {
+    return 720;
+    } else {
+    if ((ch == 1)) {
+    return 140;
+    } else {
+    return 160;
+    }
+    }
+    } else {
+    if ((__case2 == 1)) {
+    if ((ch == 0)) {
+    return 160;
+    } else {
+    if ((ch == 1)) {
+    return 300;
+    } else {
+    return 620;
+    }
+    }
+    } else {
+    if ((__case2 == 2)) {
+    if ((ch == 0)) {
+    return 180;
+    } else {
+    if ((ch == 1)) {
+    return 480;
+    } else {
+    return 380;
+    }
+    }
+    } else {
+    if ((__case2 == 3)) {
+    if ((ch == 0)) {
+    return 820;
+    } else {
+    if ((ch == 1)) {
+    return 560;
+    } else {
+    return 160;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 420;
+    } else {
+    if ((ch == 1)) {
+    return 240;
+    } else {
+    return 520;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((job == 2)) {
+    if ((part == 0)) {
+    if ((ch == 0)) {
+    return 130;
+    } else {
+    if ((ch == 1)) {
+    return 160;
+    } else {
+    return 260;
+    }
+    }
+    } else {
+    if ((part == 1)) {
+    if ((ch == 0)) {
+    return 80;
+    } else {
+    if ((ch == 1)) {
+    return 85;
+    } else {
+    return 110;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 950;
+    } else {
+    if ((ch == 1)) {
+    return 780;
+    } else {
+    return 260;
+    }
+    }
+    }
+    }
+    } else {
+    if ((job == 3)) {
+    if ((part == 0)) {
+    if ((ch == 0)) {
+    return 80;
+    } else {
+    if ((ch == 1)) {
+    return 440;
+    } else {
+    return 460;
+    }
+    }
+    } else {
+    if ((part == 1)) {
+    if ((ch == 0)) {
+    return 90;
+    } else {
+    if ((ch == 1)) {
+    return 100;
+    } else {
+    return 130;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 960;
+    } else {
+    if ((ch == 1)) {
+    return 940;
+    } else {
+    return 880;
+    }
+    }
+    }
+    }
+    } else {
+    if ((job == 4)) {
+    if ((part == 0)) {
+    int __case3 __attribute__((unused)) = (roll % 3);
+    if ((__case3 == 0)) {
+    if ((ch == 0)) {
+    return 660;
+    } else {
+    if ((ch == 1)) {
+    return 420;
+    } else {
+    return 480;
+    }
+    }
+    } else {
+    if ((__case3 == 1)) {
+    if ((ch == 0)) {
+    return 420;
+    } else {
+    if ((ch == 1)) {
+    return 480;
+    } else {
+    return 400;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 700;
+    } else {
+    if ((ch == 1)) {
+    return 620;
+    } else {
+    return 500;
+    }
+    }
+    }
+    }
+    } else {
+    if ((part == 1)) {
+    if ((ch == 0)) {
+    return 180;
+    } else {
+    if ((ch == 1)) {
+    return 170;
+    } else {
+    return 200;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 940;
+    } else {
+    if ((ch == 1)) {
+    return 900;
+    } else {
+    return 820;
+    }
+    }
+    }
+    }
+    } else {
+    if ((job == 5)) {
+    if ((part == 0)) {
+    int __case4 __attribute__((unused)) = (roll % 2);
+    if ((__case4 == 0)) {
+    if ((ch == 0)) {
+    return 150;
+    } else {
+    if ((ch == 1)) {
+    return 155;
+    } else {
+    return 185;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 230;
+    } else {
+    if ((ch == 1)) {
+    return 215;
+    } else {
+    return 205;
+    }
+    }
+    }
+    } else {
+    if ((part == 1)) {
+    if ((ch == 0)) {
+    return 130;
+    } else {
+    if ((ch == 1)) {
+    return 135;
+    } else {
+    return 160;
+    }
+    }
+    } else {
+    int __case5 __attribute__((unused)) = (roll % 3);
+    if ((__case5 == 0)) {
+    if ((ch == 0)) {
+    return 740;
+    } else {
+    if ((ch == 1)) {
+    return 90;
+    } else {
+    return 110;
+    }
+    }
+    } else {
+    if ((__case5 == 1)) {
+    if ((ch == 0)) {
+    return 820;
+    } else {
+    if ((ch == 1)) {
+    return 660;
+    } else {
+    return 220;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 120;
+    } else {
+    if ((ch == 1)) {
+    return 260;
+    } else {
+    return 560;
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((job == 6)) {
+    if ((part == 0)) {
+    int __case6 __attribute__((unused)) = (roll % 4);
+    if ((__case6 == 0)) {
+    if ((ch == 0)) {
+    return 740;
+    } else {
+    if ((ch == 1)) {
+    return 200;
+    } else {
+    return 180;
+    }
+    }
+    } else {
+    if ((__case6 == 1)) {
+    if ((ch == 0)) {
+    return 160;
+    } else {
+    if ((ch == 1)) {
+    return 440;
+    } else {
+    return 300;
+    }
+    }
+    } else {
+    if ((__case6 == 2)) {
+    if ((ch == 0)) {
+    return 200;
+    } else {
+    if ((ch == 1)) {
+    return 340;
+    } else {
+    return 620;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 860;
+    } else {
+    if ((ch == 1)) {
+    return 560;
+    } else {
+    return 140;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((part == 1)) {
+    if ((ch == 0)) {
+    return 210;
+    } else {
+    if ((ch == 1)) {
+    return 220;
+    } else {
+    return 270;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 940;
+    } else {
+    if ((ch == 1)) {
+    return 920;
+    } else {
+    return 860;
+    }
+    }
+    }
+    }
+    } else {
+    return -1;
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int cav_job_cut(int job __attribute__((unused)), int cut __attribute__((unused))) {
+    return ((job == 0) ? cut : (((job == 2) || (job == 5)) ? 2 : ((cut == 2) ? 0 : cut)));
+}
+
+int cav_job_top(int job __attribute__((unused)), int top __attribute__((unused)), int sex_bias __attribute__((unused))) {
+    if ((job == 1)) {
+    if ((sex_bias < 500)) {
+    return 3;
+    } else {
+    return 2;
+    }
+    } else {
+    if ((job == 2)) {
+    return 5;
+    } else {
+    if ((job == 3)) {
+    return 1;
+    } else {
+    if ((job == 4)) {
+    if ((sex_bias < 500)) {
+    return 3;
+    } else {
+    return 1;
+    }
+    } else {
+    if ((job == 5)) {
+    return 4;
+    } else {
+    if ((job == 6)) {
+    return 6;
+    } else {
+    return top;
+    }
+    }
+    }
+    }
     }
     }
 }

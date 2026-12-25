@@ -277,6 +277,7 @@ typedef struct {
     int men_on, men_due, men_squads;           /* alive on the street (drivers too), still walking in, squads sent */
     unsigned next_men_ms;
     int citizens_killed, men_killed, men_shots;
+    int turned;                                /* people who were bitten, and got up again */
     int hp_men;                                /* the hero's last hit was a Man's bullet, or his blade */
     int blades;                                /* how many in a hundred of The Men carry a katana: 0 what the rules say, -1 nobody (the bot, a debug view) */
     int blade_hurt;                            /* a Man's blade has just been in him (sword_world.h) */

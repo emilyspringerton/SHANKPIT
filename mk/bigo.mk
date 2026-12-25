@@ -202,3 +202,12 @@ regen-bigo-duck-rules:
 	scripts/gen_bigo_duck_rules.sh
 regen-sword-legend-rules:
 	scripts/gen_sword_legend_rules.sh
+
+# People and the dead (witness_ai.c, bigo_taxi.c, PARENA folk_rules): who runs, who is bitten and gets up again, fares, pairs. Seconds.
+.PHONY: test-bigo-people regen-folk-rules
+PEOPLE_SRC = packages/simulation/bigo_people_test.c $(filter-out packages/simulation/bigo_story_play_test.c,$(STORY_PLAY_SRC))
+test-bigo-people: | $(BIN_DIR)
+	$(CC) -O2 -g -w $(INCLUDES) $(PEOPLE_SRC) -o $(BIN_DIR)/bigo_people_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_people_test | grep -v '^\['; exit $${PIPESTATUS:-0}
+regen-folk-rules:
+	scripts/gen_folk_rules.sh

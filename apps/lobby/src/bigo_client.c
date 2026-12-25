@@ -19,6 +19,7 @@ int gluProject(GLdouble ox, GLdouble oy, GLdouble oz, const GLdouble *model, con
 #include <GL/glu.h>
 #endif
 #include <math.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -239,6 +240,9 @@ static void draw_brood(const BigoRun *r, const BigoClone *cl, int k, unsigned no
     float rise = now_ms - cl->born_ms < 600u ? (float)(now_ms - cl->born_ms) / 600.0f : 1.0f, bit = cl->next_bite_ms > now_ms ? (float)(cl->next_bite_ms - now_ms) / 900.0f : 0.0f;
     BigoBodyPose q = { .id = MAX_CLIENTS + k, .x = cl->x, .y = cl->y, .z = cl->z, .now_ms = now_ms, .attack = bit > 0.6f ? (bit - 0.6f) * 2.5f : 0.0f,
                        .scale = (float)bigo_strain_size_pct(cl->strain) / 100.0f, .light = 1.0f, .rim = { 0.25f, 0.85f, 1.0f, 1.0f } };
+    static struct { unsigned key; CitizenAvatar a; } who[BIGO_CLONES_MAX];                    /* yours were people too */
+    unsigned key = (cl->born_ms ^ (unsigned)k * 977u) | 1u; if (who[k].key != key) { who[k].key = key; witness_ai_person(key, 0, &who[k].a); }
+    q.who = &who[k].a;
     bigo_throw_pose(r, MAX_CLIENTS + k, now_ms, &q.lift, &q.tumble);
     glPushMatrix();
     glTranslatef(cl->x, cl->y - (1.0f - rise) * 6.0f, cl->z);
@@ -329,6 +333,16 @@ void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float
     glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     float pulse = 0.5f + 0.5f * sinf((float)now_ms * 0.005f);
     bigo_taxi_draw_world(r, c, now_ms); bigo_job_draw_world(r, c, now_ms);
+    {   /* SHANKPIT_BIGO_PEOPLESHOW=1..3 (a debug view): people in a row, 17 to the north of where you came to stand, looking at you */
+        static const char *show; static int asked; static float px = 1e9f, pz;
+        if (!asked) { asked = 1; show = getenv("SHANKPIT_BIGO_PEOPLESHOW"); }
+        if (show && r->phase == BIGO_PHASE_PLAY) {
+            float y = hy;
+            if ((hx - px) * (hx - px) + (hz - pz) * (hz - pz) > 900.0f) { px = hx; pz = hz; }
+            if (c) bigo_city_street_y(c, px, pz - 17.0f, &y);
+            glPushMatrix(); glTranslatef(px, y, pz - 17.0f); bigo_bodies_show(atoi(show), now_ms); glPopMatrix();
+        }
+    }
     /* pickups: scrap crates, and the shrines on the rooftops with a column of light you can see across the city */
     if (c) {
         for (int k = 0; k < c->pickup_count; k++) {

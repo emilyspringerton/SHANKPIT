@@ -49,6 +49,7 @@ cc_library(
         "hammer_tower.c",  # WPN_HAMMER's E power: the mini tower (needs witness_ai's own role/combat queries)
         "bioslurry.c",  # what a killed zombie leaves, and the DNA the lab reads off it
         "citizen_life.c",  # citizens' own personas/paths/secrets
+        "folk_rules.c",  # PARENA-generated (folk_rules.prn) -- people and the dead
         "zombie_taxonomy.c",  # zombie classes/levels/stats/DNA
         "npc_archetype.c",
         "witness_ai.c",

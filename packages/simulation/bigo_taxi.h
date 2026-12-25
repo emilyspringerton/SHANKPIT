@@ -20,7 +20,7 @@ enum { BIGO_TAXI_PAID = 1, BIGO_TAXI_LATE, BIGO_TAXI_LOST };          /* how the
 typedef struct {
     int state;                         /* BIGO_FARE_* */
     int tier;                          /* 1 red, close; 2 yellow; 3 green, far */
-    int look;                          /* whose clothes */
+    int look;                          /* who it is (witness_ai_person) */
     int glad;                          /* LEAVES: they waved, or they shook a fist */
     unsigned street;                   /* the street they stand in */
     float stand_x, stand_y, stand_z;   /* at the kerb */
@@ -44,6 +44,7 @@ typedef struct {
     int done, streak, best_streak, late, lost, xp, score;     /* this run's */
     int last, last_xp, last_mood, last_ago;                    /* how the last one ended: BIGO_TAXI_*, and how long ago (ms; it waits for a card) */
     int next_ms;                       /* until the next one steps out */
+    int frights, look_ms;              /* how many ran from the dead instead; until they look round for some */
     int opened;                        /* the first has been put near the start */
     unsigned rng;
     unsigned rest[BIGO_TAXI_RESTS]; int rest_ms[BIGO_TAXI_RESTS], rest_head;

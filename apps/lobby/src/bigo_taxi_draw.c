@@ -1,5 +1,6 @@
 /* bigo_taxi_draw.c -- see bigo_taxi_draw.h. */
 #include "bigo_taxi_draw.h"
+#include "../../../packages/simulation/witness_ai.h"
 #include "bigo_client.h"
 #include "bigo_bodies.h"
 #include "game_hud.h"
@@ -92,9 +93,12 @@ void bigo_taxi_draw_world(const BigoRun *r, const BigoCity *c, unsigned now_ms) 
         if (f->state != BIGO_FARE_RIDES) {
             float dx = t->x - f->x, dz = t->z - f->z, near_ = sqrtf(dx * dx + dz * dz);
             int hail = f->state == BIGO_FARE_WAITS, keen = hail && t->at_wheel && !t->riding && near_ < 90.0f;
-            BigoBodyPose q = { .id = MAX_CLIENTS + 32 + k, .x = f->x, .y = f->y, .z = f->z, .now_ms = now_ms, .scale = 1.0f, .light = 1.0f, .look = f->look,
+            BigoBodyPose q = { .id = MAX_CLIENTS + 32 + k, .x = f->x, .y = f->y, .z = f->z, .now_ms = now_ms, .scale = 1.0f, .light = 1.0f, 
                                .airborne = f->state == BIGO_FARE_BOARDS, .wave = hail && !t->riding ? 1.0f : f->state == BIGO_FARE_LEAVES && f->ms < 1200 ? 1.0f : 0.0f,
                                .lift = f->state == BIGO_FARE_LEAVES && !f->glad && f->ms < 1200 ? 0.8f : 0.0f };
+            static struct { int look; CitizenAvatar a; } who[BIGO_FARES_MAX];                 /* the same people as everybody in the street */
+            if (who[k].look != f->look + 1) { who[k].look = f->look + 1; witness_ai_person((unsigned)f->look, 0, &who[k].a); }
+            q.who = &who[k].a;
             float hop = keen ? fabsf(sinf(turn * 2.2f + (float)k)) * 0.9f : 0.0f;
             glPushMatrix();
             glTranslatef(f->x, f->y + hop, f->z);

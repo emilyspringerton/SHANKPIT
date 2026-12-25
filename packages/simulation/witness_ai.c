@@ -58,6 +58,9 @@ typedef struct {
     float search_x, search_z;
     int blade, blade_key, blade_guard;                   /* a swordsman; the cut of the hero's he has made up his mind about; the side he will guard + 1, 0 = none */
     unsigned int cut_ms, up_ms, read_ms, keep_ms;        /* his next cut; when he lets this one go; when he has read yours; how long he keeps his guard */
+    unsigned int turn_ms;                                /* bitten to death: gets up again then, as one of them */
+    unsigned int run_ms, fright_ms; float run_dx, run_dz;/* runs until then, that way; since when it is its own fright and not somebody else's */
+    int buddy1;                                          /* out with: that slot + 1, 0 = nobody */
     CitizenLife life; /* this citizen's own persona/path/spy secret (citizen_life.h) */
     CitizenAvatar avatar; /* its body and wardrobe, derived from that persona (citizen_avatar.h) */
     int men_last_target_pid; /* The Men only (brain.archetype == NPC_ARCHETYPE_THE_MEN): the
@@ -100,6 +103,8 @@ typedef struct {
     int pher_owner_pid1;         /* player_id+1 whose canister recruited this zombie, 0 = none */
     unsigned int pher_grace_until_ms; /* ...and the fading memory that spares that player until here */
     unsigned int held_until_ms;  /* witness_ai_hold */
+    CitizenAvatar who;           /* who it was */
+    unsigned int person_ms;      /* next looks round for somebody */
     unsigned int look_ms; int sees;   /* STORY's noses: the next look for a clear line, and what the last one found */
 } WitnessAiZombie;
 
@@ -160,6 +165,10 @@ static WitnessFoeFn g_wai_foe = NULL;
 void witness_ai_set_foe_hook(WitnessFoeFn fn) { g_wai_foe = fn; }
 void witness_ai_set_route_hook(WitnessRouteFn fn) { g_route_hook = fn; }
 /* the bearing a chaser takes: straight at (dx, dz) away, or the host's next waypoint */
+/* PARENA folk_rules.prn: people, and what the dead want with them */
+int folk_sees_u(void); int folk_hears_u(void); int folk_run_pct(int); int folk_calm_ms(void); int folk_shout_u(void);
+int folk_prey_look_ms(void); int folk_prey_u(void); int folk_prey_pct(int); int folk_prey_ms(void); int folk_turn_ms(int); int folk_rise_ms(void);
+int folk_pair_pct(void); int folk_pair_gap_cu(void);
 static float wai_chase_bearing(const PlayerState *zp, float dx, float dz) {
     float wx, wz;
     if (g_route_hook && g_route_hook(zp->x, zp->y, zp->z, zp->x + dx, zp->z + dz, &wx, &wz)) { dx = wx - zp->x; dz = wz - zp->z; }
@@ -185,6 +194,7 @@ static WitnessCityOrders g_orders;
 static int g_orders_on;
 static float g_men_goal_x, g_men_goal_z;     /* where The Men are making for: the hero */
 static int g_civ_turn;
+static int g_turned[8], g_turned_n;                      /* those who have got up again since the host last asked */
 static unsigned int g_man_held_ms[MAX_CLIENTS];
 void witness_ai_hold_man(int pid, unsigned int until_ms) { if (pid > 0 && pid < MAX_CLIENTS) g_man_held_ms[pid] = until_ms; }
 static unsigned char g_ai_killed[MAX_CLIENTS];
@@ -451,6 +461,7 @@ void witness_ai_reset(unsigned int seed, unsigned int now_ms) {
        witness_sim_init's own internal loops have at least one valid player index. */
     witness_sim_init(&g_sim, seed, 1, g_sim_log);
     memset(g_citizens, 0, sizeof(g_citizens));
+    g_turned_n = 0;
     memset(g_zombies, 0, sizeof(g_zombies));
     memset(g_giant_bugs, 0, sizeof(g_giant_bugs));
     memset(g_birds, 0, sizeof(g_birds));
@@ -538,6 +549,7 @@ static int spawn_human(ServerState *s, NpcArchetype archetype, int zone, int bas
     c->notice_ms = 0; c->face_x = c->face_z = 0;
     c->last_melee_ms = c->dead_ms = c->look_ms = c->eyes_ms = c->shot_ms = c->search_ms = 0;
     c->blade = c->blade_key = c->blade_guard = 0; c->cut_ms = c->up_ms = c->read_ms = c->keep_ms = 0;
+    c->turn_ms = c->run_ms = c->fright_ms = 0; c->run_dx = c->run_dz = 0; c->buddy1 = 0;
     if (g_orders_on && archetype == NPC_ARCHETYPE_THE_MEN && g_orders.men_hp > 0) s->players[slot].health = g_orders.men_hp;
     if (g_orders_on && archetype == NPC_ARCHETYPE_THE_MEN && g_orders.blade_pct > 0 && (int)(zrand() % 100u) < g_orders.blade_pct) {
         c->blade = 1;
@@ -584,7 +596,7 @@ void witness_ai_puppets(int on) {
 }
 WitnessAiPuppet *witness_ai_puppet(int player_id) { return g_puppets_on && player_id >= 0 && player_id < MAX_CLIENTS ? &g_puppets[player_id] : NULL; }
 void witness_ai_look(int player_id, WitnessAiPuppet *out) {
-    ZombieProfile z; const CitizenAvatar *av = witness_ai_citizen_avatar(player_id);
+    ZombieProfile z; const CitizenAvatar *av = witness_ai_looks(player_id);
     memset(out, 0, sizeof *out);
     out->role1 = witness_ai_role_for_player(player_id) + 1;
     if (av) out->avatar = *av;
@@ -1012,7 +1024,8 @@ int witness_ai_spawn_zombie(ServerState *s, float x, float y, float z, unsigned 
     zc->held_until_ms = 0;
     zc->prey_pid1 = zc->grudge_pid1 = 0;   /* 2026-12-22: a new body kept the last one's prey -- often its own reused slot, and
                                               it bit itself to death ("zombie 10 bit 10") */
-    zc->look_ms = 0; zc->sees = 0;
+    zc->look_ms = 0; zc->sees = 0; zc->person_ms = now_ms + (unsigned int)(slot % 7) * 230u;
+    witness_ai_person((unsigned int)(slot + 1) * 40503u ^ now_ms, 0, &zc->who);
     zc->prey_until_ms = zc->grudge_until_ms = zc->last_prey_bite_ms = 0;
     zombie_state_init(&zc->zstate, now_ms);
     /* A real body, not one monster: class and level rolled from the slot and the clock, weighted
@@ -1793,6 +1806,10 @@ void witness_ai_alert_horde(ServerState *s, int who, float radius, unsigned int 
     wai_pack_alert(s, &s->players[who], radius, until_ms, now_ms);
 }
 
+int witness_ai_zombie_prey(int player_id) {
+    for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++) if (g_zombies[i].active && g_zombies[i].player_id == player_id) return g_zombies[i].prey_pid1 > 1 ? g_zombies[i].prey_pid1 - 1 : 0;
+    return 0;
+}
 int witness_ai_zombie_has_prey(int player_id) {
     if (g_puppets_on) { const WitnessAiPuppet *q = puppet(player_id); return q && q->prey; }
     WitnessAiZombie *z = wai_zombie_by_pid(player_id);
@@ -1850,6 +1867,78 @@ const CitizenAvatar *witness_ai_citizen_avatar(int player_id) {
         return &g_citizens[i].avatar;
     }
     return NULL;
+}
+
+const CitizenAvatar *witness_ai_looks(int player_id) {
+    if (g_puppets_on) { const WitnessAiPuppet *q = puppet(player_id); return q && q->role1 && q->avatar.height_mm ? &q->avatar : NULL; }
+    const CitizenAvatar *a = witness_ai_citizen_avatar(player_id);
+    for (int i = 0; !a && i < WITNESS_AI_MAX_ZOMBIES; i++) if (g_zombies[i].active && g_zombies[i].player_id == player_id) a = &g_zombies[i].who;
+    return a;
+}
+
+void witness_ai_person(unsigned int who, int job, CitizenAvatar *out) {
+    CitizenLife l; int slot = (int)(who % 61u);
+    citizen_life_roll(&l, who * 2654435761u ^ 0x5EE0u, slot, 25, 40, 0.0f, 0.0f);
+    citizen_avatar_build(out, l.rng, slot, l.path, l.industry, l.commerce, l.ambition, l.bravery, l.sociability);
+    citizen_avatar_dress(out, job, (int)((who * 40503u >> 7) & 0xffffu));
+}
+
+static WitnessAiCitizen *wai_citizen_by_pid(int pid) {
+    for (int i = 0; i < WITNESS_AI_MAX_CITIZENS; i++) if (g_citizens[i].active && g_citizens[i].player_id == pid) return &g_citizens[i];
+    return NULL;
+}
+int witness_ai_spawn_person(ServerState *s, const CitizenAvatar *who, float x, float y, float z, float yaw, unsigned int now_ms) {
+    int id = witness_ai_spawn_citizen(s, ZONE_PUBLIC, 45, 25, x, y, z, now_ms);
+    if (id <= 0) return -1;
+    s->players[id].yaw = yaw;
+    wai_citizen_by_pid(id)->avatar = *who;
+    return id;
+}
+int witness_ai_poll_turned(void) {
+    if (!g_turned_n) return 0;
+    int id = g_turned[0]; g_turned_n--; memmove(g_turned, g_turned + 1, sizeof g_turned[0] * (size_t)g_turned_n);
+    return id;
+}
+int witness_ai_spawn_turned(ServerState *s, const CitizenAvatar *who, float x, float y, float z, float yaw, unsigned int now_ms) {
+    int id = witness_ai_spawn_zombie(s, x, y, z, now_ms);
+    if (id <= 0) return -1;
+    for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++) if (g_zombies[i].active && g_zombies[i].player_id == id) {
+        g_zombies[i].who = *who; g_zombies[i].zstate.mood = ZOMBIE_MOOD_HUNTING; g_zombies[i].held_until_ms = now_ms + (unsigned int)folk_rise_ms();
+    }
+    s->players[id].yaw = yaw;
+    if (g_turned_n < (int)(sizeof g_turned / sizeof g_turned[0])) g_turned[g_turned_n++] = id;
+    return id;
+}
+void witness_ai_set_prey(int zombie_id, int victim_id, unsigned int until_ms) {
+    WitnessAiZombie *z = NULL;
+    for (int i = 0; i < WITNESS_AI_MAX_ZOMBIES; i++) if (g_zombies[i].active && g_zombies[i].player_id == zombie_id) z = &g_zombies[i];
+    if (!z || victim_id < 0 || victim_id >= MAX_CLIENTS) return;
+    z->prey_pid1 = victim_id + 1; z->prey_until_ms = until_ms;
+    if (z->zstate.mood < ZOMBIE_MOOD_HUNTING) z->zstate.mood = ZOMBIE_MOOD_HUNTING;
+}
+void witness_ai_startle(const ServerState *s, int player_id, float from_x, float from_z, unsigned int now_ms) {
+    WitnessAiCitizen *c = wai_citizen_by_pid(player_id);
+    if (!c) return;
+    c->fright_ms = now_ms; c->run_ms = now_ms + (unsigned int)folk_calm_ms();
+    c->run_dx = s->players[player_id].x - from_x; c->run_dz = s->players[player_id].z - from_z;
+}
+int witness_ai_running(int player_id) { const WitnessAiCitizen *c = wai_citizen_by_pid(player_id); return c && c->run_ms && (int)(c->run_ms - g_wai_now) > 0; }
+int witness_ai_buddy(int player_id) { const WitnessAiCitizen *c = wai_citizen_by_pid(player_id); return c && c->buddy1 ? c->buddy1 - 1 : 0; }
+
+/* the bitten get up. The body goes, and one of the dead stands where it lay */
+static void wai_turn(ServerState *s, unsigned int now_ms) {
+    for (int i = 0; i < WITNESS_AI_MAX_CITIZENS; i++) {
+        WitnessAiCitizen *c = &g_citizens[i];
+        if (!c->active || !c->turn_ms || (int)(now_ms - c->turn_ms) < 0) continue;
+        const PlayerState *p = &s->players[c->player_id];
+        c->turn_ms = 0;
+        if (!p->active || p->state != STATE_DEAD) continue;
+        CitizenAvatar who = c->avatar; float x = p->x, y = p->y, z = p->z, yaw = p->yaw;
+        int room = 0; for (int k = 0; k < WITNESS_AI_MAX_ZOMBIES; k++) room |= !g_zombies[k].active;
+        if (!room) continue;
+        deactivate_managed_player(s, c->player_id);
+        witness_ai_spawn_turned(s, &who, x, y, z, yaw, now_ms);
+    }
 }
 
 const CitizenLife *witness_ai_citizen_life(int player_id) {
@@ -2113,6 +2202,22 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
             int hungry_or_angry = zombies_pheromone_should_hunt((int)(z->zstate.hunger * 1000.0f),
                                                                (int)(z->zstate.aggression * 1000.0f));
             int grudge = z->grudge_pid1 && (int)(z->grudge_until_ms - now_ms) > 0;
+            /* somebody walks by: now and then that is what it wants */
+            if (!z->prey_pid1 && s->game_mode == MODE_ZOMBIES && (int)(now_ms - z->person_ms) >= 0) {
+                z->person_ms = now_ms + (unsigned int)folk_prey_look_ms();
+                int near_one = 0; float best = (float)(folk_prey_u() * folk_prey_u());
+                for (int ci = 0; ci < WITNESS_AI_MAX_CITIZENS; ci++) {
+                    if (!g_citizens[ci].active) continue;
+                    PlayerState *o = &s->players[g_citizens[ci].player_id];
+                    float ox = o->x - zp->x, oz = o->z - zp->z, d2 = ox * ox + oz * oz;
+                    if (o->state == STATE_DEAD || o->in_vehicle || o->scene_id != zp->scene_id || fabsf(o->y - zp->y) > 9.0f || d2 >= best) continue;
+                    best = d2; near_one = g_citizens[ci].player_id;
+                }
+                if (near_one && (int)(zrand() % 100u) < folk_prey_pct(g_noses_on)) {
+                    z->prey_pid1 = near_one + 1; z->prey_until_ms = now_ms + (unsigned int)folk_prey_ms();
+                    if (z->zstate.mood < ZOMBIE_MOOD_HUNTING) z->zstate.mood = ZOMBIE_MOOD_HUNTING;
+                }
+            }
             if (!grudge) z->grudge_pid1 = 0;
             if (z->prey_pid1) {
                 PlayerState *pp = &s->players[z->prey_pid1 - 1];
@@ -2326,6 +2431,8 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
             zombie_get_agitated(&vz->zstate, now_ms);
         }
         if (killed) {
+            WitnessAiCitizen *was = wai_citizen_by_pid(vpid);
+            if (was) was->turn_ms = now_ms + (unsigned int)folk_turn_ms((int)(zrand() % 100u));
             z->prey_pid1 = 0;
             z->zstate.hunger -= 0.3f;
             if (z->zstate.hunger < 0.0f) z->zstate.hunger = 0.0f;
@@ -2349,8 +2456,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
             continue;
         }
 
-        float best_d2 = WITNESS_AI_CITIZEN_FLEE_RADIUS * WITNESS_AI_CITIZEN_FLEE_RADIUS;
-        float away_dx = 0.0f, away_dz = 0.0f;
+        float away_dx = 0.0f, away_dz = 0.0f, best = 1.0e9f;
         int fleeing = 0;
         /* Any hunting zombie, not just one inside flee range: citizen_actor.h's policy wants to know
            how close the nearest problem is even when the body is not running from it yet. -1 = none. */
@@ -2359,32 +2465,82 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
            the line of a swing, a cover keeps the zombie in front while it gives ground, and a
            retreat turns away from it. Distance alone cannot express any of those. */
         float nearest_dx = 0.0f, nearest_dz = 0.0f;
+        /* The street (PARENA folk_rules): one that hunts is heard from a long way off, and one that only stands there is reason enough
+           from nearer. (Until 2026-12-25 they let a quiet one walk right up to them, and STORY's are quiet nearly always.) */
+        int street = s->game_mode == MODE_ZOMBIES;
+        float hears = street ? (float)folk_hears_u() : WITNESS_AI_CITIZEN_FLEE_RADIUS, sees = street ? (float)folk_sees_u() : 0.0f;
         for (int zi = 0; zi < WITNESS_AI_MAX_ZOMBIES; zi++) {
             WitnessAiZombie *z = &g_zombies[zi];
             if (!z->active) continue;
-            if (z->zstate.mood != ZOMBIE_MOOD_HUNTING && z->zstate.mood != ZOMBIE_MOOD_FRENZIED) continue;
+            int hunts = z->zstate.mood == ZOMBIE_MOOD_HUNTING || z->zstate.mood == ZOMBIE_MOOD_FRENZIED;
+            if (!hunts && !street) continue;
             PlayerState *zp = &s->players[z->player_id];
             if (zp->state == STATE_DEAD || zp->scene_id != cp->scene_id) continue;
             float dx = cp->x - zp->x, dz = cp->z - zp->z;
-            float d2 = dx * dx + dz * dz;
-            if (nearest_d2 < 0.0f || d2 < nearest_d2) {
+            float d2 = dx * dx + dz * dz, reach = hunts ? hears : sees;
+            if (hunts && (nearest_d2 < 0.0f || d2 < nearest_d2)) {
                 nearest_d2 = d2;
                 nearest_dx = -dx;   /* dx above is citizen - zombie; the actor wants TOWARD it */
                 nearest_dz = -dz;
             }
-            if (d2 <= best_d2) { best_d2 = d2; away_dx = dx; away_dz = dz; fleeing = 1; }
+            if (d2 > reach * reach) continue;
+            /* away from all of them, the nearest most */
+            float d = sqrtf(d2) + 0.1f; away_dx += dx / (d * d); away_dz += dz / (d * d); fleeing = 1;
+            if (d2 < best) best = d2;
+        }
+        if (street && c->brain.archetype != NPC_ARCHETYPE_THE_MEN) {
+            if (fleeing) {
+                if (!c->run_ms || (int)(c->run_ms - now_ms) <= 0) c->fright_ms = now_ms;
+                c->run_ms = now_ms + (unsigned int)folk_calm_ms(); c->run_dx = away_dx; c->run_dz = away_dz;
+            } else if (!c->run_ms || (int)(c->run_ms - now_ms) <= 0) {
+                c->run_ms = c->fright_ms = 0;
+                for (int k = 0; k < WITNESS_AI_MAX_CITIZENS && !c->run_ms; k++) {      /* somebody runs past: so does this one */
+                    const WitnessAiCitizen *o = &g_citizens[k];
+                    if (o == c || !o->active || !o->fright_ms || (int)(o->run_ms - now_ms) <= 0) continue;
+                    float ox = s->players[o->player_id].x - cp->x, oz = s->players[o->player_id].z - cp->z, near_ = (float)folk_shout_u();
+                    if (ox * ox + oz * oz > near_ * near_) continue;
+                    c->run_ms = now_ms + (unsigned int)folk_calm_ms(); c->run_dx = o->run_dx; c->run_dz = o->run_dz;
+                }
+            }
+            fleeing = c->run_ms != 0; away_dx = c->run_dx; away_dz = c->run_dz;
         }
 
+        cp->anim_override = 0;
         if (fleeing) {
+            float al = sqrtf(away_dx * away_dx + away_dz * away_dz) + 1.0e-6f;
+            away_dx /= al; away_dz /= al;
             cp->yaw = atan2f(away_dx, away_dz) * (180.0f / 3.14159f);
-            cp->in_fwd = 0.85f;
+            if (street) {      /* down the street if that is anywhere near away; and nobody runs through whoever chases them */
+                float by = wai_chase_bearing(cp, away_dx * 90.0f, away_dz * 90.0f), rad = by * 0.0174533f;
+                if (sinf(rad) * away_dx + cosf(rad) * away_dz > 0.25f) cp->yaw = by;
+            }
+            cp->in_fwd = street ? (float)folk_run_pct(c->fright_ms ? (int)(now_ms - c->fright_ms) : 0) * 0.01f : 0.85f;
+            c->life.goal_until_ms = 0; c->life.home_x = cp->x; c->life.home_z = cp->z;      /* and is not going back there */
         } else if (s->game_mode == MODE_ZOMBIES && c->brain.archetype != NPC_ARCHETYPE_THE_MEN) {
             /* Sandbox wander is now an actual life (citizen_life.h): a persona with a path -- a
                crafter working its own corner, a trader between posts, a duelist looking for
                trouble, an endgame player on a long trip to the one place worth being -- walking to
                where it means to be. A spy picks vantage points and holds them. Fleeing (above)
                still wins: a citizen in a fight runs before it lives its afternoon. */
-            citizen_life_tick(&c->life, cp, now_ms);
+            const PlayerState *bp = c->buddy1 ? &s->players[c->buddy1 - 1] : NULL;
+            const WitnessAiCitizen *bc = bp ? wai_citizen_by_pid(c->buddy1 - 1) : NULL;
+            if (bp && (!bc || !bp->active || bp->state == STATE_DEAD || bc->buddy1 != c->player_id + 1)) { c->buddy1 = 0; bp = NULL; }
+            if (bp && c->player_id > c->buddy1 - 1) {      /* the one who walks beside: abreast, at the other's pace */
+                float rad = bp->yaw * 0.0174533f, gap = (float)folk_pair_gap_cu() * 0.01f;
+                float gx = bp->x + cosf(rad) * gap - cp->x, gz = bp->z - sinf(rad) * gap - cp->z, gd = sqrtf(gx * gx + gz * gz);
+                if (gd > 45.0f) c->buddy1 = 0;             /* lost them */
+                if (bp->in_fwd > 0.02f || gd > gap * 1.6f) {
+                    cp->yaw = gd > 1.2f ? atan2f(gx + sinf(rad) * 6.0f, gz + cosf(rad) * 6.0f) * (180.0f / 3.14159f) : bp->yaw;
+                    cp->in_fwd = bp->in_fwd + (gd > 1.2f ? (gd - 1.2f) * 0.05f : 0.0f); if (cp->in_fwd > 0.7f) cp->in_fwd = 0.7f;
+                } else cp->in_fwd = 0.0f;
+            } else citizen_life_tick(&c->life, cp, now_ms);
+            if (bp && cp->in_fwd <= 0.02f) {               /* they stand together: they talk, in turns */
+                float bx = bp->x - cp->x, bz = bp->z - cp->z;
+                if (bx * bx + bz * bz < 7.0f * 7.0f) {
+                    cp->yaw = atan2f(bx, bz) * (180.0f / 3.14159f);
+                    if ((((now_ms / 2600u) ^ (unsigned int)(c->player_id > c->buddy1 - 1)) & 1u) != 0u) cp->anim_override = WITNESS_AI_ANIM_TALK;
+                }
+            }
         } else {
             cp->in_fwd = 0.0f;
         }
@@ -2401,6 +2557,8 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
             else citizen_actor_tick(c->player_id, cp, threat, nearest_dx, nearest_dz, now_ms);
         }
     }
+
+    wai_turn(s, now_ms);
 
     /* Giant Zombie Bug tick + real "eat a nearby zombie" consumption -- gated by
        witness_ai_bug_command_authorized's own real "The Men hold the key" check. */
@@ -2968,7 +3126,11 @@ void witness_ai_zombies_tick(ServerState *s, unsigned int now_ms) {
     g_zlast_civ_ms = now_ms;
     PlayerState told = *hero; told.x = g_orders.last_x; told.z = g_orders.last_z;      /* The Men who only know where you were come to there */
     if (nc < want_c && !(g_orders_on && g_orders.hunt && nm < want_m && (g_civ_turn++ & 1)) && zombies_ring_spot(hero, 60.0f, 150.0f, &x, &z)) {
-        witness_ai_spawn_citizen(s, ZONE_PUBLIC, 30 + (int)(zrand() % 30u), 20 + (int)(zrand() % 30u), x, zdir_spawn_y(x, z), z, now_ms);
+        int one = witness_ai_spawn_citizen(s, ZONE_PUBLIC, 30 + (int)(zrand() % 30u), 20 + (int)(zrand() % 30u), x, zdir_spawn_y(x, z), z, now_ms);
+        if (one > 0 && nc + 1 < want_c && (int)(zrand() % 100u) < folk_pair_pct()) {      /* out with somebody */
+            int two = witness_ai_spawn_citizen(s, ZONE_PUBLIC, 40, 30, x + 3.0f, zdir_spawn_y(x + 3.0f, z), z, now_ms);
+            if (two > 0) { wai_citizen_by_pid(one)->buddy1 = two + 1; wai_citizen_by_pid(two)->buddy1 = one + 1; }
+        }
     } else if (nm < want_m && zombies_ring_spot(g_orders_on && g_orders.hunt && g_orders.blind ? &told : hero, 80.0f, 160.0f, &x, &z)) {
         witness_ai_spawn_the_men(s, ZONE_PUBLIC, 85, 15, x, zdir_spawn_y(x, z), z, now_ms);
     }

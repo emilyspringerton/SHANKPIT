@@ -63,6 +63,7 @@ static const TapeField BODY[] = {
     { "down_ms", offsetof(S1, down_ms), 1, TAPE_MS, 0, 0, 0 }, { "frost_ms", offsetof(S1, frost_ms), 1, TAPE_MS, 0, 0, 0 }, { "rot_ms", offsetof(S1, rot_ms), 1, TAPE_MS, 0, 0, 0 },
     { "look", offsetof(S1, is.avatar.sex_bias), 1, TAPE_I32, 0, 0, 8 }, { "coat", offsetof(S1, is.avatar.coat), 1, TAPE_U8, 0, 0, 3 },
     { "pants", offsetof(S1, is.avatar.pants), 1, TAPE_U8, 0, 0, 3 }, { "accent", offsetof(S1, is.avatar.accent), 1, TAPE_U8, 0, 0, 3 },
+    { "dress", offsetof(S1, is.avatar.tone), 1, TAPE_I32, 0, 0, 8 },
 };
 #undef S1
 #undef S

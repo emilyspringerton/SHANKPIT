@@ -35,6 +35,9 @@ typedef struct {
     unsigned char coat[3];   /* RGB, 0..255 */
     unsigned char pants[3];
     unsigned char accent[3]; /* the PATH's own colour: the one garment that reads at a distance */
+    int tone, hair, cut;     /* PARENA's skin, hair colour and how it is worn (cav-tone, cav-hair, cav-cut) */
+    int carry, top;          /* what is on their back or at their hip; what they have on over the shirt */
+    int beard, patch, job;   /* CITIZEN_JOB_* */
 } CitizenAvatar;
 
 /* Builds the avatar for one citizen. `path` is a CILIFE_* value (citizen_life.h), the five traits
@@ -42,6 +45,13 @@ typedef struct {
  * always filled when non-NULL; out-of-range inputs clamp rather than producing a broken body. */
 void citizen_avatar_build(CitizenAvatar *out, uint32_t seed, int slot, int path,
                           int industry, int commerce, int ambition, int bravery, int sociability);
+
+/* What somebody does for a living, and wears for it. NONE: whatever they like. */
+enum { CITIZEN_JOB_NONE = 0, CITIZEN_JOB_DESK, CITIZEN_JOB_SECURITY, CITIZEN_JOB_RECEPTION, CITIZEN_JOB_ASSISTANT, CITIZEN_JOB_CHIEF, CITIZEN_JOB_SHOP };
+/* The same person, dressed for a job. roll: which of the job's shirts, any number */
+void citizen_avatar_dress(CitizenAvatar *a, int job, int roll);
+/* skin and hair as 0..1 RGB */
+void citizen_avatar_face(const CitizenAvatar *a, float skin[3], float hair[3]);
 
 /* Same body or not -- the determinism assertion, in one call. */
 int citizen_avatar_equal(const CitizenAvatar *a, const CitizenAvatar *b);

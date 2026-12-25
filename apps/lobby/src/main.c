@@ -2215,7 +2215,7 @@ typedef enum {
     SKIN_THE_MEN,
     SKIN_SHAMBLER, SKIN_WALKER, SKIN_RUNNER, SKIN_BRUTE, SKIN_ALPHA,
     SKIN_FROST, SKIN_ROT, SKIN_JITTER, SKIN_TITAN, SKIN_CLIMBER,
-    SKIN_SCIENTIST,
+    SKIN_SCIENTIST, SKIN_CITIZEN,
     SKIN_COUNT
 } PlayerSkin;
 #define SKIN_BODY(b) (SKIN_THE_MEN + (b))   /* a BIGO_BODY_* as a skin */
@@ -11349,6 +11349,7 @@ static int enemy_skin_for(const PlayerState *p) {
     switch (witness_ai_role_for_player(p->id)) {
     case WITNESS_AI_ROLE_THE_MEN: return SKIN_BODY(BIGO_BODY_MEN);
     case WITNESS_AI_ROLE_SCIENTIST: return SKIN_BODY(BIGO_BODY_SCIENTIST);
+    case WITNESS_AI_ROLE_CITIZEN: return SKIN_CITIZEN;
     case WITNESS_AI_ROLE_ZOMBIE: {
         int k = witness_ai_zombie_strain(p->id);
         if (k > 0 && k < BIGO_STRAINS) return SKIN_BODY(BIGO_BODY_FROST + k - 1);
@@ -11437,6 +11438,12 @@ static void draw_player_skin_enemy(PlayerState *p, int skin, float draw_pitch, f
     b.scale = p->body_scale > 0.0f ? p->body_scale : 1.0f;
     b.light = 0.95f;
     b.attack = role == WITNESS_AI_ROLE_ZOMBIE ? (p->anim_override == 1 ? 0.5f + 0.5f * sinf((float)now * 0.02f) : 0.0f) : clamp01f(draw_recoil);
+    b.who = witness_ai_looks(p->id);
+    if (role == WITNESS_AI_ROLE_CITIZEN) {
+        b.attack = 0; b.talk = p->anim_override == WITNESS_AI_ANIM_TALK ? 1.0f : 0.0f;
+        if (!dead && p->crouching && p->on_ground) b.cower = 0.75f;
+        if (!dead && (p->is_shooting > 0 || p->recoil_anim > 0.02f || p->in_shoot)) { b.holds = BIGO_HOLDS_PISTOL; b.attack = clamp01f(draw_recoil); }
+    }
     if (g_bigo_active && role == WITNESS_AI_ROLE_SCIENTIST) { int k = bigo_rival_seat_of(&g_bigo, p->id); strain = k >= 0 ? g_bigo.rivals[k].strain : 0; }
     bigo_client_strain_rgb(strain, &b.mark[0], &b.mark[1], &b.mark[2]);
     if (g_bigo_active) { bigo_throw_pose(&g_bigo, p->id, now, &b.lift, &b.tumble); if (b.tumble != 0.0f) b.airborne = 0; }
@@ -12051,7 +12058,7 @@ void draw_player_3rd(PlayerState *p) {
                 draw_player_skin_mannequin(p, draw_pitch, draw_recoil);
                 break;
             case SKIN_THE_MEN: case SKIN_SHAMBLER: case SKIN_WALKER: case SKIN_RUNNER: case SKIN_BRUTE: case SKIN_ALPHA: case SKIN_FROST:
-            case SKIN_ROT: case SKIN_JITTER: case SKIN_TITAN: case SKIN_CLIMBER: case SKIN_SCIENTIST:
+            case SKIN_ROT: case SKIN_JITTER: case SKIN_TITAN: case SKIN_CLIMBER: case SKIN_SCIENTIST: case SKIN_CITIZEN:
                 draw_player_skin_enemy(p, draw_skin, draw_pitch, draw_recoil);
                 break;
             case SKIN_BAT:

@@ -312,7 +312,7 @@ a ray of their own. Killing one drops the DNA they carried, frees the horde and 
 
 **The bodies** (`apps/lobby/src/bigo_bodies.c`) are skins in SHANKPIT's skins system, not the mannequin: The Men (dark suit, hat,
 glasses, pistol), the wild horde by class (shambler, walker, runner, brute, alpha), the five strains, the scientist. Every mode with
-these people in it uses them; an NPC given a kit by its level's author keeps it, and citizens are still the mannequin. The dead fall over stiffly instead of using the ragdoll. `SHANKPIT_BIGO_STRAINSHOW=1` and
+these people in it uses them; an NPC given a kit by its level's author keeps it. The dead fall over stiffly instead of using the ragdoll. `SHANKPIT_BIGO_STRAINSHOW=1` and
 `SHANKPIT_BIGO_CASTSHOW=1` (or `2`) with `--bigo` show the cast.
 They and the guns (`ink_guns.c`) are drawn with `ink_model.c`: tapered bars with cut corners, over sheets painted at startup (no image
 files). A cell of a sheet is a multiplier where 0.8 means "the colour asked for", so one torn shirt does for every colour of shirt.
@@ -476,7 +476,9 @@ silence you").** Heat, stars, witnesses and the crows' eyes are gone. Nothing yo
   a Man has 240 at first, 400 later.
 - **They are enemies like the rest:** your pack, your zombies and your Ultimates go for them, frost slows them, Glacial Prison holds them.
   One pays 8 to 16 XP and 25 Flow. They used to be left alone by the pack.
-- **Citizens** still walk the streets. Killing one costs nothing. Crows are scenery.
+- **Citizens** walk the streets, wait for a taxi, and are pirates for now, all of them one kind of person (`citizen_avatar.h`, PARENA
+  `forgedinface/citizen.prn`): a face, a hat, a coat of their own. They run from the dead; one who is bitten to death gets up again a few
+  seconds later in the same clothes, and every zombie has somebody's on. `make test-bigo-people`. Killing one costs nothing. Crows are scenery.
 - **Shield packs:** the queue mode's, dropped now and then by what you kill (zombies 4 %, The Men 25 %, giant bugs 40 %).
   Walk or drive over one to fill your shield.
 - The horde also hardens with time: from the first minute, 1 % more health a second, six times at most.

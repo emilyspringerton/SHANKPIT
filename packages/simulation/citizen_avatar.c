@@ -21,6 +21,7 @@ static void ca_rgb(unsigned char out[3], int hue, int sat, int val) {
 void citizen_avatar_build(CitizenAvatar *out, uint32_t seed, int slot, int path,
                           int industry, int commerce, int ambition, int bravery, int sociability) {
     if (!out) return;
+    memset(out, 0, sizeof *out);
     int s = ca_seed(seed);
 
     out->kit = cav_kit(s, slot);
@@ -43,6 +44,22 @@ void citizen_avatar_build(CitizenAvatar *out, uint32_t seed, int slot, int path,
            cav_sat(1, out->kit, path, industry, sociability), cav_val(1, out->kit, path, ambition));
     ca_rgb(out->accent, cav_hue(2, s, slot, path, out->kit),
            cav_sat(2, out->kit, path, industry, sociability), cav_val(2, out->kit, path, ambition));
+
+    /* ...and the person in them */
+    out->tone = cav_tone(s, slot); out->hair = cav_hair(s, slot, out->tone);
+    out->cut = cav_cut(s, slot, out->sex_bias); out->carry = cav_carry(s, slot, path); out->top = cav_top(s, slot);
+    out->beard = cav_beard(s, slot, out->sex_bias); out->patch = cav_patch(s, slot);
+}
+
+void citizen_avatar_dress(CitizenAvatar *a, int job, int roll) {
+    if (!a || job <= CITIZEN_JOB_NONE || job >= cav_jobs()) return;
+    unsigned char *part[3] = { a->coat, a->pants, a->accent };
+    for (int k = 0; k < 3; k++) for (int c = 0; c < 3; c++) { int v = cav_job_pm(job, k, c, roll < 0 ? 0 : roll); if (v >= 0) part[k][c] = (unsigned char)(v * 255 / 1000); }
+    a->job = job; a->cut = cav_job_cut(job, a->cut); a->top = cav_job_top(job, a->top, a->sex_bias); a->carry = 0;
+}
+
+void citizen_avatar_face(const CitizenAvatar *a, float skin[3], float hair[3]) {
+    for (int c = 0; c < 3; c++) { skin[c] = (float)cav_tone_pm(a ? a->tone : 1, c) * 0.001f; hair[c] = (float)cav_hair_pm(a ? a->hair : 0, c) * 0.001f; }
 }
 
 int citizen_avatar_equal(const CitizenAvatar *a, const CitizenAvatar *b) {

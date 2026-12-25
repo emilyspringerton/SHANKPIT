@@ -703,6 +703,7 @@ float witness_ai_zombie_aggression(int player_id);
 #define WITNESS_AI_MEN_FIGHT_RADIUS 14.0f
 #define WITNESS_AI_MEN_MELEE_DAMAGE 22
 int witness_ai_zombie_has_prey(int player_id);
+int witness_ai_zombie_prey(int player_id);              /* the slot of who it is after instead of the hero, 0 = nobody */
 
 
 /* A citizen's own body and wardrobe (citizen_avatar.h), built from the persona citizen_life_roll
@@ -710,6 +711,20 @@ int witness_ai_zombie_has_prey(int player_id);
  * the same seed. Returns NULL if player_id doesn't resolve to an active citizen spawned by this
  * module. */
 const CitizenAvatar *witness_ai_citizen_avatar(int player_id);
+/* PEOPLE (founder 2026-12-25: "can we unify our citizens? ... our zombies could be all evolutions of real citizens"). There is one kind of
+ * person. This is who number `who` is, dressed for a job (CITIZEN_JOB_*): a fare at the kerb, somebody at a desk, whoever a zombie was */
+void witness_ai_person(unsigned int who, int job, CitizenAvatar *out);
+/* what somebody looks like, or looked like before they turned: a citizen, one of The Men, a zombie; NULL = neither */
+const CitizenAvatar *witness_ai_looks(int player_id);
+/* that very person into the street, or up again as one of the dead (where they fell, in their own clothes). The slot, or -1 */
+int witness_ai_spawn_person(ServerState *s, const CitizenAvatar *who, float x, float y, float z, float yaw, unsigned int now_ms);
+int witness_ai_spawn_turned(ServerState *s, const CitizenAvatar *who, float x, float y, float z, float yaw, unsigned int now_ms);
+int witness_ai_poll_turned(void);                      /* the slot of one who has just got up, oldest first; 0 = no more */
+void witness_ai_set_prey(int zombie_id, int victim_id, unsigned int until_ms);      /* that one, until then */
+void witness_ai_startle(const ServerState *s, int player_id, float from_x, float from_z, unsigned int now_ms);   /* a citizen runs from there now */
+int witness_ai_running(int player_id);                 /* 1: a citizen who runs from the dead now */
+int witness_ai_buddy(int player_id);                   /* who a citizen is out with: a slot, 0 = nobody */
+#define WITNESS_AI_ANIM_TALK 3                         /* PlayerState.anim_override of somebody who talks */
 
 
 /* The citizens' DEADWEIGHT ladder (dw_ladder.h), or NULL before the population exists. The player's

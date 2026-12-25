@@ -281,6 +281,7 @@ void bigo_run_give_part(BigoRun *r, int p, unsigned now_ms) {
 }
 
 /* ---- helpers ----------------------------------------------------------------------------------------------------- */
+int folk_rise_ms(void);
 static void toast(BigoRun *r, unsigned now_ms, const char *msg) {
     snprintf(r->toast, sizeof r->toast, "%s", msg);
     r->toast_until_ms = now_ms + 2600u;
@@ -1155,6 +1156,10 @@ static void men_tick(BigoRun *r, ServerState *s, unsigned now_ms) {
     if (r->men_level > 0 && HAS(PUBLIC_ENEMY)) {   /* taken between two squads: they do not wait out the old clock */
         unsigned most = now_ms + (unsigned)bigo_men_every_ms(r->men_level, 1);
         if (r->next_men_ms > most) r->next_men_ms = most;
+    }
+
+    for (int id; (id = witness_ai_poll_turned()) > 0; ) {      /* the bitten get up */
+        r->z_down_ms[id] = now_ms + (unsigned)folk_rise_ms(); r->z_kx[id] = r->z_kz[id] = 0; r->turned++;
     }
 
     /* who fell since last frame by your hand (the AI's own kills are not yours), who is new, who was left far behind */

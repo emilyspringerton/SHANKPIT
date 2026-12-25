@@ -10,15 +10,19 @@
 #ifndef SHANKPIT_BIGO_BODIES_H
 #define SHANKPIT_BIGO_BODIES_H
 
+#include "../../../packages/simulation/citizen_avatar.h"
+
 enum { BIGO_BODY_MEN = 0,                 /* dark suit, white shirt, hat and glasses, a pistol */
        BIGO_BODY_SHAMBLER, BIGO_BODY_WALKER, BIGO_BODY_RUNNER, BIGO_BODY_BRUTE, BIGO_BODY_ALPHA,          /* the wild horde, by class: ash */
        BIGO_BODY_FROST, BIGO_BODY_ROT, BIGO_BODY_JITTER, BIGO_BODY_TITAN, BIGO_BODY_CLIMBER,              /* the strains */
        BIGO_BODY_SCIENTIST,               /* lab coat, goggles, a tank of their strain on the back */
-       BIGO_BODY_CITIZEN,                 /* somebody who wants a taxi: ordinary clothes, a cap or hair, a bag */
+       BIGO_BODY_CITIZEN,                 /* anybody else: whoever `who` is (citizen_avatar.h). For now they are all pirates */
        BIGO_BODY_HANA,                    /* a long dark coat, black hair cut straight; look 1: with a black case in her hand */
        BIGO_BODY_COUNT };
 
-#define BIGO_BODY_IDS (MAX_CLIENTS + 32 + 10 + 1)   /* the players, your own horde (bigo_run.h's clones), who waits for a taxi (its fares), and who waits for you (STORY) */
+#define BIGO_BODY_FOLK (MAX_CLIENTS + 32 + 10 + 1)  /* from here on: people at work (bigo_office.h) */
+#define BIGO_BODY_IDS (BIGO_BODY_FOLK + 40)         /* the players, your own horde (bigo_run.h's clones), who waits for a taxi (its fares), who waits for you (STORY), and them */
+enum { BIGO_HOLDS_NOTHING = 0, BIGO_HOLDS_CUP, BIGO_HOLDS_PAPERS, BIGO_HOLDS_PISTOL, BIGO_HOLDS_CASE };
 typedef struct {
     int id;                    /* whose legs these are (0..BIGO_BODY_IDS-1): the walk is kept per body */
     float x, y, z;             /* where it is: the feet step with the ground it covers */
@@ -33,12 +37,19 @@ typedef struct {
     float mark[3];             /* the scientist's strain colour */
     float rim[4];              /* outline colour; rim[3] = 0: none */
     float wave;                /* 0..1: one arm up, waving */
-    int look;                  /* the citizen's: whose clothes, any number */
+    int look;                  /* HANA's: 1 = with the case */
+    const CitizenAvatar *who;  /* who this is, or was: a citizen's face and clothes, and what is left of them on one of the dead. NULL: nobody in particular */
+    float sit;                 /* 0..1: on a chair (a seat 1.7 high under them) */
+    float talk, type, cower;   /* 0..1: hands that go with the words; both on a keyboard; down with the arms over the head */
+    int holds;                 /* BIGO_HOLDS_* */
+    float turn;                /* the head: degrees to the left */
     int blade;                 /* a katana in both hands (main.c draws it): the arms go to */
     float grip[3], along[3];   /* its guard, and the way the blade points, in the body's own frame (feet at the origin, +z forward) */
 } BigoBodyPose;
 
 const char *bigo_body_name(int body);
 void bigo_body_draw(int body, const BigoBodyPose *p);
+/* a debug view (SHANKPIT_BIGO_PEOPLESHOW): 1 eight people, 2 every job, doing it, 3 five people and what becomes of them. They stand along +x, looking at +z */
+void bigo_bodies_show(int which, unsigned now_ms);
 
 #endif
