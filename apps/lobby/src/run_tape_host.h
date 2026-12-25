@@ -162,6 +162,8 @@ static void tape_play_frame(unsigned now_ms) {
     PlayerState *p = &local_state.players[0];
     offline_guns_before(guns);
     int more = bigo_tape_play(g_tape.pos, now_ms, &local_state, &g_bigo, &g_bigo_city, &g_tape.h, &TAPE_STAGE);
+    {   static unsigned was; float dt = was && now_ms > was ? (float)(now_ms - was) * 0.001f : 0.0f; was = now_ms; g_bigo.office.quiet = 1;      /* an office's day is not on the tape: it lives by the tape's clock */
+        if (tape_moving()) bigo_office_tick(&g_bigo, &local_state, &g_bigo_city, now_ms, dt > 0.1f ? 0.1f : dt); }
     cam_yaw = norm_yaw_deg(g_tape.h.cam_yaw); cam_pitch = g_tape.h.cam_pitch;
     lobby_cv_ensure();
     if (g_tape.cam == 1) { cam_pitch = (float)mouse_drag_exit_pitch_mdeg((int)(cam_pitch * 1000.0f)) * 0.001f; if (g_cv.fp || !g_cv.arm_milli) { camview_sync_flag(&g_cv, 1); g_cv.arm_milli = g_cv.target_milli = 15000; } }      /* from behind, however it was played; the wheel still zooms */

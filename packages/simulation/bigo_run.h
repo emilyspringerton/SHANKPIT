@@ -42,6 +42,7 @@
 #include "bigo_duck.h"
 #include "bigo_taxi.h"
 #include "bigo_story.h"
+#include "bigo_office.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -288,6 +289,7 @@ typedef struct {
     BigoDuck duck; unsigned duck_hit_ms;       /* the raid boss (bigo_duck.h); when he or his last hurt you */
     BigoTaxi taxi;                             /* fares (bigo_taxi.h) */
     int legend;                                /* the katana you were owed: BIGO_BLADE_*, 0 the plain one */
+    BigoOfficeLife office;                     /* the people of the office you are near (bigo_office.h) */
     BigoStory story;                           /* STORY (bigo_story.h); .on is 0 in ARCADE */
 } BigoRun;
 /* how far the run has got, which is how hard it is */
@@ -347,6 +349,14 @@ void bigo_throw_pose(const BigoRun *r, int b, unsigned now_ms, float *lift, floa
 float bigo_throw_ground(const BigoRun *r, int b, float y);   /* the ground under it, for what it drops */
 /* one more of yours (BIGO_ALLY_*), 1 if there was room */
 int  bigo_run_raise(BigoRun *r, int kind, int strain, float x, float y, float z, unsigned now_ms);
+
+/* the office (bigo_office.h) */
+void bigo_office_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsigned now_ms, float dt);      /* by bigo_run_tick; and by the host while a tape plays */
+int  bigo_office_ray(const BigoRun *r, float ox, float oy, float oz, float dx, float dy, float dz, float range, float *at);      /* 1 + whom a shot meets */
+void bigo_office_hurt(BigoRun *r, ServerState *s, int k, int amount, int yours, unsigned now_ms);
+void bigo_office_bang(BigoRun *r, float x, float z, unsigned now_ms);                             /* a shot was fired there */
+void bigo_office_blast(BigoRun *r, ServerState *s, float x, float y, float z, float radius, int damage, unsigned now_ms);
+int  bigo_office_foe(const BigoRun *r, const PlayerState *zombie, float reach, float *x, float *z);      /* 1 + the nearest of them to it, and where to go for them */
 
 /* STORY (bigo_story.c). start: after bigo_run_start and with the city there; saved: what bigo_story_save wrote last time, or NULL */
 void bigo_story_start(BigoRun *r, ServerState *s, const BigoCity *city, const char *saved, unsigned now_ms);

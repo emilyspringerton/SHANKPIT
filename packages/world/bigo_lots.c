@@ -3,13 +3,14 @@
 #include "bigo_ground.h"
 #include "bigo_city_emit.h"
 #include "bigo_hoods.h"
+#include "bigo_offices.h"
 
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
 int bigo_block_plan(int, int, int); int bigo_kind_plan(int, int, int, int); int bigo_shop_style(int); int bigo_shop_pick(int, int); int bigo_shop_loot(int, int); int bigo_plaza_open(void); int bigo_plaza_diner_pct(void); int bigo_shop_wall_pm(int, int, int); int bigo_shops(void); int bigo_kind_house(int, int); int bigo_kind_siding(int, int); int bigo_kind_roof(int, int); int bigo_city_district_period(void); int bigo_houses_row(int); int bigo_house_storeys(int); int bigo_house_open_pct(void); int bigo_house_garage_pct(void);
-int bigo_house_siding_pm(int, int); int bigo_house_roof_pm(int, int); int bigo_lot_car_pct(int); int bigo_lot_car_kind(int, int); int bigo_shop_loot_pct(int); int bigo_yard_tree_pct(void); int bigo_plinth(void);
+int bigo_house_siding_pm(int, int); int bigo_house_roof_pm(int, int); int bigo_lot_car_pct(int); int bigo_lot_car_kind(int, int); int bigo_shop_loot_pct(int); int bigo_yard_tree_pct(void); int bigo_plinth(void); int bigo_office_story(int, int, int); int bigo_office_need_u(void);
 int bigo_rows_units(int); int bigo_row_storeys(int, int); int bigo_row_wall_pm(int, int); int bigo_row_brick_pct(void);
 
 #define ALLEY 10.0f
@@ -26,9 +27,14 @@ int bigo_block_plan_of(const BigoCity *c, int bx, int bz) {
         place += h < mine || (h == mine && (z < bz || (z == bz && x < bx)));
     }
     int d = bigo_city_district_of(c, bx, bz), r = (int)(city_hash(c->seed, cx, cz, 0x9148u) % 100u);
-    if (c->kind == BIGO_KIND_CLASSIC) return bigo_block_plan(d, place, r);
+    if (c->kind == BIGO_KIND_CLASSIC) return bigo_office_story((int)(c->seed & 0x7fffffffu), bx, bz) ? BIGO_PLAN_OFFICE : bigo_block_plan(d, place, r);
     { int ix, iz; if (bigo_city_icon(c, &ix, &iz) && bx == ix && bz == iz) return BIGO_PLAN_ICON; }
-    return bigo_kind_plan(d, place, bigo_street_tier(c, 0, bz) >= 3 || bigo_street_tier(c, 0, bz + 1) >= 3 || bigo_street_tier(c, 1, bx) >= 3 || bigo_street_tier(c, 1, bx + 1) >= 3, r);
+    int plan = bigo_kind_plan(d, place, bigo_street_tier(c, 0, bz) >= 3 || bigo_street_tier(c, 0, bz + 1) >= 3 || bigo_street_tier(c, 1, bx) >= 3 || bigo_street_tier(c, 1, bx + 1) >= 3, r);
+    if (plan == BIGO_PLAN_OFFICE) {      /* it needs room */
+        float in[4]; bigo_block_rect(c, bx, bz, 1, in); float need = (float)bigo_office_need_u();
+        if (in[2] - in[0] < need || in[3] - in[1] < need) plan = BIGO_PLAN_LOTS;
+    }
+    return plan;
 }
 
 /* ---- frames -------------------------------------------------------------------------------------------------------------- */
@@ -317,7 +323,7 @@ static void emit_shop(Emit *e, int bx, int bz, int idx, const BigoShop *q, int n
     for (int k = -1; k <= 1; k += 2) {
         float mid = q->u + (float)k * (way + half) * 0.5f;
         lots_put(e, 0, f, mid, v0 + T * 0.5f, 0, half, 1.6f, T, wall, 0.9f, mat);
-        lots_put(e, 0, f, mid, v0 + T * 0.5f, 1.6f, half, glass - 1.6f, 0.35f, pane, 1, e->mat_glass);
+        lots_put(e, 0, f, mid, v0 + T * 0.5f, 1.6f, half, glass - 1.6f, 0.35f, pane, 1, e->mat_pane);
     }
     if (style) { inside(e, q, style, u0 + T, u1 - T, v0 + T, v1 - T); for (int k = 0; k < 3; k++) loot_in(e, bx, bz, idx, k, q, style, k == 0 ? 0.0f : k == 1 ? -0.33f : 0.33f, k ? 0.80f : 0.60f); return; }
     /* aisles, front to back; a counter by the door; cold cabinets along the back */
@@ -422,7 +428,8 @@ void bigo_emit_lots(Emit *e, int bx, int bz) {
        a whole block, so nothing opens in front of you */
     int near_ = abs(bx - e->c->cbx) <= 1 && abs(bz - e->c->cbz) <= 1;
     BigoHouse q[BIGO_HOUSES_MAX]; BigoStrip s;
-    int plan = bigo_block_plan_of(e->c, bx, bz); if (plan == BIGO_PLAN_TRAILERS || plan == BIGO_PLAN_FLATS || plan == BIGO_PLAN_GREEN || plan >= BIGO_PLAN_STORAGE) { bigo_emit_hood(e, bx, bz, near_); return; }
+    int plan = bigo_block_plan_of(e->c, bx, bz); if (plan == BIGO_PLAN_OFFICE) { bigo_emit_office(e, bx, bz, near_); return; }
+    if (plan == BIGO_PLAN_TRAILERS || plan == BIGO_PLAN_FLATS || plan == BIGO_PLAN_GREEN || plan >= BIGO_PLAN_STORAGE) { bigo_emit_hood(e, bx, bz, near_); return; }
     int n = bigo_block_houses(e->c, bx, bz, q);
     for (int k = 0; k < n; k++) { if (!near_) q[k].open = 0; emit_house(e, bx, bz, k, &q[k], k == 0 || k == n / 2); }
     BigoRowUnit r[BIGO_ROWS_MAX]; int m = n ? 0 : bigo_block_rows(e->c, bx, bz, r);
@@ -442,6 +449,8 @@ int bigo_city_car_spots(const BigoCity *c, int bx, int bz, BigoCarSpot *out, int
         for (int i = 0; i < k; i++) if (!q[i].walked && !(q[i].style == 2 && q[i].fence_side < 0)) SPOT(&q[i].at, q[i].gu, q[i].gv - (q[i].garage ? 8.0f : -4.0f), (q[i].h >> 20) & 1u, i);
     } else if (plan == BIGO_PLAN_ROWS) {      /* in the yard, against the backs of them */
         BigoRowUnit r[BIGO_ROWS_MAX]; if (bigo_block_rows(c, bx, bz, r)) for (int i = 0; i < 8; i++) SPOT(&r[0].s.at, -48.0f + 9.0f * (float)i + (i > 3 ? 24.0f : 0.0f), 66.0f, i & 1, i);
+    } else if (plan == BIGO_PLAN_OFFICE) {      /* noses to the building */
+        BigoOffice o; if (bigo_block_office(c, bx, bz, &o)) for (int i = 0; i < bigo_office_bays(&o); i++) { float u, v; bigo_office_bay(&o, i, &u, &v); BigoFrame g = o.at; g.face = (g.face + 1) & 3; float wx, wz, lx, lz; bigo_frame_at(&o.at, u, v, &wx, &wz); g.ox = wx; g.oz = wz; (void)lx; (void)lz; SPOT(&g, 0, 0, 0, i); }
     } else {
         BigoStrip s;
         if (bigo_block_strip(c, bx, bz, &s)) for (int i = 0; i < s.bays && i < 63; i += 1 + (int)(city_hash(s.h, i, 0, 5u) % 6u)) SPOT(&s.at, s.bay[i].u, s.bay[i].v, s.bay[i].back, i);

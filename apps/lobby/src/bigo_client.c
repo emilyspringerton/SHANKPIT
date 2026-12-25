@@ -4,6 +4,7 @@
 #include "bigo_story_draw.h"
 #include "bigo_job_draw.h"
 #include "bigo_bodies.h"
+#include "bigo_office_draw.h"
 #include "bigo_rig_draw.h"
 #include "bigo_duck_draw.h"
 #include "bigo_taxi_draw.h"
@@ -332,7 +333,7 @@ void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float
     glDisable(GL_TEXTURE_2D); glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE);
     glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     float pulse = 0.5f + 0.5f * sinf((float)now_ms * 0.005f);
-    bigo_taxi_draw_world(r, c, now_ms); bigo_job_draw_world(r, c, now_ms);
+    bigo_taxi_draw_world(r, c, now_ms); bigo_job_draw_world(r, c, now_ms); bigo_office_draw(r, hx, hy, hz, now_ms);
     {   /* SHANKPIT_BIGO_PEOPLESHOW=1..3 (a debug view): people in a row, 17 to the north of where you came to stand, looking at you */
         static const char *show; static int asked; static float px = 1e9f, pz;
         if (!asked) { asked = 1; show = getenv("SHANKPIT_BIGO_PEOPLESHOW"); }

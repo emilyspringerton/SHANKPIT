@@ -99,6 +99,12 @@ int bigo_zone_long(int, int);
 int bigo_kind_start(int, int, int);
 int bigo_kind_zoned(int, int, int);
 int bigo_kind_plan(int, int, int, int);
+int bigo_office_story(int, int, int);
+int bigo_office_storeys(int);
+int bigo_office_need_u();
+int bigo_pane_tint(int);
+int bigo_office_names();
+char * bigo_office_name(int);
 int bigo_kind_house(int, int);
 int bigo_kind_siding(int, int);
 int bigo_kind_roof(int, int);
@@ -1594,11 +1600,7 @@ int bigo_kind_zoned(int kind __attribute__((unused)), int thick __attribute__((u
 
 int bigo_kind_plan(int district __attribute__((unused)), int place __attribute__((unused)), int edge __attribute__((unused)), int roll __attribute__((unused))) {
     if ((district == 0)) {
-    if ((place <= 1)) {
-    return 4;
-    } else {
-    return 0;
-    }
+    return ((place <= 1) ? 4 : ((place == 2) ? 13 : 0));
     } else {
     if ((district == 2)) {
     return ((place == 0) ? 2 : ((place == 1) ? 3 : ((place <= 4) ? 7 : 4)));
@@ -1619,7 +1621,7 @@ int bigo_kind_plan(int district __attribute__((unused)), int place __attribute__
     return ((place <= 1) ? 4 : (((place == 2) && (roll < 45)) ? 8 : 6));
     } else {
     if ((district == 11)) {
-    return ((place == 0) ? 2 : ((place == 1) ? 3 : ((place <= 4) ? 7 : ((place <= 7) ? 10 : 9))));
+    return ((place == 0) ? 2 : ((place == 1) ? 3 : ((place <= 4) ? 7 : ((place == 5) ? 13 : ((place <= 7) ? 10 : 9)))));
     } else {
     if ((district == 12)) {
     return 8;
@@ -1627,6 +1629,78 @@ int bigo_kind_plan(int district __attribute__((unused)), int place __attribute__
     return 0;
     }
     }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_office_story(int seed __attribute__((unused)), int bx __attribute__((unused)), int bz __attribute__((unused))) {
+    if ((((seed == 18520) && (bx == 0)) && (bz == (0 - 2)))) {
+    return 1;
+    } else {
+    return 0;
+    }
+}
+
+int bigo_office_storeys(int roll __attribute__((unused))) {
+    if ((roll < 40)) {
+    return 2;
+    } else {
+    return 3;
+    }
+}
+
+int bigo_office_need_u(void) {
+    return 136;
+}
+
+int bigo_pane_tint(int ch __attribute__((unused))) {
+    if ((ch == 0)) {
+    return 560;
+    } else {
+    if ((ch == 1)) {
+    return 720;
+    } else {
+    if ((ch == 2)) {
+    return 760;
+    } else {
+    return 60;
+    }
+    }
+    }
+}
+
+int bigo_office_names(void) {
+    return 8;
+}
+
+char * bigo_office_name(int i __attribute__((unused))) {
+    if ((i == 0)) {
+    return "SALT TIDE MUTUAL";
+    } else {
+    if ((i == 1)) {
+    return "KEELHAUL & CO";
+    } else {
+    if ((i == 2)) {
+    return "NINE ANCHORS";
+    } else {
+    if ((i == 3)) {
+    return "BRINE & BARROW";
+    } else {
+    if ((i == 4)) {
+    return "YARDARM SYSTEMS";
+    } else {
+    if ((i == 5)) {
+    return "DOUBLOON PARTNERS";
+    } else {
+    if ((i == 6)) {
+    return "CROW NEST DATA";
+    } else {
+    return "PLANK LEGAL";
     }
     }
     }

@@ -492,8 +492,10 @@ static inline void glass_shader_init(void) {
 // draw_material_glass_box -- same 36-vert box-with-outward-normals shape the passes above build
 // (a deliberate per-shader copy, see draw_material_emissive_box's own note). Draws nothing and
 // returns 0 if the pass isn't ready, so the caller can fall back to the opaque path.
-static inline int draw_material_glass_box(float x, float y, float z, float w, float h, float d,
-                                          const float *mvp16, const float *light_dir, const float *cam_pos) {
+// tint: r g b a, 0..1. sheen 0: it does not mirror the room -- a shop window, an office front (material "pane"), which
+// is there to be looked through.
+static inline int draw_material_glass_box_as(float x, float y, float z, float w, float h, float d,
+                                             const float *mvp16, const float *light_dir, const float *cam_pos, const float *tint, int sheen) {
     if (!g_glass_shader_ready) return 0;
 
     float hw = w * 0.5f, hh = h * 0.5f, hd = d * 0.5f;
@@ -516,9 +518,6 @@ static inline int draw_material_glass_box(float x, float y, float z, float w, fl
     V(hw, -hh, hd, 1, 0, 0) V(hw, hh, -hd, 1, 0, 0) V(hw, hh, hd, 1, 0, 0)
 #undef V
 
-    float tint[4] = { (float)on_glass_tint(0) / 255.0f, (float)on_glass_tint(1) / 255.0f,
-                      (float)on_glass_tint(2) / 255.0f, (float)on_glass_tint(3) / 255.0f };
-
     glDepthMask(GL_FALSE);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -530,9 +529,15 @@ static inline int draw_material_glass_box(float x, float y, float z, float w, fl
     gl_dynamic_vbo_draw(&g_glass_shader_vbo, verts, 36, GL_TRIANGLES);
     gl_use_program(0);
     /* A pane reflects the room a little too -- fixed-function, additive, one extra draw. */
-    draw_material_reflection_box(x, y, z, w, h, d, MATERIAL_REFLECT_GLASS);
+    if (sheen) draw_material_reflection_box(x, y, z, w, h, d, MATERIAL_REFLECT_GLASS);
     glDepthMask(GL_TRUE);
     return 1;
+}
+static inline int draw_material_glass_box(float x, float y, float z, float w, float h, float d,
+                                          const float *mvp16, const float *light_dir, const float *cam_pos) {
+    float tint[4] = { (float)on_glass_tint(0) / 255.0f, (float)on_glass_tint(1) / 255.0f,
+                      (float)on_glass_tint(2) / 255.0f, (float)on_glass_tint(3) / 255.0f };
+    return draw_material_glass_box_as(x, y, z, w, h, d, mvp16, light_dir, cam_pos, tint, 1);
 }
 
 // draw_light_glow_billboard -- founder real-time, 2026-09-14: "ok cool but it looks like a

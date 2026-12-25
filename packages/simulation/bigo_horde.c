@@ -61,6 +61,8 @@ static int city_foe(const ServerState *s, int pid, float hero_dist, float *x, fl
         float d = d2(c->x, c->z, p->x, p->z);
         if (d < best) { best = d; at = k; }
     }
+    float ox, oz, near_ = at < 0 ? 34.0f : sqrtf(best) < 34.0f ? sqrtf(best) : 34.0f;      /* somebody at the office may be nearer */
+    if (bigo_office_foe(g_mine, p, near_, &ox, &oz)) { if (hero_dist < 14.0f && !witness_ai_zombie_prey(pid)) return 0; *x = ox; *z = oz; return 1; }
     if (at < 0) return 0;
     int bitten = g_mine->z_brood_bit_ms[pid] && g_mine->now_ms - g_mine->z_brood_bit_ms[pid] < 4000u;
     if (!bigo_city_turns((int)sqrtf(best), hero_dist > 9999.0f ? 9999 : (int)hero_dist, bitten)) return 0;
@@ -71,7 +73,7 @@ void bigo_horde_forget(void) { g_mine = NULL; witness_ai_set_foe_hook(NULL); }
 
 void bigo_horde_tick(BigoRun *r, ServerState *s, unsigned now_ms) {
     g_mine = r;
-    witness_ai_set_foe_hook(bigo_run_horde(r) ? city_foe : NULL);
+    witness_ai_set_foe_hook(bigo_run_horde(r) || r->office.on ? city_foe : NULL);
     const PlayerState *h = &s->players[0];
     float reach = (float)bigo_lump_reach_dm(h->in_vehicle) / 10.0f;
     int had = r->biomatter;

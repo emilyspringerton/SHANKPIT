@@ -18,7 +18,7 @@ typedef struct { LevelBox b; float reach; } CityDetail;
 typedef struct {
     BigoCity *c;
     CustomLevelData *lvl;
-    int mat_concrete, mat_brick, mat_glass, mat_metal, mat_wood, mat_plaster, mat_light, mat_bark, mat_boards, mat_shingle, mat_pump, mat_stucco, mat_rowbrick, mat_rowplain, mat_tower, mat_deck;
+    int mat_concrete, mat_brick, mat_glass, mat_metal, mat_wood, mat_plaster, mat_light, mat_bark, mat_boards, mat_shingle, mat_pump, mat_stucco, mat_rowbrick, mat_rowplain, mat_tower, mat_deck, mat_pane;
     Founder *founders;
     int founder_count;
     CityDetail *details;
@@ -35,6 +35,7 @@ int  bigo_block_lots(const BigoCity *c, int bx, int bz, float out[4][5]);       
 void city_roof(BigoCity *c, float x, float y, float z, float w, float d, int kind, unsigned h);
 void bigo_emit_lots(Emit *e, int bx, int bz);      /* bigo_lots.c: a block with a plan */
 void bigo_emit_hood(Emit *e, int bx, int bz, int near_);      /* bigo_hoods.c: one of its */
+void bigo_emit_office(Emit *e, int bx, int bz, int near_);    /* bigo_offices.c */
 #include "bigo_lots.h"
 /* bigo_lots.c's own tools. A box in a frame: its middle at (u, v), its foot y over the ground; reach > 0: a detail, that far */
 void  lots_put(Emit *e, float reach, const BigoFrame *f, float u, float v, float y, float wu, float h, float wv, const float rgb[3], float k, int mat);

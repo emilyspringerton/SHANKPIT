@@ -212,7 +212,7 @@ static inline int brick_world_kind_for_material(const char *name) {
     if (strcmp(name, "brick") == 0) return BF_KIND_BRICK;
     if (strcmp(name, "concrete") == 0) return BF_KIND_CONCRETE;
     if (strcmp(name, "wood") == 0) return BF_KIND_WOOD;
-    if (strcmp(name, "glass") == 0) return BF_KIND_GLASS;
+    if (strcmp(name, "glass") == 0 || strcmp(name, "pane") == 0) return BF_KIND_GLASS;
     /* THE MUNICIPAL DISTRICT'S MATERIALS (tools/build_municipal_district.py, 2026-11-05). Without these
      * four lines the district's tile, plaster, marble and three woods would all resolve to -1 and be
      * installed as STATIC anchors: a courthouse you cannot shoot a hole in, with a shell that the

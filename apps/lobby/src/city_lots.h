@@ -8,8 +8,9 @@
 
 int bigo_house_siding_pm(int, int);                                /* bigo_city_rules.prn */
 void draw_string(const char *str, float x, float y, float size);   /* the 5x7 font */
+char *bigo_office_name(int);                                       /* bigo_city_rules.prn */
 
-typedef struct { int houses, strip; BigoHouse house[BIGO_HOUSES_MAX]; short body[BIGO_HOUSES_MAX]; BigoStrip lot; float x, z; } CityLot;   /* body: the box to watch */
+typedef struct { int houses, strip, office; BigoOffice work; BigoHouse house[BIGO_HOUSES_MAX]; short body[BIGO_HOUSES_MAX]; BigoStrip lot; float x, z; } CityLot;   /* body: the box to watch */
 static CityLot g_lot[49];
 
 /* a flat thing on a wall or on the ground of a frame: u0..u1 along it. On the plane v (front or back wall), or on u (a side wall) */
@@ -229,6 +230,13 @@ static void city_strip_signs(const BigoStrip *q) {
     }
 }
 
+/* whose it is, over the door; and on a stone by the path */
+static void city_office_signs(const BigoOffice *o) {
+    if (lot_far(&o->at, o->cu, o->v0) > 420.0f) return;
+    const char *n = bigo_office_name(o->name); float size = 44.0f / ((float)strlen(n) * 6.0f); if (size > 0.55f) size = 0.55f;
+    lot_sign(&o->at, o->cu, o->v0 - 8.7f, 11.2f, size * 0.55f, n, 1.0f, 0.90f, 0.62f);
+    lot_sign(&o->at, o->cu, o->v0 - 0.4f, OFFICE_STOREY + 11.0f * (float)(o->storeys - 1) - 4.4f, size * 1.35f, n, 1.0f, 0.95f, 0.85f);
+}
 static void city_lots_draw(const RetroLightingState *lighting, const float *cam) {
     static unsigned key; static int cx = 1 << 30, cz, seen = -1;
     if (!city_here() || g_city_look_ready != 1 || phys_scene_id != SCENE_CUSTOM_LEVEL || !g_bigo_city.built) return;
@@ -238,6 +246,7 @@ static void city_lots_draw(const RetroLightingState *lighting, const float *cam)
         for (int i = 0; i < 49; i++) {
             CityLot *q = &g_lot[i]; int bx = cx - 3 + i % 7, bz = cz - 3 + i / 7;
             q->houses = bigo_block_houses(&g_bigo_city, bx, bz, q->house); q->strip = q->houses ? 0 : bigo_block_strip(&g_bigo_city, bx, bz, &q->lot);
+            q->office = bigo_block_office(&g_bigo_city, bx, bz, &q->work);
             q->x = ((float)bx + 0.5f) * pitch; q->z = ((float)bz + 0.5f) * pitch;
         }
     }
@@ -264,6 +273,7 @@ static void city_lots_draw(const RetroLightingState *lighting, const float *cam)
     }
     prop_flush(1.5f);
     for (int i = 0; i < 49; i++) if (g_lot[i].strip) city_strip_signs(&g_lot[i].lot);
+    for (int i = 0; i < 49; i++) if (g_lot[i].office) city_office_signs(&g_lot[i].work);
     glPopAttrib();
 }
 #endif

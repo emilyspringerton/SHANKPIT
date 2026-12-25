@@ -1,8 +1,8 @@
 # BIG_O -- the arcade roguelike (2026-12-21): the procedural city (packages/world/bigo_city.c) and the run with its
 # backpack that fires when you do (packages/simulation/bigo_run.c). Sources are on LOBBY_SRC in the Makefile.
-BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_rig.c packages/simulation/bigo_rig_rules.c packages/simulation/bigo_duck.c packages/simulation/bigo_duck_rules.c packages/simulation/bigo_taxi.c packages/simulation/taxi_rules.c packages/simulation/bigo_story.c packages/simulation/story_rules.c packages/simulation/bigo_job.c packages/simulation/bigo_traffic.c packages/simulation/story_jobs.c packages/simulation/sword_rules.c packages/simulation/sword_legend_rules.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_pumps.c packages/simulation/street_car_rules.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
+BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_rig.c packages/simulation/bigo_rig_rules.c packages/simulation/bigo_duck.c packages/simulation/bigo_duck_rules.c packages/simulation/bigo_taxi.c packages/simulation/bigo_office.c packages/simulation/taxi_rules.c packages/simulation/bigo_story.c packages/simulation/story_rules.c packages/simulation/bigo_job.c packages/simulation/bigo_traffic.c packages/simulation/story_jobs.c packages/simulation/sword_rules.c packages/simulation/sword_legend_rules.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_pumps.c packages/simulation/street_car_rules.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
 BIGO_TAPE_SRC := packages/simulation/run_tape.c packages/simulation/bigo_tape.c packages/simulation/bigo_reel.c packages/simulation/run_tape_rules.c packages/simulation/run_player_rules.c
-BIGO_CITY_SRC := packages/world/bigo_city.c packages/world/bigo_props.c packages/world/bigo_lots.c packages/world/bigo_hoods.c packages/world/bigo_ground.c packages/simulation/bigo_city_rules.c packages/world/terrain.c
+BIGO_CITY_SRC := packages/world/bigo_city.c packages/world/bigo_props.c packages/world/bigo_lots.c packages/world/bigo_hoods.c packages/world/bigo_offices.c packages/world/bigo_ground.c packages/simulation/bigo_city_rules.c packages/world/terrain.c
 
 .PHONY: test-bigo-city test-bigo-rivals test-bigo-horde test-bigo-throw test-bigo-run test-bigo-men test-bigo-cars test-bigo regen-bigo-rules bake-bigo-prefabs
 
@@ -211,3 +211,11 @@ test-bigo-people: | $(BIN_DIR)
 	./$(BIN_DIR)/bigo_people_test | grep -v '^\['; exit $${PIPESTATUS:-0}
 regen-folk-rules:
 	scripts/gen_folk_rules.sh
+
+# An office you can walk into and the people in it (bigo_offices.c, bigo_office.c, PARENA folk_rules): the plan against the real boxes, three
+# days of it, the dead at the door, you. Seconds. `./bin/bigo_office_test say` prints the first day.
+.PHONY: test-bigo-office
+OFFICE_SRC = packages/simulation/bigo_office_test.c $(filter-out packages/simulation/bigo_story_play_test.c,$(STORY_PLAY_SRC))
+test-bigo-office: | $(BIN_DIR)
+	$(CC) -O2 -g -w $(INCLUDES) $(OFFICE_SRC) -o $(BIN_DIR)/bigo_office_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_office_test | grep -v '^\['; exit $${PIPESTATUS:-0}

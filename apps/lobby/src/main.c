@@ -5265,6 +5265,11 @@ static void bigo_on_hitscan(int scene_id, float ox, float oy, float oz, float dx
         int pump = bigo_pumps_ray(&g_bigo_city, ox, oy, oz, dx, dy, dz, range + 0.6f, &at);
         if (pump >= 0) { bigo_pumps_shoot(&g_bigo, &g_bigo_city, pump, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; return; }
     }
+    if (k < 0 && !egg) {                 /* somebody at the office */
+        int who = bigo_office_ray(&g_bigo, ox, oy, oz, dx, dy, dz, range, &at);
+        if (who) { bigo_office_hurt(&g_bigo, &local_state, who - 1, WPN_STATS[weapon].dmg, 1, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; }
+    }
+    if (!blade) bigo_office_bang(&g_bigo, ox, oz, SDL_GetTicks());
     if (k < 0 && egg) { bigo_duck_hit_egg(&g_bigo, egg, WPN_STATS[weapon].dmg, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; }
     if (k < 0) return;
     int dmg = WPN_STATS[weapon].dmg;
@@ -5282,6 +5287,7 @@ static void bigo_on_blast(int scene_id, float x, float y, float z, float radius,
         bigo_cars_splash(&g_bigo, &local_state, x, y, z, radius, damage);
         bigo_pumps_heat(&g_bigo, x, y, z, radius * 1.25f, 1);
         bigo_duck_splash(&g_bigo, x, y, z, radius, damage, SDL_GetTicks());
+        bigo_office_blast(&g_bigo, &local_state, x, y, z, radius, damage, SDL_GetTicks());
         int rig = bigo_rig_splash(&g_bigo.rig, x, y, z, radius, damage);
         if (rig > 0 && g_bigo.rig.slot) { bigo_run_hit(&g_bigo, &local_state, g_bigo.rig.slot, rig, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; }
     }
@@ -5567,6 +5573,9 @@ static void bigo_frame_heard(unsigned now_ms, int shots_were, int packs_were) {
         if (hurry && hurry != tick) TAXI(3, lp->x, lp->y, lp->z);
         riding = in; done = t->done; late = t->late + t->lost; tick = hurry;
         #undef TAXI
+    }
+    {   static unsigned heard;           /* the guards at the office */
+        if (g_bigo.office.on && g_bigo.office.shot_ms != heard) { heard = g_bigo.office.shot_ms; const PlayerState *lp = &local_state.players[0]; if (heard) audio_play_weapon(WPN_MAGNUM, g_bigo.office.shot_x, g_bigo.office.shot_y, g_bigo.office.shot_z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f); }
     }
     if (g_bigo.men_shots != shots_were) {   /* The Men's guns, from where they stand */
         const PlayerState *lp = &local_state.players[0];
@@ -7858,6 +7867,7 @@ void draw_grid() {
 #include "city_hoods.h"
 #include "city_icon.h"
 
+int bigo_pane_tint(int);      /* PARENA bigo_city_rules.prn */
 void draw_map(const RetroLightingState *lighting) {
     if (!vs0_art_direction_enabled) {
         for(int i=1; i<map_count; i++) {
@@ -8317,6 +8327,12 @@ void draw_map(const RetroLightingState *lighting) {
         }
         for (int k = 0; k < glass_count; k++) {
             const Box *gb = &map_geo[glass_list[k]];
+            int gmat = g_custom_level_material_idx[glass_list[k]];
+            if (gmat >= 0 && gmat < g_custom_level_material_count && !strcmp(g_custom_level_material_name[gmat], "pane")) {      /* a window to look in at: BIG_O's shops and offices */
+                const float clear_[4] = { bigo_pane_tint(0) * 0.001f, bigo_pane_tint(1) * 0.001f, bigo_pane_tint(2) * 0.001f, bigo_pane_tint(3) * 0.001f };
+                draw_material_glass_box_as(gb->x, gb->y, gb->z, gb->w, gb->h, gb->d, material_mvp.m, material_light_dir, material_cam_pos, clear_, 0);
+                continue;
+            }
             draw_material_glass_box(gb->x, gb->y, gb->z, gb->w, gb->h, gb->d,
                                     material_mvp.m, material_light_dir, material_cam_pos);
         }

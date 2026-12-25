@@ -1335,6 +1335,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
     bigo_cars_tick(r, s, city, now_ms);
     bigo_throw_cars(r, s, city, now_ms);
     bigo_taxi_tick(r, s, city, now_ms, dt);
+    bigo_office_tick(r, s, city, now_ms, dt);
     bigo_rig_tick(r, s, city, now_ms, dt);
     bigo_duck_tick(r, s, city, now_ms, dt);
 

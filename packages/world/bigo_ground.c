@@ -3,6 +3,7 @@
 #include "bigo_lots.h"
 #include "bigo_city_emit.h"
 #include "bigo_hoods.h"
+#include "bigo_offices.h"
 
 #include <math.h>
 #include <string.h>
@@ -206,6 +207,10 @@ int bigo_block_pads(const BigoCity *c, int bx, int bz, BigoPad *out) {
     } else if (plan == BIGO_PLAN_ROWS) {      /* the open ones to their walls; the rest are solid, and only as much of them as leaves room for the ground to step */
         BigoRowUnit q[BIGO_ROWS_MAX]; int k = bigo_block_rows(c, bx, bz, q);
         for (int i = 0; i < k; i++) { const BigoShop *s = &q[i].s; float in = q[i].open ? 0.5f : 9.0f; frame_pad(&out[n++], &s->at, s->u - s->w * 0.5f + in, s->u + s->w * 0.5f - in, s->v - 1.0f, s->v + s->d, s->at.oy); }
+    } else if (plan == BIGO_PLAN_OFFICE) {    /* it, the forecourt before it and the car park beside it, on one level; what is behind it by itself */
+        BigoOffice o; if (!bigo_block_office(c, bx, bz, &o)) return 0;
+        frame_pad(&out[n++], &o.at, o.cu - OFFICE_W * 0.5f - 0.5f, o.cu + OFFICE_W * 0.5f + 9.0f, o.v0 - 12.0f, o.v0 + OFFICE_D + 0.5f, o.at.oy);
+        frame_pad(&out[n++], &o.at, -o.su * 0.42f, o.su * 0.22f, o.v0 + OFFICE_D + 23.0f, o.sv - 3.0f, lots_lie(c, &o.at, 0, o.v0 + OFFICE_D + 42.0f));
     } else if (plan == BIGO_PLAN_TRAILERS || plan == BIGO_PLAN_FLATS || plan == BIGO_PLAN_GREEN || plan >= BIGO_PLAN_STORAGE) {
         if (plan == BIGO_PLAN_ICON) { float x, y, z; if (bigo_icon_at(c, &x, &y, &z)) { BigoPad *p = &out[n++]; p->x0 = x - 64.0f; p->x1 = x + 64.0f; p->z0 = z - 56.0f; p->z1 = z + 56.0f; p->y = y; } }
         BigoMass q[BIGO_MASSES_MAX]; int k = bigo_block_masses(c, bx, bz, q);

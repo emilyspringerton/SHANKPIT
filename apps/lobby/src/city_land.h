@@ -144,6 +144,13 @@ static void land_bridge(int bx, int bz, float ox, float oz) {
     for (int k = -1; k <= 1; k++) land_drape(LAND_PAINT, ox + (float)k * 11.0f - 3.0f, oz - 0.3f, ox + (float)k * 11.0f + 3.0f, oz + 0.3f, 0.13f, 0.55f, 16.0f, ox, oz);
     g_land_on = 0;
 }
+static void land_office(int bx, int bz, float ox, float oz) {      /* a lawn, a way across it to the door, a forecourt, and the car park beside */
+    BigoOffice o; if (!bigo_block_office(&g_bigo_city, bx, bz, &o)) return;
+    float c = o.cu, r = c + OFFICE_W * 0.5f + 1.0f, e = o.su * 0.5f; int n = bigo_office_bays(&o);
+    land_in_frame(LAND_LANE, &o.at, r, e - 1.0f, -8.0f, o.sv - 10.0f, 0.04f, 1, ox, oz);
+    land_in_frame(LAND_PATH, &o.at, c - 5.0f, c + 5.0f, -1.0f, o.v0, 0.05f, 1, ox, oz); land_in_frame(LAND_PATH, &o.at, c - 19.0f, c + 19.0f, o.v0 - 10.0f, o.v0, 0.05f, 1, ox, oz);
+    for (int k = 0; k <= n; k++) { float u, v; bigo_office_bay(&o, k < n ? k : n - 1, &u, &v); if (k == n) v += 9.0f; land_in_frame(LAND_PAINT, &o.at, u - 7.5f, u + 7.5f, v - 4.65f, v - 4.35f, 0.08f, 0.62f, ox, oz); }
+}
 static void land_yards(int bx, int bz, float ox, float oz) {
     BigoHouse q[BIGO_HOUSES_MAX]; int n = bigo_block_houses(&g_bigo_city, bx, bz, q);
     for (int i = 0; i < n; i++) {
@@ -172,7 +179,7 @@ static int land_alley(int bx, int bz, int nx, int nz) {
 static void land_build(LandTile *t, int bx, int bz, int fine) {
     const BigoCity *city = &g_bigo_city; const float P = (float)city->pitch, ox = (float)bx * P, oz = (float)bz * P;
     float sx[80], sz[80]; int plan = bigo_block_plan_of(city, bx, bz), d = bigo_city_district_of(city, bx, bz);
-    int yard = plan == BIGO_PLAN_HOUSES || plan == BIGO_PLAN_FLATS || plan == BIGO_PLAN_GREEN || plan == BIGO_PLAN_ROWHOUSES ? LAND_GRASS : plan != BIGO_PLAN_LOTS || d == BIGO_DISTRICT_PARK ? LAND_YARD : LAND_PAVE;
+    int yard = plan == BIGO_PLAN_HOUSES || plan == BIGO_PLAN_FLATS || plan == BIGO_PLAN_GREEN || plan == BIGO_PLAN_ROWHOUSES || plan == BIGO_PLAN_OFFICE ? LAND_GRASS : plan != BIGO_PLAN_LOTS || d == BIGO_DISTRICT_PARK ? LAND_YARD : LAND_PAVE;
     float hx[2], wx[2], hz[2], wz[2]; int tx[2], tz[2]; for (int e = 0; e < 2; e++) { hx[e] = bigo_street_half(city, 1, bx + e); wx[e] = bigo_street_walk(city, 1, bx + e); tx[e] = bigo_street_tier(city, 1, bx + e); hz[e] = bigo_street_half(city, 0, bz + e); wz[e] = bigo_street_walk(city, 0, bz + e); tz[e] = bigo_street_tier(city, 0, bz + e); }
     float step = fine ? 4.0f : 16.0f; int nx = land_cuts(sx, P, step, hx[0], wx[0], hx[1], wx[1]), nz = land_cuts(sz, P, step, hz[0], wz[0], hz[1], wz[1]);
     int by_x[2] = { land_alley(bx - 1, bz, bx, bz), land_alley(bx, bz, bx + 1, bz) }, by_z[2] = { land_alley(bx, bz - 1, bx, bz), land_alley(bx, bz, bx, bz + 1) };
@@ -199,7 +206,7 @@ static void land_build(LandTile *t, int bx, int bz, int fine) {
     }
     land_paint(bx, bz, ox, oz, fine); g_land_bent = 0;
     land_bridge(bx, bz, ox, oz);
-    if (fine) land_yards(bx, bz, ox, oz);
+    if (fine) { land_yards(bx, bz, ox, oz); land_office(bx, bz, ox, oz); }
     int ni = 0; for (int k = 0; k < LAND_KINDS; k++) ni += g_land_ni[k];
     free(t->v); free(t->m); free(t->i); memset(t, 0, sizeof *t);
     t->v = malloc((size_t)g_land_nv * sizeof *t->v); t->m = malloc((size_t)g_land_nv * sizeof *t->m); t->i = malloc((size_t)ni * sizeof *t->i);

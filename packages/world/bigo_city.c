@@ -813,6 +813,7 @@ int bigo_city_build_at(BigoCity *c, CustomLevelData *lvl, float fx, float fz) {
     e.mat_tower = add_material(lvl, "tower", "standard", 0.4f, 60.0f, 0.3f);
     e.mat_deck = add_material(lvl, "deck", "standard", 0.10f, 18.0f, 0.34f);          /* concrete that holds: a bridge does not break */
     e.mat_bark = add_material(lvl, "bark", "standard", 0.05f, 6.0f, 0.4f);   /* a tree: this box is its trunk; the client draws the rest of it */
+    e.mat_pane = add_material(lvl, "pane", "glass", 0.6f, 90.0f, 0.2f);      /* clear: you look in through it */
 
     /* 1. the ground: a heightfield, not boxes (bigo_ground.c) */
     lvl->ground = bigo_ground_field(c, cbx, cbz, &lvl->ground_w, &lvl->ground_x, &lvl->ground_z);

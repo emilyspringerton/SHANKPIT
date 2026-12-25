@@ -193,6 +193,12 @@ The same engine, city and fighting as ARCADE below, without the run: no draft, n
   on it, downtown; the violet line leads to where the yard behind the shops opens. The Men hear of it on the way. Knock (E): the door opens
   unless one of them is close behind you and looking. $600. Q, twice, looks into the case, and she said not to.
   A mission is data: `story_jobs.prn` (`scripts/gen_story_jobs.sh`), run by `packages/simulation/bigo_job.c`.
+- **The office:** PLANK LEGAL, over the crossing from your own block. Walk in and watch: fourteen people (front desk, two guards by day and
+  one by night, six desks, an assistant, the chief, visitors) come to work, type, fetch coffee, walk up to each other's desks and talk,
+  meet at ten, lunch in pairs and go home. The dead or a gun send them out by the further door; the guards shoot. ARCADE has offices
+  downtown and on the strip. `packages/world/bigo_offices.c` (the building and where one can walk), `packages/simulation/bigo_office.c` (the
+  people), `make test-bigo-office`; `./bin/bigo_office_test say` prints a day. Only the ground floor of the low building is open: the tall one
+  behind it is a shell, there are no stairs, and what they do is not on a run's tape.
 - **Not there yet:** more missions; people behind the counters. No tapes are recorded of it. Seen in the Linux client with simulated input, not on a tablet or on Windows.
 - `packages/simulation/bigo_story.{h,c}` (on ARCADE's own `bigo_run_tick`), `apps/lobby/src/bigo_story_draw.c`, `story_host.h`; every number
   in PARENA `story_rules.prn` (`scripts/gen_story_rules.sh`); `make test-bigo-story`, and
