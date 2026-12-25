@@ -601,6 +601,21 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   Bottles off the piers have maps in them. `packages/world/bigo_isles.{h,c}` (the land and what stands on it), `packages/simulation/bigo_treasure.{h,c}`
   (digging, who is there), `apps/lobby/src/city_isles.h` (how it looks), PARENA `bigo_isle_rules.prn`. `make test-bigo-isles` lands on, walks up and
   digs at hundreds of them; `./bin/bigo_isle_test say` lists STORY's.
+  **Cover and climbing (2026-12-25)**, founder: "can we start working on gears of war affordances? like the taking cover and climbing, shooting from
+  behind cover etc" (`docs2/specs/COVER_AND_CLIMBING.md`): C puts your back to whatever is there and high enough, a car, a wall, a corner; the view goes
+  over your shoulder; right mouse leans out and aims, left mouse alone fires blind, Space goes over it or up it, and a jump and a hand get you onto a roof.
+  The Men cannot see or hit you behind it, keep you there for a while, and come round. Nothing in a level is marked for it: the code asks the world with rays,
+  so it works in every mode on your own machine and stops working when the wall is gone. Parked cars are solid now, and walls stop bullets. Not in games
+  over the network yet, and nobody but you takes cover. `make test-cover`.
+
+  **Robot dogs (2026-12-25)**, founder: "add robot dogs; use GOLDENBAND; use real servo data use RL powered animations" (`docs2/specs/BIGO_HOUNDS.md`):
+  The Men bring them, in black coats and ties, one with the first squad in ARCADE and up to four later, in STORY from two stars on and in the yard of
+  their island. They run you down, leap, and have you by the leg; in STORY they smell you where The Men cannot see you, until you are in water. **How
+  they move is not animated:** each is a physics robot with a real quadruped's masses and twelve servos with their maker's torque-speed curves,
+  driven fifty times a second by networks trained with reinforcement learning in GOLDENBAND (`packages/goldenband/gquad.{h,c}`, physics and
+  inference in PARENA `stdlib/goldenband`). So a hit staggers them, a shot leg limps because its servos have lost torque, and a dog on its back
+  works itself up again. `packages/simulation/bigo_hound.{h,c}` (their will), `apps/lobby/src/bigo_hound_draw.c` (their look), PARENA
+  `bigo_hound_rules.prn`, `assets/goldenband/robot_dog/` (body, clips, policies). `make test-bigo-hounds`; `SHANKPIT_BIGO_HOUNDS=3` puts three round you.
   Limits: no breath, so you can stay down for good; nobody but you uses a boat; the weather does not change the waves; the first minutes at
   the coast were seen in the Linux client with simulated keys and simulated touch, not on a tablet or on Windows. Runs recorded before this play back
   in their city as it was, without the sea.
@@ -2036,8 +2051,9 @@ changes at a round boundary (`make test-queue-level`); previously a client kept 
 - `Mouse`: look (yaw/pitch).
 - `Left Mouse`: fire weapon.
 - `Right Mouse`: ADS/zoom (sniper narrows FOV).
-- `Space`: jump.
+- `Space`: jump. With a way to go, at something chest-high: over it; at something taller, or an edge in reach at the top of a jump: up onto it.
 - `Left Ctrl`: crouch.
+- `C`: take cover behind whatever is in front of you, and let go of it (left shoulder on a gamepad). Behind it `Right Mouse` leans out and aims, `Left Mouse` alone fires blind.
 - `R`: reload (on foot).
 - `1..6`: weapon select.
 - `F`: use/interact (portal use, enter/exit vehicles).

@@ -48,3 +48,19 @@ cc_library(
     linkopts = ["-lm"],
     visibility = ["//visibility:public"],
 )
+
+# GOLDEN BAND's four-legged robot (founder real-time 2026-12-25: "add robot dogs; use GOLDENBAND; use real servo data use RL
+# powered animations"), vendored verbatim from the GOLDENBAND repo's src/. gquad_rules.c is generated there from PARENA.
+# Consumer: packages/simulation/bigo_hound.c.
+cc_library(
+    name = "gquad",
+    srcs = [
+        "gpol.c",
+        "gquad.c",
+        "gquad_rules.c",
+    ],
+    hdrs = glob(["*.h"]),
+    linkopts = ["-lm"],
+    visibility = ["//visibility:public"],
+    deps = [":grb_physics"],
+)

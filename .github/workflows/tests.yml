@@ -159,6 +159,12 @@ jobs:
           make check-bigo-isle-rules
           make test-bigo-water
           make test-bigo-isles
+          # The Men's robot dogs: real servos, physics and trained policies in the real game code, in five kinds of city (ASan+UBSan)
+          make check-bigo-hound-rules
+          make test-bigo-hounds
+          # taking cover, shooting from behind it, climbing: walls, cars, The Men, random keys in every kind of city
+          make check-cover-rules
+          make test-cover
           # the katana as a sword: the rules and the blade; then in the real game (The Men's swordsmen, zombies, the combo, the
           # swing timer)
           make test-sword

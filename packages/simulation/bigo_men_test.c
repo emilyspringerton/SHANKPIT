@@ -60,6 +60,7 @@ static void whole(void) { S.players[0].health = R.hero_hp_last = 100; S.players[
 static int men_alive(void) { int n = 0; for (int i = 1; i < MAX_CLIENTS; i++) n += bigo_run_target_kind(&S, i) == 4; return n; }
 
 int main(void) {
+    bigo_hounds_keep_in(1);      /* their dogs have a test of their own */
     witness_ai_set_map_hook(map_cb);
     unsigned t = 1000;
 

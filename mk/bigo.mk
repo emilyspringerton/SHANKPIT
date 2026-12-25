@@ -1,6 +1,23 @@
 # BIG_O -- the arcade roguelike (2026-12-21): the procedural city (packages/world/bigo_city.c) and the run with its
 # backpack that fires when you do (packages/simulation/bigo_run.c). Sources are on LOBBY_SRC in the Makefile.
+COVER_SRC := packages/simulation/cover.c packages/simulation/cover_rules.c
 BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_rig.c packages/simulation/bigo_rig_rules.c packages/simulation/bigo_duck.c packages/simulation/bigo_duck_rules.c packages/simulation/bigo_taxi.c packages/simulation/bigo_office.c packages/simulation/bigo_sea.c packages/simulation/bigo_treasure.c packages/simulation/taxi_rules.c packages/simulation/bigo_story.c packages/simulation/story_rules.c packages/simulation/bigo_job.c packages/simulation/bigo_traffic.c packages/simulation/story_jobs.c packages/simulation/sword_rules.c packages/simulation/sword_legend_rules.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_pumps.c packages/simulation/street_car_rules.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
+# Taking cover, shooting from behind it, climbing (cover.c, PARENA cover_rules): a yard of walls, a thousand runs of random keys, a parked car, The Men
+# shooting at somebody behind one. docs2/specs/COVER_AND_CLIMBING.md. Seconds.
+.PHONY: test-cover regen-cover-rules check-cover-rules
+test-cover: | $(BIN_DIR)
+	$(CC) -O2 -g -w $(INCLUDES) packages/simulation/cover_test.c $(COVER_SRC) $(filter-out apps/server/src/main.c,$(SERVER_SRC)) \
+	  $(filter-out $(SERVER_SRC),$(BIGO_RUN_SRC) $(BIGO_CITY_SRC) $(GROOVE_RULES)) -o $(BIN_DIR)/cover_test $(LIBS_M)
+	./$(BIN_DIR)/cover_test
+regen-cover-rules:
+	scripts/gen_cover_rules.sh
+check-cover-rules:
+	scripts/gen_cover_rules.sh /tmp/cover_rules.regen.c
+	cmp /tmp/cover_rules.regen.c packages/simulation/cover_rules.c
+
+# The Men's robot dogs (bigo_hound.c, PARENA bigo_hound_rules) and what they are made of: GOLDENBAND's four-legged robot (gquad.h), servos, policies and all.
+HOUND_SRC := packages/simulation/bigo_hound.c packages/simulation/bigo_hound_rules.c packages/goldenband/gquad.c packages/goldenband/gquad_rules.c packages/goldenband/gpol.c packages/goldenband/grobot.c
+BIGO_RUN_SRC += $(HOUND_SRC) packages/goldenband/gband.c $(if $(findstring packages/goldenband/grb.c,$(BIGO_RUN_SRC)),,packages/goldenband/grb.c)
 BIGO_TAPE_SRC := packages/simulation/run_tape.c packages/simulation/bigo_tape.c packages/simulation/bigo_reel.c packages/simulation/run_tape_rules.c packages/simulation/run_player_rules.c
 BIGO_CITY_SRC := packages/world/bigo_isles.c packages/simulation/bigo_isle_rules.c packages/world/bigo_city.c packages/world/bigo_props.c packages/world/bigo_lots.c packages/world/bigo_hoods.c packages/world/bigo_offices.c packages/world/bigo_water.c packages/world/bigo_ground.c packages/simulation/bigo_city_rules.c packages/simulation/bigo_water_rules.c packages/simulation/ocean.c packages/world/terrain.c
 
@@ -208,7 +225,7 @@ regen-sword-legend-rules:
 PEOPLE_SRC = packages/simulation/bigo_people_test.c $(filter-out packages/simulation/bigo_story_play_test.c,$(STORY_PLAY_SRC))
 test-bigo-people: | $(BIN_DIR)
 	$(CC) -O2 -g -w $(INCLUDES) $(PEOPLE_SRC) -o $(BIN_DIR)/bigo_people_test $(LIBS_M)
-	./$(BIN_DIR)/bigo_people_test | grep -v '^\['; exit $${PIPESTATUS:-0}
+	./$(BIN_DIR)/bigo_people_test > $(BIN_DIR)/bigo_people_test.out; s=$$?; grep -v '^\[' $(BIN_DIR)/bigo_people_test.out; exit $$s
 regen-folk-rules:
 	scripts/gen_folk_rules.sh
 
@@ -218,7 +235,7 @@ regen-folk-rules:
 OFFICE_SRC = packages/simulation/bigo_office_test.c $(filter-out packages/simulation/bigo_story_play_test.c,$(STORY_PLAY_SRC))
 test-bigo-office: | $(BIN_DIR)
 	$(CC) -O2 -g -w $(INCLUDES) $(OFFICE_SRC) -o $(BIN_DIR)/bigo_office_test $(LIBS_M)
-	./$(BIN_DIR)/bigo_office_test | grep -v '^\['; exit $${PIPESTATUS:-0}
+	./$(BIN_DIR)/bigo_office_test > $(BIN_DIR)/bigo_office_test.out; s=$$?; grep -v '^\[' $(BIN_DIR)/bigo_office_test.out; exit $$s
 
 # The sea at the edge of BIG_O's cities and the canals through them (bigo_water.c, bigo_sea.c, PARENA bigo_water_rules over ocean_rules): the
 # shore, the piers, the bridges against the real boxes; you, a boat, the dead and a car in it. docs2/specs/BIGO_WATER_AND_COAST.md
@@ -226,7 +243,7 @@ test-bigo-office: | $(BIN_DIR)
 WATER_SRC = packages/simulation/bigo_water_test.c $(filter-out packages/simulation/bigo_story_play_test.c,$(STORY_PLAY_SRC))
 test-bigo-water: | $(BIN_DIR)
 	$(CC) -O1 -g -fsanitize=address,undefined -fno-sanitize=alignment -ffp-contract=off -w $(INCLUDES) $(WATER_SRC) -o $(BIN_DIR)/bigo_water_test $(LIBS_M)
-	./$(BIN_DIR)/bigo_water_test | grep -v '^\['; exit $${PIPESTATUS:-0}
+	./$(BIN_DIR)/bigo_water_test > $(BIN_DIR)/bigo_water_test.out; s=$$?; grep -v '^\[' $(BIN_DIR)/bigo_water_test.out; exit $$s
 regen-bigo-water-rules:
 	scripts/gen_bigo_water_rules.sh
 # (the committed C is what PARENA says today)
@@ -240,9 +257,21 @@ check-bigo-water-rules:
 ISLE_SRC = packages/simulation/bigo_isle_test.c $(filter-out packages/simulation/bigo_story_play_test.c,$(STORY_PLAY_SRC))
 test-bigo-isles: | $(BIN_DIR)
 	$(CC) -O1 -g -fsanitize=address,undefined -fno-sanitize=alignment -ffp-contract=off -w $(INCLUDES) $(ISLE_SRC) -o $(BIN_DIR)/bigo_isle_test $(LIBS_M)
-	./$(BIN_DIR)/bigo_isle_test | grep -v '^\['; exit $${PIPESTATUS:-0}
+	./$(BIN_DIR)/bigo_isle_test > $(BIN_DIR)/bigo_isle_test.out; s=$$?; grep -v '^\[' $(BIN_DIR)/bigo_isle_test.out; exit $$s
 regen-bigo-isle-rules:
 	scripts/gen_bigo_isle_rules.sh
 check-bigo-isle-rules:
 	scripts/gen_bigo_isle_rules.sh /tmp/bigo_isle_rules.regen.c
 	cmp /tmp/bigo_isle_rules.regen.c packages/simulation/bigo_isle_rules.c
+
+# The Men's robot dogs (bigo_hound.c, PARENA bigo_hound_rules; GOLDENBAND gquad.h): they come, find you, leap, bite, are shot, fall over, get up. Under a minute.
+.PHONY: test-bigo-hounds regen-bigo-hound-rules check-bigo-hound-rules
+test-bigo-hounds: | $(BIN_DIR)
+	$(CC) -O2 -g -fsanitize=address,undefined -fno-sanitize=alignment -w $(INCLUDES) packages/simulation/bigo_hound_test.c $(filter-out apps/server/src/main.c,$(SERVER_SRC)) \
+	  $(filter-out $(SERVER_SRC),$(BIGO_RUN_SRC) $(BIGO_CITY_SRC) $(GROOVE_RULES)) -o $(BIN_DIR)/bigo_hound_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_hound_test
+regen-bigo-hound-rules:
+	scripts/gen_bigo_hound_rules.sh
+check-bigo-hound-rules:
+	scripts/gen_bigo_hound_rules.sh /tmp/bigo_hound_rules.regen.c
+	cmp /tmp/bigo_hound_rules.regen.c packages/simulation/bigo_hound_rules.c

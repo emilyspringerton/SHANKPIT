@@ -7,6 +7,7 @@
 #include "bigo_office_draw.h"
 #include "bigo_rig_draw.h"
 #include "bigo_duck_draw.h"
+#include "bigo_hound_draw.h"
 #include "bigo_taxi_draw.h"
 #include "../../../packages/ui/lang.h"
 #include "../../../packages/simulation/bigo_rivals.h"
@@ -437,6 +438,7 @@ void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float
     bigo_rig_draw(&r->rig, now_ms);
     bigo_rig_draw_ground(&r->rig, c, now_ms);
     bigo_duck_draw(r, hx, hy, hz, now_ms);
+    bigo_hounds_draw(r, now_ms);
     /* the pack's shots and the ultimates */
     glDepthMask(GL_FALSE);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE);
@@ -1023,6 +1025,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
             gh_map_dot(r->rig.x, r->rig.z, 7.0f, 1.0f, 0.42f, 0.08f, 1); gh_map_dot(r->rig.x, r->rig.z, 3.0f, up ? 1.0f : 0.25f, up ? 0.1f + 0.8f * (float)((now_ms / 300u) & 1u) : 0.1f, 0.05f, 1);
         }
         for (int k = 0; k < BIGO_EGGS_MAX; k++) if (r->duck.eggs[k].state) gh_map_dot(r->duck.eggs[k].x, r->duck.eggs[k].z, 2.4f, 1.0f, 0.55f, 0.15f, 0);
+        for (int k = 0; k < BIGO_HOUNDS_MAX; k++) if (r->hounds.dog[k].state == BIGO_HOUND_LIVE) { const BigoHoundPose *at = &r->hounds.dog[k].at; gh_map_dot(at->x, at->z, 4.4f, 0.08f, 0.08f, 0.10f, 1); gh_map_dot(at->x, at->z, 2.8f, 1.0f, 0.16f, 0.12f, 1); }
         if (bigo_duck_fighting(&r->duck)) { gh_map_dot(r->duck.x, r->duck.z, 7.0f, 0.10f, 0.10f, 0.14f, 1); gh_map_dot(r->duck.x, r->duck.z, 4.6f, 0.97f, 0.96f, 0.92f, 1); }
         if (r->duck.blade) { float cr, cg, cb; bigo_blade_rgb(r->duck.blade, &cr, &cg, &cb); gh_map_dot(r->duck.chair_x, r->duck.chair_z, 5.0f, cr, cg, cb, 1); }
         if (r->launcher_drop.strain) gh_map_dot(r->launcher_drop.x, r->launcher_drop.z, 3.2f, 1.0f, 0.45f, 0.2f, 1);
@@ -1095,11 +1098,12 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         if (q) { char name[48]; BigoIsle k = *q; bigo_isle_name(&k, name, (int)sizeof name); float a = shown < 300 ? (float)shown / 300.0f : 1.0f;
             rect2d(640 - 250, 552, 500, 96, 0.02f, 0.03f, 0.05f, 0.42f * a); text2d_c(name, 640, 606, 4.2f, 0.98f * a, 0.94f * a, 0.84f * a); text2d_c(bigo_isle_label(k.kind), 640, 562, 1.9f, k_gold[0] * a, k_gold[1] * a, k_gold[2] * a); }
     }
+    if (r->hounds.grip_ms && (int)(r->hounds.grip_ms - now_ms) > 0) text2d_c("IT HAS YOU BY THE LEG", 640, 430, 2.4f, 1.0f, 0.32f, 0.26f);
     if (now_ms < r->will_until_ms) text2d_c("UNBREAKABLE", 640, 470, 2.0f, 1.0f, 0.95f, 0.6f);
     if (r->phase == BIGO_PHASE_DEAD && story) bigo_story_draw_dead(r, now_ms);
     else if (r->phase == BIGO_PHASE_DEAD) {
         rect2d(0, 0, 1280, 720, 0.12f, 0.0f, 0.0f, 0.6f);
-        text2d_c(r->duck_hit_ms && r->end_ms - r->duck_hit_ms < 1200u ? "THE DUCK TAKES THE DAY" : r->rig_hit_ms && r->end_ms - r->rig_hit_ms < 1200u ? "FLATTENED BY BIG RIG" : r->hp_men ? "SILENCED BY THE MEN" : "THE CITY TOOK YOU", 640, 520, 4.5f, 1.0f, 0.35f, 0.3f);
+        text2d_c(r->hound_hit_ms && r->end_ms - r->hound_hit_ms < 700u ? "RUN DOWN BY THEIR DOGS" : r->duck_hit_ms && r->end_ms - r->duck_hit_ms < 1200u ? "THE DUCK TAKES THE DAY" : r->rig_hit_ms && r->end_ms - r->rig_hit_ms < 1200u ? "FLATTENED BY BIG RIG" : r->hp_men ? "SILENCED BY THE MEN" : "THE CITY TOOK YOU", 640, 520, 4.5f, 1.0f, 0.35f, 0.3f);
         snprintf(buf, sizeof buf, "%02u:%02u   %d KILLS   LEVEL %d", t_ms / 60000u, (t_ms / 1000u) % 60u, r->kills, r->level + 1);
         text2d_c(buf, 640, 440, 2.4f, 1.0f, 1.0f, 1.0f);
         snprintf(buf, sizeof buf, "SCORE %d", r->score);

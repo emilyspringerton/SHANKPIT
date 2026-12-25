@@ -19,7 +19,8 @@ static int down(int mods, int ctx, int op) { return kb_host_down(keys, mods, ctx
 static void test_defaults(void) {
     int op, ok_all = 1;
     kb_host_init();
-    ok(kb_op_count() == 32, "32 ops");
+    ok(kb_op_count() == 33, "33 ops");
+    clear(); press(6); ok(down(0, KB_CTX_FOOT, KB_COVER) && !down(0, KB_CTX_VEHICLE, KB_COVER), "C takes cover, on foot");
     /* the old hard-coded scancodes, per context */
     clear(); press(SC_W);  ok(down(0, KB_CTX_FOOT, KB_FWD), "W forward");
     clear(); press(SC_S);  ok(down(0, KB_CTX_FOOT, KB_BACK), "S back");

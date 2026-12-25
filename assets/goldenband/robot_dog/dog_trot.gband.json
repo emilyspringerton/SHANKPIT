@@ -1,0 +1,36 @@
+{
+  "gband_version": 1,
+  "skeleton_hash": "9b8813358df2dc84b6bffdbee6c60892d1a609ac9cbeb4d6c4dd93e74dcbfc74",
+  "content_hash": "7aee1c4ce930c513b3a1d8d7a869b6b35799460bc8f6b8a783680eb8f342c6e7",
+  "tick_rate": 50,
+  "duration_ticks": 23,
+  "channels": [
+    "FL_hip_joint.angle",
+    "FL_thigh_joint.angle",
+    "FL_calf_joint.angle",
+    "FR_hip_joint.angle",
+    "FR_thigh_joint.angle",
+    "FR_calf_joint.angle",
+    "RL_hip_joint.angle",
+    "RL_thigh_joint.angle",
+    "RL_calf_joint.angle",
+    "RR_hip_joint.angle",
+    "RR_thigh_joint.angle",
+    "RR_calf_joint.angle"
+  ],
+  "authorship": {
+    "kind": "human",
+    "who": "gbtool robot bake-gait: 2.20 Hz, duty 0.50, phases 0,0.5,0.5,0, drawn for 2.0 m/s on B2"
+  },
+  "intent_tags": [
+    "locomotion"
+  ],
+  "loop_points": {
+    "start_tick": 0,
+    "end_tick": 23
+  },
+  "safety": {
+    "max_joint_velocity": null,
+    "max_joint_torque": null
+  }
+}

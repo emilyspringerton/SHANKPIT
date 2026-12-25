@@ -2379,6 +2379,17 @@ void update_entity(PlayerState *p, float dt, void *server_context, unsigned int 
         p->vz = 0.0f;
     }
 
+    /* behind something, or on the way over it (cover.c) */
+    int held = g_phys_cover_hook && p->dash_timer <= 0 ? g_phys_cover_hook(p, cmd_time) : 0;
+    if (held == 2) {
+        if (p->recoil_anim > 0) p->recoil_anim -= 0.1f;
+        if (p->recoil_anim < 0) p->recoil_anim = 0;
+        if (p->hit_feedback > 0) p->hit_feedback--;
+        update_weapons(p, local_state.players, local_state.projectiles, 0, p->in_reload > 0, 0, 0, cmd_time, mode_respawn_delay_ms(local_state.game_mode));
+        scene_safety_check(p);
+        return;
+    }
+
     apply_friction(p);
     /* A crouch-slide on a hillside gains speed down its gradient (PARENA slide_rules.prn): the surface
        normal was read for friction above, and this is the same slope pulling the slide along. No-op on
@@ -2387,12 +2398,14 @@ void update_entity(PlayerState *p, float dt, void *server_context, unsigned int 
     float g = (p->in_jump) ? GRAVITY_FLOAT : GRAVITY_DROP;
     /* Wall ride (phys_wall_ride_tick): airborne + crouch held against a wall magnets you to it and
        replaces this tick's gravity; every other state falls through to the original line. */
-    int wall_riding = (p->dash_timer <= 0 && p->state == STATE_ALIVE) ? phys_wall_ride_tick(p) : 0;
+    int wall_riding = (p->dash_timer <= 0 && !held && p->state == STATE_ALIVE) ? phys_wall_ride_tick(p) : 0;
     p->swims = g_phys_water_hook && !p->in_vehicle && p->state == STATE_ALIVE ? g_phys_water_hook(p) : 0;
     if (p->dash_timer <= 0 && !wall_riding && p->swims < 2) p->vy -= g; 
     p->y += p->vy;
     
+    float was_y = p->y - p->vy;
     resolve_collision(p);
+    if (g_phys_solid_push_hook && p->state == STATE_ALIVE && !p->in_vehicle) g_phys_solid_push_hook(p, was_y);
     if (p->dash_timer > 0) {
         float nx = 0.0f, ny = 0.0f, nz = 0.0f;
         float hit_x = 0.0f, hit_y = 0.0f, hit_z = 0.0f;
@@ -2678,13 +2691,13 @@ void local_update(float fwd, float str, float yaw, float pitch, int shoot, int w
                 .wants_sprint = 0
             };
             MoveWish move_wish = shankpit_move_wish_from_intent(move_intent);
-            if (p0->swims < 2) accelerate(p0, move_wish.dir_x, move_wish.dir_z, move_wish.magnitude * MAX_SPEED, ACCEL);      /* (a swimmer's way: the water hook) */
+            if (p0->swims < 2 && !phys_held(p0)) accelerate(p0, move_wish.dir_x, move_wish.dir_z, move_wish.magnitude * MAX_SPEED, ACCEL);      /* (a swimmer's way: the water hook) */
         }
     }
     
     int fresh_jump_press = (jump && !was_holding_jump);
     // --- PHASE 485: TUNED SLIDE JUMP ---
-    if (p0->state != STATE_DEAD && jump && p0->on_ground && p0->swims < 2) {
+    if (p0->state != STATE_DEAD && jump && p0->on_ground && p0->swims < 2 && !phys_held(p0)) {
         float speed = sqrtf(p0->vx*p0->vx + p0->vz*p0->vz);
         if (p0->crouching && speed > 0.5f && fresh_jump_press) {
             float boost_mult = 1.0f + (0.25f / speed);

@@ -6,7 +6,7 @@
  * the poll/event lookups and the persistence format. SDL-free: scancodes and modifier bits are plain ints
  * (mods: 1 Shift, 2 Ctrl, 4 Alt) so it unit-tests headless. */
 
-#define KB_MAX_OPS 33        /* ids 1..32, index 0 unused */
+#define KB_MAX_OPS 34        /* ids 1..33, index 0 unused */
 #define KB_SLOTS 3
 #define KB_NUM_SCANCODES 512 /* SDL_NUM_SCANCODES */
 
@@ -17,7 +17,8 @@ enum {
     KB_INTERACT, KB_HELI_LEFT, KB_HELI_RIGHT, KB_THROTTLE_UP, KB_THROTTLE_DOWN, KB_FLAPS, KB_WHEEL_BRAKE,
     KB_CAMERA_TOGGLE, KB_OVERLAY_MODE,
     KB_AB_1 = 20, /* .. KB_AB_10 = 29 */
-    KB_AB_SHIFT = 30, KB_AB_CTRL, KB_AB_ALT
+    KB_AB_SHIFT = 30, KB_AB_CTRL, KB_AB_ALT,
+    KB_COVER               /* take cover, and let go of it (cover.h) */
 };
 #define KB_AB(n) (KB_AB_1 + (n) - 1)
 

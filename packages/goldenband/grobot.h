@@ -12,9 +12,28 @@
 #include "grb.h"
 
 #define GROBOT_MAX_JOINTS 64
+#define GROBOT_MAX_POINTS 32
 #define GROBOT_NAME_LEN 32
 
 typedef enum { GROBOT_REVOLUTE = 1, GROBOT_CONTINUOUS = 2 } GRobotJointType;
+
+// The actuator at a joint, as its maker measured it (format v2; all zero in v1 files). The law these
+// numbers feed is PARENA stdlib/goldenband/servo.prn.
+typedef struct {
+    double torque_same, torque_opposite; // N*m, peak, turning with / against the torque (Y1, Y2)
+    double speed_knee, speed_free;       // rad/s, fastest at full torque / at none (X1, X2)
+    double armature;                     // kg*m^2, rotor and gears seen at the joint
+    double friction_static, friction_dynamic, friction_speed;
+    double kp, kd;                       // N*m/rad, N*m*s/rad: the position loop
+    double home;                         // rad, the standing pose
+} GRobotServo;
+
+// A ball on a link that can touch the ground (format v2): link is a joint index (its child link), -1 = the base.
+typedef struct {
+    int32_t link;
+    double xyz[3];
+    double radius;
+} GRobotPoint;
 
 typedef struct {
     char name[GROBOT_NAME_LEN];
@@ -32,6 +51,7 @@ typedef struct {
     double com[3];               // m, child link frame
     double principal_quat[4];    // child link frame -> principal inertia frame
     double principal_moments[3]; // kg*m^2
+    GRobotServo servo;
 } GRobotJoint;
 
 typedef struct {
@@ -42,6 +62,11 @@ typedef struct {
     char name[GROBOT_NAME_LEN];
     unsigned char spec_hash[32]; // sha256 of the .grobot.json spec this was compiled from
     GRobotJoint joints[GROBOT_MAX_JOINTS];
+    // Format v2: a robot that is not bolted down. Its base is a body like any other.
+    int floating;
+    double base_mass, base_com[3], base_principal_quat[4], base_principal_moments[3];
+    uint32_t foot_count, point_count; // points[0..foot_count) are the feet, the rest spots on the body
+    GRobotPoint points[GROBOT_MAX_POINTS];
 } GRobot;
 
 // A robot placed into a grb world.
@@ -62,6 +87,7 @@ void grobot_fk(const GRobot *robot, const double base_pos[3], const double base_
 // Adds the robot to the world at joint angles q (NULL = all zero), fixed to the world at the base
 // pose. Every hinge gets the datasheet limits/effort/velocity; motors start OFF. Returns 1 on
 // success, 0 if the world is out of body/joint slots.
+// (grb worlds are for bolted-down robots; a floating one runs in gquad.h.)
 int grobot_spawn(GrbWorld *w, const GRobot *robot, const double base_pos[3], const double base_rot[4],
                  const double *q, GRobotInstance *inst);
 

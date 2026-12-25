@@ -93,6 +93,7 @@ static void play_run(BigoRun *r, unsigned seed, unsigned t) {
 }
 
 int main(void) {
+    bigo_hounds_keep_in(1);      /* their dogs have a test of their own */
     witness_ai_set_map_hook(map_cb);
     unsigned t = 1000;
 
