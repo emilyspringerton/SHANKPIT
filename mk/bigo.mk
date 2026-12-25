@@ -178,6 +178,11 @@ regen-apoc-rules:
 	./scripts/gen_apoc_rules.sh
 
 # Somebody plays STORY's mission from the bed to the door: the real legs, cars, city, zombies and Men (founder: "theres no way for me to complete the mission").
+# Every open door of the city: in from the street and out again, through the real collision (packages/world/bigo_doors_test.c). Seconds.
+.PHONY: test-bigo-doors
+test-bigo-doors: | $(BIN_DIR)
+	$(CC) -O2 -g -w $(INCLUDES) packages/world/bigo_doors_test.c $(filter-out apps/server/src/main.c,$(SERVER_SRC)) $(filter-out $(SERVER_SRC),$(BIGO_RUN_SRC) $(BIGO_CITY_SRC) $(GROOVE_RULES)) -o $(BIN_DIR)/bigo_doors_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_doors_test
 .PHONY: test-bigo-story-play sim-bigo-story-play
 STORY_PLAY_SRC = packages/simulation/bigo_story_play_test.c $(filter-out apps/server/src/main.c,$(SERVER_SRC)) $(filter-out $(SERVER_SRC),$(BIGO_RUN_SRC) $(BIGO_CITY_SRC) $(GROOVE_RULES))
 test-bigo-story-play: | $(BIN_DIR)

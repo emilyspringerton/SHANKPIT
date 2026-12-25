@@ -88,17 +88,22 @@ float bigo_story_draw_track(const BigoRun *r, unsigned now_ms, float y) {
     return y - (n ? 5.0f : 0.0f);
 }
 
+/* where it is on the screen, and when it was: a finger on it presses it. On a tablet it is higher, clear of the shield button */
+static struct { float x, y, w, h; unsigned at; } g_prompt;
+int bigo_story_prompt_at(float x, float y, unsigned now_ms) { return g_prompt.at && now_ms - g_prompt.at < 250u && x >= g_prompt.x - 14.0f && x <= g_prompt.x + g_prompt.w + 14.0f && y >= g_prompt.y - 14.0f && y <= g_prompt.y + g_prompt.h + 14.0f; }
 void bigo_story_draw_prompt(const BigoRun *r, const ServerState *s, unsigned now_ms) {
     const BigoStory *t = &r->story; char b[64];
     if (t->at == BIGO_AT_NOWHERE || s->players[0].in_vehicle) return;
     if (t->at == BIGO_AT_BED) { if (t->stars) snprintf(b, sizeof b, "NOT WHILE THEY ARE LOOKING FOR YOU"); else snprintf(b, sizeof b, "SLEEP UNTIL %02d:00", bigo_story_sleep_to(s)); }
     else if (t->at == BIGO_AT_JOB) snprintf(b, sizeof b, "%s", "KNOCK");
     else snprintf(b, sizeof b, "%s", t->sign == BIGO_SIGN_PARTY ? "SEE WHAT IS UNDER THE COUNTER" : "SEE WHAT THEY HAVE");
-    float w = gh_text_w(b, 2.2f), x = 640.0f - (w + 46.0f) * 0.5f, up = 1.5f * sinf((float)now_ms * 0.005f);
-    gh_panel(x - 12.0f, 172, w + 70.0f, 36);
-    gh_rect(x, 178.0f + up * 0.0f, 26, 24, GOLD[0], GOLD[1], GOLD[2], 1.0f);
-    gh_text_c("E", x + 13.0f, 182, 2.4f, 0.05f, 0.04f, 0.02f);
-    gh_text(b, x + 38.0f, 183, 2.2f, 1, 1, 1);
+    float w = gh_text_w(b, 2.2f), x = 640.0f - (w + 46.0f) * 0.5f, y = bigo_client_touch ? 246.0f : 172.0f, h = bigo_client_touch ? 48.0f : 36.0f, m = (h - 36.0f) * 0.5f;
+    g_prompt.x = x - 12.0f; g_prompt.y = y; g_prompt.w = w + 70.0f; g_prompt.h = h; g_prompt.at = now_ms ? now_ms : 1u;
+    if (bigo_client_key_held == 'e') gh_rect(g_prompt.x - 3.0f, y - 3.0f, g_prompt.w + 6.0f, h + 6.0f, GOLD[0], GOLD[1], GOLD[2], 1.0f);
+    gh_panel(x - 12.0f, y, w + 70.0f, h);
+    gh_rect(x, y + m + 6.0f, 26, 24, GOLD[0], GOLD[1], GOLD[2], 1.0f);
+    gh_text_c("E", x + 13.0f, y + m + 10.0f, 2.4f, 0.05f, 0.04f, 0.02f);
+    gh_text(b, x + 38.0f, y + m + 11.0f, 2.2f, 1, 1, 1);
 }
 
 /* ---- the map ---- */
@@ -192,6 +197,11 @@ void bigo_story_draw_shop(const BigoRun *r, const ServerState *s, unsigned now_m
         gh_text_c(good_say(g), cx, top - 138.0f, gh_fit(good_say(g), 1.7f, CARD_W - 20.0f), 0.82f, 0.86f, 0.92f);
         const float *c = can ? CASH : BAD;
         gh_text_c(dollars(price, d, sizeof d), cx, CARD_Y + 28.0f, 3.6f, c[0], c[1], c[2]);
+    }
+    if (t->no_ms && now_ms - t->no_ms < 2600u && t->no_ms_good >= 0 && t->no_ms_good < BIGO_SHELF && t->shelf[t->no_ms_good] >= 0) {      /* why not */
+        int g = t->shelf[t->no_ms_good], price = bigo_story_price(g);
+        if (t->money < price) snprintf(b, sizeof b, "YOU ARE $%d SHORT", price - t->money); else snprintf(b, sizeof b, "%s", g == BIGO_GOOD_FOOD ? "YOU ARE NOT HUNGRY" : "YOUR SHIELD IS FULL");
+        gh_text_c(b, 640, 246, 2.8f, BAD[0], BAD[1], BAD[2]);
     }
     int out = bigo_client_key_held == 27;
     box(640.0f - OUT_W * 0.5f, OUT_Y, OUT_W, OUT_H, GOLD[0] * 0.7f, GOLD[1] * 0.7f, GOLD[2] * 0.7f, 0.9f, out);

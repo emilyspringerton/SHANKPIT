@@ -2112,7 +2112,19 @@ char * words_page_15(int i __attribute__((unused)), int l __attribute__((unused)
     if ((i == 497)) {
     return say_in(l, "GOING ON FROM %d", "SIGUE DESDE %d", "REPRISE À %d", "WEITER AB %d", "CONTINUA DE %d", "从 %d 继续", "從 %d 繼續", "%d から再開", "%d부터 이어 보기", "ดูต่อจาก %d", "XEM TIẾP TỪ %d", "LANJUT DARI %d", "%d से आगे");
     } else {
+    if ((i == 498)) {
+    return say_in(l, "YOU ARE $%d SHORT", "TE FALTAN $%d", "IL TE MANQUE %d $", "DIR FEHLEN $%d", "FALTAM $%d", "还差 $%d", "還差 $%d", "$%d 足りない", "$%d 모자란다", "ขาดอีก $%d", "CÒN THIẾU $%d", "KURANG $%d", "$%d कम हैं");
+    } else {
+    if ((i == 499)) {
+    return say_in(l, "YOU ARE NOT HUNGRY", "NO TIENES HAMBRE", "TU N'AS PAS FAIM", "DU HAST KEINEN HUNGER", "VOCÊ NÃO ESTÁ COM FOME", "你不饿", "你不餓", "お腹は空いていない", "배고프지 않다", "คุณไม่หิว", "BẠN KHÔNG ĐÓI", "KAMU TIDAK LAPAR", "तुम्हें भूख नहीं है");
+    } else {
+    if ((i == 500)) {
+    return say_in(l, "YOUR SHIELD IS FULL", "TU ESCUDO ESTÁ LLENO", "TON BOUCLIER EST PLEIN", "DEIN SCHILD IST VOLL", "SEU ESCUDO ESTÁ CHEIO", "护盾已满", "護盾已滿", "シールドは満タン", "방어막이 가득 찼다", "โล่เต็มแล้ว", "KHIÊN ĐÃ ĐẦY", "PERISAIMU PENUH", "ढाल भरी हुई है");
+    } else {
     return "";
+    }
+    }
+    }
     }
     }
     }
@@ -2134,7 +2146,7 @@ char * words_page_15(int i __attribute__((unused)), int l __attribute__((unused)
 }
 
 int words_count(void) {
-    return 498;
+    return 501;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {

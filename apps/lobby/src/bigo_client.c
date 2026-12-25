@@ -648,7 +648,10 @@ int bigo_client_choice_at(const BigoRun *r, float x, float y) {
         for (int k = 0; k < r->choice_count; k++) if (near_box(x, y, card_x(k), CARD_Y, CARD_W, CARD_H, 16.0f, 24.0f)) return '1' + k;
     return 0;
 }
+static unsigned g_raise_at;      /* the horde's prompt was last on the screen then */
+#define RAISE_Y (bigo_client_touch ? 262.0f : 186.0f)
 int bigo_client_key_at(const BigoRun *r, float x, float y) {
+    if (r && r->phase == BIGO_PHASE_PLAY && ((r->story.on && r->story.at != BIGO_AT_NOWHERE && bigo_story_prompt_at(x, y, SDL_GetTicks())) || (g_raise_at && SDL_GetTicks() - g_raise_at < 250u && x >= 460.0f && x <= 820.0f && y >= RAISE_Y - 8.0f && y <= RAISE_Y + 66.0f))) return 'e';
     if (r && r->phase == BIGO_PHASE_PLAY)
         for (int k = r->story.on && !bigo_job_case(r) ? 1 : 0; k < 3; k++) if (near_box(x, y, gh_slots_x(3) + (float)k * 54.0f + GH_SLOT * 0.5f, GH_SLOT_Y, GH_SLOT, GH_SLOT, 4.0f, 7.0f)) return "qeg"[k];
     return 0;
@@ -834,21 +837,21 @@ static void draw_first_sight(const BigoRun *r, unsigned now_ms) {
 /* the knife or the hammer is out: how many E would raise, in the colours of the strains that would rise, and what you have */
 static void draw_raise(const BigoRun *r, int why, int n) {
     int ok = why == BIGO_RAISE_OK, full = why == BIGO_RAISE_FULL;
-    char b[64];
-    rect2d(470, 186, 340, 58, 0, 0, 0, 0.62f); rect2d(470, 186, 4, 58, ok ? 0.25f : 0.5f, ok ? 0.85f : 0.5f, ok ? 1.0f : 0.55f, 1.0f);
+    char b[64]; const float up = RAISE_Y - 186.0f; g_raise_at = SDL_GetTicks() | 1u;
+    rect2d(470, 186 + up, 340, 58, 0, 0, 0, 0.62f); rect2d(470, 186 + up, 4, 58, ok ? 0.25f : 0.5f, ok ? 0.85f : 0.5f, ok ? 1.0f : 0.55f, 1.0f);
     if (full) snprintf(b, sizeof b, "YOUR HORDE IS FULL"); else if (ok) snprintf(b, sizeof b, "E  RAISE %d", n); else snprintf(b, sizeof b, "E  RAISE YOUR HORDE");
-    text2d_in(b, 640, 224.0f + gh_tall(3.0f), 2.2f, 322.0f, ok ? 0.45f : 0.75f, ok ? 0.95f : 0.75f, ok ? 1.0f : 0.8f);
+    text2d_in(b, 640, up + 224.0f + gh_tall(3.0f), 2.2f, 322.0f, ok ? 0.45f : 0.75f, ok ? 0.95f : 0.75f, ok ? 1.0f : 0.8f);
     if (ok) {
         int k[BIGO_CLONES_MAX];
         bigo_run_raise_list(r, k, n);
         for (int i = 0; i < n; i++) {
             float c[3];
             bigo_client_strain_rgb(k[i], &c[0], &c[1], &c[2]);
-            rect2d(640.0f + ((float)i - (float)n * 0.5f) * 20.0f + 2.0f, 198, 16, 12, c[0], c[1], c[2], 1.0f);
+            rect2d(640.0f + ((float)i - (float)n * 0.5f) * 20.0f + 2.0f, 198 + up, 16, 12, c[0], c[1], c[2], 1.0f);
         }
     } else if (!full) {
         snprintf(b, sizeof b, "BIOMATTER %d/%d", r->biomatter, bigo_run_raise_price());
-        text2d_c(b, 640, 200, 1.7f, 1.0f, 0.5f, 0.35f);
+        text2d_c(b, 640, 200 + up, 1.7f, 1.0f, 0.5f, 0.35f);
     }
 }
 

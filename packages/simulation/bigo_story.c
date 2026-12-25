@@ -109,8 +109,8 @@ static int shop_here(const BigoCity *city, float x, float y, float z, int *what)
 static void stock(BigoRun *r, const ServerState *s) {
     BigoStory *t = &r->story; int n = 0;
     for (int k = 0; k < BIGO_SHELF; k++) t->shelf[k] = -1;
-    if (t->sign == BIGO_SIGN_PARTY) {                  /* the next guns you have not got; then what everybody sells */
-        for (int k = 0; k < story_guns() && n < BIGO_SHELF; k++) if (!bigo_story_owns(r, story_gun_order(k))) t->shelf[n++] = BIGO_GOOD_GUN + story_gun_order(k);
+    if (t->sign == BIGO_SIGN_PARTY) {                  /* the next two guns you have not got, and something for a small purse */
+        for (int k = 0; k < story_guns() && n < BIGO_SHELF - 1; k++) if (!bigo_story_owns(r, story_gun_order(k))) t->shelf[n++] = BIGO_GOOD_GUN + story_gun_order(k);
         if (n < BIGO_SHELF) t->shelf[n++] = BIGO_GOOD_ARMOUR;
         if (n < BIGO_SHELF) t->shelf[n++] = BIGO_GOOD_FOOD;
         return;

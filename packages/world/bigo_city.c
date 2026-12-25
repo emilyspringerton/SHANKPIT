@@ -780,7 +780,7 @@ int bigo_city_build(BigoCity *c, CustomLevelData *lvl, int cbx, int cbz) {   /* 
 int bigo_city_build_at(BigoCity *c, CustomLevelData *lvl, float fx, float fz) {
     int R = bigo_city_radius();
     memset(lvl, 0, sizeof *lvl);
-    if (c->built && !c->pinned) {   /* the window moves when the focus is well out of its centre block */
+    if (!c->pinned) {   /* the window moves when the focus is well out of its centre block (the first time too: STORY begins at home, not at the middle) */
         float half = (float)c->pitch * 0.5f, reach = half + (float)bigo_city_slack_m(), s = c->kind ? 6.0f : (float)bigo_city_street() * 0.5f;
         if (fabsf(fx - ((float)(c->cbx * c->pitch) + s + half)) > reach) c->cbx = bigo_city_block_of(c, fx);
         if (fabsf(fz - ((float)(c->cbz * c->pitch) + s + half)) > reach) c->cbz = bigo_city_block_of(c, fz);

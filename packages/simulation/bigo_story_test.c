@@ -167,10 +167,10 @@ int main(void) {
     CHECK(T.at == BIGO_AT_SHOP && T.sign == BIGO_SIGN_PARTY, "you are in it (%d, %d)", T.at, T.sign);
     T.money = story_good_price(13);
     CHECK(bigo_story_use(&R, &S, t) && R.phase == BIGO_PHASE_SHOP && bigo_run_paused(&R), "its counter");
-    CHECK(T.shelf[0] == BIGO_GOOD_GUN + WPN_SHOTGUN && T.shelf[1] == BIGO_GOOD_GUN + WPN_AR && T.shelf[2] == BIGO_GOOD_GUN + WPN_SNIPER, "guns: %d %d %d", T.shelf[0], T.shelf[1], T.shelf[2]);
+    CHECK(T.shelf[0] == BIGO_GOOD_GUN + WPN_SHOTGUN && T.shelf[1] == BIGO_GOOD_GUN + WPN_AR && T.shelf[2] == BIGO_GOOD_ARMOUR, "two guns and a vest: %d %d %d", T.shelf[0], T.shelf[1], T.shelf[2]);
     CHECK(!bigo_story_buy(&R, &S, 1, t) && !bigo_story_owns(&R, WPN_AR) && T.money == story_good_price(13), "not for that money");
     CHECK(bigo_story_buy(&R, &S, 0, t) && bigo_story_owns(&R, WPN_SHOTGUN) && T.money == 0 && H->current_weapon == WPN_SHOTGUN, "a shotgun, and you are broke");
-    CHECK(T.shelf[2] == BIGO_GOOD_GUN + WPN_KATANA, "the next one takes its place (%d)", T.shelf[2]);
+    CHECK(T.shelf[0] == BIGO_GOOD_GUN + WPN_AR && T.shelf[1] == BIGO_GOOD_GUN + WPN_SNIPER, "the next one takes its place (%d %d)", T.shelf[0], T.shelf[1]);
     T.money = 99999; while (T.shelf[0] >= BIGO_GOOD_GUN) if (!bigo_story_buy(&R, &S, 0, t)) break;
     CHECK(R.launcher && T.shelf[0] == BIGO_GOOD_ARMOUR, "all of them: then armour (%d)", T.shelf[0]);
     bigo_story_leave_shop(&R, t); CHECK(R.phase == BIGO_PHASE_PLAY, "and out");

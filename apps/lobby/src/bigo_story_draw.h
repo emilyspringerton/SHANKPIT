@@ -6,6 +6,7 @@
 
 void bigo_story_draw_top(const BigoRun *r, const ServerState *s, unsigned now_ms);        /* the hour, and the wrenches under it */
 float bigo_story_draw_track(const BigoRun *r, unsigned now_ms, float y);                  /* money, the day, what to do; the y under them */
+int  bigo_story_prompt_at(float x, float y, unsigned now_ms);      /* that prompt is under this point */
 void bigo_story_draw_prompt(const BigoRun *r, const ServerState *s, unsigned now_ms);
 void bigo_story_draw_map(const BigoRun *r, const ServerState *s, const BigoCity *c, unsigned now_ms);           /* between gh_map_begin and gh_map_end */
 void bigo_story_draw_shop(const BigoRun *r, const ServerState *s, unsigned now_ms);

@@ -4484,6 +4484,9 @@ void accelerate(PlayerState *p, float wish_x, float wish_z, float wish_speed, fl
    0.5, i.e. under ~60 degrees -- ramps, tilted tops) lift the player straight up so they climb
    instead of being shoved backwards; ceilings push down; steep faces act as walls. Returns 1 if
    the player landed on it this call. */
+/* a sill: an edge this low is walked over by whoever is not on the way up. (Floors lie 0.1 over the ground so that they show, and that alone
+   kept everybody out of every house and shop of BIG_O's city.) Under anything a level is built to be stopped by */
+#define PHYS_SILL_UP 0.5f
 #define PHYS_RAMP_STEP_UP 0.75f /* max lip stepped onto when leaving a ramp/rotated cube */
 static inline int phys_resolve_oriented(PlayerState *p, const Box *b, const BoxOrient *o, float pw, float ph) {
     int landed = 0;
@@ -4611,7 +4614,7 @@ void resolve_collision(PlayerState *p) {
                     if (phys_scene_id == SCENE_CUSTOM_LEVEL) {
                         p->ground_friction = g_custom_level_material_friction[g_custom_level_material_idx[i]];
                     }
-                } else if (on_oriented && b.y + b.h/2 - p->y <= PHYS_RAMP_STEP_UP) {
+                } else if ((on_oriented && b.y + b.h/2 - p->y <= PHYS_RAMP_STEP_UP) || (p->vy <= 0.0f && b.y + b.h/2 - p->y <= PHYS_SILL_UP)) {
                     /* Walking off the top of a ramp onto a plain cube: the slope only reaches full
                        height at its very edge, but this box's face blocks one player-width earlier,
                        leaving a small lip. Step up onto it instead of stalling at the seam. */
