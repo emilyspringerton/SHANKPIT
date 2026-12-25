@@ -145,6 +145,29 @@ static void shooting(void) {
     mark(5, 0, 0, 0)->active = 0;
 }
 static int go(float x, float y, float z, float yaw, int ticks, float *hi) { stand(x, y, z, yaw); still(3); *hi = ME->y; int w = 0; for (int k = 0; k < ticks; k++) { step(!w || K.climb, 0, !w, 0, 0, 0); if (ME->y > *hi) *hi = ME->y; if (K.climb) w |= K.climb; } return w; }
+/* the bow in cover: nobody shoots one blind, so pulling brings you out; what takes the trigger from you lets the string down, it shoots nothing */
+static int arrows(void) { int n = 0; for (int i = 0; i < MAX_PROJECTILES; i++) n += local_state.projectiles[i].active && local_state.projectiles[i].weapon == WPN_BOW; return n; }
+static void archer(void) {
+    printf("== the bow ==\n");
+    for (int thumb = 0; thumb < 2; thumb++) {
+        memset(local_state.projectiles, 0, sizeof local_state.projectiles);
+        take_it(0, -16, 0); PlayerState *m = mark(5, 0, 0, -60); look_at(m); still(3); look_at(m); K.thumb = thumb; ME->current_weapon = WPN_BOW; ME->ammo[WPN_BOW] = 12;
+        int before = 0; m->health = 1000; for (int k = 0; k < 90; k++) { K.thumb = thumb; m->vx = m->vz = 0; step(0, 0, 0, 0, 1, 0); before += arrows(); }
+        CHECK(before == 0 && ME->bow_draw == bow_full_ticks() && K.out > 0.99f, "holding it draws, and you are out (thumb %d): %d went off, drawn %d, out %.2f", thumb, before, ME->bow_draw, K.out);
+        look_at(m); step(0, 0, 0, 0, 1, 0); step(0, 0, 0, 0, 0, 0); CHECK(arrows() == 1, "let go it shoots: %d", arrows());
+        for (int k = 0; k < 40; k++) { m->vx = m->vz = 0; step(0, 0, 0, 0, 0, 0); } CHECK(m->health + m->shield <= 1100 - bow_damage(bow_full_ticks()), "over the wall and into him: %d and %d left of 1000 and 100", m->health, m->shield); CHECK(K.out == 0 && K.hidden, "and you are down again");
+    }
+    take_it(0, -16, 0); ME->current_weapon = WPN_BOW; ME->ammo[WPN_BOW] = 12; for (int k = 0; k < 60; k++) step(0, 0, 0, 0, 0, 1);
+    CHECK(ME->bow_draw == bow_half_ticks() && K.out > 0.99f && !arrows(), "the right button: out, half drawn, and held there (%d)", ME->bow_draw);
+    /* a drawn bow and the cover key; and a wall you climb */
+    stand(0, 0, -15.5f, 0); ME->current_weapon = WPN_BOW; ME->ammo[WPN_BOW] = 12; int went; for (int k = 0; k < 60; k++) step(0, 0, 0, 0, 1, 0);
+    step(0, 0, 0, 1, 1, 0); for (int k = 0; k < 10; k++) step(0, 0, 0, 0, 1, 0);
+    went = 12 - ME->ammo[WPN_BOW]; CHECK(K.on && !went, "into cover with it drawn: %d went off", went);
+    stand(0, 0, -15.5f, 0); ME->current_weapon = WPN_BOW; ME->ammo[WPN_BOW] = 12; int up = 0; for (int k = 0; k < 60; k++) step(0, 0, 0, 0, 1, 0);
+    for (int k = 0; k < 60; k++) { step(1, 0, k > 5, 0, 1, 0); up |= K.climb; }
+    went = 12 - ME->ammo[WPN_BOW]; CHECK(up && !went, "and over a wall (%d): %d went off", up, went);
+    memset(local_state.projectiles, 0, sizeof local_state.projectiles); mark(5, 0, 0, 0)->active = 0;
+}
 static void climbing(void) {
     printf("== over it, and up it ==\n"); float hi;
     int w = go(0, 0, -17.2f, 0, 40, &hi); CHECK(w == 1 && ME->z < -21.3f && K.overs == 1, "a low wall: over it (%d), z %.2f", w, ME->z); CHECK(hi < 4.2f, "with a hand on it, not a leap: %.2f", hi);
@@ -356,6 +379,7 @@ int main(int argc, char **argv) {
     local_init_match(1, MODE_DEATHMATCH); g_level_no_auto_traffic = 1; for (int i = 0; i < MAX_BUGGIES; i++) local_state.buggies[i].active = 0;
     local_state.scene_id = ME->scene_id = SCENE_CUSTOM_LEVEL; ME->active = 1; local_state.story_phase = STORY_PHASE_PLAYING; phys_set_cover_hook(cover_tick);
     yard(); the_rules(); in_and_along(); shooting(); climbing(); at_random(); cars(); running(); the_men(); they_hide(); the_city(say, argc > 2 ? atoi(argv[2]) : 40); they_hide_in_the_city(8);
+    g_only = -1; memset(local_state.players + 1, 0, sizeof local_state.players[0] * (MAX_CLIENTS - 1)); local_state.game_mode = MODE_DEATHMATCH; yard(); archer();
     printf("cover: %d checks, %d failures\n", g_checks, g_fail);
     return g_fail != 0;
 }

@@ -170,6 +170,7 @@ jobs:
           # taking cover, shooting from behind it, climbing: walls, cars, The Men, random keys in every kind of city
           make check-cover-rules
           make test-cover
+          make test-bow
           # the katana as a sword: the rules and the blade; then in the real game (The Men's swordsmen, zombies, the combo, the
           # swing timer)
           make test-sword

@@ -9,6 +9,8 @@ typedef struct {
     float spray[3];     /* the spray can's paint */
     float flash;        /* 0..1: fire at the muzzle */
     int legend;         /* the katana: which of the three, 0 = none of them (sword_legend_rules.prn) */
+    float draw;         /* the bow: how far the string is back, 0..1 */
+    float nock;         /* and the arrow: 0 there, 1 not on the string yet, between: it is being put there */
     float push[3];      /* the first-person view only: moved right, up, towards the eye */
     float tip, turn, roll;   /* and turned about the grip: degrees muzzle up, muzzle left, clockwise */
 } InkGunPose;
@@ -19,5 +21,6 @@ void ink_gun_hold(int weapon_id);                              /* moves the matr
 void ink_gun_viewmodel(int weapon_id, const InkGunPose *p);    /* in eye space, where your right hand is: matrix as it stands, -z forward */
 
 void ink_gun_arm(const float hand[3], const float to[3], float scale, float light);   /* a forearm from a hand to where it goes off the screen */
+void ink_arrow(float light);                                    /* an arrow, nock at the origin, 2.4 long along +z */
 
 #endif

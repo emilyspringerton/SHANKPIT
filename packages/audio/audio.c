@@ -22,7 +22,7 @@
 #define NUM_CHANNELS   2        /* stereo */
 #define BUFFER_FRAMES  512
 
-#define MAX_SOUNDS     79       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
+#define MAX_SOUNDS     81       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
 #define MAX_MIX        16       /* simultaneous effect voices */
 #define MAX_CLIP_VOICES 4       /* spoken clips (TYLER VO) have their own pool, never stolen by effects */
 #define NUM_VOICES     (MAX_MIX + MAX_CLIP_VOICES)
@@ -928,6 +928,9 @@ void audio_init(void) {
         c = synth_kick(190.0f, 60.0f, 0.10f, 0.80f); d = synth_noise(0.13f, 0.55f, 30.0f); g_snd[76] = synth_layer(&c, &d); free(c.buf); free(d.buf);
         c = synth_tone(2300.0f, 0.03f, 0.22f, 120.0f); d = synth_kick(140.0f, 62.0f, 0.06f, 0.60f); g_snd[77] = synth_layer(&c, &d); free(c.buf); free(d.buf);
         g_snd[78] = synth_screech(1.05f, 1200.0f, 1320.0f, 260.0f, 0.12f, 38.0f, 0.80f, 0.55f, 0.60f);
+        /* the bow: the string and the arrow going; the arrow in a wall */
+        c = synth_tone(148.0f, 0.24f, 0.62f, 17.0f); d = synth_swish(0.22f, 0.34f); g_snd[79] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_kick(230.0f, 92.0f, 0.07f, 0.72f); d = synth_tone(410.0f, 0.13f, 0.20f, 30.0f); g_snd[80] = synth_layer(&c, &d); free(c.buf); free(d.buf);
     }
 
     {
@@ -987,8 +990,9 @@ void audio_play_weapon(int weapon_idx,
                        float lx, float ly, float lz,
                        float lyaw) {
     if (!g_dev || !g_mutex) return;
-    /* weapon ids (protocol.h): 0-5 have their own sound; the launcher (6) is 31; the hammer (8) swings like the katana */
+    /* weapon ids (protocol.h): 0-5 have their own sound; the launcher (6) is 31; the bow (7) 79; the hammer (8) swings like the katana */
     if (weapon_idx == 6) weapon_idx = 31;
+    else if (weapon_idx == 7) weapon_idx = 79;
     else if (weapon_idx == 8) weapon_idx = 5;
     else if (weapon_idx < 0 || weapon_idx > 5) return;
     float lgain, rgain;
@@ -996,6 +1000,12 @@ void audio_play_weapon(int weapon_idx,
     play_sound(weapon_idx, lgain, rgain);
 }
 
+/* an arrow ends in a wall */
+void audio_play_arrow(float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {
+    if (!g_dev || !g_mutex) return;
+    float lgain, rgain; spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
+    play_sound(80, lgain * 0.8f, rgain * 0.8f);
+}
 /* the sword: 0 a swing, 1 a cut, 2 guarded, 3 parried, 4 a wall, 5 on the beat, 6 a guard breaks */
 void audio_play_sword(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {
     if (!g_dev || !g_mutex || kind < 0 || kind > 6) return;

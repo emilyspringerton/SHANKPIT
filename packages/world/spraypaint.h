@@ -8,7 +8,7 @@
 // GL-free and trace-agnostic so packages/world/spraypaint_test.c can drive it headless: the caller
 // supplies a raycast callback (apps/lobby passes trace_map). What this owns:
 //   * the cone: each spray tick fires SPRAY_RAYS rays spread inside a SPRAY_HALF_ANGLE_DEG cone
-//     (same cone idea as the flashlight beam) and deposits paint where they land;
+//     (a cone) and deposits paint where they land;
 //   * thickness: every deposit adds paint to the "dab" under it (same colour, same plane, close
 //     enough) instead of making a new one, with amount falling off with distance -- point blank
 //     deposits several times what a spray from across the room does, and a close, held spray

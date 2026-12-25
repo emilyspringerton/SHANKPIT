@@ -102,7 +102,7 @@ int wow_cast_range_yd_for(int weapon __attribute__((unused))) {
     return 90;
     } else {
     if ((weapon == 7)) {
-    return 15;
+    return 60;
     } else {
     if ((weapon == 8)) {
     return 2;

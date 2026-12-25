@@ -466,7 +466,7 @@ static void gband_draw_skinned(const float *verts6, int vert_count, const Mat4 *
 /* ---- unified environment matrix (packages/render/env_matrix.h) --------------------------------
  * One resolved atmosphere per frame, evaluated in draw_scene and read by everything that lights
  * anything: surface lighting (through retro_lighting's own floor + sky bleed), world fog, the enemy
- * outline's emissive strength, and the flashlight's reach/spread. Before this, weather, the day/night
+ * outline's emissive strength. Before this, weather, the day/night
  * preset and the ambient slider each dimmed the scene alone and every one of them only subtracted --
  * the founder's "it always looks too dark everywhere". The numbers themselves are PARENA
  * (PARENA/stdlib/shankpit/lighting_rules.prn); this is only where the result is held. */
@@ -482,8 +482,6 @@ static EnvMatrix g_env;
  * lighting rules already export `int env_emissive_scale(int ambient_permille)` and that .c is linked into
  * this same binary, so reusing the name would shadow the rules function inside this translation unit and
  * make a future call to the rules version silently resolve to the local one. */
-static float env_flashlight_range(void);
-static float env_flashlight_half_angle(void);
 static float env_outline_emissive_scale(void);
 
 /* --- ENEMY OUTLINE (kanban #538; founder real-time: "use a shader to add an outline around enemies make them
@@ -578,278 +576,10 @@ static void skel_npc_draw_skinned(const float *verts6, int vert_count, const Mat
     gl_use_program(0);
 }
 
-/* --- WEAPON 7: FLASHLIGHT (S459/EMILY-BACKLOG, founder real-time: "can we add a weapon 7 ...
- * a flashlight - use a cone with a shader - at night in shankpit it gets dark") ---
- *
- * A real GLSL-shaded cone (not a fixed-function glBegin hack), same real shader/dynamic-VBO
- * foundation gband_draw_skinned above already proved. DynamicVBO's layout is fixed at
- * pos.xyz + "normal".xyz (GL_SHADER_VBO_FLOATS_PER_VERT=6) -- there's no per-vertex surface
- * normal to carry here (a light cone isn't a lit surface), so that second float3 slot is
- * reused to carry (radial_t, axial_t, unused): radial_t is 0 at the cone's own center axis and
- * 1 at its rim, axial_t is 0 at the eye (apex) and 1 at the beam's far end -- GL's own
- * barycentric interpolation across each apex->rim->rim triangle gives every fragment a real,
- * continuous falloff value for free, no texture or per-fragment trig needed. */
-static GLuint g_flashlight_program = 0;
-static DynamicVBO g_flashlight_vbo;
-static int g_flashlight_shader_ready = 0;
-
-#define FLASHLIGHT_RANGE 55.0f
-/* Widened from 20 -> 27 degrees (founder real-time, 2026-09-14: "id like a bigger area
-   illuminated to a certain extent") -- this is the one real parameter that controls the
-   illuminated footprint, feeding BOTH the visible beam mesh (draw_flashlight_beam) and the
-   actual per-face wall-brightening cone test (flashlight_face_boost), so widening it genuinely
-   lights up more wall/floor surface, not just a bigger-looking sprite. */
-#define FLASHLIGHT_HALF_ANGLE_DEG 27.0f
-#define FLASHLIGHT_SEGMENTS 24
-/* The cone's apex starts this far in front of the eye -- a vertex exactly AT the eye is a real
-   clip-space singularity (w=0, see draw_flashlight_beam's own doc comment below). Pulled IN
-   toward the eye from the original 1.0 (founder real-time, 2026-09-14: "can you pull the
-   flashlight cone like farther back into my head") -- "farther back into my head" reads as
-   wanting the beam's visible point-of-origin closer to the actual eye instead of floating a full
-   unit out in front of the face. Tried the opposite (a NEGATIVE offset, apex genuinely behind the
-   eye) first and reverted it: it doesn't even help the real "bigger area illuminated" goal --
-   the ring's radius only depends on FLASHLIGHT_HALF_ANGLE_DEG and beam_len below, not apex
-   position at all -- and it introduced a real, live-verified regression (the apex sitting behind
-   the camera made the whole cone vanish at close range instead of just shrinking). The actual
-   "bigger area" fix is FLASHLIGHT_HALF_ANGLE_DEG below. */
-#define FLASHLIGHT_APEX_OFFSET 0.15f
-
-/* Emitter reach/spread, from the environment matrix: fog eats a beam's reach and scatters what is
- * left, so a shrouded flashlight throws a shorter, wider cone. Guarded because g_env is all zeroes
- * until the first draw_scene evaluation (and in any path that never evaluates it) -- an unevaluated
- * matrix must mean "exactly the old behaviour", never a zero-length beam. */
-static float env_flashlight_range(void) {
-    float s = g_env.emitter_range_scale;
-    if (!(s > 0.05f)) s = 1.0f;
-    return FLASHLIGHT_RANGE * s;
-}
-static float env_flashlight_half_angle(void) {
-    float s = g_env.emitter_spread_scale;
-    if (!(s > 0.5f)) s = 1.0f;
-    return FLASHLIGHT_HALF_ANGLE_DEG * s;
-}
 static float env_outline_emissive_scale(void) {
     float s = g_env.emissive_scale;
     if (!(s > 0.1f)) return 1.0f;
     return s > 1.6f ? 1.6f : s;
-}
-
-static const char *g_flashlight_vs_src =
-    "#version 120\n"
-    "attribute vec3 a_pos;\n"
-    "attribute vec3 a_normal;\n" /* .x = radial_t, .y = axial_t */
-    "uniform mat4 u_mvp;\n"
-    "varying float v_radial_t;\n"
-    "varying float v_axial_t;\n"
-    "void main() {\n"
-    "    v_radial_t = a_normal.x;\n"
-    "    v_axial_t = a_normal.y;\n"
-    "    gl_Position = u_mvp * vec4(a_pos, 1.0);\n"
-    "}\n";
-
-static const char *g_flashlight_fs_src =
-    "#version 120\n"
-    "uniform vec4 u_color;\n"
-    "varying float v_radial_t;\n"
-    "varying float v_axial_t;\n"
-    /* Gaussian falloff on both axes, reaching ~0 at the rim AND at the far end: no hard edge on the
-       cone's silhouette or its far cap (the old smoothstep(0.45,1.0) edge and a 0.10 alpha floor at
-       the far end drew a visible cut-off). The beam fades into the dark like a real light in haze;
-       the lit surface it lands on (per-fragment, see g_litbox_fs_src) carries the actual light. */
-    "void main() {\n"
-    "    float edge_fade = exp(-v_radial_t * v_radial_t * 3.2);\n"
-    "    edge_fade *= 1.0 - smoothstep(0.82, 1.0, v_radial_t);\n"
-    "    float near_fade = smoothstep(0.0, 0.10, v_axial_t);\n"
-    "    float far_fade = exp(-v_axial_t * v_axial_t * 2.4) * (1.0 - smoothstep(0.72, 1.0, v_axial_t));\n"
-    "    float alpha = edge_fade * near_fade * (0.05 + 0.55 * far_fade) * u_color.a;\n"
-    "    gl_FragColor = vec4(u_color.rgb, alpha);\n"
-    "}\n";
-
-static void flashlight_shader_init(void) {
-    if (!gl_shader_load_extensions()) {
-        SDL_Log("weapon-7 flashlight: GL extension loading failed -- beam disabled");
-        return;
-    }
-    GLuint vs = gl_compile_shader(GL_VERTEX_SHADER, g_flashlight_vs_src);
-    GLuint fs = gl_compile_shader(GL_FRAGMENT_SHADER, g_flashlight_fs_src);
-    g_flashlight_program = gl_link_program(vs, fs);
-    if (!g_flashlight_program) {
-        SDL_Log("weapon-7 flashlight: shader link failed -- beam disabled");
-        return;
-    }
-    /* apex(1) + rim(segments+1, closing the loop) -- comfortably under a 64-vert buffer even at
-       a much higher segment count than FLASHLIGHT_SEGMENTS actually uses. */
-    if (!gl_dynamic_vbo_init(&g_flashlight_vbo, 64)) {
-        SDL_Log("weapon-7 flashlight: dynamic VBO init failed -- beam disabled");
-        return;
-    }
-    g_flashlight_shader_ready = 1;
-    SDL_Log("weapon-7 flashlight: shader beam ready");
-}
-
-/* Builds a real triangle-fan cone in world space (apex at eye, base ring at FLASHLIGHT_RANGE
- * along the view direction) and draws it additively via the shader above. World-space verts
- * with an identity model matrix -- same "bake the transform into the verts, mvp is camera-
- * only" contract gband_draw_skinned already established, so it reuses that exact camera-VP-
- * capture pattern rather than inventing a second one. Called once for the local viewer's own
- * beam (from render_p, the reconciled/predicted local player) AND once per active remote
- * player still holding WPN_FLASHLIGHT (from their own raw PlayerState) -- founder real-time,
- * 2026-09-14: "it should be shining real light on the screen for multiplayer." Any player can
- * now see any other active flashlight's beam cone, not just their own. */
-static void draw_flashlight_beam(const PlayerState *p) {
-    if (!g_flashlight_shader_ready) return;
-    if (p->current_weapon != WPN_FLASHLIGHT) return;
-
-    Mat4 proj, modelview;
-    glGetFloatv(GL_PROJECTION_MATRIX, proj.m);
-    glGetFloatv(GL_MODELVIEW_MATRIX, modelview.m);
-    Mat4 vp = mat4_multiply(&proj, &modelview);
-
-    float eye_x = p->x, eye_y = p->y + (p->crouching ? 2.5f : EYE_HEIGHT), eye_z = p->z;
-    float ryaw = -p->yaw * 0.0174533f, rpitch = p->pitch * 0.0174533f;
-    float fx = sinf(ryaw) * cosf(rpitch), fy = sinf(rpitch), fz = -cosf(ryaw) * cosf(rpitch);
-    /* Any up-reference not parallel to the forward vector works -- (0,1,0) fails only when
-       looking near-straight up/down, so swap to (0,0,1) in that narrow case. */
-    float upx = 0.0f, upy = 1.0f, upz = 0.0f;
-    if (fabsf(fy) > 0.98f) { upx = 0.0f; upy = 0.0f; upz = 1.0f; }
-    float rx = fy * upz - fz * upy, ry = fz * upx - fx * upz, rz = fx * upy - fy * upx;
-    float rlen = sqrtf(rx * rx + ry * ry + rz * rz);
-    if (rlen < 0.0001f) return;
-    rx /= rlen; ry /= rlen; rz /= rlen;
-    float ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
-
-    /* REAL, FOUND, LIVE BUG (2026-09-14, founder: "you can see a barley circle of light where
-       the flashlight is supposed to be / jost llike 8 pixels"): the apex sat EXACTLY at the
-       camera's own eye position -- a mathematically degenerate vertex in clip space (w=0, right
-       at the near-plane focal point). Every triangle in the fan shares that one vertex, so the
-       whole cone got clipped down to a tiny sliver near screen center instead of the wide beam
-       it's supposed to be. Fixed the same way every real flashlight/spotlight effect avoids this
-       exact singularity: start the apex a small, real distance in FRONT of the eye, not AT it. */
-    float apex_x = eye_x + fx * FLASHLIGHT_APEX_OFFSET;
-    float apex_y = eye_y + fy * FLASHLIGHT_APEX_OFFSET;
-    float apex_z = eye_z + fz * FLASHLIGHT_APEX_OFFSET;
-
-    /* REAL FIX (founder real-time, 2026-09-14: "when i go up close the light like clips into the
-       wall...it shouldnt disappear because it clips into the wall"): the cone's far ring used to
-       sit at a FIXED FLASHLIGHT_RANGE along forward no matter what, so up close to a wall most or
-       all of that ring -- and the triangles connecting to it -- ended up BEHIND the wall's own
-       surface. Depth testing (still enabled here; only depth WRITING is off, so the beam still
-       gets correctly occluded by real geometry) then failed for nearly the whole cone, making it
-       flicker out instead of shrinking gracefully. Fixed by raycasting forward (the same trace_map
-       hitscan spray_place_decal/weapon-fire already use) and clamping the cone's own real length
-       to whatever it actually hits, stopping just short of the surface -- the beam now shrinks in
-       length as you approach a wall (not just radius) and always terminates AT the surface, never
-       behind it, so nothing gets clipped away. */
-    float beam_range = env_flashlight_range();
-    float half_angle = env_flashlight_half_angle();
-    float beam_len = beam_range;
-    {
-        float hx, hy, hz, hnx, hny, hnz;
-        float tx = eye_x + fx * beam_range, ty = eye_y + fy * beam_range, tz = eye_z + fz * beam_range;
-        if (trace_map(eye_x, eye_y, eye_z, tx, ty, tz, &hx, &hy, &hz, &hnx, &hny, &hnz)) {
-            float hdx = hx - eye_x, hdy = hy - eye_y, hdz = hz - eye_z;
-            float hit_dist = sqrtf(hdx * hdx + hdy * hdy + hdz * hdz) - 0.5f; /* small clearance so the ring never z-fights the surface it's terminating at */
-            if (hit_dist < 1.5f) hit_dist = 1.5f; /* real minimum so the cone never inverts when your nose is against the wall */
-            if (hit_dist < beam_len) beam_len = hit_dist;
-        }
-    }
-    float cone_radius = beam_len * tanf(half_angle * 0.0174533f);
-    float verts[GL_SHADER_VBO_FLOATS_PER_VERT * (FLASHLIGHT_SEGMENTS + 2)];
-    int vi = 0;
-    /* apex */
-    verts[vi++] = apex_x; verts[vi++] = apex_y; verts[vi++] = apex_z;
-    verts[vi++] = 0.0f; verts[vi++] = 0.0f; verts[vi++] = 0.0f;
-    for (int i = 0; i <= FLASHLIGHT_SEGMENTS; i++) {
-        float ang = ((float)i / (float)FLASHLIGHT_SEGMENTS) * 6.28318531f;
-        float ca = cosf(ang) * cone_radius, sa = sinf(ang) * cone_radius;
-        float px = eye_x + fx * beam_len + rx * ca + ux * sa;
-        float py = eye_y + fy * beam_len + ry * ca + uy * sa;
-        float pz = eye_z + fz * beam_len + rz * ca + uz * sa;
-        verts[vi++] = px; verts[vi++] = py; verts[vi++] = pz;
-        verts[vi++] = 1.0f; verts[vi++] = 1.0f; verts[vi++] = 0.0f;
-    }
-    int vert_count = FLASHLIGHT_SEGMENTS + 2;
-
-    /* REAL FIX (founder real-time, 2026-09-14: "the light should be diffusing around the edges of
-       the walls...not showing a circle on the screen"): viewed down its own axis a cone volume
-       ALWAYS silhouettes as a circle/ellipse in screen space -- that's inherent geometry, no alpha
-       tune changes it. What made this read as "just a flat circle" was this translucent volume's
-       own high alpha (0.85) visually dominating over the actual lit wall surface underneath it
-       (flashlight_face_boost below, the real per-face N.L term that now brightens whatever the
-       beam is actually hitting). Cut hard here so the cone reads as a faint atmospheric/dust hint
-       -- the same restrained role it plays in every real flashlight-in-fog effect -- and the LIT
-       WALL becomes the dominant, visible "real light" cue instead of a bright sprite covering it. */
-    static const float beam_color[4] = {1.0f, 0.95f, 0.78f, 0.16f};
-    glDepthMask(GL_FALSE);
-    glEnable(GL_BLEND);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE); /* additive -- reads as light, not a translucent decal */
-    glDisable(GL_CULL_FACE);
-    gl_use_program(g_flashlight_program);
-    gl_uniform_matrix4fv(gl_get_uniform_location(g_flashlight_program, "u_mvp"), vp.m);
-    gl_uniform4fv(gl_get_uniform_location(g_flashlight_program, "u_color"), beam_color);
-    gl_dynamic_vbo_draw(&g_flashlight_vbo, verts, vert_count, GL_TRIANGLE_FAN);
-    gl_use_program(0);
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); /* restore this codebase's own default blend mode */
-    glDepthMask(GL_TRUE);
-}
-
-/* flashlight_face_boost -- REAL per-face directional light contribution from EVERY active player's
- * flashlight in the current scene (not just the local viewer's own -- founder real-time,
- * 2026-09-14: "it should be shining real light on the screen for multiplayer"), evaluated against
- * that face's own real world-space normal instead of a flat box-wide add. This is the actual fix
- * for "the light should be diffusing around the edges of the walls, not showing a circle on the
- * screen": a face pointed toward the beam lights up, a face pointed away (the far side of a box,
- * or a wall the beam only grazes) stays dark, exactly the way retro_eval_brush_lighting_rgb
- * already treats the sun/moon below -- the flashlight is now a real N.L point-spotlight term on
- * top of that same pipeline, not a rewrite of it. Takes a small pre-gathered list of active
- * flashlight sources (see flashlight_sources_gather) instead of scanning MAX_CLIENTS itself, so
- * the real per-box/per-face cost stays "num active flashlights" (usually 0-8), not 70. */
-typedef struct { float ex, ey, ez, fx, fy, fz; } FlashlightSource;
-#define FLASHLIGHT_SOURCES_MAX MAX_CLIENTS
-static float flashlight_face_boost(const FlashlightSource *sources, int source_count,
-                                    float bx, float by, float bz, float nx, float ny, float nz) {
-    float total = 0.0f;
-    float cos_half_angle = cosf(env_flashlight_half_angle() * 0.0174533f);
-    for (int i = 0; i < source_count; i++) {
-        const FlashlightSource *s = &sources[i];
-        float dx = bx - s->ex, dy = by - s->ey, dz = bz - s->ez;
-        float dist = sqrtf(dx * dx + dy * dy + dz * dz);
-        if (dist < 0.001f || dist > env_flashlight_range()) continue;
-        float lx = dx / dist, ly = dy / dist, lz = dz / dist; /* source -> surface direction */
-        float cos_ang = lx * s->fx + ly * s->fy + lz * s->fz;
-        if (cos_ang < cos_half_angle) continue;
-        float angle_t = (cos_ang - cos_half_angle) / (1.0f - cos_half_angle); /* 0 at rim, 1 on-axis */
-        if (angle_t < 0.0f) angle_t = 0.0f; else if (angle_t > 1.0f) angle_t = 1.0f;
-        float dist_frac = dist / env_flashlight_range();
-        if (dist_frac < 0.0f) dist_frac = 0.0f; else if (dist_frac > 1.0f) dist_frac = 1.0f;
-        /* softened inverse-square-ish falloff (squared instead of the old flat linear ramp) so
-           it doesn't blow out at point-blank range and fades smoothly with distance */
-        float dist_t = 1.0f - dist_frac;
-        dist_t = dist_t * dist_t;
-        /* N.L against the light's own incoming direction (surface-to-source is -l, so this face's
-           outward normal dotted with -l) -- a face turned away from the beam correctly gets ~0 */
-        float ndotl = -(nx * lx + ny * ly + nz * lz);
-        if (ndotl < 0.0f) continue;
-        total += angle_t * dist_t * ndotl * 1.6f;
-    }
-    return total;
-}
-
-/* Gathers every active, same-scene player currently holding WPN_FLASHLIGHT into a small array
- * ONCE per draw_map call -- same "compute once per call, not once per box" discipline the
- * material_mvp/material_light_dir setup above already established. */
-static int flashlight_sources_gather(int scene_id, FlashlightSource *out) {
-    int count = 0;
-    for (int i = 0; i < MAX_CLIENTS && count < FLASHLIGHT_SOURCES_MAX; i++) {
-        const PlayerState *p = &local_state.players[i];
-        if (!p->active || p->scene_id != scene_id) continue;
-        if (p->current_weapon != WPN_FLASHLIGHT) continue;
-        FlashlightSource *s = &out[count++];
-        s->ex = p->x; s->ey = p->y + (p->crouching ? 2.5f : EYE_HEIGHT); s->ez = p->z;
-        float ryaw = -p->yaw * 0.0174533f, rpitch = p->pitch * 0.0174533f;
-        s->fx = sinf(ryaw) * cosf(rpitch); s->fy = sinf(rpitch); s->fz = -cosf(ryaw) * cosf(rpitch);
-    }
-    return count;
 }
 
 /* fixture_light_face_boost -- REAL point-light contribution from every IPS/HPS light fixture in
@@ -857,8 +587,8 @@ static int flashlight_sources_gather(int scene_id, FlashlightSource *out) {
  * of the light materials needs to actually cast light - like do you see how the flashlight
  * actually lights the wall up outside of the main beam...but not the IPS light"). Confirmed, real
  * gap: SHADER_IPS_LIGHT/SHADER_HPS_LIGHT only ever forced their OWN box to full brightness --
- * nothing made nearby walls brighter the way flashlight_face_boost already does for the
- * flashlight. Same real per-face N.L + distance-falloff shape as flashlight_face_boost, but
+ * nothing made nearby walls brighter the way the old flashlight did for the
+ * flashlight. Per-face N.L with a distance falloff,
  * omnidirectional (a light fixture radiates every direction, not a cone) and carrying its own
  * REAL COLOR per source (cool white-blue for IPS, warm amber for HPS -- HPS's own color is
  * pre-multiplied by hps_flicker at gather time, so nearby walls visibly flicker along with the
@@ -890,7 +620,7 @@ static void fixture_light_face_contribution(const FixtureLight *sources, int sou
 }
 
 /* Gathers every IPS/HPS-shaded box in the current custom level into a small array ONCE per
- * draw_map call -- same "compute once per call" discipline flashlight_sources_gather/material_mvp
+ * draw_map call -- same "compute once per call" discipline material_mvp
  * already establish. hps_flicker is passed in (draw_map's own per-frame value, computed once
  * already) so HPS fixtures light the walls around them with the SAME pulsing brightness their own
  * surface shows, not a separately-computed or static one. */
@@ -921,7 +651,7 @@ static int fixture_lights_gather(int scene_id, FixtureLight *out, float hps_flic
  * lit or dark as a unit: a long wall next to a light fixture (or half inside a flashlight cone)
  * flips at its centre -- a hard edge, and "a light block that doesn't light things up" whenever
  * the block's neighbours are big. Like Unity/Unreal's forward pass, the box shader below sums every
- * light per FRAGMENT: flashlights are spot lights (Gaussian angular + distance falloff, no cone
+ * light per FRAGMENT: spot lights (there are none now) are (Gaussian angular + distance falloff, no cone
  * cutoff), IPS/HPS fixtures are omnidirectional point lights (smooth windowed falloff, wrapped
  * N.L so a face turned slightly away still catches a little). Sun/moon/fog stay in the per-face
  * vertex colour exactly as before; this adds on top. Used only while a dynamic light is active;
@@ -957,26 +687,19 @@ static void litbox_shader_init(void) {
     SDL_Log("litbox: per-fragment dynamic lighting ready");
 }
 
-/* litbox_upload_lights -- once per draw_map call: the active flashlights and fixture lights. */
-static void litbox_upload_lights(const FlashlightSource *fs, int nfs, const FixtureLight *fx, int nfx) {
-    if (nfs > LITBOX_SPOTS_MAX) nfs = LITBOX_SPOTS_MAX;
+/* litbox_upload_lights -- once per draw_map call: the fixture lights. The shader still takes spot lights (LITBOX_SPOTS_MAX); nothing
+   in the game is one since the flashlight went (weapon 7 is the bow). */
+static void litbox_upload_lights(const FixtureLight *fx, int nfx) {
     if (nfx > LITBOX_POINTS_MAX) nfx = LITBOX_POINTS_MAX;
-    float sp[LITBOX_SPOTS_MAX * 4], sd[LITBOX_SPOTS_MAX * 4];
     float pp[LITBOX_POINTS_MAX * 4], pc[LITBOX_POINTS_MAX * 4];
-    for (int i = 0; i < nfs; i++) {
-        sp[i*4+0] = fs[i].ex; sp[i*4+1] = fs[i].ey; sp[i*4+2] = fs[i].ez; sp[i*4+3] = env_flashlight_range();
-        sd[i*4+0] = fs[i].fx; sd[i*4+1] = fs[i].fy; sd[i*4+2] = fs[i].fz; sd[i*4+3] = 0.0f;
-    }
     for (int j = 0; j < nfx; j++) {
         pp[j*4+0] = fx[j].x; pp[j*4+1] = fx[j].y; pp[j*4+2] = fx[j].z; pp[j*4+3] = FIXTURE_LIGHT_RANGE;
         pc[j*4+0] = fx[j].r; pc[j*4+1] = fx[j].g; pc[j*4+2] = fx[j].b; pc[j*4+3] = 1.0f;
     }
     gl_use_program(g_litbox_program);
     gl_uniform1i(g_litbox_loc_tex, 0);
-    gl_uniform1i(g_litbox_loc_nspot, nfs);
+    gl_uniform1i(g_litbox_loc_nspot, 0);
     gl_uniform1i(g_litbox_loc_npoint, nfx);
-    gl_uniform1f(g_litbox_loc_cone, cosf(env_flashlight_half_angle() * 0.0174533f));
-    if (nfs > 0) { gl_uniform4fv_n(g_litbox_loc_spot_pos, nfs, sp); gl_uniform4fv_n(g_litbox_loc_spot_dir, nfs, sd); }
     if (nfx > 0) { gl_uniform4fv_n(g_litbox_loc_point_pos, nfx, pp); gl_uniform4fv_n(g_litbox_loc_point_col, nfx, pc); }
     gl_use_program(0);
 }
@@ -1137,6 +860,7 @@ int g_spray_decal_next = 0;
 // gun ... like half life"). Engine-side logic lives in packages/world/bullet_hole.h; the per-gun
 // artwork is authored in PARENA and stored in NOCK's texture library (bullet-hole-<gun>).
 BulletHoleBuf g_bullet_holes;
+static void arrows_clear(void);      /* bow_client.h */
 /* Spray can (WPN_SPRAYCAN) paint + the [ ] colour-cycle inputs fed into client_create_cmd. */
 static SprayPaintBuf g_spray_paint;
 static unsigned int g_spray_last_tick_ms[MAX_CLIENTS];
@@ -2932,7 +2656,7 @@ static void reset_client_render_state_for_net() {
     g_spray_decal_count = 0;
     g_spray_decal_next = 0;
     shield_packs_reset();          /* #541: a fresh connection starts with no packs; the server re-sends the live set */
-    bullet_hole_clear(&g_bullet_holes);
+    bullet_hole_clear(&g_bullet_holes); arrows_clear();
     spray_clear(&g_spray_paint);
     memset(g_spray_last_tick_ms, 0, sizeof(g_spray_last_tick_ms));
     memset(g_spray_seen_shooting_ms, 0, sizeof(g_spray_seen_shooting_ms));
@@ -4753,9 +4477,14 @@ static void chest_on_hitscan(int scene_id, float ox, float oy, float oz, float d
         if (trace_map(ox, oy, oz, ox + px * range, oy + py * range, oz + pz * range, &hx, &hy, &hz, &nx, &ny, &nz))
             hr = sqrtf((hx - ox) * (hx - ox) + (hy - oy) * (hy - oy) + (hz - oz) * (hz - oz));
         int broke = 0;
-        int slot = chests_hit_ray(ox, oy, oz, px, py, pz, hr, weapon, WPN_STATS[weapon].dmg / cnt, rand() % 100, &broke);
+        int slot = chests_hit_ray(ox, oy, oz, px, py, pz, hr, weapon, phys_shot_damage(weapon) / cnt, rand() % 100, &broke);
         if (slot >= 0) SDL_Log("CHEST: slot %d hit by weapon %d%s", slot, weapon, broke ? " -- broke, weapon dropped" : "");
     }
+}
+/* an arrow, on its way: a chest is no wall, so nothing else would stop it there */
+static int chest_on_arrow(int scene_id, const float o[3], const float d[3], float len, int damage) {
+    (void)scene_id; int broke = 0;
+    return chests_active_count() > 0 && chests_hit_ray(o[0], o[1], o[2], d[0], d[1], d[2], len, WPN_BOW, damage, rand() % 100, &broke) >= 0;
 }
 static void chest_on_blast(int scene_id, float x, float y, float z, float radius, int damage, int weapon) {
     if (g_chest_prev_blast) g_chest_prev_blast(scene_id, x, y, z, radius, damage, weapon);
@@ -4764,6 +4493,7 @@ static void chest_on_blast(int scene_id, float x, float y, float z, float radius
     if (n > 0) SDL_Log("CHEST: blast broke %d chest(s)", n);
 }
 static void chest_install_hooks(void) {
+    phys_set_arrow_hook(chest_on_arrow);
     if (g_phys_map_hitscan_hook == chest_on_hitscan) return;
     g_chest_prev_hitscan = g_phys_map_hitscan_hook; g_chest_prev_blast = g_phys_map_blast_hook;
     g_phys_map_hitscan_hook = chest_on_hitscan; g_phys_map_blast_hook = chest_on_blast;
@@ -4854,10 +4584,11 @@ static int lobby_start_survival_mode(void) {
     hero->scene_id = SCENE_CITY;
     local_state.story_phase = STORY_PHASE_PLAYING;
     phys_respawn(hero, SDL_GetTicks());
-    /* card #487: survival players start with melee + flashlight and arm themselves from guns lying on the ground
+    /* card #487: survival players start with the knife and the bow and arm themselves from guns lying on the ground
        (and dropped by what they kill) -- weapon_gated makes local_update refuse unowned weapons. */
     hero->weapon_gated = 1;
-    hero->weapon_owned_mask = (1u << WPN_KNIFE) | (1u << WPN_FLASHLIGHT);
+    hero->weapon_owned_mask = (1u << WPN_KNIFE) | (1u << WPN_BOW);
+    hero->ammo[WPN_BOW] = WPN_STATS[WPN_BOW].ammo_max;
     hero->current_weapon = WPN_KNIFE;
     gun_items_reset();
     /* the city is flat at y = 0 (the hero spawns dropping in from y ~ 6 and settles there) */
@@ -5299,12 +5030,12 @@ static void bigo_on_hitscan(int scene_id, float ox, float oy, float oz, float dx
     }
     if (k < 0 && !egg) {                 /* somebody at the office */
         int who = bigo_office_ray(&g_bigo, ox, oy, oz, dx, dy, dz, range, &at);
-        if (who) { bigo_office_hurt(&g_bigo, &local_state, who - 1, WPN_STATS[weapon].dmg, 1, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; }
+        if (who) { bigo_office_hurt(&g_bigo, &local_state, who - 1, phys_shot_damage(weapon), 1, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; }
     }
-    if (!blade) bigo_office_bang(&g_bigo, ox, oz, SDL_GetTicks());
-    if (k < 0 && egg) { bigo_duck_hit_egg(&g_bigo, egg, WPN_STATS[weapon].dmg, weapon, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; }
+    if (!blade && weapon != WPN_BOW) bigo_office_bang(&g_bigo, ox, oz, SDL_GetTicks());
+    if (k < 0 && egg) { bigo_duck_hit_egg(&g_bigo, egg, phys_shot_damage(weapon), weapon, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; }
     if (k < 0) return;
-    int dmg = WPN_STATS[weapon].dmg;
+    int dmg = phys_shot_damage(weapon);
     if (weapon == WPN_SHOTGUN && at > 25.0f) dmg = (int)((float)dmg * 25.0f / at);   /* the spread: a few pellets find it far off */
     bigo_cars_shoot(&g_bigo, &local_state, k, dmg);
     local_state.players[0].hit_feedback = 10;
@@ -5386,6 +5117,10 @@ static void bigo_projectiles_meet_cars(unsigned now_ms) {
         }
         int egg = bigo_duck_egg_ray(&g_bigo.duck, now_ms, q->x - q->vx, q->y - q->vy, q->z - q->vz, ux, uy, uz, k < 0 && !rig ? v : at, &at);
         if (egg) { k = -1; rig = 0; }
+        if (k < 0 && !rig && !egg && q->weapon == WPN_BOW) {      /* somebody at the office */
+            int who = bigo_office_ray(&g_bigo, q->x - q->vx, q->y - q->vy, q->z - q->vz, ux, uy, uz, v, &at);
+            if (who) { bigo_office_hurt(&g_bigo, &local_state, who - 1, q->damage, 1, now_ms); local_state.players[0].hit_feedback = 10; q->active = 0; }
+        }
         if (k < 0 && !rig && !egg) continue;
         q->active = 0;
         if (q->splash_radius > 0.0f)
@@ -5418,6 +5153,7 @@ static int bigo_city_apply(float x, float z, int stream) {
     level_boxes_apply_to_physics(&lvl);
     brick_world_stream_end();
     bigo_install_hooks();
+    if (!stream) { arrows_clear(); bullet_hole_clear(&g_bullet_holes); }      /* another city: what was in the walls of the last one is not in the air of this */
     bigo_tape_built(x, z, stream);
     double ms = (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency();
     g_bigo_refreshes++; g_bigo_refresh_ms += ms;
@@ -8152,7 +7888,7 @@ void draw_map(const RetroLightingState *lighting) {
 
     /* S459-16: real per-box specular highlight (SCENE_CUSTOM_LEVEL only, see the per-box gate
        below) -- camera-only MVP + dominant light direction + camera world position computed ONCE
-       per draw_map call, not per box, matching draw_flashlight_beam's own real camera-VP-capture
+       per draw_map call, not per box, the usual camera-VP-capture
        pattern. */
     Mat4 material_mvp;
     float material_light_dir[3];
@@ -8171,8 +7907,6 @@ void draw_map(const RetroLightingState *lighting) {
         material_cam_pos[0] = rp->x; material_cam_pos[1] = rp->y + EYE_HEIGHT; material_cam_pos[2] = rp->z;
     }
 
-    FlashlightSource flashlight_sources[FLASHLIGHT_SOURCES_MAX];
-    int flashlight_source_count = flashlight_sources_gather(phys_scene_id, flashlight_sources);
 
     /* SHADER_HPS_LIGHT's own real, animated flicker (founder real-time, 2026-09-14: "a flicker
        like in this video" -- the linked video couldn't actually be fetched/watched from here, so
@@ -8181,7 +7915,7 @@ void draw_map(const RetroLightingState *lighting) {
        waves at different, non-harmonic frequencies/phases summed together -- avoids the too-
        regular, obviously-fake look a single sine pulse would have, while staying cheap and fully
        deterministic (no RNG state to manage). Computed ONCE per draw_map call, not per box, same
-       "compute once per frame" discipline flashlight_sources/material_mvp above already use. */
+       "compute once per frame" discipline material_mvp above already use. */
     float hps_flicker;
     {
         float t = (float)SDL_GetTicks() * 0.001f;
@@ -8192,8 +7926,8 @@ void draw_map(const RetroLightingState *lighting) {
     FixtureLight fixture_lights[FIXTURE_LIGHTS_MAX];
     int fixture_light_count = fixture_lights_gather(phys_scene_id, fixture_lights, hps_flicker);
     /* per-fragment lighting replaces the per-box-centre CPU boosts below while any dynamic light is up */
-    const int use_litbox = g_litbox_ready && (flashlight_source_count + fixture_light_count > 0);
-    if (use_litbox) litbox_upload_lights(flashlight_sources, flashlight_source_count, fixture_lights, fixture_light_count);
+    const int use_litbox = g_litbox_ready && fixture_light_count > 0;
+    if (use_litbox) litbox_upload_lights(fixture_lights, fixture_light_count);
 
     enum { GLASS_DRAW_MAX = 512 };
     int glass_list[GLASS_DRAW_MAX];
@@ -8319,26 +8053,6 @@ void draw_map(const RetroLightingState *lighting) {
         float dx = b.x - rp->x;
         float dz = b.z - rp->z;
         float dist = sqrtf(dx * dx + dz * dz);
-
-        /* Weapon 7 (flashlight, S459/EMILY-BACKLOG): a real, per-face, multiplayer-aware N.L
-           spotlight term on top of the existing sun/moon lighting above, not a replacement for
-           it -- see flashlight_face_boost's own doc comment for the real fix this is (per-face
-           normal instead of a flat box-wide add; every active player's flashlight, not just the
-           local viewer's). */
-        if (!use_litbox && flashlight_source_count > 0) {
-            float top_boost   = flashlight_face_boost(flashlight_sources, flashlight_source_count, b.x, b.y, b.z,  0.0f,  1.0f,  0.0f);
-            float bot_boost   = flashlight_face_boost(flashlight_sources, flashlight_source_count, b.x, b.y, b.z,  0.0f, -1.0f,  0.0f);
-            float front_boost = flashlight_face_boost(flashlight_sources, flashlight_source_count, b.x, b.y, b.z,  0.0f,  0.0f,  1.0f);
-            float back_boost  = flashlight_face_boost(flashlight_sources, flashlight_source_count, b.x, b.y, b.z,  0.0f,  0.0f, -1.0f);
-            float left_boost  = flashlight_face_boost(flashlight_sources, flashlight_source_count, b.x, b.y, b.z, -1.0f,  0.0f,  0.0f);
-            float right_boost = flashlight_face_boost(flashlight_sources, flashlight_source_count, b.x, b.y, b.z,  1.0f,  0.0f,  0.0f);
-            top_lit_r += top_boost; top_lit_g += top_boost; top_lit_b += top_boost;
-            bot_lit_r += bot_boost; bot_lit_g += bot_boost; bot_lit_b += bot_boost;
-            front_lit_r += front_boost; front_lit_g += front_boost; front_lit_b += front_boost;
-            back_lit_r += back_boost; back_lit_g += back_boost; back_lit_b += back_boost;
-            left_lit_r += left_boost; left_lit_g += left_boost; left_lit_b += left_boost;
-            right_lit_r += right_boost; right_lit_g += right_boost; right_lit_b += right_boost;
-        }
 
         /* SHADER_IPS_LIGHT/SHADER_HPS_LIGHT casting real light onto NEARBY walls (founder real-
            time, 2026-09-14: "both of the light materials needs to actually cast light...do you
@@ -8600,7 +8314,7 @@ void draw_map(const RetroLightingState *lighting) {
        framebuffer blur). Own camera-only MVP capture (not material_mvp -- that one's only valid
        when material_pass_active, gated on the UNRELATED g_material_shader_ready flag) and own
        camera right/up vectors derived from the live cam_yaw/cam_pitch, the same real "camera-
-       facing" math draw_flashlight_beam already uses for its own forward vector, just built from
+       facing" math everything else here uses for a forward vector, just built from
        the ACTUAL rendering camera instead of a player's aim -- a billboard has no aim of its own
        to derive from. */
     if (fixture_light_count > 0) {
@@ -10132,12 +9846,14 @@ static InkGunPose gun_pose(float recoil) {
 
 static int lobby_cv_pid(void);
 #include "sword_client.h"
+#include "bow_client.h"
 static int g_sword_out = 0;   /* the body being drawn is fighting with its katana: it is drawn where it is, not in the hand */
 /* a weapon in somebody's hand, or lying in the world: grip near the origin, +z out of the muzzle */
 void draw_gun_model(int weapon_id) {
     if (weapon_id == WPN_KATANA && g_sword_out) return;
     if (weapon_id == WPN_HAMMER && g_hammer_model_ready) { draw_hammer_model(); return; }   /* the one made in NOCK */
     InkGunPose g = gun_pose(0.0f);
+    if (weapon_id == WPN_BOW) g.draw = g_bow_held;
     glPushMatrix();
     ink_gun_hold(weapon_id);
     ink_gun_draw(weapon_id, &g);
@@ -10162,6 +9878,7 @@ static ViewmodelTuning viewmodel_tuning_for_weapon(int weapon_id) {
         case WPN_SNIPER:  t = (ViewmodelTuning){0.49f, -0.63f, -1.58f, 19.0f, 0.19f, 2.1f, 0.20f, 0.07f}; break;
         case WPN_KNIFE:   t = (ViewmodelTuning){0.54f, -0.56f, -1.00f, 0.0f, 0.0f, 0.0f, 0.00f, 0.07f}; break;
         case WPN_KATANA:  t = (ViewmodelTuning){0.64f, -0.58f, -1.05f, 7.0f, 0.03f, 8.0f, 0.06f, 0.14f}; break;
+        case WPN_BOW:     t = (ViewmodelTuning){0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.06f}; break;
         case WPN_HAMMER:  t = (ViewmodelTuning){0.62f, -0.62f, -1.15f, 9.0f, 0.04f, 10.0f, 0.08f, 0.12f}; break;
         default: break;
     }
@@ -12110,6 +11827,7 @@ void draw_weapon_p(PlayerState *p) {
         g.tip = p->recoil_anim * tune.recoil_pitch * (p->current_weapon == WPN_HAMMER ? -1.0f : 1.0f) - slash_swing * 65.0f - knife_anim_pitch - reload_dip * 22.0f;
         g.roll = p->recoil_anim * tune.recoil_roll + knife_anim_roll + slash_swing * 40.0f;
         g.flash = p->is_shooting > 0 ? 1.0f : p->recoil_anim * 0.55f;
+        if (p->current_weapon == WPN_BOW) bow_view_pose(p, &g);
         if (g_cov.run > 0.0f) { float r = g_cov.run, st = sinf(g_cov.stride); g.push[0] -= 0.13f * r - 0.05f * r * st; g.push[1] -= 0.15f * r - 0.05f * r * fabsf(st); g.tip -= 9.0f * r; g.roll += 30.0f * r + 4.0f * r * st; }      /* flat out: down and across */
         ink_gun_viewmodel(p->current_weapon, &g);
     }
@@ -12163,6 +11881,7 @@ void draw_player_3rd(PlayerState *p) {
     if (hero_is_tall(p) && p->state != STATE_DEAD) draw_yaw = you_yaw(p);
     float draw_pitch = clamp_pitch_deg(p->pitch);
     float draw_recoil = (p->is_shooting > 0) ? 1.0f : p->recoil_anim;
+    g_bow_held = bow_drawn(p);
 
     glPushMatrix();
     glTranslatef(p->x, p->y + 0.2f, p->z);
@@ -14557,6 +14276,7 @@ void draw_hud(PlayerState *p) {
     if (!hud_own()) { draw_groove_hud(p, now_ms, 1000.0f, 210.0f); sword_hud(p, now_ms); }
 
     draw_shield_hud_flash(now_ms);
+    if (p->current_weapon == WPN_BOW) bow_hud(p);
     // --- HIT INDICATORS ---
     if (p->current_weapon == WPN_SPRAYCAN) {
         int ci = spray_color_clamp(p->ammo[WPN_SPRAYCAN]);
@@ -15440,7 +15160,7 @@ static void draw_garage_overlay(PlayerState *p) {
  * Presentation only: the detonation is engine-side (local_game.h's explode_splash -> the
  * g_fx_explosion_hook installed below), so nothing here can change what a weapon does.
  *
- * A real GLSL fireball -- same hand-loaded GL 2.0 path the flashlight beam uses (gl_shader.h), so
+ * A real GLSL fireball -- same hand-loaded GL 2.0 path as everything in gl_shader.h, so
  * it works on the Windows mingw build where only GL 1.1 links for free. One camera-facing billboard
  * per blast; the fragment shader builds the fire procedurally: layered value noise over a sphere
  * normal (so it reads as volume, not a flat disc), a white-hot core cooling to orange then smoke as
@@ -15598,7 +15318,7 @@ static void drone_shard_sweep(void) {
 }
 
 /* fireball_draw -- one camera-facing billboard, world-space verts with the camera's own VP, same
- * contract draw_flashlight_beam already uses. age 0..1, heat scales the whole thing. */
+ * contract as the other effects. age 0..1, heat scales the whole thing. */
 static void fireball_draw(float x, float y, float z, float size, float age, float heat) {
     if (size <= 0.0f) return;
     Mat4 proj, modelview;
@@ -15726,12 +15446,13 @@ void draw_projectiles() {
     for (int i = 0; i < MAX_PROJECTILES; i++) {
         Projectile *p = &local_state.projectiles[i];
         if (!p->active) continue;
-        if (p->scene_id != local_state.scene_id) continue;
+        if (p->scene_id != local_state.scene_id || p->weapon == WPN_BOW) continue;
         if (p->bounces_left > 0) glColor3f(1.0f, 0.4f, 0.1f);
         else glColor3f(1.0f, 0.0f, 0.0f);
         glVertex3f(p->x, p->y, p->z);
     }
     glEnd();
+    arrows_draw();
 }
 
 /* draw_chests -- card #528: loot chests in survival. Body + darker lid band per tier (wooden brown, reinforced steel, rare
@@ -17548,7 +17269,7 @@ static int wow_h_cast(void *c, const char *name, int token) {
         return n > 0;
     }
     g_wow_weapon_req = w;
-    g_wow_fire_ticks = 2;           /* this tick and the next: the same pull the mouse gives */
+    g_wow_fire_ticks = local_state.players[lobby_cv_pid()].current_weapon == WPN_BOW ? bow_full_ticks() + 2 : 2;           /* this tick and the next: the same pull the mouse gives */
     {
         char m[96];
         snprintf(m, sizeof m, "CAST: %s%s", wow_weapon_name(w),
@@ -17568,7 +17289,7 @@ static int wow_h_use(void *c, int slot) {
         return 0;
     }
     g_wow_weapon_req = w;
-    g_wow_fire_ticks = 2;
+    g_wow_fire_ticks = local_state.players[lobby_cv_pid()].current_weapon == WPN_BOW ? bow_full_ticks() + 2 : 2;
     {
         char m[64];
         snprintf(m, sizeof m, "USE: %s (slot %d)", wow_weapon_name(w), slot);
@@ -18820,7 +18541,6 @@ void draw_scene(PlayerState *render_p) {
     draw_voxworld_grass_overlay(&world_lighting, render_p);
     draw_voxworld_bushes();
     draw_map(&world_lighting);
-    draw_flashlight_beam(render_p);
     brick_world_frame();
     bullet_holes_observe(render_p->scene_id);
     spray_paint_observe(render_p->scene_id, SDL_GetTicks());
@@ -18926,7 +18646,7 @@ void draw_scene(PlayerState *render_p) {
         if (!p->active || p->scene_id != render_p->scene_id) continue;
         if (p->id == render_p->id) continue;
         draw_player_3rd(p);
-        draw_flashlight_beam(p); /* other players' own beam cones are now visible too, not just yours */
+
         draw_spray_cone(p, 0);
     }
     apoc_draw_bodies(render_p, SDL_GetTicks());   /* APOCALYPSE_CITY: both hordes */
@@ -18963,7 +18683,7 @@ void draw_scene(PlayerState *render_p) {
         if (!(g_bigo_active && bigo_run_paused(&g_bigo)) && !g_tape.on) cover_hud(render_p, witness_ai_men_watching(&local_state) > 0, COVER_THUMB, COVER_HELD_KEY);
         bigo_client_scent_ms = witness_ai_pheromone_cooldown_ms(0, SDL_GetTicks());
         if (!(g_bigo_active && bigo_run_paused(&g_bigo)) && !apoc_paused()) {
-            static const char *const WN[] = { "KNIFE", "MAGNUM", "RIFLE", "SHOTGUN", "SNIPER", "KATANA", "LAUNCHER", "FLASHLIGHT", "HAMMER", "SPRAY CAN" };
+            static const char *const WN[] = { "KNIFE", "MAGNUM", "RIFLE", "SHOTGUN", "SNIPER", "KATANA", "LAUNCHER", "BOW", "HAMMER", "SPRAY CAN" };
             int wp = render_p->current_weapon;
             gh_begin();
             if (wp >= 0 && wp < 10) gh_ammo(wp == WPN_KATANA && render_p->sword.legend ? bigo_blade_name(render_p->sword.legend) : WN[wp], render_p->ammo[wp], wp == WPN_SPRAYCAN ? 0 : WPN_STATS[wp].ammo_max, render_p->reload_timer > 0);
@@ -20068,6 +19788,8 @@ static void client_reconcile_local_player(unsigned int ack_seq, float auth_x, fl
     PhysGrooveHook saved_sword_hook = g_phys_sword_hook; g_phys_sword_hook = sword_replayed;
     int saved_dash_timer = p->dash_timer;
     int saved_paint_btn_prev = p->paint_btn_prev;
+    int saved_bow_draw = p->bow_draw, saved_bow_pulled = p->bow_pulled;
+    g_phys_replaying = 1;   /* an arrow is let go once */
 
     /* Dash rubber-banding fix: the replay below starts from the server's state at ack_seq, but
        p->dash_timer/dash_v* hold the client's LIVE (several ticks newer) values -- so the
@@ -20113,6 +19835,7 @@ static void client_reconcile_local_player(unsigned int ack_seq, float auth_x, fl
     p->katana_slash_timer = saved_katana_slash_timer;
     p->sword = saved_sword; g_phys_sword_hook = saved_sword_hook;
     p->paint_btn_prev = saved_paint_btn_prev;
+    p->bow_draw = saved_bow_draw; p->bow_pulled = saved_bow_pulled; g_phys_replaying = 0;
     p->dash_timer = saved_dash_timer;
     if (saved_dash_timer > 0) {
         p->dash_vx = net_dash_vx; p->dash_vy = net_dash_vy; p->dash_vz = net_dash_vz;
@@ -21198,7 +20921,7 @@ static void lobby_wm_click(int right) {
         }
         return;
     }
-    if (!right) g_wm_fire_until = SDL_GetTicks() + 120u;
+    if (!right) g_wm_fire_until = SDL_GetTicks() + (local_state.players[lobby_cv_pid()].current_weapon == WPN_BOW ? BOW_CLICK_MS : 120u);   /* a click with the bow is a whole draw */
 }
 /* the mouse buttons; 1 = the event was the WoW mouse's */
 static int lobby_wm_event(const SDL_Event *e) {
@@ -21602,7 +21325,6 @@ int main(int argc, char* argv[]) {
         }
     }
     gband_shader_and_mesh_init();
-    flashlight_shader_init();
     fireball_fx_init();
     verdict_fx_init();
     g_fx_explosion_hook = fx_spawn_explosion;
@@ -22998,7 +22720,7 @@ int main(int argc, char* argv[]) {
             if (!g_paused && level_shell_world_input()) {
                 {   /* ACTION BARS: keys 1..9,0 -> bank (Shift/Ctrl/Alt) + slot -> action, resolved by the PARENA
                        action_bar_rules mod (player bind > plugin > default). Bank 1 default == the classic
-                       1-6 weapons, 7 flashlight, 8 hammer, 9 spray can, so the plain keys behave exactly as before. */
+                       1-6 weapons, 7 the bow, 8 hammer, 9 spray can, so the plain keys behave exactly as before. */
                     /* KEY BINDINGS: the bar's digit keys and its Shift/Ctrl/Alt page keys are the player's binds
                        (defaults 1..9,0 and L/R Shift, Ctrl, Alt); abh_poll still sees plain digit scancodes. */
                     unsigned char abk[KB_NUM_SCANCODES];

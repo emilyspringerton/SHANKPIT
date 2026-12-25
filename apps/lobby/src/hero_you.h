@@ -58,7 +58,9 @@ static void draw_player_skin_you(PlayerState *p, float yaw, float draw_pitch, fl
         }
     }
     int sword = w == WPN_KATANA; if (sword && !dead && gun > 0) { float e[3]; b.blade = 1; sword_body_grip(p, 4.3f, b.grip, b.along, e); gun = 0; if (!g_sword_out) { InkGunPose g = gun_pose(0.0f); g.legend = p->sword.legend; float o[3], d[3]; sword_body_grip(p, 4.3f, o, d, e); glPushMatrix(); sword_frame(o, d, e, 1.18f); ink_gun_draw(WPN_KATANA, &g); glPopMatrix(); } }
-    if (!dead && gun > 0) {
+    float bow_edge[3]; int bow = w == WPN_BOW && !dead && gun > 0 && !(c->on && !c->outward && out < 0.5f);
+    if (bow) { b.hands = 3; bow_body_pose(p, b.drop * 0.95f, along, grip, along, bow_edge, b.hand); }
+    else if (!dead && gun > 0) {
         float back = clamp01f(draw_recoil) * 0.28f, len = w == WPN_MAGNUM || w == WPN_SPRAYCAN ? 0.10f : w == WPN_HAMMER ? 0.9f : 0.82f; for (int i = 0; i < 3; i++) grip[i] -= along[i] * back;
         b.hands = 1; memcpy(b.hand[0], grip, sizeof grip);
         if (two || (w == WPN_MAGNUM && c->shot != 1)) { b.hands = 3; for (int i = 0; i < 3; i++) b.hand[1][i] = grip[i] + along[i] * len; if (w == WPN_MAGNUM) { b.hand[1][0] += 0.16f; b.hand[1][1] -= 0.16f; } }
@@ -69,6 +71,7 @@ static void draw_player_skin_you(PlayerState *p, float yaw, float draw_pitch, fl
     if (!dead && gun > 0) {
         InkGunPose g = gun_pose(draw_recoil); if (p->is_shooting > 0) g.flash = clamp01f((float)p->is_shooting / 5.0f);
         up[0] = 0; up[1] = -1; up[2] = 0; if (fabsf(along[1]) > 0.9f) { up[1] = 0; up[2] = 1; }      /* (sword_frame wants the edge: down) */
+        if (bow) { g.draw = bow_drawn(p); g.nock = bow_nocking(p); g.flash = 0; memcpy(up, bow_edge, sizeof up); }
         glPushMatrix(); sword_frame(grip, along, up, w == WPN_KNIFE ? 1.1f : 1.0f); ink_gun_draw(w, &g); glPopMatrix();
     }
     glPopMatrix();

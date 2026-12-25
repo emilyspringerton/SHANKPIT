@@ -35,7 +35,7 @@ static int apoc_shooter(float ox, float oy, float oz) {
 }
 static void apoc_on_hitscan(float ox, float oy, float oz, float dx, float dy, float dz, int weapon) {
     if (weapon < 0 || weapon >= MAX_WEAPONS || WPN_STATS[weapon].dmg <= 0 || weapon == WPN_KATANA || weapon == WPN_HAMMER || weapon == WPN_MISSILE) return;
-    int slot = apoc_shooter(ox, oy, oz), dmg = WPN_STATS[weapon].dmg;
+    int slot = apoc_shooter(ox, oy, oz), dmg = phys_shot_damage(weapon);
     if (slot < 0) return;
     float range = weapon == WPN_KNIFE ? 12.0f : 400.0f, hx, hy, hz, nx, ny, nz, at = 0.0f;
     if (trace_map(ox, oy, oz, ox + dx * range, oy + dy * range, oz + dz * range, &hx, &hy, &hz, &nx, &ny, &nz))

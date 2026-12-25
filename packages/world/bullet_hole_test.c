@@ -13,7 +13,7 @@
 #include <stdio.h>
 
 int main(void) {
-    /* slot mapping: bullet guns map to distinct slots, melee/missile/flashlight to -1 */
+    /* slot mapping: bullet guns map to distinct slots, melee/missile/bow to -1 */
     assert(bullet_hole_slot_for_weapon(WPN_MAGNUM) == 0);
     assert(bullet_hole_slot_for_weapon(WPN_AR) == 1);
     assert(bullet_hole_slot_for_weapon(WPN_SHOTGUN) == 2);
@@ -21,7 +21,7 @@ int main(void) {
     assert(bullet_hole_slot_for_weapon(WPN_KNIFE) == -1);
     assert(bullet_hole_slot_for_weapon(WPN_KATANA) == -1);
     assert(bullet_hole_slot_for_weapon(WPN_MISSILE) == -1);
-    assert(bullet_hole_slot_for_weapon(WPN_FLASHLIGHT) == -1);
+    assert(bullet_hole_slot_for_weapon(WPN_BOW) == -1);
 
     /* shotgun fires a pellet spread, everything else one ray */
     assert(bullet_hole_rays_for_weapon(WPN_SHOTGUN) == 8);

@@ -195,6 +195,8 @@ static void climb_begin(PlayerState *p, const CoverState *w, unsigned int now) {
     p->vx = p->vy = p->vz = 0.0f; p->on_ground = 0;
 }
 static float ease(float t) { return t * t * (3.0f - 2.0f * t); }
+/* the trigger is taken from you, not let go: a bow that was drawn is let down and shoots nothing */
+static void hands_off(PlayerState *p) { p->bow_pulled = 0; p->in_shoot = 0; }
 static int climb_step(PlayerState *p, unsigned int now) {
     CoverState *c = &p->cover; float x0 = p->x, y0 = p->y, z0 = p->z;
     c->climb_at += (float)TICK_MS / (float)(c->climb_ms > 0 ? c->climb_ms : 1); if (c->climb_at > 1.0f) c->climb_at = 1.0f;
@@ -209,7 +211,7 @@ static int climb_step(PlayerState *p, unsigned int now) {
         at[0] = ax + (c->to[0] - ax) * v; at[2] = az + (c->to[2] - az) * v; at[1] = c->from[1] + (c->lip[1] - c->from[1]) * u;
     }
     p->x = at[0]; p->y = at[1]; p->z = at[2]; p->on_ground = 0; p->crouching = 0;
-    p->vx = p->vy = p->vz = 0.0f; p->in_shoot = 0; p->in_ability2 = 0; p->in_ability = 0;
+    p->vx = p->vy = p->vz = 0.0f; hands_off(p); p->in_ability2 = 0; p->in_ability = 0;
     if (c->climb_at < 1.0f) return 2;
     if (c->climb == 1) { p->vx = -c->nx * mu(climb_hop_mu()); p->vz = -c->nz * mu(climb_hop_mu()); p->vy = -0.05f; }
     else { p->y = c->to[1]; p->on_ground = 1; p->vx = (p->x - x0) * 0.6f; p->vz = (p->z - z0) * 0.6f; }
@@ -255,7 +257,7 @@ static int behind(PlayerState *p, float wx, float wz, float push, unsigned int n
     CoverState *c = &p->cover; float n[3], at, gap = WIDE + cu(cover_gap_cu()), rx = c->nz, rz = -c->nx, yr = p->yaw * 0.0174533f, lx = -sinf(yr), lz = -cosf(yr);
     if (c->on == COVER_COMING) {
         float dx = c->to[0] - p->x, dz = c->to[2] - p->z, d = sqrtf(dx * dx + dz * dz), v = mu(cover_snap_mu());
-        p->crouching = c->kind == 1; p->vx = p->vz = 0.0f; p->in_shoot = 0; p->in_ability2 = 0; p->in_ability = 0;
+        p->crouching = c->kind == 1; p->vx = p->vz = 0.0f; hands_off(p); p->in_ability2 = 0; p->in_ability = 0;
         if (d <= v + 0.02f) { p->x = c->to[0]; p->z = c->to[2]; c->on = COVER_HELD; c->took++; }
         else { p->x += dx / d * v; p->z += dz / d * v; }
         if (now - c->rest_ms > 700u) cover_let_go(p, now);                  /* something is in the way */
@@ -278,9 +280,10 @@ static int behind(PlayerState *p, float wx, float wz, float push, unsigned int n
     if (!p->in_shoot) c->fire_ms = 0;
     if (c->outward) { c->shot = 0; p->in_ability2 = 0; }
     else {
-        c->shot = cover_shot(c->way, p->in_ability2 > 0, p->in_shoot > 0, c->fire_ms ? (int)(now - c->fire_ms) : 0, c->thumb);
-        if (!c->shot || (c->shot == 2 && c->out < 0.8f)) p->in_shoot = 0;
-        p->in_ability2 = 0;
+        int bow = p->current_weapon == WPN_BOW;      /* nobody shoots one blind: to pull it is to come out */
+        c->shot = cover_shot(c->way, p->in_ability2 > 0 || (bow && p->in_shoot > 0), p->in_shoot > 0, c->fire_ms ? (int)(now - c->fire_ms) : 0, c->thumb);
+        if (p->in_shoot && (!c->shot || (c->shot == 2 && c->out < 0.8f))) hands_off(p);
+        if (!bow || c->shot != 2 || c->out < 0.8f) p->in_ability2 = 0;      /* (out there it is half drawn, and held) */
     }
     c->wide = mu(cover_blind_pm());
     float step = (float)TICK_MS / (float)(c->shot == 2 ? cover_out_ms() : cover_in_ms());

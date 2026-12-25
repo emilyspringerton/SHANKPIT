@@ -31,7 +31,7 @@ int main(void) {
     CHECK(ps[0].health == 100, "stops at full (%d)", ps[0].health);
     hero(WPN_SPRAYCAN, 40); run(4000, 0);
     CHECK(ps[0].health == 40, "holding it is not spraying (%d)", ps[0].health);
-    hero(WPN_FLASHLIGHT, 40); run(4000, 1);
+    hero(WPN_HAMMER, 40); run(4000, 1);
     CHECK(ps[0].health == 40, "no other tool heals (%d)", ps[0].health);
     hero(WPN_SPRAYCAN, 90); ps[0].health_max = 140; run(9000, 1);
     CHECK(ps[0].health == 140, "up to the body's own maximum (%d)", ps[0].health);

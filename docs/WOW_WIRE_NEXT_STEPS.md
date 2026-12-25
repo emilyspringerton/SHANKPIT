@@ -44,8 +44,8 @@ The flag is test-only and defaults to 0, so a production server's ACK path is un
 *Done when (met):* `make test-wow-e2e` passes all three phases with the ACK drops actually happening.
 
 ### 2. ~~Make the range per weapon~~ -- done 2026-11-03
-`wow_cast_range_yd_for(WPN_*)` owns the table in yards: knife/hammer 2, spray can 8, flashlight 15,
-shotgun 20, magnum 25, rifle 55, missile 90, sniper 120; an id the table does not know falls back to the
+`wow_cast_range_yd_for(WPN_*)` owns the table in yards: knife/hammer 2, spray can 8,
+shotgun 20, magnum 25, rifle 55, bow 60, missile 90, sniper 120; an id the table does not know falls back to the
 generic 40. The server converts the chosen value once with `units_author_length_m` and compares squared
 distances. The vertical question was answered by measuring in 3D instead of adding an artificial band: a
 target 12 m up and 10 m away is 15.6 m from the muzzle and in range for a rifle, while one straight

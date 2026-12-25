@@ -59,7 +59,7 @@ typedef struct {
 } BulletHoleTrack;
 
 /* weapon -> texture slot; -1 for weapons that don't fire hitscan bullets (knife, katana,
-   missile, flashlight). */
+   missile, bow). */
 static inline int bullet_hole_slot_for_weapon(int weapon) {
     switch (weapon) {
         case WPN_MAGNUM:  return 0;

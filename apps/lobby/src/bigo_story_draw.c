@@ -153,7 +153,7 @@ void bigo_story_draw_map(const BigoRun *r, const ServerState *s, const BigoCity 
 static int shelf_n(const BigoStory *t) { int n = 0; while (n < BIGO_SHELF && t->shelf[n] >= 0) n++; return n; }
 static float card_x(const BigoStory *t, int k) { int n = shelf_n(t); return 640.0f + ((float)k - (float)(n - 1) * 0.5f) * 372.0f; }
 static const char *good_name(int g) {
-    static const char *const gun[MAX_WEAPONS] = { "KNIFE", "MAGNUM", "RIFLE", "SHOTGUN", "SNIPER RIFLE", "KATANA", "ROCKET LAUNCHER", "FLASHLIGHT", "HAMMER", "SPRAY CAN" };
+    static const char *const gun[MAX_WEAPONS] = { "KNIFE", "MAGNUM", "RIFLE", "SHOTGUN", "SNIPER RIFLE", "KATANA", "ROCKET LAUNCHER", "BOW", "HAMMER", "SPRAY CAN" };
     return g == BIGO_GOOD_FOOD ? "SOMETHING TO EAT" : g == BIGO_GOOD_ARMOUR ? "ARMOUR" : g == BIGO_GOOD_REPAIR ? "FIX YOUR CAR" : g == BIGO_GOOD_PAINT ? "NEW PAINT" : g >= BIGO_GOOD_GUN && g < BIGO_GOOD_GUN + MAX_WEAPONS ? gun[g - BIGO_GOOD_GUN] : "";
 }
 static const char *good_say(int g) {

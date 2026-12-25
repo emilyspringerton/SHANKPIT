@@ -39,6 +39,11 @@ static void tape_record_tick(int buttons) {
 /* ---- playing ---- */
 static void tape_on_built(float x, float z, int stream) { if (stream) bigo_city_apply(x, z, 1); }   /* the first is the start's own */
 static void tape_on_hit(float ox, float oy, float oz, float dx, float dy, float dz, int weapon) {
+    if (weapon == WPN_BOW) {      /* an arrow, a step before the wall it ended in: a tape does not say that it did */
+        float h[3], n[3]; const float d[3] = { dx, dy, dz };
+        if (trace_map(ox, oy, oz, ox + dx * 12.0f, oy + dy * 12.0f, oz + dz * 12.0f, &h[0], &h[1], &h[2], &n[0], &n[1], &n[2])) arrow_sticks(h[0], h[1], h[2], d, SCENE_CUSTOM_LEVEL);
+        return;
+    }
     if (weapon >= 0 && weapon < MAX_WEAPONS && g_bigo_prev_hitscan) g_bigo_prev_hitscan(SCENE_CUSTOM_LEVEL, ox, oy, oz, dx, dy, dz, weapon);
 }
 static void tape_on_blast(float x, float y, float z, float radius, int damage, int weapon, int quiet) {
@@ -76,7 +81,7 @@ static double tape_step(unsigned *now_ms) {
 }
 
 /* ---- going somewhere ---- */
-static void tape_quiet_hit(float ox, float oy, float oz, float dx, float dy, float dz, int weapon) { tape_on_hit(ox, oy, oz, dx, dy, dz, weapon); }
+static void tape_quiet_hit(float ox, float oy, float oz, float dx, float dy, float dz, int weapon) { if (weapon != WPN_BOW) tape_on_hit(ox, oy, oz, dx, dy, dz, weapon); }
 static void tape_quiet_blast(float x, float y, float z, float radius, int damage, int weapon, int quiet) { (void)quiet; if (g_bigo_prev_blast) g_bigo_prev_blast(SCENE_CUSTOM_LEVEL, x, y, z, radius, damage, weapon); }
 static const BigoTapeStage TAPE_QUIET = { NULL, tape_quiet_hit, tape_quiet_blast, NULL };
 /* what only the picture had: falling, burning, flying about */

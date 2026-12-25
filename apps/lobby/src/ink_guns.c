@@ -206,10 +206,34 @@ static void hammer(const InkGunPose *p) {
     if (p->hands) { glPushMatrix(); glRotatef(90.0f, 1, 0, 0); fist(0, -0.40f, 0.0f, 0.16f, 1.0f, 100.0f, 0.0f); glPopMatrix(); }
 }
 
-static void torch_(const InkGunPose *p) {
-    rod(0, 0, -0.55f, 0.45f, 0.20f, 0.20f, 0.19f, 0.19f, 1.0f, CELLS(INK_CHECKER, INK_CHECKER, INK_CHECKER, INK_STEEL), BLACK); rod(0, 0, 0.42f, 0.78f, 0.20f, 0.20f, 0.36f, 0.36f, 1.0f, CELLS(INK_VENT, INK_STEEL, INK_VENT, INK_STEEL), GUNMETAL);
-    ink_light(-1.0f); ink_bar(2, 0, 0, 0.78f, 0.79f, 0.30f, 0.30f, 0.30f, 0.30f, 0, 0, 1.0f, CELLS(INK_SMOOTH, INK_SMOOTH, INK_SMOOTH, INK_SMOOTH), (Rgb){ 1.0f, 0.94f, 0.70f }); ink_light(g_light);
-    if (p->hands) { glPushMatrix(); glRotatef(90.0f, 1, 0, 0); fist(0, -0.10f, 0.0f, 0.19f, 1.0f, 100.0f, 0.0f); glPopMatrix(); }
+/* an arrow: its nock at the origin, 2.3 long along +z */
+void ink_arrow_draw(float light) {
+    g_light = light;
+    ROD(0, 0, 0.00f, 2.12f, 0.045f, 0.045f, 0.9f, INK_WOOD, INK_WOOD, WALNUT); ROD(0, 0, -0.03f, 0.07f, 0.065f, 0.065f, 0.6f, INK_SMOOTH, INK_SMOOTH, RED);
+    rod(0, 0, 2.08f, 2.18f, 0.06f, 0.06f, 0.15f, 0.05f, 0.2f, CELLS(INK_STEEL, INK_STEEL, INK_STEEL, INK_STEEL), STEEL); rod(0, 0, 2.18f, 2.42f, 0.15f, 0.05f, 0.01f, 0.01f, 0.0f, CELLS(INK_STEEL, INK_STEEL, INK_STEEL, INK_STEEL), STEEL);
+    for (int i = 0; i < 3; i++) { glPushMatrix(); glRotatef(120.0f * (float)i, 0, 0, 1); rod(0, 0.075f, 0.12f, 0.52f, 0.018f, 0.12f, 0.018f, 0.03f, 0.0f, CELLS(INK_SMOOTH, INK_SMOOTH, INK_SMOOTH, INK_SMOOTH), i ? OLIVE : RED); glPopMatrix(); }
+}
+void ink_arrow(float light) { ink_begin(INK_SHEET_GUN, light); ink_arrow_draw(light); ink_end(); }
+/* the bow, upright, its grip at the origin. The limbs bend, the string goes back with the hand on it, and hums when it is let go */
+static void bow(const InkGunPose *p) {
+    float t = p->draw < 0 ? 0 : p->draw > 1 ? 1 : p->draw, hum = p->draw < 0.02f ? p->recoil * 0.10f * sinf(p->recoil * 40.0f) : 0.0f;
+    float my = 0.98f - 0.03f * t, mz = -0.10f - 0.10f * t, ty = 1.62f - 0.20f * t, tz = -0.46f - 0.30f * t, sz = tz - 1.12f * t + hum, ny = 0.10f;
+    post(0, 0.02f, -0.36f, 0.36f, 0.17f, 0.24f, 0.17f, 0.24f, 0, 0.5f, INK_WOOD, INK_WOOD, WALNUT); post(0, 0.0f, -0.24f, 0.10f, 0.19f, 0.28f, 0.19f, 0.28f, 0, 0.5f, INK_CHECKER, INK_CHECKER, RUBBER);
+    for (int s = -1; s <= 1; s += 2) {      /* a limb: two bends, thinner to its end */
+        float f = (float)s;
+        ink_light(g_light); ink_bar(1, 0, 0.02f, 0.32f * f, my * f, 0.17f, 0.15f, 0.15f, 0.11f, 0, mz - 0.02f, 0.4f, CELLS(INK_WOOD, INK_WOOD, INK_WOOD, INK_WOOD), WALNUT);
+        ink_bar(1, 0, mz, my * f, ty * f, 0.15f, 0.11f, 0.08f, 0.06f, 0, tz - mz, 0.4f, CELLS(INK_WOOD, INK_WOOD, INK_WOOD, INK_WOOD), WALNUT);
+        post(0, 0.02f + (mz - 0.02f) * 0.35f, 0.54f * f - 0.04f, 0.54f * f + 0.04f, 0.18f, 0.17f, 0.18f, 0.17f, 0, 0.4f, INK_BRASS, INK_BRASS, BRASS);
+        post(0, tz, ty * f - 0.04f, ty * f + 0.04f, 0.10f, 0.09f, 0.10f, 0.09f, 0, 0.5f, INK_BRASS, INK_BRASS, BRASS);
+        ink_light(g_light); ink_bar(1, 0, tz, ty * f, ny, 0.022f, 0.022f, 0.022f, 0.022f, 0, sz - tz, 0, CELLS(INK_SMOOTH, INK_SMOOTH, INK_SMOOTH, INK_SMOOTH), (Rgb){ 0.88f, 0.86f, 0.78f });
+    }
+    float away = p->nock;                    /* the hand goes down for an arrow and comes up with it */
+    if (away < 0.55f) { float k = away / 0.55f; glPushMatrix(); glTranslatef(0.16f + 0.5f * k, ny - 0.9f * k, sz - 0.3f * k); glRotatef(-28.0f * k, 1, 0, 0); if (k < 0.02f) glTranslatef(-0.05f, 0, 0); ink_arrow_draw(g_light); glPopMatrix(); }
+    if (p->hands) {
+        fist(0, -0.05f, 0.0f, 0.19f, -1.0f, 26.0f, 24.0f);
+        float k = away > 0.5f ? (1.0f - away) * 2.0f : away * 2.0f; k = k > 1 ? 1 : k;
+        fist(0.10f + 0.5f * k, ny - 0.02f - 1.0f * k, sz - 0.10f - 0.3f * k, 0.05f, 1.0f, 22.0f, -14.0f);
+    }
 }
 static void spraycan(const InkGunPose *p) {
     post(0, 0, -0.50f, 0.34f, 0.34f, 0.34f, 0.34f, 0.34f, 0, 1.0f, INK_SMOOTH, INK_SMOOTH, STEEL); post(0, 0, -0.36f, 0.16f, 0.355f, 0.355f, 0.355f, 0.355f, 0, 1.0f, INK_PANEL, INK_PANEL, p->spray);
@@ -223,7 +247,7 @@ void ink_gun_draw(int id, const InkGunPose *p) {
     switch (id) {
     case WPN_KNIFE: knife(p); break;       case WPN_AR: rifle(p); break;          case WPN_SHOTGUN: shotgun(p); break;
     case WPN_SNIPER: sniper(p); break;     case WPN_KATANA: katana(p); break;     case WPN_MISSILE: launcher(p); break;
-    case WPN_HAMMER: hammer(p); break;     case WPN_FLASHLIGHT: torch_(p); break; case WPN_SPRAYCAN: spraycan(p); break;
+    case WPN_HAMMER: hammer(p); break;     case WPN_BOW: bow(p); break; case WPN_SPRAYCAN: spraycan(p); break;
     default: magnum(p); break;
     }
     ink_end();
@@ -273,7 +297,7 @@ static void flash(int id, float k) {
 }
 
 void ink_gun_hold(int id) {
-    static const float k[10] = { 0.80f, 0.46f, 0.58f, 0.52f, 0.72f, 0.72f, 0.72f, 0.62f, 0.70f, 0.52f };   /* as long as the plain boxes these replace */
+    static const float k[10] = { 0.80f, 0.46f, 0.58f, 0.52f, 0.72f, 0.72f, 0.72f, 0.92f, 0.70f, 0.52f };   /* as long as the plain boxes these replace */
     float s = k[id >= 0 && id < 10 ? id : 1];
     glScalef(s, s, s);
     if (id == WPN_MAGNUM) glTranslatef(0, 0, -0.30f);
@@ -284,7 +308,7 @@ void ink_gun_viewmodel(int id, const InkGunPose *p) {
         /* knife  */ { 0.60f, -0.50f, -1.05f, 14.0f, 16.0f, -24.0f, 0.62f }, /* magnum */ { 0.60f, -0.50f, -1.42f, 13.0f, 7.0f, -5.0f, 0.60f },
         /* rifle  */ { 0.50f, -0.56f, -1.30f, 5.5f, 2.5f, 0.0f, 0.56f },     /* shotgun */ { 0.50f, -0.54f, -1.20f, 5.5f, 2.5f, 0.0f, 0.58f },
         /* sniper */ { 0.50f, -0.58f, -1.25f, 5.0f, 2.5f, 0.0f, 0.55f },     /* katana */ { 0.56f, -0.62f, -1.15f, 24.0f, 34.0f, -20.0f, 0.62f },
-        /* launcher */ { 0.64f, -0.62f, -1.30f, 6.0f, 2.5f, 0.0f, 0.56f },   /* torch */ { 0.54f, -0.54f, -1.35f, 8.0f, 7.0f, 0.0f, 0.60f },
+        /* launcher */ { 0.64f, -0.62f, -1.30f, 6.0f, 2.5f, 0.0f, 0.56f },   /* bow */ { 0.14f, -0.20f, -1.70f, 0.0f, 0.0f, 0.0f, 0.62f },
         /* hammer */ { 0.66f, -0.66f, -1.15f, 16.0f, 40.0f, -14.0f, 0.62f }, /* spray */ { 0.52f, -0.46f, -1.15f, 0.0f, 8.0f, 0.0f, 0.70f } };
     const float *a = at[id >= 0 && id < 10 ? id : 1];
     glTranslatef(a[0], a[1], a[2]);

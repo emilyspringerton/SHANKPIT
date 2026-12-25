@@ -12,7 +12,7 @@ static void ok(int c, const char *w) { checks++; if (!c) { failures++; printf("F
 static int legacy_wpn_for_digit(int d) {
     switch (d) {
         case 1: return 0; case 2: return 1; case 3: return 2; case 4: return 3; case 5: return 4; case 6: return 5;
-        case 7: return WPN_FLASHLIGHT; case 8: return WPN_HAMMER; case 9: return WPN_SPRAYCAN;
+        case 7: return WPN_BOW; case 8: return WPN_HAMMER; case 9: return WPN_SPRAYCAN;
     }
     return -1;
 }

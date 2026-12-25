@@ -154,7 +154,7 @@ int main(void) {
     CHECK(bf->piece_count == 2);
     CHECK(fabsf(piece_volume_sum(bf, 0) - 2.0f * 3.0f * 6.0f * 3.0f) < 1e-2f);
     check_exact(bf, 0);
-    /* blades and a flashlight do nothing */
+    /* blades and a bow do nothing */
     make_wall(bf);
     CHECK(bf_damage_sphere(bf, 0.0f, 3.0f, 0.0f, 9.0f, 0, 200, -1, 0) == 0 && bf->rec_count == 0);
     CHECK(bf_damage_sphere(bf, 0.0f, 3.0f, 0.0f, 9.0f, 5, 40, -1, 0) == 0 && bf->rec_count == 0);
