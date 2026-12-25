@@ -70,7 +70,7 @@ static void arrow_sticks(float x, float y, float z, const float d[3], int scene)
     g_arrows_in[g_arrow_in] = (ArrowIn){ x, y, z, { d[0], d[1], d[2] }, scene, SDL_GetTicks() }; g_arrow_in = (g_arrow_in + 1) % ARROWS_IN_WALLS;
 }
 static void arrows_draw(void) {
-    ArrowIn *in = g_arrows_in; static unsigned char was[MAX_PROJECTILES]; static unsigned ms;
+    ArrowIn *in = g_arrows_in; static unsigned ms;
     unsigned now = SDL_GetTicks(), dt = now - ms; ms = now; if (dt > 100) dt = 100;
     for (int i = 0; i < MAX_PROJECTILES; i++) {
         Projectile *q = &local_state.projectiles[i]; int mine = q->weapon == WPN_BOW, stuck = 0;
@@ -80,11 +80,11 @@ static void arrows_draw(void) {
             if (trace_map(q->x, q->y, q->z, tx, ty, tz, &hx, &hy, &hz, &nx, &ny, &nz)) { q->x = hx; q->y = hy; q->z = hz; q->active = 0; stuck = 1; }
             else { q->x = tx; q->y = ty; q->z = tz; if (ty < -100 || fabsf(tx) > 4000 || fabsf(tz) > 4000) q->active = 0; }
         }
-        if (mine && !q->active && was[i] && (stuck || q->bounces_left == ARROW_STUCK)) {
+        if (mine && !q->active && (stuck || q->bounces_left == ARROW_STUCK)) {      /* (from near by it is in the wall before it was ever seen to fly) */
+            q->bounces_left = 0;
             float l = sqrtf(q->vx * q->vx + q->vy * q->vy + q->vz * q->vz);
             if (l > 0.001f) { const float d[3] = { q->vx / l, q->vy / l, q->vz / l }; arrow_sticks(q->x, q->y, q->z, d, q->scene_id); }
         }
-        was[i] = (unsigned char)(mine && q->active);
         if (!mine || !q->active || q->scene_id != local_state.scene_id) continue;
         float l = sqrtf(q->vx * q->vx + q->vy * q->vy + q->vz * q->vz); if (l < 0.001f) continue;
         const float d[3] = { q->vx / l, q->vy / l, q->vz / l }; arrow_at(q->x, q->y, q->z, d, 2.2f);

@@ -42,6 +42,16 @@ static void shoot(int ticks) { for (int k = 0; k < ticks; k++) tick(1, 0); tick(
 static int lost(int i) { return 1000 - local_state.players[i].health; }
 static void fly(void) { for (int k = 0; k < 400 && arrows(); k++) tick(0, 0); }
 
+static float g_car_at; static int g_chest;      /* a wall right across, that far along z; and what a chest at z -15 was hit for */
+static int a_car(const float o[3], const float d[3], float *t, float n[3]) {
+    if (d[2] >= 0) return 0;
+    float at = (g_car_at - o[2]) / d[2]; if (at < 0 || at > *t) return 0;
+    *t = at; n[0] = n[1] = 0; n[2] = 1; return 1;
+}
+static int a_chest(int scene, const float o[3], const float d[3], float len, int damage) {
+    (void)scene; if (o[2] < -15 || o[2] + d[2] * len > -15) return 0;
+    g_chest += damage; return 1;
+}
 int main(void) {
     local_init_match(1, MODE_DEATHMATCH);
     CHECK(MAX_WEAPONS > WPN_BOW && WPN_STATS[WPN_BOW].id == WPN_BOW && WPN_BOW == 7, "it is weapon 7");
@@ -99,6 +109,22 @@ int main(void) {
     fresh(400); g_phys_replaying = 1; shoot(30); g_phys_replaying = 0; CHECK(arrows() == 0 && ME->ammo[WPN_BOW] == 12, "a replay shoots nothing");
     fresh(400); for (int k = 0; k < 30; k++) tick(1, 0);
     ME->state = STATE_DEAD; tick(1, 0); CHECK(ME->is_shooting == 0 || arrows() <= 1, "dead hands");
+
+    /* what the host has in the way: a parked car (solid), a chest (neither wall nor body), and how hard a wall's own things are hit */
+    phys_set_solid_hooks(a_car, NULL); fresh(30); g_car_at = -20; shoot(bow_full_ticks());
+    for (int k = 0; k < 40 && arrows(); k++) { tick(0, 0); if (arrow() && arrow()->z < g_car_at) arrow()->active = 0; }      /* (the host ends it there, after the tick) */
+    CHECK(lost(2) == 0, "nobody is hit through a car (%d)", lost(2));
+    fresh(30); g_car_at = -40; shoot(bow_full_ticks()); fly(); CHECK(lost(2) > 0, "in front of one he is"); phys_set_solid_hooks(NULL, NULL);
+    phys_set_arrow_hook(a_chest); fresh(30); g_chest = 0; shoot(bow_least_ticks() + 5); int hard = arrow()->damage; fly();
+    CHECK(g_chest == hard && lost(2) == 0, "a chest on its way takes it, as hard as it was drawn (%d, %d)", g_chest, hard); CHECK(ME->hit_feedback == 10, "and you know"); phys_set_arrow_hook(NULL);
+    CHECK(phys_shot_damage(WPN_BOW) == WPN_STATS[WPN_BOW].dmg && phys_shot_damage(WPN_AR) == WPN_STATS[WPN_AR].dmg, "between arrows the table counts");
+    /* drawn, and then something happens to you: it does not go off by itself, then or when it is over */
+    for (int what = 0; what < 3; what++) {
+        fresh(400); for (int k = 0; k < 50; k++) tick(1, 0);
+        ME->in_shoot = 1; if (what == 0) ME->state = STATE_DEAD; else if (what == 1) { ME->in_vehicle = 1; ME->vehicle_type = VEH_BUGGY; } else ME->stunned_until_ms = now + 500;
+        update_entity(ME, 0.016f, NULL, now); ME->state = STATE_ALIVE; ME->in_vehicle = 0; ME->vehicle_type = VEH_NONE; ME->stunned_until_ms = 0; ME->in_shoot = 0;
+        tick(0, 0); CHECK(ME->ammo[WPN_BOW] == 12 && !arrows() && ME->bow_draw == 0, "let down, not let go (%d): %d arrows left", what, ME->ammo[WPN_BOW]);
+    }
 
     printf("bow: %d checks, %d failed\n", g_checks, g_fail);
     return g_fail != 0;

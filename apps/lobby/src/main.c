@@ -33,6 +33,7 @@
 #endif
 
 #include <SDL2/SDL.h>
+#include "game_clock.h"
 #include <SDL2/SDL_opengl.h>
 #include <GL/glu.h>
 #ifdef __ANDROID__
@@ -873,24 +874,34 @@ int g_bullet_hole_tex_state[BULLET_HOLE_SLOTS]; /* 0=unset 1=ready 2=failed */
 int g_bullet_hole_prefetched = 0;
 
 static int g_paused = 0;
+/* the in-game menu holds a local run: its clock stands still (game_clock.h), and its sound */
+static Uint32 g_clock_held, g_clock_from;
+Uint32 game_ticks(void) { return (g_clock_from ? g_clock_from : (SDL_GetTicks)()) - g_clock_held; }
+static void game_hold(int on) {
+    Uint32 raw = (SDL_GetTicks)();
+    if (on && !g_clock_from) { g_clock_from = raw ? raw : 1u; audio_hold(1); }
+    else if (!on && g_clock_from) { g_clock_held += raw - g_clock_from; g_clock_from = 0; audio_hold(0); }
+}
 static int g_pause_sel = 0;
-#define PAUSE_RESUME     0
-#define PAUSE_HOLES      1
-#define PAUSE_DEBRIS     2
-#define PAUSE_AMBIENT    3
-#define PAUSE_BROADCAST  4
-#define PAUSE_STREAM     5
-#define PAUSE_FULLSCREEN 6
-#define PAUSE_SNAPSHOT   7
-#define PAUSE_GRADE      8
-#define PAUSE_KEYBINDS   9
-#define PAUSE_CAM_FOLLOW   10
-#define PAUSE_CAM_RECENTER 11
-#define PAUSE_CAM_TERRAIN  12
-#define PAUSE_CAM_SMOOTH   13
-#define PAUSE_CLICK_MOVE   14
-#define PAUSE_QUIT       15
-#define PAUSE_ITEMS      16
+#define PAUSE_RESUME       0
+#define PAUSE_WEATHER      1
+#define PAUSE_GEOMETRY     2
+#define PAUSE_HOLES        3
+#define PAUSE_DEBRIS       4
+#define PAUSE_AMBIENT      5
+#define PAUSE_BROADCAST    6
+#define PAUSE_STREAM       7
+#define PAUSE_FULLSCREEN   8
+#define PAUSE_SNAPSHOT     9
+#define PAUSE_GRADE        10
+#define PAUSE_KEYBINDS     11
+#define PAUSE_CAM_FOLLOW   12
+#define PAUSE_CAM_RECENTER 13
+#define PAUSE_CAM_TERRAIN  14
+#define PAUSE_CAM_SMOOTH   15
+#define PAUSE_CLICK_MOVE   16
+#define PAUSE_QUIT         17
+#define PAUSE_ITEMS      18
 /* g_opt_bullet_holes -- founder real-time, 2026-10-01: "always ensure all features have menu items".
    The per-gun bullet-hole decals (draw_bullet_holes) are a real, always-on rendering feature; this
    is their pause-menu toggle (default ON), persisted in shankpit_display.cfg line 2. Tracking
@@ -900,6 +911,20 @@ static int g_opt_bullet_holes = 1;
    gone wall cell, packages/world/brick_debris.h). The destruction itself is a core rule and always
    on; this only toggles the particles. Pause menu, persisted in shankpit_display.cfg line 3. */
 static int g_opt_brick_debris = 1;
+/* g_opt_weather_legacy -- founder 2026-12-25, a play tester's machine not keeping up: "just give us the regular stars and something
+   reasonable during the day ... just give us one to turn weather to legacy". 1: always clear, a plain sky (sky_weather.h's legacy), no
+   clouds, fog on the ground, lightning, wind or thunder. SETTINGS on the main menu, the pause menu, /weather; line 15 of shankpit_display.cfg. */
+static int g_opt_weather_legacy = 0;
+static void weather_set_legacy(int on);
+/* g_opt_geometry_simple -- founder 2026-12-25: "can we also add a setting to decimate geometry I dont want the fancier buildings to snap in if my play
+   tester cant have an ultra smooth experience". 1: everything in the city has one shape, the plain one it has from a way off, however near you come; no
+   dressing on the walls or the street, no gloss, no lamplight by the pixel, and the ground in fewer pieces. What you can walk into and stand on is
+   the same. Line 16 of shankpit_display.cfg. */
+static int g_opt_geometry_simple = 0;
+#define GEOMETRY_SIMPLE (g_opt_geometry_simple)
+#define GEOMETRY_AT 340.0f                                       /* the way off */
+static float geometry_far(float d) { return !GEOMETRY_SIMPLE ? d : d > 460.0f ? 1.0e6f : d < GEOMETRY_AT ? GEOMETRY_AT : d; }
+#define GEOMETRY_LABEL (g_opt_geometry_simple ? "GEOMETRY: SIMPLE" : "GEOMETRY: FULL")
 /* g_opt_ambient_level -- the pause-menu ambient-light slider (card #460), 0..10, persisted as the 4th
    line of shankpit_display.cfg. The level->fill-light mapping, step and clamp are PARENA
    (stdlib/shankpit/ambient_rules.prn, generated into packages/simulation/ambient_rules.c); this is
@@ -1189,6 +1214,8 @@ static RetroSky g_retro_sky = {0};
 // lighting -- wiring that to sky_weather's own real weather state is also SECTION 536 follow-up,
 // not this pass, so it's named rather than half-done.
 static SkyWeather g_sky_weather = {0};
+static void weather_set_legacy(int on) { g_opt_weather_legacy = on ? 1 : 0; sky_weather_set_legacy(&g_sky_weather, g_opt_weather_legacy); }
+#define WEATHER_LABEL (g_opt_weather_legacy ? "WEATHER: LEGACY" : "WEATHER: FULL")
 // EMILY/BACKLOG.md SECTION 536 follow-up ("server-authoritative day/night sync"): the clock
 // itself now lives in local_state.story_clock (ServerState, packages/common/protocol.h) instead
 // of a separate client-local static -- see local_init_match (init), local_update (real-tick
@@ -2153,7 +2180,7 @@ static int g_wind_storm_pm;
 static void draw_ground_fog(const PlayerState *view, const EnvMatrix *env, unsigned int now_ms) {
     GroundFogInputs in;
     GroundFog gf;
-    if (!view || !g_sky_weather.ready) return;
+    if (!view || !g_sky_weather.ready || g_sky_weather.legacy) return;
     memset(&in, 0, sizeof in);
     in.fog_wash = g_sky_weather.fog_wash;
     in.visibility = g_sky_weather.visibility;
@@ -2712,6 +2739,7 @@ void draw_string(const char* str, float x, float y, float size) {
     const float sheet_px = lang_pixel(size);
     const int marks = lang_letters_sheet() >= 0 && sheet_marks(lang_letters_sheet());
     TurtlePen pen = turtle_pen_create(x, y, size);
+    turtle_batch_begin();
     while (str && *str) {
         const char *at = str;
         const LangGlyph *g = lang_glyph(&str);
@@ -2739,6 +2767,7 @@ void draw_string(const char* str, float x, float y, float size) {
             for (int col = 0; col < 5; col++) if (bits & (16 >> col)) turtle_draw_rect(px + size * (float)col, my, size, h);
         }
     }
+    turtle_batch_end();
     lang_gl_draw(spot, spots, y, size);
 }
 
@@ -3390,7 +3419,7 @@ static const char *CUSTOMIZE_LABELS[CUSTOMIZE_COUNT] = { "SKINS", "SPRAYS" };
 // APPS toggle opens it. Items are toggles that mutate in place and persist via save_display_config; the
 // in-game pause menu keeps its own copies of the shared ones (bullet holes, brick debris, fullscreen).
 #define LOBBY_PAGE_SETTINGS 3
-typedef enum { SETTINGS_LIVE_LEVELS = 0, SETTINGS_BULLET_HOLES, SETTINGS_BRICK_DEBRIS, SETTINGS_FULLSCREEN,
+typedef enum { SETTINGS_WEATHER = 0, SETTINGS_GEOMETRY, SETTINGS_LIVE_LEVELS, SETTINGS_BULLET_HOLES, SETTINGS_BRICK_DEBRIS, SETTINGS_FULLSCREEN,
                SETTINGS_STREAM_GRADE, SETTINGS_STREAM_DETAIL,
                SETTINGS_CAM_FOLLOW, SETTINGS_CAM_RECENTER, SETTINGS_CAM_TERRAIN, SETTINGS_CAM_SMOOTH, SETTINGS_CLICK_MOVE,
                SETTINGS_COUNT } SettingsAction;
@@ -5620,6 +5649,10 @@ static void bigo_frame(unsigned now_ms) {
         const char *eh = getenv("SHANKPIT_BIGO_HOUR");
         if (eh && *eh) local_state.story_clock.start_minute = (atoi(eh) % 24 + 24) % 24 * 60;
     }
+    {   /* SHANKPIT_BIGO_WEATHER=0..3 (a debug view): clear, overcast, rain, a storm, and it stays */
+        const char *ew = getenv("SHANKPIT_BIGO_WEATHER");
+        if (ew && *ew && (int)local_state.story_clock.weather != (atoi(ew) & 3)) day_night_clock_force_weather(&local_state.story_clock, (DncWeather)(atoi(ew) & 3));
+    }
     /* SHANKPIT_BIGO_CLOCK=s (a debug view): the run starts as if s seconds had gone by */
     {
         static int wound = 0;
@@ -6777,6 +6810,7 @@ static void save_display_config(void) {
     /* lines 9-13 (UNIFY-4): camera follow / recenter speed / terrain / smoothing, click-to-move */
     fprintf(f, "%d\n%d\n%d\n%d\n%d\n", g_cv.opt_follow, g_cv.opt_recenter, g_cv.opt_terrain, g_cv.opt_smooth, g_cv.opt_click_move);
     fprintf(f, "%s\n", lang_code(lang_get()));   /* line 14: the language, by its code */
+    fprintf(f, "%d\n%d\n", g_opt_weather_legacy, g_opt_geometry_simple);   /* lines 15, 16 */
     fclose(f);
 }
 
@@ -6820,6 +6854,8 @@ static void load_display_config(void) {
     {   /* the language; an older cfg without it stays English */
         char code[16] = "";
         if (fscanf(f, "%15s", code) == 1) lang_set(lang_from_code(code));
+        int legacy = 0; if (fscanf(f, "%d", &legacy) == 1) weather_set_legacy(legacy);      /* an older cfg without them: all of it */
+        int simple = 0; if (fscanf(f, "%d", &simple) == 1) g_opt_geometry_simple = simple ? 1 : 0;
     }
     fclose(f);
     apply_ambient_level();
@@ -6916,6 +6952,8 @@ static const char *lobby_menu_label(int idx) {
     if (lobby_page == LOBBY_PAGE_SETTINGS) {
         if (idx == last_idx) return "< GAMES";
         switch (idx) {
+            case SETTINGS_WEATHER:      return WEATHER_LABEL;
+            case SETTINGS_GEOMETRY:     return GEOMETRY_LABEL;
             case SETTINGS_LIVE_LEVELS:  return level_boxes_live_download ? "LIVE LEVELS: ON" : "LIVE LEVELS: OFF";
             case SETTINGS_BULLET_HOLES: return g_opt_bullet_holes ? "BULLET HOLES: ON" : "BULLET HOLES: OFF";
             case SETTINGS_BRICK_DEBRIS: return g_opt_brick_debris ? "BRICK DEBRIS: ON" : "BRICK DEBRIS: OFF";
@@ -7600,6 +7638,12 @@ static void lobby_start_action(int action) {
         if (action == lobby_menu_count() - 1) {
             lobby_page = 0;
             lobby_selection = 0;
+        } else if (action == SETTINGS_WEATHER) {
+            weather_set_legacy(!g_opt_weather_legacy);
+            save_display_config();
+        } else if (action == SETTINGS_GEOMETRY) {
+            g_opt_geometry_simple = !g_opt_geometry_simple;
+            save_display_config();
         } else if (action == SETTINGS_LIVE_LEVELS) {
             level_boxes_set_live_download(!level_boxes_live_download);
             save_display_config();
@@ -7839,6 +7883,62 @@ void draw_grid() {
 #include "city_isles.h"
 
 int bigo_pane_tint(int);      /* PARENA bigo_city_rules.prn */
+/* The city's boxes, put by as they come and drawn a texture at a time. (They were a matrix, a texture and a glBegin each: two and a half
+ * thousand of them.) Only what is in view, and only the sides that face you: neither can be seen to be missing. */
+typedef struct { float x, y, z, u, v; unsigned char c[4]; } MapVert;
+static struct { GLuint tex; MapVert *v; int n, room; } g_map_batch[32];
+static int g_map_batches;
+static MapVert *map_batch_room(GLuint tex, int want) {
+    int k = 0; while (k < g_map_batches && g_map_batch[k].tex != tex) k++;
+    if (k == 32) return NULL;
+    if (k == g_map_batches) { g_map_batches++; g_map_batch[k].tex = tex; g_map_batch[k].n = 0; }
+    if (g_map_batch[k].n + want > g_map_batch[k].room) {
+        int room = g_map_batch[k].room ? g_map_batch[k].room * 2 : 4096; MapVert *v = realloc(g_map_batch[k].v, (size_t)room * sizeof *v);
+        if (!v) return NULL;
+        g_map_batch[k].v = v; g_map_batch[k].room = room;
+    }
+    MapVert *v = g_map_batch[k].v + g_map_batch[k].n; g_map_batch[k].n += want; return v;
+}
+static unsigned char map_byte(float f) { return (unsigned char)(f <= 0.0f ? 0 : f >= 1.0f ? 255 : (int)(f * 255.0f + 0.5f)); }
+/* rgb: top, under, +z, -z, -x, +x. 0: it did not fit (draw it the old way) */
+static int map_batch_turned(const Box *b, const float *m, GLuint tex, float density, const float rgb[6][3]) {      /* one that stands at an angle: its own way up */
+    MapVert *v = map_batch_room(tex, 24); if (!v) return 0;
+    for (int f = 0; f < 6; f++) for (int k = 0; k < 4; k++, v++) {
+        const float a = k == 1 || k == 2 ? 0.5f : -0.5f, e = k > 1 ? 0.5f : -0.5f, l[3] = { (f < 4 ? a : f == 4 ? -0.5f : 0.5f) * b->w, (f == 0 ? 0.5f : f == 1 ? -0.5f : e) * b->h, (f < 2 ? -e : f == 2 ? 0.5f : f == 3 ? -0.5f : a) * b->d };
+        v->x = b->x + m[0] * l[0] + m[1] * l[1] + m[2] * l[2]; v->y = b->y + m[3] * l[0] + m[4] * l[1] + m[5] * l[2]; v->z = b->z + m[6] * l[0] + m[7] * l[1] + m[8] * l[2];
+        v->u = (f < 4 ? l[0] : l[2]) * density; v->v = (f < 2 ? l[2] : l[1]) * density; for (int q = 0; q < 3; q++) v->c[q] = map_byte(rgb[f][q]); v->c[3] = 255;
+    }
+    return 1;
+}
+static int map_batch_box(const Box *b, GLuint tex, float density, const float rgb[6][3], const float *eye) {
+    const float x0 = b->x - b->w * 0.5f, x1 = b->x + b->w * 0.5f, y0 = b->y - b->h * 0.5f, y1 = b->y + b->h * 0.5f, z0 = b->z - b->d * 0.5f, z1 = b->z + b->d * 0.5f;
+    int see = (eye[1] > y1) | (eye[1] < y0) << 1 | (eye[2] > z1) << 2 | (eye[2] < z0) << 3 | (eye[0] < x0) << 4 | (eye[0] > x1) << 5, n = 0;
+    if (!see) see = 63;                                  /* you are in it */
+    for (int f = 0; f < 6; f++) n += see >> f & 1;
+    MapVert *v = map_batch_room(tex, n * 4); if (!v) return 0;
+    for (int f = 0; f < 6; f++) if (see >> f & 1) {
+        const float y = f ? y0 : y1, z = f == 2 ? z1 : z0, x = f == 4 ? x0 : x1;
+        const float p[3][4][3] = { { { x0, y, z1 }, { x1, y, z1 }, { x1, y, z0 }, { x0, y, z0 } }, { { x0, y0, z }, { x1, y0, z }, { x1, y1, z }, { x0, y1, z } }, { { x, y0, z0 }, { x, y0, z1 }, { x, y1, z1 }, { x, y1, z0 } } };
+        const unsigned char c[4] = { map_byte(rgb[f][0]), map_byte(rgb[f][1]), map_byte(rgb[f][2]), 255 };
+        for (int k = 0; k < 4; k++, v++) {
+            const float *q = p[f / 2][k]; v->x = q[0]; v->y = q[1]; v->z = q[2]; memcpy(v->c, c, 4);
+            v->u = (f < 4 ? q[0] : q[2]) * density; v->v = (f < 2 ? q[2] : q[1]) * density;      /* laid out in the world, as ever */
+        }
+    }
+    return 1;
+}
+static void map_batch_draw(void) {
+    glPushAttrib(GL_ENABLE_BIT | GL_CURRENT_BIT); glEnable(GL_TEXTURE_2D);
+    glEnableClientState(GL_VERTEX_ARRAY); glEnableClientState(GL_COLOR_ARRAY); glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+    for (int k = 0; k < g_map_batches; k++) if (g_map_batch[k].n) {
+        const MapVert *v = g_map_batch[k].v; glBindTexture(GL_TEXTURE_2D, g_map_batch[k].tex);
+        glVertexPointer(3, GL_FLOAT, sizeof *v, &v->x); glTexCoordPointer(2, GL_FLOAT, sizeof *v, &v->u); glColorPointer(4, GL_UNSIGNED_BYTE, sizeof *v, v->c);
+        glDrawArrays(GL_QUADS, 0, g_map_batch[k].n); g_map_batch[k].n = 0;
+    }
+    g_map_batches = 0;
+    glDisableClientState(GL_TEXTURE_COORD_ARRAY); glDisableClientState(GL_COLOR_ARRAY); glDisableClientState(GL_VERTEX_ARRAY);
+    glBindTexture(GL_TEXTURE_2D, 0); glPopAttrib();
+}
 void draw_map(const RetroLightingState *lighting) {
     if (!vs0_art_direction_enabled) {
         for(int i=1; i<map_count; i++) {
@@ -7926,7 +8026,7 @@ void draw_map(const RetroLightingState *lighting) {
     FixtureLight fixture_lights[FIXTURE_LIGHTS_MAX];
     int fixture_light_count = fixture_lights_gather(phys_scene_id, fixture_lights, hps_flicker);
     /* per-fragment lighting replaces the per-box-centre CPU boosts below while any dynamic light is up */
-    const int use_litbox = g_litbox_ready && fixture_light_count > 0;
+    const int use_litbox = g_litbox_ready && fixture_light_count > 0 && !(GEOMETRY_SIMPLE && city_here());
     if (use_litbox) litbox_upload_lights(fixture_lights, fixture_light_count);
 
     enum { GLASS_DRAW_MAX = 512 };
@@ -7934,10 +8034,20 @@ void draw_map(const RetroLightingState *lighting) {
     int glass_count = 0;
     int mirror_list[GLASS_DRAW_MAX];   /* E3: a mirror material now has a pass to land in */
     int mirror_count = 0;
+    static short shiny[CUSTOM_LEVEL_SLOT_CAP]; int shiny_n = 0;      /* the boxes put by whose gloss goes over them: when they are there */
+    const int in_city = city_here() && phys_scene_id == SCENE_CUSTOM_LEVEL; prop_look();
     for(int i=1; i<map_count; i++) {
         Box b = map_geo[i];
         const BoxOrient *bo = phys_box_orient(i); /* rotated / ramp cube (obb.h), else NULL */
-        const int box_litbox = use_litbox && !bo;
+        int box_litbox = use_litbox && !bo;
+        if (box_litbox && in_city) {      /* no lamp's light gets to it: the plain way comes out the same, and is not a shader's work on every pixel of it */
+            int near_ = 0;
+            for (int k = 0; k < fixture_light_count && !near_; k++) {
+                const FixtureLight *f = &fixture_lights[k]; float qx = fmaxf(fabsf(f->x - b.x) - b.w * 0.5f, 0.0f), qy = fmaxf(fabsf(f->y - b.y) - b.h * 0.5f, 0.0f), qz = fmaxf(fabsf(f->z - b.z) - b.d * 0.5f, 0.0f);
+                near_ = qx * qx + qy * qy + qz * qz < FIXTURE_LIGHT_RANGE * FIXTURE_LIGHT_RANGE;
+            }
+            box_litbox = near_;
+        }
         /* Destructible brick (packages/world/brick_fracture.h): a carved authored box is replaced by
            fracture pieces appended after the authored slots. The hidden original is not drawn; a
            piece is drawn like any box but with the texture phase of its parent (uv offset) so the
@@ -7946,6 +8056,7 @@ void draw_map(const RetroLightingState *lighting) {
         const int is_custom_scene = (phys_scene_id == SCENE_CUSTOM_LEVEL && i < CUSTOM_LEVEL_SLOT_CAP);
         if (is_custom_scene && (g_custom_level_hidden[i] || (i <= g_custom_level_authored && city_look_is_bark(i)))) continue;
         const int is_fracture_piece = (is_custom_scene && i > g_custom_level_authored);
+        if (in_city && !prop_seen(b.x, b.y, b.z, 0.5f * sqrtf(b.w * b.w + b.h * b.h + b.d * b.d))) continue;      /* behind you, or well to the side */
         /* Deferred material passes (packages/render/material_draw.h): glass is not drawn here at
            all -- it is collected and drawn after every opaque box (farthest first) so a pane never
            hides what is behind it -- and neither is a MIRROR, whose base is near-black and whose
@@ -8091,6 +8202,14 @@ void draw_map(const RetroLightingState *lighting) {
         retro_apply_fog_rgb(&left_r, &left_g, &left_b, lighting, dist);
         retro_apply_fog_rgb(&right_r, &right_g, &right_b, lighting, dist);
 
+        if (city && bo && !bo->ramp && !is_fracture_piece && !is_ips_light && !is_hps_light) {
+            const float rgb[6][3] = { { top_r, top_g, top_b }, { bot_r, bot_g, bot_b }, { front_r, front_g, front_b }, { rear_r, rear_g, rear_b }, { left_r, left_g, left_b }, { right_r, right_g, right_b } };
+            if (map_batch_turned(&b, bo->m, city_tex, city_density, rgb)) continue;
+        }
+        if (city && !bo && !box_litbox && !is_ips_light && !is_hps_light) {
+            const float rgb[6][3] = { { top_r, top_g, top_b }, { bot_r, bot_g, bot_b }, { front_r, front_g, front_b }, { rear_r, rear_g, rear_b }, { left_r, left_g, left_b }, { right_r, right_g, right_b } };
+            if (map_batch_box(&b, city_tex, city_density, rgb, g_prop_eye)) { if (material_pass_active && !GEOMETRY_SIMPLE && i < CUSTOM_LEVEL_SLOT_CAP) shiny[shiny_n++] = (short)i; continue; }
+        }
         glPushMatrix();
         glTranslatef(b.x, b.y, b.z);
         if (bo) {
@@ -8257,6 +8376,11 @@ void draw_map(const RetroLightingState *lighting) {
         }
     }
 
+    map_batch_draw();
+    for (int k = 0; k < shiny_n; k++) {
+        const Box *b = &map_geo[shiny[k]]; int mi = g_custom_level_material_idx[shiny[k]]; if (mi < 0 || mi >= g_custom_level_material_count) continue;
+        draw_material_specular_box(b->x, b->y, b->z, b->w, b->h, b->d, g_custom_level_material_specular[mi], g_custom_level_material_shininess[mi], material_mvp.m, material_light_dir, material_cam_pos);
+    }
     if (city_here()) { const float eye[3] = { rp->x, rp->y + EYE_HEIGHT, rp->z }; city_look_decor(lighting, eye); city_tall_draw(lighting, eye); city_lots_draw(lighting, eye); city_hoods_draw(lighting, eye); city_water_things(lighting, eye); city_isles_things(lighting, eye); city_props_draw(lighting, eye); city_isles_far(lighting, eye); city_icon_draw(lighting, eye); }
 
     /* SHADER_GLASS boxes collected above: farthest first (simple painter's sort on centre
@@ -15881,7 +16005,7 @@ static void autopilot_init(void) {
         snprintf(st->act, sizeof st->act, "%s", c1 + 1);
         g_ap_n++;
     }
-    g_ap_t0 = SDL_GetTicks();
+    g_ap_t0 = (SDL_GetTicks)();
     printf("[AUTOPILOT] %d step(s)\n", g_ap_n);
 }
 
@@ -15979,7 +16103,7 @@ static int ap_save_png(const char *path, int w, int h) {
 /* called once per frame just before the swap; returns 0 when a quit step ran */
 static int autopilot_frame(void) {
     if (!g_ap_n) return 1;
-    unsigned t = SDL_GetTicks() - g_ap_t0;
+    unsigned t = (SDL_GetTicks)() - g_ap_t0;
     if (g_ap_release_key && t >= g_ap_release_at) { ap_push_key(g_ap_release_key, g_ap_release_mod, 0); g_ap_release_key = 0; }
     while (g_ap_i < g_ap_n && t >= g_ap[g_ap_i].at) {
         ApStep *st = &g_ap[g_ap_i++];
@@ -15994,7 +16118,7 @@ static int autopilot_frame(void) {
             SDL_Event ev; memset(&ev, 0, sizeof ev);
             int a = 0, b = 0; sscanf(st->arg, "%d,%d", &a, &b);
             if (st->act[0] == 'w') { ev.type = SDL_MOUSEWHEEL; ev.wheel.y = a; }
-            else if (!strcmp(st->act, "cursor")) { SDL_WarpMouseInWindow(g_win, a, b); if (app_state == STATE_LOBBY || g_tape.on) { g_wm_x = a; g_wm_y = b; } continue; }   /* the real pointer: SDL reports the motion (the menus do not keep it, and a press here is where it is) */
+            else if (!strcmp(st->act, "cursor")) { SDL_WarpMouseInWindow(g_win, a, b); if (app_state == STATE_LOBBY || g_tape.on || g_paused) { g_wm_x = a; g_wm_y = b; } continue; }   /* the real pointer: SDL reports the motion (the menus do not keep it, and a press here is where it is) */
             else if (st->act[1] != 'o') {
                 if (st->act[0] == 'm' && !strcmp(st->act, "mdown")) { ev.type = SDL_MOUSEBUTTONDOWN; ev.button.state = SDL_PRESSED; }
                 if (!strcmp(st->act, "mup")) ev.type = SDL_MOUSEBUTTONUP;
@@ -16980,6 +17104,24 @@ static int macro_cmd(const char *text) {
         chat_pane_push(g_opt_bullet_holes ? "BULLET HOLES: ON" : "BULLET HOLES: OFF");
         return 1;
     }
+    if (macro_ci_eq(word, "weather")) {
+        if (!arg[0] || macro_ci_eq(arg, "toggle")) weather_set_legacy(!g_opt_weather_legacy);
+        else if (macro_ci_eq(arg, "legacy") || macro_ci_eq(arg, "off") || macro_ci_eq(arg, "0")) weather_set_legacy(1);
+        else if (macro_ci_eq(arg, "full") || macro_ci_eq(arg, "on") || macro_ci_eq(arg, "1")) weather_set_legacy(0);
+        else { chat_pane_push("MACROS: weather full|legacy|toggle"); return 1; }
+        save_display_config();
+        chat_pane_push(WEATHER_LABEL);
+        return 1;
+    }
+    if (macro_ci_eq(word, "geometry")) {
+        if (!arg[0] || macro_ci_eq(arg, "toggle")) g_opt_geometry_simple = !g_opt_geometry_simple;
+        else if (macro_ci_eq(arg, "simple") || macro_ci_eq(arg, "0")) g_opt_geometry_simple = 1;
+        else if (macro_ci_eq(arg, "full") || macro_ci_eq(arg, "1")) g_opt_geometry_simple = 0;
+        else { chat_pane_push("MACROS: geometry full|simple|toggle"); return 1; }
+        save_display_config();
+        chat_pane_push(GEOMETRY_LABEL);
+        return 1;
+    }
     if (macro_ci_eq(word, "brick.debris")) {
         g_opt_brick_debris = macro_onoff(arg, g_opt_brick_debris);
         if (!g_opt_brick_debris) brick_debris_clear(&g_brick_debris);
@@ -17714,6 +17856,23 @@ static void kb_ui_event(const SDL_Event *e) {
     }
 }
 
+/* a row of the in-game menu: where its letters are (their top), and how far apart rows are. A finger needs more room than an arrow */
+static float pause_row(int i, float *step, float *size) {
+#ifdef SHANKPIT_TOUCH
+    const float top = 645.0f, st = 33.5f, sz = 2.7f;
+#else
+    const int tall = lang_letters_sheet() >= 0;     /* letters taller than a capital: smaller, and the rows a little apart */
+    const float top = tall ? 458.0f : 442.0f, st = tall ? 20.4f : 19.0f, sz = tall ? 1.8f : 2.4f;
+#endif
+    if (step) *step = st;
+    if (size) *size = sz;
+    return top - (float)i * st;
+}
+static int pause_hit(float x, float y) {
+    float st, sz; if (x < 270.0f || x > 1010.0f) return -1;
+    for (int i = 0; i < PAUSE_ITEMS; i++) { float mid = pause_row(i, &st, &sz) - 2.5f * sz; if (fabsf(y - mid) <= st * 0.5f) return i; }
+    return -1;
+}
 static void draw_pause_overlay(void) {
     if (g_kb_ui_open) { kb_ui_draw(); return; }
     glDisable(GL_DEPTH_TEST);
@@ -17722,12 +17881,16 @@ static void draw_pause_overlay(void) {
     glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glColor4f(0.0f, 0.0f, 0.0f, 0.72f);
     glBegin(GL_QUADS);
-    glVertex2f(220, 56); glVertex2f(1060, 56); glVertex2f(1060, 540); glVertex2f(220, 540);
+    float up = 540.0f, low = 56.0f;
+#ifdef SHANKPIT_TOUCH
+    up = 712.0f; low = 28.0f;
+#endif
+    glVertex2f(220, low); glVertex2f(1060, low); glVertex2f(1060, up); glVertex2f(220, up);
     glEnd();
     glDisable(GL_BLEND);
     glColor3f(0.0f, 1.0f, 1.0f);
     const int tall = lang_letters_sheet() >= 0;     /* letters taller than a capital: smaller, and the rows a little apart */
-    { const char *t = tr("PAUSED"); float big = tall ? 5.0f : 9.0f; draw_string(t, 589.0f - 0.5f * lang_width(t, big), tall ? 504.0f : 478.0f, big); }
+    { const char *t = tr("PAUSED"); float big = tall ? 5.0f : 7.0f; if (up > 600.0f) big = tall ? 4.0f : 5.0f; draw_string(t, 640.0f - 0.5f * lang_width(t, big), up > 600.0f ? 694.0f : tall ? 504.0f : 500.0f, big); }
     char ambient_label[40];
     {   /* "AMBIENT LIGHT: [#####-----]" -- a bar so it reads as a slider */
         char bar[11];
@@ -17741,6 +17904,8 @@ static void draw_pause_overlay(void) {
     char cam_l[5][48];
     const char *items[PAUSE_ITEMS] = {
         "RESUME",
+        WEATHER_LABEL,
+        GEOMETRY_LABEL,
         g_opt_bullet_holes ? "BULLET HOLES: ON" : "BULLET HOLES: OFF",
         g_opt_brick_debris ? "BRICK DEBRIS: ON" : "BRICK DEBRIS: OFF",
         ambient_label,
@@ -17756,17 +17921,17 @@ static void draw_pause_overlay(void) {
         "QUIT TO LOBBY"
     };
     for (int i = 0; i < PAUSE_ITEMS; i++) {
-        float y = tall ? 458.0f - (float)i * 22.5f : 442.0f - (float)i * 20.0f;   /* sixteen items at 2.4 (UNIFY-4 added the five camera rows) */ //   /* eleven items, size 3 (was 392/32 with nine, 400/30 with ten) */
+        float st, size, y = pause_row(i, &st, &size);
         if (i == g_pause_sel) {
             glColor3f(1.0f, 1.0f, 0.0f);
-            draw_string(">", 296, y, 3);
+            draw_string(">", 296, y, size);
         } else {
             glColor3f(0.65f, 0.65f, 0.65f);
         }
-        draw_string(tr(items[i]), 330, y, tall ? 1.8f : 2.4f);
+        draw_string(tr(items[i]), 330, y, size);
     }
     glColor3f(0.38f, 0.38f, 0.38f);
-    draw_string(tr("ESC: RESUME   ENTER: SELECT   LEFT/RIGHT: ADJUST"), 300, tall ? 84.0f : 92.0f, tall ? 1.8f : 2.3f);
+    if (up < 600.0f) draw_string(tr("ESC: RESUME   ENTER: SELECT   LEFT/RIGHT: ADJUST"), 300, tall ? 84.0f : 88.0f, tall ? 1.8f : 2.3f);
     glEnable(GL_DEPTH_TEST);
     glMatrixMode(GL_PROJECTION); glPopMatrix();
     glMatrixMode(GL_MODELVIEW); glPopMatrix();
@@ -18435,6 +18600,8 @@ void draw_scene(PlayerState *render_p) {
                 }
             }
         }
+        g_sky_weather.haze[3] = 0.0f;
+        if (g_sky_weather.legacy) { float thick; if (city_haze_is(&g_sky_weather, g_sky_weather.haze, &thick)) g_sky_weather.haze[3] = 1.0f; }
         sky_weather_draw(&g_sky_weather);
 
         /* BIG_O engine merge phase 7e -- the same real clock tick above now also drives the real
@@ -18498,7 +18665,7 @@ void draw_scene(PlayerState *render_p) {
         /* what the quadcopters feel (drone_flight.h): the same storm the sky is drawing, 0..1 -> the
            0..1000 permille PARENA's drift rule reads. Measured once per frame here rather than carried
            on the wire, exactly like the environment matrix itself. */
-        drone_set_storm((int)(g_sky_weather.storm * 1000.0f));
+        drone_set_storm((int)(g_sky_weather.storm_real * 1000.0f));
         env_in.ambient_level = g_opt_ambient_level;
         env_in.interior = (g_world_lighting_preset == RETRO_LIGHTING_INTERIOR_FLAT);
         env_in.fog_r = g_sky_weather.fog[0];
@@ -18912,9 +19079,9 @@ static void lobby_page_toggle_draw(void) {
     glColor3f(0.2f, 0.6f, 0.6f); // light teal, matching draw_lobby_buttons' own palette
     glRectf(x, y, x + w, y + h);
     glColor3f(0.0f, 0.0f, 0.0f);
-    draw_string(lobby_page == 0 ? "APPS >" : "< GAMES", x + 16.0f + 2.0f, y + h * 0.5f - 2.0f, 3.5f);
+    draw_string(lobby_page == 0 ? "APPS >" : "< GAMES", x + 16.0f + 2.0f, y + h * 0.5f + 7.0f, 3.5f);
     glColor3f(0.98f, 0.98f, 1.0f);
-    draw_string(lobby_page == 0 ? "APPS >" : "< GAMES", x + 16.0f, y + h * 0.5f, 3.5f);
+    draw_string(lobby_page == 0 ? "APPS >" : "< GAMES", x + 16.0f, y + h * 0.5f + 9.0f, 3.5f);
 }
 
 // IDUNA LOGIN button (#623) -- under SETTINGS. Real SSO flow, same contract as EDGE.GAME / the HRIP tracker:
@@ -19071,9 +19238,10 @@ static void lobby_settings_btn_draw(void) {
     glColor3f(0.2f, 0.6f, 0.6f);
     glRectf(x, y, x + w, y + h);
     glColor3f(0.0f, 0.0f, 0.0f);
-    draw_string("SETTINGS", x + 14.0f + 2.0f, y + h * 0.5f - 2.0f, 3);
+    const char *say = tr("SETTINGS"); float size = lang_fit(say, 3.0f, w - 28.0f), at = y + h * 0.5f + 2.5f * size;
+    draw_string(say, x + 14.0f + 2.0f, at - 2.0f, size);
     glColor3f(0.98f, 0.98f, 1.0f);
-    draw_string("SETTINGS", x + 14.0f, y + h * 0.5f, 3);
+    draw_string(say, x + 14.0f, at, size);
 }
 static int lobby_settings_btn_hit_test(float mx, float my) {
     if (lobby_page == LOBBY_PAGE_SETTINGS) return 0;
@@ -21097,6 +21265,71 @@ static void race_cabinet_service(void) {
     }
 }
 
+/* the row the in-game menu is on, taken: ENTER, or a click or a finger on it */
+static void pause_do(void) {
+    if (g_pause_sel == PAUSE_RESUME) {
+        g_paused = 0;
+        SDL_SetRelativeMouseMode(SDL_TRUE);
+    } else if (g_pause_sel == PAUSE_HOLES) {
+        g_opt_bullet_holes = !g_opt_bullet_holes;
+        save_display_config();
+    } else if (g_pause_sel == PAUSE_DEBRIS) {
+        g_opt_brick_debris = !g_opt_brick_debris;
+        if (!g_opt_brick_debris) brick_debris_clear(&g_brick_debris);
+        save_display_config();
+    } else if (g_pause_sel == PAUSE_AMBIENT) {
+        /* ENTER cycles up and wraps, for players without the arrow keys at hand */
+        g_opt_ambient_level = (g_opt_ambient_level >= 10) ? 0 : ambient_step(g_opt_ambient_level, 1);
+        apply_ambient_level();
+        save_display_config();
+    } else if (g_pause_sel == PAUSE_BROADCAST) {
+        /* OFF -> AUTO director -> MANUAL director -> OFF */
+        if (!g_broadcast_on) { broadcast_set(1); g_camrig.auto_cut = 1; }
+        else if (g_camrig.auto_cut) g_camrig.auto_cut = 0;
+        else broadcast_set(0);
+        /* card #525: the director's keys ([ ] , . TAB) are dead while the pause menu has the keyboard,
+           so MANUAL looked broken -- close the menu when broadcast is on so the keys reach it */
+        if (g_broadcast_on) { g_paused = 0; SDL_SetRelativeMouseMode(SDL_TRUE); }
+    } else if (g_pause_sel == PAUSE_STREAM) {
+        stream_set(!g_stream_on);
+    } else if (g_pause_sel == PAUSE_FULLSCREEN) {
+        toggle_fullscreen();
+    } else if (g_pause_sel == PAUSE_GRADE) {
+        stream_grade_cycle(1);
+        save_display_config();
+    } else if (g_pause_sel >= PAUSE_CAM_FOLLOW && g_pause_sel <= PAUSE_CLICK_MOVE) {
+        cam_opt_cycle(g_pause_sel - PAUSE_CAM_FOLLOW, 1);
+    } else if (g_pause_sel == PAUSE_SNAPSHOT) {
+        lobby_level_snapshot(1);
+    } else if (g_pause_sel == PAUSE_KEYBINDS) {
+        kb_ui_open();
+    } else if (g_pause_sel == PAUSE_GEOMETRY) {
+        g_opt_geometry_simple = !g_opt_geometry_simple;
+        save_display_config();
+    } else if (g_pause_sel == PAUSE_WEATHER) {
+        weather_set_legacy(!g_opt_weather_legacy);
+        save_display_config();
+    } else if (g_pause_sel == PAUSE_QUIT) {
+        g_paused = 0;
+        bigo_tape_stop(&g_bigo, BIGO_TAPE_LEFT);      /* the run is over: it is in RUNS from now on, not from the next one on */
+        lobby_level_snapshot(0);   // autosave carved geometry to NOCK cloud on exit
+        if (app_state == STATE_GAME_NET) net_shutdown();
+        app_state = STATE_LOBBY;
+        SDL_SetRelativeMouseMode(SDL_FALSE);
+        setup_lobby_2d();
+    }
+}
+static Uint32 g_pause_at;      /* the pointer is put back when the mouse is let go of: that is not you moving it */
+static void pause_open(void) { g_pause_at = (SDL_GetTicks)(); g_paused = 1; g_pause_sel = 0; SDL_SetRelativeMouseMode(SDL_FALSE);
+    local_state.players[lobby_cv_pid()].bow_pulled = 0; }      /* a drawn bow is let down, whatever you do with the button in there */
+/* the mouse over it: the row under it is the one, a click takes it */
+static void pause_mouse(const SDL_Event *e) {
+    int x, y; if (e->type == SDL_MOUSEMOTION && (SDL_GetTicks)() - g_pause_at < 300u) return;
+    if (e->type == SDL_MOUSEMOTION) remap_mouse(e->motion.x, e->motion.y, &x, &y); else if (e->type == SDL_MOUSEBUTTONDOWN) remap_mouse(e->button.x, e->button.y, &x, &y); else return;
+    int i = pause_hit((float)x, (float)y); if (i < 0) return;
+    g_pause_sel = i; if (e->type == SDL_MOUSEBUTTONDOWN && e->button.button == SDL_BUTTON_LEFT) { g_wm_swallow |= 1; pause_do(); }      /* the click on the menu is not a shot */
+}
+
 int main(int argc, char* argv[]) {
     buggy_rules_install(); /* PARENA buggy handling (#468) */
     horse_rules_install(); /* PARENA tölt mount handling (stamina, jump, carrot) */
@@ -21513,6 +21746,8 @@ int main(int argc, char* argv[]) {
         dq_lobby_tick();   /* DEVQUEST: REFLUX -> quest completions, and the quests/ rescan */
         prev_app_state = app_state;
         accumulator += frame_time;
+        game_hold(g_paused && app_state == STATE_GAME_LOCAL && local_state.game_mode == MODE_ZOMBIES && !g_tape.on);
+        if (g_clock_from) accumulator = 0.0;      /* the city holds still behind the menu */
 
         if (app_state == STATE_HAMR_WORLD) {   /* Hamr World polls, steps, draws and swaps its own frame */
             if (!hamr_world_frame(win, &g_win_w, &g_win_h, &running)) app_state = STATE_LOBBY;
@@ -21559,7 +21794,8 @@ int main(int argc, char* argv[]) {
                 g_win_h = e.window.data2;
                 recalc_viewport();
             }
-            if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED && app_state != STATE_LOBBY && !g_tape.on && level_shell_world_input()) SDL_SetRelativeMouseMode(SDL_TRUE);
+            if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED && app_state != STATE_LOBBY && !g_tape.on && !g_paused && level_shell_world_input()) SDL_SetRelativeMouseMode(SDL_TRUE);
+            if (g_paused && !g_kb_ui_open && app_state != STATE_LOBBY && (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP || e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEWHEEL)) { pause_mouse(&e); continue; }
             /* ACTION BARS (in a game, not the lobby): a click on a bar slot while the cursor is free activates it
                and is consumed (it must not also re-capture the mouse or fire); Alt+wheel is Minecraft-style slot
                cycling over bank 1 (the plain wheel stays the zoom camera's). */
@@ -21790,7 +22026,9 @@ int main(int argc, char* argv[]) {
                         }
                         continue;
                     }
-                    int corner_buttons = !(menu_play_only() && lobby_page == 0);
+                    int corner_buttons = !(menu_play_only() && (lobby_page == 0 || lobby_page == LOBBY_PAGE_SETTINGS));
+                    if (!corner_buttons && lobby_page == LOBBY_PAGE_SETTINGS && lobby_page_toggle_hit_test(mx, my)) { lobby_page = 0; lobby_selection = 0; continue; }
+                    if (!corner_buttons && lobby_settings_btn_hit_test(mx, my)) { lobby_page = LOBBY_PAGE_SETTINGS; lobby_selection = 0; ui_last_click_ms = 0; ui_last_click_index = -1; continue; }
                     if (corner_buttons && lobby_iduna_login_btn_hit_test(mx, my)) {
                         lobby_iduna_login_start();
                         continue;
@@ -21814,7 +22052,7 @@ int main(int argc, char* argv[]) {
                     int lang_hit = lobby_lang_hit(mx, my);
                     if (lang_hit >= 0) { lobby_selection = menu_count + lang_hit; lobby_lang_pick(lang_hit); continue; }
                     int hit = lobby_front() ? lobby_front_hit(mx, my, menu_count) : lobby_osm_ready() ? lobby_osm_hit(mx, my, menu_count) : lobby_hit_test(mx, my, menu_count, &LOBBY_LAYOUT);
-                    if (hit >= 0 && menu_play_only() && lobby_page == 0 && !ui_use_server) {   /* one button: one click */
+                    if (hit >= 0 && menu_play_only() && (lobby_page == 0 || lobby_page == LOBBY_PAGE_SETTINGS) && !ui_use_server) {   /* one button: one click */
                         lobby_selection = hit;
                         lobby_start_action(hit);
                         continue;
@@ -22208,50 +22446,7 @@ int main(int argc, char* argv[]) {
                             stream_grade_cycle(e.key.keysym.sym == SDLK_RIGHT ? 1 : -1);   /* OFF is one step away */
                             save_display_config();
                         } else if (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_KP_ENTER) {
-                            if (g_pause_sel == PAUSE_RESUME) {
-                                g_paused = 0;
-                                SDL_SetRelativeMouseMode(SDL_TRUE);
-                            } else if (g_pause_sel == PAUSE_HOLES) {
-                                g_opt_bullet_holes = !g_opt_bullet_holes;
-                                save_display_config();
-                            } else if (g_pause_sel == PAUSE_DEBRIS) {
-                                g_opt_brick_debris = !g_opt_brick_debris;
-                                if (!g_opt_brick_debris) brick_debris_clear(&g_brick_debris);
-                                save_display_config();
-                            } else if (g_pause_sel == PAUSE_AMBIENT) {
-                                /* ENTER cycles up and wraps, for players without the arrow keys at hand */
-                                g_opt_ambient_level = (g_opt_ambient_level >= 10) ? 0 : ambient_step(g_opt_ambient_level, 1);
-                                apply_ambient_level();
-                                save_display_config();
-                            } else if (g_pause_sel == PAUSE_BROADCAST) {
-                                /* OFF -> AUTO director -> MANUAL director -> OFF */
-                                if (!g_broadcast_on) { broadcast_set(1); g_camrig.auto_cut = 1; }
-                                else if (g_camrig.auto_cut) g_camrig.auto_cut = 0;
-                                else broadcast_set(0);
-                                /* card #525: the director's keys ([ ] , . TAB) are dead while the pause menu has the keyboard,
-                                   so MANUAL looked broken -- close the menu when broadcast is on so the keys reach it */
-                                if (g_broadcast_on) { g_paused = 0; SDL_SetRelativeMouseMode(SDL_TRUE); }
-                            } else if (g_pause_sel == PAUSE_STREAM) {
-                                stream_set(!g_stream_on);
-                            } else if (g_pause_sel == PAUSE_FULLSCREEN) {
-                                toggle_fullscreen();
-                            } else if (g_pause_sel == PAUSE_GRADE) {
-                                stream_grade_cycle(1);
-                                save_display_config();
-                            } else if (g_pause_sel >= PAUSE_CAM_FOLLOW && g_pause_sel <= PAUSE_CLICK_MOVE) {
-                                cam_opt_cycle(g_pause_sel - PAUSE_CAM_FOLLOW, 1);
-                            } else if (g_pause_sel == PAUSE_SNAPSHOT) {
-                                lobby_level_snapshot(1);
-                            } else if (g_pause_sel == PAUSE_KEYBINDS) {
-                                kb_ui_open();
-                            } else if (g_pause_sel == PAUSE_QUIT) {
-                                g_paused = 0;
-                                lobby_level_snapshot(0);   // autosave carved geometry to NOCK cloud on exit
-                                if (app_state == STATE_GAME_NET) net_shutdown();
-                                app_state = STATE_LOBBY;
-                                SDL_SetRelativeMouseMode(SDL_FALSE);
-                                setup_lobby_2d();
-                            }
+                            pause_do();
                         }
                         continue;
                     }
@@ -22325,18 +22520,8 @@ int main(int argc, char* argv[]) {
                     } else if (kb_host_event((int)e.key.keysym.scancode, kb_mods_from_sdl(e.key.keysym.mod), kb_ctx_for_player(&local_state.players[0]), KB_OVERLAY_MODE) && !(e.key.keysym.mod & KMOD_SHIFT)) { /* Shift+M is the level shell's */
                         overlay_cycle_mode(&g_overlay);
                         printf("[OVERLAY] mode=%s\n", overlay_mode_name(g_overlay.mode));
-                    } else if (e.key.keysym.sym == SDLK_ESCAPE && app_state == STATE_GAME_LOCAL &&
-                               local_state.game_mode == MODE_ZOMBIES) {
-                        /* zombies is the default boot: Esc goes to the legacy menu (same exit as pause > QUIT) */
-                        g_paused = 0;
-                        lobby_level_snapshot(0);
-                        app_state = STATE_LOBBY;
-                        SDL_SetRelativeMouseMode(SDL_FALSE);
-                        setup_lobby_2d();
                     } else if (e.key.keysym.sym == SDLK_ESCAPE) {
-                        g_paused = 1;
-                        g_pause_sel = 0;
-                        SDL_SetRelativeMouseMode(SDL_FALSE);
+                        pause_open();      /* every mode, BIG_O too (founder 2026-12-25: "dont bounce right out to the main menu bring back in the in game menu") */
                     } else if (e.key.keysym.sym == SDLK_F2) {
                         stream_set(!g_stream_on);
                     } else if (e.key.keysym.sym == SDLK_F3) {
@@ -22425,8 +22610,10 @@ int main(int argc, char* argv[]) {
              glClear(GL_COLOR_BUFFER_BIT);
              setup_lobby_2d();
              glColor3f(0, 1, 1); // CYAN TEXT
-             draw_string(lobby_page == 0 ? "SHANKPIT" : (lobby_page == LOBBY_PAGE_CUSTOMIZE ? "SHANKPIT / CUSTOMIZE" : (lobby_page == LOBBY_PAGE_SETTINGS ? "SHANKPIT / SETTINGS" : "SHANKPIT / APPS")), lobby_front() ? 428.0f : LOBBY_LAYOUT.title_x, LOBBY_LAYOUT.title_y, 9);
-             if (!(menu_play_only() && lobby_page == 0)) {   /* the one-button menu: no corner buttons */
+             draw_string(lobby_page == 0 ? "SHANKPIT" : (lobby_page == LOBBY_PAGE_CUSTOMIZE ? "SHANKPIT / CUSTOMIZE" : (lobby_page == LOBBY_PAGE_SETTINGS ? "SETTINGS" : "SHANKPIT / APPS")), lobby_front() ? 428.0f : LOBBY_LAYOUT.title_x, LOBBY_LAYOUT.title_y, 9);
+             if (menu_play_only() && lobby_page == 0) lobby_settings_btn_draw();
+             else if (menu_play_only() && lobby_page == LOBBY_PAGE_SETTINGS) lobby_page_toggle_draw();
+             else {   /* (the one-button menu has no more corner buttons than those) */
                  lobby_page_toggle_draw();
                  lobby_settings_btn_draw();
                  lobby_iduna_login_tick();
@@ -22460,7 +22647,7 @@ int main(int argc, char* argv[]) {
              }
 
              glColor3f(0.4f, 0.6f, 0.7f);
-             const char *foot = lobby_front() ? tr("CLICK OR PRESS ENTER") : "DOUBLE CLICK TO SELECT MODE";
+             const char *foot = lobby_front() ? tr("CLICK OR PRESS ENTER") : menu_play_only() && lobby_page == LOBBY_PAGE_SETTINGS ? "CLICK TO CHANGE" : "DOUBLE CLICK TO SELECT MODE";
              draw_string(foot, lobby_front() ? 640.0f - 0.5f * lang_width(foot, 2.4f) : LOBBY_LAYOUT.footer_x, LOBBY_LAYOUT.footer_y, lobby_front() ? 2.4f : 3.5f);
              draw_runs();
              if (!autopilot_frame()) running = 0;

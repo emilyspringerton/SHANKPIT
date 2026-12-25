@@ -103,9 +103,12 @@ static void land_in_frame(int kind, const BigoFrame *f, float u0, float u1, floa
 static float land_deal(int bx, int bz, int k) { return prop_deal((unsigned)bx * 73856093u ^ (unsigned)bz * 19349663u, k); }
 
 static int g_land_shore;      /* the block is the shore: its street along z goes on, and none along x */
+/* how far apart its posts are. GEOMETRY: SIMPLE has one grade, wherever you are, so nothing changes as you come
+ * nearer (13: a block is sixteen of them; on an island 8). It is within a hand of the real ground but on the steepest corners */
+static float land_step(int fine, float far_) { return GEOMETRY_SIMPLE ? (far_ < 10.0f ? 8.0f : 13.0f) : fine ? 4.0f : far_; }
 static void land_paint(int bx, int bz, float ox, float oz, int fine) {
     const BigoCity *c = &g_bigo_city; const float P = (float)c->pitch;
-    #define STRIPE(X0, Z0, X1, Z1, A) land_drape(LAND_PAINT, X0, Z0, X1, Z1, 0.07f, A, fine ? 4.0f : 16.0f, ox, oz)
+    #define STRIPE(X0, Z0, X1, Z1, A) land_drape(LAND_PAINT, X0, Z0, X1, Z1, 0.07f, A, land_step(fine, 16.0f), ox, oz)
     for (int axis = g_land_shore; axis < 2; axis++) {      /* the streets this tile has along its two near sides: kerb lines, the middle, a crossing here and there */
         float h = bigo_street_half(c, axis, axis ? bx : bz), h0 = bigo_street_half(c, !axis, axis ? bz : bx), h1 = bigo_street_half(c, !axis, (axis ? bz : bx) + 1); int tier = bigo_street_tier(c, axis, axis ? bx : bz);
         if (axis && bigo_canal(c) && bigo_highway(c, bx)) continue;
@@ -118,7 +121,7 @@ static void land_paint(int bx, int bz, float ox, float oz, int fine) {
             continue;
         }
         if (tier == 0) continue;
-        #define ON(K, A0, C0, A1, C1, A) do { if (axis) land_drape(K, ox + (C0), oz + (A0), ox + (C1), oz + (A1), 0.07f, A, fine ? 4.0f : 16.0f, ox, oz); else land_drape(K, ox + (A0), oz + (C0), ox + (A1), oz + (C1), 0.07f, A, fine ? 4.0f : 16.0f, ox, oz); } while (0)
+        #define ON(K, A0, C0, A1, C1, A) do { if (axis) land_drape(K, ox + (C0), oz + (A0), ox + (C1), oz + (A1), 0.07f, A, land_step(fine, 16.0f), ox, oz); else land_drape(K, ox + (A0), oz + (C0), ox + (A1), oz + (C1), 0.07f, A, land_step(fine, 16.0f), ox, oz); } while (0)
         #define ALONG(A0, C0, A1, C1, A) ON(LAND_PAINT, A0, C0, A1, C1, A)
         if (tier >= 2) { ALONG(h0, -h + 1.4f, P - h1, -h + 1.9f, 0.40f); ALONG(h0, h - 1.9f, P - h1, h - 1.4f, 0.40f); }
         if (tier == 2) for (float a = h0 + 13.0f; a < P - h1 - 14.0f; a += 14.0f) ALONG(a, -0.3f, a + 6.0f, 0.3f, 0.55f);
@@ -199,7 +202,7 @@ static int land_alley(int bx, int bz, int nx, int nz) {
 }
 /* the shore, and the bed of the sea: the promenade's own half of the street and its pavement, a lawn, sand. Darker the deeper it lies */
 static void land_shore(int bx, int bz, float ox, float oz, int fine) {
-    const BigoCity *city = &g_bigo_city; const float P = (float)city->pitch; float half = bigo_street_half(city, 1, bx), walk = bigo_street_walk(city, 1, bx), step = fine ? 4.0f : bx == city->coast ? 8.0f : 16.0f, xs[80]; int nx = 0, nz = (int)(P / (fine ? 4.0f : 16.0f) + 0.5f);
+    const BigoCity *city = &g_bigo_city; const float P = (float)city->pitch; float half = bigo_street_half(city, 1, bx), walk = bigo_street_walk(city, 1, bx), step = land_step(fine, bx == city->coast ? 8.0f : 16.0f), xs[80]; int nx = 0, nz = (int)(P / (land_step(fine, 16.0f)) + 0.5f);
     if (bx == city->coast) { const float e[6] = { 0, half - 0.7f, half, half + 0.7f, half + walk, half + walk + 10.0f }; for (int k = 0; k < 6; k++) xs[nx++] = e[k]; for (float a = (floorf(e[5] / step) + 1.0f) * step; a < P - 0.1f; a += step) xs[nx++] = a; } else for (float a = 0; a < P - 0.1f; a += step) xs[nx++] = a;
     xs[nx++] = P;
     for (int i = 0; i + 1 < nx; i++) {
@@ -210,7 +213,7 @@ static void land_shore(int bx, int bz, float ox, float oz, int fine) {
 }
 /* an island, and the sand it stands on */
 static int land_isle(int bx, int bz, float ox, float oz, int fine) {
-    const BigoCity *city = &g_bigo_city; const float P = (float)city->pitch, step = fine ? 4.0f : 8.0f; int n = (int)(P / step + 0.5f), any = 0; static float y[53][53]; static int seen[4][53 * 53];
+    const BigoCity *city = &g_bigo_city; const float P = (float)city->pitch, step = land_step(fine, 8.0f); int n = (int)(P / step + 0.5f), any = 0; static float y[53][53]; static int seen[4][53 * 53];
     if (!city->isles) return 0;
     for (int j = 0; j <= 4 && !any; j++) for (int i = 0; i <= 4 && !any; i++) any = bigo_isle_near(city, ox + P * 0.25f * (float)i, oz + P * 0.25f * (float)j) != NULL;
     if (!any) return 0;
@@ -258,7 +261,7 @@ static void land_build(LandTile *t, int bx, int bz, int fine) {
     float sx[80], sz[80]; int plan = bigo_block_plan_of(city, bx, bz), d = bigo_city_district_of(city, bx, bz);
     int yard = plan == BIGO_PLAN_HOUSES || plan == BIGO_PLAN_FLATS || plan == BIGO_PLAN_GREEN || plan == BIGO_PLAN_ROWHOUSES || plan == BIGO_PLAN_OFFICE ? LAND_GRASS : plan != BIGO_PLAN_LOTS || d == BIGO_DISTRICT_PARK ? LAND_YARD : LAND_PAVE;
     float hx[2], wx[2], hz[2], wz[2]; int tx[2], tz[2]; for (int e = 0; e < 2; e++) { hx[e] = bigo_street_half(city, 1, bx + e); wx[e] = bigo_street_walk(city, 1, bx + e); tx[e] = bigo_street_tier(city, 1, bx + e); hz[e] = bigo_street_half(city, 0, bz + e); wz[e] = bigo_street_walk(city, 0, bz + e); tz[e] = bigo_street_tier(city, 0, bz + e); }
-    float step = fine ? 4.0f : 16.0f; int nx = land_cuts(sx, P, step, hx[0], wx[0], hx[1], wx[1]), nz = land_cuts(sz, P, step, hz[0], wz[0], hz[1], wz[1]);
+    float step = land_step(fine, 16.0f); int nx = land_cuts(sx, P, step, hx[0], wx[0], hx[1], wx[1]), nz = land_cuts(sz, P, step, hz[0], wz[0], hz[1], wz[1]);
     int by_x[2] = { land_alley(bx - 1, bz, bx, bz), land_alley(bx, bz, bx + 1, bz) }, by_z[2] = { land_alley(bx, bz - 1, bx, bz), land_alley(bx, bz, bx, bz + 1) };
     g_land_nv = 0; memset(g_land_ni, 0, sizeof g_land_ni); g_land_bent = 1;
     static int seen[LAND_KINDS][80 * 80]; memset(seen, 0xFF, sizeof seen);
@@ -323,9 +326,9 @@ static int city_land_draw(const RetroLightingState *lighting) {
     for (int pass = 0; pass < 2; pass++) for (int j = 0; j < 7; j++) for (int i = 0; i < 7; i++) {
         int bx = g_bigo_city.cbx - 3 + i, bz = g_bigo_city.cbz - 3 + j, fine = abs(bx - hx) <= 1 && abs(bz - hz) <= 1;
         if ((pass == 0) != fine) continue;                 /* the ones round you first */
-        LandTile *t = &g_land[bx & 7][bz & 7];
+        LandTile *t = &g_land[bx & 7][bz & 7]; const int grade = GEOMETRY_SIMPLE ? 2 : fine;
         int right = t->ok && t->key == g_bigo_city.key && t->bx == bx && t->bz == bz;
-        if (!right || (t->fine != fine && made < 1)) { land_build(t, bx, bz, fine); made++; }       /* a missing one now, a change of detail one a frame */
+        if (!right || (t->fine != grade && made < 1)) { land_build(t, bx, bz, GEOMETRY_SIMPLE ? 0 : fine); t->fine = grade; made++; }       /* a missing one now, a change of detail one a frame */
         if (!t->ok) continue;
         float cx = ((float)bx + 0.5f) * P - cam[0], cz = ((float)bz + 0.5f) * P - cam[2], cy = 30.0f - cam[1];
         if (cx * ahead[0] + cy * ahead[1] + cz * ahead[2] < -170.0f) continue;                       /* behind you */

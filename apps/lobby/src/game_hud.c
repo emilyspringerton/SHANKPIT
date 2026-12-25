@@ -6,6 +6,7 @@
 #include "hero_client.h"
 #include "../../../packages/ui/lang.h"
 #include <SDL2/SDL.h>
+#include "game_clock.h"
 #include <SDL2/SDL_opengl.h>
 #include <math.h>
 #include <stdio.h>

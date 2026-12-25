@@ -24,6 +24,7 @@ char * words_page_14(int, int);
 char * words_page_15(int, int);
 char * words_page_16(int, int);
 char * words_page_17(int, int);
+char * words_page_18(int, int);
 int words_count();
 char * words_get(int, int);
 
@@ -2417,7 +2418,11 @@ char * words_page_17(int i __attribute__((unused)), int l __attribute__((unused)
     if ((i == 574)) {
     return say_in(l, "WARM. IT HUMS WHEN YOU ARE TIRED.", "TIBIA. ZUMBA CUANDO ESTÁS CANSADO.", "TIÈDE. ELLE BOURDONNE QUAND VOUS ÊTES FATIGUÉ.", "WARM. SIE SUMMT, WENN DU MÜDE BIST.", "MORNA. ELA ZUMBE QUANDO VOCÊ ESTÁ CANSADO.", "温热的。你累的时候它会嗡嗡响。", "溫熱的。你累的時候它會嗡嗡響。", "温かい。疲れていると、低く鳴る。", "따뜻하다. 피곤하면 웅웅거린다.", "อุ่น มันส่งเสียงฮัมเมื่อคุณเหนื่อย", "ẤM. NÓ NGÂN NGA KHI BẠN MỆT.", "HANGAT. IA BERDENGUNG SAAT KAMU LELAH.", "गरम है। जब तुम थके होते हो, यह गुनगुनाता है।");
     } else {
+    if ((i == 575)) {
+    return say_in(l, "WEATHER: FULL", "CLIMA: COMPLETO", "MÉTÉO : COMPLÈTE", "WETTER: VOLL", "CLIMA: COMPLETO", "天气：完整", "天氣：完整", "天候：フル", "날씨: 전체", "สภาพอากาศ: เต็ม", "THỜI TIẾT: ĐẦY ĐỦ", "CUACA: PENUH", "मौसम: पूरा");
+    } else {
     return "";
+    }
     }
     }
     }
@@ -2451,8 +2456,28 @@ char * words_page_17(int i __attribute__((unused)), int l __attribute__((unused)
     }
 }
 
+char * words_page_18(int i __attribute__((unused)), int l __attribute__((unused))) {
+    if ((i == 576)) {
+    return say_in(l, "WEATHER: LEGACY", "CLIMA: SIMPLE", "MÉTÉO : SIMPLE", "WETTER: EINFACH", "CLIMA: SIMPLES", "天气：简单", "天氣：簡單", "天候：シンプル", "날씨: 간단", "สภาพอากาศ: เรียบง่าย", "THỜI TIẾT: ĐƠN GIẢN", "CUACA: SEDERHANA", "मौसम: सादा");
+    } else {
+    if ((i == 577)) {
+    return say_in(l, "SETTINGS", "AJUSTES", "RÉGLAGES", "EINSTELLUNGEN", "AJUSTES", "设置", "設定", "設定", "설정", "ตั้งค่า", "CÀI ĐẶT", "PENGATURAN", "सेटिंग्स");
+    } else {
+    if ((i == 578)) {
+    return say_in(l, "GEOMETRY: FULL", "GEOMETRÍA: COMPLETA", "GÉOMÉTRIE : COMPLÈTE", "GEOMETRIE: VOLL", "GEOMETRIA: COMPLETA", "几何：完整", "幾何：完整", "形状：フル", "지형: 전체", "รูปทรง: เต็ม", "HÌNH KHỐI: ĐẦY ĐỦ", "GEOMETRI: PENUH", "आकार: पूरा");
+    } else {
+    if ((i == 579)) {
+    return say_in(l, "GEOMETRY: SIMPLE", "GEOMETRÍA: SIMPLE", "GÉOMÉTRIE : SIMPLE", "GEOMETRIE: EINFACH", "GEOMETRIA: SIMPLES", "几何：简单", "幾何：簡單", "形状：シンプル", "지형: 간단", "รูปทรง: เรียบง่าย", "HÌNH KHỐI: ĐƠN GIẢN", "GEOMETRI: SEDERHANA", "आकार: सादा");
+    } else {
+    return "";
+    }
+    }
+    }
+    }
+}
+
 int words_count(void) {
-    return 575;
+    return 580;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {
@@ -2511,7 +2536,11 @@ char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {
     if ((__case0 == 17)) {
     return words_page_17(i, l);
     } else {
+    if ((__case0 == 18)) {
+    return words_page_18(i, l);
+    } else {
     return "";
+    }
     }
     }
     }

@@ -297,7 +297,7 @@ static void city_look_decor(const RetroLightingState *lighting, const float *cam
         q->i = (short)i; q->b = *b; q->kind = (unsigned char)kind; q->ground = 0; q->broken = (unsigned char)broken; q->dist = dist;
         n++;
     }
-    {   /* what lies in the streets and the lots round you: dealt out over each stretch of street, each crossing, each block */
+    if (!GEOMETRY_SIMPLE) {   /* what lies in the streets and the lots round you: dealt out over each stretch of street, each crossing, each block */
         const float P = (float)g_bigo_city.pitch, ph = P * 0.5f; int hx = (int)floorf(cam[0] / P), hz = (int)floorf(cam[2] / P);
         for (int k = 0; k < 36 && n < CITY_LOOK_MAX; k++) {
             int bx = hx - 1 + k % 3, bz = hz - 1 + k / 3 % 3, what = k / 9, plan = bigo_block_plan_of(&g_bigo_city, bx, bz); if (plan == BIGO_PLAN_SEA && (bx != g_bigo_city.coast || (what & 1))) continue; if (what == 3 && (plan == BIGO_PLAN_HOUSES || plan == BIGO_PLAN_OFFICE)) continue;
@@ -336,6 +336,8 @@ static void city_look_decor(const RetroLightingState *lighting, const float *cam
         city_look_flat(b->x - b->w * 0.5f + 1.3f, b->z - b->d * 0.5f + 1.3f, b->x + b->w * 0.5f - 1.3f, b->z + b->d * 0.5f - 1.3f, b->y + b->h * 0.5f + 0.05f, 1.0f / 23.0f);
     }
     glEnd();
+
+    if (GEOMETRY_SIMPLE) { glBindTexture(GL_TEXTURE_2D, 0); glPopAttrib(); return; }      /* the walls and the streets are as they were painted */
 
     /* weather. Premultiplied: colour + what is there * (1 - alpha) */
     glEnable(GL_BLEND); glDepthMask(GL_FALSE);

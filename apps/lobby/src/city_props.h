@@ -275,11 +275,11 @@ static void city_props_draw(const RetroLightingState *lighting, const float *cam
     for (int i = 1; i < map_count && i <= g_custom_level_authored; i++) {
         if (g_custom_level_hidden[i] || !city_look_is_bark(i)) continue;
         const Box *b = &map_geo[i]; float dx = b->x - cam[0], dz = b->z - cam[2]; if (!prop_seen(b->x, b->y + 8.0f, b->z, 20.0f)) continue;
-        city_tree(b, sqrtf(dx * dx + dz * dz));
+        city_tree(b, geometry_far(sqrtf(dx * dx + dz * dz)));
     }
     for (int i = 0; i < 49; i++) for (int k = 0; k < count[i]; k++) {
         const BigoProp *p = &props[i][k];
-        float dx = p->x - cam[0], dz = p->z - cam[2], d = sqrtf(dx * dx + dz * dz); if (!prop_seen(p->x, p->y + 10.0f, p->z, p->kind == BIGO_PROP_POLE ? 24.0f + hypotf(p->nx - p->x, p->nz - p->z) * (float)(p->wired != 0) : 22.0f)) continue;
+        float dx = p->x - cam[0], dz = p->z - cam[2], d = geometry_far(sqrtf(dx * dx + dz * dz)); if (!prop_seen(p->x, p->y + 10.0f, p->z, p->kind == BIGO_PROP_POLE ? 24.0f + hypotf(p->nx - p->x, p->nz - p->z) * (float)(p->wired != 0) : 22.0f)) continue;
         if (p->kind == BIGO_PROP_POLE) { if (d < 620.0f) city_pole(p, d, night); }
         else if (p->kind == BIGO_PROP_LAMP) { if (d < 480.0f) city_lamp(p, d, night); }
         else if (p->kind == BIGO_PROP_TREE) { if (d < 400.0f) city_street_tree(p, d); }
@@ -291,14 +291,19 @@ static void city_props_draw(const RetroLightingState *lighting, const float *cam
 /* ---- the air ---------------------------------------------------------------------------------------------------------------------------- */
 /* after sky_weather_fog_on: the city's haze over the weather's own, and the same colour low in the sky behind everything */
 static float g_city_fog;      /* what it set */
-static void city_haze(const SkyWeather *sky, const float *cam) {
-    float light = 1.0f - sky->night, pm[3]; int l = (int)((light < 0 ? 0 : light > 1 ? 1 : light) * 1000.0f);
-    if (!city_here() || phys_scene_id != SCENE_CUSTOM_LEVEL) return;
+static int city_haze_is(const SkyWeather *sky, float pm[3], float *thick) {
+    float light = 1.0f - sky->night; int l = (int)((light < 0 ? 0 : light > 1 ? 1 : light) * 1000.0f);
+    if (!city_here() || phys_scene_id != SCENE_CUSTOM_LEVEL) return 0;
     float far_ = (float)bigo_haze_far(l), density = 1.98f / (far_ > 100.0f ? far_ : 100.0f), warm = (float)bigo_haze_warm_pm(l) * 0.001f * (1.0f - 0.8f * sky->cover * sky->cover);
     if (density < sky->fog_world_density) density = sky->fog_world_density;
     for (int i = 0; i < 3; i++) pm[i] = sky->fog[i] + (city_tint(6, i) - sky->fog[i]) * warm;
+    *thick = density; return 1;
+}
+static void city_haze(const SkyWeather *sky, const float *cam) {
+    float pm[3], density; if (!city_haze_is(sky, pm, &density)) return;
     const float c[4] = { pm[0], pm[1], pm[2], 1.0f };
     glFogfv(GL_FOG_COLOR, c); glFogf(GL_FOG_DENSITY, density); g_city_fog = density;
+    if (sky->legacy) return;      /* its dome has it already */
     glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_CURRENT_BIT);
     glDisable(GL_FOG); glDisable(GL_TEXTURE_2D); glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE); glDisable(GL_DEPTH_TEST); glDepthMask(GL_FALSE);
     glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glShadeModel(GL_SMOOTH);

@@ -16,6 +16,7 @@
 #include "../../../packages/simulation/witness_ai.h"
 
 #include <SDL2/SDL.h>
+#include "game_clock.h"
 #include <SDL2/SDL_opengl.h>
 #if defined(__ANDROID__)
 int gluProject(GLdouble ox, GLdouble oy, GLdouble oz, const GLdouble *model, const GLdouble *proj, const GLint *view, GLdouble *wx, GLdouble *wy, GLdouble *wz);

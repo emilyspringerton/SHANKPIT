@@ -137,7 +137,7 @@ static void cover_hud(const PlayerState *p, int hot, int touch, int held_key) {
     if (!touch) {
         const float row = p->current_weapon == WPN_KNIFE || p->current_weapon == WPN_HAMMER ? 156.0f : 212.0f; CovHint h[3]; int n = 0;
         if (c->on == COVER_HELD && c->took <= 5 && !c->outward) {
-            if (!c->way) h[n++] = (CovHint){ "A D", "GO TO ITS END" }; else { h[n++] = (CovHint){ "RIGHT MOUSE", "LEAN OUT" }; h[n++] = (CovHint){ "LEFT MOUSE", "BLIND FIRE" }; }
+            if (!c->way) h[n++] = (CovHint){ "A D", "GO TO ITS END" }; else { h[n++] = (CovHint){ "RIGHT MOUSE", "LEAN OUT" }; if (p->current_weapon != WPN_BOW) h[n++] = (CovHint){ "LEFT MOUSE", "BLIND FIRE" }; }
             if (c->kind == 1) h[n++] = (CovHint){ "SPACE", "OVER IT" };
         } else if (!c->on && waited && c->near_kind && (hot || novice)) h[n++] = (CovHint){ cover_key_name(), "TAKE COVER" };
         else if (!c->on && waited && c->near_climb && c->overs + c->ups < 4) h[n++] = (CovHint){ "SPACE", c->near_climb == 1 ? "OVER IT" : "CLIMB" };

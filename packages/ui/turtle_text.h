@@ -60,7 +60,28 @@ static inline void turtle_line_to(TurtlePen *pen, float x, float y) {
     pen->y = y;
 }
 
+/* between turtle_batch_begin and _end every square of a letter is put by, and drawn in one go in the colour there is at the end. A page of HUD
+ * was twelve thousand glBegins a frame without it. */
+#define TURTLE_BATCH 2048
+static float g_turtle_v[TURTLE_BATCH * 8];
+static int g_turtle_n = -1;
+static inline void turtle_batch_flush(void) {
+    if (g_turtle_n > 0) {
+        glEnableClientState(GL_VERTEX_ARRAY); glVertexPointer(2, GL_FLOAT, 0, g_turtle_v);
+        glDrawArrays(GL_QUADS, 0, g_turtle_n * 4); glDisableClientState(GL_VERTEX_ARRAY);
+    }
+    g_turtle_n = 0;
+}
+static inline void turtle_batch_begin(void) { g_turtle_n = 0; }
+static inline void turtle_batch_end(void) { turtle_batch_flush(); g_turtle_n = -1; }
+
 static inline void turtle_draw_rect(float x, float y, float w, float h) {
+    if (g_turtle_n >= 0) {
+        if (g_turtle_n == TURTLE_BATCH) turtle_batch_flush();
+        float *v = &g_turtle_v[g_turtle_n++ * 8];
+        v[0] = x; v[1] = y; v[2] = x + w; v[3] = y; v[4] = x + w; v[5] = y + h; v[6] = x; v[7] = y + h;
+        return;
+    }
     glBegin(GL_QUADS);
     glVertex2f(x, y);
     glVertex2f(x + w, y);
@@ -180,10 +201,10 @@ static inline void turtle_draw_glyph(TurtlePen *pen, char c) {
     float cell = pen->scale;
     for (int row = 0; row < 7; row++) {
         unsigned char bits = rows[row];
-        for (int col = 0; col < 5; col++) {
-            if (bits & (1 << (4 - col))) {
-                turtle_draw_rect(px + (col * cell), py - (row * cell), cell, cell);
-            }
+        for (int col = 0; col < 5; col++) {      /* neighbours in a row are one square, a wide one */
+            int run = 0;
+            while (col + run < 5 && (bits & (1 << (4 - col - run)))) run++;
+            if (run) { turtle_draw_rect(px + (col * cell), py - (row * cell), cell * (float)run, cell); col += run; }
         }
     }
     pen->x += cell * 6.0f;
