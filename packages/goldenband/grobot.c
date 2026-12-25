@@ -7,6 +7,9 @@
 
 #define GROBOT_HEADER_SIZE 104
 #define GROBOT_RECORD_SIZE 280
+#define GROBOT_BASE_SIZE 88
+#define GROBOT_SERVO_SIZE 96
+#define GROBOT_POINT_SIZE 40
 
 static uint32_t rd_u32(const unsigned char *p) {
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
@@ -24,6 +27,46 @@ static void rd_f64s(const unsigned char *p, double *out, int n) {
     for (int i = 0; i < n; i++) out[i] = rd_f64(p + 8 * i);
 }
 
+static int read_base(FILE *f, GRobot *r) {
+    unsigned char b[GROBOT_BASE_SIZE];
+    if (fread(b, 1, sizeof b, f) != sizeof b) return 0;
+    r->floating = 1;
+    r->base_mass = rd_f64(b);
+    rd_f64s(b + 8, r->base_com, 3);
+    rd_f64s(b + 32, r->base_principal_quat, 4);
+    rd_f64s(b + 64, r->base_principal_moments, 3);
+    return r->base_mass > 0.0;
+}
+
+static int read_servo(FILE *f, GRobotServo *v) {
+    unsigned char b[GROBOT_SERVO_SIZE];
+    double d[12];
+    if (fread(b, 1, sizeof b, f) != sizeof b) return 0;
+    rd_f64s(b, d, 12);
+    v->torque_same = d[0]; v->torque_opposite = d[1]; v->speed_knee = d[2]; v->speed_free = d[3];
+    v->armature = d[4]; v->friction_static = d[5]; v->friction_dynamic = d[6]; v->friction_speed = d[7];
+    v->kp = d[8]; v->kd = d[9]; v->home = d[10];
+    return v->torque_same > 0.0 && v->torque_opposite >= v->torque_same && v->speed_knee > 0.0 && v->speed_free > v->speed_knee && v->armature >= 0.0;
+}
+
+static int read_points(FILE *f, GRobot *r) {
+    unsigned char b[GROBOT_POINT_SIZE];
+    if (fread(b, 1, 8, f) != 8) return 0;
+    uint32_t feet = rd_u32(b), more = rd_u32(b + 4);
+    if (feet == 0 || feet > GROBOT_MAX_POINTS || more > GROBOT_MAX_POINTS - feet) return 0;
+    r->foot_count = feet;
+    r->point_count = feet + more;
+    for (uint32_t i = 0; i < r->point_count; i++) {
+        if (fread(b, 1, sizeof b, f) != sizeof b) return 0;
+        GRobotPoint *q = &r->points[i];
+        q->link = (int32_t)rd_u32(b);
+        rd_f64s(b + 8, q->xyz, 3);
+        q->radius = rd_f64(b + 32);
+        if (q->link < -1 || q->link >= (int32_t)r->joint_count || !(q->radius >= 0.0)) return 0;
+    }
+    return 1;
+}
+
 int grobot_init(const char *path, GRobot *r) {
     memset(r, 0, sizeof *r);
     FILE *f = fopen(path, "rb");
@@ -37,11 +80,12 @@ int grobot_init(const char *path, GRobot *r) {
     memcpy(r->name, hdr + 40, GROBOT_NAME_LEN);
     r->name[GROBOT_NAME_LEN - 1] = 0;
     memcpy(r->spec_hash, hdr + 72, 32);
-    if (r->version != 1 || r->joint_count == 0 || r->joint_count > GROBOT_MAX_JOINTS ||
+    if ((r->version != 1 && r->version != 2) || r->joint_count == 0 || r->joint_count > GROBOT_MAX_JOINTS ||
         r->tcp_joint >= (int32_t)r->joint_count) {
         fclose(f);
         return 0;
     }
+    if (r->version == 2 && !read_base(f, r)) { fclose(f); return 0; }
     for (uint32_t i = 0; i < r->joint_count; i++) {
         unsigned char rec[GROBOT_RECORD_SIZE];
         if (fread(rec, 1, sizeof rec, f) != sizeof rec) { fclose(f); return 0; }
@@ -67,7 +111,9 @@ int grobot_init(const char *path, GRobot *r) {
             fclose(f);
             return 0;
         }
+        if (r->version == 2 && !read_servo(f, &j->servo)) { fclose(f); return 0; }
     }
+    if (r->version == 2 && !read_points(f, r)) { fclose(f); return 0; }
     int extra = fgetc(f);
     fclose(f);
     return extra == EOF;

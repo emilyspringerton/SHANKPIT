@@ -12,6 +12,8 @@ int street_car_hull(int);
 int street_car_ram_pct(int);
 int street_car_voice_pm(int);
 int street_car_top_cu(int);
+int street_car_hood_cu(int);
+int street_car_cabin_cu(int, int);
 int street_car_paint(int, int);
 int street_paint_pm(int, int);
 int street_car_wheel(int, int);
@@ -279,6 +281,78 @@ int street_car_top_cu(int kind __attribute__((unused))) {
     return 312;
     } else {
     return 390;
+    }
+    }
+    }
+    }
+    }
+}
+
+int street_car_hood_cu(int kind __attribute__((unused))) {
+    if ((kind == 1)) {
+    return 224;
+    } else {
+    if ((kind == 2)) {
+    return 224;
+    } else {
+    if ((kind == 3)) {
+    return 243;
+    } else {
+    if ((kind == 4)) {
+    return 268;
+    } else {
+    if ((kind == 5)) {
+    return 206;
+    } else {
+    return 233;
+    }
+    }
+    }
+    }
+    }
+}
+
+int street_car_cabin_cu(int kind __attribute__((unused)), int end __attribute__((unused))) {
+    if ((end == 0)) {
+    if ((kind == 1)) {
+    return -318;
+    } else {
+    if ((kind == 2)) {
+    return -225;
+    } else {
+    if ((kind == 3)) {
+    return -30;
+    } else {
+    if ((kind == 4)) {
+    return -448;
+    } else {
+    if ((kind == 5)) {
+    return -276;
+    } else {
+    return -300;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 1)) {
+    return 176;
+    } else {
+    if ((kind == 2)) {
+    return 130;
+    } else {
+    if ((kind == 3)) {
+    return 160;
+    } else {
+    if ((kind == 4)) {
+    return 264;
+    } else {
+    if ((kind == 5)) {
+    return 20;
+    } else {
+    return 130;
+    }
     }
     }
     }

@@ -54,6 +54,7 @@ typedef struct {
     unsigned int last_melee_ms; /* The Men only: cooldown for fighting zombies off */
     unsigned int dead_ms;        /* city orders: when it fell (0 = alive) */
     unsigned int notice_ms; float face_x, face_z;        /* STORY: he thinks he sees somebody, since; and the way he is looking */
+    unsigned int pin_ms;                                 /* till then he shoots at what the hero went behind */
     unsigned int look_ms, eyes_ms, shot_ms, search_ms;   /* The Men hunting: next look, eyes on since (0 = none), last shot, end of this leg round the hero */
     float search_x, search_z;
     int blade, blade_key, blade_guard;                   /* a swordsman; the cut of the hero's he has made up his mind about; the side he will guard + 1, 0 = none */
@@ -203,6 +204,7 @@ typedef struct { int target; float x, z; } WaiHordeOrder;
 static WaiHordeOrder g_horde_orders[WITNESS_AI_OWNERS_MAX + 1];
 static int g_scientists[WITNESS_AI_OWNERS_MAX + 1];   /* by owner: the player slot, 0 = none */
 static int g_rig, g_duck;                             /* BIG_O's bosses: their slots, 0 = none */
+static int g_hounds[WITNESS_AI_HOUNDS_MAX];           /* and The Men's robot dogs */
 #define WAI_SHOTS 16
 static WitnessManShot g_shots[WAI_SHOTS];
 static int g_shot_head, g_shot_n;
@@ -476,6 +478,7 @@ void witness_ai_reset(unsigned int seed, unsigned int now_ms) {
     memset(g_ai_killed, 0, sizeof g_ai_killed);
     memset(g_scientists, 0, sizeof g_scientists);
     g_rig = g_duck = 0;
+    memset(g_hounds, 0, sizeof g_hounds);
     for (int k = 0; k <= WITNESS_AI_OWNERS_MAX; k++) g_horde_orders[k] = (WaiHordeOrder){ -1, 0.0f, 0.0f };
     g_target_all = -1;
     g_have_last_sim_tick = 0;
@@ -547,7 +550,7 @@ static int spawn_human(ServerState *s, NpcArchetype archetype, int zone, int bas
     c->npc_index = npc_index;
     c->men_last_target_pid = -1;
     c->notice_ms = 0; c->face_x = c->face_z = 0;
-    c->last_melee_ms = c->dead_ms = c->look_ms = c->eyes_ms = c->shot_ms = c->search_ms = 0;
+    c->pin_ms = c->last_melee_ms = c->dead_ms = c->look_ms = c->eyes_ms = c->shot_ms = c->search_ms = 0;
     c->blade = c->blade_key = c->blade_guard = 0; c->cut_ms = c->up_ms = c->read_ms = c->keep_ms = 0;
     c->turn_ms = c->run_ms = c->fright_ms = 0; c->run_dx = c->run_dz = 0; c->buddy1 = 0;
     if (g_orders_on && archetype == NPC_ARCHETYPE_THE_MEN && g_orders.men_hp > 0) s->players[slot].health = g_orders.men_hp;
@@ -636,6 +639,7 @@ int witness_ai_role_for_player(int player_id) {
     for (int k = 1; k <= WITNESS_AI_OWNERS_MAX; k++) if (player_id > 0 && g_scientists[k] == player_id) return WITNESS_AI_ROLE_SCIENTIST;
     if (player_id > 0 && g_rig == player_id) return WITNESS_AI_ROLE_RIG;
     if (player_id > 0 && g_duck == player_id) return WITNESS_AI_ROLE_DUCK;
+    for (int k = 0; k < WITNESS_AI_HOUNDS_MAX; k++) if (player_id > 0 && g_hounds[k] == player_id) return WITNESS_AI_ROLE_HOUND;
     return WITNESS_AI_ROLE_NONE;
 }
 
@@ -716,6 +720,7 @@ static void deactivate_managed_player(ServerState *s, int player_id) {
     for (int k = 1; k <= WITNESS_AI_OWNERS_MAX; k++) if (g_scientists[k] == player_id) g_scientists[k] = 0;
     if (g_rig == player_id) g_rig = 0;
     if (g_duck == player_id) g_duck = 0;
+    for (int k = 0; k < WITNESS_AI_HOUNDS_MAX; k++) if (g_hounds[k] == player_id) g_hounds[k] = 0;
     if (s && player_id > 0 && player_id < MAX_CLIENTS) s->players[player_id].active = 0;
 }
 
@@ -749,6 +754,16 @@ int witness_ai_spawn_duck(ServerState *s, float x, float y, float z) {
     init_bot_player(s, slot, x, y, z);
     s->players[slot].current_weapon = 0;
     return g_duck = slot;
+}
+int witness_ai_spawn_hound(ServerState *s, float x, float y, float z) {
+    int k = 0;
+    while (k < WITNESS_AI_HOUNDS_MAX && g_hounds[k]) k++;
+    if (!s || k == WITNESS_AI_HOUNDS_MAX) return -1;
+    int slot = find_free_player_slot(s);
+    if (slot < 0) return -1;
+    init_bot_player(s, slot, x, y, z);
+    s->players[slot].current_weapon = 0;
+    return g_hounds[k] = slot;
 }
 void witness_ai_despawn_body(ServerState *s, int player_id) { deactivate_managed_player(s, player_id); }
 void witness_ai_hold(int player_id, unsigned int until_ms) {
@@ -1323,6 +1338,20 @@ static int wai_line_clear(float x0, float y0, float z0, float x1, float y1, floa
     }
     return 1;
 }
+static WitnessSolidFn g_solid_hook = NULL;
+void witness_ai_set_solid_hook(WitnessSolidFn fn) { g_solid_hook = fn; }
+/* what somebody sees of the hero: his chest; crouched, less; behind cover what is left of him (cover.c). Can he be seen from there? */
+static void wai_hero_mark(const PlayerState *h, float at[3]) {
+    int c = h->cover.on != 0;
+    at[0] = h->x + (c ? h->cover.mark[0] : 0.0f); at[1] = h->y + (c ? h->cover.mark[1] : h->crouching && h->on_ground && !h->in_vehicle ? 2.4f : 4.0f); at[2] = h->z + (c ? h->cover.mark[2] : 0.0f);
+}
+static int wai_sees_hero(const PlayerState *from, const PlayerState *h) {
+    float m[3], t = 0.98f, n[3]; wai_hero_mark(h, m);
+    if (!wai_line_clear(from->x, from->y + 5.0f, from->z, m[0], m[1], m[2])) return 0;
+    if (!g_solid_hook || h->in_vehicle) return 1;
+    const float o[3] = { from->x, from->y + 5.0f, from->z }, d[3] = { m[0] - o[0], m[1] - o[1], m[2] - o[2] };
+    return !g_solid_hook(o, d, &t, n);
+}
 static WitnessGuardFn g_guard_hook = NULL;
 void witness_ai_set_guard_hook(WitnessGuardFn fn) { g_guard_hook = fn; }
 int witness_ai_guard_keeps(ServerState *s, int by, int damage, unsigned int now_ms) { return g_guard_hook && g_guard_hook(s, by, damage, now_ms); }
@@ -1337,7 +1366,7 @@ static int wai_man_blade(ServerState *s, WitnessAiCitizen *man, PlayerState *mp,
     float dx = h->x - mp->x, dz = h->z - mp->z, d = sqrtf(dx * dx + dz * dz);
     mp->in_shoot = mp->in_ability2 = 0;
     if (h->in_vehicle || d > 11.0f || fabsf(h->y - mp->y) > 4.5f || h->scene_id != mp->scene_id ||
-        !wai_line_clear(mp->x, mp->y + 5.0f, mp->z, h->x, h->y + 4.0f, h->z)) { mp->pitch = 0; return 0; }
+        !wai_sees_hero(mp, h)) { mp->pitch = 0; return 0; }
     w->npc = 1; w->pct = (short)g_orders.blade_damage_pct; w->slow = (short)g_orders.blade_wind_pct;
     mp->yaw = atan2f(dx, dz) * (180.0f / 3.14159f);
     mp->pitch = atan2f((h->y + 2.2f) - (mp->y + 4.3f), d > 1.0f ? d : 1.0f) * (180.0f / 3.14159f);
@@ -1397,13 +1426,25 @@ static void wai_man_hunt(ServerState *s, WitnessAiCitizen *man, PlayerState *mp,
             float fx = sinf(mp->yaw * 0.0174533f), fz = cosf(mp->yaw * 0.0174533f);
             if (d > g_orders.eyes_near && d > 0.1f && (dx * fx + dz * fz) / d < 0.17f) reach = 0.0f;
         }
-        int see = h->scene_id == mp->scene_id && d <= reach &&
-                  wai_line_clear(mp->x, mp->y + 5.0f, mp->z, h->x, h->y + 4.0f, h->z);
+        int see = h->scene_id == mp->scene_id && d <= reach && wai_sees_hero(mp, h);
+        if (!see && man->eyes_ms && h->cover.hidden && !man->pin_ms) man->pin_ms = now_ms + (unsigned)(h->cover.pin_ms * (6 + man->player_id % 5) / 10);      /* he saw where you went */
+        if (see || !h->cover.on) man->pin_ms = 0;
         if (!see) man->eyes_ms = man->notice_ms = 0;
         else if (!man->eyes_ms) {
             if (!man->notice_ms) man->notice_ms = now_ms ? now_ms : 1u;
             if (g_orders.eyes_foot <= 0.0f || (int)(now_ms - man->notice_ms) >= g_orders.notice_ms || d < 8.0f) man->eyes_ms = now_ms ? now_ms : 1u;
         }
+    }
+    if (!man->eyes_ms && man->pin_ms && (int)(man->pin_ms - now_ms) > 0 && h->cover.on && d <= g_orders.range_m && d > 9.0f && !man->blade) {      /* he keeps you there, till he comes round it */
+        mp->yaw = atan2f(dx, dz) * (180.0f / 3.14159f); mp->in_fwd = 0.0f; mp->in_strafe = ((now_ms / 1500u + (unsigned)man->player_id) & 1u) ? 0.3f : -0.3f; man->search_ms = 0;
+        if (now_ms - man->shot_ms >= (unsigned)h->cover.pin_gap_ms + zrand() % 400u) {
+            man->shot_ms = now_ms; WitnessManShot *sh = &g_shots[g_shot_head]; g_shot_head = (g_shot_head + 1) % WAI_SHOTS; if (g_shot_n < WAI_SHOTS) g_shot_n++;
+            float il = 1.0f / d, off = (float)(zrand() % 500u) * 0.01f - 2.5f, k = (d - 1.1f - (zrand() % 3u ? 0.0f : -9.0f)) * il;      /* most into the front of it, some just over */
+            sh->x0 = mp->x + dx * il; sh->y0 = mp->y + 4.4f; sh->z0 = mp->z + dz * il; sh->hit = 0; sh->player_id = man->player_id;
+            sh->x1 = mp->x + dx * k - dz * il * off; sh->z1 = mp->z + dz * k + dx * il * off; sh->y1 = (h->cover.kind == 1 ? h->cover.top : h->y + 5.0f) + (k > 1.0f ? 0.5f : -0.2f - (float)(zrand() % 160u) * 0.01f);
+            mp->recoil_anim = 1.0f;
+        }
+        return;
     }
     if (man->eyes_ms) {
         man->search_ms = 0;
@@ -1416,6 +1457,8 @@ static void wai_man_hunt(ServerState *s, WitnessAiCitizen *man, PlayerState *mp,
                 float v2 = h->vx * h->vx + h->vz * h->vz;
                 float pct = (float)g_orders.hit_pct * (1.0f - 0.5f * d / g_orders.range_m);
                 if (v2 > 0.15f * 0.15f || h->in_vehicle) pct *= 0.6f;      /* a moving mark */
+                if (h->cover.on == COVER_HELD) pct *= (float)h->cover.hit_pct * 0.01f;      /* not much of one */
+                float mk[3]; wai_hero_mark(h, mk);
                 int hit = (float)(zrand() % 100u) < pct;
                 float miss = hit ? 0.0f : 2.0f + (float)(zrand() % 300u) * 0.01f;
                 WitnessManShot *sh = &g_shots[g_shot_head];
@@ -1423,7 +1466,7 @@ static void wai_man_hunt(ServerState *s, WitnessAiCitizen *man, PlayerState *mp,
                 if (g_shot_n < WAI_SHOTS) g_shot_n++;
                 float il = d > 0.1f ? 1.0f / d : 0.0f;
                 sh->x0 = mp->x + dx * il; sh->y0 = mp->y + 4.4f; sh->z0 = mp->z + dz * il;
-                sh->x1 = h->x - dz * il * miss; sh->y1 = h->y + 3.6f + miss * 0.3f; sh->z1 = h->z + dx * il * miss;
+                sh->x1 = mk[0] - dz * il * miss; sh->y1 = mk[1] - 0.4f + miss * 0.3f; sh->z1 = mk[2] + dx * il * miss;
                 sh->hit = hit; sh->player_id = man->player_id;
                 mp->recoil_anim = 1.0f;
                 if (hit) witness_ai_hero_melee_hit(s, h, g_orders.damage, dx, dz, now_ms);
@@ -1987,6 +2030,27 @@ static void wai_climb(ServerState *s, WitnessAiZombie *z, PlayerState *zp, Playe
     (void)s;
 }
 
+int witness_ai_push_out(float *x, float y, float *z, float r, float tall, float *nx, float *nz) {
+    const WaiBox *mg; int mc = wai_map(&mg), moved = 0;
+    for (int i = 1; i < mc; i++) {
+        const WaiBox *b = &mg[i];
+        if (b->w <= 0.0f || b->h <= 0.0f || b->d <= 0.0f || b->y + b->h * 0.5f < y + 1.2f || b->y - b->h * 0.5f > y + tall) continue;
+        float x0 = b->x - b->w * 0.5f, x1 = b->x + b->w * 0.5f, z0 = b->z - b->d * 0.5f, z1 = b->z + b->d * 0.5f;
+        if (*x < x0 - r || *x > x1 + r || *z < z0 - r || *z > z1 + r) continue;
+        float cx = *x < x0 ? x0 : *x > x1 ? x1 : *x, cz = *z < z0 ? z0 : *z > z1 ? z1 : *z, dx = *x - cx, dz = *z - cz, m = sqrtf(dx * dx + dz * dz);
+        if (m >= r) continue;
+        if (m > 0.001f) { dx /= m; dz /= m; }
+        else {      /* its middle is inside: out by the nearest face */
+            float w = *x - x0, e = x1 - *x, n = *z - z0, s = z1 - *z, least = w; dx = -1.0f; dz = 0.0f;
+            if (e < least) { least = e; dx = 1.0f; }
+            if (n < least) { least = n; dx = 0.0f; dz = -1.0f; }
+            if (s < least) { least = s; dx = 0.0f; dz = 1.0f; }
+            m = -least;
+        }
+        *x += dx * (r - m); *z += dz * (r - m); *nx = dx; *nz = dz; moved = 1;
+    }
+    return moved;
+}
 int witness_ai_wall_ahead(const PlayerState *p, float yaw_deg, float reach) {
     float a, b, c, d, e;
     return wai_probe_wall(p, yaw_deg, reach, &a, &b, &c, &d, &e);
@@ -2134,7 +2198,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
                     else if (hdist > 0.1f && (hdx * sinf(zp->yaw * 0.0174533f) + hdz * cosf(zp->yaw * 0.0174533f)) / hdist < 0.2f) sense *= 0.4f;      /* behind its back */
                     if (hdist <= sense && now_ms >= z->look_ms) {
                         z->look_ms = now_ms + 260u; z->sees = hdist < 5.0f || had ? g_noses.looks : z->sees + 1;
-                        if (hdist >= 5.0f && !wai_line_clear(zp->x, zp->y + 5.0f, zp->z, hero_p->x, hero_p->y + 4.0f, hero_p->z)) z->sees = 0;
+                        if (hdist >= 5.0f && !wai_sees_hero(zp, hero_p)) z->sees = 0;
                     } else if (hdist > sense) z->sees = 0;
                     if (z->sees < g_noses.looks) sense = 0.0f;
                     if (bang && sense < g_noses.shot) sense = g_noses.shot;

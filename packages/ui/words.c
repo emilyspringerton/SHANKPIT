@@ -2215,7 +2215,67 @@ char * words_page_16(int i __attribute__((unused)), int l __attribute__((unused)
     if ((i == 519)) {
     return say_in(l, "TREASURE", "EL TESORO", "LE TRÉSOR", "DER SCHATZ", "O TESOURO", "宝藏", "寶藏", "財宝", "보물", "สมบัติ", "KHO BÁU", "HARTA KARUN", "ख़ज़ाना");
     } else {
+    if ((i == 520)) {
+    return say_in(l, "THE MEN HAVE LET THEIR DOGS OUT", "LOS HOMBRES HAN SOLTADO A SUS PERROS", "LES HOMMES ONT LÂCHÉ LEURS CHIENS", "DIE MÄNNER HABEN IHRE HUNDE LOSGELASSEN", "OS HOMENS SOLTARAM OS CÃES", "黑衣人放出了机器狗", "黑衣人放出了機器狗", "奴らが犬を放った", "그들이 개를 풀었다", "พวกมันปล่อยหมาแล้ว", "BỌN CHÚNG ĐÃ THẢ CHÓ RA", "MEREKA MELEPAS ANJING-ANJINGNYA", "उन्होंने अपने कुत्ते छोड़ दिए");
+    } else {
+    if ((i == 521)) {
+    return say_in(l, "THEIR DOGS HAVE YOUR SCENT", "SUS PERROS TIENEN TU RASTRO", "LEURS CHIENS ONT TA TRACE", "IHRE HUNDE HABEN DEINE FÄHRTE", "OS CÃES SENTIRAM SEU CHEIRO", "他们的狗闻到你了", "他們的狗聞到你了", "犬に匂いを嗅ぎつけられた", "개들이 네 냄새를 맡았다", "หมาของพวกมันได้กลิ่นคุณแล้ว", "CHÓ CỦA CHÚNG ĐÃ ĐÁNH HƠI RA BẠN", "ANJING MEREKA MENCIUM BAUMU", "उनके कुत्तों को तुम्हारी गंध मिल गई");
+    } else {
+    if ((i == 522)) {
+    return say_in(l, "A DOG HAS YOUR SCENT: WATER TAKES IT AWAY", "UN PERRO TIENE TU RASTRO: EL AGUA LO BORRA", "UN CHIEN A TA TRACE : L'EAU L'EFFACE", "EIN HUND HAT DEINE FÄHRTE: WASSER VERWISCHT SIE", "UM CÃO SENTIU SEU CHEIRO: A ÁGUA O APAGA", "有只狗闻到你了：下水能洗掉气味", "有隻狗聞到你了：下水能洗掉氣味", "犬に嗅ぎつけられた。水に入れば匂いは消える", "개가 냄새를 맡았다: 물에 들어가면 사라진다", "หมาได้กลิ่นคุณ: ลงน้ำแล้วกลิ่นจะหาย", "CHÓ ĐÃ ĐÁNH HƠI RA BẠN: XUỐNG NƯỚC LÀ MẤT MÙI", "ANJING MENCIUM BAUMU: AIR MENGHILANGKANNYA", "कुत्ते को तुम्हारी गंध मिल गई: पानी उसे मिटा देता है");
+    } else {
+    if ((i == 523)) {
+    return say_in(l, "IT HAS YOU BY THE LEG", "TE HA AGARRADO LA PIERNA", "IL TE TIENT PAR LA JAMBE", "ER HAT DICH AM BEIN", "ELE PEGOU SUA PERNA", "它咬住了你的腿", "牠咬住了你的腿", "足に食いつかれた", "다리를 물렸다", "มันงับขาคุณไว้", "NÓ NGOẠM CHÂN BẠN RỒI", "DIA MENGGIGIT KAKIMU", "उसने तुम्हारी टाँग पकड़ ली");
+    } else {
+    if ((i == 524)) {
+    return say_in(l, "RUN DOWN BY THEIR DOGS", "CAZADO POR SUS PERROS", "RATTRAPÉ PAR LEURS CHIENS", "VON IHREN HUNDEN GESTELLT", "PEGO PELOS CÃES DELES", "被他们的狗追上了", "被他們的狗追上了", "奴らの犬に追いつめられた", "그들의 개에게 붙잡혔다", "โดนหมาของพวกมันล่าจนได้", "BỊ CHÓ CỦA CHÚNG ĐUỔI KỊP", "DIKEJAR ANJING MEREKA", "उनके कुत्तों ने दबोच लिया");
+    } else {
+    if ((i == 525)) {
+    return say_in(l, "TAKE COVER", "CÚBRETE", "À COUVERT", "IN DECKUNG", "PROTEGER-SE", "进入掩体", "進入掩體", "カバーに入る", "엄폐", "เข้าที่กำบัง", "NẤP VÀO", "BERLINDUNG", "आड़ लो");
+    } else {
+    if ((i == 526)) {
+    return say_in(l, "LEAN OUT", "ASÓMATE", "SE PENCHER", "HERAUSLEHNEN", "SAIR E MIRAR", "探身瞄准", "探身瞄準", "身を乗り出す", "몸 내밀기", "โผล่ออกไป", "NHOÀI RA", "MELONGOK", "बाहर झाँको");
+    } else {
+    if ((i == 527)) {
+    return say_in(l, "BLIND FIRE", "FUEGO A CIEGAS", "TIR À L'AVEUGLE", "BLIND FEUERN", "TIRO CEGO", "盲射", "盲射", "ブラインド撃ち", "눈먼 사격", "ยิงสุ่ม", "BẮN MÒ", "TEMBAK BUTA", "अंधाधुंध गोली");
+    } else {
+    if ((i == 528)) {
+    return say_in(l, "OVER IT", "POR ENCIMA", "PAR-DESSUS", "DRÜBER", "POR CIMA", "翻过去", "翻過去", "乗り越える", "뛰어넘기", "ข้ามไป", "VƯỢT QUA", "LOMPATI", "ऊपर से पार");
+    } else {
+    if ((i == 529)) {
+    return say_in(l, "CLIMB", "TREPAR", "GRIMPER", "KLETTERN", "ESCALAR", "攀爬", "攀爬", "よじ登る", "오르기", "ปีน", "LEO LÊN", "PANJAT", "चढ़ो");
+    } else {
+    if ((i == 530)) {
+    return say_in(l, "GO TO ITS END", "VE A LA ESQUINA", "VA AU BOUT", "GEH ANS ENDE", "VÁ ATÉ A PONTA", "移到边缘", "移到邊緣", "端まで動く", "끝으로 이동", "ไปที่ขอบ", "RA MÉP TƯỜNG", "KE UJUNGNYA", "किनारे तक जाओ");
+    } else {
+    if ((i == 531)) {
+    return say_in(l, "LET GO", "SUÉLTATE", "LÂCHER", "LOSLASSEN", "SOLTAR", "离开掩体", "離開掩體", "離れる", "벗어나기", "ออกจากที่กำบัง", "RỜI CHỖ NẤP", "LEPAS", "छोड़ो");
+    } else {
+    if ((i == 532)) {
+    return say_in(l, "RIGHT MOUSE", "CLIC DERECHO", "CLIC DROIT", "RECHTE MAUSTASTE", "BOTÃO DIREITO", "鼠标右键", "滑鼠右鍵", "右クリック", "마우스 오른쪽", "เมาส์ขวา", "CHUỘT PHẢI", "KLIK KANAN", "माउस दायाँ");
+    } else {
+    if ((i == 533)) {
+    return say_in(l, "LEFT MOUSE", "CLIC IZQUIERDO", "CLIC GAUCHE", "LINKE MAUSTASTE", "BOTÃO ESQUERDO", "鼠标左键", "滑鼠左鍵", "左クリック", "마우스 왼쪽", "เมาส์ซ้าย", "CHUỘT TRÁI", "KLIK KIRI", "माउस बायाँ");
+    } else {
+    if ((i == 534)) {
+    return say_in(l, "SPACE", "ESPACIO", "ESPACE", "LEERTASTE", "ESPAÇO", "空格键", "空白鍵", "スペース", "스페이스", "SPACE", "PHÍM CÁCH", "SPASI", "स्पेस");
+    } else {
     return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -2227,7 +2287,7 @@ char * words_page_16(int i __attribute__((unused)), int l __attribute__((unused)
 }
 
 int words_count(void) {
-    return 520;
+    return 535;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {

@@ -121,6 +121,7 @@ static int hud_own(void);   /* PLAY or APOCALYPSE_CITY is on and draws its own H
 #include "../../../packages/common/protocol.h"
 #include "../../../packages/common/physics.h"
 #include "../../../packages/common/third_person.h"
+#include "../../../packages/simulation/cover.h"          /* taking cover, climbing */
 #include "../../../packages/simulation/camera_unify_mod_host.h"
 #include "../../../packages/render/camera_view.h"    /* UNIFY-2: wheel zoom / click-to-move / follow options -- glue over the PARENA camera mods */
 #include "../../../packages/common/shared_movement.h"
@@ -5293,11 +5294,19 @@ static void bigo_on_blast(int scene_id, float x, float y, float z, float radius,
         if (rig > 0 && g_bigo.rig.slot) { bigo_run_hit(&g_bigo, &local_state, g_bigo.rig.slot, rig, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; }
     }
 }
-/* what hits BIG RIG (physics.h g_phys_body_ray_hook): his own shape, this side of any wall. From too far off it only pings */
+/* what hits BIG RIG, or a dog (physics.h g_phys_body_ray_hook): its own shape, this side of any wall. From too far off it only pings */
 static int bigo_body_ray(const PlayerState *t, float ox, float oy, float oz, float dx, float dy, float dz, float *dist) {
     float l = sqrtf(dx * dx + dy * dy + dz * dz), at = 0.0f, hx, hy, hz, nx, ny, nz;
-    if (!g_bigo_active || t != &local_state.players[g_bigo.rig.slot] || l < 0.001f) return 0;
+    if (!g_bigo_active || l < 0.001f) return 0;
+    BigoHound *dog = bigo_hound_of(&g_bigo.hounds, (int)(t - local_state.players));
+    if (!dog && t != &local_state.players[g_bigo.rig.slot]) return 0;
     dx /= l; dy /= l; dz /= l;                          /* a spread shot's direction is a little long */
+    if (dog) {      /* a robot dog: its own bones, and which of them takes the blow */
+        int part = bigo_hound_ray(dog, ox, oy, oz, dx, dy, dz, 420.0f, &at);
+        if (!part || trace_map(ox, oy, oz, ox + dx * at, oy + dy * at, oz + dz * at, &hx, &hy, &hz, &nx, &ny, &nz)) return 0;
+        *dist = at; dog->hit_part = part - 1;
+        return part == 2 ? 2 : 1;
+    }
     int part = bigo_rig_ray(&g_bigo.rig, ox, oy, oz, dx, dy, dz, 320.0f, &at);
     if (!part) return 0;
     if (trace_map(ox, oy, oz, ox + dx * at, oy + dy * at, oz + dz * at, &hx, &hy, &hz, &nx, &ny, &nz)) return 0;
@@ -5412,6 +5421,7 @@ static void bigo_leave(void) {
     g_sword_world.hurt = NULL; g_sword_world.generator = NULL; g_sword_world.floor_ = NULL;
     witness_ai_set_city_orders(NULL);
     bigo_sea_begin(NULL, NULL); phys_set_water_hook(NULL); phys_set_boat_hook(NULL); g_bigo.sea.on = 0;
+    phys_set_solid_hooks(NULL, NULL); witness_ai_set_solid_hook(NULL); bigo_cars_solid(NULL, NULL);
     phys_set_vehicle_bump_fn(NULL);
     race_client_street_audio(NULL, 0);
     local_state.players[0].in_vehicle = 0; local_state.players[0].vehicle_type = VEH_NONE;
@@ -5469,6 +5479,7 @@ static int lobby_start_bigo_city(unsigned seed, int story) {
     g_bigo_active = 1;
     phys_set_vehicle_bump_fn(bigo_bump_hook);     /* the cars ride over what they knocked down */
     bigo_sea_begin(&g_bigo, &g_bigo_city); phys_set_water_hook(bigo_sea_body); phys_set_boat_hook(bigo_sea_boat);
+    bigo_cars_solid(&g_bigo, &local_state); phys_set_solid_hooks(bigo_cars_solid_ray, bigo_cars_solid_push); witness_ai_set_solid_hook(bigo_cars_solid_ray);      /* a parked car is a thing like any other */
     witness_ai_set_floor_hook(bigo_floor_hook);   /* the director spawns on the terraced streets, not at y = 0 */
     witness_ai_set_route_hook(bigo_route_hook);   /* ...and the horde comes along them, up the ramps */
     witness_ai_set_kill_memory_ms((unsigned)bigo_director_kill_memory_ms());   /* a cleared street refills: waves */
@@ -5563,6 +5574,25 @@ static void bigo_frame_heard(unsigned now_ms, int shots_were, int packs_were) {
         if (g_bigo.legend && !legend) { DUCK_SAYS(6, lp->x, lp->y, lp->z); wpn_req = WPN_KATANA; }      /* and it is in your hands, and stays there */
         #undef DUCK_SAYS
         quacks = d->quacks; yanks = d->yanks; broken = d->broken; hatched = d->hatched; killed = d->killed; cracking = crack; smoke = d->smoke_ms; act = d->act_ms; legend = g_bigo.legend; (void)killed;
+    }
+    {   /* The Men's robot dogs: the voice, the jaws, and feet you can hear coming */
+        static int was[BIGO_HOUNDS_MAX][6]; static unsigned foot_ms;
+        const PlayerState *lp = &local_state.players[0];
+        for (int k = 0; k < BIGO_HOUNDS_MAX; k++) {
+            const BigoHound *d = &g_bigo.hounds.dog[k]; const int now[6] = { d->barks, d->hurts, d->leaps, d->bites, d->steps, d->state };
+            #define DOG(what, gain) audio_play_hound(what, gain, d->at.x, d->at.y, d->at.z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f)
+            if (d->state) {
+                float dx = d->at.x - lp->x, dz = d->at.z - lp->z, m = dx * dx + dz * dz;
+                if (now[0] == was[k][0] + 1) DOG((k + now[0]) & 1, 1.0f);
+                if (now[1] == was[k][1] + 1 && now[1] % 3 == 1) DOG(2, 0.8f);
+                if (now[2] == was[k][2] + 1) DOG(4, 1.0f);
+                if (now[3] == was[k][3] + 1) DOG(5, 1.0f);
+                if (now[4] > was[k][4] && now[4] < was[k][4] + 5 && m < 55.0f * 55.0f && now_ms - foot_ms > 32u) { foot_ms = now_ms; DOG(d->step_leg < 2 ? 3 : 6, 0.30f + 0.35f * d->hum); }
+                if (now[5] == BIGO_HOUND_WRECK && was[k][5] == BIGO_HOUND_LIVE) DOG(7, 1.0f);
+            }
+            #undef DOG
+            memcpy(was[k], now, sizeof now);
+        }
     }
     {   /* a taxi: whistled for, the door, the till, the clock */
         static unsigned char hailed[BIGO_FARES_MAX]; static int riding, done, late, tick;
@@ -5739,6 +5769,32 @@ static void bigo_frame(unsigned now_ms) {
         }
         if (el && g_bigo.phase == BIGO_PHASE_PLAY && !g_bigo.legend && atoi(el) > 0 && atoi(el) < BIGO_BLADES) g_bigo.legend = atoi(el);
     }
+    /* SHANKPIT_BIGO_HOUNDS=n (a debug view): n robot dogs round you, always, and nobody else but the city; you do not die. _WATCH=1: you face the
+       nearest; =2: they only stand there; =3: they walk up and down; =4: they run past; =5: each is knocked over every four seconds; =6: they lie as wrecks */
+    {
+        const char *eh = getenv("SHANKPIT_BIGO_HOUNDS"), *ew = getenv("SHANKPIT_BIGO_HOUNDS_WATCH");
+        if (eh && g_bigo.phase == BIGO_PHASE_PLAY && g_bigo_city.built) {
+            PlayerState *me = &local_state.players[0]; BigoHounds *h = &g_bigo.hounds; int w = ew ? atoi(ew) : 0, n = bigo_hounds_alive(h); static unsigned next = 0; unsigned now = SDL_GetTicks();
+            if (!h->came && !next) next = now + 700u;
+            if (g_bigo.men_level < 2) g_bigo.men_level = 2;
+            for (int i = 1; i < MAX_CLIENTS; i++) if (local_state.players[i].active && witness_ai_role_for_player(i) != WITNESS_AI_ROLE_HOUND && witness_ai_role_for_player(i) != WITNESS_AI_ROLE_NONE) witness_ai_despawn_body(&local_state, i);
+            if (n < atoi(eh) && next && now >= next) {
+                float a = me->yaw * 0.0174533f + ((float)n - 0.5f * (float)(atoi(eh) - 1)) * 0.5f, m = w == 2 || w == 5 || w == 6 ? 9.0f : 24.0f;
+                bigo_hound_debug(&g_bigo, &local_state, &g_bigo_city, me->x - sinf(a) * m, me->z - cosf(a) * m, me->yaw + (w == 2 ? 60.0f : w >= 3 ? 90.0f : 0.0f), now); next = now + 250u;
+            }
+            if (me->health < 60) me->health = 100;
+            float best = 1e9f, tx = me->x, tz = me->z - 1; static unsigned knock = 0; int hit = w == 5 && now >= knock;
+            if (hit) knock = now + 4000u;
+            for (int k = 0; k < BIGO_HOUNDS_MAX; k++) {
+                BigoHound *d = &h->dog[k]; if (!d->state) continue;
+                float dx = d->at.x - me->x, dz = d->at.z - me->z; if (dx * dx + dz * dz < best) { best = dx * dx + dz * dz; tx = d->at.x; tz = d->at.z; }
+                if (w >= 2) { d->drilled = 1; d->drill[0] = w == 3 ? 0.9f : w == 4 ? 5.5f : 0; d->drill[2] = w == 3 ? 0.35f : w == 4 ? 0.3f : 0; }
+                if (hit && d->state == BIGO_HOUND_LIVE) { const double J[3] = { 90, 260, 60 }, at[3] = { d->body.s[0], d->body.s[1], d->body.s[2] + 0.2 }; gquad_shove(NULL, &d->body, J, at); }
+                if (w == 6 && d->state == BIGO_HOUND_LIVE && now - d->came_ms > 900u) local_state.players[d->slot].health = 0;
+            }
+            if (w == 1) cam_yaw = atan2f(me->x - tx, me->z - tz) * 57.29578f;
+        }
+    }
     {   /* SHANKPIT_BIGO_HOUR=0..23 (a debug view): the hour the run starts at */
         const char *eh = getenv("SHANKPIT_BIGO_HOUR");
         if (eh && *eh) local_state.story_clock.start_minute = (atoi(eh) % 24 + 24) % 24 * 60;
@@ -5748,6 +5804,15 @@ static void bigo_frame(unsigned now_ms) {
         static int wound = 0;
         const char *ec = getenv("SHANKPIT_BIGO_CLOCK");
         if (!wound && ec && g_bigo.phase == BIGO_PHASE_PLAY) { wound = 1; g_bigo.start_ms -= (unsigned)atoi(ec) * 1000u; }
+    }
+    /* SHANKPIT_BIGO_GUNS=1 (a debug view, with SHANKPIT_BIGO_CLOCK=150): The Men and nobody else, and you do not die: for taking cover from them */
+    {
+        static int on = -1; if (on < 0) on = getenv("SHANKPIT_BIGO_GUNS") != NULL;
+        if (on && g_bigo.phase == BIGO_PHASE_PLAY) {
+            for (int i = 1; i < MAX_CLIENTS; i++) { int role = witness_ai_role_for_player(i); if (role == WITNESS_AI_ROLE_ZOMBIE || role == WITNESS_AI_ROLE_GIANT_BUG || role == WITNESS_AI_ROLE_SCIENTIST) witness_ai_despawn_body(&local_state, i); }
+            g_bigo.cars.next_foe_ms = now_ms + 60000u; for (int i = 0; i < BIGO_RIVALS_MAX; i++) g_bigo.rivals[i].next_ms = now_ms + 60000u;
+            if (local_state.players[0].health < 60) local_state.players[0].health = 60;
+        }
     }
     /* SHANKPIT_BIGO_BLADES=1 (a debug view, with SHANKPIT_BIGO_CLOCK=150): The Men and nobody else, a katana each, and you do not die */
     if (g_bigo.blades == 100 && g_bigo.phase == BIGO_PHASE_PLAY) {
@@ -6060,6 +6125,25 @@ static float lobby_cam_view_pitch(const PlayerState *p, float pitch) {
     return v > 89.0f ? 89.0f : (v < -89.0f ? -89.0f : v);
 }
 
+#include "cover_view.h"
+/* The kit's fourth gadget is on C too. The one it comes with is the scent, which has a key of its own (G): C is cover's then. Another one you put there
+   keeps it, but for where there is something to get behind, and behind it */
+static int cover_kit_has_c(void) {
+    const CoverState *c = &local_state.players[0].cover; int item = kit_live_item(&g_story_phone.kit, KIT_SLOT_C);
+    return kb_key_scan(kb_host_get(KB_COVER, 1)) == SDL_SCANCODE_C && item != KIT_ITEM_NONE && item != KIT_ITEM_PHEROMONE && !c->on && !c->near_kind;
+}
+static int cover_took_c(void) { return app_state == STATE_GAME_LOCAL && kb_key_scan(kb_host_get(KB_COVER, 1)) == SDL_SCANCODE_C && !cover_kit_has_c() && !local_state.players[0].in_vehicle; }
+#ifdef SHANKPIT_TOUCH
+#define COVER_THUMB 1
+#define COVER_HELD_KEY bigo_client_key_held
+#else
+#define COVER_THUMB 0
+#define COVER_HELD_KEY 0
+#endif
+/* what the orbit camera turns round: over the feet. BIG_O's hero is as tall as everybody else in his city; the other skins stand to a zombie's knee */
+static int hero_is_tall(const PlayerState *p);
+static float lobby_tp_pivot(const PlayerState *p) { return hero_is_tall(p) ? 4.9f : 1.0f; }
+
 /* The wall-clipped orbit arm from the player's pivot (third_person.h), at the zoomed distance. Writes the fraction of
    the wanted arm that survived the wall for the terrain-damp mod. */
 static void lobby_tp_arm_raw(const PlayerState *p, float yaw, float pitch, float *ax, float *ay, float *az, int *fraction_permille) {
@@ -6074,7 +6158,7 @@ static void lobby_tp_arm_raw(const PlayerState *p, float yaw, float pitch, float
     *ax = -sinf(rad) * arm * cosf(prad);
     *ay = -arm * sinf(prad);   /* behind the look direction: looking down puts the camera above (it was +, below the ground when zoomed out) */
     *az = cosf(rad) * arm * cosf(prad);
-    float scale = tp_camera_offset_clipped(p->x, p->y + 1.0f, p->z, ax, ay, az);
+    float scale = tp_camera_offset_clipped(p->x, p->y + lobby_tp_pivot(p), p->z, ax, ay, az);
     if (fraction_permille) *fraction_permille = (int)(scale * 1000.0f);
 }
 
@@ -6091,13 +6175,18 @@ static void lobby_third_person_arm(const PlayerState *p, float yaw, float pitch,
     if (lobby_cv_is_view(p)) {
         if (g_cv_smooth_valid && g_cv.opt_smooth) {
             ax = (float)g_cv_smooth_world[0] * 0.001f - p->x;
-            ay = (float)g_cv_smooth_world[1] * 0.001f - (p->y + 1.0f);
+            ay = (float)g_cv_smooth_world[1] * 0.001f - (p->y + lobby_tp_pivot(p));
             az = (float)g_cv_smooth_world[2] * 0.001f - p->z;
-            tp_camera_offset_clipped(p->x, p->y + 1.0f, p->z, &ax, &ay, &az);
+            tp_camera_offset_clipped(p->x, p->y + lobby_tp_pivot(p), p->z, &ax, &ay, &az);
         }
         dy = (float)g_cv_focus_dy_milli * 0.001f;
     }
-    *cx = -ax; *cz = -az; *cam_y = 1.0f + ay + dy;
+    ay += lobby_tp_pivot(p) + dy;
+    if (cover_view_on() && p->id == local_state.players[lobby_cv_pid()].id) {
+        if (g_cov.fp) { ax = az = 0.0f; ay = EYE_HEIGHT; }      /* it comes out of your eyes, and goes back into them */
+        cover_view_mix(p, yaw, lobby_cam_view_pitch(p, pitch), &ax, &ay, &az);
+    }
+    *cx = -ax; *cz = -az; *cam_y = ay;
 }
 
 /* lobby_third_person_aim -- aim bridging for a player in third person: yaw/pitch that send a shot
@@ -6105,8 +6194,9 @@ static void lobby_third_person_arm(const PlayerState *p, float yaw, float pitch,
 static void lobby_third_person_aim(const PlayerState *p, float yaw, float pitch, float *out_yaw, float *out_pitch) {
     float cx, cz, cam_y;
     lobby_third_person_arm(p, yaw, pitch, &cx, &cz, &cam_y);
+    float eye[3]; cover_view_eye(p, eye);
     tp_aim_yaw_pitch(p->x - cx, p->y + cam_y, p->z - cz, yaw, lobby_cam_view_pitch(p, pitch),
-                     p->x, p->y + EYE_HEIGHT, p->z, out_yaw, out_pitch);
+                     eye[0], eye[1], eye[2], out_yaw, out_pitch);
 }
 
 /* ---- THE WOW MOUSE (founder 2026-12-21: "move the camera with leftclick and move the char and camera with right click just like how GFD
@@ -6130,6 +6220,7 @@ static int lobby_cv_cursor_free(void) {
 #ifdef SHANKPIT_TOUCH
     if (!g_cv.opt_click_move) return 0;
 #endif
+    if (cover_view_on()) return 0;      /* behind cover the mouse is your eyes */
     return g_cv_ready && !g_cv.fp && !g_wm_pad && !g_paused && !g_chat_open && !lobby_wm_overlay() && lobby_cv_eligible() &&
            local_state.players[lobby_cv_pid()].third_person;
 }
@@ -6918,6 +7009,7 @@ static int touch_key_at(int px, int py) {
     remap_mouse(px, py, &x, &y);
     slot = abh_visible() ? abh_hit((float)x, (float)y) : 0;
     if (slot > 0) return '0' + slot % 10;
+    if (app_state == STATE_GAME_LOCAL && cover_button_at(&local_state.players[0], (float)x, (float)y)) return 'c';
     return g_bigo_active && app_state == STATE_GAME_LOCAL ? bigo_client_key_at(&g_bigo, (float)x, (float)y) : 0;
 }
 #endif
@@ -11503,6 +11595,8 @@ static void draw_player_skin_enemy(PlayerState *p, int skin, float draw_pitch, f
     bigo_body_draw(skin - SKIN_THE_MEN, &b);
 }
 
+#include "hero_you.h"   /* THE BIG O himself */
+
 /* a hero (packages/render/hero_bodies.c, the same models REDGARDEN draws). In APOCALYPSE_CITY they wear their side's colour and
  * strike a pose for each ability; as a skin anywhere else they wear yours */
 #define HERO_BODY_SCALE 0.95f
@@ -11934,6 +12028,7 @@ void draw_player_3rd(PlayerState *p) {
     if (g_bigo_active && witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_GIANT_BUG) return;
     if (g_bigo_active && witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_RIG) return;   /* BIG RIG: bigo_rig_draw.c */
     if (g_bigo_active && witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_DUCK) return;  /* THE DUCK: bigo_duck_draw.c */
+    if (g_bigo_active && witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_HOUND) return; /* a robot dog: bigo_hound_draw.c */
     if (g_bigo_active && p->id > 0 && p->id < MAX_CLIENTS && g_bigo.duck.whelp[p->id]) {     /* and what hatched */
         int dead = p->state == STATE_DEAD, mode = dead ? 0 : outline_mode_for(p, WITNESS_AI_ROLE_ZOMBIE);
         float em = env_outline_emissive_scale(), rim[4] = { em, (mode == 2 ? 0.12f : 0.62f) * em, 0.06f * em, mode ? 1.0f : 0.0f };
@@ -11944,6 +12039,7 @@ void draw_player_3rd(PlayerState *p) {
     if (witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_BIRD) { draw_crow(p); return; }
     if (rd_draw_corpse(p)) return; /* rigid-body ragdoll corpse of a citizen / the men / a zombie */
     float draw_yaw = norm_yaw_deg(witness_ai_move_yaw(p->id, p->yaw));   /* it faces where it walks */
+    if (hero_is_tall(p) && p->state != STATE_DEAD) draw_yaw = you_yaw(p);
     float draw_pitch = clamp_pitch_deg(p->pitch);
     float draw_recoil = (p->is_shooting > 0) ? 1.0f : p->recoil_anim;
 
@@ -12108,6 +12204,7 @@ void draw_player_3rd(PlayerState *p) {
                 break;
             case SKIN_BAT:
             default:
+                if (hero_is_tall(p)) { draw_player_skin_you(p, draw_yaw, draw_pitch, draw_recoil); break; }
                 draw_player_skin_bat(p, draw_pitch, draw_recoil);
                 break;
         }
@@ -14319,6 +14416,7 @@ void draw_hud(PlayerState *p) {
     if (vs0_art_direction_enabled) glColor3f(0.75f, 0.84f, 0.78f);
     else glColor3f(0, 1, 0);
     if (current_fov < 50.0f) { glBegin(GL_LINES); glVertex2f(0, 360); glVertex2f(1280, 360); glVertex2f(640, 0); glVertex2f(640, 720); glEnd(); } 
+    else if (cover_sights(p)) { }
     else if (!lobby_cv_cursor_free()) {   /* a free cursor is its own crosshair */ glLineWidth(vs0_art_direction_enabled ? 1.4f : 2.0f); glBegin(GL_LINES); glVertex2f(632, 360); glVertex2f(648, 360); glVertex2f(640, 352); glVertex2f(640, 368); glEnd(); }
     if (!hud_own()) { draw_groove_hud(p, now_ms, 1000.0f, 210.0f); sword_hud(p, now_ms); }
 
@@ -18689,7 +18787,7 @@ void draw_scene(PlayerState *render_p) {
     /* The one draw_player_3rd call for "me" -- the imported-skin choice is per-client, so the skin
        code must not apply it to the other bodies this same loop draws. */
     g_drawing_local_third_person = 1;
-    if ((render_p->in_vehicle && render_p->vehicle_type != VEH_BUGGY) || render_p->third_person || g_cam_override.active) draw_player_3rd(render_p);
+    if ((render_p->in_vehicle && render_p->vehicle_type != VEH_BUGGY) || (render_p->third_person && !cover_view_hides_you()) || g_cam_override.active) draw_player_3rd(render_p);
     if (g_bigo_active && bigo_street_car_of(render_p) && bigo_street_car_of(render_p)->boat) {      /* a boat has no roof: there you stand, at the wheel */
         const BuggyState *b = bigo_street_car_of(render_p); PlayerState at = *render_p; float a = -b->yaw * 0.0174533f, roll = b->roll * 0.0174533f;
         at.in_vehicle = 0; at.vehicle_type = VEH_NONE; at.third_person = 1; at.crouching = 0; at.on_ground = 1; at.vx = at.vy = at.vz = 0; at.yaw = b->yaw; at.pitch = 0; at.current_weapon = WPN_KNIFE;
@@ -18736,6 +18834,7 @@ void draw_scene(PlayerState *render_p) {
         note[0] = 0;
         if (tenths > 0) snprintf(note, sizeof note, "%d  BACK IN %d.%d", render_p->shield, tenths / 10, tenths % 10);
         bigo_client_shield_note = note;
+        if (!(g_bigo_active && bigo_run_paused(&g_bigo)) && !g_tape.on) cover_hud(render_p, witness_ai_men_watching(&local_state) > 0, COVER_THUMB, COVER_HELD_KEY);
         bigo_client_scent_ms = witness_ai_pheromone_cooldown_ms(0, SDL_GetTicks());
         if (!(g_bigo_active && bigo_run_paused(&g_bigo)) && !apoc_paused()) {
             static const char *const WN[] = { "KNIFE", "MAGNUM", "RIFLE", "SHOTGUN", "SNIPER", "KATANA", "LAUNCHER", "FLASHLIGHT", "HAMMER", "SPRAY CAN" };
@@ -20884,6 +20983,7 @@ static void lobby_cv_frame(double frame_time, float *fwd, float *str) {
     PlayerState *lp = &local_state.players[pid];
     if (pid != g_cv_cam_pid) { g_cv_cam_pid = pid; g_cv.synced = 0; camview_cancel_dest(&g_cv); g_cv_smooth_valid = 0; }
     int elig = lobby_cv_eligible();
+    if (g_cov.forced) { lp->third_person = g_cov.base_tp; g_cov.forced = 0; }      /* (cover's, below: not the wheel's) */
     int flag = lp->third_person ? 1 : 0;
     if (!g_cv.synced || flag != g_cv.written_flag) camview_sync_flag(&g_cv, flag);
 
@@ -20941,7 +21041,7 @@ static void lobby_cv_frame(double frame_time, float *fwd, float *str) {
         g_cv.arm_fraction_permille = frac;
         const float *at = g_cv_draw_pid == pid ? g_cv_draw_pos : NULL;   /* the 62 Hz tick position would step under a faster display */
         float bx = at ? at[0] : lp->x, by = at ? at[1] : lp->y, bz = at ? at[2] : lp->z;
-        int tgt[3] = { (int)lroundf((bx + ax) * 1000.0f), (int)lroundf((by + 1.0f + ay) * 1000.0f), (int)lroundf((bz + az) * 1000.0f) };
+        int tgt[3] = { (int)lroundf((bx + ax) * 1000.0f), (int)lroundf((by + lobby_tp_pivot(lp) + ay) * 1000.0f), (int)lroundf((bz + az) * 1000.0f) };
         float gx = (float)(tgt[0] - g_cv_smooth_world[0]), gy = (float)(tgt[1] - g_cv_smooth_world[1]), gz = (float)(tgt[2] - g_cv_smooth_world[2]);
         if (!g_cv_smooth_valid || sqrtf(gx * gx + gy * gy + gz * gz) > 40000.0f) {   /* first frame / teleport: snap */
             for (int i = 0; i < 3; i++) g_cv_smooth_world[i] = tgt[i];
@@ -20954,6 +21054,10 @@ static void lobby_cv_frame(double frame_time, float *fwd, float *str) {
         g_cv_smooth_valid = 0;
         g_cv.arm_fraction_permille = 1000;
     }
+    g_cov.fp = !lp->third_person;
+    cover_view_frame(lp, cam_yaw, (float)frame_time);
+    if (cover_view_on()) { g_cov.base_tp = lp->third_person; g_cov.forced = 1; lp->third_person = 1; }
+    cover_heard(lp, cam_yaw);
 }
 
 /* A still click (not a drag) while the cursor is free. CLICK TO MOVE on: the ground is somewhere to walk, with either button. A left
@@ -21540,7 +21644,7 @@ int main(int argc, char* argv[]) {
     }
     int prev_app_state = STATE_LOBBY;
     float input_fwd = 0.0f, input_str = 0.0f;
-    int input_jump = 0, input_crouch = 0, input_shoot = 0, input_reload = 0, input_use = 0, input_ability = 0, input_secondary = 0, input_bike = 0, input_pheromone = 0;
+    int input_jump = 0, input_crouch = 0, input_shoot = 0, input_reload = 0, input_use = 0, input_ability = 0, input_secondary = 0, input_bike = 0, input_pheromone = 0, input_cover = 0;
     dq_lobby_init();   /* DEVQUEST */
     autopilot_init();  /* SHANKPIT_AUTOPILOT */
     if (g_dev_mode) dev_server_start();   /* --dev */
@@ -21926,6 +22030,7 @@ int main(int argc, char* argv[]) {
                     case SDLK_c: kslot = KIT_SLOT_C; break;
                     default: break;
                     }
+                    if (kslot == KIT_SLOT_C && cover_took_c()) kslot = -1;
                     if (kslot >= 0) {
                         int item = kit_live_item(&g_story_phone.kit, kslot);
                         if (item != KIT_ITEM_NONE) {
@@ -22578,6 +22683,7 @@ int main(int argc, char* argv[]) {
                 int secondary = mouse_rmb;
             g_input_paint_next = k[SDL_SCANCODE_RIGHTBRACKET] ? 1 : 0;
             g_input_paint_prev = k[SDL_SCANCODE_LEFTBRACKET] ? 1 : 0;
+            int cover_key = kb_host_down(k, kb_m, kb_c, KB_COVER) && !cover_kit_has_c();
             int pheromone = kb_host_down(k, kb_m, kb_c, KB_PHEROMONE); /* MODE_ZOMBIES/MODE_SURVIVAL pheromone throw, BIG_O/
                 NORTHSTAR.md section 10's own G-key convention */
             if (g_shank_pad && level_shell_world_input()) { /* T0: no pad for the world under a level or the source overlay */
@@ -22602,6 +22708,7 @@ int main(int argc, char* argv[]) {
                 reload = reload || (!in_heli && SDL_GameControllerGetButton(g_shank_pad, SDL_CONTROLLER_BUTTON_X));
                 use = use || SDL_GameControllerGetButton(g_shank_pad, SDL_CONTROLLER_BUTTON_Y);
                 ability = ability || SDL_GameControllerGetButton(g_shank_pad, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
+                cover_key = cover_key || SDL_GameControllerGetButton(g_shank_pad, SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
                 Sint16 lt = SDL_GameControllerGetAxis(g_shank_pad, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
                 secondary = secondary || (lt > 8000);   /* left trigger = the same secondary fire */
                 float move_len2 = sqrtf(fwd * fwd + str * str);
@@ -22688,7 +22795,7 @@ int main(int argc, char* argv[]) {
 #endif
             race_client_audio(SDL_GetTicks(), 0.0f);   /* BEDROCK RACERS: engines, tyres, the lights' pips (silent off-race) */
             if (g_paused || g_tape.on || !level_shell_world_input() || race_menu_is_open()) {
-                fwd = 0.0f; str = 0.0f; jump = 0; crouch = 0; shoot = 0; reload = 0; use = 0; ability = 0; secondary = 0; bike = 0; pheromone = 0;
+                fwd = 0.0f; str = 0.0f; jump = 0; crouch = 0; shoot = 0; reload = 0; use = 0; ability = 0; secondary = 0; bike = 0; pheromone = 0; cover_key = 0;
             }
             if (app_state == STATE_GAME_LOCAL || app_state == STATE_GAME_NET) lobby_cv_frame(frame_time, &fwd, &str);   /* UNIFY-2: zoom, follow, terrain, click-to-move steering */
             if (app_state == STATE_GAME_NET && race_client_active(SDL_GetTicks()) && !g_paused && !g_chat_open) {
@@ -22730,6 +22837,7 @@ int main(int argc, char* argv[]) {
                 if (g_bigo_active) race_client_street_audio(sc && !g_paused && !bigo_run_paused(&g_bigo) && (!g_tape.on || tape_moving()) ? sc : NULL, sc ? bigo_cars_kmh(sc) : 0);
             }
             if (app_state == STATE_GAME_NET) vip_client_filter_input(SDL_GetTicks(), &fwd, &str, &jump, &shoot);   /* PROTECT THE VIP: the freeze */
+            input_cover = cover_key;
             g_wm_aiming = shoot || secondary || ability || pheromone;
             input_fwd = fwd; input_str = str;
             input_jump = jump; input_crouch = crouch; input_shoot = shoot; input_reload = reload; input_use = use; input_ability = ability; input_secondary = secondary; input_bike = bike; input_pheromone = pheromone;
@@ -22768,7 +22876,7 @@ int main(int argc, char* argv[]) {
             int fov_pid = (app_state == STATE_GAME_NET && net_local_pid > 0 && local_state.players[net_local_pid].active)
                 ? net_local_pid
                 : 0;
-            float target_fov = (!g_paused && level_shell_world_input() && local_state.players[fov_pid].current_weapon == WPN_SNIPER && (g_tape.on ? g_tape.h.buttons & 64 : mouse_rmb)) ? 20.0f : 75.0f;
+            float target_fov = (!g_paused && level_shell_world_input() && local_state.players[fov_pid].current_weapon == WPN_SNIPER && (g_tape.on ? g_tape.h.buttons & 64 : mouse_rmb)) && !cover_view_on() ? 20.0f : (float)cover_view_fov_now(75);
             current_fov += (target_fov - current_fov) * 0.2f;
             glViewport(g_vp_x, g_vp_y, g_vp_w, g_vp_h);
             glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(current_fov, (float)VIRTUAL_W/(float)VIRTUAL_H, 0.1, Z_FAR);
@@ -22845,7 +22953,7 @@ int main(int argc, char* argv[]) {
                     (PHONE_SANDBOX() && g_story_phone.open) ||
                     widget_runtime_panel_open(&g_widget_rt)) {
                     input_fwd = 0.0f; input_str = 0.0f;
-                    input_jump = 0; input_crouch = 0; input_shoot = 0; input_reload = 0; input_use = 0; input_ability = 0; input_secondary = 0; input_pheromone = 0;
+                    input_jump = 0; input_crouch = 0; input_shoot = 0; input_reload = 0; input_use = 0; input_ability = 0; input_secondary = 0; input_pheromone = 0; input_cover = 0;
                 }
                 /* F at a widget is the general interface (the founder's ask: "general interface like F to
                    interact and then after that it needs to be able to go into custom programmed
@@ -22863,6 +22971,8 @@ int main(int argc, char* argv[]) {
                     g_widget_use_was_down = widget_use_now;
                 }
                 local_state.players[0].in_use = input_use;
+                {   PlayerState *me = &local_state.players[0];      /* cover and climbing (cover.c): everywhere you are on your feet in a game of your own */
+                    me->in_cover = input_cover; me->cover.can = local_state.game_mode != MODE_TYLER || g_tyler_scene == TYLER_SCENE_CONSTRUCT; me->cover.thumb = COVER_THUMB; if (!g_phys_cover_hook) phys_set_cover_hook(cover_tick); }
                 local_state.players[0].in_pheromone = input_pheromone ||
                                                       kit_pulse_take(KIT_ITEM_PHEROMONE, SDL_GetTicks());
                 /* The six VEHICLE gadgets (packages/common/kit.h -> vehicle_call.h). One pulse = one

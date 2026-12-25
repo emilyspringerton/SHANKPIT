@@ -1025,6 +1025,32 @@ typedef struct {
     float ox, oy, oz, oyaw, opitch, of;     /* the sweep: where all of it was last tick */
 } SwordState;
 
+/* Taking cover and climbing (packages/simulation/cover.c; docs2/specs/COVER_AND_CLIMBING.md). Local sim only, not on the wire. Left and
+   right are as you face the wall. */
+enum { COVER_OFF = 0, COVER_COMING, COVER_HELD };
+typedef struct CoverState {
+    int on;                     /* COVER_* */
+    int kind;                   /* 1 something low, to kneel behind and shoot over; 2 a wall */
+    int way;                    /* the way out: -1 round its left end, 1 round its right, 2 over it, 0 none from here */
+    int shot;                   /* what the trigger does now: 0 nothing, 1 a blind shot, 2 you are out, or coming out */
+    int outward;                /* you look away from it: everything as in the open */
+    float nx, nz, top;          /* out of the wall, towards you; the height of its top, world */
+    float left, right;          /* how far it goes on to either side of you, units; 99 = no end near */
+    float out, wide;            /* 0 tucked in .. 1 out; how wide a blind shot goes */
+    float reach[3], gun[3];     /* where the gun (and the eye) is when you are out, and where it is now, both from where it usually is */
+    int hidden; float mark[3];  /* nobody in front sees you; what there is of you to see and to aim at, from your feet */
+    int hit_pct, pin_ms, pin_gap_ms;                        /* how much of their chance is left, out of it; how long they shoot at it once you are gone, how often */
+    int climb;                  /* 0, 1 going over something, 2 going up onto it */
+    float from[3], lip[3], to[3], climb_at, climb_yaw;      /* from .. over the lip .. to; how far along, 0..1 */
+    int climb_ms;
+    int near_kind, near_climb;  /* what there is right in front of you: for the prompt */
+    int took, overs, ups, left_it;                          /* how often so far: the client plays their sounds */
+    int thumb, can;             /* set by the host: they play on glass; this body takes cover and climbs at all (0: it does not) */
+    int want, key_was, jump_was, lost, look_in, edges_in;
+    unsigned fire_ms, away_ms, rest_ms, dry_ms;
+    float px, py, pz;
+} CoverState;
+
 typedef struct {
     int id;
     int scene_id;
@@ -1186,6 +1212,8 @@ typedef struct {
     unsigned int spray_heal_ms; /* when the spray can last gave health */
     SwordState sword;           /* the katana: not on the wire but for NetPlayer.sword, what others see of it */
     int swims;                  /* 0 dry, 1 wading, 2 swimming (physics.h g_phys_water_hook); local sim only */
+    int in_cover;               /* the cover key; local sim only */
+    CoverState cover;
 } PlayerState;
 
 typedef struct {

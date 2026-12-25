@@ -15,7 +15,7 @@ static const char *k_op_labels[KB_MAX_OPS] = {
     "Toggle Camera (1st/3rd Person)", "Cycle Overlay Mode",
     "Action Button 1", "Action Button 2", "Action Button 3", "Action Button 4", "Action Button 5",
     "Action Button 6", "Action Button 7", "Action Button 8", "Action Button 9", "Action Button 10",
-    "Action Bar: Shift Page", "Action Bar: Ctrl Page", "Action Bar: Alt Page",
+    "Action Bar: Shift Page", "Action Bar: Ctrl Page", "Action Bar: Alt Page", "Take Cover"
 };
 static const char *k_cat_labels[7] = { "", "Movement", "Combat", "Action Bar", "Vehicles", "Camera", "Interface" };
 

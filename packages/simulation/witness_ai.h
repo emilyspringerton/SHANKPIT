@@ -290,6 +290,9 @@ void witness_ai_set_noses(const WitnessNoses *n);
 int  witness_ai_zombie_after_hero(int player_id);      /* 1: it has the hero, or still remembers where he was */
 void witness_ai_set_zombie_target(int n);              /* so many in the streets round the hero, whatever the hour; -1 = the director's own */
 /* teeth are about to land on the hero: 1 = they do not (a guard kept them off) */
+/* solid things that are not the map's, for eyes (physics.h's PhysSolidRayHook: a street's parked cars). NULL: there are none */
+typedef int (*WitnessSolidFn)(const float o[3], const float d[3], float *t, float n[3]);
+void witness_ai_set_solid_hook(WitnessSolidFn fn);
 typedef int (*WitnessGuardFn)(ServerState *s, int by, int damage, unsigned int now_ms);
 void witness_ai_set_guard_hook(WitnessGuardFn fn);
 int  witness_ai_guard_keeps(ServerState *s, int by, int damage, unsigned int now_ms);   /* the same, for what bodies do that is not a bite */
@@ -322,6 +325,9 @@ int  witness_ai_wall_ahead(const PlayerState *p, float yaw_deg, float reach);   
 int  witness_ai_spawn_scientist(ServerState *s, int owner, float x, float y, float z, int hp);   /* the slot or -1 */
 int  witness_ai_spawn_rig(ServerState *s, float x, float y, float z);   /* the boss's slot, or -1 */
 int  witness_ai_spawn_duck(ServerState *s, float x, float y, float z);  /* the other one's */
+int  witness_ai_spawn_hound(ServerState *s, float x, float y, float z); /* a robot dog's, or -1 */
+/* a round thing standing at (x, z), its feet at y, `tall` high: out of the walls it is in. 1 if it was moved; (nx, nz) the way */
+int  witness_ai_push_out(float *x, float y, float *z, float radius, float tall, float *nx, float *nz);
 void witness_ai_despawn_body(ServerState *s, int player_id);       /* any managed body: gone, its slot free */
 int  witness_ai_zombie_owner(int player_id);                        /* 0 = wild, or not a zombie */
 void witness_ai_set_zombie_owner(int player_id, int owner);         /* 0 lets it go */
@@ -414,6 +420,8 @@ int witness_ai_citizen_zone(int player_id);
 #define WITNESS_AI_ROLE_SCIENTIST 5
 #define WITNESS_AI_ROLE_RIG 6          /* BIG_O's boss (bigo_rig.h): a slot and nothing else; he walks himself */
 #define WITNESS_AI_ROLE_DUCK 7         /* and its raid boss (bigo_duck.h), the same */
+#define WITNESS_AI_ROLE_HOUND 8        /* a robot dog of The Men's (bigo_hound.h): the same, and there can be four of them */
+#define WITNESS_AI_HOUNDS_MAX 4
 int witness_ai_role_for_player(int player_id);
 /* The yaw to MOVE a slot by. witness_ai (and citizen_actor / citizen_life) steer with a heading whose forward is
  * (sin yaw, cos yaw) -- atan2f(dx, dz) points at the target, and every wall probe here walks that way. The engine moves

@@ -43,7 +43,7 @@ static void quiet_street(BigoRun *r, ServerState *s) {
         const PlayerState *p = &s->players[i];
         int k = bigo_run_target_kind(s, i);
         float dx = p->x - r->story.home_x, dz = p->z - r->story.home_z;
-        if ((k != 1 && k != 4) || i == r->rig.slot || i == r->duck.slot || r->duck.whelp[i] || dx * dx + dz * dz > 100.0f * 100.0f) continue;
+        if ((k != 1 && k != 4 && k != 8) || i == r->rig.slot || i == r->duck.slot || r->duck.whelp[i] || dx * dx + dz * dz > 100.0f * 100.0f) continue;
         witness_ai_despawn_body(s, i); r->alive[i] = 0; r->kind[i] = 0;
     }
 }
@@ -213,6 +213,7 @@ static void heat_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt) {
         float dx = s->buggies[k].x - h->x, dz = s->buggies[k].z - h->z, far_ = t->blind ? (float)story_men_eyes(phase_of(s), 1) : 75.0f;
         seen = dx * dx + dz * dz < far_ * far_ && witness_ai_clear_between(&s->players[r->cars.foe[k]], h);
     }
+    if (r->hounds.scent) seen = 1;                                                      /* or their dogs smell you: neither the dark nor a wall is any help */
     if (seen && t->stars > 0) { t->seen_ms = now_ms; t->last_x = h->x; t->last_y = h->y; t->last_z = h->z; }
     unsigned lost = now_ms - t->seen_ms;
     t->blind = t->stars > 0 && lost > (unsigned)story_blind_after_ms();

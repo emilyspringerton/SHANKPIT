@@ -38,7 +38,7 @@ int kb_ctx_for(int, int, int);
 int kb_conflicts(int, int, int, int);
 
 int kb_op_count(void) {
-    return 32;
+    return 33;
 }
 
 int kb_slots(void) {
@@ -51,7 +51,7 @@ int kb_category_count(void) {
 
 int kb_op_valid(int op __attribute__((unused))) {
     if ((op >= 1)) {
-    if ((op <= 32)) {
+    if ((op <= 33)) {
     return 1;
     } else {
     return 0;
@@ -207,7 +207,11 @@ int kb_op_category(int op __attribute__((unused))) {
     if ((op <= 32)) {
     return 3;
     } else {
+    if ((op == 33)) {
+    return 1;
+    } else {
     return 0;
+    }
     }
     }
     }
@@ -220,6 +224,9 @@ int kb_op_category(int op __attribute__((unused))) {
 int kb_op_ctx(int op __attribute__((unused))) {
     if ((kb_op_valid(op) == 0)) {
     return 0;
+    } else {
+    if ((op == 33)) {
+    return 1;
     } else {
     if ((op == 5)) {
     return 11;
@@ -255,6 +262,7 @@ int kb_op_ctx(int op __attribute__((unused))) {
     return 4;
     } else {
     return 15;
+    }
     }
     }
     }
@@ -323,7 +331,11 @@ int kb_default_1(int op __attribute__((unused))) {
     if ((op == 32)) {
     return 226;
     } else {
+    if ((op == 33)) {
+    return 6;
+    } else {
     return 0;
+    }
     }
     }
     }

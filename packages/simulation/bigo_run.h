@@ -40,6 +40,7 @@
 #include "../world/bigo_city.h"
 #include "bigo_rig.h"
 #include "bigo_duck.h"
+#include "bigo_hound.h"
 #include "bigo_taxi.h"
 #include "bigo_story.h"
 #include "bigo_office.h"
@@ -289,6 +290,7 @@ typedef struct {
     BigoPumps pumps;
     BigoRig rig; unsigned rig_hit_ms;          /* the boss of the nearest parking lot (bigo_rig.h); when he last hurt you */
     BigoDuck duck; unsigned duck_hit_ms;       /* the raid boss (bigo_duck.h); when he or his last hurt you */
+    BigoHounds hounds; unsigned hound_hit_ms;  /* The Men's robot dogs (bigo_hound.h); when one last had its teeth in you */
     BigoTaxi taxi;                             /* fares (bigo_taxi.h) */
     int legend;                                /* the katana you were owed: BIGO_BLADE_*, 0 the plain one */
     BigoOfficeLife office;                     /* the people of the office you are near (bigo_office.h) */
@@ -317,13 +319,18 @@ int  bigo_treasure_use(BigoRun *r, ServerState *s, unsigned now_ms);            
 /* Q: spend all Flow on the drafted Ultimate (tier = flow / 100). aim_yaw in degrees. 1 if it fired */
 int  bigo_run_fire_ultimate(BigoRun *r, ServerState *s, float aim_yaw, unsigned now_ms);
 
-/* bodies in the city: 1 zombie, 2 giant bug, 3 citizen, 4 Man, 5 enemy scientist, 6 BIG RIG, 7 THE DUCK, 0 nobody (dead, or not a body) */
+/* bodies in the city: 1 zombie, 2 giant bug, 3 citizen, 4 Man, 5 enemy scientist, 6 BIG RIG, 7 THE DUCK, 8 a robot dog, 0 nobody (dead, or not a body) */
 int  bigo_run_target_kind(const ServerState *s, int slot);
 /* the run's own hit on anybody (the pack, a car) */
 void bigo_run_hit(BigoRun *r, ServerState *s, int slot, int amount, unsigned now_ms);
 void bigo_run_toast(BigoRun *r, unsigned now_ms, const char *msg);
 void bigo_run_pay(BigoRun *r, int xp, int flow);   /* for something you did */
 void bigo_rig_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt);   /* bigo_rig.c; by bigo_run_tick */
+/* the dogs (bigo_hound.c): by bigo_run_tick; how much of your stride one leaves you; the street without them; one of them, here (a debug view) */
+void bigo_hounds_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt);
+float bigo_hound_grip(const BigoRun *r, unsigned now_ms);
+void bigo_hounds_clear(BigoRun *r, ServerState *s);
+int  bigo_hound_debug(BigoRun *r, ServerState *s, const BigoCity *city, float x, float z, float yaw, unsigned now_ms);
 void bigo_taxi_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt);  /* bigo_taxi.c; by bigo_run_tick */
 /* somebody who can drive (the test, a debug view): the pedals and the wheel to get car b to (tx, tz) and stop there, braking for the corners */
 void bigo_taxi_drive(const BigoCity *c, const BuggyState *b, float tx, float tz, int most_kmh, float *fwd, float *steer);
@@ -406,6 +413,9 @@ int  bigo_cars_foes(const BigoRun *r);                /* The Men's cars on the s
 /* a ray (unit direction) against the cars: the first within max_dist, its slot and *dist, or -1. The hero's own is skipped */
 int  bigo_cars_ray(const BigoRun *r, const ServerState *s, float ox, float oy, float oz, float dx, float dy, float dz, float max_dist, float *dist);
 /* you hit car k for this much on a body (a gun, a rocket) */
+void bigo_cars_solid(const BigoRun *r, ServerState *s);        /* whose cars these are, for physics.h phys_set_solid_hooks */
+int  bigo_cars_solid_ray(const float o[3], const float d[3], float *t, float n[3]);
+void bigo_cars_solid_push(PlayerState *p, float was_y);
 void bigo_cars_shoot(BigoRun *r, ServerState *s, int k, int amount);
 /* one of your explosions (a rocket, a grenade) near cars */
 void bigo_cars_splash(BigoRun *r, ServerState *s, float x, float y, float z, float radius, int amount);

@@ -73,6 +73,13 @@ static const char *play(Shot *last) {
             g->state = BIGO_RIG_FIGHT; g->act = BIGO_RIG_STOMP; g->hp = 9000 - k; g->max_hp = 14000; g->mad = k > 600; g->x = 50.0f + 0.3f * (float)k * 0.016f * 20.0f; g->z = wob(7, 0.4f, 30.0f); g->yaw = 170.0f + wob(8, 0.5f, 20.0f);
             g->foot_x[0] = g->x - 7.5f; g->foot_x[1] = g->x + 7.5f; g->foot_y[1] = 8.0f + wob(9, 1.0f, 8.0f); g->crouch = 0.25f; g->mark_ms = t + 700u; g->ring_ms = 0; g->cleared[1][0] = -2; g->clears = 2;
         }
+        if (k >= 300) {   /* a robot dog, by hand as well: turning over and over, every joint going */
+            BigoHound *d = &R.hounds.dog[1]; float a = (float)k * 0.05f;
+            memset(d, 0, sizeof *d); d->state = BIGO_HOUND_LIVE; d->hp = 200; d->max_hp = 235; d->act = BIGO_HOUND_CIRCLE; d->at.x = 20.0f + wob(11, 0.9f, 15.0f); d->at.y = 2.4f + wob(12, 2.0f, 0.6f); d->at.z = -8.0f;
+            d->at.qx = 0.3f * sinf(a * 0.5f); d->at.qy = 0; d->at.qz = 0.95394f * sinf(a * 0.5f); d->at.qw = cosf(a * 0.5f);
+            for (int j = 0; j < 12; j++) d->at.q[j] = wob(j, 6.0f, 1.2f);
+            d->leg_left[2] = 40; d->steps = k; d->bark_ms = t - 100u; d->look = wob(13, 1.0f, 70.0f);
+        }
         if (k % 90 == 0) bigo_tape_hit(1.5f, 2.25f, -3.5f, 0.6f, 0.0f, -0.8f, WPN_MAGNUM);
         if (k == 900) bigo_tape_built(20.5f, 8.0f, 1);
         if (k == 500) { bigo_tape_blast(1, 2, 3, 8, 250, WPN_MISSILE, 0); bigo_tape_boom(1, 2, 3, 4, WPN_MISSILE); C.taken[C.taken_count++] = 0xDEADBEEFu; C.pickups[0].taken = 1; }
@@ -158,6 +165,11 @@ int main(void) {
                 CHECK(b->state == a->state, "BIG RIG is there when he was (%d, was %d)", b->state, a->state);
                 if (a->state && b->state) CHECK(abs(a->hp - b->hp) <= 4 && b->act == a->act && fabsf(a->x - b->x) < 0.4f && fabsf(a->foot_x[1] - b->foot_x[1]) < 0.4f && fabsf(a->foot_y[1] - b->foot_y[1]) < 0.6f && turn_gap(a->yaw, b->yaw) < 1.5f && b->cleared[1][0] == -2 &&
                       abs((int)(b->mark_ms - a->mark_ms - shift)) <= 60, "and as he was: %d hp (%d), at %.1f (%.1f), a foot %.1f up (%.1f)", b->hp, a->hp, b->x, a->x, b->foot_y[1], a->foot_y[1]); }
+            {   const BigoHound *a = &w->r.hounds.dog[1], *b = &U.hounds.dog[1]; float turn = fabsf(a->at.qx * b->at.qx + a->at.qy * b->at.qy + a->at.qz * b->at.qz + a->at.qw * b->at.qw), joint = 0;
+                for (int j = 0; j < 12; j++) joint = fmaxf(joint, fabsf(a->at.q[j] - b->at.q[j]));
+                CHECK(b->state == a->state, "the dog is there when it was (%d, was %d)", b->state, a->state);
+                if (a->state && b->state) CHECK(fabsf(a->at.x - b->at.x) < 0.3f && fabsf(a->at.y - b->at.y) < 0.1f && turn > 0.9995f && joint < 0.12f && b->leg_left[2] == 40 && b->act == a->act && abs((int)(b->bark_ms - a->bark_ms - shift)) <= 60,
+                      "in the pose it was in: %.2f off, turned %.5f, a joint %.3f off", fabsf(a->at.x - b->at.x), turn, joint); }
             if (w->r.throws[2].state) CHECK(U.throws[2].state == BIGO_THROW_FLY && U.throws[2].t1 - w->r.throws[2].t1 == shift && fabsf(U.throws[2].x1 - 40.0f) < 0.01f && !strcmp(U.toast, "WHAT A THROW"), "the throw and the toast");
         }
         CHECK(s == nshots && bodies > 200, "%d looks, %d bodies", s, bodies);
@@ -186,7 +198,7 @@ int main(void) {
             int k = (i * 11 + i / STOPS * 5) % STOPS; V = w[(k + 9) % STOPS].v;
             CHECK(bigo_reel_goto(at[k], &G, &x, &z), "to %d ms", at[k]); bigo_tape_play(at[k], now, &V, &U, &G, &K, &STAGE);
             wrong += memcmp(&V.players, &w[k].v.players, sizeof V.players) || memcmp(&V.buggies, &w[k].v.buggies, sizeof V.buggies) || memcmp(&V.projectiles, &w[k].v.projectiles, sizeof V.projectiles) || U.kills != w[k].u.kills || U.phase != w[k].u.phase ||
-                     memcmp(&U.fx, &w[k].u.fx, sizeof U.fx) || memcmp(&U.rig, &w[k].u.rig, sizeof U.rig) || memcmp(&U.throws, &w[k].u.throws, sizeof U.throws) || strcmp(U.toast, w[k].u.toast) || memcmp(&K, &w[k].k, sizeof K);
+                     memcmp(&U.fx, &w[k].u.fx, sizeof U.fx) || memcmp(&U.rig, &w[k].u.rig, sizeof U.rig) || memcmp(&U.hounds, &w[k].u.hounds, sizeof U.hounds) || memcmp(&U.throws, &w[k].u.throws, sizeof U.throws) || strcmp(U.toast, w[k].u.toast) || memcmp(&K, &w[k].k, sizeof K);
         }
         CHECK(wrong == 0, "the same world, whichever way it came there (%d of %d were not)", wrong, STOPS * 6);
         CHECK(heard.hit == 0 && heard.blast == 0 && heard.built == 0 && heard.boom == 0, "and nothing on the way is told as news (%d %d %d %d)", heard.hit, heard.blast, heard.built, heard.boom);

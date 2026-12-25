@@ -49,6 +49,8 @@ static const TapeField HERO[] = {
     MS(last_hit_time), MS(death_time_ms), MS(death_duration_ms), SHS(death_dir_x), SHS(death_dir_z), MS(stunned_until_ms), MS(spray_heal_ms),
     I(combat_text_damage), MS(combat_text_time), F_(S, 0, combat_text_type, TAPE_U8, 0, 0, 0), I(anim_override), I(weapon_gated), F_(S, 0, weapon_owned_mask, TAPE_I32, 0, 0, 0), SHS(body_scale),
     F_(S, 0, sword.seen, TAPE_U8, 0, 0, 0), F_(S, 0, sword.grade, TAPE_U8, 0, 0, 0), F_(S, 0, sword.legend, TAPE_U8, 0, 0, 0), I(sword.tired),
+    I(cover.on), I(cover.kind), I(cover.way), I(cover.shot), I(cover.outward), SHS(cover.nx), SHS(cover.nz), PUT(cover.top), SH(cover.out), F_(S, 0, cover.gun, TAPE_F32, TAPE_SHARE, TAPE_LERP, 3), F_(S, 0, cover.reach, TAPE_F32, TAPE_SHARE, TAPE_STEP, 3),
+    I(cover.climb), SH(cover.climb_at), ANG(cover.climb_yaw), F_(S, 0, cover.lip, TAPE_F32, TAPE_PLACE, TAPE_STEP, 3), I(cover.took), I(cover.overs), I(cover.ups), I(cover.left_it),
 };
 #undef S1
 typedef struct { WitnessAiPuppet is; unsigned down_ms, frost_ms, rot_ms; } BodyMore;
@@ -131,6 +133,14 @@ static const TapeField EGG[] = { I(state), I(hp), PUT(x), PUT(y), PUT(z), PUT(x0
 #define S BigoSpit
 static const TapeField SPIT[] = { I(on), AT(x), AT(y), AT(z), SHS(vx), SHS(vz) };
 #undef S
+#define S BigoHound
+#define DIR(m)   F_(S, 0, m, TAPE_F32, TAPE_DIR, TAPE_LERP, 0)
+static const TapeField HOUND[] = {      /* a dog is its pose: what its motors made of it that tick is not worked out again */
+    AT(at.x), AT(at.y), AT(at.z), DIR(at.qx), DIR(at.qy), DIR(at.qz), DIR(at.qw), F_(S, 0, at.q, TAPE_F32, TAPE_SHARE, TAPE_LERP, 12), ANG(look), ANG(nod), SH(jaw), SH(hum), I(steps), I(step_leg),
+    I(state), I(slot), I(hp), I(max_hp), I(act), I(skill), MS(bite_ms), MS(leap_ms), MS(bark_ms), MS(hurt_ms), MS(dead_ms), INTS(leg_left, 4), I(bites), I(leaps), I(barks), I(falls), I(hurts),
+};
+#undef DIR
+#undef S
 #define S BigoFare
 static const TapeField FARE[] = { AT(x), AT(y), AT(z), ANG(yaw), SH(back), I(ms), I(state), I(tier), I(look), I(glad), PUT(stand_x), PUT(stand_y), PUT(stand_z), PUT(ring_x), PUT(ring_z), PUT(to_x), PUT(to_y), PUT(to_z), I(metres) };
 #undef S
@@ -171,7 +181,7 @@ static const TapeField RUN[] = {
 };
 #undef S
 #define N(a) (int)(sizeof a / sizeof *a)
-enum { T_HERO, T_BODY, T_CAR, T_SHOT, T_RUN, T_ALLY, T_BUG, T_RIVAL, T_STRAND, T_LUMP, T_THROW, T_TOSS, T_FX, T_PACK, T_SCENT, T_SKY, T_RIG, T_DUCK, T_EGG, T_SPIT, T_TAXI, T_FARE, T_ISLE, T_ALL };
+enum { T_HERO, T_BODY, T_CAR, T_SHOT, T_RUN, T_ALLY, T_BUG, T_RIVAL, T_STRAND, T_LUMP, T_THROW, T_TOSS, T_FX, T_PACK, T_SCENT, T_SKY, T_RIG, T_DUCK, T_EGG, T_SPIT, T_TAXI, T_FARE, T_ISLE, T_HOUND, T_ALL };
 static const TapeTable TABLES[T_ALL] = {
     { "hero", 1, 1, HERO, N(HERO), NULL },             { "body", MAX_CLIENTS, 0, BODY, N(BODY), "active" },
     { "car", MAX_BUGGIES, 0, CAR, N(CAR), "active" },  { "shot", MAX_PROJECTILES, 0, SHOT, N(SHOT), "active" },
@@ -185,7 +195,7 @@ static const TapeTable TABLES[T_ALL] = {
     { "duck", 1, 0, DUCK, N(DUCK), "state" },          { "egg", BIGO_EGGS_MAX, 0, EGG, N(EGG), "state" },
     { "spit", BIGO_SPITS_MAX, 0, SPIT, N(SPIT), "on" },
     { "taxi", 1, 0, TAXI, N(TAXI), NULL },             { "fare", BIGO_FARES_MAX, 0, FARE, N(FARE), "state" },
-    { "isle", 1, 0, ISLE, N(ISLE), NULL },
+    { "isle", 1, 0, ISLE, N(ISLE), NULL },             { "hound", BIGO_HOUNDS_MAX, 0, HOUND, N(HOUND), "state" },
 };
 enum { E_BUILT, E_HIT, E_BLAST, E_BOOM, E_TOOK, E_REFLUX, E_ALL };
 #define P TAPE_PLACE
@@ -318,6 +328,7 @@ void bigo_tape_world(const ServerState *s, const BigoRun *r, const BigoCity *c, 
     ROW(T_TAXI, 0, &r->taxi, NULL);
     for (int i = 0; i < BIGO_FARES_MAX; i++) ROW(T_FARE, i, &r->taxi.fare[i], NULL);
     ROW(T_ISLE, 0, &r->isles, NULL);
+    for (int i = 0; i < BIGO_HOUNDS_MAX; i++) ROW(T_HOUND, i, &r->hounds.dog[i], NULL);
 #undef ROW
     if (r->phase != BIGO_PHASE_DEAD) R.dead_ms = 0; else if (!R.dead_ms) R.dead_ms = R.now_ms;
     if (o->failed) { bigo_tape_stop(r, BIGO_TAPE_DISK); return; }
@@ -418,7 +429,7 @@ int bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoC
         p->id = i;
         if (p->current_weapon < 0 || p->current_weapon >= MAX_WEAPONS) p->current_weapon = 0;
         if (!i) continue;
-        if (m.is.role1 < 0 || m.is.role1 > WITNESS_AI_ROLE_DUCK + 1) m.is.role1 = 0;
+        if (m.is.role1 < 0 || m.is.role1 > WITNESS_AI_ROLE_HOUND + 1) m.is.role1 = 0;
         if (m.is.strain < 0 || m.is.strain >= BIGO_STRAINS) m.is.strain = 0;
         if (m.is.cls < 0 || m.is.cls >= ZCLASS_COUNT) m.is.cls = 0;
         *witness_ai_puppet(i) = m.is;
@@ -466,6 +477,14 @@ int bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoC
     for (int i = 0; i < BIGO_FARES_MAX; i++) { BigoFare *f = &r->taxi.fare[i]; ROW(T_FARE, i, f, NULL); if (f->state < 0 || f->state > BIGO_FARE_LEAVES) f->state = 0; if (f->tier < 1 || f->tier > 3) f->tier = 1; }
     ROW(T_ISLE, 0, &r->isles, NULL);
     {   BigoIsles *t = &r->isles; if (t->kind < 0 || t->kind >= BIGO_ISLES || t->a < 0) t->at = 0; if (t->dug_n < 0) t->dug_n = 0; if (t->drunk_n < 0) t->drunk_n = 0; }
+    for (int i = 0; i < BIGO_HOUNDS_MAX; i++) {
+        BigoHound *d = &r->hounds.dog[i]; ROW(T_HOUND, i, d, NULL);
+        if (d->state < 0 || d->state > BIGO_HOUND_WRECK) d->state = BIGO_HOUND_NONE;
+        if (d->slot < 0 || d->slot >= MAX_CLIENTS) d->slot = 0;
+        float l = d->at.qx * d->at.qx + d->at.qy * d->at.qy + d->at.qz * d->at.qz + d->at.qw * d->at.qw;      /* between two rows, or out of a spoiled one */
+        if (!(l > 0.01f && l < 100.0f)) { d->at.qx = d->at.qy = d->at.qz = 0; d->at.qw = 1; }
+        else { l = 1.0f / sqrtf(l); d->at.qx *= l; d->at.qy *= l; d->at.qz *= l; d->at.qw *= l; }
+    }
 #undef ROW
     return !tape_in_over(&Q);
 }

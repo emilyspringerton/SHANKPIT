@@ -601,6 +601,14 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   Bottles off the piers have maps in them. `packages/world/bigo_isles.{h,c}` (the land and what stands on it), `packages/simulation/bigo_treasure.{h,c}`
   (digging, who is there), `apps/lobby/src/city_isles.h` (how it looks), PARENA `bigo_isle_rules.prn`. `make test-bigo-isles` lands on, walks up and
   digs at hundreds of them; `./bin/bigo_isle_test say` lists STORY's.
+  **Robot dogs (2026-12-25)**, founder: "add robot dogs; use GOLDENBAND; use real servo data use RL powered animations" (`docs2/specs/BIGO_HOUNDS.md`):
+  The Men bring them, in black coats and ties, one with the first squad in ARCADE and up to four later, in STORY from two stars on and in the yard of
+  their island. They run you down, leap, and have you by the leg; in STORY they smell you where The Men cannot see you, until you are in water. **How
+  they move is not animated:** each is a physics robot with a real quadruped's masses and twelve servos with their maker's torque-speed curves,
+  driven fifty times a second by networks trained with reinforcement learning in GOLDENBAND (`packages/goldenband/gquad.{h,c}`, physics and
+  inference in PARENA `stdlib/goldenband`). So a hit staggers them, a shot leg limps because its servos have lost torque, and a dog on its back
+  works itself up again. `packages/simulation/bigo_hound.{h,c}` (their will), `apps/lobby/src/bigo_hound_draw.c` (their look), PARENA
+  `bigo_hound_rules.prn`, `assets/goldenband/robot_dog/` (body, clips, policies). `make test-bigo-hounds`; `SHANKPIT_BIGO_HOUNDS=3` puts three round you.
   Limits: no breath, so you can stay down for good; nobody but you uses a boat; the weather does not change the waves; the first minutes at
   the coast were seen in the Linux client with simulated keys and simulated touch, not on a tablet or on Windows. Runs recorded before this play back
   in their city as it was, without the sea.

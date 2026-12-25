@@ -22,7 +22,7 @@
 #define NUM_CHANNELS   2        /* stereo */
 #define BUFFER_FRAMES  512
 
-#define MAX_SOUNDS     59       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
+#define MAX_SOUNDS     71       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
 #define MAX_MIX        16       /* simultaneous effect voices */
 #define MAX_CLIP_VOICES 4       /* spoken clips (TYLER VO) have their own pool, never stolen by effects */
 #define NUM_VOICES     (MAX_MIX + MAX_CLIP_VOICES)
@@ -514,6 +514,47 @@ static SoundBuf synth_quack(float dur, float hz0, float hz1, float amp, float te
     free(dry);
     return b;
 }
+/* A robot dog's voice: the throat is a dog's (a buzz through two formants that open and shut), the buzz is a motor driver's (a square wave
+ * chopped at ninety a second), and it comes out of a loudspeaker the size of a fist. */
+static SoundBuf synth_bark(float dur, float hz0, float hz1, float throat, float chop, float amp) {
+    int n = (int)(SAMPLE_RATE * (dur + 0.22f)), voice = (int)(SAMPLE_RATE * dur);
+    SoundBuf b = buf_alloc(n);
+    float *dry = (float *)calloc((size_t)n, sizeof *dry), ph = 0, ch = 0, lo[2] = { 0, 0 }, bd[2] = { 0, 0 }, hp = 0; uint32_t rng = 0xD06u;
+    if (!dry) return b;
+    for (int i = 0; i < voice; i++) {
+        float u = (float)i / (float)voice, hz = hz0 + (hz1 - hz0) * powf(u, 0.6f), open = sinf(3.14159f * powf(u, 0.42f)), out = 0;
+        rng = rng * 1664525u + 1013904223u;
+        ph += hz / SAMPLE_RATE; if (ph >= 1) ph -= 1;
+        ch += (92.0f + 30.0f * u) / SAMPLE_RATE; if (ch >= 1) ch -= 1;
+        float buzz = (ph < 0.42f ? 0.9f : -0.7f) + (2 * ph - 1) * 0.6f + (float)(int32_t)rng / 2147483648.0f * 0.55f * (1 - u); buzz *= 1.0f - chop * (ch < 0.5f ? 0.0f : 0.8f);
+        const float f[2] = { throat * (0.75f + 0.75f * open), throat * (2.3f + 1.1f * open) }, g[2] = { 1.0f, 0.75f };
+        for (int k = 0; k < 2; k++) { float c = 2.0f * sinf(3.14159f * f[k] / SAMPLE_RATE); lo[k] += c * bd[k]; float hi = buzz - lo[k] - 0.34f * bd[k]; bd[k] += c * hi; out += bd[k] * g[k]; }
+        out = tanhf(out * 1.5f) * (u < 0.025f ? u / 0.025f : 1.0f) * powf(1.0f - u, 0.75f);
+        hp += 0.035f * (out - hp); dry[i] = out - hp;
+    }
+    for (int i = 0; i < n; i++) {
+        float s = dry[i]; const int at[3] = { (int)(SAMPLE_RATE * 0.058f), (int)(SAMPLE_RATE * 0.117f), (int)(SAMPLE_RATE * 0.19f) }; const float k[3] = { 0.30f, 0.18f, 0.09f };
+        for (int e = 0; e < 3; e++) if (i >= at[e]) s += dry[i - at[e]] * k[e];
+        s = fclampf(s * amp, -1.0f, 1.0f); buf_write(&b, i, s, s);
+    }
+    free(dry);
+    return b;
+}
+/* steel on steel, and what drives it: a tick with two ringing notes under it, and a geared motor that runs from hz0 to hz1 while it does */
+static SoundBuf synth_servo(float dur, float hz0, float hz1, float whirr, float tick, float ring, float amp) {
+    int n = (int)(SAMPLE_RATE * dur);
+    SoundBuf b = buf_alloc(n);
+    uint32_t rng = 0x5E7F0u; float ph = 0, lo = 0;
+    for (int i = 0; i < n; i++) {
+        float t = (float)i / SAMPLE_RATE, u = (float)i / (float)n;
+        rng = rng * 1664525u + 1013904223u; lo += 0.5f * ((float)(int32_t)rng / 2147483648.0f - lo);
+        ph += (hz0 + (hz1 - hz0) * u) / SAMPLE_RATE; if (ph >= 1) ph -= 1;
+        float w = ((ph < 0.5f ? 1.0f : -1.0f) * 0.35f + sinf(6.2831853f * ph * 7.0f) * 0.4f + sinf(6.2831853f * ph * 13.0f) * 0.22f) * sinf(3.14159f * powf(u, 0.6f)) * whirr;
+        float k = lo * expf(-t * 190.0f) * 1.5f * tick + (sinf(6.2831853f * ring * t) * expf(-t * 46.0f) + 0.6f * sinf(6.2831853f * ring * 1.71f * t) * expf(-t * 70.0f)) * 0.34f * tick + sinf(6.2831853f * 105.0f * t) * expf(-t * 38.0f) * 0.45f * tick;
+        float o = fclampf((w + k) * amp, -1.0f, 1.0f); buf_write(&b, i, o, o);
+    }
+    return b;
+}
 /* two fingers in the mouth: a short one up, then a long one up and over, with the breath in it */
 static SoundBuf synth_whistle(float dur, float amp) {
     int n = (int)(SAMPLE_RATE * dur);
@@ -836,6 +877,21 @@ void audio_init(void) {
         g_snd[56] = synth_water(0.55f, 0.62f, 0.55f, 3, 0);
         g_snd[57] = synth_water(0.50f, 0.26f, 0.22f, 2, 0);
         g_snd[58] = synth_water(3.4f, 0.50f, 0.0f, 0, 1);
+        /* The Men's robot dogs: two barks, a yelp, a forefoot, a leap, the jaws, a hind foot, and one going to pieces */
+        g_snd[59] = synth_bark(0.19f, 255.0f, 130.0f, 560.0f, 0.75f, 0.92f);
+        g_snd[60] = synth_bark(0.24f, 190.0f, 92.0f, 430.0f, 0.90f, 0.95f);
+        g_snd[61] = synth_bark(0.27f, 690.0f, 330.0f, 900.0f, 0.45f, 0.70f);
+        g_snd[62] = synth_servo(0.10f, 210.0f, 330.0f, 0.10f, 0.75f, 1850.0f, 0.42f);
+        g_snd[63] = synth_servo(0.42f, 160.0f, 760.0f, 0.55f, 0.20f, 900.0f, 0.62f);
+        g_snd[64] = synth_servo(0.13f, 520.0f, 180.0f, 0.22f, 1.60f, 2450.0f, 0.80f);
+        g_snd[65] = synth_servo(0.10f, 170.0f, 260.0f, 0.10f, 0.85f, 1420.0f, 0.42f);
+        SoundBuf c = synth_servo(1.05f, 640.0f, 40.0f, 0.75f, 2.4f, 620.0f, 0.75f), d = synth_bark(0.5f, 420.0f, 60.0f, 520.0f, 0.95f, 0.55f);
+        g_snd[66] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        /* cover: a back against a wall (a thud with cloth in it), off it again, over it, and hands and boots up a wall */
+        c = synth_kick(120.0f, 48.0f, 0.15f, 0.85f); d = synth_noise(0.12f, 0.34f, 26.0f); g_snd[67] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        g_snd[68] = synth_swish(0.20f, 0.30f);
+        c = synth_swish(0.34f, 0.50f); d = synth_kick(210.0f, 70.0f, 0.09f, 0.62f); g_snd[69] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_noise(0.26f, 0.30f, 9.0f); d = synth_kick(150.0f, 52.0f, 0.13f, 0.70f); g_snd[70] = synth_layer(&c, &d); free(c.buf); free(d.buf);
     }
 
     {
@@ -985,6 +1041,20 @@ void audio_play_water(int kind, float sx, float sy, float sz, float lx, float ly
     float lgain, rgain;
     spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
     play_sound(55 + kind, lgain, rgain);
+}
+
+void audio_play_hound(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {
+    if (!g_dev || !g_mutex || kind < 0 || kind > 7) return;
+    float lgain, rgain;
+    spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
+    play_sound(59 + kind, lgain * gain, rgain * gain);
+}
+
+void audio_play_cover(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {
+    if (!g_dev || !g_mutex || kind < 0 || kind > 3) return;
+    float lgain, rgain;
+    spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
+    play_sound(67 + kind, lgain * gain, rgain * gain);
 }
 
 /* a taxi: 0 somebody whistles for you, 1 the door, 2 they paid, 3 the clock is running out, 4 they got out without */

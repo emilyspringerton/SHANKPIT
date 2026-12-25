@@ -41,6 +41,10 @@ void audio_play_explosion(float sx, float sy, float sz,
 /* BIG RIG (BIG_O's boss): kind 0 a step, 1 a stomp, 2 his horn. Carries a long way */
 /* THE DUCK (BIG_O's raid boss): 0 the quack, 1 drawing breath for it, 2 an egg cracks, 3 something hatches, 4 the yank, 5 the smoke, 6 a legendary katana is yours, 7 a baby dragon spits */
 void audio_play_duck(int kind, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
+/* a robot dog: 0 a bark, 1 a deeper one, 2 a yelp, 3 a forefoot, 4 it leaps, 5 its jaws, 6 a hind foot, 7 it goes to pieces */
+/* behind cover, and over it (cover.h): 0 your back hits it, 1 off it, 2 over it, 3 a hand on a ledge and up */
+void audio_play_cover(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
+void audio_play_hound(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
 void audio_play_taxi(int kind, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
 void audio_play_water(int kind, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);      /* 0 a big splash, 1 a small one, 2 a stroke, 3 a wave on the beach */
 void audio_play_rig(int kind, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);

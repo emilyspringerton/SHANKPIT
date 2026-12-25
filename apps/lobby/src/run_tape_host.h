@@ -28,7 +28,7 @@ static void tape_record_tick(int buttons) {
     if (!bigo_tape_rolling() || !g_bigo_active) return;
     BigoTapeHands *h = &g_tape_hands;
     h->cam_yaw = cam_yaw; h->cam_pitch = cam_pitch;
-    h->zoom = g_cv_ready && !g_cv.fp && p->third_person ? (float)g_cv.arm_milli * 0.001f : 0.0f;
+    h->zoom = g_cv_ready && !g_cv.fp && (cover_view_on() ? g_cov.base_tp : p->third_person) ? (float)g_cv.arm_milli * 0.001f : 0.0f;
     h->buttons = buttons;
     h->paused = g_paused;
     h->scent_ms = (int)witness_ai_pheromone_cooldown_ms(0, SDL_GetTicks());
@@ -180,6 +180,8 @@ static void tape_play_frame(unsigned now_ms) {
     p->third_person = g_cv.fp || p->in_vehicle || p->state != STATE_ALIVE ? p->third_person : 1;
     if (g_cv.fp && p->state == STATE_ALIVE && !p->in_vehicle) p->third_person = 0;
     g_cv.written_flag = p->third_person ? 1 : 0;
+    {   static unsigned was; float dt = was && now_ms > was ? (float)(now_ms - was) * 0.001f : 0.0f; was = now_ms;      /* behind cover: over the shoulder, as it was */
+        g_cov.fp = !p->third_person; g_cov.forced = 0; cover_view_frame(p, cam_yaw, dt > 0.1f ? 0.1f : dt); if (cover_view_on()) p->third_person = 1; if (tape_moving()) cover_heard(p, cam_yaw); else g_cov.known = 0; }
     if (!g_tape.placed) { snapshot_prev_players(); g_tape.placed = 1; return; }
     render_prev_players[0] = *p;                          /* it is where it is: nothing left to blend */
     if (tape_moving()) { offline_guns_heard(guns); bigo_frame_heard(now_ms, men_were, packs_were); }

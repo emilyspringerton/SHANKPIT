@@ -1,0 +1,75 @@
+/* apps/lobby/src/hero_you.h -- THE BIG O, seen from outside: bigo_bodies.c's body for him, posed from what he is doing. Included once, by main.c.
+ *
+ * He used to be the bat skin, which stands to a zombie's knee: from inside his own head nobody minds, but cover is played over his shoulder. So in his
+ * own city he is as tall as the rest of it. Any other skin you picked is still that skin.
+ *
+ * His own frame, as everywhere in bigo_bodies.c: feet at the origin, +z where he faces, +x to his LEFT. */
+static int hero_is_tall(const PlayerState *p) {
+    return g_bigo_active && p->id == local_state.players[lobby_cv_pid()].id && !p->is_bot && clamp_skin_id(g_selected_skin) == SKIN_BAT && !apoc_on();
+}
+static float you_turn(float from, float to, float k) { float d = to - from; while (d > 180.0f) d -= 360.0f; while (d < -180.0f) d += 360.0f; return from + d * k; }
+/* where his body faces (degrees, as PlayerState.yaw): the way he looks; with his back to a wall, away from it; over a wall, over it */
+static float you_yaw(const PlayerState *p) {
+    static float at; static unsigned ms; const CoverState *c = &p->cover; float want = p->yaw, dt; unsigned now = SDL_GetTicks();
+    if (c->climb) want = c->climb_yaw;
+    else if (c->on == COVER_COMING) want = atan2f(c->nx, c->nz) * 57.29578f;
+    else if (c->on && !c->outward) want = you_turn(atan2f(-c->nx, -c->nz) * 57.29578f + (c->kind == 2 && c->way ? -35.0f * (float)c->way : 0.0f), p->yaw, clamp01f(c->out * 1.6f));
+    dt = (float)(now - ms) * 0.001f; ms = now;
+    if (!c->on && !c->climb && dt < 0.3f && fabsf(you_turn(0, want - at, 1)) < 2.0f) at = want;
+    at = dt > 0.3f ? want : you_turn(at, want, fminf(1.0f, dt * (c->on || c->climb ? 14.0f : 22.0f)));
+    return at;
+}
+static void you_in(const PlayerState *p, float yaw, const float w[3], float o[3]) {      /* a place in the world, in his frame */
+    float a = yaw * 0.0174533f, x = w[0] - p->x, z = w[2] - p->z; o[0] = -x * cosf(a) + z * sinf(a); o[1] = w[1] - (p->y + 0.2f); o[2] = -x * sinf(a) - z * cosf(a);
+}
+static void draw_player_skin_you(PlayerState *p, float yaw, float draw_pitch, float draw_recoil) {
+    const CoverState *c = &p->cover; int dead = p->state == STATE_DEAD, w = p->current_weapon, two = w == WPN_AR || w == WPN_SHOTGUN || w == WPN_SNIPER || w == WPN_MISSILE || w == WPN_HAMMER;
+    BigoBodyPose b; memset(&b, 0, sizeof b);
+    b.id = p->id; b.x = p->x; b.y = p->y; b.z = p->z; b.now_ms = SDL_GetTicks(); b.pitch = draw_pitch; b.dead = dead; b.airborne = !p->on_ground && !dead && !c->on; b.scale = 1.0f; b.light = 0.95f;
+    float a = yaw * 0.0174533f, pr = draw_pitch * 0.0174533f, turn = (p->yaw - yaw) * 0.0174533f, out = c->on ? c->out : 0.0f, grip[3] = { -0.52f, 4.05f, two ? 1.40f : 1.15f }, along[3], up[3];
+    along[0] = sinf(turn) * cosf(pr); along[1] = sinf(pr); along[2] = cosf(turn) * cosf(pr);
+    float shift[2] = { 0, 0 }, gun = 1.0f;
+    if (p->crouching && !c->on && !dead) { b.drop = 1.55f; b.bend = 10.0f; grip[1] -= 1.45f; }
+    if (c->on && !dead) {
+        float low = c->kind == 1 ? 2.72f : 0.10f, gy = EYE_HEIGHT + c->reach[1] - 0.2f, high = 5.05f - gy; high = high < 0.0f ? 0.0f : high > 2.6f ? 2.6f : high;
+        float want[3] = { p->x + c->reach[0], p->y + EYE_HEIGHT + c->reach[1], p->z + c->reach[2] }, g[3]; you_in(p, yaw, want, g);
+        if (c->outward) { b.drop = c->kind == 1 ? 2.0f : 0.0f; b.bend = 8.0f; grip[1] -= b.drop * 0.95f; }
+        else {
+            b.drop = low + (high - low) * out; b.bend = (c->kind == 1 ? 17.0f : -2.0f) * (1.0f - out) + 7.0f * out;
+            shift[0] = c->gun[0] * 0.62f * out; shift[1] = c->gun[2] * 0.62f * out;
+            if (c->way == 1 || c->way == -1) b.roll = 11.0f * (float)c->way * out * -1.0f;
+            float tuck[3] = { -0.30f, 4.35f - b.drop, 0.74f }, tup[3] = { 0.12f, 0.95f, 0.25f };                       /* held up against his chest */
+            float aim[3] = { -0.52f, gy - 0.05f, two ? 1.45f : 1.30f };
+            if (c->shot == 1) { grip[0] = g[0] * 0.92f; grip[1] = g[1]; grip[2] = g[2] - 0.35f; two = 0; }                 /* only the arm goes out */
+            else for (int i = 0; i < 3; i++) { grip[i] = tuck[i] + (aim[i] - tuck[i]) * out; along[i] = tup[i] + (along[i] - tup[i]) * out; }
+            float l = sqrtf(along[0] * along[0] + along[1] * along[1] + along[2] * along[2]); for (int i = 0; i < 3; i++) along[i] /= l > 0.01f ? l : 1.0f;
+            float look = p->yaw - yaw; while (look > 180) look -= 360; while (look < -180) look += 360; b.turn = (look > 75 ? 75 : look < -75 ? -75 : look) * (1.0f - out);
+        }
+    }
+    if (c->climb && !dead) {
+        float t = c->climb_at, rx = c->nz, rz = -c->nx, edge[3] = { c->lip[0], c->top + 0.08f, c->lip[2] }; b.airborne = 1; gun = 0.0f;
+        if (c->climb == 1) {      /* a hand on it, and the legs go by beside him */
+            float k = sinf(t * 3.14159f), at[3] = { edge[0] + rx * 0.5f, edge[1], edge[2] + rz * 0.5f }; b.fold = k; b.roll = 30.0f * k; b.bend = 22.0f * k; b.hands = t > 0.12f && t < 0.80f ? 1 : 0; you_in(p, yaw, at, b.hand[0]);
+        } else if (t < 0.80f) {      /* both hands on the edge, and up between them */
+            float in[2] = { -c->nx * 1.15f, -c->nz * 1.15f };
+            for (int h = 0; h < 2; h++) { float s = h ? -0.62f : 0.62f, at[3] = { edge[0] + in[0] + rx * s, edge[1], edge[2] + in[1] + rz * s }; you_in(p, yaw, at, b.hand[h]); if (b.hand[h][1] < 0.4f) b.hand[h][1] = 0.4f; }
+            b.hands = 3; b.bend = 10.0f + 20.0f * t; if (t > 0.45f) b.fold = (t - 0.45f) * 1.6f;
+        }
+    }
+    int sword = w == WPN_KATANA; if (sword && !dead && gun > 0) { float e[3]; b.blade = 1; sword_body_grip(p, 4.3f, b.grip, b.along, e); gun = 0; if (!g_sword_out) { InkGunPose g = gun_pose(0.0f); g.legend = p->sword.legend; float o[3], d[3]; sword_body_grip(p, 4.3f, o, d, e); glPushMatrix(); sword_frame(o, d, e, 1.18f); ink_gun_draw(WPN_KATANA, &g); glPopMatrix(); } }
+    if (!dead && gun > 0) {
+        float back = clamp01f(draw_recoil) * 0.28f, len = w == WPN_MAGNUM || w == WPN_SPRAYCAN ? 0.10f : w == WPN_HAMMER ? 0.9f : 0.82f; for (int i = 0; i < 3; i++) grip[i] -= along[i] * back;
+        b.hands = 1; memcpy(b.hand[0], grip, sizeof grip);
+        if (two || (w == WPN_MAGNUM && c->shot != 1)) { b.hands = 3; for (int i = 0; i < 3; i++) b.hand[1][i] = grip[i] + along[i] * len; if (w == WPN_MAGNUM) { b.hand[1][0] += 0.16f; b.hand[1][1] -= 0.16f; } }
+    }
+    glPushMatrix();
+    if (shift[0] != 0.0f || shift[1] != 0.0f) { float at[3] = { p->x + shift[0], p->y + 0.2f, p->z + shift[1] }, o[3]; you_in(p, yaw, at, o); glTranslatef(o[0], 0, o[2]); if (!c->on || c->shot != 1) { } }
+    bigo_body_draw(BIGO_BODY_YOU, &b);
+    if (!dead && gun > 0) {
+        InkGunPose g = gun_pose(draw_recoil); if (p->is_shooting > 0) g.flash = clamp01f((float)p->is_shooting / 5.0f);
+        up[0] = 0; up[1] = -1; up[2] = 0; if (fabsf(along[1]) > 0.9f) { up[1] = 0; up[2] = 1; }      /* (sword_frame wants the edge: down) */
+        glPushMatrix(); sword_frame(grip, along, up, w == WPN_KNIFE ? 1.1f : 1.0f); ink_gun_draw(w, &g); glPopMatrix();
+    }
+    glPopMatrix();
+    (void)a;
+}

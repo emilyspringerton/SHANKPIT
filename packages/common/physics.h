@@ -2053,6 +2053,35 @@ static float g_custom_level_terrain_low = 0.0f;           /* its lowest, or 0: a
 /* Water, where a host has some (BIG_O, bigo_sea.c). The body hook: called for every player on foot instead of this tick's gravity; it changes
  * their velocity and returns 0 (dry), 1 (wading) or 2 (swimming: no gravity, no jump off the bottom). The boat hook moves a BuggyState that is
  * a boat (b->boat): throttle and steering -1..1. NULL = there is no water */
+/* Taking cover and climbing (packages/simulation/cover.c): 0 nothing to do with it, 1 it holds on to a wall (no walking, no jump of its own; it still
+   falls), 2 it is climbing (no gravity and no walls either). */
+#define PHYS_SHOT_RANGE 700.0f
+#define PHYS_SHOT_SLACK 1.6f
+typedef int (*PhysCoverHook)(PlayerState *p, unsigned int now_ms);
+static PhysCoverHook g_phys_cover_hook = NULL;
+static inline void phys_set_cover_hook(PhysCoverHook fn) { g_phys_cover_hook = fn; }
+static inline int phys_held(const PlayerState *p) { return p->cover.on || p->cover.climb; }
+/* Solid things that are not the map's: a street's parked cars. ray: along o + t * d, t in 0..*t, the nearest of them (then *t and its face); push:
+   out of them, or onto one. */
+typedef int (*PhysSolidRayHook)(const float o[3], const float d[3], float *t, float n[3]);
+typedef void (*PhysSolidPushHook)(PlayerState *p, float prev_y);
+static PhysSolidRayHook g_phys_solid_ray_hook = NULL;
+static PhysSolidPushHook g_phys_solid_push_hook = NULL;
+static inline void phys_set_solid_hooks(PhysSolidRayHook ray, PhysSolidPushHook push) { g_phys_solid_ray_hook = ray; g_phys_solid_push_hook = push; }
+int trace_map(float x1, float y1, float z1, float x2, float y2, float z2, float *out_x, float *out_y, float *out_z, float *nx, float *ny, float *nz);
+/* the nearest of both along o .. o + d: how far as a part of d, and its face. (Not static: cover.c asks too) */
+int phys_solid_ray(const float o[3], const float d[3], float *t, float n[3]) {
+    float h[3], m[3]; int hit = 0; *t = 1.0f;
+    if (trace_map(o[0], o[1], o[2], o[0] + d[0], o[1] + d[1], o[2] + d[2], &h[0], &h[1], &h[2], &m[0], &m[1], &m[2])) {
+        float dd = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+        *t = dd > 1e-9f ? ((h[0] - o[0]) * d[0] + (h[1] - o[1]) * d[1] + (h[2] - o[2]) * d[2]) / dd : 0.0f; hit = 1;
+        n[0] = m[0]; n[1] = m[1]; n[2] = m[2];
+    }
+    if (g_phys_solid_ray_hook && g_phys_solid_ray_hook(o, d, t, n)) hit = 1;
+    return hit;
+}
+/* where a body's gun is, and the eye behind it: usually EYE_HEIGHT over its feet; behind cover it is held round the end of it, or over the top */
+static inline void phys_gun_at(const PlayerState *p, float at[3]) { at[0] = p->x + p->cover.gun[0]; at[1] = p->y + EYE_HEIGHT + p->cover.gun[1]; at[2] = p->z + p->cover.gun[2]; }
 typedef int (*PhysWaterHook)(PlayerState *p);
 static PhysWaterHook g_phys_water_hook = NULL;
 static inline void phys_set_water_hook(PhysWaterHook fn) { g_phys_water_hook = fn; }
@@ -4789,9 +4818,10 @@ static inline void spawn_projectile(Projectile *projectiles, PlayerState *p, int
             proj->vx = sinf(r) * cosf(rp) * speed;
             proj->vy = sinf(rp) * speed;
             proj->vz = -cosf(r) * cosf(rp) * speed;
-            proj->x = p->x;
-            proj->y = p->y + EYE_HEIGHT;
-            proj->z = p->z;
+            float gun[3]; phys_gun_at(p, gun);
+            proj->x = gun[0];
+            proj->y = gun[1];
+            proj->z = gun[2];
             return;
         }
     }
@@ -5017,8 +5047,18 @@ void update_weapons(PlayerState *p, PlayerState *targets, Projectile *projectile
 
             float r = -p->yaw * 0.0174533f; float rp = p->pitch * 0.0174533f;
             float dx = sinf(r) * cosf(rp); float dy = sinf(rp); float dz = -cosf(r) * cosf(rp);
-            if (g_phys_map_hitscan_hook) g_phys_map_hitscan_hook(p->scene_id, p->x, p->y + EYE_HEIGHT, p->z, dx, dy, dz, w);
+            float gun[3], wall = 1e9f; phys_gun_at(p, gun);
             float spr = magnum_spray ? MAGNUM_SPRAY_SPREAD : WPN_STATS[w].spr;
+            if (p->cover.shot == 1 && !p->cover.outward) {      /* blind, an arm round the end of it: the holes go where the shots go */
+                float wide = p->cover.wide; spr += wide * 0.25f;
+                dx += phys_rand_f() * wide; dy += phys_rand_f() * wide * 0.6f; dz += phys_rand_f() * wide;
+                float l = sqrtf(dx * dx + dy * dy + dz * dz); dx /= l; dy /= l; dz /= l;
+            }
+            if (g_phys_map_hitscan_hook) g_phys_map_hitscan_hook(p->scene_id, gun[0], gun[1], gun[2], dx, dy, dz, w);
+            {   /* a wall stops a bullet. (Each pellet of a spread shot goes by the middle of it) */
+                float d[3] = { dx * PHYS_SHOT_RANGE, dy * PHYS_SHOT_RANGE, dz * PHYS_SHOT_RANGE }, n[3], at;
+                if (phys_solid_ray(gun, d, &at, n)) wall = at * PHYS_SHOT_RANGE;
+            }
             if (spr > 0) {
                 dx += phys_rand_f() * spr;
                 dy += phys_rand_f() * spr;
@@ -5030,7 +5070,9 @@ void update_weapons(PlayerState *p, PlayerState *targets, Projectile *projectile
                 if (!targets[i].active || targets[i].state == STATE_DEAD) continue;
                 if (targets[i].scene_id != p->scene_id) continue;
                 if (phys_is_friendly(p, &targets[i])) continue;
-                int hit_type = check_hit_location(p->x, p->y + EYE_HEIGHT, p->z, dx, dy, dz, &targets[i]);
+                {   float tx = targets[i].x - gun[0], tz = targets[i].z - gun[2];      /* (as wide as a body is, it may stick out from behind one) */
+                    if (targets[i].body_scale >= 0.0f && !targets[i].in_vehicle && sqrtf(tx * tx + tz * tz) > wall + PHYS_SHOT_SLACK) continue; }
+                int hit_type = check_hit_location(gun[0], gun[1], gun[2], dx, dy, dz, &targets[i]);
                 if (hit_type > 0) {
 #if PHYS_COMBAT_LOG
                     printf("[HIT] dmg=%d target=%d\n", WPN_STATS[w].dmg, i);

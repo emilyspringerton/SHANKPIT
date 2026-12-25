@@ -1,0 +1,37 @@
+{
+  "gband_version": 1,
+  "skeleton_hash": "9b8813358df2dc84b6bffdbee6c60892d1a609ac9cbeb4d6c4dd93e74dcbfc74",
+  "content_hash": "146ac1601f65d93a46ad4146fc8a2eb3402a2e03eff1be7a79beb902c693071f",
+  "tick_rate": 50,
+  "duration_ticks": 55,
+  "channels": [
+    "FL_hip_joint.angle",
+    "FL_thigh_joint.angle",
+    "FL_calf_joint.angle",
+    "FR_hip_joint.angle",
+    "FR_thigh_joint.angle",
+    "FR_calf_joint.angle",
+    "RL_hip_joint.angle",
+    "RL_thigh_joint.angle",
+    "RL_calf_joint.angle",
+    "RR_hip_joint.angle",
+    "RR_thigh_joint.angle",
+    "RR_calf_joint.angle"
+  ],
+  "authorship": {
+    "kind": "human",
+    "who": "authored keyframes (scripts/dog_assets.sh), minimum-jerk interpolation"
+  },
+  "intent_tags": [
+    "attack",
+    "showpiece"
+  ],
+  "loop_points": {
+    "start_tick": 0,
+    "end_tick": 55
+  },
+  "safety": {
+    "max_joint_velocity": null,
+    "max_joint_torque": null
+  }
+}
