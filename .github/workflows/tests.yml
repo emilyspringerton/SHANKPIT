@@ -162,6 +162,9 @@ jobs:
           # The Men's robot dogs: real servos, physics and trained policies in the real game code, in five kinds of city (ASan+UBSan)
           make check-bigo-hound-rules
           make test-bigo-hounds
+          # raptors, once THE DUCK is down: when they come, how a pack hunts, over walls and up houses, in four kinds of city (ASan+UBSan)
+          make check-bigo-raptor-rules
+          make test-bigo-raptors
           # taking cover, shooting from behind it, climbing: walls, cars, The Men, random keys in every kind of city
           make check-cover-rules
           make test-cover

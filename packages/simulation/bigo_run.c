@@ -298,13 +298,13 @@ void bigo_run_fx(BigoRun *r, int kind, float x0, float y0, float z0, float x1, f
     fx(r, kind, x0, y0, z0, x1, y1, z1, radius, now_ms, ms);
 }
 
-/* the ones whose fall the run counts through `alive`: 1 zombie, 2 bug, 5 enemy scientist, 6 BIG RIG, 7 THE DUCK and 8 a robot dog (who count their own), 0 none of them */
+/* the ones whose fall the run counts through `alive`: 1 zombie, 2 bug, 5 enemy scientist, 6 BIG RIG, 7 THE DUCK and 8 a robot dog or a raptor (who count their own), 0 none of them */
 static int enemy_kind(const ServerState *s, int i) {
     if (i <= 0 || i >= MAX_CLIENTS) return 0;
     const PlayerState *p = &s->players[i];
     if (!p->active || p->state == STATE_DEAD || p->health <= 0) return 0;
     int role = witness_ai_role_for_player(i);
-    return role == WITNESS_AI_ROLE_ZOMBIE ? 1 : role == WITNESS_AI_ROLE_GIANT_BUG ? 2 : role == WITNESS_AI_ROLE_SCIENTIST ? 5 : role == WITNESS_AI_ROLE_RIG ? 6 : role == WITNESS_AI_ROLE_DUCK ? 7 : role == WITNESS_AI_ROLE_HOUND ? 8 : 0;
+    return role == WITNESS_AI_ROLE_ZOMBIE ? 1 : role == WITNESS_AI_ROLE_GIANT_BUG ? 2 : role == WITNESS_AI_ROLE_SCIENTIST ? 5 : role == WITNESS_AI_ROLE_RIG ? 6 : role == WITNESS_AI_ROLE_DUCK ? 7 : role == WITNESS_AI_ROLE_HOUND || role == WITNESS_AI_ROLE_RAPTOR ? 8 : 0;
 }
 int bigo_run_target_kind(const ServerState *s, int i) {
     int k = enemy_kind(s, i);
@@ -670,6 +670,7 @@ static void strains_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt, 
         float k = (float)(100 + bigo_splice_speed_pct(r->spliced[BIGO_STRAIN_JITTER])) / 100.0f;
         if (now_ms < r->frost_until_ms) k *= 1.0f - (float)bigo_frost_slow_pct() / 100.0f;
         k *= bigo_hound_grip(r, now_ms);      /* a dog has you by the leg */
+        k *= bigo_raptor_grip(r, now_ms);     /* or something heavier is on you */
         float mx = h->x - r->hx, mz = h->z - r->hz;
         if (k != 1.0f && (mx != 0.0f || mz != 0.0f) && mx * mx + mz * mz < 4.0f) {
             float len = sqrtf(mx * mx + mz * mz), yaw = atan2f(mx, mz) * 57.29578f;
@@ -1057,6 +1058,7 @@ static void music(BigoRun *r, const ServerState *s, int secs) {
     if (!r->music_going && bigo_music_going(secs, close_by, r->kills, r->men_on)) r->music_going = 1;
     r->music_chase = bigo_music_chase(close_by, r->men_on, r->kills - r->music_kills);
     if (bigo_duck_fighting(&r->duck)) r->music_going = r->music_chase = 1;   /* he gets the drums */
+    if (bigo_raptors_alive(&r->raptors) && r->raptors.phase >= RAPTORS_SET) r->music_going = r->music_chase = 1;
     r->music_kills = r->kills;
 }
 
@@ -1345,6 +1347,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
     bigo_rig_tick(r, s, city, now_ms, dt);
     bigo_duck_tick(r, s, city, now_ms, dt);
     bigo_hounds_tick(r, s, city, now_ms, dt);
+    bigo_raptors_tick(r, s, city, now_ms, dt);
 
     /* kills: every enemy that went down since last frame, whoever dropped it. A zombie that vanished was
        eaten by a bug, or recycled by the director far behind you: no credit. (The recycled ones used to count; from a

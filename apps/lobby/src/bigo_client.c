@@ -8,6 +8,7 @@
 #include "bigo_rig_draw.h"
 #include "bigo_duck_draw.h"
 #include "bigo_hound_draw.h"
+#include "bigo_raptor_draw.h"
 #include "bigo_taxi_draw.h"
 #include "../../../packages/ui/lang.h"
 #include "../../../packages/simulation/bigo_rivals.h"
@@ -439,6 +440,7 @@ void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float
     bigo_rig_draw_ground(&r->rig, c, now_ms);
     bigo_duck_draw(r, hx, hy, hz, now_ms);
     bigo_hounds_draw(r, now_ms);
+    bigo_raptors_draw(r, now_ms);
     /* the pack's shots and the ultimates */
     glDepthMask(GL_FALSE);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE);
@@ -899,6 +901,16 @@ static void draw_rig_bar(const BigoRun *r, unsigned now_ms) {
 }
 
 /* THE DUCK: his bar with the two notches where he changes his mind; what he is about to do; and what it is like */
+/* whoever is coming at you from where you do not look: a mark on that side, redder the nearer */
+static void draw_raptor_marks(const BigoRun *r, const PlayerState *h) {
+    for (int k = 0; k < BIGO_RAPTORS_MAX; k++) {
+        const BigoRaptor *d = &r->raptors.one[k]; if (d->state != BIGO_RAPTOR_LIVE || d->act != RAPTOR_CHARGE || d->bitten) continue;
+        float dx = d->x - h->x, dz = d->z - h->z, m = sqrtf(dx * dx + dz * dz), a = (atan2f(dx, dz) * 57.29578f - h->yaw - 180.0f); while (a > 180) a -= 360; while (a < -180) a += 360;
+        if (fabsf(a) < 38.0f || m > 70.0f) continue;
+        float t = -a * 0.0174533f, x = 640 + sinf(t) * 214.0f, y = 360 + cosf(t) * 214.0f, ux = sinf(t), uy = cosf(t), k_ = 1.0f - m / 70.0f, w = 15.0f + 12.0f * k_;
+        glDisable(GL_TEXTURE_2D); glEnable(GL_BLEND); glColor4f(1.0f, 0.62f - 0.50f * k_, 0.12f, 0.40f + 0.5f * k_); glBegin(GL_TRIANGLES); glVertex2f(x + ux * 20, y + uy * 20); glVertex2f(x + uy * w, y - ux * w); glVertex2f(x - uy * w, y + ux * w); glEnd();
+    }
+}
 int duck_quack_m(void); int duck_warn_ms(void);
 static void draw_duck_hud(const BigoRun *r, const PlayerState *h, unsigned now_ms) {
     const BigoDuck *d = &r->duck;
@@ -1026,6 +1038,11 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         }
         for (int k = 0; k < BIGO_EGGS_MAX; k++) if (r->duck.eggs[k].state) gh_map_dot(r->duck.eggs[k].x, r->duck.eggs[k].z, 2.4f, 1.0f, 0.55f, 0.15f, 0);
         for (int k = 0; k < BIGO_HOUNDS_MAX; k++) if (r->hounds.dog[k].state == BIGO_HOUND_LIVE) { const BigoHoundPose *at = &r->hounds.dog[k].at; gh_map_dot(at->x, at->z, 4.4f, 0.08f, 0.08f, 0.10f, 1); gh_map_dot(at->x, at->z, 2.8f, 1.0f, 0.16f, 0.12f, 1); }
+        for (int k = 0; k < BIGO_RAPTORS_MAX; k++) {      /* the map has the one that wants to be seen, whoever is at you, and whoever has just called */
+            const BigoRaptor *d = &r->raptors.one[k]; if (d->state != BIGO_RAPTOR_LIVE) continue;
+            int hot = d->act == RAPTOR_CHARGE || d->act == RAPTOR_BAIT, heard = d->call_ms && now_ms - d->call_ms < 1400u, hurt = d->hurt_ms && now_ms - d->hurt_ms < 900u; if (!hot && !heard && !hurt) continue;
+            gh_map_dot(d->x, d->z, 4.6f, 0.06f, 0.10f, 0.04f, 1); gh_map_dot(d->x, d->z, 3.0f, d->act == RAPTOR_CHARGE ? 1.0f : 0.62f, d->act == RAPTOR_CHARGE ? 0.35f : 0.95f, 0.12f, 1);
+        }
         if (bigo_duck_fighting(&r->duck)) { gh_map_dot(r->duck.x, r->duck.z, 7.0f, 0.10f, 0.10f, 0.14f, 1); gh_map_dot(r->duck.x, r->duck.z, 4.6f, 0.97f, 0.96f, 0.92f, 1); }
         if (r->duck.blade) { float cr, cg, cb; bigo_blade_rgb(r->duck.blade, &cr, &cg, &cb); gh_map_dot(r->duck.chair_x, r->duck.chair_z, 5.0f, cr, cg, cb, 1); }
         if (r->launcher_drop.strain) gh_map_dot(r->launcher_drop.x, r->launcher_drop.z, 3.2f, 1.0f, 0.45f, 0.2f, 1);
@@ -1099,11 +1116,13 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
             rect2d(640 - 250, 552, 500, 96, 0.02f, 0.03f, 0.05f, 0.42f * a); text2d_c(name, 640, 606, 4.2f, 0.98f * a, 0.94f * a, 0.84f * a); text2d_c(bigo_isle_label(k.kind), 640, 562, 1.9f, k_gold[0] * a, k_gold[1] * a, k_gold[2] * a); }
     }
     if (r->hounds.grip_ms && (int)(r->hounds.grip_ms - now_ms) > 0) text2d_c("IT HAS YOU BY THE LEG", 640, 430, 2.4f, 1.0f, 0.32f, 0.26f);
+    if (r->raptors.grip_ms && (int)(r->raptors.grip_ms - now_ms) > 0) text2d_c("IT IS ON YOU", 640, 430, 2.4f, 1.0f, 0.32f, 0.26f);
+    if (r->phase == BIGO_PHASE_PLAY) draw_raptor_marks(r, hero);
     if (now_ms < r->will_until_ms) text2d_c("UNBREAKABLE", 640, 470, 2.0f, 1.0f, 0.95f, 0.6f);
     if (r->phase == BIGO_PHASE_DEAD && story) bigo_story_draw_dead(r, now_ms);
     else if (r->phase == BIGO_PHASE_DEAD) {
         rect2d(0, 0, 1280, 720, 0.12f, 0.0f, 0.0f, 0.6f);
-        text2d_c(r->hound_hit_ms && r->end_ms - r->hound_hit_ms < 700u ? "RUN DOWN BY THEIR DOGS" : r->duck_hit_ms && r->end_ms - r->duck_hit_ms < 1200u ? "THE DUCK TAKES THE DAY" : r->rig_hit_ms && r->end_ms - r->rig_hit_ms < 1200u ? "FLATTENED BY BIG RIG" : r->hp_men ? "SILENCED BY THE MEN" : "THE CITY TOOK YOU", 640, 520, 4.5f, 1.0f, 0.35f, 0.3f);
+        text2d_c(r->raptor_hit_ms && r->end_ms - r->raptor_hit_ms < 700u ? "THE PACK GOT YOU" : r->hound_hit_ms && r->end_ms - r->hound_hit_ms < 700u ? "RUN DOWN BY THEIR DOGS" : r->duck_hit_ms && r->end_ms - r->duck_hit_ms < 1200u ? "THE DUCK TAKES THE DAY" : r->rig_hit_ms && r->end_ms - r->rig_hit_ms < 1200u ? "FLATTENED BY BIG RIG" : r->hp_men ? "SILENCED BY THE MEN" : "THE CITY TOOK YOU", 640, 520, 4.5f, 1.0f, 0.35f, 0.3f);
         snprintf(buf, sizeof buf, "%02u:%02u   %d KILLS   LEVEL %d", t_ms / 60000u, (t_ms / 1000u) % 60u, r->kills, r->level + 1);
         text2d_c(buf, 640, 440, 2.4f, 1.0f, 1.0f, 1.0f);
         snprintf(buf, sizeof buf, "SCORE %d", r->score);

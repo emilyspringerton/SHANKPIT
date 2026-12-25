@@ -206,6 +206,7 @@ static WaiHordeOrder g_horde_orders[WITNESS_AI_OWNERS_MAX + 1];
 static int g_scientists[WITNESS_AI_OWNERS_MAX + 1];   /* by owner: the player slot, 0 = none */
 static int g_rig, g_duck;                             /* BIG_O's bosses: their slots, 0 = none */
 static int g_hounds[WITNESS_AI_HOUNDS_MAX];           /* and The Men's robot dogs */
+static int g_raptors[WITNESS_AI_RAPTORS_MAX];         /* and what hatched */
 #define WAI_SHOTS 16
 static WitnessManShot g_shots[WAI_SHOTS];
 static int g_shot_head, g_shot_n;
@@ -479,7 +480,7 @@ void witness_ai_reset(unsigned int seed, unsigned int now_ms) {
     memset(g_ai_killed, 0, sizeof g_ai_killed);
     memset(g_scientists, 0, sizeof g_scientists);
     g_rig = g_duck = 0;
-    memset(g_hounds, 0, sizeof g_hounds);
+    memset(g_hounds, 0, sizeof g_hounds); memset(g_raptors, 0, sizeof g_raptors);
     for (int k = 0; k <= WITNESS_AI_OWNERS_MAX; k++) g_horde_orders[k] = (WaiHordeOrder){ -1, 0.0f, 0.0f };
     g_target_all = -1;
     g_have_last_sim_tick = 0;
@@ -641,6 +642,7 @@ int witness_ai_role_for_player(int player_id) {
     if (player_id > 0 && g_rig == player_id) return WITNESS_AI_ROLE_RIG;
     if (player_id > 0 && g_duck == player_id) return WITNESS_AI_ROLE_DUCK;
     for (int k = 0; k < WITNESS_AI_HOUNDS_MAX; k++) if (player_id > 0 && g_hounds[k] == player_id) return WITNESS_AI_ROLE_HOUND;
+    for (int k = 0; k < WITNESS_AI_RAPTORS_MAX; k++) if (player_id > 0 && g_raptors[k] == player_id) return WITNESS_AI_ROLE_RAPTOR;
     return WITNESS_AI_ROLE_NONE;
 }
 
@@ -722,6 +724,7 @@ static void deactivate_managed_player(ServerState *s, int player_id) {
     if (g_rig == player_id) g_rig = 0;
     if (g_duck == player_id) g_duck = 0;
     for (int k = 0; k < WITNESS_AI_HOUNDS_MAX; k++) if (g_hounds[k] == player_id) g_hounds[k] = 0;
+    for (int k = 0; k < WITNESS_AI_RAPTORS_MAX; k++) if (g_raptors[k] == player_id) g_raptors[k] = 0;
     if (s && player_id > 0 && player_id < MAX_CLIENTS) s->players[player_id].active = 0;
 }
 
@@ -765,6 +768,16 @@ int witness_ai_spawn_hound(ServerState *s, float x, float y, float z) {
     init_bot_player(s, slot, x, y, z);
     s->players[slot].current_weapon = 0;
     return g_hounds[k] = slot;
+}
+int witness_ai_spawn_raptor(ServerState *s, float x, float y, float z) {
+    int k = 0;
+    while (k < WITNESS_AI_RAPTORS_MAX && g_raptors[k]) k++;
+    if (!s || k == WITNESS_AI_RAPTORS_MAX) return -1;
+    int slot = find_free_player_slot(s);
+    if (slot < 0) return -1;
+    init_bot_player(s, slot, x, y, z);
+    s->players[slot].current_weapon = 0;
+    return g_raptors[k] = slot;
 }
 void witness_ai_despawn_body(ServerState *s, int player_id) { deactivate_managed_player(s, player_id); }
 void witness_ai_hold(int player_id, unsigned int until_ms) {

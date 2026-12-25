@@ -610,6 +610,11 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   bricks along the kerbs for both of you. **Shift** (the stick held right up on a tablet) is a run between them, while your breath lasts. Not in games over the
   network yet. `make test-cover`.
 
+  **Raptors (2026-12-25)**, founder: "add velociraptor enemies that start spawning after you defeat duck / they should be coordinated high speed pack hunters"
+  (`docs2/specs/BIGO_RAPTORS.md`): one of THE DUCK's eggs was not a dragon's. A pack comes up all round you, one of them shows itself in front, and the ones you
+  are not looking at go for you together, at 67 units a second to your 42. Over cars and barriers without slowing down, up the wall if you are on a roof; kill one
+  and the rest break off, let the last one run and it comes back with more. Her model, thirteen clips, through GOLDENBAND. `make test-bigo-raptors`.
+
   **Robot dogs (2026-12-25)**, founder: "add robot dogs; use GOLDENBAND; use real servo data use RL powered animations" (`docs2/specs/BIGO_HOUNDS.md`):
   The Men bring them, in black coats and ties, one with the first squad in ARCADE and up to four later, in STORY from two stars on and in the yard of
   their island. They run you down, leap, and have you by the leg; in STORY they smell you where The Men cannot see you, until you are in water. **How

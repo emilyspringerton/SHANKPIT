@@ -2260,7 +2260,31 @@ char * words_page_16(int i __attribute__((unused)), int l __attribute__((unused)
     if ((i == 534)) {
     return say_in(l, "SPACE", "ESPACIO", "ESPACE", "LEERTASTE", "ESPAÇO", "空格键", "空白鍵", "スペース", "스페이스", "SPACE", "PHÍM CÁCH", "SPASI", "स्पेस");
     } else {
+    if ((i == 535)) {
+    return say_in(l, "ONE OF HIS EGGS WAS NOT A DRAGON", "UNO DE SUS HUEVOS NO ERA DE DRAGÓN", "UN DE SES ŒUFS N'ÉTAIT PAS UN DRAGON", "EINES SEINER EIER WAR KEIN DRACHE", "UM DOS OVOS DELE NÃO ERA DE DRAGÃO", "他有一颗蛋不是龙蛋", "他有一顆蛋不是龍蛋", "卵のひとつは竜ではなかった", "알 하나는 용이 아니었다", "ไข่ฟองหนึ่งของเขาไม่ใช่มังกร", "MỘT QUẢ TRỨNG KHÔNG PHẢI CỦA RỒNG", "SATU TELURNYA BUKAN NAGA", "उसका एक अंडा ड्रैगन का नहीं था");
+    } else {
+    if ((i == 536)) {
+    return say_in(l, "A PACK IS HUNTING YOU", "UNA MANADA TE ESTÁ CAZANDO", "UNE MEUTE VOUS CHASSE", "EIN RUDEL JAGT DICH", "UM BANDO ESTÁ CAÇANDO VOCÊ", "一群猎手正在追猎你", "一群獵手正在追獵你", "群れがあなたを狩っている", "무리가 당신을 사냥한다", "ฝูงล่ากำลังตามล่าคุณ", "MỘT BẦY ĐANG SĂN BẠN", "SEKAWANAN SEDANG MEMBURUMU", "एक झुंड तुम्हारा शिकार कर रहा है");
+    } else {
+    if ((i == 537)) {
+    return say_in(l, "THE LAST ONE IS GOING FOR MORE", "EL ÚLTIMO VA A POR MÁS", "LE DERNIER VA EN CHERCHER D'AUTRES", "DER LETZTE HOLT VERSTÄRKUNG", "O ÚLTIMO FOI BUSCAR OUTROS", "最后一只去叫同伴了", "最後一隻去叫同伴了", "最後の一頭が仲間を呼びに行く", "마지막 한 마리가 무리를 부르러 간다", "ตัวสุดท้ายกำลังไปเรียกพวก", "CON CUỐI ĐANG ĐI GỌI BẦY", "YANG TERAKHIR MEMANGGIL KAWANAN", "आखिरी वाला और साथियों को लाने जा रहा है");
+    } else {
+    if ((i == 538)) {
+    return say_in(l, "THE PACK IS DEAD", "LA MANADA HA CAÍDO", "LA MEUTE EST MORTE", "DAS RUDEL IST TOT", "O BANDO ESTÁ MORTO", "整群都死了", "整群都死了", "群れは全滅した", "무리가 전멸했다", "ฝูงล่าตายหมดแล้ว", "CẢ BẦY ĐÃ CHẾT", "KAWANAN ITU MATI", "पूरा झुंड मर गया");
+    } else {
+    if ((i == 539)) {
+    return say_in(l, "IT IS ON YOU", "LO TIENES ENCIMA", "IL EST SUR VOUS", "ES HAT DICH", "ESTÁ EM CIMA DE VOCÊ", "它扑到你身上了", "牠撲到你身上了", "飛びつかれた", "놈이 덮쳤다", "มันเกาะตัวคุณอยู่", "NÓ ĐANG VỒ LẤY BẠN", "IA MENERKAMMU", "वह तुम पर चढ़ गया है");
+    } else {
+    if ((i == 540)) {
+    return say_in(l, "THE PACK GOT YOU", "LA MANADA TE ATRAPÓ", "LA MEUTE VOUS A EU", "DAS RUDEL HAT DICH ERWISCHT", "O BANDO PEGOU VOCÊ", "你被兽群吃掉了", "你被獸群吃掉了", "群れにやられた", "무리에게 당했다", "ฝูงล่าจัดการคุณแล้ว", "BẦY SĂN ĐÃ HẠ BẠN", "KAWANAN MENGHABISIMU", "झुंड ने तुम्हें पकड़ लिया");
+    } else {
     return "";
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -2287,7 +2311,7 @@ char * words_page_16(int i __attribute__((unused)), int l __attribute__((unused)
 }
 
 int words_count(void) {
-    return 535;
+    return 541;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {

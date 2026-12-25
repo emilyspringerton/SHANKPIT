@@ -17,7 +17,9 @@ check-cover-rules:
 
 # The Men's robot dogs (bigo_hound.c, PARENA bigo_hound_rules) and what they are made of: GOLDENBAND's four-legged robot (gquad.h), servos, policies and all.
 HOUND_SRC := packages/simulation/bigo_hound.c packages/simulation/bigo_hound_rules.c packages/goldenband/gquad.c packages/goldenband/gquad_rules.c packages/goldenband/gpol.c packages/goldenband/grobot.c
-BIGO_RUN_SRC += $(HOUND_SRC) packages/goldenband/gband.c $(if $(findstring packages/goldenband/grb.c,$(BIGO_RUN_SRC)),,packages/goldenband/grb.c)
+# What hatched when THE DUCK was down (bigo_raptor.c, PARENA bigo_raptor_rules); its look is GOLDENBAND's (bigo_raptor_draw.c)
+RAPTOR_SRC := packages/simulation/bigo_raptor.c packages/simulation/bigo_raptor_rules.c
+BIGO_RUN_SRC += $(RAPTOR_SRC) $(HOUND_SRC) packages/goldenband/gband.c $(if $(findstring packages/goldenband/grb.c,$(BIGO_RUN_SRC)),,packages/goldenband/grb.c)
 BIGO_TAPE_SRC := packages/simulation/run_tape.c packages/simulation/bigo_tape.c packages/simulation/bigo_reel.c packages/simulation/run_tape_rules.c packages/simulation/run_player_rules.c
 BIGO_CITY_SRC := packages/world/bigo_isles.c packages/simulation/bigo_isle_rules.c packages/world/bigo_city.c packages/world/bigo_props.c packages/world/bigo_lots.c packages/world/bigo_hoods.c packages/world/bigo_offices.c packages/world/bigo_water.c packages/world/bigo_ground.c packages/simulation/bigo_city_rules.c packages/simulation/bigo_water_rules.c packages/simulation/ocean.c packages/world/terrain.c
 
@@ -275,3 +277,16 @@ regen-bigo-hound-rules:
 check-bigo-hound-rules:
 	scripts/gen_bigo_hound_rules.sh /tmp/bigo_hound_rules.regen.c
 	cmp /tmp/bigo_hound_rules.regen.c packages/simulation/bigo_hound_rules.c
+
+# What hatched when THE DUCK was down (bigo_raptor.c, PARENA bigo_raptor_rules): when they come, how a pack hunts, over walls and up houses, in four kinds of
+# city. Under a minute.
+.PHONY: test-bigo-raptors regen-bigo-raptor-rules check-bigo-raptor-rules
+test-bigo-raptors: | $(BIN_DIR)
+	$(CC) -O2 -g -fsanitize=address,undefined -fno-sanitize=alignment -w $(INCLUDES) packages/simulation/bigo_raptor_test.c $(filter-out apps/server/src/main.c,$(SERVER_SRC)) \
+	  $(filter-out $(SERVER_SRC),$(BIGO_RUN_SRC) $(BIGO_CITY_SRC) $(GROOVE_RULES)) -o $(BIN_DIR)/bigo_raptor_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_raptor_test
+regen-bigo-raptor-rules:
+	scripts/gen_bigo_raptor_rules.sh
+check-bigo-raptor-rules:
+	scripts/gen_bigo_raptor_rules.sh /tmp/bigo_raptor_rules.regen.c
+	cmp /tmp/bigo_raptor_rules.regen.c packages/simulation/bigo_raptor_rules.c

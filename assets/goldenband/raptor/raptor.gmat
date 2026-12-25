@@ -1,0 +1,7 @@
+# raptor: name, linear red green blue, metalness, roughness. A vertex's uv.x is the number of its line, from 0.
+body 0.10654 0.18732 0.05088 0.000 0.900
+belly 0.60383 0.46236 0.19599 0.000 0.900
+stripe 0.03310 0.06372 0.02721 0.000 0.900
+claw 0.01533 0.01341 0.01341 0.000 0.900
+mouth 0.34239 0.04696 0.04696 0.000 0.900
+eye 0.95510 0.44799 0.01002 0.000 0.900

@@ -43,6 +43,8 @@ void audio_play_explosion(float sx, float sy, float sz,
 void audio_play_duck(int kind, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
 /* a robot dog: 0 a bark, 1 a deeper one, 2 a yelp, 3 a forefoot, 4 it leaps, 5 its jaws, 6 a hind foot, 7 it goes to pieces */
 /* behind cover, and over it (cover.h): 0 your back hits it, 1 off it, 2 over it, 3 a hand on a ledge and up */
+/* a raptor: 0 the call, 1 an answer, 2 a snarl, 3 hurt, 4 the leap, 5 the teeth, 6 a foot, 7 the end of it */
+void audio_play_raptor(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
 void audio_play_cover(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
 void audio_play_hound(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
 void audio_play_taxi(int kind, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);

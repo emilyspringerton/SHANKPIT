@@ -22,7 +22,7 @@
 #define NUM_CHANNELS   2        /* stereo */
 #define BUFFER_FRAMES  512
 
-#define MAX_SOUNDS     71       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
+#define MAX_SOUNDS     79       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
 #define MAX_MIX        16       /* simultaneous effect voices */
 #define MAX_CLIP_VOICES 4       /* spoken clips (TYLER VO) have their own pool, never stolen by effects */
 #define NUM_VOICES     (MAX_MIX + MAX_CLIP_VOICES)
@@ -540,6 +540,33 @@ static SoundBuf synth_bark(float dur, float hz0, float hz1, float throat, float 
     free(dry);
     return b;
 }
+/* A raptor's: two notes a little apart, up and down again (hz0, hz1 at `top` of the way, hz2), torn by a rattle in the throat, with breath in it, and a
+ * street that answers */
+static SoundBuf synth_screech(float dur, float hz0, float hz1, float hz2, float top, float rattle, float deep, float breath, float amp) {
+    int n = (int)(SAMPLE_RATE * (dur + 0.34f)), voice = (int)(SAMPLE_RATE * dur);
+    SoundBuf b = buf_alloc(n);
+    float *dry = (float *)calloc((size_t)n, sizeof *dry), ph = 0, p2 = 0, rt = 0, lo[2] = { 0, 0 }, bd[2] = { 0, 0 }, wob = 0, hp = 0; uint32_t rng = 0xC1A35u;
+    if (!dry) return b;
+    for (int i = 0; i < voice; i++) {
+        float u = (float)i / (float)voice, k = u < top ? u / top : (u - top) / (1.0f - top), hz = u < top ? hz0 + (hz1 - hz0) * k * (2.0f - k) : hz1 + (hz2 - hz1) * k * k, out = 0;
+        rng = rng * 1664525u + 1013904223u; float air = (float)(int32_t)rng / 2147483648.0f; wob += 0.004f * (air - wob);
+        hz *= 1.0f + wob * 1.6f; ph += hz / SAMPLE_RATE; if (ph >= 1) ph -= 1;
+        p2 += hz * 1.066f / SAMPLE_RATE; if (p2 >= 1) p2 -= 1;
+        rt += rattle * (1.0f - 0.35f * u) / SAMPLE_RATE; if (rt >= 1) rt -= 1;
+        float gate = 1.0f - deep * (rt < 0.45f ? 0.0f : 1.0f - (rt - 0.45f) * 0.6f), src = (sinf(6.2831853f * ph) + 0.55f * sinf(12.566371f * ph) + 0.45f * (2 * p2 - 1) + air * breath) * gate;
+        const float f[2] = { 1100.0f + hz * 0.55f, 2700.0f + hz * 0.5f }, g[2] = { 0.9f, 0.7f };
+        for (int j = 0; j < 2; j++) { float c = 2.0f * sinf(3.14159f * (f[j] > 7000.0f ? 7000.0f : f[j]) / SAMPLE_RATE); lo[j] += c * bd[j]; float hi = src - lo[j] - 0.42f * bd[j]; bd[j] += c * hi; out += bd[j] * g[j]; }
+        out = tanhf((out + src * 0.4f) * 1.1f) * (u < 0.03f ? u / 0.03f : 1.0f) * (u > 0.6f ? (1.0f - u) / 0.4f : 1.0f);
+        hp += 0.02f * (out - hp); dry[i] = out - hp;
+    }
+    for (int i = 0; i < n; i++) {
+        float s = dry[i]; const int at[3] = { (int)(SAMPLE_RATE * 0.083f), (int)(SAMPLE_RATE * 0.171f), (int)(SAMPLE_RATE * 0.29f) }; const float k[3] = { 0.30f, 0.20f, 0.12f };
+        for (int e = 0; e < 3; e++) if (i >= at[e]) s += dry[i - at[e]] * k[e];
+        s = fclampf(s * amp, -1.0f, 1.0f); buf_write(&b, i, s, s);
+    }
+    free(dry);
+    return b;
+}
 /* steel on steel, and what drives it: a tick with two ringing notes under it, and a geared motor that runs from hz0 to hz1 while it does */
 static SoundBuf synth_servo(float dur, float hz0, float hz1, float whirr, float tick, float ring, float amp) {
     int n = (int)(SAMPLE_RATE * dur);
@@ -892,6 +919,15 @@ void audio_init(void) {
         g_snd[68] = synth_swish(0.20f, 0.30f);
         c = synth_swish(0.34f, 0.50f); d = synth_kick(210.0f, 70.0f, 0.09f, 0.62f); g_snd[69] = synth_layer(&c, &d); free(c.buf); free(d.buf);
         c = synth_noise(0.26f, 0.30f, 9.0f); d = synth_kick(150.0f, 52.0f, 0.13f, 0.70f); g_snd[70] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        /* raptors: the call, an answer, a snarl, hurt, the leap, the teeth, claws on a street, and the end of one */
+        g_snd[71] = synth_screech(0.62f, 620.0f, 1460.0f, 760.0f, 0.38f, 46.0f, 0.75f, 0.30f, 0.62f);
+        g_snd[72] = synth_screech(0.26f, 900.0f, 1680.0f, 1250.0f, 0.55f, 62.0f, 0.70f, 0.20f, 0.46f);
+        g_snd[73] = synth_screech(0.52f, 150.0f, 210.0f, 120.0f, 0.30f, 34.0f, 0.90f, 0.75f, 0.60f);
+        g_snd[74] = synth_screech(0.24f, 1350.0f, 1750.0f, 820.0f, 0.20f, 80.0f, 0.60f, 0.40f, 0.55f);
+        c = synth_swish(0.34f, 0.46f); d = synth_screech(0.30f, 700.0f, 1900.0f, 1300.0f, 0.60f, 55.0f, 0.65f, 0.35f, 0.44f); g_snd[75] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_kick(190.0f, 60.0f, 0.10f, 0.80f); d = synth_noise(0.13f, 0.55f, 30.0f); g_snd[76] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_tone(2300.0f, 0.03f, 0.22f, 120.0f); d = synth_kick(140.0f, 62.0f, 0.06f, 0.60f); g_snd[77] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        g_snd[78] = synth_screech(1.05f, 1200.0f, 1320.0f, 260.0f, 0.12f, 38.0f, 0.80f, 0.55f, 0.60f);
     }
 
     {
@@ -1055,6 +1091,13 @@ void audio_play_cover(int kind, float gain, float sx, float sy, float sz, float 
     float lgain, rgain;
     spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
     play_sound(67 + kind, lgain * gain, rgain * gain);
+}
+
+void audio_play_raptor(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {
+    if (!g_dev || !g_mutex || kind < 0 || kind > 7) return;
+    float lgain, rgain, k = kind < 2 ? 0.55f : 1.0f;   /* a call is for the others, and they are a long way off */
+    spatial_gains(lx + (sx - lx) * k, ly + (sy - ly) * k, lz + (sz - lz) * k, lx, ly, lz, lyaw, &lgain, &rgain);
+    play_sound(71 + kind, lgain * gain, rgain * gain);
 }
 
 /* a taxi: 0 somebody whistles for you, 1 the door, 2 they paid, 3 the clock is running out, 4 they got out without */

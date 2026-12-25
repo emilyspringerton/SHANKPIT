@@ -141,6 +141,12 @@ static const TapeField HOUND[] = {      /* a dog is its pose: what its motors ma
 };
 #undef DIR
 #undef S
+#define S BigoRaptor
+static const TapeField RAPTOR[] = {      /* and a raptor is a place, a clip and how far into it */
+    AT(x), AT(y), AT(z), ANG(yaw), ANG(phase), ANG(pitch), ANG(lean), ANG(look), ANG(nod), SH(v), SH(mix), SH(swing), ANG(was_phase), I(clip), I(was_clip), I(steps),
+    I(state), I(slot), I(hp), I(max_hp), I(act), I(move), I(bitten), MS(hurt_ms), MS(dead_ms), MS(call_ms), I(calls), I(snarls), I(hurts), I(leaps), I(bites), I(dodges), I(vaults), I(climbs),
+};
+#undef S
 #define S BigoFare
 static const TapeField FARE[] = { AT(x), AT(y), AT(z), ANG(yaw), SH(back), I(ms), I(state), I(tier), I(look), I(glad), PUT(stand_x), PUT(stand_y), PUT(stand_z), PUT(ring_x), PUT(ring_z), PUT(to_x), PUT(to_y), PUT(to_z), I(metres) };
 #undef S
@@ -181,7 +187,7 @@ static const TapeField RUN[] = {
 };
 #undef S
 #define N(a) (int)(sizeof a / sizeof *a)
-enum { T_HERO, T_BODY, T_CAR, T_SHOT, T_RUN, T_ALLY, T_BUG, T_RIVAL, T_STRAND, T_LUMP, T_THROW, T_TOSS, T_FX, T_PACK, T_SCENT, T_SKY, T_RIG, T_DUCK, T_EGG, T_SPIT, T_TAXI, T_FARE, T_ISLE, T_HOUND, T_ALL };
+enum { T_HERO, T_BODY, T_CAR, T_SHOT, T_RUN, T_ALLY, T_BUG, T_RIVAL, T_STRAND, T_LUMP, T_THROW, T_TOSS, T_FX, T_PACK, T_SCENT, T_SKY, T_RIG, T_DUCK, T_EGG, T_SPIT, T_TAXI, T_FARE, T_ISLE, T_HOUND, T_RAPTOR, T_ALL };
 static const TapeTable TABLES[T_ALL] = {
     { "hero", 1, 1, HERO, N(HERO), NULL },             { "body", MAX_CLIENTS, 0, BODY, N(BODY), "active" },
     { "car", MAX_BUGGIES, 0, CAR, N(CAR), "active" },  { "shot", MAX_PROJECTILES, 0, SHOT, N(SHOT), "active" },
@@ -196,6 +202,7 @@ static const TapeTable TABLES[T_ALL] = {
     { "spit", BIGO_SPITS_MAX, 0, SPIT, N(SPIT), "on" },
     { "taxi", 1, 0, TAXI, N(TAXI), NULL },             { "fare", BIGO_FARES_MAX, 0, FARE, N(FARE), "state" },
     { "isle", 1, 0, ISLE, N(ISLE), NULL },             { "hound", BIGO_HOUNDS_MAX, 0, HOUND, N(HOUND), "state" },
+    { "raptor", BIGO_RAPTORS_MAX, 0, RAPTOR, N(RAPTOR), "state" },
 };
 enum { E_BUILT, E_HIT, E_BLAST, E_BOOM, E_TOOK, E_REFLUX, E_ALL };
 #define P TAPE_PLACE
@@ -329,6 +336,7 @@ void bigo_tape_world(const ServerState *s, const BigoRun *r, const BigoCity *c, 
     for (int i = 0; i < BIGO_FARES_MAX; i++) ROW(T_FARE, i, &r->taxi.fare[i], NULL);
     ROW(T_ISLE, 0, &r->isles, NULL);
     for (int i = 0; i < BIGO_HOUNDS_MAX; i++) ROW(T_HOUND, i, &r->hounds.dog[i], NULL);
+    for (int i = 0; i < BIGO_RAPTORS_MAX; i++) ROW(T_RAPTOR, i, &r->raptors.one[i], NULL);
 #undef ROW
     if (r->phase != BIGO_PHASE_DEAD) R.dead_ms = 0; else if (!R.dead_ms) R.dead_ms = R.now_ms;
     if (o->failed) { bigo_tape_stop(r, BIGO_TAPE_DISK); return; }
@@ -429,7 +437,7 @@ int bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoC
         p->id = i;
         if (p->current_weapon < 0 || p->current_weapon >= MAX_WEAPONS) p->current_weapon = 0;
         if (!i) continue;
-        if (m.is.role1 < 0 || m.is.role1 > WITNESS_AI_ROLE_HOUND + 1) m.is.role1 = 0;
+        if (m.is.role1 < 0 || m.is.role1 > WITNESS_AI_ROLE_RAPTOR + 1) m.is.role1 = 0;
         if (m.is.strain < 0 || m.is.strain >= BIGO_STRAINS) m.is.strain = 0;
         if (m.is.cls < 0 || m.is.cls >= ZCLASS_COUNT) m.is.cls = 0;
         *witness_ai_puppet(i) = m.is;
@@ -484,6 +492,15 @@ int bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoC
         float l = d->at.qx * d->at.qx + d->at.qy * d->at.qy + d->at.qz * d->at.qz + d->at.qw * d->at.qw;      /* between two rows, or out of a spoiled one */
         if (!(l > 0.01f && l < 100.0f)) { d->at.qx = d->at.qy = d->at.qz = 0; d->at.qw = 1; }
         else { l = 1.0f / sqrtf(l); d->at.qx *= l; d->at.qy *= l; d->at.qz *= l; d->at.qw *= l; }
+    }
+    for (int i = 0; i < BIGO_RAPTORS_MAX; i++) {
+        BigoRaptor *d = &r->raptors.one[i]; ROW(T_RAPTOR, i, d, NULL);
+        if (d->state < 0 || d->state > BIGO_RAPTOR_DEAD) d->state = BIGO_RAPTOR_NONE;
+        if (d->slot < 0 || d->slot >= MAX_CLIENTS) d->slot = 0;
+        if (d->clip < 0 || d->clip >= RAPTOR_CLIPS) d->clip = 0;
+        if (d->was_clip < 0 || d->was_clip >= RAPTOR_CLIPS) d->was_clip = 0;
+        if (!(d->mix >= 0.0f && d->mix <= 1.0f)) d->mix = 1.0f;
+        if (!(d->swing > 0.0f && d->swing < 3.0f)) d->swing = 1.0f;
     }
 #undef ROW
     return !tape_in_over(&Q);

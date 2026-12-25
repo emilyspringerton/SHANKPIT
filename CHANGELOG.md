@@ -1,4 +1,12 @@
 ## 2026-12-25
+- feat(city): **raptors.** Founder, with a rigged model: "add velociraptor enemies that start spawning after you defeat duck / they should be coordinated high speed pack hunters". `docs2/specs/BIGO_RAPTORS.md`.
+  - **When:** fourteen seconds after THE DUCK has gone, three of them; then a bigger pack each time, up to eight. In STORY they are out there from then on, and the save knows.
+  - **They hunt as a pack:** all round you first, low and a long way off; one shows itself in front and stays; the ones you are not looking at go for you, two or three at once and timed to arrive together, leap, bite, and are through and gone while the next set off. Kill one and they break off. The last one runs to fetch more: kill it before it gets away.
+  - **Fast:** 67 units a second; you run 42, 57 with Shift. Barriers and cars they jump without slowing down, walls they climb when you are on a roof. They hop out of your sights. Water keeps them off.
+  - **What tells you:** a call and an answer, and a red mark on the side somebody is coming from.
+  - The founder's own model and all thirteen of its clips, through GOLDENBAND's importer, which now takes a mesh in several colours and a file with several clips.
+  - Runs with raptors play back from RUNS. Eight sounds, six phrases in thirteen languages. `make test-bigo-raptors` (new, in CI).
+  - Not there: raptors on the game server, one of your own.
 - feat(movement): **The Men take cover too, and the streets have something to take it behind.** `docs2/specs/COVER_AND_CLIMBING.md`.
   - Three in four of The Men with guns run to a barrier, a car or a corner that stands between you and them, kneel, come up for one to three shots, and go down again; round a corner they step out and back. Down there your bullets do not reach them; hit one while he is up and he stays down longer. Come round it and he takes the other side, or fights.
   - **Along the kerbs:** concrete barriers, planters, crates, bricks on a pallet, chest-high from both sides, clear of lamps, bus stops and crossings. Before, a car was nearly the only low thing in a street.

@@ -41,6 +41,7 @@
 #include "bigo_rig.h"
 #include "bigo_duck.h"
 #include "bigo_hound.h"
+#include "bigo_raptor.h"
 #include "bigo_taxi.h"
 #include "bigo_story.h"
 #include "bigo_office.h"
@@ -290,6 +291,7 @@ typedef struct {
     BigoPumps pumps;
     BigoRig rig; unsigned rig_hit_ms;          /* the boss of the nearest parking lot (bigo_rig.h); when he last hurt you */
     BigoDuck duck; unsigned duck_hit_ms;       /* the raid boss (bigo_duck.h); when he or his last hurt you */
+    BigoRaptors raptors; unsigned raptor_hit_ms;  /* what hatched when THE DUCK was down (bigo_raptor.h); when one last had its teeth in you */
     BigoHounds hounds; unsigned hound_hit_ms;  /* The Men's robot dogs (bigo_hound.h); when one last had its teeth in you */
     BigoTaxi taxi;                             /* fares (bigo_taxi.h) */
     int legend;                                /* the katana you were owed: BIGO_BLADE_*, 0 the plain one */
@@ -326,6 +328,11 @@ void bigo_run_hit(BigoRun *r, ServerState *s, int slot, int amount, unsigned now
 void bigo_run_toast(BigoRun *r, unsigned now_ms, const char *msg);
 void bigo_run_pay(BigoRun *r, int xp, int flow);   /* for something you did */
 void bigo_rig_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt);   /* bigo_rig.c; by bigo_run_tick */
+/* the raptors (bigo_raptor.c): by bigo_run_tick; how much of your stride one leaves you; the street without them; one of them, here (a debug view) */
+void bigo_raptors_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt);
+float bigo_raptor_grip(const BigoRun *r, unsigned now_ms);
+void bigo_raptors_clear(BigoRun *r, ServerState *s);
+int  bigo_raptor_debug(BigoRun *r, ServerState *s, const BigoCity *city, float x, float z, float yaw, unsigned now_ms);
 /* the dogs (bigo_hound.c): by bigo_run_tick; how much of your stride one leaves you; the street without them; one of them, here (a debug view) */
 void bigo_hounds_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt);
 float bigo_hound_grip(const BigoRun *r, unsigned now_ms);

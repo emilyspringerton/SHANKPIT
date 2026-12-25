@@ -286,7 +286,7 @@ void bigo_story_wake(BigoRun *r, ServerState *s, int died, unsigned now_ms) {
     h->x = t->home_x; h->y = t->home_y; h->z = t->home_z; h->yaw = t->home_yaw;
     r->hero_hp_last = -1; r->phase = BIGO_PHASE_PLAY; r->last_tick_ms = 0; r->men_due = 0; r->men_squads = 0;
     r->frost_until_ms = r->rot_until_ms = 0; r->borrowed_until_ms = 0;
-    quiet_street(r, s); park_yours(r, s);
+    quiet_street(r, s); bigo_raptors_clear(r, s); r->raptors.next_ms = 0; park_yours(r, s);
     t->next_look_ms = 0; t->open = 0;
 }
 
@@ -314,6 +314,7 @@ void bigo_story_start(BigoRun *r, ServerState *s, const BigoCity *city, const ch
             else if (!strcmp(key, "jobday")) t->job.day = i > 99999 ? 0 : i;
             else if (!strcmp(key, "car")) t->own_kind = i < street_car_kinds() ? i : 0;
             else if (!strcmp(key, "paint")) t->own_livery = i == 1 || i > 40 ? 2 : i;
+            else if (!strcmp(key, "raptors")) { r->raptors.loose = i > 0; r->raptors.packs = i > 0 ? (i > 1000 ? 999 : i - 1) : 0; }      /* THE DUCK is down, and what hatched is out there */
             else if (!strcmp(key, "legend")) r->legend = i < BIGO_BLADES ? i : 0;
         }
         p = strchr(p, '\n'); if (p) p++;
@@ -331,5 +332,6 @@ int bigo_story_save(const BigoRun *r, const ServerState *s, char *out, int n) {
     int w = snprintf(out, (size_t)n, "story 1\nmoney %d\nowns %u\nday %d\nminute %d\nfares %d\ndeaths %d\nhunted %d\nlegend %d\ndid %d\ncar %d\npaint %d\njob %d\njobday %d\n", t->money, t->owns, t->day,
                      day_night_clock_minute_of_day(&s->story_clock), t->fares, t->deaths, t->hunted, r->legend, t->did, t->own_kind, t->own_livery, t->job.next, t->job.day);
     for (int k = 0; k < r->isles.dug_n && k < BIGO_DUG_MAX && w > 0 && w < n; k++) w += snprintf(out + w, (size_t)(n - w), "dug %u\n", r->isles.dug[k]);
+    if (r->raptors.loose && w > 0 && w < n) w += snprintf(out + w, (size_t)(n - w), "raptors %d\n", r->raptors.packs + 1);
     return w > 0 && w < n ? w : 0;
 }
