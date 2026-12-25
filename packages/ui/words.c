@@ -2463,13 +2463,21 @@ char * words_page_18(int i __attribute__((unused)), int l __attribute__((unused)
     if ((i == 577)) {
     return say_in(l, "SETTINGS", "AJUSTES", "RÉGLAGES", "EINSTELLUNGEN", "AJUSTES", "设置", "設定", "設定", "설정", "ตั้งค่า", "CÀI ĐẶT", "PENGATURAN", "सेटिंग्स");
     } else {
+    if ((i == 578)) {
+    return say_in(l, "GEOMETRY: FULL", "GEOMETRÍA: COMPLETA", "GÉOMÉTRIE : COMPLÈTE", "GEOMETRIE: VOLL", "GEOMETRIA: COMPLETA", "几何：完整", "幾何：完整", "形状：フル", "지형: 전체", "รูปทรง: เต็ม", "HÌNH KHỐI: ĐẦY ĐỦ", "GEOMETRI: PENUH", "आकार: पूरा");
+    } else {
+    if ((i == 579)) {
+    return say_in(l, "GEOMETRY: SIMPLE", "GEOMETRÍA: SIMPLE", "GÉOMÉTRIE : SIMPLE", "GEOMETRIE: EINFACH", "GEOMETRIA: SIMPLES", "几何：简单", "幾何：簡單", "形状：シンプル", "지형: 간단", "รูปทรง: เรียบง่าย", "HÌNH KHỐI: ĐƠN GIẢN", "GEOMETRI: SEDERHANA", "आकार: सादा");
+    } else {
     return "";
+    }
+    }
     }
     }
 }
 
 int words_count(void) {
-    return 578;
+    return 580;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {

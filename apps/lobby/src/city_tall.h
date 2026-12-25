@@ -183,7 +183,7 @@ static void city_tall_draw(const RetroLightingState *lighting, const float *cam)
     static const float stone[3] = { 0.74f, 0.70f, 0.62f };
     for (int k = 0; k < n; k++) if (g_tall[k].kind == 0 && g_tall[k].i <= g_custom_level_authored && g_tall[k].dist < 520.0f) { const Box *b = &g_tall[k].b; float top = b->y + b->h * 0.5f; tall_band(b, top - 1.5f, top + 0.15f, 0.7f, stone, 1); }      /* a cornice */
     unsigned now_ms = SDL_GetTicks();
-    for (int k = 0; k < g_bigo_city.roof_count; k++) { const BigoRoof *r = &g_bigo_city.roofs[k]; float dx = r->x - cam[0], dz = r->z - cam[2]; tall_roof(r, sqrtf(dx * dx + dz * dz), night, now_ms); }
+    for (int k = 0; k < g_bigo_city.roof_count; k++) { const BigoRoof *r = &g_bigo_city.roofs[k]; float dx = r->x - cam[0], dz = r->z - cam[2]; tall_roof(r, geometry_far(sqrtf(dx * dx + dz * dz)), night, now_ms); }
     static BigoRowUnit row[49][BIGO_ROWS_MAX]; static int rows[49]; static unsigned key; static int cx = 1 << 30, cz;
     if (key != g_bigo_city.key || cx != g_bigo_city.cbx || cz != g_bigo_city.cbz) { key = g_bigo_city.key; cx = g_bigo_city.cbx; cz = g_bigo_city.cbz; for (int i = 0; i < 49; i++) rows[i] = bigo_block_rows(&g_bigo_city, cx - 3 + i % 7, cz - 3 + i / 7, row[i]); }
     for (int i = 0; i < 49; i++) for (int k = 0; k < rows[i]; k++) {
@@ -198,7 +198,7 @@ static void city_tall_draw(const RetroLightingState *lighting, const float *cam)
     for (int k = 0; k < 64; k++) tall_gantry(g_bigo_city.cbx - 3 + (k & 7), g_bigo_city.cbz - 3 + (k >> 3), 1);
     for (int i = 0; i < 49; i++) for (int k = 0; k < rows[i]; k++) tall_name(&row[i][k]);
     city_door_name(night, now_ms);
-    for (int k = 0; k < g_bigo_city.roof_count; k++) { const BigoRoof *r = &g_bigo_city.roofs[k]; float dx = r->x - cam[0], dz = r->z - cam[2]; tall_hoarding(r, sqrtf(dx * dx + dz * dz), night); }
+    for (int k = 0; k < g_bigo_city.roof_count; k++) { const BigoRoof *r = &g_bigo_city.roofs[k]; float dx = r->x - cam[0], dz = r->z - cam[2]; tall_hoarding(r, geometry_far(sqrtf(dx * dx + dz * dz)), night); }
     glPopAttrib();
 }
 #endif

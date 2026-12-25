@@ -33,7 +33,7 @@ static void lot_rect_side(const BigoFrame *f, float u, float v0, float v1, float
     p[0][1] = p[1][1] = f->oy + y0; memcpy(p[2], p[1], sizeof p[2]); memcpy(p[3], p[0], sizeof p[3]); p[2][1] = p[3][1] = f->oy + y1;
     if (right) prop_quad(p[1], p[0], p[3], p[2], rgb, lit); else prop_quad(p[0], p[1], p[2], p[3], rgb, lit);
 }
-static float lot_far(const BigoFrame *f, float u, float v) { float x, z; bigo_frame_at(f, u, v, &x, &z); x -= g_prop_cam[0]; z -= g_prop_cam[2]; return sqrtf(x * x + z * z); }
+static float lot_far(const BigoFrame *f, float u, float v) { float x, z; bigo_frame_at(f, u, v, &x, &z); x -= g_prop_cam[0]; z -= g_prop_cam[2]; return geometry_far(sqrtf(x * x + z * z)); }
 
 /* a house somebody has shot at: what is left of its walls. NULL = it is whole */
 static short g_lot_left[700]; static int g_lot_left_n = -1;
