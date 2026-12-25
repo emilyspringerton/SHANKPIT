@@ -3448,7 +3448,7 @@ static inline int phys_trace_terrain(float x1, float y1, float z1, float dx, flo
 // take" -- exactly what that bug produces: facing a wall dead-on only "hits" at the one specific
 // standoff distance where the fixed-40-units-out point happens to fall inside the wall's own
 // real volume; walking alongside a wall makes that point wander in and out of it by chance. The
-// same function backs the flashlight beam's own real wall-clamping too (see draw_flashlight_beam
+// same function backed the old flashlight beam's own real wall-clamping too (see draw_flashlight_beam
 // above), so this fixes both.
 //
 // Real fix: a genuine closest-hit segment-vs-AABB test using the standard slab method (same real
@@ -4831,6 +4831,31 @@ static inline void spawn_projectile(Projectile *projectiles, PlayerState *p, int
     }
 }
 
+/* The bow (weapon 7; PARENA bow_rules.prn). Hold the trigger to draw, let go to shoot; the right button holds it half drawn. The draw
+ * is also p->sword.seen, a byte that already goes to every client and onto a run's tape: what everybody else's hands are drawn from. */
+#include "bow_rules.h"
+static int g_phys_replaying = 0;   /* a client running its own past inputs again (reconciliation): nothing is let go twice */
+static inline void bow_tick(PlayerState *p, Projectile *projectiles, int shoot, int reload, int hold) {
+    int was = p->bow_pulled, pull = shoot && p->state != STATE_DEAD;
+    p->bow_pulled = 0;
+    if (p->reload_timer == 1) p->ammo[WPN_BOW] = WPN_STATS[WPN_BOW].ammo_max;
+    if (reload && p->reload_timer == 0 && p->bow_draw == 0 && p->ammo[WPN_BOW] < WPN_STATS[WPN_BOW].ammo_max) p->reload_timer = RELOAD_TIME_TACTICAL;
+    if (p->ammo[WPN_BOW] <= 0 && p->reload_timer == 0) p->reload_timer = RELOAD_TIME_FULL;      /* the next quiver */
+    if (p->reload_timer > 0 || p->attack_cooldown > 0) { p->bow_draw = 0; p->sword.seen = 0; return; }   /* no arrow on the string yet */
+    if (bow_looses(p->bow_draw, was, pull) && !g_phys_replaying) {
+        int d = p->bow_draw;
+        spawn_projectile(projectiles, p, bow_damage(d), 0, (float)bow_speed_pm(d) * 0.001f / 4.0f, 0.0f, (float)bow_drop_pm() * 0.001f, WPN_BOW);
+        p->ammo[WPN_BOW]--;
+        p->is_shooting = 5; p->recoil_anim = 0.35f + 0.65f * (float)bow_drawn_pm(d) * 0.001f;
+        p->attack_cooldown = g_phys_stats_rof_hook ? g_phys_stats_rof_hook(p, bow_nock_ticks()) : bow_nock_ticks();
+        p->bow_draw = 0; p->sword.seen = 0;
+        return;
+    }
+    p->bow_draw = bow_pull(p->bow_draw, pull ? 1 : 0, hold ? 1 : 0);
+    p->bow_pulled = pull;
+    p->sword.seen = (unsigned char)p->bow_draw;
+}
+
 void update_weapons(PlayerState *p, PlayerState *targets, Projectile *projectiles, int shoot, int reload, int ability_press, int ability2_press, unsigned int now_ms, unsigned int respawn_delay_ms) {
     if (p->in_vehicle) return; 
     if (p->reload_timer > 0) p->reload_timer--;
@@ -4894,6 +4919,7 @@ void update_weapons(PlayerState *p, PlayerState *targets, Projectile *projectile
     }
 
     int w = p->current_weapon;
+    if (w != WPN_BOW && (p->bow_draw || p->bow_pulled)) { p->bow_draw = p->bow_pulled = 0; p->sword.seen = 0; }   /* put away: the string is let down */
     /* Groove combat (see g_phys_groove_hook): ticks the fighter, and takes over the knife when enabled. */
     if (g_phys_groove_hook &&
         g_phys_groove_hook(p, targets, w, shoot, ability_press, ability2_press, now_ms, respawn_delay_ms)) return;
@@ -4918,11 +4944,7 @@ void update_weapons(PlayerState *p, PlayerState *targets, Projectile *projectile
                                  g_phys_stats_health_hook ? g_phys_stats_health_hook(p, 100) : 100, now_ms);
         return;
     }
-    if (w == WPN_FLASHLIGHT) return; /* pure utility slot -- no ammo/attack/reload/ability. The
-                                         beam itself renders client-side whenever a player's own
-                                         current_weapon == WPN_FLASHLIGHT (equip it, it's on;
-                                         switch away, it's off) -- see apps/lobby's own
-                                         draw_flashlight_beam. */
+    if (w == WPN_BOW) { bow_tick(p, projectiles, shoot, reload, ability2_press); return; }
     /* Secondary fire (BTN_ABILITY_2: right mouse, controller left trigger) is genuinely a second
      * input, not a copy of E: the sniper's zoom is the same right mouse button, so folding RMB into
      * the BTN_ABILITY_1 bit would spend the storm charges every time someone scoped. Two weapons

@@ -34,7 +34,7 @@ def render(seen):
     lines.append(" *")
     lines.append(" * The names are the engine's own WPN_* identifiers lowercased, so /cast magnum and the")
     lines.append(" * number key that selects the magnum cannot disagree. Numbers 1..6 are the number keys' own")
-    lines.append(" * 0..5, 7/8/9 are flashlight/hammer/spraycan, exactly as apps/lobby binds them. */")
+    lines.append(" * 0..5, 7/8/9 are bow/hammer/spraycan, exactly as apps/lobby binds them. */")
     lines.append("#ifndef SHANKPIT_UI_WOW_WEAPONS_H")
     lines.append("#define SHANKPIT_UI_WOW_WEAPONS_H")
     lines.append("")
@@ -72,10 +72,10 @@ def render(seen):
     lines.append("    return \"?\";")
     lines.append("}")
     lines.append("")
-    lines.append("/* The number keys' own mapping, mirrored: 1..6 -> 0..5, 7 flashlight, 8 hammer, 9 spraycan. */")
+    lines.append("/* The number keys' own mapping, mirrored: 1..6 -> 0..5, 7 bow, 8 hammer, 9 spraycan. */")
     lines.append("static inline int wow_weapon_from_slot(int slot) {")
     lines.append("    if (slot >= 1 && slot <= 6) return slot - 1;")
-    for slot, ident in ((7, "FLASHLIGHT"), (8, "HAMMER"), (9, "SPRAYCAN")):
+    for slot, ident in ((7, "BOW"), (8, "HAMMER"), (9, "SPRAYCAN")):
         match = [v for v, n in seen.items() if n == ident.lower()]
         if match:
             lines.append("    if (slot == %d) return %d;" % (slot, match[0]))

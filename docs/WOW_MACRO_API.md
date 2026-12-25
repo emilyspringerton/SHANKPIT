@@ -97,7 +97,7 @@ bind F6 cast [harm,nodead,@mouseover] magnum; [@player] knife
   "spell" is a gun. The name table is **generated** from `packages/common/protocol.h`
   (`scripts/gen_wow_weapons.py` → `packages/ui/wow_weapons.h`), so a weapon cannot exist in the engine and
   be misspelled in a macro; `make check-wow-weapons` fails CI on drift. Unknown names are refused.
-- **`/use 7`** = the number keys' own slot mapping (1..6 → weapons 0..5, 7 flashlight, 8 hammer,
+- **`/use 7`** = the number keys' own slot mapping (1..6 → weapons 0..5, 7 bow, 8 hammer,
   9 spraycan), one generated table, not a second copy.
 - **Target/focus** are this client's pointers (`g_wow_target`, `g_wow_focus`), set and cleared by the
   commands; `[harm]` is the engine's own `phys_is_friendly` rule, so FFA targets read hostile and team

@@ -81,7 +81,7 @@ const (
 // (dmg, rof, ammo_max) -- kept as a small local copy rather than a shared package because
 // emily-bot is the only real consumer of a *derived, normalized* lethality score; the raw table
 // stays the C side's own source of truth.
-var weaponMaxAmmo = [8]float32{0, 8, 30, 8, 5, 0, 3, 0} // WPN_KNIFE..WPN_FLASHLIGHT, 0 = melee/no-ammo weapon
+var weaponMaxAmmo = [8]float32{0, 8, 30, 8, 5, 0, 3, 12} // WPN_KNIFE..WPN_BOW, 0 = melee/no-ammo weapon
 
 // weaponLethality is a real, hand-derived per-weapon threat score (damage-per-second-ish:
 // dmg / rof, rof is in server ticks-between-shots so lower rof = faster = more lethal, hence the
@@ -96,7 +96,7 @@ var weaponLethality = [8]float32{
 	101.0 / 52.0 / 14.61, // WPN_SNIPER
 	40.0 / 28.0 / 14.61,  // WPN_KATANA
 	130.0 / 95.0 / 14.61, // WPN_MISSILE
-	0.0,                  // WPN_FLASHLIGHT (0 damage, utility only)
+	110.0 / 70.0 / 14.61, // WPN_BOW (46 ticks to draw, 24 to nock)
 }
 
 func clamp01(v float32) float32 {

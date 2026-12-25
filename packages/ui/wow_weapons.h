@@ -2,7 +2,7 @@
  *
  * The names are the engine's own WPN_* identifiers lowercased, so /cast magnum and the
  * number key that selects the magnum cannot disagree. Numbers 1..6 are the number keys' own
- * 0..5, 7/8/9 are flashlight/hammer/spraycan, exactly as apps/lobby binds them. */
+ * 0..5, 7/8/9 are bow/hammer/spraycan, exactly as apps/lobby binds them. */
 #ifndef SHANKPIT_UI_WOW_WEAPONS_H
 #define SHANKPIT_UI_WOW_WEAPONS_H
 
@@ -18,7 +18,7 @@ static const WowWeapon wow_weapons[] = {
     { "sniper", 4 },
     { "katana", 5 },
     { "missile", 6 },
-    { "flashlight", 7 },
+    { "bow", 7 },
     { "hammer", 8 },
     { "spraycan", 9 },
 };
@@ -48,7 +48,7 @@ static inline const char *wow_weapon_name(int id) {
     return "?";
 }
 
-/* The number keys' own mapping, mirrored: 1..6 -> 0..5, 7 flashlight, 8 hammer, 9 spraycan. */
+/* The number keys' own mapping, mirrored: 1..6 -> 0..5, 7 bow, 8 hammer, 9 spraycan. */
 static inline int wow_weapon_from_slot(int slot) {
     if (slot >= 1 && slot <= 6) return slot - 1;
     if (slot == 7) return 7;

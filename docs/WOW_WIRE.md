@@ -144,7 +144,7 @@ frame. An abandoned frame is logged (`WOW_GIVEUP`) rather than silently forgotte
 
 A cast aimed at `[@target]` / `[@focus]` only turns the player's aim when the target is within that
 weapon's range: `wow_cast_range_yd_for(WPN_*)` in PARENA -- 2 yd for a knife or hammer, 8 for the spray
-can, 15 for the flashlight, 20 for the shotgun, 25 for the magnum, 55 for the rifle, 90 for the missile
+can, 20 for the shotgun, 25 for the magnum, 55 for the rifle, 60 for the bow, 90 for the missile
 launcher, 120 for the sniper, falling back to the generic 40 for an id the table does not know. The numbers
 are yards because that is the unit the rule is reasoned about in; `apps/server/src/main.c` converts the
 chosen value once through `units_author_length_m(..., 5)` and compares squared **3D** distances. Elevation

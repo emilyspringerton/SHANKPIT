@@ -1078,7 +1078,7 @@ the real touch layer and proves the offline path.
 
 ## Action bars: keys 1..9,0 and Shift/Ctrl/Alt banks (2026-11-24)
 
-The weapon keys are now a WoW/Minecraft-style action bar whose rules are a PARENA mod (`PARENA/stdlib/actionbar/`, generated to `packages/simulation/action_bar_rules.c`; host glue in `apps/lobby/src/actionbar_host.c`). `1`-`9` and `0` pick slots 1-10; Shift/Ctrl/Alt + a digit pick banks 2/3/4; Alt+mouse-wheel cycles bank 1. Bank 1 is today's arsenal (1-6 weapons, 7 flashlight, 8 hammer, 9 spray can, 0 empty), banks 2-4 start empty and are filled by plugins (other mods registering `abh_register_plugin`); precedence is player bind (macro) > plugin > default. The on-screen bar is optional: `actionbar on|off` (it persists), and the hotkeys work whether it is shown or not. Status: logic tested (`make test-action-bar`, `make test-action-bar-host`); the lobby links and its `main.c` compiles, but the bar has **not been looked at on a real display yet**; no plugin ships registered, and ability/item slots are not wired.
+The weapon keys are now a WoW/Minecraft-style action bar whose rules are a PARENA mod (`PARENA/stdlib/actionbar/`, generated to `packages/simulation/action_bar_rules.c`; host glue in `apps/lobby/src/actionbar_host.c`). `1`-`9` and `0` pick slots 1-10; Shift/Ctrl/Alt + a digit pick banks 2/3/4; Alt+mouse-wheel cycles bank 1. Bank 1 is today's arsenal (1-6 weapons, 7 the bow, 8 hammer, 9 spray can, 0 empty), banks 2-4 start empty and are filled by plugins (other mods registering `abh_register_plugin`); precedence is player bind (macro) > plugin > default. The on-screen bar is optional: `actionbar on|off` (it persists), and the hotkeys work whether it is shown or not. Status: logic tested (`make test-action-bar`, `make test-action-bar-host`); the lobby links and its `main.c` compiles, but the bar has **not been looked at on a real display yet**; no plugin ships registered, and ability/item slots are not wired.
 
 ## Flight, key bindings and desk items (2026-11-24, verified headless 2026-11-26)
 
@@ -1183,7 +1183,7 @@ own:
 | `env-ambient-floor` | hard minimum for a surface's ambient term | every surface, via `retro_lighting`'s floor |
 | `env-exposure` | low-end compensation for the dimming | diagnostic/lighting state |
 | `env-emissive-scale` | 0.75..1.6, inverse of scene brightness | enemy outlines, shield FX |
-| `env-emitter-range-scale` / `env-emitter-spread-scale` | reach vs. spread under fog | flashlight beam, its per-face lit cone, the litbox spotlight uniforms |
+| `env-emitter-range-scale` / `env-emitter-spread-scale` | reach vs. spread under fog | nothing at the moment (it was the flashlight, weapon 7 until the bow) |
 
 Three ideas carry the fix. **Scatter instead of only subtract**: the bleed is added to every surface
 in the sky's own current colour, so a gloomy sky fills shaded walls rather than just removing the sun --
@@ -1652,7 +1652,7 @@ destructible brick with the AR's x2 multiplier from `brick_rules.prn` instead of
 grenade opens a hole in a wall, a missile deletes the wall.
 
 Visually it is a real GLSL fireball (`apps/lobby/src/main.c`, same hand-loaded GL 2.0 path the
-flashlight beam uses): one camera-facing billboard per detonation with layered value noise over a
+other effects use): one camera-facing billboard per detonation with layered value noise over a
 sphere normal, a white-hot core cooling to orange then smoke, a shockwave ring racing out ahead of
 the flame, a second shell for the first third of a second, a twelve-ember spray, and a fading trail
 on the round in flight. Additive blending, so it lights what it lands on. No shader support degrades
@@ -1749,7 +1749,7 @@ still see it only as the shooter's `is_shooting` animation.
   a PARENA mod (`PARENA/stdlib/shankpit/buggy_rules.prn`, generated into `packages/simulation/buggy_rules.c`,
   `make regen-buggy-rules`). Defaults reproduce the old constants (240-tick run: 759.6 vs 759.8 units); a different
   mod changes the buggy (verified: a 2x top-speed mod). Fixed-point permille, so it is deterministic.
-- **Lighting (same sprint).** Map boxes are lit per pixel: flashlights are Gaussian spot lights (no cone edge, the
+- **Lighting (same sprint).** Map boxes are lit per pixel: spot lights (none in the game since the bow took the flashlight's place) are Gaussian (no cone edge, the
   beam mesh fades with no hard rim), IPS/HPS fixtures are point lights that light big walls properly. Pause menu
   has an **AMBIENT LIGHT** slider (LEFT/RIGHT, persisted in `shankpit_display.cfg`, mapping is PARENA
   `ambient_rules.prn`).
@@ -1880,7 +1880,7 @@ gets, built at load time from its own boxes (nothing extra is stored, so moving 
 - **Limits:** the live registry's ZOMBIES level (nextown_ZOMBIES, id 111) does not carry `"terrain"` yet, so online
   play still shows the grid until that level is re-saved with it (IDUNA keeps unknown export keys as extras, so no IDUNA
   change is needed). The offline baked copy has it. NOCK has no toggle for it yet. Props placed at a fixed y = 0 out in
-  the hills (other than trees) are not lifted onto them. Street lamps and the flashlight do not light the ground.
+  the hills (other than trees) are not lifted onto them. Street lamps do not light the ground.
 
 ## City traffic and stop signs (2026-12-19)
 
@@ -1929,7 +1929,7 @@ day/night, citizens or birds (that is the ZOMBIES sandbox). Logic: `witness_ai_s
 (`make test-witness-ai-zombies` drives it to wave 3). Honest limits: offline only, no score/leaderboard, no
 dedicated game-over screen beyond the HUD line, tuning numbers are first guesses.
 
-**Guns are ground items (card #487).** You start with the knife and flashlight only; 12 guns (colour-coded boxes
+**Guns are ground items (card #487).** You start with the knife and the bow only; 12 guns (colour-coded boxes
 with a light beam) lie in a ring around the spawn, and a killed zombie has a 35% chance to leave one (magnum 30 /
 AR 25 / shotgun 20 / katana 10 / sniper 10 / missile 5). Walk over one to take it: it is equipped with a full
 magazine, and number keys only select weapons you own. Logic: `packages/simulation/gun_items.c`

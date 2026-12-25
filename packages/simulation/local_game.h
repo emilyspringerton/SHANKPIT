@@ -2503,12 +2503,52 @@ static void explode_splash(float ex, float ey, float ez, unsigned char scene_id,
     }
 }
 
+#define ARROW_STUCK -1      /* Projectile.bounces_left of an arrow that ended in a wall: the client leaves it there */
+/* One tick of an arrow's flight. It goes nine units a tick, so what it meets is looked for all along the way, with the same bodies a
+ * bullet meets (check_hit_location, or the host's own shape), the nearest first and none behind a wall. */
+static void arrow_fly(Projectile *p, unsigned int now_ms) {
+    p->vy -= p->gravity;
+    float len = sqrtf(p->vx * p->vx + p->vy * p->vy + p->vz * p->vz), hx, hy, hz, nx, ny, nz, best = len;
+    if (len < 0.001f) { p->active = 0; return; }
+    float dx = p->vx / len, dy = p->vy / len, dz = p->vz / len;
+    int wall = trace_map(p->x, p->y, p->z, p->x + p->vx, p->y + p->vy, p->z + p->vz, &hx, &hy, &hz, &nx, &ny, &nz), who = -1, part = 0;
+    if (wall) best = sqrtf((hx - p->x) * (hx - p->x) + (hy - p->y) * (hy - p->y) + (hz - p->z) * (hz - p->z));
+    PlayerState *owner = p->owner_id >= 0 && p->owner_id < MAX_CLIENTS && local_state.players[p->owner_id].active ? &local_state.players[p->owner_id] : NULL;
+    for (int t = 0; t < MAX_CLIENTS; t++) {
+        PlayerState *q = &local_state.players[t];
+        if (!q->active || q->state == STATE_DEAD || t == p->owner_id || q->scene_id != p->scene_id || (owner && phys_is_friendly(owner, q))) continue;
+        float at = (q->x - p->x) * dx + (q->y + 3.0f - p->y) * dy + (q->z - p->z) * dz; int got;
+        if (q->body_scale < 0.0f) { at = 0.0f; got = g_phys_body_ray_hook ? g_phys_body_ray_hook(q, p->x, p->y, p->z, dx, dy, dz, &at) : 0; }
+        else got = at > 0.0f && at <= best ? check_hit_location(p->x, p->y, p->z, dx, dy, dz, q) : 0;
+        if (got > 0 && at <= best) { best = at; who = t; part = got; }
+    }
+    if (who >= 0) {
+        PlayerState *q = &local_state.players[who];
+        int damage = part == 2 && q->shield <= 0 ? p->damage * bow_head_pct() / 100 : p->damage;
+        p->x += dx * best; p->y += dy * best; p->z += dz * best; p->active = 0;
+        if (!owner) { apply_projectile_damage(NULL, q, damage, now_ms, p->vx, p->vz); return; }
+        owner->hit_feedback = damage > p->damage ? 20 : 10;
+        if (g_phys_weapon_hit_hook) damage = g_phys_weapon_hit_hook(owner, q, WPN_BOW, damage, now_ms);
+        katana_apply_damage(owner, q, damage, owner->hit_feedback, now_ms, mode_respawn_delay_ms(local_state.game_mode));
+        combat_text_note_damage(owner, damage, now_ms);
+        return;
+    }
+    if (wall) {      /* chests, trees, pumps, people of the host's own: whatever a shot finds between here and the wall */
+        if (g_phys_map_hitscan_hook) g_phys_map_hitscan_hook((int)p->scene_id, p->x, p->y, p->z, dx, dy, dz, WPN_BOW);
+        p->x = hx; p->y = hy; p->z = hz; p->bounces_left = ARROW_STUCK; p->active = 0;
+        return;
+    }
+    p->x += p->vx; p->y += p->vy; p->z += p->vz;
+    if (p->x > 4000 || p->x < -4000 || p->z > 4000 || p->z < -4000 || p->y < -100.0f) p->active = 0;
+}
+
 static void update_projectiles(unsigned int now_ms) {
     for (int i=0; i<MAX_PROJECTILES; i++) {
         Projectile *p = &local_state.projectiles[i];
         if (!p->active) continue;
 
         phys_set_scene(p->scene_id);
+        if (p->weapon == WPN_BOW) { arrow_fly(p, now_ms); continue; }
 
         /* gravity -- the AR grenade's arc (Projectile.gravity, 0 for every other weapon so their
            shots stay dead straight exactly as before). Applied before the step so the tick's own

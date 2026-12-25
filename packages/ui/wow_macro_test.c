@@ -227,11 +227,11 @@ static void test_weapons(void) {
     CHECK(strcmp(wow_weapon_name(WOW_WEAPON_COUNT + 99), "?") == 0, "an unknown id invented a name");
     CHECK(wow_weapon_from_slot(1) == wow_weapons[0].id, "slot 1 is not the first weapon");
     CHECK(wow_weapon_from_slot(0) == -1 && wow_weapon_from_slot(10) == -1, "an invalid slot resolved");
-    CHECK(wow_weapon_from_slot(7) == wow_weapon_from_name("flashlight") &&
+    CHECK(wow_weapon_from_slot(7) == wow_weapon_from_name("bow") &&
           wow_weapon_from_slot(8) == wow_weapon_from_name("hammer") &&
           wow_weapon_from_slot(9) == wow_weapon_from_name("spraycan"),
-          "slots 7/8/9 disagree with the engine's flashlight/hammer/spraycan");
-    CHECK(wow_weapon_from_name("flashlight") >= 0 && wow_weapon_from_name("hammer") >= 0 &&
+          "slots 7/8/9 disagree with the engine's bow/hammer/spraycan");
+    CHECK(wow_weapon_from_name("bow") >= 0 && wow_weapon_from_name("hammer") >= 0 &&
           wow_weapon_from_name("spraycan") >= 0, "a trailing-comment WPN_ define fell out of the table");
 }
 

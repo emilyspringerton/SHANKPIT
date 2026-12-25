@@ -352,13 +352,10 @@ typedef struct {
 #define WPN_SNIPER 4
 #define WPN_KATANA 5
 #define WPN_MISSILE 6
-#define WPN_FLASHLIGHT 7 /* founder real-time: "can we add a weapon 7 ... a flashlight - use a
-                             cone with a shader - at night in shankpit it gets dark." A pure
-                             utility slot, not a combat weapon (0 damage, no ammo) -- see
-                             update_weapons()'s own early-return for WPN_FLASHLIGHT in physics.h.
-                             The beam itself (a real GLSL-shaded cone) and the local world-
-                             brightening it does are both client-side-only, see apps/lobby's own
-                             draw_flashlight_beam/flashlight_box_boost. */
+#define WPN_BOW 7 /* founder 2026-12-25: "can we add bow and arrow on 7 instead of the flashlight?" Hold fire and it
+                     draws, let go and it shoots, as hard as it was drawn; the right button brings it to half draw and
+                     holds it there. The arrow flies (Projectile), drops, and stays in what it hits. Numbers: PARENA
+                     stdlib/shankpit/bow_rules.prn; host: bow_tick (physics.h), arrow_fly (local_game.h). */
 
 #define WPN_HAMMER 8 /* card #447: a heavy melee tool. Slow swing, big player damage, and it is the one weapon
                          made for DEMOLITION: a swing also strikes the wall in front of you (reach
@@ -366,7 +363,7 @@ typedef struct {
                          brick_rules.prn multiplying its damage against masonry. No ammo, no reload. */
 
 #define WPN_SPRAYCAN 9 /* founder real-time 2026-10-15: "a spray can ... as weapon 9; [] toggles through the
-                           paint colors". Pure utility slot like the flashlight: 0 damage, no reload. Fire
+                           paint colors". Pure utility slot: 0 damage, no reload. Fire
                            (hold) sprays a cone of paint (client-side decals, packages/world/spraypaint.h);
                            BTN_PAINT_NEXT/PREV cycle the colour. The selected colour index lives in
                            ammo[WPN_SPRAYCAN] (ammo_max 0) so it already rides NetPlayer.ammo to every
@@ -850,7 +847,7 @@ static const WeaponStats WPN_STATS[MAX_WEAPONS] = {
     {WPN_SNIPER,  101, 52, 1, 0.0f,  5},
     {WPN_KATANA,   40, 28, 1, 0.0f,  0},
     {WPN_MISSILE, 130, 95, 1, 0.0f,  3},
-    {WPN_FLASHLIGHT, 0, 1, 0, 0.0f,  0},
+    {WPN_BOW,    110, 24, 1, 0.0f,  12},   /* at full draw; the rest is bow_rules.prn's */
     {WPN_HAMMER,  70, 42, 1, 0.0f,  0},
     {WPN_SPRAYCAN, 0, 1, 0, 0.0f,  0}
 };
@@ -1212,6 +1209,7 @@ typedef struct {
     int health_max;             /* this body's own maximum health; 0 = the ordinary one (BIG_O's hero has his own) */
     unsigned int spray_heal_ms; /* when the spray can last gave health */
     SwordState sword;           /* the katana: not on the wire but for NetPlayer.sword, what others see of it */
+    int bow_draw, bow_pulled;   /* the bow: ticks drawn, and was the trigger held last tick. sword.seen carries the draw to the others */
     int swims;                  /* 0 dry, 1 wading, 2 swimming (physics.h g_phys_water_hook); local sim only */
     int in_cover;               /* the cover key; local sim only */
     CoverState cover;

@@ -372,7 +372,7 @@ char * words_page_2(int i __attribute__((unused)), int l __attribute__((unused))
     return say_in(l, "LAUNCHER", "LANZACOHETES", "ROQUETTES", "WERFER", "FOGUETES", "火箭筒", "火箭筒", "ロケラン", "로켓포", "จรวด", "RỐC KÉT", "ROKET", "रॉकेट");
     } else {
     if ((i == 73)) {
-    return say_in(l, "FLASHLIGHT", "LINTERNA", "LAMPE", "TASCHENLAMPE", "LANTERNA", "手电筒", "手電筒", "懐中電灯", "손전등", "ไฟฉาย", "ĐÈN PIN", "SENTER", "टॉर्च");
+    return say_in(l, "BOW", "ARCO", "ARC", "BOGEN", "ARCO", "弓", "弓", "弓", "활", "ธนู", "CUNG", "BUSUR", "धनुष");
     } else {
     if ((i == 74)) {
     return say_in(l, "HAMMER", "MARTILLO", "MARTEAU", "HAMMER", "MARTELO", "锤子", "鎚子", "ハンマー", "망치", "ค้อน", "BÚA", "PALU", "हथौड़ा");

@@ -70,7 +70,7 @@ BTN_RELOAD = 8
 STATE_ALIVE = 0
 STATE_DEAD = 1
 
-WPN_KNIFE, WPN_MAGNUM, WPN_AR, WPN_SHOTGUN, WPN_SNIPER, WPN_KATANA, WPN_MISSILE, WPN_FLASHLIGHT = range(8)
+WPN_KNIFE, WPN_MAGNUM, WPN_AR, WPN_SHOTGUN, WPN_SNIPER, WPN_KATANA, WPN_MISSILE, WPN_BOW = range(8)
 
 # Real WPN_STATS table (protocol.h) -- (dmg, rof, cnt). Used for the same per-weapon lethality
 # score apps2/emily-bot/observation.go's own weaponLethality table computes.
@@ -82,14 +82,14 @@ WPN_STATS = {
     WPN_SNIPER:  (101, 52, 1),
     WPN_KATANA:  (40, 28, 1),
     WPN_MISSILE: (130, 95, 1),
-    WPN_FLASHLIGHT: (0, 1, 0),
+    WPN_BOW: (110, 24, 1),
 }
 _RAW_LETHALITY = {w: (dmg * cnt / rof) for w, (dmg, rof, cnt) in WPN_STATS.items()}
 _MAX_LETHALITY = max(_RAW_LETHALITY.values())
 WEAPON_LETHALITY = {w: v / _MAX_LETHALITY for w, v in _RAW_LETHALITY.items()}
 
 WEAPON_MAX_AMMO = {WPN_KNIFE: 0, WPN_MAGNUM: 8, WPN_AR: 30, WPN_SHOTGUN: 8, WPN_SNIPER: 5,
-                   WPN_KATANA: 0, WPN_MISSILE: 3, WPN_FLASHLIGHT: 0}
+                   WPN_KATANA: 0, WPN_MISSILE: 3, WPN_BOW: 12}
 
 
 # --- ctypes wire structures, self-verifying (same real convention BRAWLPIT's own rl_env_packet.py
