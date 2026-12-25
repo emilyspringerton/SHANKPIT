@@ -25,8 +25,6 @@ int tape_turn(int, int, int, int);
 int tape_jumped(int, int);
 int tape_buttons(int, int, int, int, int, int, int, int, int);
 int tape_over(int);
-int tape_rows();
-int tape_top(int, int, int);
 int tape_act_started();
 int tape_act_saved();
 int tape_act_played();
@@ -125,16 +123,6 @@ int tape_over(int dead_ms __attribute__((unused))) {
     } else {
     return 0;
     }
-}
-
-int tape_rows(void) {
-    return 7;
-}
-
-int tape_top(int top __attribute__((unused)), int d __attribute__((unused)), int count __attribute__((unused))) {
-    int t __attribute__((unused)) = (top + d);
-    int last __attribute__((unused)) = ((count > tape_rows()) ? (count - tape_rows()) : 0);
-    return ((t < 0) ? 0 : ((t > last) ? last : t));
 }
 
 int tape_act_started(void) {

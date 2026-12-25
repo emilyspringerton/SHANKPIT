@@ -1,15 +1,20 @@
 /* apps/lobby/src/run_tape_host.h -- the client's end of the run tape (packages/simulation/bigo_tape.h): every BIG_O run you play is
- * recorded, RUNS on the menu lists them, and a click plays one. Included once, by main.c, after BIG_O's own host.
+ * recorded, RUNS on the menu lists them (run_shelf.h), and one you pick plays, with a video's controls over it (run_player.h). Included
+ * once, by main.c, after BIG_O's own host.
  *
  * Playing a tape is BIG_O without a game in it: the city is built from the tape's seed, the simulation is not called, and once a
  * frame the tape writes local_state and g_bigo for the ordinary renderer, HUD and sounds. So whatever draws a run draws a tape,
- * the broadcast cameras (F3) and the video they make (F2: a clean picture, no HUD, into an mp4 beside the tape) included. The
- * wheel still zooms. SPACE holds it, ESC goes back; on Android a tap and the Back key. */
+ * the broadcast cameras (F3) and the video they make (F2: a clean picture, no HUD, into an mp4 beside the tape) included.
+ *
+ * GOING SOMEWHERE (tape_goto): bigo_reel.h puts the tape there; here the city is built again round where it stood, whole, the shots
+ * by then make their holes again without a sound, and what was falling, burning or flying about is cleared away. */
 #ifndef SHANKPIT_RUN_TAPE_HOST_H
 #define SHANKPIT_RUN_TAPE_HOST_H
-
-#define RUNS_MAX 512
-static struct { int open, top, sel, n; unsigned at; char msg[64]; BigoTapeInfo t[RUNS_MAX]; } g_runs;
+#include "../../../packages/simulation/bigo_reel.h"
+int rp_ahead_us(void); int rp_speeds(void); int rp_speed(int); int rp_speed_normal(void); int rp_speed_step(int, int); int rp_skip_ms(int); int rp_hide_ms(void); int rp_tap_ms(void); int rp_tap_side(int, int);
+int rp_tap(int, int, int, int); int rp_drag_ms(void); int rp_bar_ms(int, int, int); int rp_bar_px(int, int, int); int rp_resume(int, int); int rp_watched_pm(int, int); int rp_heat_bars(void);
+int rp_picture_w(void); int rp_picture_h(void); int rp_picture_first_ms(void); int rp_picture_worth(int, int, int, int);
+int rl_before(int, int, int, int, int, int, int); int rl_scroll_max(int, int, int); int rl_fling(int, int); int rl_sorts(void);
 
 /* ---- recording ---- */
 static void tape_record_start(unsigned seed, unsigned now_ms) {
@@ -45,59 +50,112 @@ static void tape_on_blast(float x, float y, float z, float radius, int damage, i
 static void tape_on_boom(float x, float y, float z, float radius, int weapon) { if (g_fx_explosion_hook) g_fx_explosion_hook(x, y, z, radius, weapon); }
 static const BigoTapeStage TAPE_STAGE = { tape_on_built, tape_on_hit, tape_on_blast, tape_on_boom };
 
-static void runs_open_list(void) {
-    g_runs.n = bigo_tape_list(BIGO_TAPE_DIR, g_runs.t, RUNS_MAX);
-    g_runs.open = 1; g_runs.at = SDL_GetTicks();
-    if (g_runs.sel >= g_runs.n) g_runs.sel = g_runs.n ? g_runs.n - 1 : 0;
-    g_runs.top = tape_top(g_runs.top, 0, g_runs.n);
-}
+static void runs_open_list(void); static void run_seen_keep(const char *file, int ms); static void run_picture_forget(const char *file);
 static void broadcast_set(int on);
-static void tape_play_stop(void) {
-    if (!g_tape.on) return;
+/* ---- the clock ---- */
+static int tape_len(void) { const BigoReel *r = bigo_reel(); return g_tape.ms > 0 ? g_tape.ms : r->len > 0 ? r->len : r->read_ms > g_tape.pos ? r->read_ms : g_tape.pos; }
+/* filming (F2): the run goes on by exactly one frame of video for every picture, however long the picture took, so a clip is smooth
+ * from any machine. A fast one waits; a slow one takes longer than the run did. film: the cameras' clock, never ahead of the real one.
+ * How far on the clock went, ms */
+static double tape_step(unsigned *now_ms) {
+    unsigned was = g_tape.last;
+    if (g_stream_on && g_stream.fps >= 1 && tape_moving()) {
+        if (g_tape.film <= 0.0) { g_tape.film = (double)*now_ms; g_tape.film_lag = 0; }
+        g_tape.film += 1000.0 / g_stream.fps;
+        unsigned due = (unsigned)g_tape.film + 1u + g_tape.film_lag;
+        if (*now_ms < due) { SDL_Delay(due - *now_ms); *now_ms = SDL_GetTicks(); } else g_tape.film_lag += *now_ms - due;
+        g_tape.last = *now_ms;
+        return 1000.0 / g_stream.fps;
+    }
+    g_tape.film = 0.0; g_tape.last = *now_ms;
+    unsigned dt = was ? *now_ms - was : 0u;
+    return dt > 250u ? 250.0 : (double)dt;               /* the machine stopped to think: the run did not */
+}
+
+/* ---- going somewhere ---- */
+static void tape_quiet_hit(float ox, float oy, float oz, float dx, float dy, float dz, int weapon) { tape_on_hit(ox, oy, oz, dx, dy, dz, weapon); }
+static void tape_quiet_blast(float x, float y, float z, float radius, int damage, int weapon, int quiet) { (void)quiet; if (g_bigo_prev_blast) g_bigo_prev_blast(SCENE_CUSTOM_LEVEL, x, y, z, radius, damage, weapon); }
+static const BigoTapeStage TAPE_QUIET = { NULL, tape_quiet_hit, tape_quiet_blast, NULL };
+/* what only the picture had: falling, burning, flying about */
+static void tape_clear_air(void) {
+    if (g_rd_ready) ragdoll_pool_clear(&g_rd_pool);
+    for (int i = 0; i < MAX_CLIENTS; i++) { g_rd_slot[i] = -1; g_sfx[i].prev_shield = -1; g_sfx[i].prev_alive = 0; }
+    for (int i = 0; i < FX_BLAST_MAX; i++) g_fx_blast[i].active = 0;
+    for (int i = 0; i < SHARD_MAX; i++) g_shards[i].life = 0.0f;
+    for (int i = 0; i < MAX_TRAILS; i++) trails[i].life = 0.0f;
+    brick_debris_clear(&g_brick_debris); if (g_brick_bodies_ready) bb_clear(&g_brick_bodies);
+    g_pack_gone_ms = 0; death_cam_blend = 0.0f;
+}
+/* full: the holes in the walls and the fallen too. While a finger is on the bar it is only a look */
+static void tape_goto(int ms, int full) {
+    float x, z; int len = tape_len(); unsigned now = SDL_GetTicks();
+    if (ms > len - 40) ms = len - 40;
+    if (ms < 0) ms = 0;
+    if (!bigo_reel_goto(ms, &g_bigo_city, &x, &z)) return;
+    audio_hush(1);
+    tape_clear_air(); bullet_hole_clear(&g_bullet_holes);
+    bigo_city_apply(x, z, 0);
+    if (full) { bigo_reel_harm(ms, x, z, &TAPE_QUIET); brick_debris_clear(&g_brick_debris); if (g_brick_bodies_ready) bb_clear(&g_brick_bodies); }
+    g_tape.at = (double)ms; g_tape.pos = ms; g_tape.placed = 0; g_tape.over = 0; g_tape.film = 0.0;
+    bigo_tape_play(ms, now, &local_state, &g_bigo, &g_bigo_city, &g_tape.h, &TAPE_STAGE);
+    if (full) { Uint64 t0 = SDL_GetPerformanceCounter(), most = SDL_GetPerformanceFrequency() / 40u; rd_frame(1.0f); for (int k = 0; k < 45 && SDL_GetPerformanceCounter() - t0 < most; k++) ragdoll_pool_step(&g_rd_pool, 1000.0 / 62.0); }      /* whoever had fallen has fallen, or nearly */
+    if (!g_bigo.music_going != (bigo_music_track() != 6)) bigo_music_again();
+    audio_hush(0);
+}
+
+/* ---- playing ---- */
+static void tape_put_away(void) {                         /* where you were is kept; the world is nobody's */
+    char f[80]; snprintf(f, sizeof f, "%s.tape", g_tape.file);
+    run_seen_keep(f, g_tape.over ? tape_len() : g_tape.pos);
     broadcast_set(0);                                     /* and the clip, if one is being made */
-    bigo_tape_close();
+    bigo_tape_close(); bigo_reel_close();
     bigo_leave();
     g_tape.on = 0;
+    audio_hold(0); audio_mute(0); SDL_ShowCursor(SDL_ENABLE);
+}
+static void tape_play_stop(void) {
+    if (!g_tape.on) return;
+    tape_put_away();
     app_state = STATE_LOBBY;
     SDL_SetRelativeMouseMode(SDL_FALSE);
     setup_lobby_2d();
     runs_open_list();
 }
-static int tape_play_start(const BigoTapeInfo *t) {
-    char path[128]; unsigned seed = 0;
+static void play_awake(void); static void play_begin(int from);
+/* 1 = it plays. If not, *why says so. from: where to begin, ms */
+static int tape_play_start(const BigoTapeInfo *t, int from, const char **why) {
+    char path[128]; unsigned seed = 0; int speed = g_tape.speed, cam = g_tape.cam, clean = g_tape.clean, mute = g_tape.mute, kept = g_tape.last != 0;
     snprintf(path, sizeof path, "%s/%.63s", BIGO_TAPE_DIR, t->file);
-    g_runs.msg[0] = 0;
-    if (!bigo_tape_open(path, &seed)) { snprintf(g_runs.msg, sizeof g_runs.msg, "THIS ONE CANNOT BE READ"); return 0; }
+    if (!bigo_tape_open(path, &seed) || !bigo_reel_open(path, t->ms)) { bigo_tape_close(); *why = "THIS ONE CANNOT BE READ"; return 0; }
     memset(&g_tape, 0, sizeof g_tape);
-    g_tape.on = 1; g_tape.ms = t->ms;
+    g_tape.on = 1; g_tape.ms = t->ms > 0 ? t->ms : 0;
+    g_tape.speed = rp_speed_normal(); (void)speed;
+    if (kept) { g_tape.cam = cam; g_tape.clean = clean; g_tape.mute = mute; }      /* the next one is watched as the last was */
     snprintf(g_tape.file, sizeof g_tape.file, "%.*s", (int)strcspn(t->file, "."), t->file);
+    {   char b[160]; FILE *f; bigo_tape_beside(path, BIGO_TAPE_PICTURE, b, (int)sizeof b); f = fopen(b, "rb"); g_tape.picture = f != NULL; if (f) fclose(f); }
     app_state = STATE_GAME_LOCAL;
-    if (!lobby_start_bigo_mode(seed)) { bigo_tape_close(); g_tape.on = 0; app_state = STATE_LOBBY; snprintf(g_runs.msg, sizeof g_runs.msg, "ITS CITY WOULD NOT BUILD"); return 0; }
+    if (!lobby_start_bigo_mode(seed)) { bigo_tape_close(); bigo_reel_close(); g_tape.on = 0; app_state = STATE_LOBBY; *why = "ITS CITY WOULD NOT BUILD"; return 0; }
     for (int i = 1; i < MAX_CLIENTS; i++) local_state.players[i].active = 0;
     witness_ai_puppets(1);                                /* the new world put its own people back */
-    g_runs.open = 0;
-    g_tape.t0 = SDL_GetTicks();
+    SDL_SetRelativeMouseMode(SDL_FALSE);
+    audio_hold(0); audio_mute(g_tape.mute);
+    if (g_tape.cam == 2) { broadcast_set(1); g_camrig.auto_cut = 1; }
     death_cam_blend = 0.0f;
     glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(75.0, (float)VIRTUAL_W / (float)VIRTUAL_H, 0.1, Z_FAR);
     glMatrixMode(GL_MODELVIEW); glEnable(GL_DEPTH_TEST);
+    if (from > 0) tape_goto(from, 1);
+    play_begin(from);
     return 1;
-}
-/* filming (F2): the run goes on by exactly one frame of video for every picture, however long the picture took, so a clip is smooth
- * from any machine. A fast one waits; a slow one takes longer than the run did. film: the cameras' clock, never ahead of the real one */
-static unsigned tape_film(unsigned now_ms) {
-    if (!g_stream_on || g_tape.held || g_stream.fps < 1) { g_tape.film = 0.0; return now_ms; }
-    if (g_tape.film <= 0.0) { g_tape.film = (double)now_ms; g_tape.film_from = g_tape.film - g_tape.pos; g_tape.film_lag = 0; }
-    g_tape.film += 1000.0 / g_stream.fps;
-    unsigned due = (unsigned)g_tape.film + 1u + g_tape.film_lag;
-    if (now_ms < due) { SDL_Delay(due - now_ms); now_ms = SDL_GetTicks(); } else g_tape.film_lag += now_ms - due;
-    g_tape.t0 = now_ms - (unsigned)(g_tape.film - g_tape.film_from);
-    return now_ms;
 }
 /* once a frame, in place of the simulation */
 static void tape_play_frame(unsigned now_ms) {
-    now_ms = tape_film(now_ms);
-    if (g_tape.held) g_tape.t0 = now_ms - (unsigned)g_tape.pos;
-    g_tape.pos = (int)(now_ms - g_tape.t0);
+    double step = tape_step(&now_ms);
+    {   Uint64 t0 = SDL_GetPerformanceCounter(), most = SDL_GetPerformanceFrequency() * (Uint64)rp_ahead_us() / 1000000u;      /* the reader that runs ahead */
+        while (bigo_reel_step() && SDL_GetPerformanceCounter() - t0 < most) { } }
+    if (SDL_GetRelativeMouseMode()) SDL_SetRelativeMouseMode(SDL_FALSE);
+    if (g_broadcast_on != (g_tape.cam == 2)) g_tape.cam = g_broadcast_on ? 2 : 0;      /* F3 */
+    if (tape_moving()) g_tape.at += step * (double)rp_speed(g_tape.speed) * 0.001;
+    g_tape.pos = (int)g_tape.at;
     GunWas guns[MAX_CLIENTS];
     int men_were = g_bigo.men_shots, packs_were = g_bigo.packs_taken;
     float zoom_was = g_tape.h.zoom;
@@ -105,142 +163,67 @@ static void tape_play_frame(unsigned now_ms) {
     offline_guns_before(guns);
     int more = bigo_tape_play(g_tape.pos, now_ms, &local_state, &g_bigo, &g_bigo_city, &g_tape.h, &TAPE_STAGE);
     cam_yaw = norm_yaw_deg(g_tape.h.cam_yaw); cam_pitch = g_tape.h.cam_pitch;
-    if (!g_tape.placed || fabsf(g_tape.h.zoom - zoom_was) > 0.004f) {   /* they zoomed: so do we. Otherwise the wheel is yours */
-        lobby_cv_ensure();
+    lobby_cv_ensure();
+    if (g_tape.cam == 1) { cam_pitch = (float)mouse_drag_exit_pitch_mdeg((int)(cam_pitch * 1000.0f)) * 0.001f; if (g_cv.fp || !g_cv.arm_milli) { camview_sync_flag(&g_cv, 1); g_cv.arm_milli = g_cv.target_milli = 15000; } }      /* from behind, however it was played; the wheel still zooms */
+    else if (!g_tape.placed || fabsf(g_tape.h.zoom - zoom_was) > 0.004f) {   /* they zoomed: so do we. Otherwise the wheel is yours */
         camview_sync_flag(&g_cv, g_tape.h.zoom > 0.0f);
         if (g_tape.h.zoom > 0.0f) g_cv.arm_milli = g_cv.target_milli = (int)(g_tape.h.zoom * 1000.0f);
     }
+    g_cv_smooth_valid = 0;                                /* the camera stands where these angles put it: what lagged behind was the last picture's */
     p->third_person = g_cv.fp || p->in_vehicle || p->state != STATE_ALIVE ? p->third_person : 1;
     if (g_cv.fp && p->state == STATE_ALIVE && !p->in_vehicle) p->third_person = 0;
     g_cv.written_flag = p->third_person ? 1 : 0;
     if (!g_tape.placed) { snapshot_prev_players(); g_tape.placed = 1; return; }
     render_prev_players[0] = *p;                          /* it is where it is: nothing left to blend */
-    if (!g_tape.held) { offline_guns_heard(guns); bigo_frame_heard(now_ms, men_were, packs_were); }
-    if (!more) tape_play_stop();
-}
-static int tape_play_key(SDL_Keycode k) {
-    if ((k >= SDLK_F2 && k <= SDLK_F5) || k == SDLK_LEFTBRACKET || k == SDLK_RIGHTBRACKET || k == SDLK_COMMA || k == SDLK_PERIOD) return 0;   /* the broadcast cameras and the stream: a clip for the trailer */
-    if (k == SDLK_ESCAPE || k == SDLK_BACKSPACE) tape_play_stop();
-    else if (k == SDLK_SPACE) g_tape.held = !g_tape.held;
-    return 1;                                             /* nobody is playing: the rest do nothing */
-}
-#ifdef SHANKPIT_TOUCH
-#define TAPE_KEYS "TAP: %s    BACK KEY: LEAVE"
-/* a finger on the picture holds it; there is no stick and no trigger here */
-static int tape_play_touch(const SDL_Event *e) {
-    if (!g_tape.on) return 0;
-    if (e->type == SDL_FINGERDOWN) g_tape.held = !g_tape.held;
-    return e->type == SDL_FINGERDOWN || e->type == SDL_FINGERUP || e->type == SDL_FINGERMOTION ||
-           (e->type == SDL_MOUSEMOTION && e->motion.which == SDL_TOUCH_MOUSEID) ||
-           ((e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP) && e->button.which == SDL_TOUCH_MOUSEID);
-}
-#else
-#define TAPE_KEYS "SPACE: %s    ESC: BACK"
-#endif
-/* a line at the bottom for the first seconds, and while it is held; the picture is clean in between */
-static void tape_play_hud(void) {
-    char s[512], k[64]; int at = g_tape.pos / 1000, all = g_tape.ms / 1000;
-    if (!g_tape.on || g_broadcast_on || (g_tape.pos > 3000 && !g_tape.held)) return;
-    snprintf(k, sizeof k, TAPE_KEYS, g_tape.held ? "PLAY" : "HOLD");
-    if (g_tape.ms > 0) snprintf(s, sizeof s, "%s %d:%02d / %d:%02d    %s", tr(g_tape.held ? "HELD" : "REPLAY"), at / 60, at % 60, all / 60, all % 60, tr(k));
-    else snprintf(s, sizeof s, "%s %d:%02d    %s", tr(g_tape.held ? "HELD" : "REPLAY"), at / 60, at % 60, tr(k));
-    setup_lobby_2d();
-    glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    float w = lang_width(s, 2.6f) + 32.0f; if (w < 520.0f) w = 520.0f;
-    glColor4f(0.02f, 0.03f, 0.06f, 0.75f); glRectf(640.0f - w * 0.5f, 118.0f, 640.0f + w * 0.5f, 152.0f);
-    glColor3f(1.0f, 0.85f, 0.3f); draw_string(s, 656.0f - w * 0.5f, 140.0f, 2.6f);
-    glDisable(GL_BLEND);
+    if (tape_moving()) { offline_guns_heard(guns); bigo_frame_heard(now_ms, men_were, packs_were); }
+    if (!more && !g_tape.over) { g_tape.over = 1; g_tape.drag = 0; play_awake(); }      /* the end: it stands still, and asks what next */
 }
 
-/* ---- the list ---- */
-#define RUNS_X 120.0f
-#define RUNS_W 1040.0f
-#define RUNS_TOP 560.0f
-#define RUNS_H 52.0f
-#define RUNS_GAP 60.0f
-static float runs_row_y(int row) { return RUNS_TOP - RUNS_GAP * (float)row; }
-enum { RUNS_BACK = -2, RUNS_NEWER = -3, RUNS_OLDER = -4, RUNS_NONE = -1 };
-static int runs_hit(float x, float y) {
-    float foot = runs_row_y(tape_rows()) - 14.0f;
-    if (y >= foot && y <= foot + RUNS_H) {
-        if (x >= RUNS_X && x <= RUNS_X + 200.0f) return RUNS_BACK;
-        if (g_runs.n > tape_rows() && x >= RUNS_X + RUNS_W - 420.0f && x <= RUNS_X + RUNS_W - 220.0f) return RUNS_NEWER;
-        if (g_runs.n > tape_rows() && x >= RUNS_X + RUNS_W - 200.0f && x <= RUNS_X + RUNS_W) return RUNS_OLDER;
+/* ---- its picture on the shelf ---- */
+static int run_picture_worth(const PlayerState *me) {
+    float s = sinf(cam_yaw * 0.0174533f), c = cosf(cam_yaw * 0.0174533f); int n = 0, near_ = 0, boss = 0;
+    #define AHEAD_(X, Z, D) ((((X) - me->x) * -s + ((Z) - me->z) * -c) > 0.62f * (D))
+    for (int i = 1; i < MAX_CLIENTS; i++) {
+        const PlayerState *p = &local_state.players[i]; if (!p->active || p->state == STATE_DEAD) continue;
+        float dx = p->x - me->x, dz = p->z - me->z, d = sqrtf(dx * dx + dz * dz);
+        if (d < 90.0f && d > 3.0f && AHEAD_(p->x, p->z, d)) { n++; near_ += d < 28.0f; }
     }
-    for (int row = 0; row < tape_rows() && g_runs.top + row < g_runs.n; row++)
-        if (x >= RUNS_X && x <= RUNS_X + RUNS_W && y >= runs_row_y(row) && y <= runs_row_y(row) + RUNS_H) return g_runs.top + row;
-    return RUNS_NONE;
+    if (bigo_rig_fighting(&g_bigo.rig)) { float d = hypotf(g_bigo.rig.x - me->x, g_bigo.rig.z - me->z); boss |= d < 150.0f && AHEAD_(g_bigo.rig.x, g_bigo.rig.z, d); }
+    if (bigo_duck_fighting(&g_bigo.duck)) { float d = hypotf(g_bigo.duck.x - me->x, g_bigo.duck.z - me->z); boss |= d < 150.0f && AHEAD_(g_bigo.duck.x, g_bigo.duck.z, d); }
+    #undef AHEAD_
+    return rp_picture_worth(n, near_, boss, me->state == STATE_DEAD);
 }
-static void runs_move(int d) {
-    if (!g_runs.n) return;
-    g_runs.sel += d;
-    if (g_runs.sel < 0) g_runs.sel = 0;
-    if (g_runs.sel >= g_runs.n) g_runs.sel = g_runs.n - 1;
-    if (g_runs.sel < g_runs.top) g_runs.top = g_runs.sel;
-    if (g_runs.sel >= g_runs.top + tape_rows()) g_runs.top = g_runs.sel - tape_rows() + 1;
-    g_runs.top = tape_top(g_runs.top, 0, g_runs.n);
+/* the picture as it is now, small, into a file any viewer opens */
+static int run_picture_take(const char *tape) {
+    const int W = rp_picture_w(), H = rp_picture_h(), w = g_vp_w, h = g_vp_h; char path[160]; int ok = 0;
+    unsigned char *px = w >= W && h >= H ? (unsigned char *)malloc((size_t)w * (size_t)h * 4u) : NULL, *out = (unsigned char *)malloc((size_t)(W * H) * 3u);
+    if (px && out) {
+        glPixelStorei(GL_PACK_ALIGNMENT, 1); glReadPixels(g_vp_x, g_vp_y, w, h, GL_RGBA, GL_UNSIGNED_BYTE, px);
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {      /* a few of the pixels that go into each */
+            int x0 = x * w / W, x1 = (x + 1) * w / W, y0 = y * h / H, y1 = (y + 1) * h / H, sx = (x1 - x0 + 3) / 4, sy = (y1 - y0 + 3) / 4, sum[3] = { 0, 0, 0 }, n = 0;
+            for (int j = y0; j < y1; j += sy > 0 ? sy : 1) for (int i = x0; i < x1; i += sx > 0 ? sx : 1, n++) { const unsigned char *q = px + ((size_t)j * (size_t)w + (size_t)i) * 4u; for (int k = 0; k < 3; k++) sum[k] += q[k]; }
+            for (int k = 0; k < 3; k++) out[((H - 1 - y) * W + x) * 3 + k] = (unsigned char)(sum[k] / (n ? n : 1));
+        }
+        bigo_tape_beside(tape, BIGO_TAPE_PICTURE, path, (int)sizeof path);
+        FILE *f = fopen(path, "wb");
+        if (f) { fprintf(f, "P6\n%d %d\n255\n", W, H); ok = fwrite(out, 3, (size_t)(W * H), f) == (size_t)(W * H); ok &= !fclose(f); }
+    }
+    free(px); free(out);
+    return ok;
 }
-static int runs_event(const SDL_Event *e) {
-    if (!g_runs.open) return 0;
-    if (e->type == SDL_KEYDOWN) {
-        SDL_Keycode k = e->key.keysym.sym;
-        if (k == SDLK_ESCAPE || k == SDLK_BACKSPACE) g_runs.open = 0;
-        else if (k == SDLK_UP) runs_move(-1);
-        else if (k == SDLK_DOWN) runs_move(1);
-        else if (k == SDLK_PAGEUP) runs_move(-tape_rows());
-        else if (k == SDLK_PAGEDOWN) runs_move(tape_rows());
-        else if ((k == SDLK_RETURN || k == SDLK_KP_ENTER) && g_runs.sel < g_runs.n) tape_play_start(&g_runs.t[g_runs.sel]);
-        return 1;
-    }
-    if (e->type == SDL_MOUSEWHEEL) { g_runs.top = tape_top(g_runs.top, -e->wheel.y, g_runs.n); return 1; }
-    if (e->type == SDL_MOUSEBUTTONDOWN && e->button.button == SDL_BUTTON_LEFT) {
-        int mx, my, hit;
-        remap_mouse(e->button.x, e->button.y, &mx, &my);
-        if (SDL_GetTicks() - g_runs.at < 150u) return 1;  /* the click that opened it */
-        hit = runs_hit((float)mx, (float)my);
-        if (hit == RUNS_BACK) g_runs.open = 0;
-        else if (hit == RUNS_NEWER) g_runs.top = tape_top(g_runs.top, -tape_rows(), g_runs.n);
-        else if (hit == RUNS_OLDER) g_runs.top = tape_top(g_runs.top, tape_rows(), g_runs.n);
-        else if (hit >= 0) { g_runs.sel = hit; tape_play_start(&g_runs.t[hit]); }
-        return 1;
-    }
-    return 0;
-}
-static void runs_button(float x, float y, float w, const char *s, int lit) {
-    glColor3f(lit ? 0.20f : 0.12f, lit ? 0.42f : 0.18f, lit ? 0.62f : 0.26f); glRectf(x, y, x + w, y + RUNS_H);
-    glColor3f(0.95f, 0.97f, 1.0f); s = tr(s); draw_string(s, x + 18.0f, y + 35.0f, lang_fit(s, 3.2f, w - 30.0f));
-}
-static void draw_runs(void) {
-    static const char *const MON[12] = { "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC" };
-    char s[96];
-    if (!g_runs.open) return;
-    glColor3f(0.02f, 0.02f, 0.05f); glRectf(0.0f, 0.0f, (float)VIRTUAL_W, (float)VIRTUAL_H);
-    glColor3f(0.0f, 1.0f, 1.0f); const float big = lang_letters_sheet() >= 0 ? 5.0f : 7.0f; draw_string(tr("RUNS"), RUNS_X, 650.5f + 2.5f * big, big);
-    glColor3f(0.4f, 0.6f, 0.7f);
-    double mb = 0; for (int i = 0; i < g_runs.n; i++) mb += (double)g_runs.t[i].bytes / 1048576.0;
-    if (g_runs.msg[0]) snprintf(s, sizeof s, "%s", g_runs.msg); else snprintf(s, sizeof s, "%d RECORDED, %.0f MB. PICK ONE TO WATCH IT", g_runs.n, mb);
-    draw_string(tr(s), RUNS_X + 22.0f + lang_width(tr("RUNS"), big), 668.0f, 2.8f);
-    if (!g_runs.n) { glColor3f(0.8f, 0.85f, 0.9f); draw_string(tr("NOTHING YET. EVERY RUN YOU PLAY IS KEPT HERE."), RUNS_X, RUNS_TOP, 3.2f); }
-    for (int row = 0; row < tape_rows() && g_runs.top + row < g_runs.n; row++) {
-        int i = g_runs.top + row; const BigoTapeInfo *t = &g_runs.t[i]; float y = runs_row_y(row), ty = y + 35.0f;
-        time_t when = (time_t)t->began; const struct tm *lt = localtime(&when);
-        if (i == g_runs.sel) glColor3f(0.16f, 0.34f, 0.50f); else glColor3f(0.08f, 0.12f, 0.18f);
-        glRectf(RUNS_X, y, RUNS_X + RUNS_W, y + RUNS_H);
-        glColor3f(0.75f, 0.85f, 0.95f);
-        if (lt) snprintf(s, sizeof s, "%s %d  %02d:%02d", tr(MON[lt->tm_mon % 12]), lt->tm_mday, lt->tm_hour, lt->tm_min); else snprintf(s, sizeof s, "%.20s", t->file);
-        draw_string(s, RUNS_X + 18.0f, ty, 3.0f);
-        if (t->ms < 0) { glColor3f(0.9f, 0.6f, 0.3f); draw_string(tr("CUT SHORT"), RUNS_X + 300.0f, ty, 3.0f); continue; }
-        glColor3f(0.95f, 0.97f, 1.0f);
-        snprintf(s, sizeof s, "%d:%02d", t->ms / 60000, t->ms / 1000 % 60); draw_string(s, RUNS_X + 300.0f, ty, 3.0f);
-        snprintf(s, sizeof s, "LEVEL %d", t->level); draw_string(tr(s), RUNS_X + 420.0f, ty, lang_fit(tr(s), 3.0f, 160.0f));
-        snprintf(s, sizeof s, "%d KILLS", t->kills); draw_string(tr(s), RUNS_X + 590.0f, ty, lang_fit(tr(s), 3.0f, 200.0f));
-        glColor3f(1.0f, 0.85f, 0.3f); snprintf(s, sizeof s, "%d", t->score); draw_string(s, RUNS_X + 800.0f, ty, 3.0f);
-    }
-    float foot = runs_row_y(tape_rows()) - 14.0f;
-    runs_button(RUNS_X, foot, 200.0f, "BACK", 0);
-    if (g_runs.n > tape_rows()) {
-        runs_button(RUNS_X + RUNS_W - 420.0f, foot, 200.0f, "NEWER", g_runs.top > 0);
-        runs_button(RUNS_X + RUNS_W - 200.0f, foot, 200.0f, "OLDER", g_runs.top + tape_rows() < g_runs.n);
-    }
+/* once a frame, when the world is drawn and nothing over it yet. A picture is taken as you arrive and whenever the cards come up (the run
+ * stands still, so the moment it takes is not felt), and the liveliest one stays. A run from before there were pictures gets one as you watch */
+static void run_picture_frame(const PlayerState *me) {
+    static char of[160]; static int best, phase; static unsigned last;
+    char path[160];
+    if (!g_bigo_active || g_world_only_pass || g_broadcast_on || (g_tape.on ? g_tape.picture || !tape_moving() || g_stream_on : !bigo_tape_rolling())) return;
+    if (g_tape.on) snprintf(path, sizeof path, "%s/%s.tape", BIGO_TAPE_DIR, g_tape.file); else snprintf(path, sizeof path, "%s", bigo_tape_path());
+    if (strcmp(of, path)) { snprintf(of, sizeof of, "%s", path); best = -1; phase = BIGO_PHASE_DRAFT; last = 0; }
+    unsigned now = SDL_GetTicks(); int was = phase, came = g_bigo.phase != phase; phase = g_bigo.phase;
+    if (!((came && (phase == BIGO_PHASE_OFFER || (phase == BIGO_PHASE_PLAY && was == BIGO_PHASE_DRAFT))) || (g_tape.on && phase == BIGO_PHASE_PLAY && now - last > (unsigned)rp_picture_first_ms()))) return;
+    last = now;
+    int worth = run_picture_worth(me);
+    if (worth <= best + (came || best < 0 ? 0 : 50)) return;
+    if (run_picture_take(path)) { best = worth; run_picture_forget(strrchr(path, '/') + 1); }
 }
 #endif /* SHANKPIT_RUN_TAPE_HOST_H */

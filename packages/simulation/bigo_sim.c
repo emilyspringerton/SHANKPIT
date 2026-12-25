@@ -214,7 +214,7 @@ static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
     if (give >= 0) bigo_run_give(&R, give);
     Bot b; memset(&b, 0, sizeof b); b.target = -1; b.yaw = h->yaw;
     char who[24]; snprintf(who, sizeof who, "bot %s", k->name);
-    if (getenv("TAPE") && bigo_tape_start(getenv("TAPE"), C.seed, who, t)) bigo_tape_built(0, 0, 0);
+    if (getenv("TAPE") && bigo_tape_start(getenv("TAPE"), C.seed, C.kind, who, t)) bigo_tape_built(0, 0, 0);
     BigoTapeHands hand; memset(&hand, 0, sizeof hand);
     unsigned played = 0; int hp = h->health + h->shield;
     while (R.phase != BIGO_PHASE_DEAD && played < (unsigned)max_s * 1000u) {

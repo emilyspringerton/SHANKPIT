@@ -11,6 +11,7 @@
 #include "../../../packages/simulation/bigo_run.h"
 /* every frame; r = the run on screen, NULL when there is none (the music stops) */
 void bigo_music_frame(const BigoRun *r);
+void bigo_music_again(void);       /* from the start of the right one: a recorded run has been put somewhere else */
 int  bigo_music_track(void);      /* what plays: 0 nothing, 2 Meadow, 6 Zombie Night */
 /* the beat you are hearing now: 1, how long one is, and how long since the track's first, both ms. 0: no music */
 int  bigo_music_beat(unsigned now_ms, int *beat_ms, int *at_ms);

@@ -393,12 +393,33 @@ keys and ENTER, and the menus, BIG_O, the runs you watch and the pause menu are 
   Russian, Ukrainian and Arabic would need a sheet too, and Arabic runs from right to left. Seen in the Linux client only, not on a tablet or on Windows.
 
 **Every run is recorded** (founder, 2026-12-23: "so we can watch them again in the client ... as data for ML ... clips for the
-trailer"). **RUNS** on the menu lists them, newest first; click one and it plays. **SPACE** holds it, **ESC** goes back, the wheel zooms
-(Android: a tap, and the Back key). **F3** gives you the broadcast cameras, **F2** films through them into an mp4 beside the recording
-(`var/runs/`; needs ffmpeg, has no sound, stops by itself when the run ends). While it films, the replay moves on one video frame per
-picture, so a slow machine takes longer but the clip is smooth. The director's own choice of camera is hit and miss between
-buildings: **F4** and `[` `]` to choose.
+trailer"). **RUNS** on the menu lists them (`apps/lobby/src/run_shelf.h`): a picture of each, its city, when, level, kills, score, how long it is and how
+much of it you have watched; newest, best or longest first; it scrolls under a finger, the wheel or the arrow keys, and the bin asks once before it
+deletes. **V**, or **WATCH IT** on a tablet, on the screen at the end of a run plays that run.
 
+**Watching one is like a video on the web** (founder, 2026-12-25; `apps/lobby/src/run_player.h`). Click or drag along the bar: over it a curve shows where
+the killing was, dots mark BIG RIG, THE DUCK and the swords, thin lines the levels. The controls go away after three seconds and come back when you move or tap.
+
+| | mouse and keys | tablet |
+|---|---|---|
+| play, hold | click, SPACE, K | the button in the middle |
+| 10 s back, on | J, L (5 s: arrow keys) | tap twice on the left, on the right |
+| anywhere | the bar, 0 to 9, HOME, END | the bar |
+| speed, 0.25 to 8 | the 1X button, < and > | the 1X button |
+| this run from its start or the one before, the next | P, N | the buttons |
+| sound, the game's own HUD, camera | M, H, C | the buttons |
+| one picture on or back | , and . while it is held | |
+| full screen, back to the list | F, ESC | the arrow, the Back key |
+
+It goes on where you left it, and at the end offers it again, the next one or the list. The cameras are the one you played with, one behind you, and
+the broadcast cameras. **The red button** (or **F2**) films through those into an mp4 beside the recording (`var/runs/`; needs ffmpeg, so not on
+a tablet; no sound). While it films, the replay moves on one video frame per picture, so a slow machine takes longer but the clip is smooth.
+The director's own choice of camera is hit and miss between buildings: **F3**, then **F4** and `[` `]`, to choose yourself.
+
+- **Going back** (`packages/simulation/bigo_reel.{h,c}`): a tape is only read forwards, so a second reader runs ahead, puts the whole state by every few
+  seconds and notes the bosses, the levels and every shot at a wall. To go somewhere is to take the last state before it and read on, build the city
+  there again and put the holes back. A 15-minute run is read ahead in 0.4 s and a jump takes a few milliseconds on a desktop (up to 25 more for
+  the fallen to settle). `make test-bigo-tape` jumps about a run 144 times: the world is the one that playing up to there gives, to the byte.
 - **The file** (`packages/simulation/run_tape.h` has the format): `var/runs/YYYYMMDD_HHMMSS_<city>.tape`, about 0.5 MB a minute. Lines of text name every
   table, field and scale; then come the changes, tick by tick. Your view, keys, buttons, weapon, the cards you took: every tick
   (16 ms). Zombies, cars, The Men, your horde, shots, pickups, the run itself: every 50 ms. The city is not in it, only its seed, so
@@ -407,7 +428,7 @@ buildings: **F4** and `[` `]` to choose.
   through one tick by tick. `TAPE=dir make sim-bigo` has the bot write as many as you like.
 - **Kept:** runs of 3 s and more, the newest 512 MB. `SHANKPIT_RUN_TAPE=0` records nothing. On Android they are in the app's own storage, out of reach of
   other apps; getting them off waits for the upload to IDUNA.
-- The rules are PARENA (`run_tape_rules.prn`, `make regen-run-tape-rules`); `bigo_tape.c` says what the tables are and `run_tape_host.h` is the client's end.
+- The rules are PARENA (`run_tape_rules.prn`, `make regen-run-tape-rules`; what the controls and the list do: `run_player_rules.prn`, `make regen-run-player-rules`); `bigo_tape.c` says what the tables are and `run_tape_host.h` is the client's end.
   `make test-bigo-tape`. Recording does not change a run: the bot's runs are the same with and without it.
 
 **Difficulty is measured** (founder: "run some simulations"): `make sim-bigo` (`SKILL=0|1|2`, `GIVE=n` holds one card) has a bot

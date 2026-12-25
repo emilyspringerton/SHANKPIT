@@ -19,6 +19,11 @@
 
 void audio_init(void);
 void audio_shutdown(void);
+/* Watching a recorded run. hold: everything stops where it is, music and all, and goes on from there. mute: it runs, unheard.
+ * hush: what is started now makes no sound (a jump puts the holes back in the walls) */
+void audio_hold(int on);
+void audio_mute(int on);
+void audio_hush(int on);
 
 /* Play a weapon fire sound at world position (sx,sy,sz).
  * lx,ly,lz = listener world position; lyaw = listener yaw in radians. */

@@ -115,6 +115,7 @@ void bigo_city_init_kind(BigoCity *c, unsigned seed, int kind);
 int  bigo_city_kind_of(unsigned seed);
 /* what it is called: two words, its own; and what is said of its kind */
 void bigo_city_name(const BigoCity *c, char *out, int size);
+void bigo_city_name_of(unsigned seed, int kind, char *out, int size);      /* without a city */
 const char *bigo_city_kind_label(int kind);
 
 /* The streets. A line of the grid is one street from one end of the city to the other; axis 0: along x, in row `line`; 1: along z, in

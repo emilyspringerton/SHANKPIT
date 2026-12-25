@@ -24,6 +24,7 @@ void bigo_cabinet_hud(void);
 extern const char *bigo_client_shield_note;
 extern unsigned bigo_client_scent_ms;
 extern int bigo_client_touch;             /* 1: fingers, not keys; 2: and a run is being watched, there is nothing to press */
+extern int bigo_client_can_watch;         /* the run that has just ended is on tape: V plays it */
 extern int bigo_client_key_held;          /* the key of what a finger is on ('1', 'q'), 0 none */
 
 /* What is drawn at this place on the 1280x720 screen (y up), by its key ('1', 'q', 27 is Escape), 0 none: a card or a button of the

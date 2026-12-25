@@ -21,6 +21,7 @@ char * words_page_11(int, int);
 char * words_page_12(int, int);
 char * words_page_13(int, int);
 char * words_page_14(int, int);
+char * words_page_15(int, int);
 int words_count();
 char * words_get(int, int);
 
@@ -1997,7 +1998,39 @@ char * words_page_14(int i __attribute__((unused)), int l __attribute__((unused)
     if ((i == 471)) {
     return say_in(l, "THEY STOP LOOKING FOR THE CAR, AND YOU", "DEJAN DE BUSCAR EL COCHE, Y A TI", "ILS NE CHERCHENT PLUS LA VOITURE, NI TOI", "SIE SUCHEN DEN WAGEN NICHT MEHR, UND DICH AUCH NICHT", "ELES PARAM DE PROCURAR O CARRO, E VOCÊ", "他们不再找这辆车，也不再找你", "他們不再找這輛車，也不再找你", "車もあなたも、もう追われない", "그들은 차도 당신도 더는 찾지 않는다", "พวกเขาเลิกตามหารถ และคุณ", "HỌ THÔI TÌM CHIẾC XE, VÀ CẢ BẠN", "MEREKA BERHENTI MENCARI MOBIL ITU, DAN KAMU", "वे गाड़ी को ढूँढना छोड़ देते हैं, और तुम्हें भी");
     } else {
+    if ((i == 472)) {
+    return say_in(l, "WATCH IT", "VERLA", "LA REVOIR", "ANSEHEN", "ASSISTIR", "观看回放", "觀看重播", "見る", "다시 보기", "ดูย้อนหลัง", "XEM LẠI", "TONTON", "इसे देखो");
+    } else {
+    if ((i == 473)) {
+    return say_in(l, "R  A NEW CITY      V  WATCH IT      ESC  BACK", "R  OTRA CIUDAD      V  VERLA      ESC  VOLVER", "R  UNE AUTRE VILLE      V  LA REVOIR      ÉCHAP  RETOUR", "R  NEUE STADT      V  ANSEHEN      ESC  ZURÜCK", "R  OUTRA CIDADE      V  ASSISTIR      ESC  VOLTAR", "R  新城市      V  观看回放      ESC  返回", "R  新城市      V  觀看重播      ESC  返回", "R  新しい街      V  見る      ESC  戻る", "R  새 도시      V  다시 보기      ESC  뒤로", "R  เมืองใหม่      V  ดูย้อนหลัง      ESC  กลับ", "R  THÀNH PHỐ MỚI      V  XEM LẠI      ESC  QUAY LẠI", "R  KOTA BARU      V  TONTON      ESC  KEMBALI", "R  नया शहर      V  इसे देखो      ESC  वापस");
+    } else {
+    if ((i == 474)) {
+    return say_in(l, "TODAY", "HOY", "AUJOURD'HUI", "HEUTE", "HOJE", "今天", "今天", "今日", "오늘", "วันนี้", "HÔM NAY", "HARI INI", "आज");
+    } else {
+    if ((i == 475)) {
+    return say_in(l, "YESTERDAY", "AYER", "HIER", "GESTERN", "ONTEM", "昨天", "昨天", "昨日", "어제", "เมื่อวาน", "HÔM QUA", "KEMARIN", "कल");
+    } else {
+    if ((i == 476)) {
+    return say_in(l, "DELETE", "BORRAR", "SUPPRIMER", "LÖSCHEN", "APAGAR", "删除", "刪除", "削除", "삭제", "ลบ", "XÓA", "HAPUS", "मिटाओ");
+    } else {
+    if ((i == 477)) {
+    return say_in(l, "SCORE", "PUNTOS", "SCORE", "PUNKTE", "PONTOS", "得分", "得分", "スコア", "점수", "คะแนน", "ĐIỂM", "SKOR", "स्कोर");
+    } else {
+    if ((i == 478)) {
+    return say_in(l, "NEWEST", "RECIENTES", "RÉCENTES", "NEUESTE", "RECENTES", "最新", "最新", "新しい順", "최신순", "ล่าสุด", "MỚI NHẤT", "TERBARU", "सबसे नई");
+    } else {
+    if ((i == 479)) {
+    return say_in(l, "BEST", "MEJORES", "MEILLEURES", "BESTE", "MELHORES", "最佳", "最佳", "ベスト", "최고순", "ดีที่สุด", "HAY NHẤT", "TERBAIK", "सबसे अच्छी");
+    } else {
     return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -2024,8 +2057,84 @@ char * words_page_14(int i __attribute__((unused)), int l __attribute__((unused)
     }
 }
 
+char * words_page_15(int i __attribute__((unused)), int l __attribute__((unused))) {
+    if ((i == 480)) {
+    return say_in(l, "LONGEST", "MÁS LARGAS", "PLUS LONGUES", "LÄNGSTE", "MAIS LONGAS", "最长", "最長", "長い順", "긴 순", "ยาวที่สุด", "DÀI NHẤT", "TERLAMA", "सबसे लंबी");
+    } else {
+    if ((i == 481)) {
+    return say_in(l, "%d RECORDED, %d MB", "%d GRABADAS, %d MB", "%d ENREGISTRÉES, %d MO", "%d AUFGENOMMEN, %d MB", "%d GRAVADAS, %d MB", "已录制 %d 局，%d MB", "已錄製 %d 局，%d MB", "%d 件の記録、%d MB", "%d개 기록됨, %d MB", "บันทึกไว้ %d รอบ, %d MB", "ĐÃ GHI %d LƯỢT, %d MB", "%d TEREKAM, %d MB", "%d रिकॉर्ड की गईं, %d MB");
+    } else {
+    if ((i == 482)) {
+    return say_in(l, "THE DUCK IS SATISFIED", "EL PATO ESTÁ SATISFECHO", "LE CANARD EST SATISFAIT", "DIE ENTE IST ZUFRIEDEN", "O PATO ESTÁ SATISFEITO", "鸭子满意了", "鴨子滿意了", "アヒルは満足した", "오리가 만족했다", "เป็ดพอใจแล้ว", "CON VỊT ĐÃ HÀI LÒNG", "SI BEBEK PUAS", "बत्तख़ संतुष्ट है");
+    } else {
+    if ((i == 483)) {
+    return say_in(l, "THE END", "FIN", "FIN", "ENDE", "FIM", "剧终", "劇終", "おわり", "끝", "จบ", "HẾT", "TAMAT", "समाप्त");
+    } else {
+    if ((i == 484)) {
+    return say_in(l, "AS IT WAS PLAYED", "COMO SE JUGÓ", "COMME ELLE A ÉTÉ JOUÉE", "WIE GESPIELT", "COMO FOI JOGADA", "玩家视角", "玩家視角", "プレイヤー視点", "플레이한 시점", "มุมมองตอนเล่น", "NHƯ LÚC CHƠI", "SEPERTI SAAT DIMAINKAN", "जैसे खेली गई");
+    } else {
+    if ((i == 485)) {
+    return say_in(l, "FROM BEHIND", "DESDE ATRÁS", "DE DOS", "VON HINTEN", "DE TRÁS", "身后视角", "身後視角", "後ろから", "뒤에서", "จากด้านหลัง", "TỪ PHÍA SAU", "DARI BELAKANG", "पीछे से");
+    } else {
+    if ((i == 486)) {
+    return say_in(l, "TV CAMERAS", "CÁMARAS DE TV", "CAMÉRAS TV", "TV-KAMERAS", "CÂMERAS DE TV", "转播镜头", "轉播鏡頭", "中継カメラ", "중계 카메라", "กล้องถ่ายทอดสด", "CAMERA TRUYỀN HÌNH", "KAMERA TV", "टीवी कैमरे");
+    } else {
+    if ((i == 487)) {
+    return say_in(l, "WATCH IT AGAIN", "VERLA OTRA VEZ", "LA REVOIR ENCORE", "NOCH EINMAL ANSEHEN", "ASSISTIR DE NOVO", "再看一遍", "再看一次", "もう一度見る", "한 번 더 보기", "ดูอีกครั้ง", "XEM LẠI LẦN NỮA", "TONTON LAGI", "फिर से देखो");
+    } else {
+    if ((i == 488)) {
+    return say_in(l, "ALL RUNS", "TODAS LAS PARTIDAS", "TOUTES LES PARTIES", "ALLE RUNS", "TODAS AS PARTIDAS", "全部回放", "全部重播", "すべての記録", "모든 기록", "ทุกรอบ", "TẤT CẢ LƯỢT CHƠI", "SEMUA PERMAINAN", "सारी बाज़ियाँ");
+    } else {
+    if ((i == 489)) {
+    return say_in(l, "NEXT RUN", "SIGUIENTE PARTIDA", "PARTIE SUIVANTE", "NÄCHSTER RUN", "PRÓXIMA PARTIDA", "下一局", "下一局", "次の記録", "다음 기록", "รอบถัดไป", "LƯỢT TIẾP THEO", "PERMAINAN BERIKUTNYA", "अगली बाज़ी");
+    } else {
+    if ((i == 490)) {
+    return say_in(l, "FROM THE START, OR THE RUN BEFORE", "DESDE EL PRINCIPIO, O LA ANTERIOR", "DU DÉBUT, OU LA PRÉCÉDENTE", "VON VORN, ODER DER RUN DAVOR", "DO COMEÇO, OU A ANTERIOR", "从头播放，或上一局", "從頭播放，或上一局", "最初から、または前の記録", "처음부터, 또는 이전 기록", "จากต้น หรือรอบก่อนหน้า", "TỪ ĐẦU, HOẶC LƯỢT TRƯỚC", "DARI AWAL, ATAU YANG SEBELUMNYA", "शुरू से, या पिछली बाज़ी");
+    } else {
+    if ((i == 491)) {
+    return say_in(l, "SOUND", "SONIDO", "SON", "TON", "SOM", "声音", "聲音", "音", "소리", "เสียง", "ÂM THANH", "SUARA", "आवाज़");
+    } else {
+    if ((i == 492)) {
+    return say_in(l, "SPEED", "VELOCIDAD", "VITESSE", "TEMPO", "VELOCIDADE", "速度", "速度", "速度", "속도", "ความเร็ว", "TỐC ĐỘ", "KECEPATAN", "रफ़्तार");
+    } else {
+    if ((i == 493)) {
+    return say_in(l, "THE GAME'S OWN SCREEN", "LOS DATOS DEL JUEGO", "L'AFFICHAGE DU JEU", "DIE ANZEIGEN DES SPIELS", "AS INFORMAÇÕES DO JOGO", "游戏界面", "遊戲介面", "ゲームの表示", "게임 화면 표시", "ข้อมูลบนจอของเกม", "GIAO DIỆN TRÒ CHƠI", "TAMPILAN GAME", "खेल की जानकारी");
+    } else {
+    if ((i == 494)) {
+    return say_in(l, "CAMERA", "CÁMARA", "CAMÉRA", "KAMERA", "CÂMERA", "镜头", "鏡頭", "カメラ", "카메라", "กล้อง", "CAMERA", "KAMERA", "कैमरा");
+    } else {
+    if ((i == 495)) {
+    return say_in(l, "FILM A CLIP OF IT", "GRABAR UN CLIP", "FILMER UN EXTRAIT", "EINEN CLIP FILMEN", "GRAVAR UM CLIPE", "录制片段", "錄製片段", "クリップを撮る", "클립 녹화", "ถ่ายคลิป", "QUAY MỘT ĐOẠN", "REKAM KLIP", "एक क्लिप बनाओ");
+    } else {
+    if ((i == 496)) {
+    return say_in(l, "FULL SCREEN", "PANTALLA COMPLETA", "PLEIN ÉCRAN", "VOLLBILD", "TELA CHEIA", "全屏", "全螢幕", "全画面", "전체 화면", "เต็มจอ", "TOÀN MÀN HÌNH", "LAYAR PENUH", "पूरी स्क्रीन");
+    } else {
+    if ((i == 497)) {
+    return say_in(l, "GOING ON FROM %d", "SIGUE DESDE %d", "REPRISE À %d", "WEITER AB %d", "CONTINUA DE %d", "从 %d 继续", "從 %d 繼續", "%d から再開", "%d부터 이어 보기", "ดูต่อจาก %d", "XEM TIẾP TỪ %d", "LANJUT DARI %d", "%d से आगे");
+    } else {
+    return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
 int words_count(void) {
-    return 472;
+    return 498;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {
@@ -2075,7 +2184,11 @@ char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {
     if ((__case0 == 14)) {
     return words_page_14(i, l);
     } else {
+    if ((__case0 == 15)) {
+    return words_page_15(i, l);
+    } else {
     return "";
+    }
     }
     }
     }

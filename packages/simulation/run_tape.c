@@ -241,7 +241,7 @@ static int read_tick(TapeIn *in) {
             h.clock = clock; h.kind = in->emap[k];
             for (int x = 0; x < in->fargs[k]; x++) { int v = tape_unzig(get_n(in, &ok)); if (in->amap[k][x] >= 0) h.arg[in->amap[k][x]] = (float)v / (float)in->fescale[k][x]; }
             if (!ok) { in->ended = 1; break; }
-            if (h.kind >= 0 && in->ev_in - in->ev_out < TAPE_HAPPENED) { h.n = in->e[h.kind].n; in->ev[in->ev_in++ % TAPE_HAPPENED] = h; }
+            if (h.kind >= 0 && clock > in->deaf && in->ev_in - in->ev_out < TAPE_HAPPENED) { h.n = in->e[h.kind].n; in->ev[in->ev_in++ % TAPE_HAPPENED] = h; }
             continue;
         }
         in->ended = 1;                          /* the end, or nonsense */
@@ -254,6 +254,46 @@ void tape_in_seek(TapeIn *in, int clock) {
     if (!in->file || clock < in->clock) return;
     in->clock = clock;
     while (!in->ended && in->tb < clock) read_tick(in);
+}
+int tape_in_keep(const TapeIn *in, TapeKeep *out) {
+    int n = 0; memset(out, 0, sizeof *out);
+    if (!in->file || in->ended) return 0;
+    for (int pass = 0; pass < 2; pass++) {
+        n = 0;
+        for (int k = 0; k < in->ft; k++) {
+            int c = in->fcols[k], rows = in->ftick[k] ? in->hands > 0 : in->fslots[k];
+            for (int i = 0; i < rows; i++) {
+                const int *r = in->ftick[k] ? in->a[k] + ((in->hands - 1) % TAPE_HANDS) * c : in->b[k] + i * c; int any = 0;
+                for (int x = 0; x < c && !any; x++) any = r[x] != 0;
+                if (!any) continue;
+                if (pass) { out->row[n] = k; out->row[n + 1] = i; memcpy(out->row + n + 2, r, sizeof(int) * (size_t)c); }
+                n += 2 + c;
+            }
+        }
+        if (!pass && !(out->row = (int *)malloc(sizeof(int) * (size_t)(n ? n : 1)))) return 0;
+    }
+    out->n = n; out->clock = in->tb; out->hands = in->hands ? in->hands_at[(in->hands - 1) % TAPE_HANDS] : 0; out->next = in->next; out->at = ftell(in->file);
+    return 1;
+}
+void tape_keep_drop(TapeKeep *k) { free(k->row); memset(k, 0, sizeof *k); }
+int tape_in_goto(TapeIn *in, const TapeKeep *k, int clock) {
+    if (!in->file) return 0;
+    if (k) {
+        if (k->clock > clock || fseek(in->file, k->at, SEEK_SET)) return 0;
+        for (int t = 0; t < in->ft; t++) {
+            size_t n = sizeof(int) * (size_t)(in->ftick[t] ? TAPE_HANDS : in->fslots[t]) * (size_t)in->fcols[t];
+            memset(in->a[t], 0, n); memset(in->b[t], 0, n);
+        }
+        for (int i = 0; i < k->n; ) {
+            int t = k->row[i], slot = k->row[i + 1], c = in->fcols[t];
+            memcpy(in->a[t] + slot * c, k->row + i + 2, sizeof(int) * (size_t)c); memcpy(in->b[t] + slot * c, k->row + i + 2, sizeof(int) * (size_t)c);
+            i += 2 + c;
+        }
+        in->ta = in->tb = in->clock = k->clock; in->hands = k->hands ? 1 : 0; in->hands_at[0] = k->hands; in->next = k->next; in->ended = 0;
+    } else if (clock < in->clock) return 0;
+    in->ev_in = in->ev_out = 0; in->deaf = clock;
+    tape_in_seek(in, clock);
+    return 1;
 }
 int tape_in_over(const TapeIn *in) { return in->ended && in->clock >= (in->hands ? in->hands_at[(in->hands - 1) % TAPE_HANDS] : in->start); }
 int tape_in_happened(TapeIn *in, TapeHappened *out) {

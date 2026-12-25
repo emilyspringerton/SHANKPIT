@@ -8,6 +8,7 @@
 #ifndef KIKORYU_MUSIC   /* no object for this target: the game is as it was, without music */
 void bigo_music_frame(const BigoRun *r) { (void)r; }
 int  bigo_music_track(void) { return 0; }
+void bigo_music_again(void) { }
 int  bigo_music_beat(unsigned now_ms, int *beat_ms, int *at_ms) { (void)now_ms; (void)beat_ms; (void)at_ms; return 0; }
 #else
 
@@ -31,6 +32,7 @@ static unsigned run_seed;
 static int want;
 
 int bigo_music_track(void) { return on ? km_now() : 0; }
+void bigo_music_again(void) { if (on) { on = 0; audio_stream_stop(); } }
 
 /* The beat. Both tracks are on one from their first sample to their last (measured: the kick falls on it, wherever the change
  * comes), so where a track began in what has been rendered is all there is to know. What you hear is what was rendered, less what

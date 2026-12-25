@@ -44,7 +44,7 @@ int tape_zig(int v); int tape_unzig(int u); int tape_byte_count(int u); int tape
 int tape_between(int now, int was, int next); int tape_blend(int a, int b, int at); int tape_turn(int a, int b, int at, int scale);
 int tape_jumped(int d, int scale);
 int tape_buttons(int jump, int crouch, int fire, int reload, int use, int ability, int second, int scent, int jets);
-int tape_over(int dead_ms); int tape_rows(void); int tape_top(int top, int d, int count);
+int tape_over(int dead_ms);
 int tape_act_started(void); int tape_act_saved(void); int tape_act_played(void);
 
 #define TAPE_TABLES 32
@@ -106,6 +106,7 @@ typedef struct {
     int hands_at[TAPE_HANDS], hands;        /* the ticked rows since: kept in a ring, a[] of a ticked table is TAPE_HANDS rows */
     TapeHappened ev[TAPE_HAPPENED]; int ev_in, ev_out;
     int clock, start, ended, next;          /* next: the record that is waiting, -1 none */
+    int deaf;                               /* what happened before this is not told: you came here by a jump */
     char head[2048];
 } TapeIn;
 int  tape_in_open(TapeIn *in, const char *path, const TapeTable *t, int nt, const TapeEvent *e, int ne);
@@ -117,6 +118,12 @@ int  tape_in_happened(TapeIn *in, TapeHappened *out);           /* the next even
  * ms_at_zero: what the caller's clock said at the tape's 0, for the times */
 int  tape_in_row(TapeIn *in, int table, int slot, void *const base[TAPE_BASES], unsigned ms_at_zero);
 int  tape_in_over(const TapeIn *in);                            /* the clock is past the last sample */
+/* Going back. A tape is read forwards; so put the whole state by now and then, and to go anywhere take the last one before it and
+ * read on. A keep made by one reader is good in any other of the same file. */
+typedef struct { int clock, hands, next; long at; int *row, n; } TapeKeep;   /* row: table, slot, its columns; only rows with something in them */
+int  tape_in_keep(const TapeIn *in, TapeKeep *out);             /* where the reader has read to (its clock is that sample's). 1 = kept */
+void tape_keep_drop(TapeKeep *k);
+int  tape_in_goto(TapeIn *in, const TapeKeep *k, int clock);    /* k: from there, NULL: from where it is. clock: not before either. Nothing that happened on the way is told */
 /* the line after the end, "" for a tape that was cut off. No open tape needed */
 int  tape_end_line(const char *path, char *out, int cap);
 int  tape_word(const char *line, const char *name, int otherwise);   /* the number after name in "ms 123 kills 5" */

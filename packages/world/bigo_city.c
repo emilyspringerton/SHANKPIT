@@ -117,10 +117,11 @@ void bigo_city_init_kind(BigoCity *c, unsigned seed, int kind) {
     c->pitch = bigo_city_block() + bigo_city_street(); c->terrace = bigo_city_terrace();
 }
 void bigo_city_init(BigoCity *c, unsigned seed) { bigo_city_init_kind(c, seed, -1); }
-void bigo_city_name(const BigoCity *c, char *out, int size) {
-    if (c->kind == BIGO_KIND_CLASSIC) { snprintf(out, (size_t)size, "%s", bigo_kind_label(0)); return; }
-    unsigned h = hash4(c->seed, 3, 5, 0x4A3Eu);
-    snprintf(out, (size_t)size, "%s %s", bigo_name_first(c->kind, (int)(h % (unsigned)bigo_name_firsts())), bigo_name_last(c->kind, (int)((h >> 8) % (unsigned)bigo_name_lasts())));
+void bigo_city_name(const BigoCity *c, char *out, int size) { bigo_city_name_of(c->seed, c->kind, out, size); }
+void bigo_city_name_of(unsigned seed, int kind, char *out, int size) {
+    if (kind <= BIGO_KIND_CLASSIC || kind >= bigo_kinds()) { snprintf(out, (size_t)size, "%s", bigo_kind_label(0)); return; }
+    unsigned h = hash4(seed ? seed : 1u, 3, 5, 0x4A3Eu);
+    snprintf(out, (size_t)size, "%s %s", bigo_name_first(kind, (int)(h % (unsigned)bigo_name_firsts())), bigo_name_last(kind, (int)((h >> 8) % (unsigned)bigo_name_lasts())));
 }
 const char *bigo_city_kind_label(int kind) { return bigo_kind_label(kind); }
 

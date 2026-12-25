@@ -4,8 +4,12 @@
  *   - what happened (the city built, shots at walls, blasts, crates taken) happens again, once, in order, at its time;
  *   - recording only looks: not a byte of the run is different after it;
  *   - a tape that was cut off plays up to the cut; one with bytes spoiled, or a field unknown or missing, is safe to play;
- *   - the shelf lists them, newest first, with what became of each. */
-#include "bigo_tape.h"
+ *   - the shelf lists them, newest first, with what became of each;
+ *   - it goes anywhere (bigo_reel.c): from any moment to any other, the world is the one that playing up to it gives, to the byte;
+ *   - what a click, a tap and the list do (PARENA run_player_rules). */
+int rp_keep_ms(int); int rp_speeds(void); int rp_speed(int); int rp_speed_normal(void); int rp_speed_step(int, int); int rp_tap(int, int, int, int); int rp_tap_side(int, int); int rp_bar_ms(int, int, int); int rp_bar_px(int, int, int);
+int rp_resume(int, int); int rp_watched_pm(int, int); int rp_heat_bars(void); int rp_picture_worth(int, int, int, int); int rl_before(int, int, int, int, int, int, int); int rl_scroll_max(int, int, int); int rl_fling(int, int);
+#include "bigo_reel.h"
 #include "witness_ai.h"
 #include "shield_packs.h"
 #include "../reflux/reflux_runtime.h"
@@ -70,6 +74,7 @@ static const char *play(Shot *last) {
             g->foot_x[0] = g->x - 7.5f; g->foot_x[1] = g->x + 7.5f; g->foot_y[1] = 8.0f + wob(9, 1.0f, 8.0f); g->crouch = 0.25f; g->mark_ms = t + 700u; g->ring_ms = 0; g->cleared[1][0] = -2; g->clears = 2;
         }
         if (k % 90 == 0) bigo_tape_hit(1.5f, 2.25f, -3.5f, 0.6f, 0.0f, -0.8f, WPN_MAGNUM);
+        if (k == 900) bigo_tape_built(20.5f, 8.0f, 1);
         if (k == 500) { bigo_tape_blast(1, 2, 3, 8, 250, WPN_MISSILE, 0); bigo_tape_boom(1, 2, 3, 4, WPN_MISSILE); C.taken[C.taken_count++] = 0xDEADBEEFu; C.pickups[0].taken = 1; }
         if (k == 520) shield_packs_drop(5, 0, 5, 0, 0);
         if (k == 700) R.xp += bigo_run_xp_needed(&R);          /* a level: a card to take */
@@ -110,7 +115,6 @@ int main(void) {
         CHECK(tape_between(5000, 1000, 9000) == 0 && tape_between(8950, 1000, 9000) == 512, "after a hang it moves at the end, not all along");
         CHECK(tape_jumped(30 * 256, 256) && !tape_jumped(-20 * 256, 256), "30 units in a sample is a jump, 20 is not");
         CHECK(tape_act_started() == REFLUX_ACTION_RUN_TAPE_STARTED && tape_act_saved() == REFLUX_ACTION_RUN_TAPE_SAVED && tape_act_played() == REFLUX_ACTION_RUN_TAPE_PLAYED, "REFLUX and PARENA agree on the numbers");
-        CHECK(tape_top(0, -3, 20) == 0 && tape_top(10, 99, 20) == 20 - tape_rows() && tape_top(3, 1, 4) == 0, "the list stays on the shelf");
     }
 
     shots = calloc(SHOTS, sizeof *shots);
@@ -161,10 +165,56 @@ int main(void) {
         printf("   %d looks at %d bodies: at most %.2f units out of place, and %d in the middle of being moved\n", s, bodies, worst, off);
         CHECK(took == 3, "the cards taken are there (%d)", took);
         CHECK(packs, "and the shield pack");
-        CHECK(heard.built == 1 && fabsf(heard.last[0] - 1.5f) < 0.01f && heard.hit == 14 && heard.blast == 1 && heard.boom == 1, "each thing happens once (%d built, %d hits, %d blasts, %d booms)", heard.built, heard.hit, heard.blast, heard.boom);
+        CHECK(heard.built == 2 && fabsf(heard.last[0] - 1.5f) < 0.01f && heard.hit == 14 && heard.blast == 1 && heard.boom == 1, "each thing happens once (%d built, %d hits, %d blasts, %d booms)", heard.built, heard.hit, heard.blast, heard.boom);
         CHECK(G.taken_count == 1 && G.taken[0] == 0xDEADBEEFu, "the crate that was taken");
         bigo_tape_close();
         CHECK(witness_ai_role_for_player(1) != WITNESS_AI_ROLE_NONE || !S.players[1].active, "the living have their own names again");
+    }
+
+    printf("== going anywhere ==\n");
+    {
+        enum { STOPS = 24 }; typedef struct { ServerState v; BigoRun u; BigoTapeHands k; } World;
+        World *w = calloc(STOPS, sizeof *w), *g = calloc(1, sizeof *g); unsigned seed; int at[STOPS], wrong = 0, steps = 0, len = 20 * 62 * 16; float x, z; const unsigned now = 9000000u;
+        for (int i = 0; i < STOPS; i++) at[i] = 40 + i * (len - 200) / STOPS + i % 7;
+        #define FROM_NOTHING() do { memset(&V, 0, sizeof V); memset(&U, 0, sizeof U); memset(&K, 0, sizeof K); bigo_city_init(&G, 1); G.pickup_count = 1; G.pickups[0].id = 0xDEADBEEFu; } while (0)
+        CHECK(bigo_tape_open(path, &seed), "it opens"); FROM_NOTHING();
+        for (int i = 0; i < STOPS; i++) { for (int m = i ? at[i - 1] + 16 : 0; m < at[i]; m += 16) bigo_tape_play(m, now, &V, &U, &G, &K, &STAGE); bigo_tape_play(at[i], now, &V, &U, &G, &K, &STAGE); w[i].v = V; w[i].u = U; w[i].k = K; }
+        bigo_tape_close();
+        CHECK(bigo_tape_open(path, &seed) && bigo_reel_open(path, len), "and the reader that runs ahead");
+        FROM_NOTHING(); memset(&heard, 0, sizeof heard);
+        for (int i = 0; i < STOPS * 6; i++) {                /* there and back, before it has read ahead and after */
+            int k = (i * 11 + i / STOPS * 5) % STOPS; V = w[(k + 9) % STOPS].v;
+            CHECK(bigo_reel_goto(at[k], &G, &x, &z), "to %d ms", at[k]); bigo_tape_play(at[k], now, &V, &U, &G, &K, &STAGE);
+            wrong += memcmp(&V.players, &w[k].v.players, sizeof V.players) || memcmp(&V.buggies, &w[k].v.buggies, sizeof V.buggies) || memcmp(&V.projectiles, &w[k].v.projectiles, sizeof V.projectiles) || U.kills != w[k].u.kills || U.phase != w[k].u.phase ||
+                     memcmp(&U.fx, &w[k].u.fx, sizeof U.fx) || memcmp(&U.rig, &w[k].u.rig, sizeof U.rig) || memcmp(&U.throws, &w[k].u.throws, sizeof U.throws) || strcmp(U.toast, w[k].u.toast) || memcmp(&K, &w[k].k, sizeof K);
+        }
+        CHECK(wrong == 0, "the same world, whichever way it came there (%d of %d were not)", wrong, STOPS * 6);
+        CHECK(heard.hit == 0 && heard.blast == 0 && heard.built == 0 && heard.boom == 0, "and nothing on the way is told as news (%d %d %d %d)", heard.hit, heard.blast, heard.built, heard.boom);
+        while (bigo_reel_step()) steps++;
+        const BigoReel *r = bigo_reel(); int kills = 0; for (int i = 0; i < r->secs; i++) kills += r->kills[i];
+        CHECK(r->done && abs(r->len - len) < 600 && abs(kills - (with.r.kills - w[0].u.kills)) <= 1, "all of it is read: %d ms, %d deaths (%d)", r->len, kills, with.r.kills);
+        CHECK(bigo_reel_goto(len - 300, &G, &x, &z) && fabsf(x - 20.5f) < 0.01f && fabsf(z - 8.0f) < 0.01f && G.taken_count == 1 && G.pickups[0].taken, "at the end the city stands where it was last built (%.1f) and the crate is gone", x);
+        CHECK(bigo_reel_harm(len - 300, x, z, &STAGE) == 15 && heard.hit == 14 && heard.blast == 1, "with every hole in its walls (%d hits, %d blasts)", heard.hit, heard.blast);
+        CHECK(bigo_reel_goto(10, &G, &x, &z) && fabsf(x - 12.5f) < 0.01f && G.taken_count == 0 && !G.pickups[0].taken && bigo_reel_harm(10, x, z, &STAGE) == 0, "and at the beginning it is whole, and round %.1f", x);
+        bigo_tape_play(10, now, &V, &U, &G, &K, &STAGE); heard.hit = 0;
+        for (int m = 26; m < len; m += 16) bigo_tape_play(m, now, &V, &U, &G, &K, &STAGE);
+        CHECK(heard.hit == 14, "played on from there it happens again (%d)", heard.hit);
+        bigo_tape_close(); bigo_reel_close(); free(w); free(g);
+    }
+
+    printf("== a click, a tap, the list ==\n");
+    {
+        CHECK(rp_speed(rp_speed_normal()) == 1000 && rp_speed_step(0, -1) == 0 && rp_speed_step(rp_speeds() - 1, 1) == rp_speeds() - 1, "the speeds");
+        CHECK(rp_bar_ms(-5, 1216, 900000) == 0 && rp_bar_ms(9999, 1216, 900000) == 900000 && rp_bar_px(0, 1216, 0) == 0, "the bar has two ends");
+        for (int len = 3000; len < 8000000; len = len * 3 / 2) for (int px = 0; px <= 1216; px += 152) CHECK(abs(rp_bar_px(rp_bar_ms(px, 1216, len), 1216, len) - px) <= 6, "%d of a run of %d ms is %d", px, len, rp_bar_px(rp_bar_ms(px, 1216, len), 1216, len));
+        CHECK(rp_tap(0, 0, 0, 0) == 1 && rp_tap(0, 0, 1, 0) == 2 && rp_tap(-1, 1, 1, 0) == 4 && rp_tap(1, 1, 0, 0) == 5 && rp_tap(0, 1, 1, 0) == 2 && rp_tap(1, 1, 1, 1) == 3, "a finger shows and hides them, two on a side skip; a mouse plays and holds");
+        CHECK(rp_tap_side(100, 1280) == -1 && rp_tap_side(640, 1280) == 0 && rp_tap_side(1200, 1280) == 1, "the sides");
+        CHECK(rp_resume(3000, 60000) == 0 && rp_resume(30000, 60000) == 29000 && rp_resume(59000, 60000) == 0, "it goes on where you left it, unless that was the beginning or the end");
+        CHECK(rp_watched_pm(0, 60000) == 0 && abs(rp_watched_pm(30000, 60000) - 500) < 80 && rp_watched_pm(60000, 60000) == 1000, "half seen is half red (%d)", rp_watched_pm(30000, 60000));
+        CHECK(rl_before(0, 0, -1, 5, 9, 1, 2) && !rl_before(1, 0, -1, 5, 9, 1, 2) && !rl_before(2, 0, -1, 5, 9, 1, 2) && rl_before(1, 0, -1, 7, 7, 1, 2), "newest, best, longest, and the newer of two alike");
+        CHECK(rl_scroll_max(3, 116, 600) == 0 && rl_scroll_max(10, 116, 600) == 560, "it scrolls as far as there is something");
+        int v = 3000, ms = 0; while (v && ms < 20000) { v = rl_fling(v, 16); ms += 16; } CHECK(!v && ms > 300 && ms < 3000, "let go of, it stops after %d ms", ms);
+        CHECK(rp_picture_worth(9, 3, 0, 0) > rp_picture_worth(2, 0, 0, 0) && rp_picture_worth(2, 0, 1, 0) > rp_picture_worth(9, 3, 0, 0), "a crowd is a better picture than a street, a boss than a crowd");
     }
 
     printf("== cut off, spoiled, from another build ==\n");
@@ -185,6 +235,7 @@ int main(void) {
             memcpy(bad, all, (size_t)n);
             for (int j = 0; j < 1 + k; j++) { rng = rng * 1664525u + 1013904223u; bad[(k & 3) ? go + (long)(rng % (unsigned)(n - go)) : (long)(rng % (unsigned)go)] = (unsigned char)(rng >> 24); }
             FILE_(bad, n); roll(p2, 48);
+            unsigned sd; float bx, bz; if (bigo_tape_open(p2, &sd) && bigo_reel_open(p2, -1)) { for (int j = 0; j < 6; j++) if (bigo_reel_goto((int)(rng >> 8 & 0x7FFFu) * (j & 1) + j * 700, &G, &bx, &bz)) bigo_tape_play(j * 700, 9000000u, &V, &U, &G, &K, &STAGE); for (int j = 0; j < rp_heat_bars(); j++) CHECK(bigo_reel_heat(j) >= 0 && bigo_reel_heat(j) <= 1000, "a height"); } bigo_tape_close(); bigo_reel_close();
         }
         /* another build: it calls one field by another name and has a table of its own */
         memcpy(bad, all, (size_t)n);
@@ -204,6 +255,11 @@ int main(void) {
         CHECK(n > 0 && l[0].ms > 19000 && l[0].ms < 21000 && l[0].kills == with.r.kills && l[0].score == with.r.score && l[0].why == BIGO_TAPE_LEFT && l[0].seed == 0xC17Eu && l[0].began > 1700000000LL, "the newest first: %d ms, %d kills", l[0].ms, l[0].kills);
         for (int i = 0; i < n; i++) if (!strncmp(l[i].file, "20000101", 8)) short_ = i;
         CHECK(short_ == n - 1 && l[short_].ms == -1, "the cut one says so, and is the oldest");
+        unsigned sd; char p3[160], pic[160]; snprintf(p3, sizeof p3, "%s/%s", DIR_, l[short_].file); bigo_tape_beside(p3, BIGO_TAPE_PICTURE, pic, (int)sizeof pic);
+        CHECK(!strcmp(pic, DIR_ "/20000101_000000_00000001.ppm"), "its picture is beside it: %s", pic); { FILE *f = fopen(pic, "wb"); if (f) fclose(f); }
+        CHECK(bigo_tape_open(p3, &sd) && bigo_reel_open(p3, -1), "it can be looked through"); while (bigo_reel_step()) { } CHECK(bigo_reel()->len > 5000 && bigo_reel()->len < 15000, "and says how long it is when it has been (%d)", bigo_reel()->len); bigo_tape_close(); bigo_reel_close();
+        CHECK(!bigo_tape_remove(DIR_, "../bigo_tape_test") && !bigo_tape_remove(DIR_, "x.ppm") && !bigo_tape_remove(DIR_, "/etc/x.tape"), "only a tape can be thrown away");
+        CHECK(bigo_tape_remove(DIR_, l[short_].file) && bigo_tape_list(DIR_, l, 64) == n - 1 && fopen(pic, "rb") == NULL, "thrown away, and its picture with it");
         CHECK(bigo_tape_list(DIR_, l, 1) == 1 && strncmp(l[0].file, "20000101", 8), "with room for one it is the newest");
         remove(DIR_ "/20000101_000000_00000001.tape"); remove(path);
         /* somebody who changed their mind */

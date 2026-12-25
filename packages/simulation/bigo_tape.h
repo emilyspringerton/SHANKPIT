@@ -19,6 +19,7 @@ extern "C" {
 #endif
 
 #define BIGO_TAPE_DIR "var/runs"
+#define BIGO_TAPE_PICTURE ".ppm"      /* beside a tape, by the same name: what it looked like (run_shelf.h) */
 
 /* what only the host knows about the player */
 typedef struct {
@@ -36,6 +37,8 @@ int  bigo_tape_start(const char *dir, unsigned seed, int kind, const char *who, 
 int  bigo_tape_rolling(void);
 void bigo_tape_tick(unsigned now_ms);                                              /* before the tick: what happens now is in it */
 void bigo_tape_world(const ServerState *s, const BigoRun *r, const BigoCity *c, const BigoTapeHands *h);   /* after it */
+const char *bigo_tape_last(void);                                                  /* the last one that was kept, NULL: the run since then was not, or is still going */
+const char *bigo_tape_path(void);                                                  /* the one it is writing, NULL */
 const char *bigo_tape_stop(const BigoRun *r, int why);                             /* its file; NULL = nothing worth keeping */
 /* what happened, from the hooks that hear it */
 void bigo_tape_built(float x, float z, int stream);                                /* the city was built around here */
@@ -55,6 +58,13 @@ int  bigo_tape_kind(void);                                      /* which kind of
 /* the world as it was at_ms into the tape, on a clock that says now_ms. Only forward. 1 = still going, 0 = that was the end */
 int  bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoCity *c, BigoTapeHands *h, const BigoTapeStage *stage);
 void bigo_tape_close(void);
+int  bigo_tape_goto(int at_ms, const TapeKeep *from);           /* bigo_reel.h finds the keep. NULL: from where it is, only forward. 1 = there; bigo_tape_play next */
+/* what the tables are, for another reader of the same file */
+int  bigo_tape_read_open(TapeIn *in, const char *path);
+int  bigo_tape_read_run(TapeIn *in, BigoRun *r);                /* the run, BIG RIG and THE DUCK as they were at its clock */
+enum { BIGO_TOLD_NOTHING = 0, BIGO_TOLD_BUILT, BIGO_TOLD_HIT, BIGO_TOLD_BLAST, BIGO_TOLD_TOOK, BIGO_TOLD_OTHER };
+int  bigo_tape_read_told(TapeIn *in, TapeHappened *h);          /* the next thing that happened up to its clock: BIGO_TOLD_*, nothing more */
+void bigo_tape_took(BigoCity *c, const TapeHappened *h);        /* a crate, a shrine or a pump is gone */
 
 /* ---- the shelf ---- */
 typedef struct {
@@ -65,6 +75,8 @@ typedef struct {
     int ms, kills, level, score, why;  /* ms -1: it was cut off, and nobody wrote the rest down */
 } BigoTapeInfo;
 int  bigo_tape_list(const char *dir, BigoTapeInfo *out, int max);                  /* the newest first; how many */
+int  bigo_tape_remove(const char *dir, const char *file);                          /* it, and its picture. 1 = gone */
+void bigo_tape_beside(const char *path, const char *ext, char *out, int size);     /* the same name with another end */
 
 #ifdef __cplusplus
 }

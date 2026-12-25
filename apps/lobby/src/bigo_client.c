@@ -627,13 +627,14 @@ static void wrap_text(const char *s, float cx, float y, float size, int width_ch
     }
 }
 
-int bigo_client_touch = 0, bigo_client_key_held = 0;
+int bigo_client_touch = 0, bigo_client_key_held = 0, bigo_client_can_watch = 0;
 #define CARD_W 340.0f
 #define CARD_H 270.0f
 #define CARD_Y 290.0f
 static float card_x(int k) { return 640.0f + (float)(k - 1) * 380.0f; }      /* its middle */
 /* when it is over, for a finger: another city, or back */
-static const struct { int key; const char *say; float x; } k_end[2] = { { 'r', "A NEW CITY", 460.0f }, { 27, "BACK", 820.0f } };
+static const struct { int key; const char *say; float x; } k_end[3] = { { 'r', "A NEW CITY", 270.0f }, { 'v', "WATCH IT", 640.0f }, { 27, "BACK", 1010.0f } };
+#define END_HERE(k) (k_end[k].key != 'v' || bigo_client_can_watch)
 #define END_W 320.0f
 #define END_H 74.0f
 #define END_Y 74.0f
@@ -642,7 +643,7 @@ static int near_box(float x, float y, float cx, float y0, float w, float h, floa
 int bigo_client_choice_at(const BigoRun *r, float x, float y) {
     if (!r) return 0;
     if (r->story.on) return bigo_story_choice_at(r, x, y);
-    if (r->phase == BIGO_PHASE_DEAD) for (int k = 0; k < 2; k++) if (near_box(x, y, k_end[k].x, END_Y, END_W, END_H, 16.0f, 20.0f)) return k_end[k].key;
+    if (r->phase == BIGO_PHASE_DEAD) for (int k = 0; k < 3; k++) if (END_HERE(k) && near_box(x, y, k_end[k].x, END_Y, END_W, END_H, 16.0f, 20.0f)) return k_end[k].key;
     if (r->phase == BIGO_PHASE_DRAFT || r->phase == BIGO_PHASE_OFFER)
         for (int k = 0; k < r->choice_count; k++) if (near_box(x, y, card_x(k), CARD_Y, CARD_W, CARD_H, 16.0f, 24.0f)) return '1' + k;
     return 0;
@@ -653,7 +654,7 @@ int bigo_client_key_at(const BigoRun *r, float x, float y) {
     return 0;
 }
 static void draw_end_buttons(void) {
-    for (int k = 0; k < 2; k++) {
+    for (int k = 0; k < 3; k++) if (END_HERE(k)) {
         int held = bigo_client_key_held == k_end[k].key;
         float x = k_end[k].x - END_W * 0.5f, l = k ? 0.75f : 1.0f;
         if (held) rect2d(x - 5.0f, END_Y - 5.0f, END_W + 10.0f, END_H + 10.0f, k_gold[0], k_gold[1], k_gold[2], 1.0f);
@@ -713,7 +714,7 @@ static void draw_cards(const BigoRun *r, const ServerState *s, unsigned now_ms) 
         }
     }
     if (!draft) draw_pack(r, s, 24.0f, 270.0f + 20.0f, now_ms);
-    text2d_c(bigo_client_touch ? "TAP A CARD" : "PRESS 1 2 OR 3", 640, 40, 2.0f, 1.0f, 1.0f, 1.0f);
+    if (bigo_client_touch != 2) text2d_c(bigo_client_touch ? "TAP A CARD" : "PRESS 1 2 OR 3", 640, 40, 2.0f, 1.0f, 1.0f, 1.0f);
 }
 
 const char *bigo_client_shield_note = "";     /* main.c says: the shield's own clock, the scent canister's */
@@ -1046,16 +1047,13 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         text2d_c(buf, 640, 360, 3.0f, 1.0f, 0.85f, 0.4f);
     }
     if (r->phase == BIGO_PHASE_PLAY && c->kind && !story) {   /* where you are: the first five seconds of it that you can see */
-        static unsigned key, started, last; static int shown; char name[48];
-        if (key != c->key || started != r->start_ms) { key = c->key; started = r->start_ms; shown = 0; last = now_ms; }
-        if (shown < 4800) {
-            int d = (int)(now_ms - last); shown += d < 0 ? 0 : d > 100 ? 100 : d;
+        const int shown = (int)(now_ms - r->start_ms); char name[48];
+        if (shown >= 0 && shown < 4800) {
             float a = shown < 400 ? (float)shown / 400.0f : 1.0f;
             bigo_city_name(c, name, (int)sizeof name);
             rect2d(640 - 250, 552, 500, 96, 0.02f, 0.03f, 0.05f, 0.42f * a);
             text2d_c(name, 640, 606, 4.2f, 0.98f * a, 0.94f * a, 0.84f * a); text2d_c(bigo_city_kind_label(c->kind), 640, 562, 1.9f, k_gold[0] * a, k_gold[1] * a, k_gold[2] * a);
         }
-        last = now_ms;
     }
     if (now_ms < r->will_until_ms) text2d_c("UNBREAKABLE", 640, 470, 2.0f, 1.0f, 0.95f, 0.6f);
     if (r->phase == BIGO_PHASE_DEAD && story) bigo_story_draw_dead(r, now_ms);
@@ -1086,7 +1084,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
             text2d_c(buf, 640, 178, 1.5f, 0.86f, 0.72f, 1.0f);
         }
         if (bigo_taxi_draw_summary(r, buf, (int)sizeof buf)) text2d_c(buf, 640, 164, 1.5f, 1.0f, 0.85f, 0.25f);
-        if (!bigo_client_touch) text2d_c("R  A NEW CITY        ESC  BACK", 640, 230, 2.2f, 1.0f, 1.0f, 1.0f);
+        if (!bigo_client_touch) text2d_c(bigo_client_can_watch ? "R  A NEW CITY      V  WATCH IT      ESC  BACK" : "R  A NEW CITY        ESC  BACK", 640, 230, 2.2f, 1.0f, 1.0f, 1.0f);
         else if (bigo_client_touch == 1) draw_end_buttons();
     }
     end2d();

@@ -5212,12 +5212,19 @@ static int lobby_start_zombies_mode(void) {
  * XP, offers, Flow, the Ultimates), the screen is bigo_client.c. This block is only the host: build, apply, stream,
  * tick, keys. The zombies are the ordinary MODE_ZOMBIES director. */
 static BigoRun g_bigo;
-static struct { int on, held, placed, pos, ms; unsigned t0; char file[64]; double film, film_from; unsigned film_lag; BigoTapeHands h; } g_tape;   /* a run being watched (run_tape_host.h) */
+static struct {
+    int on, held, over, drag, placed;                    /* over: it came to its end; drag: a finger is on the bar */
+    int pos, ms; double at; unsigned last;               /* where it is, ms; how long it is, 0 not known yet; pos and what is left over; the clock at the last frame */
+    int speed, cam, desk, clean, mute;                   /* PARENA rp-speed; 0 as it was played, 1 from behind, 2 the TV cameras; those with the operator's desk (F3 to F5); no HUD; no sound */
+    char file[64]; int picture;                          /* it has one on the shelf */
+    double film; unsigned film_lag; BigoTapeHands h;
+} g_tape;   /* a run being watched (run_tape_host.h) */
+static int tape_play_event(const SDL_Event *e); static void tape_play_draw(void); static void run_picture_frame(const PlayerState *me); static int tape_watch_last(void);
 static void tape_record_start(unsigned seed, unsigned now_ms);
 static BigoTapeHands g_tape_hands;     /* what the fingers did since the last tick */
 static int g_tape_raise = 0;           /* E went to the horde this frame */
 static int tape_play_key(SDL_Keycode k);
-static void tape_play_hud(void);
+static int tape_moving(void) { return g_tape.on && !g_tape.held && !g_tape.over && !g_tape.drag; }      /* it plays */
 static void runs_open_list(void);
 static int bigo_castshow_still(const BigoRivalView *v, BigoRivalAction *out, void *user) { (void)v; (void)out; (void)user; return 0; }
 static unsigned char g_enemy_class_show[MAX_CLIENTS];   /* SHANKPIT_BIGO_CASTSHOW: draw this one as class n-1 */
@@ -5866,6 +5873,7 @@ static int bigo_key(SDL_Keycode k) {
         return k != SDLK_ESCAPE;   /* the cards own the keys; Esc still pauses */
     }
     if (g_bigo.phase == BIGO_PHASE_DEAD) {
+        if (k == SDLK_v) { tape_watch_last(); return 1; }      /* all of it again, from outside */
         if (k == SDLK_r) { int hub = g_bigo_from_hub; lobby_start_bigo_mode(0); g_bigo_from_hub = hub; g_bigo_cards_ms = 0; return 1; }
         if (k == SDLK_ESCAPE) {   /* back where the run was started from: the menu (the one button), or the CONSTRUCT */
             bigo_leave();
@@ -11285,12 +11293,12 @@ static void rd_frame(float dt_ms) {
         sp.dir[0] = p->x - eye->x; sp.dir[1] = 0.0; sp.dir[2] = p->z - eye->z;
         sp.vel[0] = p->vx; sp.vel[1] = p->vy; sp.vel[2] = p->vz;
         sp.now_tick = SDL_GetTicks();
-        if (local_state.game_mode == MODE_ZOMBIES) {   /* SECTION 591: a fresh kill is harvestable -> the phone's LAB samples */
+        if (local_state.game_mode == MODE_ZOMBIES && !g_tape.on) {   /* SECTION 591: a fresh kill is harvestable -> the phone's LAB samples */
             int base = role == WITNESS_AI_ROLE_ZOMBIE ? 0 : role == WITNESS_AI_ROLE_CITIZEN ? 1 : 2;
             g_story_phone.samples[base]++;
             printf("[HARVEST] sample %d (now %d)\n", base, g_story_phone.samples[base]);
         }
-        if (role != WITNESS_AI_ROLE_NONE && bigo_wiring_active())
+        if (role != WITNESS_AI_ROLE_NONE && bigo_wiring_active() && !g_tape.on)
             bigo_award_xp(role == WITNESS_AI_ROLE_ZOMBIE ? 10 : role == WITNESS_AI_ROLE_CITIZEN ? 5 : 25, p->x, p->z,
                           role == WITNESS_AI_ROLE_ZOMBIE ? "zombie" : role == WITNESS_AI_ROLE_CITIZEN ? "citizen" : "the men");
         int slot = ragdoll_pool_spawn(&g_rd_pool, &sp);
@@ -15850,7 +15858,7 @@ static void draw_survival_hud(void) {
  *   quit          exit cleanly
  * Every step is echoed on stdout. Nothing here runs unless the variable is set. With xvfb-run this is a complete
  * headless loop: boot, act, look, quit -- BIG_O/scripts/dev shot wraps it. */
-#define AP_MAX 64
+#define AP_MAX 256
 typedef struct { unsigned at; char act[8]; char arg[200]; } ApStep;
 static ApStep g_ap[AP_MAX];
 static int g_ap_n = 0, g_ap_i = 0;
@@ -15863,7 +15871,7 @@ static Uint32 g_ap_mouse = 0;   /* buttons an mdown: step is holding: the gun re
 static void autopilot_init(void) {
     const char *env = getenv("SHANKPIT_AUTOPILOT");
     if (!env || !*env) return;
-    char buf[4096];
+    static char buf[16384];
     snprintf(buf, sizeof buf, "%s", env);
     for (char *tok = strtok(buf, ";"); tok && g_ap_n < AP_MAX; tok = strtok(NULL, ";")) {
         ApStep *st = &g_ap[g_ap_n];
@@ -15990,7 +15998,7 @@ static int autopilot_frame(void) {
             SDL_Event ev; memset(&ev, 0, sizeof ev);
             int a = 0, b = 0; sscanf(st->arg, "%d,%d", &a, &b);
             if (st->act[0] == 'w') { ev.type = SDL_MOUSEWHEEL; ev.wheel.y = a; }
-            else if (!strcmp(st->act, "cursor")) { SDL_WarpMouseInWindow(g_win, a, b); if (app_state == STATE_LOBBY) { g_wm_x = a; g_wm_y = b; } continue; }   /* the real pointer: SDL reports the motion (the menus do not keep it, and a press here is where it is) */
+            else if (!strcmp(st->act, "cursor")) { SDL_WarpMouseInWindow(g_win, a, b); if (app_state == STATE_LOBBY || g_tape.on) { g_wm_x = a; g_wm_y = b; } continue; }   /* the real pointer: SDL reports the motion (the menus do not keep it, and a press here is where it is) */
             else if (st->act[1] != 'o') {
                 if (st->act[0] == 'm' && !strcmp(st->act, "mdown")) { ev.type = SDL_MOUSEBUTTONDOWN; ev.button.state = SDL_PRESSED; }
                 if (!strcmp(st->act, "mup")) ev.type = SDL_MOUSEBUTTONUP;
@@ -16026,6 +16034,8 @@ static int autopilot_frame(void) {
                 gp->vx = gp->vy = gp->vz = 0; gp->yaw = atan2f(-(tb->x - gp->x), -(tb->z - gp->z)) * 57.2958f; cam_yaw = norm_yaw_deg(gp->yaw); cam_pitch = 0.0f; bigo_city_apply(gp->x, gp->z, 1);
                 printf("[AUTOPILOT] traffic: car %d at %.0f,%.0f,%.0f, %d km/h\n", k, tb->x, tb->y, tb->z, bigo_cars_kmh(tb)); break;
             }
+        } else if (!strcmp(st->act, "die")) {       /* the end of a run */
+            local_state.players[0].health = 0; local_state.players[0].state = STATE_DEAD; local_state.players[0].death_time_ms = SDL_GetTicks();
         } else if (!strcmp(st->act, "heat")) {      /* STORY: that much heat, and nobody has seen you for a while */
             g_bigo.story.heat = atoi(st->arg); g_bigo.story.seen_ms = SDL_GetTicks() - 60000u;
         } else if (!strcmp(st->act, "where")) {
@@ -17835,7 +17845,7 @@ static void stream_set(int on) {
 static void broadcast_set(int on) {
     if (on == g_broadcast_on) return;
     g_broadcast_on = on;
-    if (!on) { stream_set(0); broadcast_save_rig(); }
+    if (!on) { stream_set(0); if (!g_tape.on || g_tape.desk) broadcast_save_rig(); }
     else { g_camrig.director_subject = -1; g_camrig.next_think_ms = 0; }
 }
 
@@ -17988,13 +17998,15 @@ static void broadcast_frame(PlayerState *render_p) {
     int tiles[CAMRIG_MAX], nt = 0;
     for (int i = 0; i < g_camrig.count && nt < 5; i++) if (i != g_camrig.program) tiles[nt++] = i;
     const float tw = 256.0f, th = 144.0f, gap = 10.0f, x0 = 16.0f, y0 = 14.0f;
-    if (g_broadcast_multiview) {
+    const int desk = !g_tape.on || g_tape.desk;          /* a run being watched has its own controls */
+    if (g_broadcast_multiview && desk) {
         for (int k = 0; k < nt; k++) {
             CamView tv;
             if (camrig_view(&g_camrig, tiles[k], now, &tv)) { broadcast_keep_out_of_walls(&g_camrig.cam[tiles[k]], &tv); broadcast_render_view(render_p, &tv, x0 + (float)k * (tw + gap), y0, tw, th); }
         }
     }
 
+    if (!desk) return;
     /* 2D overlay */
     glDisable(GL_DEPTH_TEST);
     glMatrixMode(GL_PROJECTION); glPushMatrix(); glLoadIdentity(); gluOrtho2D(0, VIRTUAL_W, 0, VIRTUAL_H);
@@ -18646,11 +18658,13 @@ void draw_scene(PlayerState *render_p) {
      * by the distance fog still being on, not after it has been switched off. */
     if (weather_fog) draw_ground_fog(render_p, &g_env, now_ms);
     if (weather_fog) sky_weather_fog_off(); /* world pass ends here -- overlays, first-person weapon and HUD stay crisp */
+    run_picture_frame(render_p);             /* what the list of runs shows of this one */
     if (g_world_only_pass) return;           /* broadcast tiles / program feed: just the world */
     overlay_begin_frame(&g_overlay);
     overlay_collect_items(render_p, now_ms);
     overlay_render(&g_overlay, render_p);
     if (!render_p->third_person && render_p->state != STATE_SPECTATOR) draw_weapon_p(render_p);
+    if (g_tape.on && g_tape.clean) return;   /* a run being watched without its HUD */
     if (!race_client_active(now_ms)) draw_hud(render_p);   /* a race has its own HUD: no weapons bar, crosshair, chat */
     race_client_hud(now_ms);     /* BEDROCK RACERS: lights, laps, times, the dash, standings, results */
     vip_client_hud(now_ms, SDL_GetKeyboardState(NULL)[SDL_SCANCODE_TAB]);   /* PROTECT THE VIP: score, roles, banners */
@@ -18683,7 +18697,6 @@ void draw_scene(PlayerState *render_p) {
             gh_end();
         }
     }
-    tape_play_hud();
     if (apoc_on()) apoc_client_hud(&g_apoc, &local_state, APOC_ME, SDL_GetTicks());
     race_menu_hud(now_ms);       /* BEDROCK RACERS: the cabinet prompt and its race setup */
     draw_widget_affordances(render_p);
@@ -20708,7 +20721,9 @@ static void snapshot_prev_players(void) {
     memcpy(render_prev_players, local_state.players, sizeof(render_prev_players));
 }
 
-#include "run_tape_host.h"   /* recording a run, watching one, the RUNS list */
+#include "run_tape_host.h"   /* recording a run and playing it back */
+#include "run_shelf.h"       /* the RUNS list */
+#include "run_player.h"      /* the controls over a run being watched */
 
 /* Extrapolate all active buggy positions by their snapshot velocity so they
    move smoothly between server snapshots instead of hard-snapping. */
@@ -21513,8 +21528,8 @@ int main(int argc, char* argv[]) {
         int lv_text_focus = g_chat_open || g_orb_open ||
                             (g_story_phone.open && (g_story_phone.app == BP_APP_PELLEGRINO || g_story_phone.app == BP_APP_GFD));
         while(SDL_PollEvent(&e)) {
+            if (tape_play_event(&e)) continue;   /* watching a run: the mouse and the fingers are for its controls */
 #ifdef SHANKPIT_TOUCH
-            if (tape_play_touch(&e)) continue;   /* watching a run: a tap holds it */
             if (android_touch_handle(&e, g_win_w, g_win_h)) continue;   /* PARENA touch rules own the fingers in a game */
 #endif
             if(e.type == SDL_QUIT) { lobby_level_snapshot(0); running = 0; }
@@ -21532,7 +21547,7 @@ int main(int argc, char* argv[]) {
                 g_win_h = e.window.data2;
                 recalc_viewport();
             }
-            if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED && app_state != STATE_LOBBY && level_shell_world_input()) SDL_SetRelativeMouseMode(SDL_TRUE);
+            if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED && app_state != STATE_LOBBY && !g_tape.on && level_shell_world_input()) SDL_SetRelativeMouseMode(SDL_TRUE);
             /* ACTION BARS (in a game, not the lobby): a click on a bar slot while the cursor is free activates it
                and is consumed (it must not also re-capture the mouse or fire); Alt+wheel is Minecraft-style slot
                cycling over bank 1 (the plain wheel stays the zoom camera's). */
@@ -22376,7 +22391,7 @@ int main(int argc, char* argv[]) {
                 }
             }
         }
-        if (app_state != STATE_LOBBY && !g_paused && level_shell_world_input()) SDL_SetRelativeMouseMode(lobby_cv_cursor_free() && !g_wm_btn ? SDL_FALSE : SDL_TRUE);
+        if (app_state != STATE_LOBBY && !g_paused && !g_tape.on && level_shell_world_input()) SDL_SetRelativeMouseMode(lobby_cv_cursor_free() && !g_wm_btn ? SDL_FALSE : SDL_TRUE);
         if (app_state == STATE_LOBBY) {
              unsigned int now = SDL_GetTicks();
              story_left();
@@ -22596,13 +22611,18 @@ int main(int argc, char* argv[]) {
             race_cabinet_service();
             vip_cabinet_service();
             int bigo_asks = bigo_choosing() || (g_bigo_active && !g_tape.on && g_bigo.phase == BIGO_PHASE_DEAD && !g_bigo.story.on);
+#ifdef SHANKPIT_TOUCH
+            bigo_client_touch = g_tape.on ? 2 : 1;
+#else
+            bigo_client_touch = g_tape.on ? 2 : 0;
+#endif
+            bigo_client_can_watch = !g_tape.on && g_bigo_active && (bigo_tape_rolling() || bigo_tape_last());
             if (!bigo_asks) g_bigo_cards_ms = 0; else if (!g_bigo_cards_ms) g_bigo_cards_ms = SDL_GetTicks();
 #ifdef __ANDROID__
             race_menu_poll(ap_keyboard_state(), SDL_GetTicks());
 #endif
 #ifdef SHANKPIT_TOUCH
             android_touch_set_keys(touch_key_at);
-            bigo_client_touch = g_tape.on ? 2 : 1;
             android_touch_set_choices(app_state == STATE_GAME_LOCAL && bigo_asks && !g_paused && !g_chat_open && level_shell_world_input() ? touch_choice_at : NULL, g_bigo_cards_ms);
             bigo_client_key_held = android_touch_key();
             android_touch_set_racing(app_state == STATE_GAME_NET && race_client_active(SDL_GetTicks()));
@@ -22648,7 +22668,7 @@ int main(int argc, char* argv[]) {
                     if (hammer) ability = 0;
                 }
                 if (apoc_on()) ability = use = 0;   /* E and F are the hero's */
-                if (g_bigo_active) race_client_street_audio(sc && !g_paused && !bigo_run_paused(&g_bigo) ? sc : NULL, sc ? bigo_cars_kmh(sc) : 0);
+                if (g_bigo_active) race_client_street_audio(sc && !g_paused && !bigo_run_paused(&g_bigo) && (!g_tape.on || tape_moving()) ? sc : NULL, sc ? bigo_cars_kmh(sc) : 0);
             }
             if (app_state == STATE_GAME_NET) vip_client_filter_input(SDL_GetTicks(), &fwd, &str, &jump, &shoot);   /* PROTECT THE VIP: the freeze */
             g_wm_aiming = shoot || secondary || ability || pheromone;
@@ -23005,7 +23025,7 @@ int main(int argc, char* argv[]) {
                 accumulator -= TICK_DT;
             }
             if (g_tape.on) sword_follow(-1); else if (app_state == STATE_GAME_NET) sword_follow(my_client_id);   /* swords that are not fought here */
-            if (!g_tape.held) sword_heard();
+            if (!g_tape.on || tape_moving()) sword_heard();
 
             int render_pid = 0;
             if (app_state == STATE_GAME_NET &&
@@ -23078,8 +23098,9 @@ int main(int argc, char* argv[]) {
             if (!race_client_active(SDL_GetTicks())) draw_devquest_hud();   /* DEVQUEST: over every layer, BRAWLPIT included -- the first quest is opening it and putting it away */
             draw_dev_server_banner(); /* --dev */
 #ifdef SHANKPIT_TOUCH
-            if (!g_tape.on) android_touch_draw(g_win_w, g_win_h);   /* a run being watched has no buttons */
+            if (!g_tape.on) android_touch_draw(g_win_w, g_win_h);   /* a run being watched has its own */
 #endif
+            tape_play_draw();
             if (!autopilot_frame()) running = 0;
             SDL_GL_SwapWindow(win);
         }

@@ -200,6 +200,21 @@ static struct { TapeOut out; int on, due, taken, reflux; char path[128]; unsigne
 
 int bigo_tape_rolling(void) { return R.on; }
 
+static char last_kept[128];
+const char *bigo_tape_path(void) { return R.on ? R.path : NULL; }
+const char *bigo_tape_last(void) { return !R.on && last_kept[0] ? last_kept : NULL; }
+void bigo_tape_beside(const char *path, const char *ext, char *out, int size) {
+    size_t n = strlen(path); if (n > 5 && !strcmp(path + n - 5, ".tape")) n -= 5;
+    snprintf(out, (size_t)size, "%.*s%s", (int)n, path, ext);
+}
+int bigo_tape_remove(const char *dir, const char *file) {
+    char p[320], b[320]; size_t n = strlen(file);
+    if (n < 6 || strcmp(file + n - 5, ".tape") || strchr(file, '/') || strchr(file, '\\')) return 0;      /* a tape of this shelf, and nothing else */
+    snprintf(p, sizeof p, "%s/%s", dir, file);
+    if ((R.on && !strcmp(p, R.path)) || remove(p)) return 0;
+    bigo_tape_beside(p, BIGO_TAPE_PICTURE, b, (int)sizeof b); remove(b);
+    return 1;
+}
 /* past PARENA's tape-keep-mb the oldest go: a tape is named for when it began, so the names are in order */
 static void make_room(const char *dir) {
     enum { MANY = 4000 };
@@ -219,6 +234,7 @@ static void make_room(const char *dir) {
     for (int i = 0; i < n && all > (double)tape_keep_mb() * 1048576.0; i++) {
         snprintf(p, sizeof p, "%s/%.47s", dir, name[i]);
         if (!remove(p)) printf("[TAPE] past %d MB: the oldest run goes, %s\n", tape_keep_mb(), name[i]);
+        char b[320]; bigo_tape_beside(p, BIGO_TAPE_PICTURE, b, (int)sizeof b); remove(b);
         all -= (double)size[i];
     }
 }
@@ -226,7 +242,7 @@ static void make_room(const char *dir) {
 int bigo_tape_start(const char *dir, unsigned seed, int kind, const char *who, unsigned now_ms) {
     char head[256]; time_t t = time(NULL); struct tm *lt = localtime(&t);
     if (R.on) bigo_tape_stop(NULL, BIGO_TAPE_LEFT);
-    memset(&R, 0, sizeof R);
+    memset(&R, 0, sizeof R); last_kept[0] = 0;
     if (!strncmp(dir, "var/", 4)) make_dir("var");
     make_dir(dir);
     make_room(dir);
@@ -299,15 +315,15 @@ void bigo_tape_world(const ServerState *s, const BigoRun *r, const BigoCity *c, 
     if (R.dead_ms && tape_over((int)(R.now_ms - R.dead_ms))) bigo_tape_stop(r, BIGO_TAPE_DIED);
 }
 const char *bigo_tape_stop(const BigoRun *r, int why) {
-    static char path[128];
+    char *const path = last_kept;
     char end[160];
     if (!R.on) return NULL;
-    R.on = 0;
+    R.on = 0; path[0] = 0;
     int ms = R.out.clock - R.out.start;
     snprintf(end, sizeof end, "ms %d kills %d level %d score %d why %d", ms, r ? r->kills : 0, r ? r->level + 1 : 0, r ? r->score : 0, why);
     long bytes = tape_out_close(&R.out, end);
-    if (R.played_ms < tape_worth_ms()) { remove(R.path); return NULL; }
-    snprintf(path, sizeof path, "%s", R.path);
+    if (R.played_ms < tape_worth_ms()) { char b[160]; remove(R.path); bigo_tape_beside(R.path, BIGO_TAPE_PICTURE, b, (int)sizeof b); remove(b); return NULL; }
+    snprintf(path, sizeof last_kept, "%s", R.path);
     if (bytes < 0) printf("[TAPE] the disk is full: %s stops short\n", path);
     else printf("[TAPE] saved %s: %d s, %ld KB\n", path, ms / 1000, bytes / 1024);
     reflux_host_dispatch(tape_act_saved(), (int)R.seed, ms, r ? r->score : 0);
@@ -331,6 +347,29 @@ int bigo_tape_open(const char *path, unsigned *seed) {
 int bigo_tape_kind(void) { const char *k = g_open ? tape_in_head(&Q, "kind") : NULL; return k && *k ? atoi(k) : 0; }      /* (one that does not say is from before there were kinds) */
 void bigo_tape_close(void) { if (!g_open) return; g_open = 0; tape_in_close(&Q); witness_ai_puppets(0); }
 
+void bigo_tape_took(BigoCity *c, const TapeHappened *h) {
+    unsigned id = (unsigned)h->arg[0] << 16 | (unsigned)h->arg[1];
+    if (c->taken_count < BIGO_CITY_TAKEN_MAX) c->taken[c->taken_count++] = id;
+    for (int i = 0; i < c->pickup_count; i++) if (c->pickups[i].id == id) c->pickups[i].taken = 1;
+    for (int i = 0; i < c->pump_count; i++) if (c->pumps[i].id == id) c->pumps[i].gone = 1;
+}
+int bigo_tape_goto(int at_ms, const TapeKeep *from) { return g_open && tape_in_goto(&Q, from, Q.start + (at_ms > 0 ? at_ms : 0)); }
+int bigo_tape_read_open(TapeIn *in, const char *path) {
+    if (!tape_in_open(in, path, TABLES, T_ALL, EVENTS, E_ALL)) return 0;
+    if (!strcmp(tape_in_head(in, "game"), "BIG_O")) return 1;
+    tape_in_close(in); return 0;
+}
+int bigo_tape_read_run(TapeIn *in, BigoRun *r) {
+    void *const run[TAPE_BASES] = { r, NULL, NULL }, *const rig[TAPE_BASES] = { &r->rig, NULL, NULL }, *const duck[TAPE_BASES] = { &r->duck, NULL, NULL };
+    int ok = tape_in_row(in, T_RUN, 0, run, 0u);
+    tape_in_row(in, T_RIG, 0, rig, 0u); tape_in_row(in, T_DUCK, 0, duck, 0u);
+    return ok;
+}
+int bigo_tape_read_told(TapeIn *in, TapeHappened *h) {
+    if (!tape_in_happened(in, h)) return BIGO_TOLD_NOTHING;
+    switch (h->kind) { case E_BUILT: return BIGO_TOLD_BUILT; case E_HIT: return BIGO_TOLD_HIT; case E_BLAST: return BIGO_TOLD_BLAST; case E_TOOK: return BIGO_TOLD_TOOK; default: return BIGO_TOLD_OTHER; }
+}
+
 int bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoCity *c, BigoTapeHands *h, const BigoTapeStage *stage) {
     TapeHappened e;
     if (!g_open) return 0;
@@ -343,12 +382,7 @@ int bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoC
         case E_HIT:   if (stage->hit) stage->hit(a[0], a[1], a[2], a[3], a[4], a[5], (int)a[6]); break;
         case E_BLAST: if (stage->blast) stage->blast(a[0], a[1], a[2], a[3], (int)a[4], (int)a[5], (int)a[6]); break;
         case E_BOOM:  if (stage->boom) stage->boom(a[0], a[1], a[2], a[3], (int)a[4]); break;
-        case E_TOOK: {
-            unsigned id = (unsigned)a[0] << 16 | (unsigned)a[1];
-            if (c->taken_count < BIGO_CITY_TAKEN_MAX) c->taken[c->taken_count++] = id;
-            for (int i = 0; i < c->pickup_count; i++) if (c->pickups[i].id == id) c->pickups[i].taken = 1;
-            for (int i = 0; i < c->pump_count; i++) if (c->pumps[i].id == id) c->pumps[i].gone = 1;
-            break; }
+        case E_TOOK: bigo_tape_took(c, &e); break;
         default: break;
         }
     }

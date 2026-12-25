@@ -1,7 +1,7 @@
 # BIG_O -- the arcade roguelike (2026-12-21): the procedural city (packages/world/bigo_city.c) and the run with its
 # backpack that fires when you do (packages/simulation/bigo_run.c). Sources are on LOBBY_SRC in the Makefile.
 BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_rig.c packages/simulation/bigo_rig_rules.c packages/simulation/bigo_duck.c packages/simulation/bigo_duck_rules.c packages/simulation/bigo_taxi.c packages/simulation/taxi_rules.c packages/simulation/bigo_story.c packages/simulation/story_rules.c packages/simulation/bigo_job.c packages/simulation/bigo_traffic.c packages/simulation/story_jobs.c packages/simulation/sword_rules.c packages/simulation/sword_legend_rules.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_pumps.c packages/simulation/street_car_rules.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
-BIGO_TAPE_SRC := packages/simulation/run_tape.c packages/simulation/bigo_tape.c packages/simulation/run_tape_rules.c
+BIGO_TAPE_SRC := packages/simulation/run_tape.c packages/simulation/bigo_tape.c packages/simulation/bigo_reel.c packages/simulation/run_tape_rules.c packages/simulation/run_player_rules.c
 BIGO_CITY_SRC := packages/world/bigo_city.c packages/world/bigo_props.c packages/world/bigo_lots.c packages/world/bigo_hoods.c packages/world/bigo_ground.c packages/simulation/bigo_city_rules.c packages/world/terrain.c
 
 .PHONY: test-bigo-city test-bigo-rivals test-bigo-horde test-bigo-throw test-bigo-run test-bigo-men test-bigo-cars test-bigo regen-bigo-rules bake-bigo-prefabs
@@ -23,7 +23,7 @@ test-bigo-run: | $(BIN_DIR)
 	./$(BIN_DIR)/bigo_run_test
 
 # A run on tape and back (bigo_tape.c, PARENA run_tape_rules): what comes back is what was, spoiled files are safe. Seconds.
-.PHONY: test-bigo-tape regen-run-tape-rules
+.PHONY: test-bigo-tape regen-run-tape-rules regen-run-player-rules
 test-bigo-tape: | $(BIN_DIR)
 	$(MAKE) --no-print-directory $(WAI_ASAN_OBJS)
 	mkdir -p $(BIN_DIR)/tape_test
@@ -32,6 +32,8 @@ test-bigo-tape: | $(BIN_DIR)
 	./$(BIN_DIR)/bigo_tape_test
 regen-run-tape-rules:
 	scripts/gen_run_tape_rules.sh
+regen-run-player-rules:
+	scripts/gen_run_player_rules.sh
 
 # The Men: squads on the run's clock, the hunt, the shots, what one is worth, the street's population. Seconds.
 test-bigo-men: | $(BIN_DIR)

@@ -356,9 +356,14 @@ static void icecream_chime_add(float *dl, float *dr) {
 /* ── SDL audio callback (runs on audio thread) ───────────────────────────── */
 
 static void thunder_service(int frames);   /* defined with the voice dispatch below */
+static int g_muted, g_hushed;
+static void audio_mix(Uint8 *stream, int len);
+static void audio_callback(void *userdata, Uint8 *stream, int len) { (void)userdata; audio_mix(stream, len); if (g_muted) memset(stream, 0, (size_t)len); }
+void audio_mute(int on) { g_muted = on; }
+void audio_hush(int on) { g_hushed = on; }
+void audio_hold(int on) { if (g_dev) SDL_PauseAudioDevice(g_dev, on); }
 
-static void audio_callback(void *userdata, Uint8 *stream, int len) {
-    (void)userdata;
+static void audio_mix(Uint8 *stream, int len) {
     int frames = len / (NUM_CHANNELS * sizeof(int16_t));
     int16_t *out = (int16_t *)stream;
     memset(out, 0, len);
@@ -471,7 +476,7 @@ static void start_voice(int snd_id, float lgain, float rgain) {
 }
 
 static void play_sound(int snd_id, float lgain, float rgain) {
-    if (!g_dev || !g_mutex) return;
+    if (!g_dev || !g_mutex || g_hushed) return;
     SDL_LockMutex(g_mutex);
     start_voice(snd_id, lgain, rgain);
     SDL_UnlockMutex(g_mutex);
