@@ -158,9 +158,8 @@ static int floordiv(int a, int b) { return a >= 0 ? a / b : -((-a + b - 1) / b);
 int bigo_city_district_period(void);
 void bigo_rig_lot(const BigoCity *c, int cx, int cz, float *x0, float *z0, float *x1, float *z1) {
     int n = bigo_city_district_period();
-    float s = (float)c->street * 0.5f, w = (float)(n * c->pitch - c->street);
-    *x0 = (float)(cx * n * c->pitch) + s; *z0 = (float)(cz * n * c->pitch) + s;
-    *x1 = *x0 + w; *z1 = *z0 + w;
+    *x0 = (float)(cx * n * c->pitch) + bigo_street_half(c, 1, cx * n); *z0 = (float)(cz * n * c->pitch) + bigo_street_half(c, 0, cz * n);
+    *x1 = (float)((cx + 1) * n * c->pitch) - bigo_street_half(c, 1, (cx + 1) * n); *z1 = (float)((cz + 1) * n * c->pitch) - bigo_street_half(c, 0, (cz + 1) * n);
 }
 static int is_lot(const BigoCity *c, int cx, int cz) {
     int n = bigo_city_district_period();

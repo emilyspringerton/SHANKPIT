@@ -1045,6 +1045,18 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         bigo_run_card_status(r, s, BIGO_CARD_BORROWED_TIME, now_ms, buf, (int)sizeof buf);
         text2d_c(buf, 640, 360, 3.0f, 1.0f, 0.85f, 0.4f);
     }
+    if (r->phase == BIGO_PHASE_PLAY && c->kind && !story) {   /* where you are: the first five seconds of it that you can see */
+        static unsigned key, started, last; static int shown; char name[48];
+        if (key != c->key || started != r->start_ms) { key = c->key; started = r->start_ms; shown = 0; last = now_ms; }
+        if (shown < 4800) {
+            int d = (int)(now_ms - last); shown += d < 0 ? 0 : d > 100 ? 100 : d;
+            float a = shown < 400 ? (float)shown / 400.0f : 1.0f;
+            bigo_city_name(c, name, (int)sizeof name);
+            rect2d(640 - 250, 552, 500, 96, 0.02f, 0.03f, 0.05f, 0.42f * a);
+            text2d_c(name, 640, 606, 4.2f, 0.98f * a, 0.94f * a, 0.84f * a); text2d_c(bigo_city_kind_label(c->kind), 640, 562, 1.9f, k_gold[0] * a, k_gold[1] * a, k_gold[2] * a);
+        }
+        last = now_ms;
+    }
     if (now_ms < r->will_until_ms) text2d_c("UNBREAKABLE", 640, 470, 2.0f, 1.0f, 0.95f, 0.6f);
     if (r->phase == BIGO_PHASE_DEAD && story) bigo_story_draw_dead(r, now_ms);
     else if (r->phase == BIGO_PHASE_DEAD) {

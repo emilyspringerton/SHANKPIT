@@ -12,7 +12,7 @@ int bigo_prop_wires(void); int bigo_haze_far(int); int bigo_night_pm(int); int b
 
 /* ---- faces and lines, gathered ------------------------------------------------------------------------------------------------ */
 typedef struct { float x, y, z; unsigned char c[4]; } PropVert;
-#define PROP_VERTS 90000
+#define PROP_VERTS 120000
 #define PROP_LINES 12000
 static PropVert g_prop_v[PROP_VERTS], g_prop_l[PROP_LINES];
 static int g_prop_n, g_prop_ln;
@@ -116,17 +116,74 @@ static void prop_clump(float x, float y, float z, float r, unsigned h, int fine,
         prop_tri(a, b, c, k, k, k);
     }
 }
+int bigo_kind_tree(int, int); int bigo_kind_tint_pm(int, int, int);
+static float city_tint(int what, int ch) { return (float)bigo_kind_tint_pm(g_bigo_city.kind, what, ch) * 0.001f; }
+/* a palm: a thin trunk that leans, and a head of fronds */
+static void tree_palm(float x, float y, float z, float tall, unsigned h, float dist) {
+    float a = 6.2832f * prop_deal(h, 62), lean = 1.2f + 2.6f * prop_deal(h, 63), tx = x + cosf(a) * lean, tz = z + sinf(a) * lean, top = y + tall; int near_ = dist < 170.0f, seg = near_ ? 4 : 2;
+    for (int i = 0; i < seg; i++) {
+        float t0 = (float)i / (float)seg, t1 = (float)(i + 1) / (float)seg, r0 = 0.72f - 0.30f * t0, r1 = 0.72f - 0.30f * t1; const float bark[3] = { 0.52f - 0.05f * (float)(i & 1), 0.42f - 0.04f * (float)(i & 1), 0.30f };
+        int n = near_ ? 6 : 4; float ax = x + (tx - x) * t0 * t0, az = z + (tz - z) * t0 * t0, bx = x + (tx - x) * t1 * t1, bz = z + (tz - z) * t1 * t1;
+        for (int k = 0; k < n; k++) { float p = (float)k * 6.2832f / (float)n, q = (float)(k + 1) * 6.2832f / (float)n; float v[4][3] = { { ax + cosf(q) * r0, y + tall * t0, az + sinf(q) * r0 }, { ax + cosf(p) * r0, y + tall * t0, az + sinf(p) * r0 }, { bx + cosf(p) * r1, y + tall * t1, bz + sinf(p) * r1 }, { bx + cosf(q) * r1, y + tall * t1, bz + sinf(q) * r1 } }; prop_quad(v[0], v[1], v[2], v[3], bark, 1); }
+    }
+    int fronds = near_ ? 11 : dist < 380.0f ? 8 : 6;
+    for (int k = 0; k < fronds; k++) {
+        float p = 6.2832f * ((float)k + 0.5f * prop_deal(h, 80 + k)) / (float)fronds, c = cosf(p), s = sinf(p), len = 6.6f + 2.2f * prop_deal(h, 90 + k), up = k & 1 ? 2.3f : 0.7f, w = 0.95f, tone = 0.86f + 0.28f * prop_deal(h, 100 + k);
+        const float g[3] = { 0.40f * tone, 0.58f * tone, 0.24f * tone }, g2[3] = { 0.34f * tone, 0.50f * tone, 0.20f * tone };
+        float b0[3] = { tx - s * 0.3f, top, tz + c * 0.3f }, b1[3] = { tx + s * 0.3f, top, tz - c * 0.3f }, m0[3] = { tx + c * len * 0.5f - s * w, top + up, tz + s * len * 0.5f + c * w }, m1[3] = { tx + c * len * 0.5f + s * w, top + up, tz + s * len * 0.5f - c * w }, e[3] = { tx + c * len, top + up - 3.6f, tz + s * len };
+        prop_quad(b1, b0, m0, m1, g, 1); prop_quad(m1, m0, e, e, g2, 1);
+        float ca[3], n[3] = { c * 0.5f, 0.8f, s * 0.5f }; prop_shade(n[0], n[1], n[2], g2, ca); prop_tri(m1, m0, e, ca, ca, ca);
+    }
+}
+static void tree_pine(float x, float y, float z, float tall, unsigned h, float dist) {
+    int n = dist < 150.0f ? 8 : 5, rings = dist < 260.0f ? 4 : 2; float R = 4.4f + 1.4f * prop_deal(h, 60), t = 0.9f + 0.2f * prop_deal(h, 61);
+    prop_post(x, y, y + 4.0f, z, 0.7f, 0.6f, 5, 0.34f, 0.24f, 0.17f);
+    for (int k = 0; k < rings; k++) { float a = (float)k / (float)rings, y0 = y + 2.6f + (tall - 3.0f) * a, y1 = y0 + (tall - 3.0f) / (float)rings * 1.45f, r = R * (1.0f - 0.72f * a), s = t * (0.84f + 0.10f * (float)k); prop_post(x, y0, y1 > y + tall ? y + tall : y1, z, r, k + 1 == rings ? 0.05f : r * 0.30f, n, 0.24f * s, 0.44f * s, 0.27f * s); }
+}
+static void tree_bare(float x, float y, float z, float tall, unsigned h, float dist) {
+    const float twig[3] = { 0.24f, 0.19f, 0.15f }; prop_post(x, y, y + tall * 0.62f, z, 0.7f, 0.34f, dist < 150.0f ? 6 : 4, 0.33f, 0.27f, 0.22f);
+    if (dist > 330.0f) return;
+    int n = dist < 170.0f ? 7 : 4;
+    for (int k = 0; k < n; k++) {
+        float a = 6.2832f * ((float)k / (float)n + 0.1f * prop_deal(h, 60 + k)), b = tall * (0.36f + 0.26f * prop_deal(h, 70 + k)), l = 3.4f + 2.8f * prop_deal(h, 80 + k), mx = x + cosf(a) * l * 0.6f, mz = z + sinf(a) * l * 0.6f, my = y + b + l * 0.7f, ex = x + cosf(a + 0.3f) * l, ez = z + sinf(a + 0.3f) * l, ey = my + l * 0.8f;
+        prop_line(x, y + b, z, mx, my, mz, twig); prop_line(mx, my, mz, ex, ey, ez, twig); if (dist < 170.0f) { prop_line(mx, my, mz, mx + cosf(a - 0.9f) * 1.8f, my + 2.6f, mz + sinf(a - 0.9f) * 1.8f, twig); prop_line(x, y + tall * 0.6f, z, x + cosf(a) * 1.3f, y + tall * 0.95f, z + sinf(a) * 1.3f, twig); }
+    }
+}
+/* any tree of this city's: what it is, is the kind's (PARENA bigo-kind-tree). (x, z) its foot at y, stem: how high its trunk's box is */
+static int city_tree_other(float x, float y, float z, float stem, unsigned h, float dist) {
+    int what = bigo_kind_tree(g_bigo_city.kind, (int)(prop_deal(h, 55) * 99.0f));
+    if (what == 2) tree_pine(x, y, z, stem + 11.0f + 7.0f * prop_deal(h, 56), h, dist);
+    else if (what == 3) tree_palm(x, y, z, stem + 9.0f + 8.0f * prop_deal(h, 56), h, dist);
+    else if (what == 5) tree_bare(x, y, z, stem + 7.0f, h, dist);
+    else if (what == 4) {      /* a poplar: clumps one on top of the other */
+        static const float green[3] = { 0.40f, 0.62f, 0.26f }; float r = 2.7f + 0.7f * prop_deal(h, 57); int near_ = dist < 110.0f, n = dist < 330.0f ? 4 : 2;
+        prop_post(x, y, y + stem, z, 0.6f, 0.4f, near_ ? 6 : 4, 0.38f, 0.29f, 0.20f);
+        for (int k = 0; k < n; k++) prop_clump(x, y + stem * 0.62f + (n == 4 ? 3.4f * (float)k : 5.6f * (float)k + 1.0f), z, r * (n == 2 ? 1.4f : 1.0f) * (1.0f - 0.16f * (float)k), h + (unsigned)k * 977u, near_, 0.0f, green);
+    } else return what;
+    return -1;
+}
+static void city_leafy(float x, float foot, float z, float stem, float wide, unsigned h, float dist, int october);
 static void city_tree(const Box *b, float dist) {
     unsigned h = (unsigned)(int)floorf(b->x * 4.0f) * 73856093u ^ (unsigned)(int)floorf(b->z * 4.0f) * 19349663u;
-    float foot = b->y - b->h * 0.5f, top = b->y + b->h * 0.5f, R = 5.2f + 2.6f * prop_deal(h, 60), y = top + R * 0.42f;
+    int what = city_tree_other(b->x, b->y - b->h * 0.5f, b->z, b->h, h, dist);
+    if (what >= 0) city_leafy(b->x, b->y - b->h * 0.5f, b->z, b->h, b->w, h, dist, what == 1);
+}
+static void city_street_tree(const BigoProp *p, float dist) {
+    float stem = 7.5f + 2.5f * prop_deal(p->h, 54); int what = city_tree_other(p->x, p->y, p->z, stem, p->h, dist);
+    if (what >= 0) city_leafy(p->x, p->y, p->z, stem, 1.1f, p->h, dist, what == 1);
+    if (dist < 110.0f && g_bigo_city.kind != BIGO_KIND_GARDENS) prop_box(p->x, p->y + 0.06f, p->z, 3.4f, 0.12f, 3.4f, 0, 1, 0.24f, 0.19f, 0.14f, 1);      /* the hole in the pavement it grows out of */
+}
+static void city_leafy(float bx, float foot, float bz, float stem, float wide, unsigned h, float dist, int october) {
+    float top = foot + stem, R = 5.2f + 2.6f * prop_deal(h, 60), y = top + R * 0.42f;
     static const float greens[4][3] = { { 0.62f, 0.80f, 0.26f }, { 0.52f, 0.74f, 0.28f }, { 0.74f, 0.82f, 0.28f }, { 0.46f, 0.70f, 0.32f } };
-    const float *g = greens[(int)(prop_deal(h, 61) * 3.99f)];
+    static const float fall[4][3] = { { 0.88f, 0.50f, 0.16f }, { 0.80f, 0.32f, 0.14f }, { 0.92f, 0.70f, 0.22f }, { 0.64f, 0.26f, 0.16f } };
+    const float *g = (october ? fall : greens)[(int)(prop_deal(h, 61) * 3.99f)];
     int near_ = dist < 150.0f, mid = dist < 420.0f;
-    prop_post(b->x, foot, top + R * 0.3f, b->z, b->w * 0.62f, b->w * 0.34f, near_ ? 6 : 4, 0.40f, 0.29f, 0.19f);
+    prop_post(bx, foot, top + R * 0.3f, bz, wide * 0.62f, wide * 0.34f, near_ ? 6 : 4, 0.40f, 0.29f, 0.19f);
     int n = near_ ? 4 : mid ? 3 : 1;
     for (int pass = near_ ? 0 : 1; pass < 2; pass++) for (int i = 0; i < n; i++) {
         float a = 6.2832f * (prop_deal(h, 62) + (float)i / 3.0f), o = i ? R * 0.62f : 0, r = i ? R * (0.62f + 0.16f * prop_deal(h, 70 + i)) : R * (n == 1 ? 1.15f : 0.92f);
-        prop_clump(b->x + cosf(a) * o, y + (i ? R * (0.10f - 0.42f * prop_deal(h, 74 + i)) : R * 0.34f), b->z + sinf(a) * o, r, h + (unsigned)i * 977u, near_ && dist < 90.0f, pass ? 0.0f : 0.10f + dist * 0.0016f, g);
+        prop_clump(bx + cosf(a) * o, y + (i ? R * (0.10f - 0.42f * prop_deal(h, 74 + i)) : R * 0.34f), bz + sinf(a) * o, r, h + (unsigned)i * 977u, near_ && dist < 90.0f, pass ? 0.0f : 0.10f + dist * 0.0016f, g);
     }
 }
 
@@ -164,7 +221,7 @@ static void city_lamp(const BigoProp *p, float dist, float night) {
     if (dist < 140.0f) prop_post(p->x, p->y, p->y + 1.6f, p->z, 0.75f, 0.60f, 6, 0.26f, 0.28f, 0.30f);
     prop_box(p->x + s * 2.6f, top - 0.1f, p->z + c * 2.6f, 0.28f, 0.28f, 5.6f, s, c, 0.30f, 0.32f, 0.34f, 1);
     prop_box(hx, top - 0.1f, hz, 1.0f, 0.5f, 2.6f, s, c, 0.44f, 0.46f, 0.48f, 1);
-    prop_box(hx, top - 0.45f, hz, 0.8f, 0.2f, 1.9f, s, c, 0.72f + 0.28f * night, 0.68f + 0.16f * night, 0.56f, night < 0.3f);
+    prop_box(hx, top - 0.45f, hz, 0.8f, 0.2f, 1.9f, s, c, 0.72f + (city_tint(7, 0) - 0.72f) * night, 0.68f + (city_tint(7, 1) * 1.05f - 0.68f) * night, 0.56f + (city_tint(7, 2) * 1.2f - 0.56f) * night, night < 0.3f);
 }
 static void city_hydrant(const BigoProp *p) {
     float s = sinf(p->yaw * 0.0174533f), c = cosf(p->yaw * 0.0174533f);
@@ -180,7 +237,18 @@ static void city_bin(const BigoProp *p) {
 /* 1 when it is dark enough for the lamps */
 static float city_night(const CityLookLight *L) { (void)L; float k = (g_sky_weather.night - 0.12f) / 0.30f; return k < 0.0f ? 0.0f : k > 1.0f ? 1.0f : k; }
 
-static void prop_begin(const CityLookLight *L, const float *cam) { g_prop_light = L; memcpy(g_prop_cam, cam, sizeof g_prop_cam); g_prop_n = g_prop_ln = 0; }
+/* where the eye really is and which way it looks (from behind a car it is not where you are): what is well outside of that is not drawn.
+ * r: how far the thing reaches from (x, y, z) */
+static float g_prop_eye[3], g_prop_ahead[3];
+static void prop_look(void) {
+    float m[16]; glGetFloatv(GL_MODELVIEW_MATRIX, m);
+    for (int i = 0; i < 3; i++) { g_prop_eye[i] = -(m[i * 4] * m[12] + m[i * 4 + 1] * m[13] + m[i * 4 + 2] * m[14]); g_prop_ahead[i] = -m[i * 4 + 2]; }
+}
+static int prop_seen(float x, float y, float z, float r) {
+    float d[3] = { x - g_prop_eye[0], y - g_prop_eye[1], z - g_prop_eye[2] }, l = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    return d[0] * g_prop_ahead[0] + d[1] * g_prop_ahead[1] + d[2] * g_prop_ahead[2] > 0.36f * l - r * 1.36f;      /* 69 degrees to a side: the corners of the widest view are at 64 */
+}
+static void prop_begin(const CityLookLight *L, const float *cam) { prop_look(); g_prop_light = L; memcpy(g_prop_cam, cam, sizeof g_prop_cam); g_prop_n = g_prop_ln = 0; }
 static void prop_flush(float line) {
     glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT | GL_LINE_BIT);
     glDisable(GL_TEXTURE_2D); glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE); glDisable(GL_BLEND);
@@ -193,11 +261,11 @@ static void prop_flush(float line) {
 }
 
 static void city_props_draw(const RetroLightingState *lighting, const float *cam) {
-    static BigoProp props[49][BIGO_PROPS_MAX]; static short count[49]; static unsigned seed; static int cx = 1 << 30, cz;
+    static BigoProp props[49][BIGO_PROPS_MAX]; static short count[49]; static unsigned key; static int cx = 1 << 30, cz;
     if (!city_here() || g_city_look_ready != 1 || phys_scene_id != SCENE_CUSTOM_LEVEL || !g_bigo_city.built) return;
     city_ball_init();
-    if (seed != g_bigo_city.seed || cx != g_bigo_city.cbx || cz != g_bigo_city.cbz) {
-        seed = g_bigo_city.seed; cx = g_bigo_city.cbx; cz = g_bigo_city.cbz;
+    if (key != g_bigo_city.key || cx != g_bigo_city.cbx || cz != g_bigo_city.cbz) {
+        key = g_bigo_city.key; cx = g_bigo_city.cbx; cz = g_bigo_city.cbz;
         for (int i = 0; i < 49; i++) count[i] = (short)bigo_city_props(&g_bigo_city, cx - 3 + i % 7, cz - 3 + i / 7, props[i], BIGO_PROPS_MAX);
     }
     CityLookLight L; L.l = lighting; city_look_light(&L);
@@ -205,14 +273,15 @@ static void city_props_draw(const RetroLightingState *lighting, const float *cam
     float night = city_night(&L);
     for (int i = 1; i < map_count && i <= g_custom_level_authored; i++) {
         if (g_custom_level_hidden[i] || !city_look_is_bark(i)) continue;
-        const Box *b = &map_geo[i]; float dx = b->x - cam[0], dz = b->z - cam[2];
+        const Box *b = &map_geo[i]; float dx = b->x - cam[0], dz = b->z - cam[2]; if (!prop_seen(b->x, b->y + 8.0f, b->z, 20.0f)) continue;
         city_tree(b, sqrtf(dx * dx + dz * dz));
     }
     for (int i = 0; i < 49; i++) for (int k = 0; k < count[i]; k++) {
         const BigoProp *p = &props[i][k];
-        float dx = p->x - cam[0], dz = p->z - cam[2], d = sqrtf(dx * dx + dz * dz);
+        float dx = p->x - cam[0], dz = p->z - cam[2], d = sqrtf(dx * dx + dz * dz); if (!prop_seen(p->x, p->y + 10.0f, p->z, p->kind == BIGO_PROP_POLE ? 24.0f + hypotf(p->nx - p->x, p->nz - p->z) * (float)(p->wired != 0) : 22.0f)) continue;
         if (p->kind == BIGO_PROP_POLE) { if (d < 620.0f) city_pole(p, d, night); }
         else if (p->kind == BIGO_PROP_LAMP) { if (d < 480.0f) city_lamp(p, d, night); }
+        else if (p->kind == BIGO_PROP_TREE) { if (d < 400.0f) city_street_tree(p, d); }
         else if (d < 150.0f) { if (p->kind == BIGO_PROP_HYDRANT) city_hydrant(p); else city_bin(p); }
     }
     prop_flush(1.5f);
@@ -220,14 +289,15 @@ static void city_props_draw(const RetroLightingState *lighting, const float *cam
 
 /* ---- the air ---------------------------------------------------------------------------------------------------------------------------- */
 /* after sky_weather_fog_on: the city's haze over the weather's own, and the same colour low in the sky behind everything */
+static float g_city_fog;      /* what it set */
 static void city_haze(const SkyWeather *sky, const float *cam) {
     float light = 1.0f - sky->night, pm[3]; int l = (int)((light < 0 ? 0 : light > 1 ? 1 : light) * 1000.0f);
     if (!city_here() || phys_scene_id != SCENE_CUSTOM_LEVEL) return;
     float far_ = (float)bigo_haze_far(l), density = 1.98f / (far_ > 100.0f ? far_ : 100.0f), warm = (float)bigo_haze_warm_pm(l) * 0.001f * (1.0f - 0.8f * sky->cover * sky->cover);
     if (density < sky->fog_world_density) density = sky->fog_world_density;
-    for (int i = 0; i < 3; i++) pm[i] = sky->fog[i] + ((float)bigo_haze_pm(i) * 0.001f - sky->fog[i]) * warm;
+    for (int i = 0; i < 3; i++) pm[i] = sky->fog[i] + (city_tint(6, i) - sky->fog[i]) * warm;
     const float c[4] = { pm[0], pm[1], pm[2], 1.0f };
-    glFogfv(GL_FOG_COLOR, c); glFogf(GL_FOG_DENSITY, density);
+    glFogfv(GL_FOG_COLOR, c); glFogf(GL_FOG_DENSITY, density); g_city_fog = density;
     glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_CURRENT_BIT);
     glDisable(GL_FOG); glDisable(GL_TEXTURE_2D); glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE); glDisable(GL_DEPTH_TEST); glDepthMask(GL_FALSE);
     glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glShadeModel(GL_SMOOTH);

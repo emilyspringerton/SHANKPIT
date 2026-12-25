@@ -90,19 +90,20 @@ static GLuint city_look_base(int kind, int i, const Box *b, float *density, floa
     static const float bricks[8][3] = { { 1.06f, 0.90f, 0.86f }, { 0.95f, 0.95f, 0.95f }, { 0.70f, 0.70f, 0.75f }, { 1.14f, 1.24f, 1.16f }, { 0.90f, 0.99f, 0.90f }, { 1.10f, 0.84f, 0.76f }, { 0.84f, 0.98f, 1.06f }, { 1.02f, 1.08f, 0.98f } };
     static const float slabs[5][3] = { { 0.96f, 0.95f, 0.95f }, { 1.02f, 0.98f, 0.90f }, { 0.92f, 0.96f, 1.00f }, { 0.88f, 0.87f, 0.87f }, { 1.05f, 1.04f, 1.00f } };
     const int mass = b->w > 14.0f && b->d > 14.0f && b->h > 14.0f;
-    const float k = 0.92f + 0.12f * city_look_deal(b, 1, 0);
+    const float k = 0.92f + 0.12f * city_look_deal(b, 1, 0); const int city = g_bigo_city.kind; int bigo_kind_tint_pm(int, int, int);
+    #define TINT(WHAT) do { if (city) for (int n = 0; n < 3; n++) rgb[n] *= (float)bigo_kind_tint_pm(city, (WHAT), n) * 0.001f; } while (0)
     rgb[0] = rgb[1] = rgb[2] = k;
     switch (kind) {
-    case CITY_BRICK:    *density = 1.0f / 12.0f; if (mass) { const float *c = bricks[(int)(city_look_deal(b, 1, 1) * 7.99f)]; for (int n = 0; n < 3; n++) rgb[n] = k * c[n]; } return g_city_brick_tex.tex_id;
+    case CITY_BRICK:    *density = 1.0f / 12.0f; if (mass) { const float *c = bricks[(int)(city_look_deal(b, 1, 1) * 7.99f)]; for (int n = 0; n < 3; n++) rgb[n] = k * c[n]; } TINT(3); return g_city_brick_tex.tex_id;
     case CITY_ASPHALT:  *density = 1.0f / 20.0f; rgb[0] = rgb[1] = 0.94f; rgb[2] = 0.95f; return g_city_asphalt_tex.tex_id;
     case CITY_PAVEMENT: *density = 1.0f / 18.0f; rgb[0] = rgb[1] = rgb[2] = 0.90f; return g_city_pavement_tex.tex_id;
     case CITY_ROWS:     /* brick, or the paint it was given (bare brick is told by its colour: bigo_lots.c, bigo_city.c) */
         *density = 1.0f / 12.0f;
-        if (g_custom_level_r[i] > g_custom_level_b[i] * 1.55f || (g_custom_level_r[i] < 0.62f && g_custom_level_r[i] > g_custom_level_b[i] * 1.4f)) { const float *c = bricks[(int)(city_look_deal(b, 1, 1) * 7.99f)]; for (int n = 0; n < 3; n++) rgb[n] = k * c[n] * 1.12f; return g_city_brick_tex.tex_id; }
+        if (g_custom_level_r[i] > g_custom_level_b[i] * 1.55f || (g_custom_level_r[i] < 0.62f && g_custom_level_r[i] > g_custom_level_b[i] * 1.4f)) { const float *c = bricks[(int)(city_look_deal(b, 1, 1) * 7.99f)]; for (int n = 0; n < 3; n++) rgb[n] = k * c[n] * 1.12f; TINT(3); return g_city_brick_tex.tex_id; }
         *density = 1.0f / 24.0f; /* fall through */
     case CITY_TOWER:
         if (kind == CITY_TOWER) *density = 1.0f / 24.0f;
-        rgb[0] = 1.04f * g_custom_level_r[i]; rgb[1] = 1.04f * g_custom_level_g[i]; rgb[2] = 1.04f * g_custom_level_b[i]; return g_city_yard_tex[3].tex_id;
+        rgb[0] = 1.04f * g_custom_level_r[i]; rgb[1] = 1.04f * g_custom_level_g[i]; rgb[2] = 1.04f * g_custom_level_b[i]; TINT(kind == CITY_TOWER ? 5 : 4); return g_city_yard_tex[3].tex_id;
     case CITY_SIDING:   *density = 1.0f / 16.0f;   /* the colour the city gave it: slate warehouses; red, blue and green containers */
         rgb[0] = 0.30f + g_custom_level_r[i]; rgb[1] = 0.30f + g_custom_level_g[i]; rgb[2] = 0.30f + g_custom_level_b[i];
         return g_city_siding_tex.tex_id;
@@ -111,7 +112,7 @@ static GLuint city_look_base(int kind, int i, const Box *b, float *density, floa
         *density = kind == CITY_BOARDS ? 1.0f / 13.0f : kind == CITY_SHINGLE ? 1.0f / 20.0f : 1.0f / 24.0f;
         return g_city_yard_tex[kind == CITY_BOARDS ? 1 : kind == CITY_SHINGLE ? 2 : 3].tex_id;
     case CITY_GRASS:    *density = 1.0f / 46.0f; rgb[0] = rgb[1] = rgb[2] = 1.02f; return g_city_yard_tex[0].tex_id;
-    default:            *density = 1.0f / 16.0f; if (mass) { const float *c = slabs[(int)(city_look_deal(b, 1, 1) * 4.99f)]; for (int n = 0; n < 3; n++) rgb[n] = k * c[n]; } return g_city_concrete_tex.tex_id;
+    default:            *density = 1.0f / 16.0f; if (mass) { const float *c = slabs[(int)(city_look_deal(b, 1, 1) * 4.99f)]; for (int n = 0; n < 3; n++) rgb[n] = k * c[n]; } TINT(4); return g_city_concrete_tex.tex_id;
     }
 }
 
@@ -297,10 +298,11 @@ static void city_look_decor(const RetroLightingState *lighting, const float *cam
         n++;
     }
     {   /* what lies in the streets and the lots round you: dealt out over each stretch of street, each crossing, each block */
-        const float P = (float)g_bigo_city.pitch, S = (float)g_bigo_city.street, B = (float)g_bigo_city.block; int hx = (int)floorf(cam[0] / P), hz = (int)floorf(cam[2] / P);
+        const float P = (float)g_bigo_city.pitch, ph = P * 0.5f; int hx = (int)floorf(cam[0] / P), hz = (int)floorf(cam[2] / P);
         for (int k = 0; k < 36 && n < CITY_LOOK_MAX; k++) {
             int bx = hx - 1 + k % 3, bz = hz - 1 + k / 3 % 3, what = k / 9, plan = bigo_block_plan_of(&g_bigo_city, bx, bz); if (what == 3 && plan == BIGO_PLAN_HOUSES) continue;
-            Box b = { (float)bx * P + (what == 1 || what == 3 ? P * 0.5f : 0), 0, (float)bz * P + (what >= 2 ? P * 0.5f : 0), what == 1 || what == 3 ? B : S, 1, what >= 2 ? B : S };
+            float r[4]; bigo_block_rect(&g_bigo_city, bx, bz, 0, r); int in_x = what == 1 || what == 3, in_z = what >= 2;
+            Box b = { in_x ? (r[0] + r[2]) * 0.5f : (float)bx * P, 0, in_z ? (r[1] + r[3]) * 0.5f : (float)bz * P, in_x ? r[2] - r[0] : 2.0f * bigo_street_half(&g_bigo_city, 1, bx), 1, in_z ? r[3] - r[1] : 2.0f * bigo_street_half(&g_bigo_city, 0, bz) }; (void)ph;
             float dx = fmaxf(fabsf(cam[0] - b.x) - b.w * 0.5f, 0), dz = fmaxf(fabsf(cam[2] - b.z) - b.d * 0.5f, 0);
             CityLookBox *q = &list[n++]; memset(q, 0, sizeof *q); q->b = q->whole = b; q->ground = 1; q->kind = CITY_ASPHALT; q->dist = sqrtf(dx * dx + dz * dz);
         }

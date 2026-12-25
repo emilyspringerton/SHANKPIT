@@ -149,13 +149,14 @@ static int shelf_n(const BigoStory *t) { int n = 0; while (n < BIGO_SHELF && t->
 static float card_x(const BigoStory *t, int k) { int n = shelf_n(t); return 640.0f + ((float)k - (float)(n - 1) * 0.5f) * 372.0f; }
 static const char *good_name(int g) {
     static const char *const gun[MAX_WEAPONS] = { "KNIFE", "MAGNUM", "RIFLE", "SHOTGUN", "SNIPER RIFLE", "KATANA", "ROCKET LAUNCHER", "FLASHLIGHT", "HAMMER", "SPRAY CAN" };
-    return g == BIGO_GOOD_FOOD ? "SOMETHING TO EAT" : g == BIGO_GOOD_ARMOUR ? "ARMOUR" : g == BIGO_GOOD_REPAIR ? "FIX YOUR CAR" : g >= BIGO_GOOD_GUN && g < BIGO_GOOD_GUN + MAX_WEAPONS ? gun[g - BIGO_GOOD_GUN] : "";
+    return g == BIGO_GOOD_FOOD ? "SOMETHING TO EAT" : g == BIGO_GOOD_ARMOUR ? "ARMOUR" : g == BIGO_GOOD_REPAIR ? "FIX YOUR CAR" : g == BIGO_GOOD_PAINT ? "NEW PAINT" : g >= BIGO_GOOD_GUN && g < BIGO_GOOD_GUN + MAX_WEAPONS ? gun[g - BIGO_GOOD_GUN] : "";
 }
 static const char *good_say(int g) {
     switch (g) {
     case BIGO_GOOD_FOOD: return "ALL YOUR HEALTH BACK";
     case BIGO_GOOD_ARMOUR: return "A FULL SHIELD";
     case BIGO_GOOD_REPAIR: return "THE LAST ONE YOU DROVE, LIKE NEW";
+    case BIGO_GOOD_PAINT: return "THEY STOP LOOKING FOR THE CAR, AND YOU";
     case BIGO_GOOD_GUN + WPN_SHOTGUN: return "CLOSE UP, ONCE";
     case BIGO_GOOD_GUN + WPN_AR: return "THIRTY ROUNDS, AND FAST";
     case BIGO_GOOD_GUN + WPN_SNIPER: return "FROM THE NEXT STREET";
@@ -174,10 +175,11 @@ static void box(float x, float y, float w, float h, float r, float g, float b, f
     gh_rect(x - 2, y - 2, w + 4, h + 4, r, g, b, a);
     gh_rect(x, y, w, h, held ? 0.17f : 0.05f, held ? 0.15f : 0.05f, 0.08f, 1.0f);
 }
+const char *bigo_shop_name(int);
 void bigo_story_draw_shop(const BigoRun *r, const ServerState *s, unsigned now_ms) {
     const BigoStory *t = &r->story; char b[48], d[24]; (void)s;
     gh_rect(0, 0, 1280, 720, 0.0f, 0.0f, 0.02f, 0.62f);
-    gh_text_c(t->sign == BIGO_SIGN_PARTY ? "PARTY STORE" : t->sign == BIGO_SIGN_FOOD ? "SUPERMARKET" : t->sign == BIGO_SIGN_PETROL ? "PETROL" : "CORNER SHOP", 640, 636, 5.0f, GOLD[0], GOLD[1], GOLD[2]);
+    gh_text_c(t->sign == BIGO_SIGN_PARTY ? "PARTY STORE" : t->sign == BIGO_SIGN_FOOD ? "SUPERMARKET" : t->sign == BIGO_SIGN_PETROL ? "PETROL" : t->what >= 0 ? bigo_shop_name(t->what) : "CORNER SHOP", 640, 636, 5.0f, GOLD[0], GOLD[1], GOLD[2]);
     gh_text_c(dollars(t->money, d, sizeof d), 640, 586, 3.4f, CASH[0], CASH[1], CASH[2]);
     for (int k = 0; k < shelf_n(t); k++) {
         int g = t->shelf[k], price = bigo_story_price(g), can = t->money >= price, held = bigo_client_key_held == '1' + k;

@@ -146,7 +146,7 @@ int main(void) {
     }
 
     printf("== the city: parked cars, and up the ramps ==\n");
-    bigo_city_init(&C, 0x5EEDu);
+    bigo_city_init_kind(&C, 0x5EEDu, BIGO_KIND_CLASSIC);
     bigo_city_build(&C, &L, 0, 0); load();
     memset(&S, 0, sizeof S);
     S.game_mode = MODE_ZOMBIES; S.scene_id = SCENE_CUSTOM_LEVEL;
@@ -173,6 +173,8 @@ int main(void) {
     CHECK(n - lots0 >= 3 && n - lots0 <= bigo_car_max() && lots0 <= bigo_car_max() + bigo_lot_car_max() - (n - lots0) && off == 0 && near >= 0, "%d cars, %d badly parked, one by the start %d", n, off, near);
 
     int climbed = 0, tried = 0;
+    for (int hills = 0; hills < 2; hills++) {      /* and in the steepest town there is */
+    if (hills) { bigo_city_init_kind(&C, 0x5EEDu, BIGO_KIND_HILLS); bigo_city_build(&C, &L, 0, 0); load(); }
     for (int i = -2; i <= 2; i++) for (int j = -2; j <= 1; j++) {
         float la = bigo_city_intersection_y(&C, i, j), lb = bigo_city_intersection_y(&C, i, j + 1);
         if (fabsf(lb - la) < 4.0f) continue;
@@ -184,6 +186,8 @@ int main(void) {
         if (fabsf(b.y - 2.0f - (up ? lb : la)) < 1.5f && (up ? b.z >= z1 : b.z <= z1)) climbed++;
         else printf("   street %d,%d stuck at %.0f,%.1f,%.0f (want z %.0f)\n", i, j, b.x, b.y, b.z, z1);
     }
+    }
+    bigo_city_init_kind(&C, 0x5EEDu, BIGO_KIND_CLASSIC); bigo_city_build(&C, &L, 0, 0); load();
     CHECK(tried > 0 && climbed == tried, "%d of %d ramped streets driven up", climbed, tried);
 
     printf("== every kind of car ==\n");
@@ -497,11 +501,11 @@ int main(void) {
         for (unsigned seed = 1; seed <= 24; seed++) {
             bigo_city_init(&C, seed * 7919u);
             for (int bz = -3; bz <= 3; bz++) for (int bx = -3; bx <= 3; bx++) {
-                BigoCarSpot q[16]; int m = bigo_city_car_spots(&C, bx, bz, q, 16); float x0 = (float)(bx * C.pitch) + 14.0f, z0 = (float)(bz * C.pitch) + 14.0f, y;
+                BigoCarSpot q[16]; int m = bigo_city_car_spots(&C, bx, bz, q, 16); float r[4], y; bigo_block_rect(&C, bx, bz, 0, r);
                 for (int i = 0; i < m; i++) {
                     spots++; if (q[i].kind >= 0 && q[i].kind < 6) kinds[q[i].kind]++; else bad++;
                     on += bigo_city_street_y(&C, q[i].x, q[i].z, &y);
-                    if (q[i].x < x0 + 4 || q[i].x > x0 + 176 || q[i].z < z0 + 4 || q[i].z > z0 + 176 || fabsf(q[i].y - bigo_city_ground_y(&C, q[i].x, q[i].z)) > 0.01f) bad++;
+                    if (q[i].x < r[0] + 4 || q[i].x > r[2] - 4 || q[i].z < r[1] + 4 || q[i].z > r[3] - 4 || fabsf(q[i].y - bigo_city_ground_y(&C, q[i].x, q[i].z)) > 0.01f) bad++;
                     for (int j = 0; j < i; j++) if (q[j].key == q[i].key || ((q[j].x - q[i].x) * (q[j].x - q[i].x) + (q[j].z - q[i].z) * (q[j].z - q[i].z) < 36.0f)) bad++;
                 }
             }

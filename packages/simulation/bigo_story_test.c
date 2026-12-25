@@ -52,7 +52,7 @@ static void load(void) {
 }
 static void hurt(ServerState *s, int slot, int amount, unsigned now) { (void)now; PlayerState *p = &s->players[slot]; p->health -= amount; if (p->health <= 0) { p->health = 0; p->state = STATE_DEAD; } }
 static void fresh(const char *saved) {
-    bigo_city_init(&C, (unsigned)story_city()); bigo_city_build_at(&C, &L, -100.0f, -100.0f); load();
+    bigo_city_init_kind(&C, (unsigned)story_city(), BIGO_KIND_CLASSIC); bigo_city_build_at(&C, &L, -100.0f, -100.0f); load();
     memset(&S, 0, sizeof S);
     S.game_mode = MODE_ZOMBIES; S.scene_id = SCENE_CUSTOM_LEVEL;
     H->active = 1; H->state = STATE_ALIVE; H->health = 100; H->scene_id = SCENE_CUSTOM_LEVEL;
@@ -84,13 +84,14 @@ static int count(int kind) { int n = 0; for (int i = 1; i < MAX_CLIENTS; i++) n 
 static int somebody(int kind) { for (int i = 1; i < MAX_CLIENTS; i++) if (bigo_run_target_kind(&S, i) == kind) return i; return 0; }
 static void hour(int h) { int m = day_night_clock_minute_of_day(&S.story_clock); day_night_clock_tick(&S.story_clock, (h * 60 - m + 1440) % 1440); }
 /* the shop with this sign nearest to home: the middle of its floor */
+static int want_what = -1;      /* one of those in a row */
 static int find_shop(int sign, float *x, float *y, float *z) {
     float bd = 1e18f; int got = 0;
-    for (int bx = -7; bx <= 7; bx++) for (int bz = -7; bz <= 7; bz++) {
+    for (int bx = -12; bx <= 12; bx++) for (int bz = -12; bz <= 12; bz++) {
         static BigoStrip q; static BigoRowUnit u[BIGO_ROWS_MAX]; const BigoShop *s[16]; int n = 0;
         if (bigo_block_strip(&C, bx, bz, &q)) for (int k = 0; k < q.shops; k++) s[n++] = &q.shop[k];
         int m = bigo_block_rows(&C, bx, bz, u); for (int k = 0; k < m; k++) if (u[k].open && n < 16) s[n++] = &u[k].s;
-        for (int k = 0; k < n; k++) if (s[k]->sign == sign) { float a, b; bigo_frame_at(&s[k]->at, s[k]->u, s[k]->v + 6.0f, &a, &b); float d = (a - T.home_x) * (a - T.home_x) + (b - T.home_z) * (b - T.home_z); if (d < bd) { bd = d; *x = a; *z = b; *y = s[k]->at.oy + 0.3f; got = 1; } }
+        for (int k = 0; k < n; k++) if (s[k]->sign == sign && (want_what < 0 || s[k]->what == want_what)) { float a, b; bigo_frame_at(&s[k]->at, s[k]->u, s[k]->v + 6.0f, &a, &b); float d = (a - T.home_x) * (a - T.home_x) + (b - T.home_z) * (b - T.home_z); if (d < bd) { bd = d; *x = a; *z = b; *y = s[k]->at.oy + 0.3f; got = 1; } }
     }
     return got;
 }
@@ -177,6 +178,18 @@ int main(void) {
     before = T.money; CHECK(bigo_story_use(&R, &S, t) && T.shelf[0] == BIGO_GOOD_FOOD && bigo_story_buy(&R, &S, 0, t) && H->health == 100 && T.money == before - story_good_price(0), "something to eat");
     CHECK(!bigo_story_buy(&R, &S, 0, t) && T.money == before - story_good_price(0), "you are not hungry");
     bigo_story_leave_shop(&R, t); tick();
+
+    printf("== the shops in a row ==\n");
+    T.owns &= ~(1u << WPN_AR);
+    want_what = 4; CHECK(find_shop(BIGO_SIGN_ROW, &x, &y, &z2), "a pawn shop"); stand(x, y, z2);
+    CHECK(T.sign == BIGO_SIGN_ROW && T.what == 4 && bigo_story_use(&R, &S, t) && T.shelf[0] == BIGO_GOOD_GUN + WPN_AR && T.shelf[1] == BIGO_GOOD_FOOD && T.shelf[2] == BIGO_GOOD_ARMOUR, "sells the gun you have not got: %d %d %d", T.shelf[0], T.shelf[1], T.shelf[2]);
+    CHECK(bigo_story_buy(&R, &S, 0, t) && bigo_story_owns(&R, WPN_AR) && T.shelf[0] == BIGO_GOOD_FOOD, "one of each"); bigo_story_leave_shop(&R, t);
+    want_what = 19; CHECK(find_shop(BIGO_SIGN_ROW, &x, &y, &z2), "a hardware store"); stand(x, y, z2);
+    { int k = bigo_cars_put(&R, &S, 0x51DEu, 1, 17, x + 40.0f, y, z2, 0.0f), was = 17, had = T.car, own = T.own_livery, money = T.money; CHECK(k >= 0 && S.buggies[k].active, "you came by car"); T.car = k + 1; R.cars.mine[k] = 1;
+      T.heat = 700; tick(); CHECK(T.stars == 3 && bigo_story_use(&R, &S, t) && T.shelf[0] == BIGO_GOOD_PAINT && T.shelf[1] == BIGO_GOOD_REPAIR, "%d stars, and paint: %d %d", T.stars, T.shelf[0], T.shelf[1]);
+      CHECK(bigo_story_buy(&R, &S, 0, t) && S.buggies[k].livery != was && S.buggies[k].livery >= 10 && T.money == money - story_good_price(BIGO_GOOD_PAINT), "another colour: %d, it was %d", S.buggies[k].livery, was);
+      bigo_story_leave_shop(&R, t); tick(); CHECK(T.stars == 0, "and they have lost you (%d)", T.stars); S.buggies[k].active = 0; R.cars.mine[k] = 0; T.car = had; T.own_livery = own; }
+    want_what = 0; CHECK(find_shop(BIGO_SIGN_ROW, &x, &y, &z2), "a laundry"); stand(x, y, z2); CHECK(bigo_story_use(&R, &S, t) && T.shelf[0] == BIGO_GOOD_FOOD && T.shelf[1] == BIGO_GOOD_ARMOUR && T.shelf[2] < 0, "a till and snacks"); bigo_story_leave_shop(&R, t); want_what = -1; tick();
 
     printf("== death, and a new morning ==\n");
     hour(23); T.money = 1000; T.heat = 900; int day = T.day; tick(); CHECK(T.stars == 4, "%d stars", T.stars);

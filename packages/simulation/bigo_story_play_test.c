@@ -51,7 +51,7 @@ static void load(void) {
 static void begin(unsigned seed, const char *saved) {
     t += 200000u; srand(seed);
     local_init_match(1, MODE_ZOMBIES);
-    bigo_city_init(&C, (unsigned)story_city());
+    bigo_city_init_kind(&C, (unsigned)story_city(), BIGO_KIND_CLASSIC);
     BigoStory home; memset(&home, 0, sizeof home); bigo_story_home(&C, &home);
     bigo_city_build_at(&C, &L, home.home_x, home.home_z); load();
     g_level_no_auto_traffic = 1;

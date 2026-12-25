@@ -14,7 +14,7 @@ int story_home_block_x(void); int story_home_block_z(void); int story_home_house
 int story_has(int, int, int); int story_secs(int); int story_zombies(int, int); int story_citizens(int); int story_men_idle(int);
 int story_crime(int); int story_heat_max(void); int story_nose(int, int); int story_men_eyes(int, int); int story_told_heat(int); int story_shot_excuse_u(void); int story_stars(int); int story_star_at(int); int story_cool(int); int story_cool_after_ms(void); int story_blind_after_ms(void);
 int story_purse(void); int story_fare_cash(int); int story_crate_cash(void); int story_shrine_cash(void); int story_wallet_cash(int); int story_boss_cash(void); int story_bill(int); int story_owned(int);
-int job_count(void); int story_good_price(int); int story_shelf(int, int); int story_guns(void); int story_car_kind(void); int story_car_paint(void); int story_car_near(void); int traffic_parked(void); int street_car_kinds(void); int story_gun_order(int); int story_heal(void);
+int job_count(void); int story_good_price(int); int story_shelf(int, int); int story_shop_sells(int); int story_paint_next(int); int story_guns(void); int story_car_kind(void); int story_car_paint(void); int story_car_near(void); int traffic_parked(void); int street_car_kinds(void); int story_gun_order(int); int story_heal(void);
 
 static int phase_of(const ServerState *s) { return (int)day_night_clock_phase(&s->story_clock); }
 int bigo_story_has(const BigoRun *r, const ServerState *s, int what) { return !r->story.on || story_has(what, phase_of(s), r->story.day); }
@@ -93,16 +93,16 @@ static int inside_shop(const BigoShop *q, float x, float z) {
     float u, v; in_frame(&q->at, x, z, &u, &v);
     return fabsf(u - q->u) < q->w * 0.5f - 1.0f && v > q->v + 0.6f && v < q->v + q->d - 1.0f;
 }
-/* the shop whose floor this is: its sign, 0 none */
-static int shop_here(const BigoCity *city, float x, float y, float z) {
+/* the shop whose floor this is: its sign, 0 none; and which one it is */
+static int shop_here(const BigoCity *city, float x, float y, float z, int *what) {
     int bx = bigo_city_block_of(city, x), bz = bigo_city_block_of(city, z), plan = bigo_block_plan_of(city, bx, bz);
-    if (plan == BIGO_PLAN_PETROL || plan == BIGO_PLAN_MARKET) {
+    if (plan == BIGO_PLAN_PETROL || plan == BIGO_PLAN_MARKET || plan == BIGO_PLAN_PLAZA) {
         static BigoStrip q; if (!bigo_block_strip(city, bx, bz, &q)) return 0;
-        for (int k = 0; k < q.shops; k++) if (inside_shop(&q.shop[k], x, z) && fabsf(y - q.shop[k].at.oy) < 8.0f) return q.shop[k].sign;
+        for (int k = 0; k < q.shops; k++) if (inside_shop(&q.shop[k], x, z) && fabsf(y - q.shop[k].at.oy) < 8.0f && (plan != BIGO_PLAN_PLAZA || q.shop[k].open)) { *what = q.shop[k].what; return plan == BIGO_PLAN_PLAZA ? BIGO_SIGN_ROW : q.shop[k].sign; }
     }
     if (plan == BIGO_PLAN_ROWS) {
         static BigoRowUnit u[BIGO_ROWS_MAX]; int n = bigo_block_rows(city, bx, bz, u);
-        for (int k = 0; k < n; k++) if (u[k].open && inside_shop(&u[k].s, x, z) && fabsf(y - u[k].s.at.oy) < 8.0f) return BIGO_SIGN_ROW;
+        for (int k = 0; k < n; k++) if (u[k].open && inside_shop(&u[k].s, x, z) && fabsf(y - u[k].s.at.oy) < 8.0f) { *what = u[k].s.what; return BIGO_SIGN_ROW; }
     }
     return 0;
 }
@@ -115,9 +115,11 @@ static void stock(BigoRun *r, const ServerState *s) {
         if (n < BIGO_SHELF) t->shelf[n++] = BIGO_GOOD_FOOD;
         return;
     }
-    for (int k = 0; k < BIGO_SHELF; k++) {
-        int g = story_shelf(t->sign, k);
-        if (g == BIGO_GOOD_REPAIR) { const BuggyState *b = t->car > 0 && t->car <= MAX_BUGGIES ? &s->buggies[t->car - 1] : NULL; if (!b || !b->active || b->health <= 0 || !r->cars.mine[t->car - 1]) g = -1; }
+    int sells = t->sign == BIGO_SIGN_ROW ? story_shop_sells(t->what) : 0;
+    if (sells == 1) for (int k = 0; k < story_guns() && !n; k++) if (!bigo_story_owns(r, story_gun_order(k))) t->shelf[n++] = BIGO_GOOD_GUN + story_gun_order(k);
+    for (int k = 0; k < BIGO_SHELF && n < BIGO_SHELF; k++) {
+        int g = sells == 2 ? k == 0 ? BIGO_GOOD_PAINT : k == 1 ? BIGO_GOOD_REPAIR : BIGO_GOOD_ARMOUR : story_shelf(t->sign, k);
+        if (g == BIGO_GOOD_REPAIR || g == BIGO_GOOD_PAINT) { const BuggyState *b = t->car > 0 && t->car <= MAX_BUGGIES ? &s->buggies[t->car - 1] : NULL; if (!b || !b->active || b->health <= 0 || !r->cars.mine[t->car - 1]) g = -1; }
         if (g >= 0) t->shelf[n++] = g;
     }
 }
@@ -147,6 +149,10 @@ int bigo_story_buy(BigoRun *r, ServerState *s, int k, unsigned now_ms) {
     if (t->money < price || (g == BIGO_GOOD_FOOD && h->health >= r->max_hp) || (g == BIGO_GOOD_ARMOUR && h->shield >= 100)) { t->no_ms_good = k; t->no_ms = now_ms ? now_ms : 1u; return 0; }
     if (g == BIGO_GOOD_FOOD) { h->health += story_heal(); if (h->health > r->max_hp) h->health = r->max_hp; r->hero_hp_last = h->health; }
     else if (g == BIGO_GOOD_ARMOUR) witness_ai_fill_hero_shield(s, now_ms);
+    else if (g == BIGO_GOOD_PAINT) {                   /* nobody knows it now: they stop looking */
+        BuggyState *b = &s->buggies[t->car - 1]; b->livery = 2 + story_paint_next(b->livery - 2);
+        t->heat = 0; t->heat_c = 0;
+    }
     else if (g == BIGO_GOOD_REPAIR) { BuggyState *b = &s->buggies[t->car - 1]; b->health = bigo_cars_hull(b); }
     else if (g >= BIGO_GOOD_GUN) {
         int w = g - BIGO_GOOD_GUN;
@@ -259,7 +265,7 @@ static void look(BigoRun *r, const ServerState *s, const BigoCity *city, unsigne
         in_frame(&q.at, h->x, h->z, &u, &v);
         if (u > t->home_u0 && u < t->home_u1 && v > t->home_v0 && v < t->home_v1 && fabsf(h->y - q.at.oy) < 8.0f) { t->at = BIGO_AT_BED; return; }
     }
-    t->sign = shop_here(city, h->x, h->y, h->z);
+    t->what = -1; t->sign = shop_here(city, h->x, h->y, h->z, &t->what);
     if (t->sign) t->at = BIGO_AT_SHOP;
 }
 

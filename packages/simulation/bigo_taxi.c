@@ -22,10 +22,10 @@ static float near2(float ax, float az, float bx, float bz) { return (ax - bx) * 
 /* ---- the way there ------------------------------------------------------------------------------------------------------ */
 /* the crossings a point's street runs between: 1 when it stands on one, 2 when between two, on the street (rail) that way */
 static int ends(const BigoCity *c, float x, float z, int ei[2], int ej[2], float *rx, float *rz) {
-    float P = (float)c->pitch, h = (float)c->street * 0.5f;
+    float P = (float)c->pitch;
     int i = (int)floorf(x / P + 0.5f), j = (int)floorf(z / P + 0.5f);
     float dx = fabsf(x - (float)i * P), dz = fabsf(z - (float)j * P);
-    if (dx <= h && dz <= h) { ei[0] = i; ej[0] = j; *rx = x; *rz = z; return 1; }
+    if (dx <= bigo_street_half(c, 1, i) && dz <= bigo_street_half(c, 0, j)) { ei[0] = i; ej[0] = j; *rx = x; *rz = z; return 1; }
     if (dx <= dz) {                      /* on (or by) the street along z in column i */
         ei[0] = ei[1] = i; ej[0] = (int)floorf(z / P); ej[1] = ej[0] + 1; *rx = (float)i * P; *rz = z;
         while (bigo_highway_bridge(c, i, ej[0])) ej[0]--;            /* down on the highway: to where it comes up */
@@ -39,7 +39,7 @@ int bigo_taxi_way(const BigoCity *c, float x, float z, float yaw, float tx, floa
     float ax, az, bx, bz, P = (float)c->pitch;
     int na = ends(c, x, z, ai, aj, &ax, &az), nb = ends(c, tx, tz, bi, bj, &bx, &bz);
     #define PUT(X, Z) do { if (n < max - 1) { px[n] = (X); pz[n++] = (Z); } } while (0)
-    if (near2(x, z, ax, az) > (float)(c->street * c->street) * 0.3f) PUT(ax, az);          /* off the road: back onto it first */
+    if (near2(x, z, ax, az) > 235.2f) PUT(ax, az);          /* off the road: back onto it first */
     /* a point is on column i's street, on row j's, or (at a crossing) on both: on the same one there is nothing to turn at */
     int a_z = na == 1 || ai[0] == ai[1], b_z = nb == 1 || bi[0] == bi[1], a_x = na == 1 || aj[0] == aj[1], b_x = nb == 1 || bj[0] == bj[1];
     if (!((a_z && b_z && ai[0] == bi[0]) || (a_x && b_x && aj[0] == bj[0]))) {
@@ -96,8 +96,9 @@ void bigo_taxi_drive(const BigoCity *c, const BuggyState *b, float tx, float tz,
 
 /* ---- who is waiting ------------------------------------------------------------------------------------------------------- */
 /* the far landing of the street from crossing (i, j) along +x (axis 0) or +z (axis 1): level ground, and no car is parked there */
-static int spot(const BigoCity *c, int i, int j, int axis, int right, float in, float *x, float *y, float *z) {
-    float P = (float)c->pitch, h = (float)c->street * 0.5f, a = P - h - (float)c->block * 0.125f, s = right ? h - in : in - h;
+static int spot(const BigoCity *c, int i, int j, int axis, int right, float in, float *x, float *y, float *z) {      /* in: from the kerb; under 1, that much of the way from it to the middle */
+    float P = (float)c->pitch, h = bigo_street_half(c, axis, axis ? i : j), a = P - bigo_street_half(c, !axis, axis ? j + 1 : i + 1) - 22.5f; if (in < 1.0f) in *= h;
+    float s = right ? h - in : in - h; if (h < 9.0f) return 0;            /* (nor from an alley) */
     *x = (float)i * P + (axis ? s : a); *z = (float)j * P + (axis ? a : s);
     if (axis && bigo_highway(c, i)) return 0;            /* nobody hails a cab down there */
     return bigo_city_street_y(c, *x, *z, y);
@@ -108,7 +109,7 @@ static int step_out(BigoTaxi *t, const BigoCity *c, float hx, float hz, int firs
     int slot = -1, waiting = 0;
     for (int k = 0; k < BIGO_FARES_MAX; k++) { waiting += t->fare[k].state == BIGO_FARE_WAITS; if (!t->fare[k].state && slot < 0) slot = k; }
     if (slot < 0 || waiting >= taxi_waiting_max()) return 0;
-    float P = (float)c->pitch, h = (float)c->street * 0.5f, lo = (float)taxi_near_m() * UNITS, hi = (float)taxi_far_m() * UNITS;
+    float P = (float)c->pitch, lo = (float)taxi_near_m() * UNITS, hi = (float)taxi_far_m() * UNITS;
     int ci = (int)floorf(hx / P + 0.5f), cj = (int)floorf(hz / P + 0.5f);
     for (int tries = 0; tries < 10; tries++) {
         unsigned r = roll(t);
@@ -122,7 +123,7 @@ static int step_out(BigoTaxi *t, const BigoCity *c, float hx, float hz, int firs
         float d2 = near2(hx, hz, f.stand_x, f.stand_z);
         if (d2 < lo * lo || d2 > hi * hi) continue;
         float ry;
-        spot(c, i, j, axis, right, h * 0.55f, &f.ring_x, &ry, &f.ring_z);
+        spot(c, i, j, axis, right, 0.55f, &f.ring_x, &ry, &f.ring_z);
         f.tier = first ? 1 : taxi_tier_pick((int)((r >> 12) % 100u));
         int least = taxi_blocks_min(f.tier), most = taxi_blocks_max(f.tier), found = 0;
         for (int k = 0; k < 24 && !found; k++) {             /* somewhere that far along the streets, as near as makes no difference */
@@ -131,7 +132,7 @@ static int step_out(BigoTaxi *t, const BigoCity *c, float hx, float hz, int firs
             if (q & 0x10000u) di = -di;
             if (q & 0x20000u) dj = -dj;
             int m; float wx[BIGO_TAXI_WAY], wz[BIGO_TAXI_WAY], y;
-            if (street_of(i + di, j + dj, (int)((q >> 18) & 1u)) == f.street || !spot(c, i + di, j + dj, (int)((q >> 18) & 1u), (int)((q >> 19) & 1u), h * 0.6f, &f.to_x, &y, &f.to_z)) continue;
+            if (street_of(i + di, j + dj, (int)((q >> 18) & 1u)) == f.street || !spot(c, i + di, j + dj, (int)((q >> 18) & 1u), (int)((q >> 19) & 1u), 0.6f, &f.to_x, &y, &f.to_z)) continue;
             f.to_y = y;
             bigo_taxi_way(c, f.ring_x, f.ring_z, 999.0f, f.to_x, f.to_z, wx, wz, BIGO_TAXI_WAY, &m);
             f.metres = m;

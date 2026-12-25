@@ -48,7 +48,7 @@ static const char *play(Shot *last) {
     witness_ai_reset(3u, t); witness_ai_set_map_hook(map_cb); shield_packs_reset();
     bigo_city_init(&C, 0xC17Eu); C.pickup_count = 1; C.pickups[0].id = 0xDEADBEEFu; C.pickups[0].x = 1e6f;
     bigo_run_start(&R, 77u, t, 0, NULL);
-    CHECK(bigo_tape_start(DIR_, 0xC17Eu, "test", t), "a tape opens"); bigo_tape_built(12.5f, -3.25f, 0);
+    CHECK(bigo_tape_start(DIR_, 0xC17Eu, 3, "test", t), "a tape opens"); bigo_tape_built(12.5f, -3.25f, 0);
     for (int k = 0; k < 20 * 62; k++) {
         t += 16u;
         bigo_tape_tick(t);
@@ -127,7 +127,7 @@ int main(void) {
     printf("== it comes back as it was ==\n");
     {
         unsigned seed = 0; int s = 0, bodies = 0, took = 0, packs = 0, off = 0; float worst = 0;
-        CHECK(bigo_tape_open(path, &seed) && seed == 0xC17Eu, "it opens, seed %x", seed);
+        CHECK(bigo_tape_open(path, &seed) && seed == 0xC17Eu && bigo_tape_kind() == 3, "it opens, seed %x, kind %d", seed, bigo_tape_kind());
         for (int at = 0; at <= 20 * 62 * 16 && s < nshots; at += 8) {
             const unsigned now = 9000000u + (unsigned)at;
             int on = bigo_tape_play(at, now, &V, &U, &G, &K, &STAGE);
@@ -208,7 +208,7 @@ int main(void) {
         remove(DIR_ "/20000101_000000_00000001.tape"); remove(path);
         /* somebody who changed their mind */
         t += 100000u; bigo_run_start(&R, 5u, t, 0, NULL);
-        CHECK(bigo_tape_start(DIR_, 5u, "test", t), "another");
+        CHECK(bigo_tape_start(DIR_, 5u, 0, "test", t), "another");
         for (int k = 0; k < 100; k++) { t += 16; bigo_tape_tick(t); bigo_tape_world(&S, &R, &C, &H); }
         CHECK(bigo_tape_stop(&R, BIGO_TAPE_LEFT) == NULL && bigo_tape_list(DIR_, l, 64) == n - 2, "a run nobody played is not kept");
     }

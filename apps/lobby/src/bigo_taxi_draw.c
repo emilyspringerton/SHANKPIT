@@ -130,7 +130,7 @@ void bigo_taxi_draw_world(const BigoRun *r, const BigoCity *c, unsigned now_ms) 
         if (fabsf(ix) > fabsf(iz)) { ix = ix > 0 ? 1.0f : -1.0f; iz = 0; } else { iz = iz > 0 ? 1.0f : -1.0f; ix = 0; }
         if (fabsf(ox) > fabsf(oz)) { ox = ox > 0 ? 1.0f : -1.0f; oz = 0; } else { oz = oz > 0 ? 1.0f : -1.0f; ox = 0; }
         if (fabsf(ix * ox + iz * oz) > 0.5f || !bigo_city_street_y(c, px[k], pz[k], &y)) continue;
-        corner_sign(px[k], y, pz[k], ix, iz, ox, oz, (float)c->street * 0.5f, cr, cg, cb, now_ms);
+        corner_sign(px[k], y, pz[k], ix, iz, ox, oz, bigo_street_half(c, 0, (int)floorf(pz[k] / (float)c->pitch + 0.5f)), cr, cg, cb, now_ms);
     }
 }
 

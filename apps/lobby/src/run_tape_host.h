@@ -15,7 +15,7 @@ static struct { int open, top, sel, n; unsigned at; char msg[64]; BigoTapeInfo t
 static void tape_record_start(unsigned seed, unsigned now_ms) {
     if (g_tape.on || (getenv("SHANKPIT_RUN_TAPE") && !strcmp(getenv("SHANKPIT_RUN_TAPE"), "0"))) return;
     memset(&g_tape_hands, 0, sizeof g_tape_hands);
-    if (bigo_tape_start(BIGO_TAPE_DIR, seed, g_ap_n ? "autopilot" : "player", now_ms)) bigo_tape_built(0.0f, 0.0f, 0);
+    if (bigo_tape_start(BIGO_TAPE_DIR, seed, g_bigo_city.kind, g_ap_n ? "autopilot" : "player", now_ms)) bigo_tape_built(0.0f, 0.0f, 0);
 }
 /* after a tick: the hands, then the world */
 static void tape_record_tick(int buttons) {

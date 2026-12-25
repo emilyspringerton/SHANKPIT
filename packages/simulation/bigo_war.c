@@ -117,7 +117,7 @@ static int roll_strain(BigoWar *w, int seconds) {
 }
 
 static void spawn_neutral(BigoWar *w, int seconds) {
-    float spread = (float)war_neutral_spread_units(), half = w->city ? (float)w->city->street * 0.4f : 11.0f;
+    float spread = (float)war_neutral_spread_units(), half = w->city ? bigo_street_half(w->city, 0, 0) * 0.8f : 11.0f;
     /* two draws added: thickest in the middle, on the avenue or the cross street */
     float a = ((float)(war_rand(w) % 2001u) + (float)(war_rand(w) % 2001u)) / 2000.0f - 1.0f;
     float b = (float)(war_rand(w) % 2001u) / 1000.0f - 1.0f;
@@ -182,7 +182,7 @@ static void walk(BigoWar *w, WarUnit *u, float tx, float tz, float dt) {
     if (w->city && u->strain != CLIMBER && bigo_city_route(w->city, u->x, u->y, u->z, tx, 1e9f, tz, &wx, &wz)) {
         gx = wx; gz = wz;
         /* the route aims at the middle of the street: keep your own place across it, or a wave becomes a single file */
-        float half = (float)w->city->street * 0.4f;
+        float half = bigo_street_half(w->city, 0, 0) * 0.8f;
         if (fabsf(gz - u->z) < half && fabsf(gx - u->x) > half) gz = u->z;
         else if (fabsf(gx - u->x) < half && fabsf(gz - u->z) > half) gx = u->x;
     }

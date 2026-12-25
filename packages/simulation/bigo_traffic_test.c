@@ -48,7 +48,7 @@ static void load(void) {
 }
 static void hurt(ServerState *s, int slot, int amount, unsigned now) { (void)now; PlayerState *p = &s->players[slot]; p->health -= amount; if (p->health <= 0) { p->health = 0; p->state = STATE_DEAD; } }
 static void fresh(float x, float z) {
-    bigo_city_init(&C, (unsigned)story_city()); bigo_city_build_at(&C, &L, x, z); load();
+    bigo_city_init_kind(&C, (unsigned)story_city(), BIGO_KIND_CLASSIC); bigo_city_build_at(&C, &L, x, z); load();
     memset(&S, 0, sizeof S); S.game_mode = MODE_ZOMBIES; S.scene_id = SCENE_CUSTOM_LEVEL;
     H->active = 1; H->state = STATE_ALIVE; H->health = 100; H->scene_id = SCENE_CUSTOM_LEVEL;
     day_night_clock_init(&S.story_clock, 7u, 10); witness_ai_reset(3u, 0);

@@ -110,12 +110,12 @@ void gh_map_begin(const BigoCity *c, float x, float z, float yaw, float reach) {
     g_mx = x; g_mz = z; g_mk = GH_MAP_R / reach; g_myaw = yaw;
     fan(GH_MAP_X, GH_MAP_Y, GH_MAP_R, 0.13f, 0.12f, 0.13f, 0.92f);
     if (!c || c->pitch <= 0) return;
-    float half = (float)c->street * 0.5f * g_mk, pitch = (float)c->pitch;
+    float pitch = (float)c->pitch;
     for (int axis = 0; axis < 2; axis++) {                 /* each street is the map's circle cut by a band */
         float me = axis ? z : x;
-        for (int i = (int)floorf((me - reach) / pitch); (float)i * pitch < me + reach + (float)c->street; i++) {
-            float d = ((float)i * pitch - me) * g_mk;
-            if (!axis && bigo_highway(c, i)) glColor4f(0.24f, 0.36f, 0.50f, 0.95f); else glColor4f(0.40f, 0.38f, 0.35f, 0.95f);      /* the highway, under the others */
+        for (int i = (int)floorf((me - reach) / pitch); (float)i * pitch < me + reach + 28.0f; i++) {
+            float d = ((float)i * pitch - me) * g_mk, half = bigo_street_half(c, !axis, i) * g_mk; int tier = bigo_street_tier(c, !axis, i);
+            if (!axis && bigo_highway(c, i)) glColor4f(0.24f, 0.36f, 0.50f, 0.95f); else if (tier == 0) glColor4f(0.24f, 0.30f, 0.24f, 0.95f); else glColor4f(0.36f + 0.02f * (float)tier, 0.34f + 0.02f * (float)tier, 0.31f + 0.02f * (float)tier, 0.95f);      /* the highway, under the others */
             for (int e = 0; e < 6; e++) {                  /* in six strips, along which it may bend */
                 glBegin(GL_TRIANGLE_STRIP);
                 for (int k = 0; k <= 20; k++) for (int side = 0; side < 2; side++) {

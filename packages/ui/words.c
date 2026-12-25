@@ -1949,7 +1949,71 @@ char * words_page_14(int i __attribute__((unused)), int l __attribute__((unused)
     if ((i == 455)) {
     return say_in(l, "THEY ARE LOOKING FOR YOU: KEEP OUT OF SIGHT", "TE BUSCAN: QUE NO TE VEAN", "ILS TE CHERCHENT : NE TE MONTRE PAS", "SIE SUCHEN DICH: BLEIB AUSSER SICHT", "ESTÃO TE PROCURANDO: NÃO SEJA VISTO", "他们在找你：别被看见", "他們在找你：別被看見", "捜されている：姿を見せるな", "놈들이 찾고 있다: 눈에 띄지 마라", "พวกนั้นกำลังตามหาคุณ: อย่าให้เห็นตัว", "CHÚNG ĐANG TÌM BẠN: ĐỪNG ĐỂ BỊ THẤY", "MEREKA MENCARIMU: JANGAN SAMPAI TERLIHAT", "वे तुम्हें ढूँढ रहे हैं: नज़र से दूर रहो");
     } else {
+    if ((i == 456)) {
+    return say_in(l, "OLD PORT", "PUERTO VIEJO", "VIEUX PORT", "ALTER HAFEN", "PORTO VELHO", "旧港", "舊港", "古い港", "옛 항구", "เมืองท่าเก่า", "CẢNG CŨ", "PELABUHAN TUA", "पुराना बंदरगाह");
+    } else {
+    if ((i == 457)) {
+    return say_in(l, "SUNBELT", "CIUDAD DEL SOL", "VILLE DU SOLEIL", "SONNENSTADT", "CIDADE DO SOL", "阳光之城", "陽光之城", "太陽の街", "태양의 도시", "เมืองแสงแดด", "THÀNH PHỐ NẮNG", "KOTA MATAHARI", "धूप का शहर");
+    } else {
+    if ((i == 458)) {
+    return say_in(l, "HILL TOWN", "PUEBLO EN LA COLINA", "VILLE SUR LES COLLINES", "STADT AM HANG", "CIDADE NAS COLINAS", "山城", "山城", "丘の街", "언덕 마을", "เมืองบนเนิน", "PHỐ ĐỒI", "KOTA PERBUKITAN", "पहाड़ी शहर");
+    } else {
+    if ((i == 459)) {
+    return say_in(l, "CITY OF TOWERS", "CIUDAD DE TORRES", "VILLE DES TOURS", "STADT DER TÜRME", "CIDADE DE TORRES", "高楼之城", "高樓之城", "摩天楼の街", "고층 빌딩의 도시", "เมืองตึกสูง", "THÀNH PHỐ CAO ỐC", "KOTA MENARA", "मीनारों का शहर");
+    } else {
+    if ((i == 460)) {
+    return say_in(l, "MILL TOWN", "CIUDAD FABRIL", "VILLE D'USINES", "FABRIKSTADT", "CIDADE FABRIL", "工厂之城", "工廠之城", "工場の街", "공장 도시", "เมืองโรงงาน", "PHỐ NHÀ MÁY", "KOTA PABRIK", "मिलों का शहर");
+    } else {
+    if ((i == 461)) {
+    return say_in(l, "GARDEN CITY", "CIUDAD JARDÍN", "CITÉ-JARDIN", "GARTENSTADT", "CIDADE-JARDIM", "花园城市", "花園城市", "田園都市", "전원도시", "เมืองสวน", "THÀNH PHỐ VƯỜN", "KOTA TAMAN", "बाग़ों का शहर");
+    } else {
+    if ((i == 462)) {
+    return say_in(l, "NEON DESERT", "DESIERTO DE NEÓN", "DÉSERT DE NÉON", "NEONWÜSTE", "DESERTO DE NEON", "霓虹沙漠", "霓虹沙漠", "ネオンの砂漠", "네온 사막", "ทะเลทรายนีออน", "SA MẠC NEON", "GURUN NEON", "नियॉन रेगिस्तान");
+    } else {
+    if ((i == 463)) {
+    return say_in(l, "LONG BLOCKS", "CUADRAS LARGAS", "LONGS PÂTÉS DE MAISONS", "LANGE BLOCKS", "QUADRAS LONGAS", "长街区", "長街區", "長い街区", "긴 블록", "บล็อกยาว", "DÃY PHỐ DÀI", "BLOK PANJANG", "लंबे ब्लॉक");
+    } else {
+    if ((i == 464)) {
+    return say_in(l, "RANCHES", "CASAS BAJAS", "PAVILLONS", "BUNGALOWS", "CASAS TÉRREAS", "平房区", "平房區", "平屋の住宅地", "단층 주택가", "บ้านชั้นเดียว", "KHU NHÀ TRỆT", "RUMAH SATU LANTAI", "एक मंज़िला मकान");
+    } else {
+    if ((i == 465)) {
+    return say_in(l, "ROWHOUSES", "CASAS ADOSADAS", "MAISONS MITOYENNES", "REIHENHÄUSER", "CASAS GEMINADAS", "联排屋", "連棟屋", "連棟住宅", "연립 주택", "บ้านแถว", "NHÀ LIỀN KỀ", "RUMAH DERET", "कतारबद्ध मकान");
+    } else {
+    if ((i == 466)) {
+    return say_in(l, "TRAILER PARK", "PARQUE DE CARAVANAS", "PARC À CARAVANES", "WOHNWAGENPARK", "PARQUE DE TRAILERS", "拖车营地", "拖車營地", "トレーラーパーク", "트레일러 단지", "ลานบ้านรถพ่วง", "KHU NHÀ DI ĐỘNG", "TAMAN KARAVAN", "ट्रेलर पार्क");
+    } else {
+    if ((i == 467)) {
+    return say_in(l, "APARTMENTS", "APARTAMENTOS", "APPARTEMENTS", "WOHNBLOCKS", "APARTAMENTOS", "公寓区", "公寓區", "アパート街", "아파트", "อพาร์ตเมนต์", "KHU CĂN HỘ", "APARTEMEN", "अपार्टमेंट");
+    } else {
+    if ((i == 468)) {
+    return say_in(l, "THE STRIP", "LA AVENIDA COMERCIAL", "L'AVENUE MARCHANDE", "DIE LADENMEILE", "A AVENIDA COMERCIAL", "商业街", "商業街", "ロードサイド", "상점 거리", "ย่านร้านค้า", "DÃY CỬA HÀNG", "DERETAN TOKO", "दुकानों की पट्टी");
+    } else {
+    if ((i == 469)) {
+    return say_in(l, "THE GREEN", "EL PARQUE", "LE PARC", "DER PARK", "O PARQUE", "绿地", "綠地", "緑地", "공원", "สวนสาธารณะ", "CÔNG VIÊN", "TAMAN KOTA", "हरा मैदान");
+    } else {
+    if ((i == 470)) {
+    return say_in(l, "NEW PAINT", "PINTURA NUEVA", "NOUVELLE PEINTURE", "NEUER LACK", "PINTURA NOVA", "重新喷漆", "重新噴漆", "塗り替え", "새 도색", "พ่นสีใหม่", "SƠN LẠI XE", "CAT BARU", "नया रंग");
+    } else {
+    if ((i == 471)) {
+    return say_in(l, "THEY STOP LOOKING FOR THE CAR, AND YOU", "DEJAN DE BUSCAR EL COCHE, Y A TI", "ILS NE CHERCHENT PLUS LA VOITURE, NI TOI", "SIE SUCHEN DEN WAGEN NICHT MEHR, UND DICH AUCH NICHT", "ELES PARAM DE PROCURAR O CARRO, E VOCÊ", "他们不再找这辆车，也不再找你", "他們不再找這輛車，也不再找你", "車もあなたも、もう追われない", "그들은 차도 당신도 더는 찾지 않는다", "พวกเขาเลิกตามหารถ และคุณ", "HỌ THÔI TÌM CHIẾC XE, VÀ CẢ BẠN", "MEREKA BERHENTI MENCARI MOBIL ITU, DAN KAMU", "वे गाड़ी को ढूँढना छोड़ देते हैं, और तुम्हें भी");
+    } else {
     return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -1961,7 +2025,7 @@ char * words_page_14(int i __attribute__((unused)), int l __attribute__((unused)
 }
 
 int words_count(void) {
-    return 456;
+    return 472;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {

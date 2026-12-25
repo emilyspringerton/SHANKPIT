@@ -5404,21 +5404,26 @@ static int bigo_generator_level(void) { return g_bigo.part[BIGO_PART_GENERATOR];
 static void story_begin(unsigned now_ms); static void story_frame(unsigned now_ms); static int story_key(SDL_Keycode k); static void story_keep(void); int story_city(void);      /* story_host.h */
 /* a city, and you in it: ARCADE's run in a new one every time (seed 0), or STORY, in its own */
 static Uint32 g_ap_mouse; static int g_wm_swallow;      /* (both further down) */
+int bigo_kind_hour(int, int);
 static int lobby_start_bigo_city(unsigned seed, int story) {
     if ((SDL_GetMouseState(NULL, NULL) | g_ap_mouse) & SDL_BUTTON(SDL_BUTTON_LEFT)) g_wm_swallow |= 1;      /* the click on the menu is not a shot */
     if (g_bigo_active && g_bigo.story.on) { story_keep(); bigo_traffic_clear(&g_bigo, &local_state); }
     bigo_tape_stop(&g_bigo, BIGO_TAPE_LEFT);   /* R before the last one had rolled to its end */
-    if (!seed) seed = (unsigned)time(NULL) ^ (SDL_GetTicks() * 2654435761u);
+    static int g_kinds_had[3];      /* the kinds of city the last ones were: never one of them again so soon */
+    if (!seed) { seed = (unsigned)time(NULL) ^ (SDL_GetTicks() * 2654435761u); for (int k = 0; k < 200; k++) { int q = bigo_city_kind_of(seed); if (q != g_kinds_had[0] && q != g_kinds_had[1] && q != g_kinds_had[2]) break; seed = seed * 1664525u + 1013904223u; } }
     if (story) seed = (unsigned)story_city();
-    else {   const char *es = getenv("SHANKPIT_BIGO_SEED"); if (es && *es && !g_tape.on) seed = (unsigned)strtoul(es, NULL, 0); }
+    int want = -1;      /* the kind its seed gives it; SHANKPIT_BIGO_KIND=0..8 (a debug view): that kind */
+    if (!story) {   const char *es = getenv("SHANKPIT_BIGO_SEED"), *ek = getenv("SHANKPIT_BIGO_KIND"); if (es && *es && !g_tape.on) seed = (unsigned)strtoul(es, NULL, 0); if (ek && *ek) want = atoi(ek); }
     local_init_match(1, MODE_ZOMBIES);
     g_bigo_from_hub = 0;
-    bigo_city_init(&g_bigo_city, seed);
+    bigo_city_init_kind(&g_bigo_city, seed, story ? BIGO_KIND_CLASSIC : g_tape.on ? bigo_tape_kind() : want);      /* STORY's city is the one it always was, and so is a recorded run's */
+    if (!story && !g_tape.on) { g_kinds_had[2] = g_kinds_had[1]; g_kinds_had[1] = g_kinds_had[0]; g_kinds_had[0] = g_bigo_city.kind; }
     g_bigo_refreshes = 0; g_bigo_refresh_ms = g_bigo_refresh_worst_ms = 0.0;
     BigoStory home; memset(&home, 0, sizeof home);
     if (story) bigo_story_home(&g_bigo_city, &home);
     if (!bigo_city_apply(home.home_x, home.home_z, 0)) { SDL_Log("BIG_O: city build failed"); return 0; }
     g_level_no_auto_traffic = 1;   /* the city's streets are the horde's */
+    if (g_bigo_city.kind) local_state.story_clock.start_minute = bigo_kind_hour(g_bigo_city.kind, (int)((seed >> 3) % 100u)) * 60;      /* the hour that suits it */
     scene_load(SCENE_CUSTOM_LEVEL);
     for (int bi = 0; bi < MAX_BUGGIES; bi++) local_state.buggies[bi].active = 0;   /* the garage's stock buggies: the run parks its own */
     PlayerState *hero = &local_state.players[0];
@@ -7842,6 +7847,8 @@ void draw_grid() {
 #include "city_lots.h"
 #include "city_land.h"
 #include "city_tall.h"
+#include "city_hoods.h"
+#include "city_icon.h"
 
 void draw_map(const RetroLightingState *lighting) {
     if (!vs0_art_direction_enabled) {
@@ -8283,7 +8290,7 @@ void draw_map(const RetroLightingState *lighting) {
         }
     }
 
-    if (city_here()) { const float eye[3] = { rp->x, rp->y + EYE_HEIGHT, rp->z }; city_look_decor(lighting, eye); city_tall_draw(lighting, eye); city_lots_draw(lighting, eye); city_props_draw(lighting, eye); }
+    if (city_here()) { const float eye[3] = { rp->x, rp->y + EYE_HEIGHT, rp->z }; city_look_decor(lighting, eye); city_tall_draw(lighting, eye); city_lots_draw(lighting, eye); city_hoods_draw(lighting, eye); city_props_draw(lighting, eye); city_icon_draw(lighting, eye); }
 
     /* SHADER_GLASS boxes collected above: farthest first (simple painter's sort on centre
        distance to the camera), alpha-blended, depth-write off. GL state is the stock fixed-

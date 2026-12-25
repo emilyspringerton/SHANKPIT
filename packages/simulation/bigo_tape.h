@@ -32,7 +32,7 @@ typedef struct {
 
 /* ---- recording: one at a time ---- */
 enum { BIGO_TAPE_DIED = 1, BIGO_TAPE_LEFT, BIGO_TAPE_DISK };                      /* why it ended */
-int  bigo_tape_start(const char *dir, unsigned seed, const char *who, unsigned now_ms);   /* who: "player", "bot". 1 if it rolls */
+int  bigo_tape_start(const char *dir, unsigned seed, int kind, const char *who, unsigned now_ms);   /* the city: its seed and its kind. who: "player", "bot". 1 if it rolls */
 int  bigo_tape_rolling(void);
 void bigo_tape_tick(unsigned now_ms);                                              /* before the tick: what happens now is in it */
 void bigo_tape_world(const ServerState *s, const BigoRun *r, const BigoCity *c, const BigoTapeHands *h);   /* after it */
@@ -51,6 +51,7 @@ typedef struct {
     void (*boom)(float x, float y, float z, float radius, int weapon);
 } BigoTapeStage;
 int  bigo_tape_open(const char *path, unsigned *seed);
+int  bigo_tape_kind(void);                                      /* which kind of city the one that is open was played in */
 /* the world as it was at_ms into the tape, on a clock that says now_ms. Only forward. 1 = still going, 0 = that was the end */
 int  bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoCity *c, BigoTapeHands *h, const BigoTapeStage *stage);
 void bigo_tape_close(void);
@@ -59,7 +60,7 @@ void bigo_tape_close(void);
 typedef struct {
     char file[64];
     long long began;                   /* unix seconds */
-    unsigned seed;
+    unsigned seed; int kind;
     long bytes;
     int ms, kills, level, score, why;  /* ms -1: it was cut off, and nobody wrote the rest down */
 } BigoTapeInfo;

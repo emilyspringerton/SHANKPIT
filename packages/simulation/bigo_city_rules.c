@@ -77,6 +77,51 @@ int bigo_pump_damage();
 int bigo_pump_chain_u();
 int bigo_pump_fuse_ms(int);
 int bigo_pump_ram_kmh();
+int bigo_kinds();
+int bigo_kind_pick(int);
+int bigo_tier_half(int);
+int bigo_tier_walk(int);
+int bigo_kind_tier(int, int, int, int, int);
+int bigo_kind_highway_pct(int);
+int bigo_kind_bend_pm(int);
+int bigo_kind_hill_pm(int);
+int bigo_kind_keep_pm(int, int);
+int bigo_kind_step(int);
+int bigo_kind_thick(int, int);
+int bigo_zone_old(int, int);
+int bigo_zone_sun(int, int);
+int bigo_zone_hill(int, int);
+int bigo_zone_tower(int, int);
+int bigo_zone_mill(int, int);
+int bigo_zone_garden(int, int);
+int bigo_zone_neon(int, int);
+int bigo_zone_long(int, int);
+int bigo_kind_start(int, int, int);
+int bigo_kind_zoned(int, int, int);
+int bigo_kind_plan(int, int, int, int);
+int bigo_kind_house(int, int);
+int bigo_kind_siding(int, int);
+int bigo_kind_roof(int, int);
+int bigo_shops();
+char * bigo_shop_name(int);
+int bigo_shop_style(int);
+int bigo_shop_pick(int, int);
+int bigo_plaza_open();
+int bigo_plaza_diner_pct();
+int bigo_shop_loot(int, int);
+int bigo_shop_wall_pm(int, int, int);
+int bigo_kind_tree(int, int);
+int bigo_kind_street_trees(int, int);
+int bigo_prop_tree_gap();
+int bigo_kind_tint_pm(int, int, int);
+int bigo_kind_lawn(int);
+int bigo_kind_hour(int, int);
+int bigo_kind_icon(int, int);
+char * bigo_kind_label(int);
+int bigo_name_firsts();
+int bigo_name_lasts();
+char * bigo_name_first(int, int);
+char * bigo_name_last(int, int);
 
 int bigo_city_block(void) {
     return 180;
@@ -129,7 +174,19 @@ int bigo_hill_keep_pm(int district __attribute__((unused))) {
     if ((district == 5)) {
     return 500;
     } else {
+    if ((district == 9)) {
+    return 550;
+    } else {
+    if ((district == 10)) {
+    return 700;
+    } else {
+    if ((district == 11)) {
+    return 300;
+    } else {
     return 1000;
+    }
+    }
+    }
     }
     }
     }
@@ -181,7 +238,15 @@ int bigo_shelter_pct(int district __attribute__((unused))) {
     if ((district == 5)) {
     return 25;
     } else {
+    if ((district == 8)) {
+    return 35;
+    } else {
+    if ((district == 10)) {
+    return 55;
+    } else {
     return 0;
+    }
+    }
     }
     }
     }
@@ -209,7 +274,11 @@ int bigo_dumpster_pct(int district __attribute__((unused))) {
     if ((district == 5)) {
     return 70;
     } else {
+    if ((district == 10)) {
+    return 50;
+    } else {
     return 0;
+    }
     }
     }
     }
@@ -519,8 +588,7 @@ int bigo_yard_tree_pct(void) {
 }
 
 int bigo_house_siding_pm(int i __attribute__((unused)), int ch __attribute__((unused))) {
-    int __case0 __attribute__((unused)) = (i % 9);
-    if ((__case0 == 0)) {
+    if ((i == 0)) {
     if ((ch == 0)) {
     return 930;
     } else {
@@ -531,7 +599,7 @@ int bigo_house_siding_pm(int i __attribute__((unused)), int ch __attribute__((un
     }
     }
     } else {
-    if ((__case0 == 1)) {
+    if ((i == 1)) {
     if ((ch == 0)) {
     return 560;
     } else {
@@ -542,7 +610,7 @@ int bigo_house_siding_pm(int i __attribute__((unused)), int ch __attribute__((un
     }
     }
     } else {
-    if ((__case0 == 2)) {
+    if ((i == 2)) {
     if ((ch == 0)) {
     return 620;
     } else {
@@ -553,7 +621,7 @@ int bigo_house_siding_pm(int i __attribute__((unused)), int ch __attribute__((un
     }
     }
     } else {
-    if ((__case0 == 3)) {
+    if ((i == 3)) {
     if ((ch == 0)) {
     return 900;
     } else {
@@ -564,7 +632,7 @@ int bigo_house_siding_pm(int i __attribute__((unused)), int ch __attribute__((un
     }
     }
     } else {
-    if ((__case0 == 4)) {
+    if ((i == 4)) {
     if ((ch == 0)) {
     return 930;
     } else {
@@ -575,7 +643,7 @@ int bigo_house_siding_pm(int i __attribute__((unused)), int ch __attribute__((un
     }
     }
     } else {
-    if ((__case0 == 5)) {
+    if ((i == 5)) {
     if ((ch == 0)) {
     return 760;
     } else {
@@ -586,7 +654,7 @@ int bigo_house_siding_pm(int i __attribute__((unused)), int ch __attribute__((un
     }
     }
     } else {
-    if ((__case0 == 6)) {
+    if ((i == 6)) {
     if ((ch == 0)) {
     return 720;
     } else {
@@ -597,7 +665,7 @@ int bigo_house_siding_pm(int i __attribute__((unused)), int ch __attribute__((un
     }
     }
     } else {
-    if ((__case0 == 7)) {
+    if ((i == 7)) {
     if ((ch == 0)) {
     return 640;
     } else {
@@ -608,6 +676,7 @@ int bigo_house_siding_pm(int i __attribute__((unused)), int ch __attribute__((un
     }
     }
     } else {
+    if ((i == 8)) {
     if ((ch == 0)) {
     return 850;
     } else {
@@ -615,6 +684,185 @@ int bigo_house_siding_pm(int i __attribute__((unused)), int ch __attribute__((un
     return 720;
     } else {
     return 460;
+    }
+    }
+    } else {
+    if ((i == 9)) {
+    if ((ch == 0)) {
+    return 800;
+    } else {
+    if ((ch == 1)) {
+    return 690;
+    } else {
+    return 860;
+    }
+    }
+    } else {
+    if ((i == 10)) {
+    if ((ch == 0)) {
+    return 640;
+    } else {
+    if ((ch == 1)) {
+    return 880;
+    } else {
+    return 760;
+    }
+    }
+    } else {
+    if ((i == 11)) {
+    if ((ch == 0)) {
+    return 980;
+    } else {
+    if ((ch == 1)) {
+    return 900;
+    } else {
+    return 520;
+    }
+    }
+    } else {
+    if ((i == 12)) {
+    if ((ch == 0)) {
+    return 960;
+    } else {
+    if ((ch == 1)) {
+    return 620;
+    } else {
+    return 500;
+    }
+    }
+    } else {
+    if ((i == 13)) {
+    if ((ch == 0)) {
+    return 560;
+    } else {
+    if ((ch == 1)) {
+    return 790;
+    } else {
+    return 930;
+    }
+    }
+    } else {
+    if ((i == 14)) {
+    if ((ch == 0)) {
+    return 950;
+    } else {
+    if ((ch == 1)) {
+    return 900;
+    } else {
+    return 790;
+    }
+    }
+    } else {
+    if ((i == 15)) {
+    if ((ch == 0)) {
+    return 830;
+    } else {
+    if ((ch == 1)) {
+    return 560;
+    } else {
+    return 400;
+    }
+    }
+    } else {
+    if ((i == 16)) {
+    if ((ch == 0)) {
+    return 930;
+    } else {
+    if ((ch == 1)) {
+    return 780;
+    } else {
+    return 680;
+    }
+    }
+    } else {
+    if ((i == 17)) {
+    if ((ch == 0)) {
+    return 780;
+    } else {
+    if ((ch == 1)) {
+    return 620;
+    } else {
+    return 470;
+    }
+    }
+    } else {
+    if ((i == 18)) {
+    if ((ch == 0)) {
+    return 960;
+    } else {
+    if ((ch == 1)) {
+    return 950;
+    } else {
+    return 910;
+    }
+    }
+    } else {
+    if ((i == 19)) {
+    if ((ch == 0)) {
+    return 600;
+    } else {
+    if ((ch == 1)) {
+    return 600;
+    } else {
+    return 600;
+    }
+    }
+    } else {
+    if ((i == 20)) {
+    if ((ch == 0)) {
+    return 760;
+    } else {
+    if ((ch == 1)) {
+    return 750;
+    } else {
+    return 690;
+    }
+    }
+    } else {
+    if ((i == 21)) {
+    if ((ch == 0)) {
+    return 540;
+    } else {
+    if ((ch == 1)) {
+    return 610;
+    } else {
+    return 520;
+    }
+    }
+    } else {
+    if ((i == 22)) {
+    if ((ch == 0)) {
+    return 680;
+    } else {
+    if ((ch == 1)) {
+    return 580;
+    } else {
+    return 460;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 470;
+    } else {
+    if ((ch == 1)) {
+    return 530;
+    } else {
+    return 590;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -628,8 +876,8 @@ int bigo_house_siding_pm(int i __attribute__((unused)), int ch __attribute__((un
 }
 
 int bigo_house_roof_pm(int i __attribute__((unused)), int ch __attribute__((unused))) {
-    int __case1 __attribute__((unused)) = (i % 5);
-    if ((__case1 == 0)) {
+    int __case0 __attribute__((unused)) = (i % 5);
+    if ((__case0 == 0)) {
     if ((ch == 0)) {
     return 560;
     } else {
@@ -640,7 +888,7 @@ int bigo_house_roof_pm(int i __attribute__((unused)), int ch __attribute__((unus
     }
     }
     } else {
-    if ((__case1 == 1)) {
+    if ((__case0 == 1)) {
     if ((ch == 0)) {
     return 340;
     } else {
@@ -651,7 +899,7 @@ int bigo_house_roof_pm(int i __attribute__((unused)), int ch __attribute__((unus
     }
     }
     } else {
-    if ((__case1 == 2)) {
+    if ((__case0 == 2)) {
     if ((ch == 0)) {
     return 450;
     } else {
@@ -662,7 +910,7 @@ int bigo_house_roof_pm(int i __attribute__((unused)), int ch __attribute__((unus
     }
     }
     } else {
-    if ((__case1 == 3)) {
+    if ((__case0 == 3)) {
     if ((ch == 0)) {
     return 380;
     } else {
@@ -738,5 +986,3073 @@ int bigo_pump_fuse_ms(int roll __attribute__((unused))) {
 
 int bigo_pump_ram_kmh(void) {
     return 24;
+}
+
+int bigo_kinds(void) {
+    return 9;
+}
+
+int bigo_kind_pick(int roll __attribute__((unused))) {
+    return (1 + (roll % 8));
+}
+
+int bigo_tier_half(int tier __attribute__((unused))) {
+    return ((4 * (tier + 2)) - 2);
+}
+
+int bigo_tier_walk(int tier __attribute__((unused))) {
+    if ((tier == 0)) {
+    return 5;
+    } else {
+    if ((tier == 1)) {
+    return 6;
+    } else {
+    if ((tier == 2)) {
+    return 8;
+    } else {
+    if ((tier == 3)) {
+    return 9;
+    } else {
+    return 10;
+    }
+    }
+    }
+    }
+}
+
+int bigo_kind_tier(int kind __attribute__((unused)), int axis __attribute__((unused)), int at __attribute__((unused)), int other __attribute__((unused)), int roll __attribute__((unused))) {
+    if ((kind == 1)) {
+    if ((at == 0)) {
+    if ((other == 0)) {
+    return 2;
+    } else {
+    return 1;
+    }
+    } else {
+    if ((roll < 38)) {
+    return 0;
+    } else {
+    return 1;
+    }
+    }
+    } else {
+    if ((kind == 2)) {
+    if ((at == 0)) {
+    if ((other == 0)) {
+    return 4;
+    } else {
+    return 3;
+    }
+    } else {
+    if ((roll < 34)) {
+    return 0;
+    } else {
+    return 2;
+    }
+    }
+    } else {
+    if ((kind == 3)) {
+    if ((at == 0)) {
+    if ((other == 0)) {
+    return 2;
+    } else {
+    return 1;
+    }
+    } else {
+    if ((roll < 18)) {
+    return 0;
+    } else {
+    return 1;
+    }
+    }
+    } else {
+    if ((kind == 4)) {
+    if ((at == 0)) {
+    if ((other == 0)) {
+    return 4;
+    } else {
+    return 3;
+    }
+    } else {
+    if ((roll < 30)) {
+    return 0;
+    } else {
+    if ((roll < 75)) {
+    return 2;
+    } else {
+    return 3;
+    }
+    }
+    }
+    } else {
+    if ((kind == 5)) {
+    if ((at == 0)) {
+    if ((other == 0)) {
+    return 3;
+    } else {
+    return 2;
+    }
+    } else {
+    if ((roll < 22)) {
+    return 0;
+    } else {
+    if ((roll < 55)) {
+    return 1;
+    } else {
+    return 2;
+    }
+    }
+    }
+    } else {
+    if ((kind == 6)) {
+    if ((at == 0)) {
+    if ((other == 0)) {
+    return 3;
+    } else {
+    return 2;
+    }
+    } else {
+    if ((roll < 58)) {
+    return 0;
+    } else {
+    return 1;
+    }
+    }
+    } else {
+    if ((kind == 7)) {
+    if ((at == 0)) {
+    if ((other == 0)) {
+    return 4;
+    } else {
+    return 3;
+    }
+    } else {
+    if ((roll < 25)) {
+    return 0;
+    } else {
+    return 2;
+    }
+    }
+    } else {
+    if ((kind == 8)) {
+    if ((axis == 1)) {
+    if ((at == 0)) {
+    if ((other == 0)) {
+    return 4;
+    } else {
+    return 3;
+    }
+    } else {
+    return 3;
+    }
+    } else {
+    if ((at == 0)) {
+    return 2;
+    } else {
+    if ((at == 1)) {
+    return 0;
+    } else {
+    return 1;
+    }
+    }
+    }
+    } else {
+    return 2;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_kind_highway_pct(int kind __attribute__((unused))) {
+    if ((kind == 0)) {
+    return 100;
+    } else {
+    if ((kind == 1)) {
+    return 25;
+    } else {
+    if ((kind == 2)) {
+    return 85;
+    } else {
+    if ((kind == 3)) {
+    return 20;
+    } else {
+    if ((kind == 4)) {
+    return 80;
+    } else {
+    if ((kind == 5)) {
+    return 65;
+    } else {
+    if ((kind == 6)) {
+    return 25;
+    } else {
+    if ((kind == 7)) {
+    return 60;
+    } else {
+    if ((kind == 8)) {
+    return 55;
+    } else {
+    return 100;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_kind_bend_pm(int kind __attribute__((unused))) {
+    if ((kind == 0)) {
+    return 1000;
+    } else {
+    if ((kind == 1)) {
+    return 700;
+    } else {
+    if ((kind == 2)) {
+    return 1000;
+    } else {
+    if ((kind == 3)) {
+    return 1000;
+    } else {
+    if ((kind == 4)) {
+    return 0;
+    } else {
+    if ((kind == 5)) {
+    return 500;
+    } else {
+    if ((kind == 6)) {
+    return 1000;
+    } else {
+    if ((kind == 7)) {
+    return 300;
+    } else {
+    if ((kind == 8)) {
+    return 0;
+    } else {
+    return 1000;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_kind_hill_pm(int kind __attribute__((unused))) {
+    if ((kind == 0)) {
+    return 1000;
+    } else {
+    if ((kind == 1)) {
+    return 620;
+    } else {
+    if ((kind == 2)) {
+    return 260;
+    } else {
+    if ((kind == 3)) {
+    return 1900;
+    } else {
+    if ((kind == 4)) {
+    return 380;
+    } else {
+    if ((kind == 5)) {
+    return 900;
+    } else {
+    if ((kind == 6)) {
+    return 1150;
+    } else {
+    if ((kind == 7)) {
+    return 300;
+    } else {
+    if ((kind == 8)) {
+    return 330;
+    } else {
+    return 1000;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_kind_keep_pm(int kind __attribute__((unused)), int district __attribute__((unused))) {
+    if ((kind == 3)) {
+    if ((district == 0)) {
+    return 260;
+    } else {
+    if ((district == 1)) {
+    return 340;
+    } else {
+    if ((district == 2)) {
+    return 260;
+    } else {
+    if ((district == 3)) {
+    return 300;
+    } else {
+    if ((district == 4)) {
+    return 0;
+    } else {
+    if ((district == 5)) {
+    return 260;
+    } else {
+    if ((district == 10)) {
+    return 420;
+    } else {
+    if ((district == 11)) {
+    return 200;
+    } else {
+    if ((district == 8)) {
+    return 800;
+    } else {
+    return 1000;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    return bigo_hill_keep_pm(district);
+    }
+}
+
+int bigo_kind_step(int kind __attribute__((unused))) {
+    if ((kind == 3)) {
+    return 34;
+    } else {
+    return 20;
+    }
+}
+
+int bigo_kind_thick(int kind __attribute__((unused)), int end __attribute__((unused))) {
+    if ((kind == 0)) {
+    if ((end == 0)) {
+    return -12;
+    } else {
+    return 112;
+    }
+    } else {
+    if ((kind == 1)) {
+    if ((end == 0)) {
+    return 0;
+    } else {
+    return 105;
+    }
+    } else {
+    if ((kind == 2)) {
+    if ((end == 0)) {
+    return -45;
+    } else {
+    return 88;
+    }
+    } else {
+    if ((kind == 3)) {
+    if ((end == 0)) {
+    return -40;
+    } else {
+    return 92;
+    }
+    } else {
+    if ((kind == 4)) {
+    if ((end == 0)) {
+    return 5;
+    } else {
+    return 150;
+    }
+    } else {
+    if ((kind == 5)) {
+    if ((end == 0)) {
+    return -20;
+    } else {
+    return 105;
+    }
+    } else {
+    if ((kind == 6)) {
+    if ((end == 0)) {
+    return -40;
+    } else {
+    return 86;
+    }
+    } else {
+    if ((kind == 7)) {
+    if ((end == 0)) {
+    return -45;
+    } else {
+    return 95;
+    }
+    } else {
+    if ((kind == 8)) {
+    if ((end == 0)) {
+    return 20;
+    } else {
+    return 145;
+    }
+    } else {
+    if ((end == 0)) {
+    return -12;
+    } else {
+    return 112;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_zone_old(int thick __attribute__((unused)), int roll __attribute__((unused))) {
+    return ((thick >= 60) ? ((roll < 22) ? 0 : ((roll < 52) ? 1 : ((roll < 74) ? 10 : ((roll < 86) ? 3 : 2)))) : ((thick >= 42) ? ((roll < 46) ? 8 : ((roll < 64) ? 1 : ((roll < 78) ? 10 : ((roll < 90) ? 2 : 3)))) : ((roll < 34) ? 8 : ((roll < 50) ? 6 : ((roll < 64) ? 4 : ((roll < 76) ? 12 : ((roll < 90) ? 5 : 2)))))));
+}
+
+int bigo_zone_sun(int thick __attribute__((unused)), int roll __attribute__((unused))) {
+    return ((thick >= 60) ? ((roll < 46) ? 0 : ((roll < 60) ? 3 : ((roll < 84) ? 11 : 10))) : ((thick >= 42) ? ((roll < 40) ? 11 : ((roll < 62) ? 7 : ((roll < 74) ? 2 : ((roll < 84) ? 3 : 4)))) : ((roll < 52) ? 7 : ((roll < 70) ? 11 : ((roll < 85) ? 4 : ((roll < 93) ? 6 : 12))))));
+}
+
+int bigo_zone_hill(int thick __attribute__((unused)), int roll __attribute__((unused))) {
+    return ((thick >= 60) ? ((roll < 30) ? 0 : ((roll < 54) ? 10 : ((roll < 74) ? 1 : ((roll < 86) ? 3 : 2)))) : ((thick >= 42) ? ((roll < 34) ? 6 : ((roll < 62) ? 8 : ((roll < 78) ? 2 : ((roll < 89) ? 10 : 4)))) : ((roll < 60) ? 6 : ((roll < 73) ? 4 : ((roll < 87) ? 12 : 8)))));
+}
+
+int bigo_zone_tower(int thick __attribute__((unused)), int roll __attribute__((unused))) {
+    return ((thick >= 60) ? ((roll < 64) ? 0 : ((roll < 78) ? 3 : ((roll < 90) ? 10 : 4))) : ((thick >= 42) ? ((roll < 34) ? 10 : ((roll < 50) ? 1 : ((roll < 66) ? 3 : ((roll < 83) ? 2 : 4)))) : ((roll < 26) ? 10 : ((roll < 52) ? 12 : ((roll < 70) ? 6 : ((roll < 85) ? 2 : 4))))));
+}
+
+int bigo_zone_mill(int thick __attribute__((unused)), int roll __attribute__((unused))) {
+    return ((thick >= 60) ? ((roll < 34) ? 1 : ((roll < 62) ? 5 : ((roll < 80) ? 0 : ((roll < 90) ? 3 : 10)))) : ((thick >= 42) ? ((roll < 30) ? 5 : ((roll < 56) ? 8 : ((roll < 74) ? 1 : ((roll < 85) ? 2 : 4)))) : ((roll < 26) ? 9 : ((roll < 48) ? 5 : ((roll < 64) ? 6 : ((roll < 79) ? 4 : ((roll < 91) ? 8 : 7)))))));
+}
+
+int bigo_zone_garden(int thick __attribute__((unused)), int roll __attribute__((unused))) {
+    return ((thick >= 60) ? ((roll < 30) ? 3 : ((roll < 56) ? 0 : ((roll < 80) ? 10 : 2))) : ((thick >= 42) ? ((roll < 24) ? 12 : ((roll < 50) ? 6 : ((roll < 70) ? 8 : ((roll < 85) ? 2 : 4)))) : ((roll < 44) ? 6 : ((roll < 70) ? 12 : ((roll < 84) ? 7 : 4)))));
+}
+
+int bigo_zone_neon(int thick __attribute__((unused)), int roll __attribute__((unused))) {
+    return ((thick >= 60) ? ((roll < 42) ? 11 : ((roll < 76) ? 0 : ((roll < 90) ? 2 : 3))) : ((thick >= 42) ? ((roll < 38) ? 11 : ((roll < 58) ? 9 : ((roll < 70) ? 2 : ((roll < 86) ? 7 : 4)))) : ((roll < 32) ? 7 : ((roll < 58) ? 9 : ((roll < 76) ? 11 : ((roll < 91) ? 4 : 5))))));
+}
+
+int bigo_zone_long(int thick __attribute__((unused)), int roll __attribute__((unused))) {
+    return ((thick >= 60) ? ((roll < 44) ? 0 : ((roll < 68) ? 10 : ((roll < 86) ? 1 : 3))) : ((thick >= 42) ? ((roll < 36) ? 10 : ((roll < 66) ? 8 : ((roll < 82) ? 1 : 2))) : ((roll < 36) ? 8 : ((roll < 58) ? 10 : ((roll < 74) ? 4 : ((roll < 88) ? 12 : 2))))));
+}
+
+int bigo_kind_start(int kind __attribute__((unused)), int which __attribute__((unused)), int roll __attribute__((unused))) {
+    if ((which == 0)) {
+    if ((kind == 1)) {
+    return 8;
+    } else {
+    if ((kind == 2)) {
+    return 11;
+    } else {
+    if ((kind == 3)) {
+    return 6;
+    } else {
+    if ((kind == 4)) {
+    return 0;
+    } else {
+    if ((kind == 5)) {
+    return 1;
+    } else {
+    if ((kind == 6)) {
+    return 12;
+    } else {
+    if ((kind == 7)) {
+    return 11;
+    } else {
+    if ((kind == 8)) {
+    return 10;
+    } else {
+    return -1;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((which == 1)) {
+    if ((kind == 1)) {
+    if ((roll < 50)) {
+    return 1;
+    } else {
+    return 8;
+    }
+    } else {
+    if ((kind == 2)) {
+    return 7;
+    } else {
+    if ((kind == 3)) {
+    return 8;
+    } else {
+    if ((kind == 4)) {
+    if ((roll < 50)) {
+    return 0;
+    } else {
+    return 10;
+    }
+    } else {
+    if ((kind == 5)) {
+    if ((roll < 50)) {
+    return 9;
+    } else {
+    return 5;
+    }
+    } else {
+    if ((kind == 6)) {
+    return 6;
+    } else {
+    if ((kind == 7)) {
+    if ((roll < 50)) {
+    return 9;
+    } else {
+    return 0;
+    }
+    } else {
+    if ((kind == 8)) {
+    if ((roll < 60)) {
+    return 0;
+    } else {
+    return 8;
+    }
+    } else {
+    return -1;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((which == 2)) {
+    if ((kind == 0)) {
+    return -1;
+    } else {
+    return ((roll < 52) ? 1 : ((roll < 86) ? 3 : -1));
+    }
+    } else {
+    return -1;
+    }
+    }
+    }
+}
+
+int bigo_kind_zoned(int kind __attribute__((unused)), int thick __attribute__((unused)), int roll __attribute__((unused))) {
+    if ((kind == 1)) {
+    return bigo_zone_old(thick, roll);
+    } else {
+    if ((kind == 2)) {
+    return bigo_zone_sun(thick, roll);
+    } else {
+    if ((kind == 3)) {
+    return bigo_zone_hill(thick, roll);
+    } else {
+    if ((kind == 4)) {
+    return bigo_zone_tower(thick, roll);
+    } else {
+    if ((kind == 5)) {
+    return bigo_zone_mill(thick, roll);
+    } else {
+    if ((kind == 6)) {
+    return bigo_zone_garden(thick, roll);
+    } else {
+    if ((kind == 7)) {
+    return bigo_zone_neon(thick, roll);
+    } else {
+    if ((kind == 8)) {
+    return bigo_zone_long(thick, roll);
+    } else {
+    return bigo_city_zoned(thick, roll);
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_kind_plan(int district __attribute__((unused)), int place __attribute__((unused)), int edge __attribute__((unused)), int roll __attribute__((unused))) {
+    if ((district == 0)) {
+    if ((place <= 1)) {
+    return 4;
+    } else {
+    return 0;
+    }
+    } else {
+    if ((district == 2)) {
+    return ((place == 0) ? 2 : ((place == 1) ? 3 : ((place <= 4) ? 7 : 4)));
+    } else {
+    if ((district == 6)) {
+    return (((edge == 1) && (place == 0)) ? ((roll < 50) ? 2 : 7) : (((edge == 1) && (place == 1)) ? ((roll < 35) ? 3 : 1) : 1));
+    } else {
+    if ((district == 7)) {
+    return (((edge == 1) && (place <= 2)) ? 7 : (((edge == 1) && (place == 3)) ? 2 : (((edge == 1) && (place == 4)) ? 3 : 1)));
+    } else {
+    if ((district == 8)) {
+    return ((place == 0) ? 4 : (((place == 1) && (roll < 40)) ? 8 : 11));
+    } else {
+    if ((district == 9)) {
+    return ((place == 0) ? 2 : ((place == 1) ? 9 : ((place == 2) ? 7 : 5)));
+    } else {
+    if ((district == 10)) {
+    return ((place <= 1) ? 4 : (((place == 2) && (roll < 45)) ? 8 : 6));
+    } else {
+    if ((district == 11)) {
+    return ((place == 0) ? 2 : ((place == 1) ? 3 : ((place <= 4) ? 7 : ((place <= 7) ? 10 : 9))));
+    } else {
+    if ((district == 12)) {
+    return 8;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_kind_house(int kind __attribute__((unused)), int district __attribute__((unused))) {
+    return ((district == 7) ? 1 : ((kind == 3) ? 2 : ((kind == 7) ? 1 : 0)));
+}
+
+int bigo_kind_siding(int kind __attribute__((unused)), int roll __attribute__((unused))) {
+    if ((kind == 1)) {
+    int __case1 __attribute__((unused)) = (roll % 6);
+    if ((__case1 == 0)) {
+    return 4;
+    } else {
+    if ((__case1 == 1)) {
+    return 6;
+    } else {
+    if ((__case1 == 2)) {
+    return 7;
+    } else {
+    if ((__case1 == 3)) {
+    return 20;
+    } else {
+    if ((__case1 == 4)) {
+    return 5;
+    } else {
+    return 23;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 2)) {
+    return (14 + (roll % 5));
+    } else {
+    if ((kind == 3)) {
+    return ((roll < 70) ? (9 + (roll % 5)) : ((roll < 85) ? 18 : 3));
+    } else {
+    if ((kind == 5)) {
+    if ((roll < 75)) {
+    return (19 + (roll % 5));
+    } else {
+    return 6;
+    }
+    } else {
+    if ((kind == 6)) {
+    int __case2 __attribute__((unused)) = (roll % 6);
+    if ((__case2 == 0)) {
+    return 0;
+    } else {
+    if ((__case2 == 1)) {
+    return 4;
+    } else {
+    if ((__case2 == 2)) {
+    return 1;
+    } else {
+    if ((__case2 == 3)) {
+    return 2;
+    } else {
+    if ((__case2 == 4)) {
+    return 7;
+    } else {
+    return 18;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 7)) {
+    int __case3 __attribute__((unused)) = (roll % 5);
+    if ((__case3 == 0)) {
+    return 15;
+    } else {
+    if ((__case3 == 1)) {
+    return 16;
+    } else {
+    if ((__case3 == 2)) {
+    return 17;
+    } else {
+    if ((__case3 == 3)) {
+    return 10;
+    } else {
+    return 12;
+    }
+    }
+    }
+    }
+    } else {
+    return (roll % 9);
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_kind_roof(int kind __attribute__((unused)), int roll __attribute__((unused))) {
+    if ((kind == 1)) {
+    if ((roll < 70)) {
+    return 1;
+    } else {
+    return 3;
+    }
+    } else {
+    if ((kind == 2)) {
+    if ((roll < 75)) {
+    return 0;
+    } else {
+    return 4;
+    }
+    } else {
+    if ((kind == 3)) {
+    if ((roll < 50)) {
+    return 1;
+    } else {
+    return (roll % 5);
+    }
+    } else {
+    if ((kind == 5)) {
+    if ((roll < 50)) {
+    return 2;
+    } else {
+    return 1;
+    }
+    } else {
+    if ((kind == 7)) {
+    if ((roll < 60)) {
+    return 0;
+    } else {
+    return 2;
+    }
+    } else {
+    return (roll % 5);
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_shops(void) {
+    return 32;
+}
+
+char * bigo_shop_name(int what __attribute__((unused))) {
+    if ((what == 0)) {
+    return "LAUNDRY";
+    } else {
+    if ((what == 1)) {
+    return "VIDEO";
+    } else {
+    if ((what == 2)) {
+    return "TACOS";
+    } else {
+    if ((what == 3)) {
+    return "NAILS";
+    } else {
+    if ((what == 4)) {
+    return "PAWN";
+    } else {
+    if ((what == 5)) {
+    return "PIZZA";
+    } else {
+    if ((what == 6)) {
+    return "RECORDS";
+    } else {
+    if ((what == 7)) {
+    return "DONUTS";
+    } else {
+    if ((what == 8)) {
+    return "BOOKS";
+    } else {
+    if ((what == 9)) {
+    return "BARBER";
+    } else {
+    if ((what == 10)) {
+    return "DELI";
+    } else {
+    if ((what == 11)) {
+    return "NOODLES";
+    } else {
+    if ((what == 12)) {
+    return "BAKERY";
+    } else {
+    if ((what == 13)) {
+    return "GUITARS";
+    } else {
+    if ((what == 14)) {
+    return "TATTOO";
+    } else {
+    if ((what == 15)) {
+    return "FLOWERS";
+    } else {
+    if ((what == 16)) {
+    return "ARCADE";
+    } else {
+    if ((what == 17)) {
+    return "LIQUOR";
+    } else {
+    if ((what == 18)) {
+    return "SHOES";
+    } else {
+    if ((what == 19)) {
+    return "HARDWARE";
+    } else {
+    if ((what == 20)) {
+    return "DINER";
+    } else {
+    if ((what == 21)) {
+    return "BURGERS";
+    } else {
+    if ((what == 22)) {
+    return "TIRES";
+    } else {
+    if ((what == 23)) {
+    return "AUTO REPAIR";
+    } else {
+    if ((what == 24)) {
+    return "PHARMACY";
+    } else {
+    if ((what == 25)) {
+    return "BOWLING";
+    } else {
+    if ((what == 26)) {
+    return "SURPLUS";
+    } else {
+    if ((what == 27)) {
+    return "CLINIC";
+    } else {
+    if ((what == 28)) {
+    return "DISCOUNT";
+    } else {
+    if ((what == 29)) {
+    return "KARATE";
+    } else {
+    if ((what == 30)) {
+    return "PET SHOP";
+    } else {
+    return "WASH AND DRY";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_shop_style(int what __attribute__((unused))) {
+    if ((what == 0)) {
+    return 1;
+    } else {
+    if ((what == 31)) {
+    return 1;
+    } else {
+    if ((what == 2)) {
+    return 2;
+    } else {
+    if ((what == 5)) {
+    return 2;
+    } else {
+    if ((what == 7)) {
+    return 2;
+    } else {
+    if ((what == 10)) {
+    return 2;
+    } else {
+    if ((what == 11)) {
+    return 2;
+    } else {
+    if ((what == 12)) {
+    return 2;
+    } else {
+    if ((what == 20)) {
+    return 2;
+    } else {
+    if ((what == 21)) {
+    return 2;
+    } else {
+    if ((what == 22)) {
+    return 3;
+    } else {
+    if ((what == 23)) {
+    return 3;
+    } else {
+    if ((what == 16)) {
+    return 4;
+    } else {
+    if ((what == 4)) {
+    return 5;
+    } else {
+    if ((what == 13)) {
+    return 5;
+    } else {
+    if ((what == 15)) {
+    return 5;
+    } else {
+    if ((what == 19)) {
+    return 5;
+    } else {
+    if ((what == 26)) {
+    return 5;
+    } else {
+    if ((what == 24)) {
+    return 6;
+    } else {
+    if ((what == 27)) {
+    return 6;
+    } else {
+    if ((what == 25)) {
+    return 7;
+    } else {
+    if ((what == 3)) {
+    return 8;
+    } else {
+    if ((what == 9)) {
+    return 8;
+    } else {
+    if ((what == 14)) {
+    return 8;
+    } else {
+    if ((what == 29)) {
+    return 8;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_shop_pick(int kind __attribute__((unused)), int roll __attribute__((unused))) {
+    if ((kind == 2)) {
+    int __case4 __attribute__((unused)) = (roll % 12);
+    if ((__case4 == 0)) {
+    return 31;
+    } else {
+    if ((__case4 == 1)) {
+    return 23;
+    } else {
+    if ((__case4 == 2)) {
+    return 24;
+    } else {
+    if ((__case4 == 3)) {
+    return 5;
+    } else {
+    if ((__case4 == 4)) {
+    return 29;
+    } else {
+    if ((__case4 == 5)) {
+    return 3;
+    } else {
+    if ((__case4 == 6)) {
+    return 28;
+    } else {
+    if ((__case4 == 7)) {
+    return 1;
+    } else {
+    if ((__case4 == 8)) {
+    return 27;
+    } else {
+    if ((__case4 == 9)) {
+    return 30;
+    } else {
+    if ((__case4 == 10)) {
+    return 11;
+    } else {
+    return 22;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 7)) {
+    int __case5 __attribute__((unused)) = (roll % 12);
+    if ((__case5 == 0)) {
+    return 16;
+    } else {
+    if ((__case5 == 1)) {
+    return 4;
+    } else {
+    if ((__case5 == 2)) {
+    return 25;
+    } else {
+    if ((__case5 == 3)) {
+    return 17;
+    } else {
+    if ((__case5 == 4)) {
+    return 14;
+    } else {
+    if ((__case5 == 5)) {
+    return 23;
+    } else {
+    if ((__case5 == 6)) {
+    return 2;
+    } else {
+    if ((__case5 == 7)) {
+    return 31;
+    } else {
+    if ((__case5 == 8)) {
+    return 26;
+    } else {
+    if ((__case5 == 9)) {
+    return 28;
+    } else {
+    if ((__case5 == 10)) {
+    return 7;
+    } else {
+    return 16;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 5)) {
+    int __case6 __attribute__((unused)) = (roll % 12);
+    if ((__case6 == 0)) {
+    return 31;
+    } else {
+    if ((__case6 == 1)) {
+    return 23;
+    } else {
+    if ((__case6 == 2)) {
+    return 26;
+    } else {
+    if ((__case6 == 3)) {
+    return 4;
+    } else {
+    if ((__case6 == 4)) {
+    return 19;
+    } else {
+    if ((__case6 == 5)) {
+    return 17;
+    } else {
+    if ((__case6 == 6)) {
+    return 28;
+    } else {
+    if ((__case6 == 7)) {
+    return 9;
+    } else {
+    if ((__case6 == 8)) {
+    return 22;
+    } else {
+    if ((__case6 == 9)) {
+    return 2;
+    } else {
+    if ((__case6 == 10)) {
+    return 27;
+    } else {
+    return 25;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 3)) {
+    int __case7 __attribute__((unused)) = (roll % 12);
+    if ((__case7 == 0)) {
+    return 8;
+    } else {
+    if ((__case7 == 1)) {
+    return 31;
+    } else {
+    if ((__case7 == 2)) {
+    return 13;
+    } else {
+    if ((__case7 == 3)) {
+    return 24;
+    } else {
+    if ((__case7 == 4)) {
+    return 11;
+    } else {
+    if ((__case7 == 5)) {
+    return 15;
+    } else {
+    if ((__case7 == 6)) {
+    return 12;
+    } else {
+    if ((__case7 == 7)) {
+    return 6;
+    } else {
+    if ((__case7 == 8)) {
+    return 29;
+    } else {
+    if ((__case7 == 9)) {
+    return 23;
+    } else {
+    if ((__case7 == 10)) {
+    return 30;
+    } else {
+    return 1;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    int __case8 __attribute__((unused)) = (roll % 14);
+    if ((__case8 == 0)) {
+    return 31;
+    } else {
+    if ((__case8 == 1)) {
+    return 23;
+    } else {
+    if ((__case8 == 2)) {
+    return 24;
+    } else {
+    if ((__case8 == 3)) {
+    return 1;
+    } else {
+    if ((__case8 == 4)) {
+    return 5;
+    } else {
+    if ((__case8 == 5)) {
+    return 19;
+    } else {
+    if ((__case8 == 6)) {
+    return 16;
+    } else {
+    if ((__case8 == 7)) {
+    return 28;
+    } else {
+    if ((__case8 == 8)) {
+    return 29;
+    } else {
+    if ((__case8 == 9)) {
+    return 27;
+    } else {
+    if ((__case8 == 10)) {
+    return 25;
+    } else {
+    if ((__case8 == 11)) {
+    return 11;
+    } else {
+    if ((__case8 == 12)) {
+    return 4;
+    } else {
+    return 30;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_plaza_open(void) {
+    return 2;
+}
+
+int bigo_plaza_diner_pct(void) {
+    return 64;
+}
+
+int bigo_shop_loot(int style __attribute__((unused)), int roll __attribute__((unused))) {
+    if ((style == 5)) {
+    return ((roll < 14) ? 3 : ((roll < 40) ? 2 : ((roll < 85) ? 1 : 0)));
+    } else {
+    if ((style == 6)) {
+    if ((roll < 62)) {
+    return 2;
+    } else {
+    if ((roll < 85)) {
+    return 1;
+    } else {
+    return 0;
+    }
+    }
+    } else {
+    if ((style == 3)) {
+    return ((roll < 6) ? 3 : ((roll < 75) ? 1 : ((roll < 90) ? 2 : 0)));
+    } else {
+    if ((roll < 62)) {
+    return 1;
+    } else {
+    if ((roll < 80)) {
+    return 2;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_shop_wall_pm(int kind __attribute__((unused)), int i __attribute__((unused)), int ch __attribute__((unused))) {
+    if ((kind == 2)) {
+    if ((i == 0)) {
+    if ((ch == 0)) {
+    return 940;
+    } else {
+    if ((ch == 1)) {
+    return 860;
+    } else {
+    return 720;
+    }
+    }
+    } else {
+    if ((i == 1)) {
+    if ((ch == 0)) {
+    return 860;
+    } else {
+    if ((ch == 1)) {
+    return 700;
+    } else {
+    return 560;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 960;
+    } else {
+    if ((ch == 1)) {
+    return 930;
+    } else {
+    return 860;
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 7)) {
+    if ((i == 0)) {
+    if ((ch == 0)) {
+    return 860;
+    } else {
+    if ((ch == 1)) {
+    return 640;
+    } else {
+    return 500;
+    }
+    }
+    } else {
+    if ((i == 1)) {
+    if ((ch == 0)) {
+    return 760;
+    } else {
+    if ((ch == 1)) {
+    return 560;
+    } else {
+    return 600;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 930;
+    } else {
+    if ((ch == 1)) {
+    return 820;
+    } else {
+    return 680;
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 5)) {
+    if ((i == 0)) {
+    if ((ch == 0)) {
+    return 640;
+    } else {
+    if ((ch == 1)) {
+    return 620;
+    } else {
+    return 580;
+    }
+    }
+    } else {
+    if ((i == 1)) {
+    if ((ch == 0)) {
+    return 700;
+    } else {
+    if ((ch == 1)) {
+    return 600;
+    } else {
+    return 500;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 560;
+    } else {
+    if ((ch == 1)) {
+    return 580;
+    } else {
+    return 590;
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 3)) {
+    if ((i == 0)) {
+    if ((ch == 0)) {
+    return 780;
+    } else {
+    if ((ch == 1)) {
+    return 820;
+    } else {
+    return 800;
+    }
+    }
+    } else {
+    if ((i == 1)) {
+    if ((ch == 0)) {
+    return 900;
+    } else {
+    if ((ch == 1)) {
+    return 860;
+    } else {
+    return 780;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 660;
+    } else {
+    if ((ch == 1)) {
+    return 740;
+    } else {
+    return 780;
+    }
+    }
+    }
+    }
+    } else {
+    if ((i == 0)) {
+    if ((ch == 0)) {
+    return 900;
+    } else {
+    if ((ch == 1)) {
+    return 860;
+    } else {
+    return 770;
+    }
+    }
+    } else {
+    if ((i == 1)) {
+    if ((ch == 0)) {
+    return 760;
+    } else {
+    if ((ch == 1)) {
+    return 780;
+    } else {
+    return 760;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 820;
+    } else {
+    if ((ch == 1)) {
+    return 740;
+    } else {
+    return 640;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_kind_tree(int kind __attribute__((unused)), int roll __attribute__((unused))) {
+    if ((kind == 1)) {
+    if ((roll < 78)) {
+    return 1;
+    } else {
+    return 5;
+    }
+    } else {
+    if ((kind == 2)) {
+    if ((roll < 80)) {
+    return 3;
+    } else {
+    return 0;
+    }
+    } else {
+    if ((kind == 3)) {
+    if ((roll < 72)) {
+    return 2;
+    } else {
+    return 0;
+    }
+    } else {
+    if ((kind == 4)) {
+    if ((roll < 70)) {
+    return 4;
+    } else {
+    return 0;
+    }
+    } else {
+    if ((kind == 5)) {
+    if ((roll < 58)) {
+    return 5;
+    } else {
+    return 1;
+    }
+    } else {
+    if ((kind == 6)) {
+    return ((roll < 60) ? 0 : ((roll < 82) ? 4 : 2));
+    } else {
+    if ((kind == 7)) {
+    if ((roll < 86)) {
+    return 3;
+    } else {
+    return 5;
+    }
+    } else {
+    if ((kind == 8)) {
+    if ((roll < 65)) {
+    return 0;
+    } else {
+    return 1;
+    }
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_kind_street_trees(int kind __attribute__((unused)), int tier __attribute__((unused))) {
+    if ((kind == 1)) {
+    if ((tier >= 2)) {
+    return 45;
+    } else {
+    return 12;
+    }
+    } else {
+    if ((kind == 2)) {
+    if ((tier >= 3)) {
+    return 85;
+    } else {
+    return 30;
+    }
+    } else {
+    if ((kind == 3)) {
+    if ((tier >= 2)) {
+    return 35;
+    } else {
+    return 10;
+    }
+    } else {
+    if ((kind == 4)) {
+    if ((tier >= 3)) {
+    return 90;
+    } else {
+    return 45;
+    }
+    } else {
+    if ((kind == 5)) {
+    return 10;
+    } else {
+    if ((kind == 6)) {
+    if ((tier >= 1)) {
+    return 80;
+    } else {
+    return 0;
+    }
+    } else {
+    if ((kind == 7)) {
+    if ((tier >= 3)) {
+    return 80;
+    } else {
+    return 18;
+    }
+    } else {
+    if ((kind == 8)) {
+    if ((tier >= 3)) {
+    return 60;
+    } else {
+    return 35;
+    }
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_prop_tree_gap(void) {
+    return 34;
+}
+
+int bigo_kind_tint_pm(int kind __attribute__((unused)), int what __attribute__((unused)), int ch __attribute__((unused))) {
+    if ((kind == 1)) {
+    if ((what == 0)) {
+    if ((ch == 0)) {
+    return 980;
+    } else {
+    if ((ch == 1)) {
+    return 900;
+    } else {
+    return 700;
+    }
+    }
+    } else {
+    if ((what == 1)) {
+    if ((ch == 0)) {
+    return 820;
+    } else {
+    if ((ch == 1)) {
+    return 820;
+    } else {
+    return 860;
+    }
+    }
+    } else {
+    if ((what == 2)) {
+    if ((ch == 0)) {
+    return 960;
+    } else {
+    if ((ch == 1)) {
+    return 860;
+    } else {
+    return 800;
+    }
+    }
+    } else {
+    if ((what == 3)) {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 820;
+    } else {
+    return 780;
+    }
+    }
+    } else {
+    if ((what == 4)) {
+    if ((ch == 0)) {
+    return 900;
+    } else {
+    if ((ch == 1)) {
+    return 900;
+    } else {
+    return 920;
+    }
+    }
+    } else {
+    if ((what == 5)) {
+    if ((ch == 0)) {
+    return 900;
+    } else {
+    if ((ch == 1)) {
+    return 950;
+    } else {
+    return 1000;
+    }
+    }
+    } else {
+    if ((what == 6)) {
+    if ((ch == 0)) {
+    return 740;
+    } else {
+    if ((ch == 1)) {
+    return 780;
+    } else {
+    return 820;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 760;
+    } else {
+    return 420;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 2)) {
+    if ((what == 0)) {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 960;
+    } else {
+    return 640;
+    }
+    }
+    } else {
+    if ((what == 1)) {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 980;
+    } else {
+    return 940;
+    }
+    }
+    } else {
+    if ((what == 2)) {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 970;
+    } else {
+    return 880;
+    }
+    }
+    } else {
+    if ((what == 3)) {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 900;
+    } else {
+    return 800;
+    }
+    }
+    } else {
+    if ((what == 4)) {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 960;
+    } else {
+    return 860;
+    }
+    }
+    } else {
+    if ((what == 5)) {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 960;
+    } else {
+    return 880;
+    }
+    }
+    } else {
+    if ((what == 6)) {
+    if ((ch == 0)) {
+    return 960;
+    } else {
+    if ((ch == 1)) {
+    return 860;
+    } else {
+    return 640;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 860;
+    } else {
+    return 600;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 3)) {
+    if ((what == 0)) {
+    if ((ch == 0)) {
+    return 760;
+    } else {
+    if ((ch == 1)) {
+    return 1000;
+    } else {
+    return 700;
+    }
+    }
+    } else {
+    if ((what == 1)) {
+    if ((ch == 0)) {
+    return 900;
+    } else {
+    if ((ch == 1)) {
+    return 900;
+    } else {
+    return 920;
+    }
+    }
+    } else {
+    if ((what == 2)) {
+    if ((ch == 0)) {
+    return 940;
+    } else {
+    if ((ch == 1)) {
+    return 950;
+    } else {
+    return 960;
+    }
+    }
+    } else {
+    if ((what == 3)) {
+    if ((ch == 0)) {
+    return 980;
+    } else {
+    if ((ch == 1)) {
+    return 900;
+    } else {
+    return 880;
+    }
+    }
+    } else {
+    if ((what == 4)) {
+    if ((ch == 0)) {
+    return 980;
+    } else {
+    if ((ch == 1)) {
+    return 980;
+    } else {
+    return 960;
+    }
+    }
+    } else {
+    if ((what == 5)) {
+    if ((ch == 0)) {
+    return 880;
+    } else {
+    if ((ch == 1)) {
+    return 960;
+    } else {
+    return 1000;
+    }
+    }
+    } else {
+    if ((what == 6)) {
+    if ((ch == 0)) {
+    return 780;
+    } else {
+    if ((ch == 1)) {
+    return 850;
+    } else {
+    return 880;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 900;
+    } else {
+    return 720;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 4)) {
+    if ((what == 0)) {
+    if ((ch == 0)) {
+    return 800;
+    } else {
+    if ((ch == 1)) {
+    return 1000;
+    } else {
+    return 740;
+    }
+    }
+    } else {
+    if ((what == 1)) {
+    if ((ch == 0)) {
+    return 740;
+    } else {
+    if ((ch == 1)) {
+    return 760;
+    } else {
+    return 800;
+    }
+    }
+    } else {
+    if ((what == 2)) {
+    if ((ch == 0)) {
+    return 960;
+    } else {
+    if ((ch == 1)) {
+    return 980;
+    } else {
+    return 1000;
+    }
+    }
+    } else {
+    if ((what == 3)) {
+    if ((ch == 0)) {
+    return 860;
+    } else {
+    if ((ch == 1)) {
+    return 880;
+    } else {
+    return 940;
+    }
+    }
+    } else {
+    if ((what == 4)) {
+    if ((ch == 0)) {
+    return 940;
+    } else {
+    if ((ch == 1)) {
+    return 970;
+    } else {
+    return 1000;
+    }
+    }
+    } else {
+    if ((what == 5)) {
+    if ((ch == 0)) {
+    return 780;
+    } else {
+    if ((ch == 1)) {
+    return 940;
+    } else {
+    return 1000;
+    }
+    }
+    } else {
+    if ((what == 6)) {
+    if ((ch == 0)) {
+    return 700;
+    } else {
+    if ((ch == 1)) {
+    return 800;
+    } else {
+    return 900;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 880;
+    } else {
+    if ((ch == 1)) {
+    return 950;
+    } else {
+    return 1000;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 5)) {
+    if ((what == 0)) {
+    if ((ch == 0)) {
+    return 900;
+    } else {
+    if ((ch == 1)) {
+    return 780;
+    } else {
+    return 520;
+    }
+    }
+    } else {
+    if ((what == 1)) {
+    if ((ch == 0)) {
+    return 860;
+    } else {
+    if ((ch == 1)) {
+    return 830;
+    } else {
+    return 800;
+    }
+    }
+    } else {
+    if ((what == 2)) {
+    if ((ch == 0)) {
+    return 820;
+    } else {
+    if ((ch == 1)) {
+    return 790;
+    } else {
+    return 740;
+    }
+    }
+    } else {
+    if ((what == 3)) {
+    if ((ch == 0)) {
+    return 900;
+    } else {
+    if ((ch == 1)) {
+    return 760;
+    } else {
+    return 700;
+    }
+    }
+    } else {
+    if ((what == 4)) {
+    if ((ch == 0)) {
+    return 820;
+    } else {
+    if ((ch == 1)) {
+    return 780;
+    } else {
+    return 720;
+    }
+    }
+    } else {
+    if ((what == 5)) {
+    if ((ch == 0)) {
+    return 800;
+    } else {
+    if ((ch == 1)) {
+    return 800;
+    } else {
+    return 760;
+    }
+    }
+    } else {
+    if ((what == 6)) {
+    if ((ch == 0)) {
+    return 760;
+    } else {
+    if ((ch == 1)) {
+    return 700;
+    } else {
+    return 600;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 700;
+    } else {
+    return 330;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 6)) {
+    if ((what == 0)) {
+    if ((ch == 0)) {
+    return 820;
+    } else {
+    if ((ch == 1)) {
+    return 1000;
+    } else {
+    return 620;
+    }
+    }
+    } else {
+    if ((what == 1)) {
+    if ((ch == 0)) {
+    return 960;
+    } else {
+    if ((ch == 1)) {
+    return 940;
+    } else {
+    return 920;
+    }
+    }
+    } else {
+    if ((what == 2)) {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 950;
+    } else {
+    return 840;
+    }
+    }
+    } else {
+    if ((what == 3)) {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 920;
+    } else {
+    return 860;
+    }
+    }
+    } else {
+    if ((what == 4)) {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 980;
+    } else {
+    return 900;
+    }
+    }
+    } else {
+    if ((what == 5)) {
+    if ((ch == 0)) {
+    return 900;
+    } else {
+    if ((ch == 1)) {
+    return 1000;
+    } else {
+    return 960;
+    }
+    }
+    } else {
+    if ((what == 6)) {
+    if ((ch == 0)) {
+    return 860;
+    } else {
+    if ((ch == 1)) {
+    return 880;
+    } else {
+    return 760;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 920;
+    } else {
+    return 760;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 7)) {
+    if ((what == 0)) {
+    if ((ch == 0)) {
+    return 830;
+    } else {
+    if ((ch == 1)) {
+    return 660;
+    } else {
+    return 460;
+    }
+    }
+    } else {
+    if ((what == 1)) {
+    if ((ch == 0)) {
+    return 960;
+    } else {
+    if ((ch == 1)) {
+    return 900;
+    } else {
+    return 840;
+    }
+    }
+    } else {
+    if ((what == 2)) {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 900;
+    } else {
+    return 760;
+    }
+    }
+    } else {
+    if ((what == 3)) {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 800;
+    } else {
+    return 680;
+    }
+    }
+    } else {
+    if ((what == 4)) {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 880;
+    } else {
+    return 740;
+    }
+    }
+    } else {
+    if ((what == 5)) {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 860;
+    } else {
+    return 720;
+    }
+    }
+    } else {
+    if ((what == 6)) {
+    if ((ch == 0)) {
+    return 960;
+    } else {
+    if ((ch == 1)) {
+    return 700;
+    } else {
+    return 540;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 480;
+    } else {
+    return 780;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 8)) {
+    if ((what == 0)) {
+    if ((ch == 0)) {
+    return 860;
+    } else {
+    if ((ch == 1)) {
+    return 960;
+    } else {
+    return 700;
+    }
+    }
+    } else {
+    if ((what == 1)) {
+    if ((ch == 0)) {
+    return 780;
+    } else {
+    if ((ch == 1)) {
+    return 780;
+    } else {
+    return 800;
+    }
+    }
+    } else {
+    if ((what == 2)) {
+    if ((ch == 0)) {
+    return 920;
+    } else {
+    if ((ch == 1)) {
+    return 920;
+    } else {
+    return 920;
+    }
+    }
+    } else {
+    if ((what == 3)) {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 860;
+    } else {
+    return 800;
+    }
+    }
+    } else {
+    if ((what == 4)) {
+    if ((ch == 0)) {
+    return 980;
+    } else {
+    if ((ch == 1)) {
+    return 940;
+    } else {
+    return 880;
+    }
+    }
+    } else {
+    if ((what == 5)) {
+    if ((ch == 0)) {
+    return 900;
+    } else {
+    if ((ch == 1)) {
+    return 940;
+    } else {
+    return 960;
+    }
+    }
+    } else {
+    if ((what == 6)) {
+    if ((ch == 0)) {
+    return 860;
+    } else {
+    if ((ch == 1)) {
+    return 820;
+    } else {
+    return 780;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 840;
+    } else {
+    return 560;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((what == 6)) {
+    if ((ch == 0)) {
+    return 930;
+    } else {
+    if ((ch == 1)) {
+    return 850;
+    } else {
+    return 690;
+    }
+    }
+    } else {
+    if ((what == 7)) {
+    if ((ch == 0)) {
+    return 1000;
+    } else {
+    if ((ch == 1)) {
+    return 800;
+    } else {
+    return 450;
+    }
+    }
+    } else {
+    return 1000;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_kind_lawn(int kind __attribute__((unused))) {
+    if ((kind == 7)) {
+    return 1;
+    } else {
+    return 0;
+    }
+}
+
+int bigo_kind_hour(int kind __attribute__((unused)), int roll __attribute__((unused))) {
+    if ((kind == 1)) {
+    if ((roll < 50)) {
+    return 7;
+    } else {
+    return 10;
+    }
+    } else {
+    if ((kind == 2)) {
+    if ((roll < 60)) {
+    return 11;
+    } else {
+    return 12;
+    }
+    } else {
+    if ((kind == 3)) {
+    if ((roll < 50)) {
+    return 8;
+    } else {
+    return 10;
+    }
+    } else {
+    if ((kind == 4)) {
+    if ((roll < 60)) {
+    return 9;
+    } else {
+    return 11;
+    }
+    } else {
+    if ((kind == 5)) {
+    if ((roll < 50)) {
+    return 8;
+    } else {
+    return 10;
+    }
+    } else {
+    if ((kind == 6)) {
+    if ((roll < 50)) {
+    return 8;
+    } else {
+    return 9;
+    }
+    } else {
+    if ((kind == 7)) {
+    if ((roll < 70)) {
+    return 13;
+    } else {
+    return 7;
+    }
+    } else {
+    if ((kind == 8)) {
+    if ((roll < 50)) {
+    return 8;
+    } else {
+    return 11;
+    }
+    } else {
+    return 8;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_kind_icon(int kind __attribute__((unused)), int roll __attribute__((unused))) {
+    if ((kind == 1)) {
+    if ((roll < 65)) {
+    return 1;
+    } else {
+    return 2;
+    }
+    } else {
+    if ((kind == 2)) {
+    if ((roll < 60)) {
+    return 2;
+    } else {
+    return 3;
+    }
+    } else {
+    if ((kind == 3)) {
+    if ((roll < 60)) {
+    return 3;
+    } else {
+    return 6;
+    }
+    } else {
+    if ((kind == 4)) {
+    if ((roll < 65)) {
+    return 4;
+    } else {
+    return 8;
+    }
+    } else {
+    if ((kind == 5)) {
+    if ((roll < 65)) {
+    return 5;
+    } else {
+    return 2;
+    }
+    } else {
+    if ((kind == 6)) {
+    if ((roll < 65)) {
+    return 6;
+    } else {
+    return 1;
+    }
+    } else {
+    if ((kind == 7)) {
+    if ((roll < 70)) {
+    return 7;
+    } else {
+    return 4;
+    }
+    } else {
+    if ((kind == 8)) {
+    if ((roll < 65)) {
+    return 8;
+    } else {
+    return 1;
+    }
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+char * bigo_kind_label(int kind __attribute__((unused))) {
+    if ((kind == 1)) {
+    return "OLD PORT";
+    } else {
+    if ((kind == 2)) {
+    return "SUNBELT";
+    } else {
+    if ((kind == 3)) {
+    return "HILL TOWN";
+    } else {
+    if ((kind == 4)) {
+    return "CITY OF TOWERS";
+    } else {
+    if ((kind == 5)) {
+    return "MILL TOWN";
+    } else {
+    if ((kind == 6)) {
+    return "GARDEN CITY";
+    } else {
+    if ((kind == 7)) {
+    return "NEON DESERT";
+    } else {
+    if ((kind == 8)) {
+    return "LONG BLOCKS";
+    } else {
+    return "BIG O";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_name_firsts(void) {
+    return 8;
+}
+
+int bigo_name_lasts(void) {
+    return 6;
+}
+
+char * bigo_name_first(int kind __attribute__((unused)), int i __attribute__((unused))) {
+    if ((kind == 1)) {
+    if ((i == 0)) {
+    return "SALT";
+    } else {
+    if ((i == 1)) {
+    return "GRAY";
+    } else {
+    if ((i == 2)) {
+    return "TALLOW";
+    } else {
+    if ((i == 3)) {
+    return "WIDOW'S";
+    } else {
+    if ((i == 4)) {
+    return "COLD";
+    } else {
+    if ((i == 5)) {
+    return "ANCHOR";
+    } else {
+    if ((i == 6)) {
+    return "HERRING";
+    } else {
+    return "LANTERN";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 2)) {
+    if ((i == 0)) {
+    return "PALM";
+    } else {
+    if ((i == 1)) {
+    return "CORAL";
+    } else {
+    if ((i == 2)) {
+    return "SUNDOWN";
+    } else {
+    if ((i == 3)) {
+    return "ORANGE";
+    } else {
+    if ((i == 4)) {
+    return "MESQUITE";
+    } else {
+    if ((i == 5)) {
+    return "GOLDEN";
+    } else {
+    if ((i == 6)) {
+    return "PLEASANT";
+    } else {
+    return "BUENA";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 3)) {
+    if ((i == 0)) {
+    return "FOG";
+    } else {
+    if ((i == 1)) {
+    return "CEDAR";
+    } else {
+    if ((i == 2)) {
+    return "AMBER";
+    } else {
+    if ((i == 3)) {
+    return "RAVEN";
+    } else {
+    if ((i == 4)) {
+    return "SEVEN";
+    } else {
+    if ((i == 5)) {
+    return "STEEP";
+    } else {
+    if ((i == 6)) {
+    return "GULL";
+    } else {
+    return "PAINTED";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 4)) {
+    if ((i == 0)) {
+    return "NORTH";
+    } else {
+    if ((i == 1)) {
+    return "MERIDIAN";
+    } else {
+    if ((i == 2)) {
+    return "CENTRAL";
+    } else {
+    if ((i == 3)) {
+    return "SILVER";
+    } else {
+    if ((i == 4)) {
+    return "NEW";
+    } else {
+    if ((i == 5)) {
+    return "CROWN";
+    } else {
+    if ((i == 6)) {
+    return "MIRROR";
+    } else {
+    return "GRAND";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 5)) {
+    if ((i == 0)) {
+    return "IRON";
+    } else {
+    if ((i == 1)) {
+    return "SLAG";
+    } else {
+    if ((i == 2)) {
+    return "HAMMER";
+    } else {
+    if ((i == 3)) {
+    return "COKE";
+    } else {
+    if ((i == 4)) {
+    return "RUST";
+    } else {
+    if ((i == 5)) {
+    return "UNION";
+    } else {
+    if ((i == 6)) {
+    return "FURNACE";
+    } else {
+    return "BLACK";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 6)) {
+    if ((i == 0)) {
+    return "ELM";
+    } else {
+    if ((i == 1)) {
+    return "WILLOW";
+    } else {
+    if ((i == 2)) {
+    return "CLOVER";
+    } else {
+    if ((i == 3)) {
+    return "LINDEN";
+    } else {
+    if ((i == 4)) {
+    return "FAIR";
+    } else {
+    if ((i == 5)) {
+    return "ROSE";
+    } else {
+    if ((i == 6)) {
+    return "MEADOW";
+    } else {
+    return "ORCHARD";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 7)) {
+    if ((i == 0)) {
+    return "LUCKY";
+    } else {
+    if ((i == 1)) {
+    return "SILVER";
+    } else {
+    if ((i == 2)) {
+    return "LAST";
+    } else {
+    if ((i == 3)) {
+    return "MIRAGE";
+    } else {
+    if ((i == 4)) {
+    return "DRY";
+    } else {
+    if ((i == 5)) {
+    return "JACKPOT";
+    } else {
+    if ((i == 6)) {
+    return "COYOTE";
+    } else {
+    return "ATOMIC";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 8)) {
+    if ((i == 0)) {
+    return "EAST";
+    } else {
+    if ((i == 1)) {
+    return "WEST";
+    } else {
+    if ((i == 2)) {
+    return "UPPER";
+    } else {
+    if ((i == 3)) {
+    return "LOWER";
+    } else {
+    if ((i == 4)) {
+    return "GREAT";
+    } else {
+    if ((i == 5)) {
+    return "HUNDRED";
+    } else {
+    if ((i == 6)) {
+    return "BROKER";
+    } else {
+    return "FIFTH";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    return "BIG O";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+char * bigo_name_last(int kind __attribute__((unused)), int i __attribute__((unused))) {
+    if ((kind == 1)) {
+    if ((i == 0)) {
+    return "HARBOR";
+    } else {
+    if ((i == 1)) {
+    return "QUAY";
+    } else {
+    if ((i == 2)) {
+    return "HAVEN";
+    } else {
+    if ((i == 3)) {
+    return "WHARF";
+    } else {
+    if ((i == 4)) {
+    return "SOUND";
+    } else {
+    return "MOUTH";
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 2)) {
+    if ((i == 0)) {
+    return "VISTA";
+    } else {
+    if ((i == 1)) {
+    return "SPRINGS";
+    } else {
+    if ((i == 2)) {
+    return "MESA";
+    } else {
+    if ((i == 3)) {
+    return "GROVE";
+    } else {
+    if ((i == 4)) {
+    return "PARK";
+    } else {
+    return "FLATS";
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 3)) {
+    if ((i == 0)) {
+    return "HILL";
+    } else {
+    if ((i == 1)) {
+    return "HEIGHTS";
+    } else {
+    if ((i == 2)) {
+    return "POINT";
+    } else {
+    if ((i == 3)) {
+    return "RIDGE";
+    } else {
+    if ((i == 4)) {
+    return "STEPS";
+    } else {
+    return "BLUFF";
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 4)) {
+    if ((i == 0)) {
+    return "CITY";
+    } else {
+    if ((i == 1)) {
+    return "PLAZA";
+    } else {
+    if ((i == 2)) {
+    return "EXCHANGE";
+    } else {
+    if ((i == 3)) {
+    return "TOWERS";
+    } else {
+    if ((i == 4)) {
+    return "SQUARE";
+    } else {
+    return "GATE";
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 5)) {
+    if ((i == 0)) {
+    return "FORGE";
+    } else {
+    if ((i == 1)) {
+    return "FALLS";
+    } else {
+    if ((i == 2)) {
+    return "JUNCTION";
+    } else {
+    if ((i == 3)) {
+    return "WORKS";
+    } else {
+    if ((i == 4)) {
+    return "CREEK";
+    } else {
+    return "TOWN";
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 6)) {
+    if ((i == 0)) {
+    return "GREEN";
+    } else {
+    if ((i == 1)) {
+    return "GARDENS";
+    } else {
+    if ((i == 2)) {
+    return "COMMON";
+    } else {
+    if ((i == 3)) {
+    return "DALE";
+    } else {
+    if ((i == 4)) {
+    return "WALK";
+    } else {
+    return "LAWNS";
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 7)) {
+    if ((i == 0)) {
+    return "WELLS";
+    } else {
+    if ((i == 1)) {
+    return "STRIKE";
+    } else {
+    if ((i == 2)) {
+    return "CHANCE";
+    } else {
+    if ((i == 3)) {
+    return "STRIP";
+    } else {
+    if ((i == 4)) {
+    return "GULCH";
+    } else {
+    return "LIGHTS";
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 8)) {
+    if ((i == 0)) {
+    return "AVENUE";
+    } else {
+    if ((i == 1)) {
+    return "HUNDREDS";
+    } else {
+    if ((i == 2)) {
+    return "ISLAND";
+    } else {
+    if ((i == 3)) {
+    return "BLOCKS";
+    } else {
+    if ((i == 4)) {
+    return "ROW";
+    } else {
+    return "END";
+    }
+    }
+    }
+    }
+    }
+    } else {
+    return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
 }
 

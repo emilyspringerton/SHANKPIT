@@ -28,6 +28,10 @@ static void street_at(const BigoCity *c, const BigoDriver *d, float x, float z, 
     lane(c, d, *along, 0.0f, &X, &Z);
     *right = (x - X) * -(float)d->hz + (z - Z) * (float)d->hx;
 }
+/* does anybody drive down that street from crossing (i, j)? Not down an alley */
+static int drives(const BigoCity *c, int i, int j, int hx, int hz) { (void)hz; return bigo_street_tier(c, hx ? 0 : 1, hx ? j : i) > 0; }
+/* how far right of the middle they keep: it goes with how wide the street is */
+static float keeps(const BigoCity *c, const BigoDriver *d) { float half = bigo_street_half(c, d->hx ? 0 : 1, d->hx ? d->j : d->i), r = (float)traffic_lane_cu() * 0.01f * half / 14.0f; return r > 9.0f ? 9.0f : r; }
 static int free_slot(const ServerState *s) { for (int i = MAX_CLIENTS - 1; i > 0; i--) if (!s->players[i].active) return i; return 0; }
 
 static void gone(BigoDriver *d, ServerState *s, int k) {      /* the driver, not the car */
@@ -43,7 +47,7 @@ static void step_out(BigoRun *r, ServerState *s, int k, float x, float z, unsign
 
 static int come(BigoRun *r, ServerState *s, const BigoCity *c, unsigned now_ms) {
     BigoTraffic *q = &r->story.traffic; const PlayerState *h = &s->players[0];
-    float P = (float)c->pitch, half = (float)c->street * 0.5f, lx = -sinf(h->yaw * 0.0174533f), lz = -cosf(h->yaw * 0.0174533f);
+    float P = (float)c->pitch, lx = -sinf(h->yaw * 0.0174533f), lz = -cosf(h->yaw * 0.0174533f);
     int slot = -1; for (int k = 0; k < MAX_BUGGIES && slot < 0; k++) if (!s->buggies[k].active) slot = k;
     int man = free_slot(s); if (slot < 0 || !man) return 0;
     int ci = (int)floorf(h->x / P + 0.5f), cj = (int)floorf(h->z / P + 0.5f);
@@ -52,8 +56,9 @@ static int come(BigoRun *r, ServerState *s, const BigoCity *c, unsigned now_ms) 
         unsigned a = roll(q); static const int way[4][2] = { { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 } };
         d.i = ci - 2 + (int)(a % 5u); d.j = cj - 2 + (int)(a / 5u % 5u); d.hx = way[a / 25u % 4u][0]; d.hz = way[a / 25u % 4u][1];
         if (d.hz && bigo_highway(c, d.i)) continue;
-        float along = half + 12.0f + (float)(a / 100u % 100u) * 0.01f * (P - c->street - 24.0f), x, z, y;
-        lane(c, &d, along, (float)traffic_lane_cu() * 0.01f, &x, &z);
+        if (!drives(c, d.i, d.j, d.hx, d.hz)) continue;
+        float h0 = bigo_street_half(c, d.hx ? 1 : 0, d.hx ? d.i : d.j), h1 = bigo_street_half(c, d.hx ? 1 : 0, d.hx ? d.i + d.hx : d.j + d.hz), along = h0 + 12.0f + (float)(a / 100u % 100u) * 0.01f * (P - h0 - h1 - 24.0f), x, z, y;
+        lane(c, &d, along, keeps(c, &d), &x, &z);
         float dx = x - h->x, dz = z - h->z, dd = sqrtf(dx * dx + dz * dz);
         if (dd < 125.0f || dd > 235.0f || (dd < 190.0f && (dx * lx + dz * lz) / dd > 0.45f) || !bigo_city_street_y(c, x, z, &y)) continue;
         int taken = 0; for (int k = 0; k < MAX_BUGGIES; k++) taken |= s->buggies[k].active && fabsf(s->buggies[k].x - x) < 20.0f && fabsf(s->buggies[k].z - z) < 20.0f;
@@ -98,12 +103,12 @@ static int lane_taken(const BigoCity *c, const BigoDriver *d, const ServerState 
 
 static void drive(BigoRun *r, ServerState *s, const BigoCity *c, int k, int ms, unsigned now_ms) {
     BigoTraffic *q = &r->story.traffic; BigoDriver *d = &q->d[k]; BuggyState *b = &s->buggies[k]; PlayerState *p = &s->players[d->man];
-    float P = (float)c->pitch, half = (float)c->street * 0.5f, rad = -b->yaw * 0.0174533f, fx = sinf(rad), fz = -cosf(rad), rx = cosf(rad), rz = sinf(rad), v = (float)bigo_cars_kmh(b);
+    float P = (float)c->pitch, half = bigo_street_half(c, d->hx ? 1 : 0, d->hx ? d->i + d->hx : d->j + d->hz), rad = -b->yaw * 0.0174533f, fx = sinf(rad), fz = -cosf(rad), rx = cosf(rad), rz = sinf(rad), v = (float)bigo_cars_kmh(b);
     int scared = now_ms < d->scared_ms;
     float along = (b->x - (float)d->i * P) * (float)d->hx + (b->z - (float)d->j * P) * (float)d->hz;
     int ni = d->i + d->hx, nj = d->j + d->hz;
     if (!d->turn && along > P * 0.4f) {      /* which way at the next one. Nobody turns off a bridge, or onto the highway */
-        int want = traffic_turn((int)(roll(q) % 100u)), onto = d->hx && bigo_highway(c, ni), side = bigo_highway(c, ni) && !d->hz;
+        int want = traffic_turn((int)(roll(q) % 100u)), onto = d->hx && bigo_highway(c, ni), side = (bigo_highway(c, ni) && !d->hz) || bigo_street_tier(c, d->hx ? 1 : 0, d->hx ? ni : nj) == 0;
         d->turn = onto || side ? 1 : want + 1;
     }
     float leave = d->turn == 2 ? P - half + 3.0f : d->turn == 3 ? P - 4.0f : P;
@@ -114,7 +119,7 @@ static void drive(BigoRun *r, ServerState *s, const BigoCity *c, int k, int ms, 
         along = (b->x - (float)d->i * P) * (float)d->hx + (b->z - (float)d->j * P) * (float)d->hz;
     }
     /* the road in front: a point of the lane a second or so away */
-    float gx, gz, right = (float)traffic_lane_cu() * 0.01f, want = (float)(scared ? traffic_scared_kmh() : traffic_kmh());
+    float gx, gz, right = keeps(c, d), want = (float)(scared ? traffic_scared_kmh() : traffic_kmh());
     if (d->round_ms > 0 && (d->round_ms -= ms) < 500 && lane_taken(c, d, s, k, right)) d->round_ms = 500;      /* not back in before they are past */
     if (d->round_ms > 0) { right = -2.5f; if (want > 17.0f) want = 17.0f; }
     lane(c, d, along + (d->round_ms > 0 ? 6.5f : 8.0f) + v * 0.17f, right, &gx, &gz);

@@ -9,6 +9,8 @@
 
 int bigo_roof_tank_pct(void);
 #include "city_door.h"
+#include "../../../packages/world/bigo_hoods.h"
+char *bigo_shop_name(int);
 
 /* one side of box b as part of `whole`, which stands on `foot`: u in bays from whole's corner, v in storeys from the foot */
 static void tall_face(const Box *b, const Box *whole, int face, float foot, float from, float o, float bay) {
@@ -21,7 +23,7 @@ static void tall_face(const Box *b, const Box *whole, int face, float foot, floa
     if (face <= 2) { float z = face == 1 ? z1 : z0; glTexCoord2f(u0, v0); glVertex3f(x0 + o, y0, z); glTexCoord2f(u1, v0); glVertex3f(x1 - o, y0, z); glTexCoord2f(u1, v1); glVertex3f(x1 - o, y1, z); glTexCoord2f(u0, v1); glVertex3f(x0 + o, y1, z); }
     else { float x = face == 3 ? x0 : x1; glTexCoord2f(u0, v0); glVertex3f(x, y0, z0 + o); glTexCoord2f(u1, v0); glVertex3f(x, y0, z1 - o); glTexCoord2f(u1, v1); glVertex3f(x, y1, z1 - o); glTexCoord2f(u0, v1); glVertex3f(x, y1, z0 + o); }
 }
-typedef struct { Box b, whole; float foot, dist; short i; unsigned char kind, faces, shop; } TallBox;
+typedef struct { Box b, whole; float foot, dist, from; short i; unsigned char kind, faces; } TallBox;
 static TallBox g_tall[700];
 
 /* a box that goes all round a wall: a cornice, a lintel band */
@@ -63,7 +65,6 @@ static void tall_escape(const BigoFrame *f, float u, float v, float top) {
 }
 
 /* ---- the shop under the flats ----------------------------------------------------------------------------------------------------- */
-static const char *const TALL_NAMES[20] = { "LAUNDRY", "VIDEO", "TACOS", "NAILS", "PAWN", "PIZZA", "RECORDS", "DONUTS", "BOOKS", "BARBER", "DELI", "NOODLES", "BAKERY", "GUITARS", "TATTOO", "FLOWERS", "ARCADE", "LIQUOR", "SHOES", "HARDWARE" };
 static const float TALL_NEON[6][3] = { { 0.20f, 0.95f, 1.0f }, { 1.0f, 0.30f, 0.70f }, { 1.0f, 0.80f, 0.25f }, { 0.45f, 1.0f, 0.45f }, { 1.0f, 0.36f, 0.22f }, { 0.98f, 0.96f, 0.90f } };
 static void tall_shop(const BigoRowUnit *q, int open, float night) {
     static const float dark[3] = { 0.11f, 0.14f, 0.17f }, sky[3] = { 0.32f, 0.42f, 0.48f }, warm[3] = { 0.98f, 0.82f, 0.52f }, board[5][3] = { { 0.13f, 0.17f, 0.15f }, { 0.36f, 0.09f, 0.08f }, { 0.10f, 0.16f, 0.27f }, { 0.12f, 0.11f, 0.12f }, { 0.30f, 0.20f, 0.12f } };
@@ -104,7 +105,7 @@ static void tall_shop(const BigoRowUnit *q, int open, float night) {
 }
 static void tall_name(const BigoRowUnit *q) {
     const BigoShop *s = &q->s; if (lot_far(&s->at, s->u, s->v) > 330.0f) return;
-    const char *name = TALL_NAMES[(q->h >> 4) % 20u]; const float *c = TALL_NEON[(q->h >> 13) % 6u]; float size = 0.27f, most = (s->w - 6.0f) / ((float)strlen(name) * 6.0f); if (size > most) size = most;
+    const char *name = bigo_shop_name(s->what); const float *c = TALL_NEON[(q->h >> 13) % 6u]; float size = 0.27f, most = (s->w - 6.0f) / ((float)strlen(name) * 6.0f); if (size > most) size = most;
     lot_sign(&s->at, s->u, s->v - 0.42f, 11.55f + size * 3.5f, size, name, c[0], c[1], c[2]);
 }
 /* on some roofs downtown, over the street, in letters as tall as a floor */
@@ -125,7 +126,7 @@ static void tall_gantry(int i, int j, int words) {
     static const float green[3] = { 0.05f, 0.36f, 0.20f }, white[3] = { 0.92f, 0.94f, 0.92f }, steel[3] = { 0.42f, 0.44f, 0.46f };
     float y, P = (float)g_bigo_city.pitch; if (!bigo_highway_bridge(&g_bigo_city, i, j) || !bigo_highway_deck(&g_bigo_city, (float)i * P, (float)j * P, &y)) return;
     for (int way = 0; way < 2; way++) {
-        BigoFrame f = { (float)i * P, y, (float)j * P, way ? 2 : 0 }; float dist = lot_far(&f, 0, -21.0f), v = -20.6f; int e = j;
+        BigoFrame f = { (float)i * P, y, (float)j * P, way ? 2 : 0 }; float dist = lot_far(&f, 0, -21.0f), v = -bigo_deck_z(&g_bigo_city, j) - 0.6f; int e = j;
         if (dist > 420.0f) continue;
         while (bigo_highway_bridge(&g_bigo_city, i, e)) e += way ? -1 : 1;
         const char *name = bigo_city_district_name(bigo_city_district_of(&g_bigo_city, way ? i : i - 1, way ? e - 1 : e)); char line[32];
@@ -154,7 +155,7 @@ static void city_tall_draw(const RetroLightingState *lighting, const float *cam)
         }
         if (q->whole.w < 14.0f || q->whole.d < 14.0f) continue;      /* a wall of a shop you can go into, not a building */
         q->foot = bigo_city_ground_y(&g_bigo_city, q->whole.x, q->whole.z);
-        q->shop = (unsigned char)(rows && bigo_block_plan_of(&g_bigo_city, bigo_city_block_of(&g_bigo_city, b->x), bigo_city_block_of(&g_bigo_city, b->z)) == BIGO_PLAN_ROWS);
+        {   int plan = rows ? bigo_block_plan_of(&g_bigo_city, bigo_city_block_of(&g_bigo_city, q->whole.x), bigo_city_block_of(&g_bigo_city, q->whole.z)) : 0; q->from = plan == BIGO_PLAN_ROWS ? 13.0f : plan == BIGO_PLAN_ROWHOUSES ? BIGO_STOOP : 0.0f; }
         float dx = b->x - cam[0], dz = b->z - cam[2]; q->dist = sqrtf(dx * dx + dz * dz); n++;
     }
     glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT | GL_LINE_BIT | GL_POLYGON_BIT | GL_DEPTH_BUFFER_BIT);
@@ -170,7 +171,7 @@ static void city_tall_draw(const RetroLightingState *lighting, const float *cam)
             for (int f = 1; f <= 4; f++) if ((q->faces & (1 << f)) && city_look_faces(&q->b, f, cam)) {
                 if (lights) { float a = night * (1.0f - 0.45f * fminf(q->dist / 900.0f, 1.0f)); glColor3f(a, a * 0.96f, a * 0.86f); }
                 else { const float *t = kind ? (const float[3]){ g_custom_level_r[q->i], g_custom_level_g[q->i], g_custom_level_b[q->i] } : (const float[3]){ 1, 1, 1 }; float r = L.lit[f][0] * t[0] * 1.25f, g = L.lit[f][1] * t[1] * 1.25f, b = L.lit[f][2] * t[2] * 1.25f; retro_apply_fog_rgb(&r, &g, &b, L.l, q->dist); glColor4f(r, g, b, 1); }
-                tall_face(&q->b, &q->whole, f, q->foot, q->shop ? 13.0f : 0.0f, 0.04f, kind ? 14.0f : 12.0f);
+                tall_face(&q->b, &q->whole, f, q->foot, q->from, 0.04f, kind ? 14.0f : 12.0f);
             }
         }
         glEnd();
@@ -183,10 +184,11 @@ static void city_tall_draw(const RetroLightingState *lighting, const float *cam)
     for (int k = 0; k < n; k++) if (g_tall[k].kind == 0 && g_tall[k].i <= g_custom_level_authored && g_tall[k].dist < 520.0f) { const Box *b = &g_tall[k].b; float top = b->y + b->h * 0.5f; tall_band(b, top - 1.5f, top + 0.15f, 0.7f, stone, 1); }      /* a cornice */
     unsigned now_ms = SDL_GetTicks();
     for (int k = 0; k < g_bigo_city.roof_count; k++) { const BigoRoof *r = &g_bigo_city.roofs[k]; float dx = r->x - cam[0], dz = r->z - cam[2]; tall_roof(r, sqrtf(dx * dx + dz * dz), night, now_ms); }
-    static BigoRowUnit row[49][BIGO_ROWS_MAX]; static int rows[49]; static unsigned seed; static int cx = 1 << 30, cz;
-    if (seed != g_bigo_city.seed || cx != g_bigo_city.cbx || cz != g_bigo_city.cbz) { seed = g_bigo_city.seed; cx = g_bigo_city.cbx; cz = g_bigo_city.cbz; for (int i = 0; i < 49; i++) rows[i] = bigo_block_rows(&g_bigo_city, cx - 3 + i % 7, cz - 3 + i / 7, row[i]); }
+    static BigoRowUnit row[49][BIGO_ROWS_MAX]; static int rows[49]; static unsigned key; static int cx = 1 << 30, cz;
+    if (key != g_bigo_city.key || cx != g_bigo_city.cbx || cz != g_bigo_city.cbz) { key = g_bigo_city.key; cx = g_bigo_city.cbx; cz = g_bigo_city.cbz; for (int i = 0; i < 49; i++) rows[i] = bigo_block_rows(&g_bigo_city, cx - 3 + i % 7, cz - 3 + i / 7, row[i]); }
     for (int i = 0; i < 49; i++) for (int k = 0; k < rows[i]; k++) {
         const BigoRowUnit *q = &row[i][k];
+        { float x, z; bigo_frame_at(&q->s.at, q->s.u, q->s.v + q->s.d * 0.5f, &x, &z); if (!prop_seen(x, q->s.at.oy + q->H * 0.5f, z, 50.0f + q->H * 0.5f)) continue; }
         tall_shop(q, q->open && abs(i % 7 - 3) <= 1 && abs(i / 7 - 3) <= 1, night);
         if (q->storeys >= 3 && (q->h >> 27) % 3u && lot_far(&q->s.at, q->s.u, q->s.v + q->s.d) < 330.0f) tall_escape(&q->s.at, q->s.u, q->s.v + q->s.d, q->H);
     }

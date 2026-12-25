@@ -6,7 +6,7 @@
 #define SHANKPIT_BIGO_PROPS_H
 #include "bigo_city.h"
 
-enum { BIGO_PROP_LAMP = 1, BIGO_PROP_POLE, BIGO_PROP_HYDRANT, BIGO_PROP_BIN, BIGO_PROP_KINDS };
+enum { BIGO_PROP_LAMP = 1, BIGO_PROP_POLE, BIGO_PROP_HYDRANT, BIGO_PROP_BIN, BIGO_PROP_TREE, BIGO_PROP_KINDS };
 typedef struct {
     int kind;
     float x, y, z, yaw;        /* its foot; yaw: a lamp's arm, a pole's wires, degrees, 0 = +z, 90 = +x */
@@ -15,7 +15,7 @@ typedef struct {
     float nx, ny, nz;
     unsigned h;                /* a number of its own */
 } BigoProp;
-#define BIGO_PROPS_MAX 40      /* to a block */
+#define BIGO_PROPS_MAX 60      /* to a block */
 
 int bigo_city_props(const BigoCity *c, int bx, int bz, BigoProp *out, int max);
 #endif

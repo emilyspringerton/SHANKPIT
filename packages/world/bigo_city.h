@@ -45,7 +45,8 @@ extern "C" {
 #endif
 
 enum { BIGO_DISTRICT_DOWNTOWN = 0, BIGO_DISTRICT_LOFTS, BIGO_DISTRICT_MARKET, BIGO_DISTRICT_CIVIC, BIGO_DISTRICT_PARK,
-       BIGO_DISTRICT_INDUSTRIAL, BIGO_DISTRICT_SUBURBS, BIGO_DISTRICTS };
+       BIGO_DISTRICT_INDUSTRIAL, BIGO_DISTRICT_SUBURBS, BIGO_DISTRICT_RANCHES, BIGO_DISTRICT_ROWHOUSES, BIGO_DISTRICT_TRAILERS,
+       BIGO_DISTRICT_APARTMENTS, BIGO_DISTRICT_STRIP, BIGO_DISTRICT_GREEN, BIGO_DISTRICTS };
 
 enum { BIGO_PICKUP_CRATE = 0, BIGO_PICKUP_SHRINE = 1, BIGO_PICKUP_SHIELD = 2, BIGO_PICKUP_LAUNCHER = 3 };   /* 2 and 3 on roofs */
 
@@ -77,17 +78,23 @@ typedef struct {
     float roof_y;
 } BigoRoute;
 
+/* what kind of city a seed is (PARENA, "kinds of city"): how its streets lie, how high its hills, what is built, what colour it all is */
+enum { BIGO_KIND_CLASSIC = 0 /* as it was until 2026-12-24: STORY's, and the old tapes' */, BIGO_KIND_PORT, BIGO_KIND_SUNBELT, BIGO_KIND_HILLS, BIGO_KIND_TOWERS, BIGO_KIND_MILLS, BIGO_KIND_GARDENS, BIGO_KIND_NEON, BIGO_KIND_LONG, BIGO_KINDS };
+
 typedef struct {
     unsigned seed;
+    int kind;
+    unsigned key;                       /* the seed and the kind in one: whose something is that somebody kept */
     int cbx, cbz;                       /* the centre block of the last build */
     float fx, fz;                       /* where the last build was seen from */
     int built;
     int pinned;                         /* a fixed map: the window stays where it is, only the detail follows */
     unsigned open[BIGO_CITY_OPEN_MAX];  /* the founder's buildings that are walk-in right now */
     int open_count;
-    int block, street, pitch, terrace;  /* the PARENA grid, cached per build */
+    int pitch, terrace;                 /* from one crossing to the next. (How wide the streets are differs from line to line: bigo_street_half) */
     /* the last build's summary */
     int boxes, prefab_buildings, shell_buildings, ramps, landmarks;
+    int bare, wanted;                   /* the boxes that have to be there, and the details that would like to be */
     int district_count[BIGO_DISTRICTS];
     BigoPickup pickups[BIGO_CITY_MAX_PICKUPS];
     int pickup_count;
@@ -102,8 +109,21 @@ typedef struct {
     int taken_count;
 } BigoCity;
 
-/* A new city: forgets taken pickups. */
+/* A new city: forgets taken pickups. Of the kind its seed is, or (_kind) of one you ask for. */
 void bigo_city_init(BigoCity *c, unsigned seed);
+void bigo_city_init_kind(BigoCity *c, unsigned seed, int kind);
+int  bigo_city_kind_of(unsigned seed);
+/* what it is called: two words, its own; and what is said of its kind */
+void bigo_city_name(const BigoCity *c, char *out, int size);
+const char *bigo_city_kind_label(int kind);
+
+/* The streets. A line of the grid is one street from one end of the city to the other; axis 0: along x, in row `line`; 1: along z, in
+ * column `line`. tier: 0 an alley or a green way (nobody drives there), 1 a lane, 2 a street, 3 an avenue, 4 a boulevard. */
+int   bigo_street_tier(const BigoCity *c, int axis, int line);
+float bigo_street_half(const BigoCity *c, int axis, int line);      /* from its middle to the kerb */
+float bigo_street_walk(const BigoCity *c, int axis, int line);      /* the pavement beside it */
+/* what lies between the kerbs of block (bx, bz): x0, z0, x1, z1. inner: without its pavements */
+void  bigo_block_rect(const BigoCity *c, int bx, int bz, int inner, float out[4]);
 
 /* Writes the blocks around (cbx, cbz) into lvl (which is cleared first). Returns the box count. */
 int bigo_city_build(BigoCity *c, CustomLevelData *lvl, int cbx, int cbz);

@@ -45,6 +45,8 @@ int story_bill(int);
 int story_owned(int);
 int story_good_price(int);
 int story_shelf(int, int);
+int story_shop_sells(int);
+int story_paint_next(int);
 int story_guns();
 int story_gun_order(int);
 int story_car_kind();
@@ -533,6 +535,9 @@ int story_good_price(int good __attribute__((unused))) {
     if ((good == 2)) {
     return 90;
     } else {
+    if ((good == 3)) {
+    return 300;
+    } else {
     if ((good == 12)) {
     return 500;
     } else {
@@ -557,10 +562,43 @@ int story_good_price(int good __attribute__((unused))) {
     }
     }
     }
+    }
 }
 
 int story_shelf(int sign __attribute__((unused)), int k __attribute__((unused))) {
     return ((sign == 2) ? (0 - 1) : ((k == 0) ? 0 : ((k == 1) ? 1 : (((k == 2) && (sign == 1)) ? 2 : (0 - 1)))));
+}
+
+int story_shop_sells(int what __attribute__((unused))) {
+    if ((what == 4)) {
+    return 1;
+    } else {
+    if ((what == 26)) {
+    return 1;
+    } else {
+    if ((what == 19)) {
+    return 2;
+    } else {
+    if ((what == 22)) {
+    return 2;
+    } else {
+    if ((what == 23)) {
+    return 2;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+}
+
+int story_paint_next(int paint __attribute__((unused))) {
+    if (((paint < 8) || (paint > 17))) {
+    return 8;
+    } else {
+    return (8 + ((paint - 5) % 10));
+    }
 }
 
 int story_guns(void) {

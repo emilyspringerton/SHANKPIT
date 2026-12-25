@@ -15,7 +15,7 @@ extern "C" {
 
 #define BIGO_GROUND_CELL 4
 #define BIGO_GROUND_N 52                 /* cells from one crossing to the next: 208 / 4 (bigo_city_test holds the rules to it) */
-#define BIGO_GROUND_ROAD 4               /* cells from the middle of a street that are the street's own height, level across */
+/* (Across a street, its kerb and 2 more units the ground is the street's own height, level: a whole number of cells, by how wide it is) */
 
 /* the ground between crossing (bx, bz) and the next ones along +x and +z: (N+1) x (N+1) heights, rows along z. Kept; good until a few
  * hundred others have been asked for */
@@ -44,13 +44,13 @@ int bigo_highway_deck(const BigoCity *c, float x, float z, float *y);     /* is 
 /* (*x, z) is a place near somebody at (hx, hy, hz): bring it to the side of the highway's wall that they are on */
 void bigo_highway_keep(const BigoCity *c, float hx, float hy, float hz, float *x, float z);
 #define BIGO_DECK_X 17.0f                /* half of a deck: across the highway... */
-#define BIGO_DECK_Z 20.0f                /* ...and along it */
+static inline float bigo_deck_z(const BigoCity *c, int j) { return bigo_street_half(c, 0, j) + 6.0f; }      /* ...and along it: the street that it carries, and its pavements */
 #define BIGO_WALLED 2.5f                 /* from this deep on there is a wall along its edge */
 #define BIGO_TRENCH 12.0f                /* half of the highway's own floor */
 
 /* levelled ground: a rectangle, and its height */
 typedef struct { float x0, z0, x1, z1, y; } BigoPad;
-#define BIGO_PADS_MAX 16
+#define BIGO_PADS_MAX 26
 int bigo_block_pads(const BigoCity *c, int bx, int bz, BigoPad *out);
 
 #ifdef __cplusplus

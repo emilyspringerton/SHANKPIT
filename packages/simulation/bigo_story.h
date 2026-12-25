@@ -19,7 +19,7 @@
 
 #define BIGO_SHELF 3
 #define BIGO_GOOD_GUN 10                               /* + the weapon */
-enum { BIGO_GOOD_FOOD = 0, BIGO_GOOD_ARMOUR, BIGO_GOOD_REPAIR };
+enum { BIGO_GOOD_FOOD = 0, BIGO_GOOD_ARMOUR, BIGO_GOOD_REPAIR, BIGO_GOOD_PAINT };
 enum { BIGO_AT_NOWHERE = 0, BIGO_AT_BED, BIGO_AT_SHOP, BIGO_AT_JOB };
 /* what of ARCADE there is in it (story-has) */
 enum { BIGO_HAS_PACK = 0, BIGO_HAS_LEVELS, BIGO_HAS_RIVALS, BIGO_HAS_BUGS, BIGO_HAS_DUCK, BIGO_HAS_RIG, BIGO_HAS_STRAINS };
@@ -36,6 +36,7 @@ typedef struct {
     unsigned seen_ms, shot_ms;                         /* when one of The Men last had you in sight; the last shot anybody heard */
     float last_x, last_y, last_z; int blind;           /* where that was; 1 = that is all they know */
     int at, sign, open;                                /* BIGO_AT_*: what E is for here; the shop's BIGO_SIGN_*; you are at its counter */
+    int what;                                          /* BIGO_SIGN_ROW: which shop it is (PARENA bigo-shop-name) */
     int shelf[BIGO_SHELF];                             /* what it sells, -1 nothing */
     int no_ms_good; unsigned no_ms;                    /* you could not pay for that */
     float home_x, home_y, home_z, home_yaw;            /* where you wake up */

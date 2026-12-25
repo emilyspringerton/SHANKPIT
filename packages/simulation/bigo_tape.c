@@ -223,7 +223,7 @@ static void make_room(const char *dir) {
     }
 }
 
-int bigo_tape_start(const char *dir, unsigned seed, const char *who, unsigned now_ms) {
+int bigo_tape_start(const char *dir, unsigned seed, int kind, const char *who, unsigned now_ms) {
     char head[256]; time_t t = time(NULL); struct tm *lt = localtime(&t);
     if (R.on) bigo_tape_stop(NULL, BIGO_TAPE_LEFT);
     memset(&R, 0, sizeof R);
@@ -233,7 +233,7 @@ int bigo_tape_start(const char *dir, unsigned seed, const char *who, unsigned no
     char when[32] = "0";
     if (lt) strftime(when, sizeof when, "%Y%m%d_%H%M%S", lt);
     snprintf(R.path, sizeof R.path, "%.64s/%s_%08x.tape", dir, when, seed);
-    snprintf(head, sizeof head, "game BIG_O\nseed %08x\nbegan %lld\nwho %.32s\ntick_ms 16\n", seed, (long long)t, who);
+    snprintf(head, sizeof head, "game BIG_O\nseed %08x\nkind %d\nbegan %lld\nwho %.32s\ntick_ms 16\n", seed, kind, (long long)t, who);
     if (!tape_out_open(&R.out, R.path, TABLES, T_ALL, EVENTS, E_ALL, head, now_ms)) { printf("[TAPE] cannot write %s: this run is not recorded\n", R.path); return 0; }
     R.on = 1; R.seed = seed; R.now_ms = now_ms; R.reflux = reflux_host_total_dispatched();
     reflux_host_dispatch(tape_act_started(), (int)seed, 0, 0);
@@ -328,6 +328,7 @@ int bigo_tape_open(const char *path, unsigned *seed) {
     reflux_host_dispatch(tape_act_played(), (int)*seed, 0, 0);
     return 1;
 }
+int bigo_tape_kind(void) { const char *k = g_open ? tape_in_head(&Q, "kind") : NULL; return k && *k ? atoi(k) : 0; }      /* (one that does not say is from before there were kinds) */
 void bigo_tape_close(void) { if (!g_open) return; g_open = 0; tape_in_close(&Q); witness_ai_puppets(0); }
 
 int bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoCity *c, BigoTapeHands *h, const BigoTapeStage *stage) {
@@ -440,6 +441,7 @@ int bigo_tape_list(const char *dir, BigoTapeInfo *out, int max) {
         int ok = fgets(line, sizeof line, f) && !strncmp(line, "SHANKPIT RUN TAPE ", 18);
         for (int i = 0; ok && i < 12 && fgets(line, sizeof line, f) && strncmp(line, "table ", 6); i++) {
             if (!strncmp(line, "seed ", 5)) t.seed = (unsigned)strtoul(line + 5, NULL, 16);
+            if (!strncmp(line, "kind ", 5)) t.kind = atoi(line + 5);
             if (!strncmp(line, "began ", 6)) t.began = strtoll(line + 6, NULL, 10);
         }
         fclose(f);

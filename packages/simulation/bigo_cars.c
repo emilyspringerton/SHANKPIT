@@ -327,6 +327,8 @@ static int foe_spawn(BigoRun *r, ServerState *s, const BigoCity *city, unsigned 
         if (city && city->built) {   /* onto the nearest street */
             float P = (float)city->pitch, gx = floorf(x / P + 0.5f) * P, gz = floorf(z / P + 0.5f) * P;
             if (fabsf(x - gx) < fabsf(z - gz)) x = gx; else z = gz;
+            if (tries < 20 && (bigo_street_tier(city, 1, (int)floorf(x / P + 0.5f)) == 0 && x == gx)) continue;
+            if (tries < 20 && (bigo_street_tier(city, 0, (int)floorf(z / P + 0.5f)) == 0 && z == gz)) continue;      /* (their cars come by road) */
             if (!bigo_city_street_y(city, x, z, &y)) continue;
             if (!bigo_city_route(city, x, y, z, h->x, h->y, h->z, &wx, &wz)) { wx = h->x; wz = h->z; }
         }
@@ -460,7 +462,7 @@ static void park_streets(BigoCars *c, ServerState *s, const BigoCity *city, unsi
     const PlayerState *h = &s->players[0];
     int live = 0, all = c->most ? c->most / 2 : bigo_car_max();
     for (int k = 0; k < MAX_BUGGIES; k++) live += c->mine[k] && s->buggies[k].active && c->home[k] && !c->foe[k];
-    float P = (float)city->pitch, half = (float)city->street * 0.5f, B = (float)city->block;
+    float P = (float)city->pitch;
     int hi = (int)floorf(h->x / P + 0.5f), hj = (int)floorf(h->z / P + 0.5f);
     for (int di = -2; di <= 1 && live < all; di++)
         for (int dj = -2; dj <= 1 && live < all; dj++)
@@ -469,7 +471,8 @@ static void park_streets(BigoCars *c, ServerState *s, const BigoCity *city, unsi
                 unsigned key = street_key(i, j, axis), hh = h32(seed ^ key * 2654435761u);
                 if (!first && (int)(hh % 100u) >= bigo_car_block_pct()) continue;
                 /* on the flat landing past the crossing, at the kerb, nose down the street; one always waits by the start */
-                float a = half + (first ? 8.0f : B * 0.125f), side = (hh & 0x100u) ? half - 4.0f : 4.0f - half;
+                float half = bigo_street_half(city, axis, axis ? i : j), across = bigo_street_half(city, !axis, axis ? j : i); if (half < 9.0f) continue;      /* (nobody leaves a car in an alley) */
+                float a = across + (first ? 8.0f : 22.5f), side = (hh & 0x100u) ? half - 4.0f : 4.0f - half;
                 float x = (float)i * P + (axis ? side : a), z = (float)j * P + (axis ? a : side), y;
                 bigo_street_bend_to(city, &x, &z);
                 if (axis && bigo_highway(city, i)) { x = (float)i * P + (hh & 0x100u ? 8.6f : -8.6f); z = (float)j * P + P * 0.5f; }      /* left on the highway's hard shoulder */

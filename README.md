@@ -209,7 +209,7 @@ an arcade machine in the construct".
 
 **Play:** run `bin/shank_lobby` and press **ARCADE** (called PLAY until 2026-12-24). You can also use the **BIG O**
 machine in the CONSTRUCT hub (F; `SHANKPIT_FULL_MENU=1 bin/shank_lobby` boots there) or `bin/shank_lobby --no-level
---bigo` (`SHANKPIT_BIGO_SEED=0x5EED` fixes the city). Choose one of three Ultimates (1/2/3). The zombie director's horde
+--bigo` (`SHANKPIT_BIGO_SEED=0x5EED` fixes the city, `SHANKPIT_BIGO_KIND=1..8` what kind of city it is). Choose one of three Ultimates (1/2/3). The zombie director's horde
 comes for you, and from 45 s the **Giant Zombie Bugs** come too. **Your backpack fires when you do**
 (2026-12-22): hold the trigger and each weapon in it fires on its own clock, at its own targets. In a car it fires by itself. Kills give XP and Flow. Each level pauses the city on three
 parts for the backpack, or on powers that change how you play (below). **Q** spends Flow on your Ultimate at tier 100/200/300. When you die you get the
@@ -530,12 +530,25 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   zeroes strafe.
 
 - **The city** (`packages/world/bigo_city.{h,c}`, numbers in `PARENA/stdlib/shankpit/bigo_city_rules.prn`): a seeded,
-  endless grid of 180 m blocks and 28 m streets in seven districts (downtown, lofts, market, civic, park, industrial,
-  suburbs), each a patch about three blocks across: houses where the city is thin, towers where it is thick.
+  endless grid of blocks in thirteen districts, each a patch about three blocks across: houses where the city is thin, towers
+  where it is thick.
+  **No two arrivals look alike (2026-12-25):** the seed also deals the *kind* of city (`bigo-kind-*`): OLD PORT, SUNBELT, HILL
+  TOWN, CITY OF TOWERS, MILL TOWN, GARDEN CITY, NEON DESERT, LONG BLOCKS. Its kind decides how wide each street is (five tiers,
+  from an alley 12 wide to a boulevard of 44 with a planted middle; two blocks with a green way between them read as one long
+  block), how high and how stepped the hills are, how much the streets wind, which districts there are and what they are called,
+  the houses and their colours, what is on the shops, the trees (leafy, October, palm, pine, poplar, bare), the light in the
+  haze and the hour you arrive. Each has a name (GULL RIDGE, COYOTE STRIP), shown when you get there, and one landmark two or
+  three streets away that you see over the roofs: a clock tower, a water tower with the name on it, a radio mast, a ring, a
+  power station, a glass house, a big wheel or a spire (`bigo_city_icon`, `apps/lobby/src/city_icon.h`). ARCADE never deals a
+  kind you had in your last three runs. STORY's city and runs recorded before this are kind 0 and did not move.
+  New blocks (`packages/world/bigo_hoods.{h,c}`, `city_hoods.h`): ranch houses, rowhouses with stoops, blocks of flats, trailer
+  parks, motels with a pool, self storage, greens, and strip malls of up to eight shops with a sign by the road and a diner.
+  Two shops in a strip mall are open, with shelves, machines, lanes, booths or a workshop inside, and things to take.
   **It stands on hills (2026-12-24):** every crossing has its own height (low and gentle where the city is thick, high and
   rough where it thins out into houses), the streets roll from one to the next, never steeper than ten degrees, and
   whatever is built stands on ground levelled for it. The ground is a heightfield (`packages/world/bigo_ground.{h,c}`, a
   height every 4 units, drawn by `apps/lobby/src/city_land.h`), not boxes, and every point outdoors is walkable. Streets between houses bend (`bigo_street_off`).
+  In a HILL TOWN they climb up to 14.5 degrees.
   One street in twelve is a sunken highway with bridges over it (`bigo_highway`).
   Landmark towers carry switchback ramps to a roof shrine. The founder's lofts (`build_loft_city`) and municipal
   buildings are baked at phi^2 (`tools/bake_bigo_prefabs.py` -> `packages/world/bigo_prefabs_gen.h`) and stamped into
