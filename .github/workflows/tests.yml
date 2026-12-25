@@ -149,6 +149,10 @@ jobs:
           make test-bigo-cars
           # taxi missions: who waits, the way there, the clock and the pay, with somebody at the wheel of every kind of car
           make test-bigo-taxi
+          # the citizens: they run from the dead, are bitten, get up again in the same clothes, walk in twos; and an office of
+          # them, where every line anybody walks is checked against the real boxes in every kind of city
+          make test-bigo-people
+          make test-bigo-office
           # the katana as a sword: the rules and the blade; then in the real game (The Men's swordsmen, zombies, the combo, the
           # swing timer)
           make test-sword

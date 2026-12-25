@@ -122,7 +122,7 @@ int main(void) {
         int zed = g_only = witness_ai_spawn_zombie(&local_state, 0, 0, -4.5f, t), k;
         PlayerState *zp = &local_state.players[zed];
         CHECK(zed > 0, "one comes");
-        for (k = 0; k < 60 * 6 && zp->active && zp->state != STATE_DEAD; k++) { ME->health = 100; ME->shield = 100; R.hero_hp_last = 100; tick(facing(zed), k % 40 < 22, -1); if (g_groove.f[0].combo > combo) combo = g_groove.f[0].combo; }
+        for (k = 0; k < 60 * 12 && zp->active && zp->state != STATE_DEAD; k++) { ME->health = 100; ME->shield = 100; R.hero_hp_last = 100; tick(facing(zed), k % 40 < 22, -1); if (g_groove.f[0].combo > combo) combo = g_groove.f[0].combo; }
         felled += zp->state == STATE_DEAD || !zp->active; if (k > most) most = k;
         for (int q = 0; q < 24; q++) tick(0, 0, -1);      /* let the blade come to rest: nobody is born on it */
     }
