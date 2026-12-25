@@ -50,6 +50,9 @@ static void tape_on_blast(float x, float y, float z, float radius, int damage, i
 static void tape_on_boom(float x, float y, float z, float radius, int weapon) { if (g_fx_explosion_hook) g_fx_explosion_hook(x, y, z, radius, weapon); }
 static const BigoTapeStage TAPE_STAGE = { tape_on_built, tape_on_hit, tape_on_blast, tape_on_boom };
 
+/* the waves as they were: the boats and the swimmer on the tape are where these put them */
+static void tape_sea(int at_ms) { g_bigo.sea.on = g_bigo_city.coast || g_bigo_city.canal; g_bigo.sea.sec = (double)bigo_tape_sea_ms(at_ms) * 0.001; }
+
 static void runs_open_list(void); static void run_seen_keep(const char *file, int ms); static void run_picture_forget(const char *file);
 static void broadcast_set(int on);
 /* ---- the clock ---- */
@@ -98,6 +101,7 @@ static void tape_goto(int ms, int full) {
     if (full) { bigo_reel_harm(ms, x, z, &TAPE_QUIET); brick_debris_clear(&g_brick_debris); if (g_brick_bodies_ready) bb_clear(&g_brick_bodies); }
     g_tape.at = (double)ms; g_tape.pos = ms; g_tape.placed = 0; g_tape.over = 0; g_tape.film = 0.0;
     bigo_tape_play(ms, now, &local_state, &g_bigo, &g_bigo_city, &g_tape.h, &TAPE_STAGE);
+    tape_sea(ms);
     if (full) { Uint64 t0 = SDL_GetPerformanceCounter(), most = SDL_GetPerformanceFrequency() / 40u; rd_frame(1.0f); for (int k = 0; k < 45 && SDL_GetPerformanceCounter() - t0 < most; k++) ragdoll_pool_step(&g_rd_pool, 1000.0 / 62.0); }      /* whoever had fallen has fallen, or nearly */
     if (!g_bigo.music_going != (bigo_music_track() != 6)) bigo_music_again();
     audio_hush(0);
@@ -162,6 +166,7 @@ static void tape_play_frame(unsigned now_ms) {
     PlayerState *p = &local_state.players[0];
     offline_guns_before(guns);
     int more = bigo_tape_play(g_tape.pos, now_ms, &local_state, &g_bigo, &g_bigo_city, &g_tape.h, &TAPE_STAGE);
+    tape_sea(g_tape.pos);
     {   static unsigned was; float dt = was && now_ms > was ? (float)(now_ms - was) * 0.001f : 0.0f; was = now_ms; g_bigo.office.quiet = 1;      /* an office's day is not on the tape: it lives by the tape's clock */
         if (tape_moving()) bigo_office_tick(&g_bigo, &local_state, &g_bigo_city, now_ms, dt > 0.1f ? 0.1f : dt); }
     cam_yaw = norm_yaw_deg(g_tape.h.cam_yaw); cam_pitch = g_tape.h.cam_pitch;

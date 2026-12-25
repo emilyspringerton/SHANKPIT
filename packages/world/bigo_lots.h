@@ -11,7 +11,7 @@
 
 enum { BIGO_PLAN_LOTS = 0, BIGO_PLAN_HOUSES, BIGO_PLAN_PETROL, BIGO_PLAN_MARKET, BIGO_PLAN_ROWS, BIGO_PLAN_TRAILERS, BIGO_PLAN_FLATS, BIGO_PLAN_PLAZA,
        BIGO_PLAN_GREEN, BIGO_PLAN_STORAGE, BIGO_PLAN_MOTEL, BIGO_PLAN_ROWHOUSES, BIGO_PLAN_ICON /* the one thing you see from everywhere: bigo_hoods.h */,
-       BIGO_PLAN_OFFICE /* an office park: bigo_offices.h */, BIGO_PLANS };
+       BIGO_PLAN_OFFICE /* an office park: bigo_offices.h */, BIGO_PLAN_SEA /* the shore, or the sea: bigo_water.h */, BIGO_PLANS };
 int bigo_block_plan_of(const BigoCity *c, int bx, int bz);
 
 /* A frame: o is the middle of a lot's front edge, on the ground. u runs along the front, to the right as you stand in the street and look

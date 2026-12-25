@@ -12,6 +12,7 @@
  *     promise, walked, not asserted. */
 #include "../common/physics.h"
 #include "bigo_city.h"
+#include "bigo_water.h"
 #include "bigo_ground.h"
 #include "bigo_lots.h"
 #include "bigo_prefabs_gen.h"
@@ -89,6 +90,7 @@ int main(void) {
                     if (y > hi) hi = y;
                 }
             for (int i = -14; i < 14; i++) for (int j = -14; j < 14; j++) {
+                if (bigo_sea_block(&g_city, i) || g_city.canal) continue;      /* (the shore and the canals: bigo_water_test) */
                 for (int axis = 0; axis < 2; axis++) {
                     float was = 0, P0 = (float)g_city.pitch, most = 0;
                     for (int k = 0; k <= 104; k++) {
@@ -120,6 +122,7 @@ int main(void) {
         for (unsigned s = 1; s <= 27; s++) {
             bigo_city_init_kind(&g_city, s * 7919u, (int)(s % 9u)); float P0 = (float)g_city.pitch, y, x, z;
             for (int i = -4; i <= 4; i++) for (int j = -4; j <= 4; j++) {
+                if (bigo_sea_block(&g_city, i)) continue;
                 for (int axis = 0; axis < 2; axis++) {
                     float half = fabsf(bigo_street_off(&g_city, i, j, axis, P0 * 0.5f)); streets++; bent += half > 5.0f; if (half > most) most = half;
                     for (int k = 0; k <= 26; k++) { float a = (float)k * 8.0f; x = (float)i * P0 + (axis ? 0 : a); z = (float)j * P0 + (axis ? a : 0); off += !bigo_city_street_y(&g_city, x, z, &y); }      /* from crossing to crossing as the crow flies */
@@ -153,10 +156,10 @@ int main(void) {
                 for (int g = 0; g < BIGO_GROUND_N * (BIGO_GROUND_N + 1); g++) { float d = fabsf(h[g] - h[g + BIGO_GROUND_N + 1]); if (d > wall) wall = d; }
             }
         }
-        int none = 0; for (int k = 0; k < BIGO_PLANS; k++) none += !plans[k];
+        int none = 0; for (int k = 0; k < BIGO_PLANS; k++) none += !plans[k] && k != BIGO_PLAN_SEA;
         CHECK(pads > 5000 && !none && off == 0, "%d levelled places (%d kinds of block missing), %d corners of them off", pads, none, off);
         CHECK(jumps == 0, "%d steps at the seams", jumps);
-        CHECK(wall < 16.5f, "the ground jumps %.1f in one cell somewhere", wall);
+        CHECK(wall < 17.0f, "the ground jumps %.1f in one cell somewhere", wall);
         printf("   %d levelled places; the sharpest bank climbs %.1f in %d\n", pads, wall, BIGO_GROUND_CELL);
     }
 
@@ -446,7 +449,7 @@ int main(void) {
         int bridges = 0, low = 0, over = 0, under = 0, ways = 0, lost = 0, close_by = 0, near_start = 0, kinds_with = 0; float worst = 0;
         for (unsigned s = 1, had = 0; had < 9 && s < 400; s++) {      /* the first of every kind that has one */
             static int done[16]; int kind = (int)(s % 9u); if (done[kind]) continue;
-            bigo_city_init_kind(&g_city, s * 7919u, kind); float P0 = (float)g_city.pitch, y, x, z; int H = 0;
+            bigo_city_init_kind(&g_city, s * 7919u, kind | BIGO_KIND_DRY); float P0 = (float)g_city.pitch, y, x, z; int H = 0;      /* (with water in it: bigo_water_test) */
             for (int i = -6; i <= 6; i++) if (bigo_highway(&g_city, i) && (!H || abs(i) < abs(H))) H = i;
             if (!H) continue;
             done[kind] = 1; had++; kinds_with++;

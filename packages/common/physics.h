@@ -2049,6 +2049,18 @@ static inline void phys_set_scene(int scene_id) {
 static int g_custom_level_terrain_on = 0;
 static TerrainHeightfield g_custom_level_terrain = {0};   /* our own copy: another scene may reuse g_scene_terrain */
 static float g_custom_level_terrain_top = 0.0f;           /* its highest point: what flies over that meets none of it */
+static float g_custom_level_terrain_low = 0.0f;           /* its lowest, or 0: a level's ground may go on below 0 (BIG_O's sea bed) */
+/* Water, where a host has some (BIG_O, bigo_sea.c). The body hook: called for every player on foot instead of this tick's gravity; it changes
+ * their velocity and returns 0 (dry), 1 (wading) or 2 (swimming: no gravity, no jump off the bottom). The boat hook moves a BuggyState that is
+ * a boat (b->boat): throttle and steering -1..1. NULL = there is no water */
+typedef int (*PhysWaterHook)(PlayerState *p);
+static PhysWaterHook g_phys_water_hook = NULL;
+static inline void phys_set_water_hook(PhysWaterHook fn) { g_phys_water_hook = fn; }
+typedef void (*PhysBoatHook)(BuggyState *b, float throttle, float steer);
+static PhysBoatHook g_phys_boat_hook = NULL;
+static inline void phys_set_boat_hook(PhysBoatHook fn) { g_phys_boat_hook = fn; }
+/* where the world ends, downwards: 0, but for a level whose own ground is lower than that somewhere */
+static inline float phys_floor_y(void) { return phys_scene_id == SCENE_CUSTOM_LEVEL && g_custom_level_terrain_on ? g_custom_level_terrain_low : 0.0f; }
 static inline void phys_custom_level_terrain_restore(void) {
     if (!g_custom_level_terrain_on || !g_custom_level_terrain.heights) { g_scene_terrain.active = 0; return; }
     if (g_scene_terrain_scene_id != SCENE_CUSTOM_LEVEL || !g_scene_terrain.heights) {
@@ -2069,8 +2081,8 @@ static inline void phys_set_custom_level_terrain(const float *heights, int w, in
     if (heights && w > 1 && h > 1 && terrain_init(&g_custom_level_terrain, w, h, cell, ox, oz)) {
         memcpy(g_custom_level_terrain.heights, heights, (size_t)w * (size_t)h * sizeof(float));
         g_custom_level_terrain_on = 1;
-        g_custom_level_terrain_top = heights[0];
-        for (int i = 1; i < w * h; i++) if (heights[i] > g_custom_level_terrain_top) g_custom_level_terrain_top = heights[i];
+        g_custom_level_terrain_top = heights[0]; g_custom_level_terrain_low = 0.0f;
+        for (int i = 0; i < w * h; i++) { if (heights[i] > g_custom_level_terrain_top) g_custom_level_terrain_top = heights[i]; if (heights[i] < g_custom_level_terrain_low) g_custom_level_terrain_low = heights[i]; }
     }
     if (phys_scene_id == SCENE_CUSTOM_LEVEL) phys_custom_level_terrain_restore();
 }
@@ -3508,10 +3520,10 @@ static inline int trace_map_boxes(float x1, float y1, float z1, float x2, float 
         terrain_ground = terrain_sample_height(&g_scene_terrain, x2, z2);
         terrain_ok = 1;
     }
-    if (y2 < 0.0f || (terrain_ok && y2 < terrain_ground)) {
+    if (y2 < phys_floor_y() || (terrain_ok && y2 < terrain_ground)) {
         *nx = 0.0f; *ny = 1.0f; *nz = 0.0f;
         *out_x = x2;
-        *out_y = (terrain_ok ? terrain_ground : 0.0f) + 0.1f;
+        *out_y = (terrain_ok ? terrain_ground : phys_floor_y()) + 0.1f;
         *out_z = z2;
         return 1;
     }
@@ -3895,7 +3907,7 @@ static inline void buggy_sample_wheel_heights(const BuggyState *b, float heights
         float wx = b->x + fwd_x * ox[i] + right_x * oz[i];
         float wz = b->z + fwd_z * ox[i] + right_z * oz[i];
         float h = terrain_sample_height(&g_scene_terrain, wx, wz);
-        if (h < 0.0f) h = 0.0f;
+        if (h < phys_floor_y()) h = phys_floor_y();
         /* Box tops are ground too: a wheel over a platform, ramp piece or curb rides on it when the
            top is within reach (BUGGY_STEP_HEIGHT above the current wheel bottom) -- the same
            threshold buggy_move_xz_blocked uses to decide a box is a step, not a wall. A box above that
@@ -4551,7 +4563,7 @@ void resolve_collision(PlayerState *p) {
     if (g_scene_terrain.active && terrain_contains_world(&g_scene_terrain, p->x, p->z)) {
         terrain_ok = 1;
         ground_floor = terrain_sample_height(&g_scene_terrain, p->x, p->z);
-        if (ground_floor < 0.0f) ground_floor = 0.0f;
+        if (ground_floor < phys_floor_y()) ground_floor = phys_floor_y();
     }
     // S459-08: SCENE_CUSTOM_LEVEL's own real, configurable ground plane -- see
     // g_custom_level_ground_plane_enabled's own doc comment above. Every other scene keeps this
@@ -4566,8 +4578,8 @@ void resolve_collision(PlayerState *p) {
             if (p->x < -half || p->x > half || p->z < -half || p->z > half) custom_level_floor_ok = 0;
         }
     }
-    if (custom_level_floor_ok && (p->y < 0.0f || (terrain_ok && p->y < ground_floor))) {
-        p->y = terrain_ok ? ground_floor : 0.0f;
+    if (custom_level_floor_ok && (p->y < phys_floor_y() || (terrain_ok && p->y < ground_floor))) {
+        p->y = terrain_ok ? ground_floor : phys_floor_y();
         p->vy = 0.0f;
         p->on_ground = 1;
         g_last_ground_source_terrain = terrain_ok ? 1 : 0;

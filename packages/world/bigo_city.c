@@ -3,6 +3,7 @@
 #include "bigo_prefabs_gen.h"
 #include "bigo_city_emit.h"
 #include "bigo_lots.h"
+#include "bigo_water.h"
 #include "bigo_ground.h"
 
 #include <math.h>
@@ -57,6 +58,7 @@ static int floordiv(int a, int b) { return (a >= 0) ? a / b : -((-a + b - 1) / b
 static float lattice(unsigned seed, int a, int b, float lo, float hi) {
     return lo + (hi - lo) * (float)(hash4(seed, a, b, 0x51u) % 10000u) / 9999.0f;
 }
+int water_coast_at(int, int); int water_canal_pct(int); int bigo_has_highway(const BigoCity *c);
 static float smooth01(float t) { return t * t * (3.0f - 2.0f * t); }
 static float value_noise(unsigned seed, int i, int j, int period, float lo, float hi) {
     int a = floordiv(i, period), b = floordiv(j, period);
@@ -79,6 +81,7 @@ static int patch_district(const BigoCity *c, int cx, int cz, unsigned again) {
     return bigo_kind_zoned(c->kind, thick < 0.0f ? 0 : thick > 99.0f ? 99 : (int)thick, roll100(c->seed, cx, cz, 0xD15u + again * 0x51u));
 }
 int bigo_city_district_of(const BigoCity *c, int bx, int bz) {
+    if (bigo_sea_block(c, bx)) return BIGO_DISTRICT_HARBOR;
     int p = bigo_city_district_period(), cx = floordiv(bx, p), cz = floordiv(bz, p), d = patch_district(c, cx, cz, 0);
     if (((cx + cz) & 1) == 0) return d;
     for (unsigned again = 1; again <= 4; again++) {      /* every other patch asks its neighbours first: two alike make one dull one */
@@ -89,7 +92,7 @@ int bigo_city_district_of(const BigoCity *c, int bx, int bz) {
 }
 
 const char *bigo_city_district_name(int d) {
-    static const char *const n[BIGO_DISTRICTS] = { "DOWNTOWN", "LOFTS", "MARKET", "CIVIC", "PARK", "INDUSTRIAL", "SUBURBS", "RANCHES", "ROWHOUSES", "TRAILER PARK", "APARTMENTS", "THE STRIP", "THE GREEN" };
+    static const char *const n[BIGO_DISTRICTS] = { "DOWNTOWN", "LOFTS", "MARKET", "CIVIC", "PARK", "INDUSTRIAL", "SUBURBS", "RANCHES", "ROWHOUSES", "TRAILER PARK", "APARTMENTS", "THE STRIP", "THE GREEN", "THE HARBOR" };
     return (d >= 0 && d < BIGO_DISTRICTS) ? n[d] : "?";
 }
 
@@ -112,8 +115,11 @@ int bigo_city_kind_of(unsigned seed) { return bigo_kind_pick((int)(h32((seed ? s
 void bigo_city_init_kind(BigoCity *c, unsigned seed, int kind) {
     memset(c, 0, sizeof *c);
     c->seed = seed ? seed : 1u;
+    int dry = kind >= 0 && (kind & BIGO_KIND_DRY); if (dry) kind = (kind & 0xFF) == 0xFF ? -1 : kind & 0xFF;
     c->kind = kind >= 0 && kind < bigo_kinds() ? kind : bigo_city_kind_of(seed);
-    c->key = h32(c->seed) ^ (unsigned)c->kind * 0x9E3779B1u;
+    c->key = h32(c->seed) ^ (unsigned)c->kind * 0x9E3779B1u ^ (dry ? 0x0D21u : 0u);
+    if (!dry) c->coast = water_coast_at(c->kind, roll100(c->seed, 2, 3, 0xC0A5u));
+    if (!dry && !c->coast) { c->canal = bigo_has_highway(c) && roll100(c->seed, 4, 1, 0xCA9Au) < water_canal_pct(c->kind); }
     c->pitch = bigo_city_block() + bigo_city_street(); c->terrace = bigo_city_terrace();
 }
 void bigo_city_init(BigoCity *c, unsigned seed) { bigo_city_init_kind(c, seed, -1); }
@@ -133,6 +139,7 @@ int bigo_street_tier(const BigoCity *c, int axis, int line) {
     int n = floordiv(line, 3), t = bigo_kind_tier(c->kind, axis, line - n * 3, (n + (int)(hash4(c->seed, axis, 9, 0x71E4u) & 1u)) & 1, roll100(c->seed, line, axis, 0x71E5u));
     if (line == 0 && t < 2) t = 2;                        /* where a run starts: room for a car, and for what comes */
     if (axis && bigo_highway(c, line)) t = 2;             /* (the highway is as wide as it was dug) */
+    if (axis && c->kind && c->coast == line && line) t = 3;       /* the promenade */
     kept[axis][k].key = c->key; kept[axis][k].line = line; kept[axis][k].tier = (signed char)t; kept[axis][k].ok = 1;
     return t;
 }
@@ -254,6 +261,7 @@ static void roof_loot(BigoCity *c, int bx, int bz, int k, float x, float y, floa
 int bigo_city_street_y(const BigoCity *c, float x, float z, float *y) { return bigo_city_floor_y(c, x, z, 1e9f, y); }
 int bigo_city_floor_y(const BigoCity *c, float x, float z, float near_y, float *y) {
     float P = (float)c->pitch;
+    if (c->coast && x > (float)c->coast * P + bigo_street_half(c, 1, c->coast)) return 0;      /* the shore, and the sea */
     int i = (int)floorf(x / P + 0.5f), j = (int)floorf(z / P + 0.5f), bx = (int)floorf(x / P), bz = (int)floorf(z / P);
     float ox = x - (float)i * P, oz = z - (float)j * P, sx = bigo_street_half(c, 1, i), sz = bigo_street_half(c, 0, j);
     if (fabsf(ox) > sx + 12.0f && fabsf(oz) > sz + 12.0f) return 0;
@@ -271,7 +279,38 @@ static int cut_off(const BigoCity *c, float fx, float fz, float tx, float tz) {
     float z = fz + (tz - fz) * ((float)i * P - fx) / (tx - fx); int j = (int)floorf(z / P);
     return bigo_highway_sunk(c, i, j, z - (float)j * P) > BIGO_WALLED && !bigo_highway_deck(c, (float)i * P, z, &y);
 }
+static int route(const BigoCity *c, float fx, float fy, float fz, float tx, float ty, float tz, float *wx, float *wz);
 int bigo_city_route(const BigoCity *c, float fx, float fy, float fz, float tx, float ty, float tz, float *wx, float *wz) {
+    if (c->canal) {
+        if (bigo_highway_down(c, fx, fy, fz)) return 0;                       /* in it: they have other worries */
+        if (bigo_highway_down(c, tx, ty, tz)) {                               /* nobody follows into a canal: to the edge of it, and there they stay */
+            float K = floorf(tx / (float)c->pitch + 0.5f) * (float)c->pitch, ex = fx < K ? K - 18.0f : K + 18.0f;
+            if (route(c, fx, fy, fz, ex, 1e9f, tz, wx, wz)) return 1;
+            int there = fabsf(ex - fx) + fabsf(tz - fz) < 3.0f; *wx = there ? fx : ex; *wz = there ? fz : tz; return 1;
+        }
+    }
+    return route(c, fx, fy, fz, tx, ty, tz, wx, wz);
+}
+/* the pier between (fx, fz) and (tx, tz), both on the shore, or the one that somebody at (fx, fz) is under */
+static int pier_between(const BigoCity *c, float fz, float tz, BigoPier *p) {
+    float P = (float)c->pitch; int a = (int)floorf((fz < tz ? fz : tz) / P) - 1, b = (int)floorf((fz < tz ? tz : fz) / P) + 1;
+    for (int k = a; k <= b; k++) if (bigo_pier(c, k, p) && (fabsf(fz - p->z) < p->wide * 0.5f + 2.5f || (fz - p->z) * (tz - p->z) < 0.0f)) return 1;
+    return 0;
+}
+static int route(const BigoCity *c, float fx, float fy, float fz, float tx, float ty, float tz, float *wx, float *wz) {
+    if (c->coast) {      /* the shore: straight along it, straight up from it to the promenade, and straight down to it from there */
+        float X = (float)(c->coast * c->pitch), half = bigo_street_half(c, 1, c->coast);
+        if (fx > X + half) {
+            BigoPier p; int pier = pier_between(c, fz, tz, &p);
+            if (pier && fabsf(fz - p.z) < p.wide * 0.5f + 2.5f) {       /* on it: back the way they came. Beside it, where one does not get under it: out from there */
+                if (fy > p.y - 0.8f && fx > p.x0) { if (tx > X + half && fabsf(tz - p.z) < p.wide * 0.5f) return 0; *wx = X; *wz = p.z; return 1; }
+                if (fx > p.x0) { *wx = fx; *wz = p.z + (fz < p.z ? -1.0f : 1.0f) * (p.wide * 0.5f + 6.0f); return 1; }
+            }
+            if (tx > X - half && !pier) return 0;
+            *wx = X; *wz = fz; return 1;                                    /* (from one side of a pier to the other: by the street) */
+        }
+        if (tx > X + half) { if (fabsf(fx - X) <= half && fabsf(tz - fz) < 40.0f) return 0; tx = X; ty = 0.0f; }
+    }
     float P = (float)c->pitch, dx = tx - fx, dz = tz - fz;
     int fd = bigo_highway_down(c, fx, fy, fz), td = bigo_highway_down(c, tx, ty, tz), cut = !fd && !td && cut_off(c, fx, fz, tx, tz);
     if (fd == td && !cut && dx * dx + dz * dz < 40.0f * 40.0f) return 0;     /* close: straight in */
@@ -555,6 +594,7 @@ static void emit_block_buildings(Emit *e, int bx, int bz) {
     BigoCity *c = e->c;
     int d = bigo_city_district_of(c, bx, bz);
     c->district_count[d]++;
+    if (bigo_sea_block(c, bx)) { bigo_emit_shore(e, bx, bz); return; }
     float at[4]; bigo_block_rect(c, bx, bz, 0, at); Rect blk = { at[0], at[1], at[2], at[3] };
     if (bigo_block_plan_of(c, bx, bz) != BIGO_PLAN_LOTS) { bigo_emit_lots(e, bx, bz); c->shell_buildings++; return; }
     Rect lots[4]; float lot[4][5];
@@ -621,6 +661,7 @@ static void emit_block_buildings(Emit *e, int bx, int bz) {
 
 /* ---- on the pavement and in the alleys: a bus shelter, a dumpster ------------------------------------------------------------------------ */
 static void emit_street_things(Emit *e, int bx, int bz) {
+    if (bigo_sea_block(e->c, bx)) return;
     const BigoCity *c = e->c; int d = bigo_city_district_of(c, bx, bz), plan = bigo_block_plan_of(c, bx, bz);
     float K[4]; bigo_block_rect(c, bx, bz, 0, K); float x0 = K[0], z0 = K[1];
     if ((plan == BIGO_PLAN_LOTS || plan == BIGO_PLAN_ROWS) && roll100(c->seed, bx, bz, 0xB05u) < bigo_shelter_pct(d)) {      /* half way between two lamps, its back to the buildings */
@@ -657,11 +698,12 @@ static void emit_highway(Emit *e, int i, int j) {
         box(e, x, y - 1.5f, z, 2.0f * BIGO_DECK_X, 3.0f, 2.0f * dz, 0.62f, 0.61f, 0.59f, e->mat_deck, 0, 0.0f);
         for (int k = -1; k <= 1; k += 2) box(e, x, y + 0.2f, z + (float)k * (dz - 0.4f), 2.0f * BIGO_DECK_X - 1.6f, 6.0f, 1.6f, 0.70f, 0.69f, 0.66f, e->mat_deck, 0, 0.0f);
     }
+    BigoSteps st; int steps = bigo_canal_steps(c, i, j, &st); if (steps) bigo_emit_canal(e, i, j);
     float from = bigo_deck_z(c, j), each = (P - from - bigo_deck_z(c, j + 1)) / 8.0f;
     for (int k = 0; k < 8; k++) {           /* in steps, as the street beside it climbs */
         float a0 = from + each * (float)k, y0 = bigo_highway_top(c, i, j, a0), y1 = bigo_highway_top(c, i, j, a0 + each), hi = (y0 > y1 ? y0 : y1) + 3.2f, lo = (y0 < y1 ? y0 : y1) - 9.0f;
         if (bigo_highway_sunk(c, i, j, a0 + each * 0.5f) < BIGO_WALLED) continue;
-        for (int side = -1; side <= 1; side += 2) city_detail(e, 190.0f, x + (float)side * 14.9f, (hi + lo) * 0.5f, z + a0 + each * 0.5f, 1.6f, hi - lo, each, 0.70f, 0.69f, 0.66f, e->mat_deck, 0, 0.0f);
+        for (int side = -1; side <= 1; side += 2) if (!(steps && side == st.side && z + a0 < st.z0 + 0.5f && z + a0 + each > st.z0 - 7.5f)) city_detail(e, 190.0f, x + (float)side * 14.9f, (hi + lo) * 0.5f, z + a0 + each * 0.5f, 1.6f, hi - lo, each, 0.70f, 0.69f, 0.66f, e->mat_deck, 0, 0.0f);
     }
 }
 
@@ -814,6 +856,7 @@ int bigo_city_build_at(BigoCity *c, CustomLevelData *lvl, float fx, float fz) {
     e.mat_deck = add_material(lvl, "deck", "standard", 0.10f, 18.0f, 0.34f);          /* concrete that holds: a bridge does not break */
     e.mat_bark = add_material(lvl, "bark", "standard", 0.05f, 6.0f, 0.4f);   /* a tree: this box is its trunk; the client draws the rest of it */
     e.mat_pane = add_material(lvl, "pane", "glass", 0.6f, 90.0f, 0.2f);      /* clear: you look in through it */
+    if (c->coast) e.mat_planks = add_material(lvl, "planks", "standard", 0.05f, 6.0f, 0.4f);      /* a pier: wood that nobody shoots to pieces */
 
     /* 1. the ground: a heightfield, not boxes (bigo_ground.c) */
     lvl->ground = bigo_ground_field(c, cbx, cbz, &lvl->ground_w, &lvl->ground_x, &lvl->ground_z);

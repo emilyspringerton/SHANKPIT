@@ -43,6 +43,7 @@
 #include "bigo_taxi.h"
 #include "bigo_story.h"
 #include "bigo_office.h"
+#include "bigo_sea.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -290,6 +291,7 @@ typedef struct {
     BigoTaxi taxi;                             /* fares (bigo_taxi.h) */
     int legend;                                /* the katana you were owed: BIGO_BLADE_*, 0 the plain one */
     BigoOfficeLife office;                     /* the people of the office you are near (bigo_office.h) */
+    BigoSea sea;                               /* the water, if this city has any (bigo_sea.h) */
     BigoStory story;                           /* STORY (bigo_story.h); .on is 0 in ARCADE */
 } BigoRun;
 /* how far the run has got, which is how hard it is */
@@ -304,6 +306,7 @@ int  bigo_run_choose(BigoRun *r, int k, unsigned now_ms);
 /* one frame of the run (call after the world's own tick): kills, the pack, the hero's hits, ultimates, pickups, death.
  * hero = s->players[0]. city may be NULL (no pickups). */
 void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms);
+void bigo_sea_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms);      /* bigo_sea.c; bigo_run_tick calls it */
 /* Q: spend all Flow on the drafted Ultimate (tier = flow / 100). aim_yaw in degrees. 1 if it fired */
 int  bigo_run_fire_ultimate(BigoRun *r, ServerState *s, float aim_yaw, unsigned now_ms);
 

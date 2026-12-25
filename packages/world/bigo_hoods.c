@@ -75,7 +75,7 @@ int bigo_city_icon(const BigoCity *c, int *bx, int *bz) {
         unsigned h = city_hash(c->seed, 17, 19, 0x1C07u); kept.key = c->key; kept.ok = 1; kept.icon = c->kind ? bigo_kind_icon(c->kind, (int)(h % 100u)) : 0; kept.bx = kept.bz = 1 << 20;
         for (int k = 0; k < 8 && kept.icon && kept.bx == 1 << 20; k++) {      /* not in BIG RIG's car park, and not on the highway */
             int x = at[(h / 128u + (unsigned)k) & 7u][0], z = at[(h / 128u + (unsigned)k) & 7u][1];
-            if (bigo_city_district_of(c, x, z) != BIGO_DISTRICT_PARK && !bigo_highway(c, x) && !bigo_highway(c, x + 1)) { kept.bx = x; kept.bz = z; }
+            if (bigo_city_district_of(c, x, z) != BIGO_DISTRICT_PARK && bigo_city_district_of(c, x, z) != BIGO_DISTRICT_HARBOR && !bigo_highway(c, x) && !bigo_highway(c, x + 1)) { kept.bx = x; kept.bz = z; }
         }
         if (kept.bx == 1 << 20) kept.icon = 0;
     }

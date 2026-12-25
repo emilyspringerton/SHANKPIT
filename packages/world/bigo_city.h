@@ -46,7 +46,7 @@ extern "C" {
 
 enum { BIGO_DISTRICT_DOWNTOWN = 0, BIGO_DISTRICT_LOFTS, BIGO_DISTRICT_MARKET, BIGO_DISTRICT_CIVIC, BIGO_DISTRICT_PARK,
        BIGO_DISTRICT_INDUSTRIAL, BIGO_DISTRICT_SUBURBS, BIGO_DISTRICT_RANCHES, BIGO_DISTRICT_ROWHOUSES, BIGO_DISTRICT_TRAILERS,
-       BIGO_DISTRICT_APARTMENTS, BIGO_DISTRICT_STRIP, BIGO_DISTRICT_GREEN, BIGO_DISTRICTS };
+       BIGO_DISTRICT_APARTMENTS, BIGO_DISTRICT_STRIP, BIGO_DISTRICT_GREEN, BIGO_DISTRICT_HARBOR /* the shore, and the sea after it: bigo_water.h */, BIGO_DISTRICTS };
 
 enum { BIGO_PICKUP_CRATE = 0, BIGO_PICKUP_SHRINE = 1, BIGO_PICKUP_SHIELD = 2, BIGO_PICKUP_LAUNCHER = 3 };   /* 2 and 3 on roofs */
 
@@ -80,11 +80,14 @@ typedef struct {
 
 /* what kind of city a seed is (PARENA, "kinds of city"): how its streets lie, how high its hills, what is built, what colour it all is */
 enum { BIGO_KIND_CLASSIC = 0 /* as it was until 2026-12-24: STORY's, and the old tapes' */, BIGO_KIND_PORT, BIGO_KIND_SUNBELT, BIGO_KIND_HILLS, BIGO_KIND_TOWERS, BIGO_KIND_MILLS, BIGO_KIND_GARDENS, BIGO_KIND_NEON, BIGO_KIND_LONG, BIGO_KINDS };
+#define BIGO_KIND_DRY 0x100      /* with a kind: as it was before there was water (2026-12-25): the runs recorded until then, and APOCALYPSE */
 
 typedef struct {
     unsigned seed;
     int kind;
     unsigned key;                       /* the seed and the kind in one: whose something is that somebody kept */
+    int coast;                          /* the last street along z before the sea, 0 = it has none (bigo_water.h) */
+    int canal;                          /* its highways are canals */
     int cbx, cbz;                       /* the centre block of the last build */
     float fx, fz;                       /* where the last build was seen from */
     int built;

@@ -54,7 +54,8 @@ typedef struct {
     void (*boom)(float x, float y, float z, float radius, int weapon);
 } BigoTapeStage;
 int  bigo_tape_open(const char *path, unsigned *seed);
-int  bigo_tape_kind(void);                                      /* which kind of city the one that is open was played in */
+int  bigo_tape_kind(void);                                      /* which kind of city the one that is open was played in, for bigo_city_init_kind */
+unsigned bigo_tape_sea_ms(int at_ms);                           /* the waves' clock at_ms into it */
 /* the world as it was at_ms into the tape, on a clock that says now_ms. Only forward. 1 = still going, 0 = that was the end */
 int  bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoCity *c, BigoTapeHands *h, const BigoTapeStage *stage);
 void bigo_tape_close(void);

@@ -131,7 +131,7 @@ int main(void) {
     printf("== it comes back as it was ==\n");
     {
         unsigned seed = 0; int s = 0, bodies = 0, took = 0, packs = 0, off = 0; float worst = 0;
-        CHECK(bigo_tape_open(path, &seed) && seed == 0xC17Eu && bigo_tape_kind() == 3, "it opens, seed %x, kind %d", seed, bigo_tape_kind());
+        CHECK(bigo_tape_open(path, &seed) && seed == 0xC17Eu && bigo_tape_kind() == 3 && bigo_tape_sea_ms(1000) > 1000u, "it opens, seed %x, kind %d", seed, bigo_tape_kind());
         for (int at = 0; at <= 20 * 62 * 16 && s < nshots; at += 8) {
             const unsigned now = 9000000u + (unsigned)at;
             int on = bigo_tape_play(at, now, &V, &U, &G, &K, &STAGE);

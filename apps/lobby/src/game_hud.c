@@ -1,6 +1,7 @@
 /* apps/lobby/src/game_hud.c -- see game_hud.h. Immediate-mode GL, no textures: every icon and face is a few shapes. */
 #include "game_hud.h"
 #include "../../../packages/world/bigo_ground.h"
+#include "../../../packages/world/bigo_water.h"
 #include "hero_client.h"
 #include "../../../packages/ui/lang.h"
 #include <SDL2/SDL.h>
@@ -110,18 +111,31 @@ void gh_map_begin(const BigoCity *c, float x, float z, float yaw, float reach) {
     g_mx = x; g_mz = z; g_mk = GH_MAP_R / reach; g_myaw = yaw;
     fan(GH_MAP_X, GH_MAP_Y, GH_MAP_R, 0.13f, 0.12f, 0.13f, 0.92f);
     if (!c || c->pitch <= 0) return;
-    float pitch = (float)c->pitch;
+    float pitch = (float)c->pitch, sea = 1e9f;
+    if (c->coast) {      /* the sea: what of the circle is east of the waterline; a strip of sand before it */
+        float X = (float)c->coast * pitch, sand = (X + 32.0f - x) * g_mk, R = GH_MAP_R; sea = (X + 24.0f - x) * g_mk;
+        for (int k = 0; k < 2; k++) {
+            float at = k ? (X + 78.0f - x) * g_mk : sand; if (at >= R) continue; if (at < -R) at = -R;
+            if (k) glColor4f(0.13f, 0.34f, 0.50f, 0.97f); else glColor4f(0.60f, 0.53f, 0.38f, 0.95f);
+            float a = acosf(at / R); glBegin(GL_TRIANGLE_FAN); for (int i = 0; i <= 28; i++) { float e = -a + 2.0f * a * (float)i / 28.0f; glVertex2f(GH_MAP_X + cosf(e) * R, GH_MAP_Y + sinf(e) * R); } glEnd();
+        }
+        BigoPier p; for (int j = (int)floorf((z - reach) / pitch) - 1; (float)j * pitch < z + reach; j++) if (bigo_pier(c, j, &p)) {
+            float u0 = (p.x0 - x) * g_mk, u1 = (p.x1 - x) * g_mk, v = -(p.z - z) * g_mk, h = p.wide * 0.5f * g_mk, m = R * R - (fabsf(v) + h) * (fabsf(v) + h); if (m <= 0) continue; m = sqrtf(m); if (u0 < -m) u0 = -m; if (u1 > m) u1 = m; if (u1 > u0) gh_rect(GH_MAP_X + u0, GH_MAP_Y + v - h, u1 - u0, 2 * h, 0.55f, 0.46f, 0.34f, 1);
+        }
+    }
     for (int axis = 0; axis < 2; axis++) {                 /* each street is the map's circle cut by a band */
         float me = axis ? z : x;
         for (int i = (int)floorf((me - reach) / pitch); (float)i * pitch < me + reach + 28.0f; i++) {
+            if (!axis && c->coast && i > c->coast) break;
             float d = ((float)i * pitch - me) * g_mk, half = bigo_street_half(c, !axis, i) * g_mk; int tier = bigo_street_tier(c, !axis, i);
-            if (!axis && bigo_highway(c, i)) glColor4f(0.24f, 0.36f, 0.50f, 0.95f); else if (tier == 0) glColor4f(0.24f, 0.30f, 0.24f, 0.95f); else glColor4f(0.36f + 0.02f * (float)tier, 0.34f + 0.02f * (float)tier, 0.31f + 0.02f * (float)tier, 0.95f);      /* the highway, under the others */
+            if (!axis && bigo_highway(c, i)) glColor4f(c->canal ? 0.13f : 0.24f, c->canal ? 0.38f : 0.36f, c->canal ? 0.54f : 0.50f, 0.95f); else if (tier == 0) glColor4f(0.24f, 0.30f, 0.24f, 0.95f); else glColor4f(0.36f + 0.02f * (float)tier, 0.34f + 0.02f * (float)tier, 0.31f + 0.02f * (float)tier, 0.95f);      /* the highway, under the others */
             for (int e = 0; e < 6; e++) {                  /* in six strips, along which it may bend */
                 glBegin(GL_TRIANGLE_STRIP);
                 for (int k = 0; k <= 20; k++) for (int side = 0; side < 2; side++) {
                     float q = d - half + half * (float)(e + side) / 3.0f, h2 = GH_MAP_R * GH_MAP_R - q * q, h = h2 > 0 ? sqrtf(h2) : 0, u = h * ((float)k * 0.1f - 1.0f), v = q, w = (axis ? x : z) + u / g_mk;
                     int b = (int)floorf(w / pitch);
                     v += (axis ? bigo_street_off(c, b, i, 0, w - (float)b * pitch) : bigo_street_off(c, i, b, 1, w - (float)b * pitch)) * g_mk;
+                    if (axis && u > sea) u = sea > -GH_MAP_R ? sea : -GH_MAP_R;      /* (none of them goes on into the sea) */
                     float l = sqrtf(u * u + v * v); if (l > GH_MAP_R) { u *= GH_MAP_R / l; v *= GH_MAP_R / l; }
                     if (axis) glVertex2f(GH_MAP_X + u, GH_MAP_Y - v); else glVertex2f(GH_MAP_X + v, GH_MAP_Y - u);
                 }

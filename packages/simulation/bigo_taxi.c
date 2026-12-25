@@ -30,8 +30,10 @@ static int ends(const BigoCity *c, float x, float z, int ei[2], int ej[2], float
     if (dx <= bigo_street_half(c, 1, i) && dz <= bigo_street_half(c, 0, j)) { ei[0] = i; ej[0] = j; *rx = x; *rz = z; return 1; }
     if (dx <= dz) {                      /* on (or by) the street along z in column i */
         ei[0] = ei[1] = i; ej[0] = (int)floorf(z / P); ej[1] = ej[0] + 1; *rx = (float)i * P; *rz = z;
-        while (bigo_highway_bridge(c, i, ej[0])) ej[0]--;            /* down on the highway: to where it comes up */
-        while (bigo_highway_bridge(c, i, ej[1])) ej[1]++;
+        if (!c->canal) {                                             /* down on the highway: to where it comes up. (A canal comes up nowhere) */
+            while (bigo_highway_bridge(c, i, ej[0])) ej[0]--;
+            while (bigo_highway_bridge(c, i, ej[1])) ej[1]++;
+        }
     } else { ej[0] = ej[1] = j; ei[0] = (int)floorf(x / P); ei[1] = ei[0] + 1; *rx = x; *rz = (float)j * P; }
     return 2;
 }
@@ -190,7 +192,7 @@ void bigo_taxi_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsigned now_
     if (!c || !c->built || c->pitch <= 0) return;
     if (!t->rng) t->rng = r->seed * 2654435761u ^ 0x7A1Cu;
     if (!t->rng) t->rng = 1u;
-    if (d >= 0 && (!r->cars.mine[d] || s->buggies[d].health <= 0)) d = -1;
+    if (d >= 0 && (!r->cars.mine[d] || s->buggies[d].health <= 0 || s->buggies[d].boat)) d = -1;      /* (nobody hails a boat) */
     t->at_wheel = d >= 0;
     t->kmh = d >= 0 ? bigo_cars_kmh(&s->buggies[d]) : 0;
     t->kind = d >= 0 ? s->buggies[d].street : 0;

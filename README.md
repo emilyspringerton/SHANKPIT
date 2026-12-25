@@ -199,6 +199,8 @@ The same engine, city and fighting as ARCADE below, without the run: no draft, n
   downtown and on the strip. `packages/world/bigo_offices.c` (the building and where one can walk), `packages/simulation/bigo_office.c` (the
   people), `make test-bigo-office`; `./bin/bigo_office_test say` prints a day. Only the ground floor of the low building is open: the tall one
   behind it is a shell, there are no stairs, and what they do is not on a run's tape.
+- **The sea:** the city ends at the water, some 2,500 units (a minute's run) east of home, or a drive down any street that way: a promenade, a
+  beach, piers with boats, a lighthouse. It is the fifth of the THINGS TO DO. Under water The Men do not see you. See "The sea" below.
 - **Not there yet:** more missions; people behind the counters. No tapes are recorded of it. Seen in the Linux client with simulated input, not on a tablet or on Windows.
 - `packages/simulation/bigo_story.{h,c}` (on ARCADE's own `bigo_run_tick`), `apps/lobby/src/bigo_story_draw.c`, `story_host.h`; every number
   in PARENA `story_rules.prn` (`scripts/gen_story_rules.sh`); `make test-bigo-story`, and
@@ -582,6 +584,18 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   Landmark towers carry switchback ramps to a roof shrine. The founder's lofts (`build_loft_city`) and municipal
   buildings are baked at phi^2 (`tools/bake_bigo_prefabs.py` -> `packages/world/bigo_prefabs_gen.h`) and stamped into
   the lots near you, walk-in; farther ones are shells.
+- **The sea (2026-12-25)**, after a prompt the founder pasted (`docs2/specs/BIGO_WATER_AND_COAST.md`): OLD PORT ends at the water three or six
+  streets east of where you start (in STORY's city it is street 12): a promenade, a beach, piers on legs, lighthouses, buoys, fish, weed, and open sea
+  as far as you care to go. MILL TOWN, GARDEN CITY, LONG BLOCKS and CITY OF TOWERS have a canal instead of a sunken highway about half the time.
+  **You** wade, swim, dive (look down and go forward, or crouch), rise with Space, and Space at the top leaps out on to a pier. **F** takes a boat, 72
+  units a second flat out against your 42 on foot; it rides the same waves you see (`ocean.h`, lift, pitch and roll from `vessel.h`) and can be shot
+  and blown up. **Everybody else** stops where it gets deep, drowns when thrown in, and a car that goes in floods and puts you out.
+  Where the water is: `packages/world/bigo_water.{h,c}`; what it does: `packages/simulation/bigo_sea.{h,c}` and `shankpit_water_step` in
+  `shared_movement.h`; how it looks: `apps/lobby/src/city_water.h`; numbers: PARENA `bigo_water_rules.prn`. `make test-bigo-water` walks the shore, swims,
+  sails, drowns zombies and compares the drawn wave with the one that lifts the hull, bit for bit. `SHANKPIT_BIGO_KIND=1` is OLD PORT.
+  Limits: no breath, so you can stay down for good; nobody but you uses a boat; no islands; the weather does not change the waves; the first minutes at
+  the coast were seen in the Linux client with simulated keys and simulated touch, not on a tablet or on Windows. Runs recorded before this play back
+  in their city as it was, without the sea.
 - **Houses and shops (2026-12-24)**, after a painting by the founder (`packages/world/bigo_lots.{h,c}` puts the boxes,
   `apps/lobby/src/city_lots.h` draws the rest): a suburb block is six or eight houses round an alley, boards in eight
   colours, pitched roofs, lawns, fences, garages, two of them open. A shopping patch has one petrol station (canopy, four
@@ -1669,7 +1683,8 @@ still see it only as the shooter's `is_shooting` animation.
 - **Not yet (honest limits).** Nobody can board or steer one: boarding, the helm and passengers (`vessel_interact.h`,
   build step 4), and the client half -- reading the section, prediction, a hull model, the water surface, real menu
   controls to board/helm/leave (steps 5-6) -- are next. Boats do not persist across a server restart (the founder wants
-  that, after hull ownership is scoped). Nothing draws water yet, so players still walk on the seabed.
+  that, after hull ownership is scoped). Nothing draws the island's water yet, so players still walk on the seabed there. BIG_O's own
+  cities have water you can see, swim in and sail on since 2026-12-25, on your own machine only ("The sea", under BIG_O).
 
 ## Vehicle controls: buggy chase camera + PARENA helicopter flight model (2026-10-02)
 
@@ -2034,6 +2049,12 @@ if you are crouching when you land a jump you get a speed boost while you slide
 ### Ground vehicle controls
 - `F`: toggle enter/exit ground vehicle pads where available (ex: garage pads).
 - `W / A / S / D`: drive/steer with the standard movement axes.
+
+### In the water (BIG_O)
+- `W / S`, `A / D`: swim where you look; look down and go forward to dive.
+- `Space`: up, and at the top a leap out on to a pier or the shore.
+- `Left Ctrl`: down.
+- `F`: get into a boat, and out of it. `W / A / S / D` drives it like a car.
 
 ### Debug / client toggles
 - `F6`: terrain wireframe debug.

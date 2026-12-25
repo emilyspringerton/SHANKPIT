@@ -300,7 +300,7 @@ static void city_look_decor(const RetroLightingState *lighting, const float *cam
     {   /* what lies in the streets and the lots round you: dealt out over each stretch of street, each crossing, each block */
         const float P = (float)g_bigo_city.pitch, ph = P * 0.5f; int hx = (int)floorf(cam[0] / P), hz = (int)floorf(cam[2] / P);
         for (int k = 0; k < 36 && n < CITY_LOOK_MAX; k++) {
-            int bx = hx - 1 + k % 3, bz = hz - 1 + k / 3 % 3, what = k / 9, plan = bigo_block_plan_of(&g_bigo_city, bx, bz); if (what == 3 && (plan == BIGO_PLAN_HOUSES || plan == BIGO_PLAN_OFFICE)) continue;
+            int bx = hx - 1 + k % 3, bz = hz - 1 + k / 3 % 3, what = k / 9, plan = bigo_block_plan_of(&g_bigo_city, bx, bz); if (plan == BIGO_PLAN_SEA && (bx != g_bigo_city.coast || (what & 1))) continue; if (what == 3 && (plan == BIGO_PLAN_HOUSES || plan == BIGO_PLAN_OFFICE)) continue;
             float r[4]; bigo_block_rect(&g_bigo_city, bx, bz, 0, r); int in_x = what == 1 || what == 3, in_z = what >= 2;
             Box b = { in_x ? (r[0] + r[2]) * 0.5f : (float)bx * P, 0, in_z ? (r[1] + r[3]) * 0.5f : (float)bz * P, in_x ? r[2] - r[0] : 2.0f * bigo_street_half(&g_bigo_city, 1, bx), 1, in_z ? r[3] - r[1] : 2.0f * bigo_street_half(&g_bigo_city, 0, bz) }; (void)ph;
             float dx = fmaxf(fabsf(cam[0] - b.x) - b.w * 0.5f, 0), dz = fmaxf(fabsf(cam[2] - b.z) - b.d * 0.5f, 0);

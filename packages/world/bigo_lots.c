@@ -4,6 +4,7 @@
 #include "bigo_city_emit.h"
 #include "bigo_hoods.h"
 #include "bigo_offices.h"
+#include "bigo_water.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -20,6 +21,7 @@ int bigo_rows_units(int); int bigo_row_storeys(int, int); int bigo_row_wall_pm(i
 #define DOOR_H 9.2f
 
 int bigo_block_plan_of(const BigoCity *c, int bx, int bz) {
+    if (bigo_sea_block(c, bx)) return BIGO_PLAN_SEA;
     int p = bigo_city_district_period(), cx = (int)floorf((float)bx / (float)p), cz = (int)floorf((float)bz / (float)p), n = p * p, place = 0;
     unsigned mine = city_hash(c->seed, bx, bz, 0x9147u);
     for (int i = 0; i < n; i++) {        /* its place among the blocks of its patch */
@@ -439,7 +441,7 @@ void bigo_emit_lots(Emit *e, int bx, int bz) {
 
 /* ---- cars that are not in the street ------------------------------------------------------------------------------------------------- */
 int bigo_city_car_spots(const BigoCity *c, int bx, int bz, BigoCarSpot *out, int max) {
-    int n = 0, plan = bigo_block_plan_of(c, bx, bz), pct = bigo_lot_car_pct(plan);
+    int n = 0, plan = bigo_block_plan_of(c, bx, bz), pct = bigo_lot_car_pct(plan); if (plan == BIGO_PLAN_SEA) return 0;
     #define SPOT(F, U, V, BACK, I) do { unsigned h_ = city_hash(c->seed, bx * 64 + (I), bz, 0xCA4u); if (n < max && (int)(h_ % 100u) < pct) { \
         BigoCarSpot *p = &out[n++]; float x_, z_; bigo_frame_at((F), (U), (V), &x_, &z_); p->x = x_; p->y = bigo_city_ground_y(c, x_, z_); p->z = z_; \
         float s_ = (BACK) ? -1.0f : 1.0f; p->yaw = atan2f(-IX[(F)->face] * s_, -IZ[(F)->face] * s_) * 57.29578f; \

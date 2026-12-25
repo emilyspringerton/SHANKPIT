@@ -1,6 +1,7 @@
 /* bigo_props.c -- see bigo_props.h. */
 #include "bigo_props.h"
 #include "bigo_ground.h"
+#include "bigo_water.h"
 
 #include <math.h>
 #include <string.h>
@@ -22,10 +23,16 @@ int bigo_city_props(const BigoCity *c, int bx, int bz, BigoProp *out, int max) {
     static const float faces[4] = { 180.0f, 90.0f, 0.0f, 270.0f };        /* out over the street */
     int n = 0, d = bigo_city_district_of(c, bx, bz), poles = bigo_prop_poles(d), per = bigo_prop_poles_street(), gap = bigo_prop_lamp_gap();
     float P = (float)c->pitch, r[4]; bigo_block_rect(c, bx, bz, 0, r);
+    int shore = bigo_sea_block(c, bx); if (shore && bx > c->coast) return 0;
     #define PUT(K, X, Z, YAW) BigoProp *p = &out[n++]; memset(p, 0, sizeof *p); p->kind = (K); p->x = (X); p->z = (Z); bigo_street_bend_to(c, &p->x, &p->z); p->y = bigo_city_ground_y(c, p->x, p->z); p->yaw = (YAW); p->h = mix(c->seed, bx * 64 + n, bz, 0x9009u)
     for (int side = 0; side < 4; side++) {
         float x, z, B = side & 1 ? r[3] - r[1] : r[2] - r[0], from = side & 1 ? r[1] - (float)bz * P : r[0] - (float)bx * P;
         if (tier_by(c, bx, bz, side) == 0) continue;            /* nobody lights an alley */
+        if (shore) {      /* the promenade: lamps, trees and a bin all along it, and nothing beyond */
+            if (side == 3) for (int k = 0; k < 9 && n < max; k++) { float at = 12.0f + 23.0f * (float)k; x = r[0] + (k % 3 == 0 ? 2.6f : 5.0f); z = (float)bz * P + at; if (k % 3 == 0) { PUT(BIGO_PROP_LAMP, x, z, faces[3]); } else if (k == 5) { PUT(BIGO_PROP_BIN, x, z, faces[3]); } else { PUT(BIGO_PROP_TREE, x, z, 0.0f); } }
+            if (side == 3) return n;
+            continue;
+        }
         if (poles && (side == 0 || side == 3)) {     /* the wires run down one side of each street, evenly, over the crossings too */
             for (int k = 0; k < per && n < max; k++) {
                 float step = P / (float)per, at = step * ((float)k + 0.5f) - from;
@@ -65,7 +72,7 @@ int bigo_city_props(const BigoCity *c, int bx, int bz, BigoProp *out, int max) {
             PUT(BIGO_PROP_TREE, x, z, 0.0f);
         }
     }
-    if (bigo_highway(c, bx)) for (int k = 0; k < 3 && n < max; k++) {        /* down on the highway: by its walls, left and right in turn */
+    if (bigo_highway(c, bx) && !c->canal) for (int k = 0; k < 3 && n < max; k++) {        /* down on the highway: by its walls, left and right in turn */
         float a = 44.0f + 56.0f * (float)k, side = k & 1 ? 1.0f : -1.0f;
         if (bigo_highway_sunk(c, bx, bz, a) < 6.0f) continue;
         PUT(BIGO_PROP_LAMP, (float)bx * P + side * 11.2f, (float)bz * P + a, side > 0 ? 270.0f : 90.0f);

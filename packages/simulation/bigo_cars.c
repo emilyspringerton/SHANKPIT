@@ -72,7 +72,8 @@ int bigo_cars_driven(const ServerState *s) {
     return -1;
 }
 
-int bigo_cars_hull(const BuggyState *b) { return b->street > 0 ? street_car_hull(b->street) : bigo_car_hull(); }
+int water_boat_hull(void);
+int bigo_cars_hull(const BuggyState *b) { return b->boat ? water_boat_hull() : b->street > 0 ? street_car_hull(b->street) : bigo_car_hull(); }
 int bigo_cars_paint(const BuggyState *b) { return b->livery == 1 ? -1 : b->livery >= 2 ? b->livery - 2 : b->id & 7; }
 
 int bigo_cars_kmh(const BuggyState *b) { return (int)(sqrtf(b->vx * b->vx + b->vz * b->vz) * CAR_KMH + 0.5f); }
@@ -235,7 +236,7 @@ static void blow_up(BigoRun *r, ServerState *s, int k, unsigned now_ms) {
             h->health -= bigo_car_eject_damage();
             if (h->health <= 0) { h->health = 0; h->state = STATE_DEAD; }
         }
-        bigo_run_toast(r, now_ms, "THE CAR IS GONE");
+        bigo_run_toast(r, now_ms, b->boat ? "THE BOAT IS GONE" : "THE CAR IS GONE");
     }
     if (rider > 0 && rider < MAX_CLIENTS) s->players[rider].in_vehicle = 0;
     bigo_burst(r, s, b->x, b->y, b->z, (float)bigo_blast_m(), bigo_blast_damage(), yours, k, rider, now_ms);
@@ -437,7 +438,7 @@ static int street_has_car(const BigoCars *c, const ServerState *s, unsigned key,
 static void park_lots(BigoCars *c, ServerState *s, const BigoCity *city, unsigned now_ms) {
     const PlayerState *h = &s->players[0];
     int hx = bigo_city_block_of(city, h->x), hz = bigo_city_block_of(city, h->z), live = 0;
-    for (int k = 0; k < MAX_BUGGIES; k++) live += c->mine[k] && s->buggies[k].active && c->home[k] && !c->foe[k];
+    for (int k = 0; k < MAX_BUGGIES; k++) live += c->mine[k] && s->buggies[k].active && c->home[k] && !c->foe[k] && !s->buggies[k].boat;
     while (live < (c->most ? c->most : bigo_car_max() + bigo_lot_car_max())) {
         BigoCarSpot best = { 0 }; float bd = 1e18f; int slot = -1;
         for (int k = 0; k < MAX_BUGGIES && slot < 0; k++) if (!s->buggies[k].active) slot = k;
@@ -461,7 +462,7 @@ static void park_lots(BigoCars *c, ServerState *s, const BigoCity *city, unsigne
 static void park_streets(BigoCars *c, ServerState *s, const BigoCity *city, unsigned seed, unsigned now_ms) {
     const PlayerState *h = &s->players[0];
     int live = 0, all = c->most ? c->most / 2 : bigo_car_max();
-    for (int k = 0; k < MAX_BUGGIES; k++) live += c->mine[k] && s->buggies[k].active && c->home[k] && !c->foe[k];
+    for (int k = 0; k < MAX_BUGGIES; k++) live += c->mine[k] && s->buggies[k].active && c->home[k] && !c->foe[k] && !s->buggies[k].boat;
     float P = (float)city->pitch;
     int hi = (int)floorf(h->x / P + 0.5f), hj = (int)floorf(h->z / P + 0.5f);
     for (int di = -2; di <= 1 && live < all; di++)
@@ -475,6 +476,7 @@ static void park_streets(BigoCars *c, ServerState *s, const BigoCity *city, unsi
                 float a = across + (first ? 8.0f : 22.5f), side = (hh & 0x100u) ? half - 4.0f : 4.0f - half;
                 float x = (float)i * P + (axis ? side : a), z = (float)j * P + (axis ? a : side), y;
                 bigo_street_bend_to(city, &x, &z);
+                if (axis && city->canal && bigo_highway(city, i)) continue;
                 if (axis && bigo_highway(city, i)) { x = (float)i * P + (hh & 0x100u ? 8.6f : -8.6f); z = (float)j * P + P * 0.5f; }      /* left on the highway's hard shoulder */
                 float dx = x - h->x, dz = z - h->z, d2 = dx * dx + dz * dz;
                 if (d2 > 260.0f * 260.0f || (c->opened && d2 < 90.0f * 90.0f)) continue;   /* none pops up beside you */

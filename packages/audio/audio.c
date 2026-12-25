@@ -22,7 +22,7 @@
 #define NUM_CHANNELS   2        /* stereo */
 #define BUFFER_FRAMES  512
 
-#define MAX_SOUNDS     55       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
+#define MAX_SOUNDS     59       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
 #define MAX_MIX        16       /* simultaneous effect voices */
 #define MAX_CLIP_VOICES 4       /* spoken clips (TYLER VO) have their own pool, never stolen by effects */
 #define NUM_VOICES     (MAX_MIX + MAX_CLIP_VOICES)
@@ -534,6 +534,22 @@ static SoundBuf synth_whistle(float dur, float amp) {
     }
     return b;
 }
+/* water thrown up: noise that starts bright and goes dull, and bubbles closing over it. slow 1: a wave running up a beach instead */
+static SoundBuf synth_water(float dur, float amp, float bright, int bubbles, int slow) {
+    int n = (int)(SAMPLE_RATE * dur);
+    SoundBuf b = buf_alloc(n);
+    uint32_t rng = 0x5EA17u; float lo = 0, lo2 = 0, hi = 0, ph = 0;
+    for (int i = 0; i < n; i++) {
+        float t = (float)i / (float)n, s = (float)i / (float)SAMPLE_RATE, env, k, bub = 0;
+        rng = rng * 1664525u + 1013904223u; float w = (float)(int32_t)rng / 2147483648.0f;
+        env = slow ? sinf(3.14159f * powf(t, 0.55f)) : (t < 0.02f ? t / 0.02f : powf(1.0f - (t - 0.02f) / 0.98f, 2.4f));
+        k = (slow ? 0.05f + 0.16f * sinf(3.14159f * t) : bright * (1.0f - 0.85f * t) + 0.03f); lo += k * (w - lo); lo2 += k * (lo - lo2); hi += 0.004f * (lo2 - hi);
+        for (int q = 0; q < bubbles; q++) { float at = 0.06f + 0.11f * (float)q + 0.03f * (float)(q * q % 3), u = s - at; if (u > 0 && u < 0.09f) { ph = 6.2831853f * (260.0f + 90.0f * (float)(q * 7 % 5) + 2400.0f * u) * u; bub += sinf(ph) * (1.0f - u / 0.09f) * 0.16f; } }
+        float o = ((lo2 - hi) * (slow ? 2.6f : 2.2f) * env + bub * (1.0f - t)) * amp;
+        buf_write(&b, i, o, o);
+    }
+    return b;
+}
 static SoundBuf synth_swish(float dur, float amp) {
     int n = (int)(SAMPLE_RATE * dur);
     SoundBuf b = buf_alloc(n);
@@ -813,6 +829,15 @@ void audio_init(void) {
         g_snd[54] = synth_layer(&a, &b); free(a.buf); free(b.buf);
     }
 
+    /* 55-58: water. In with a crash; a small one; a stroke; a wave on the beach */
+    {
+        SoundBuf a = synth_water(1.05f, 0.95f, 0.62f, 5, 0), b = synth_kick(130.0f, 38.0f, 0.22f, 0.70f);
+        g_snd[55] = synth_layer(&a, &b); free(a.buf); free(b.buf);
+        g_snd[56] = synth_water(0.55f, 0.62f, 0.55f, 3, 0);
+        g_snd[57] = synth_water(0.50f, 0.26f, 0.22f, 2, 0);
+        g_snd[58] = synth_water(3.4f, 0.50f, 0.0f, 0, 1);
+    }
+
     {
         const char *chain = getenv("SHANKPIT_SOUND_CHAIN");
         if (chain && *chain) {
@@ -953,6 +978,13 @@ void audio_play_duck(int kind, float sx, float sy, float sz, float lx, float ly,
     float lgain, rgain, k = kind < 2 ? 0.35f : 0.8f;   /* "not raising its voice, which somehow carries anyway" */
     spatial_gains(lx + (sx - lx) * k, ly + (sy - ly) * k, lz + (sz - lz) * k, lx, ly, lz, lyaw, &lgain, &rgain);
     play_sound(42 + kind, lgain, rgain);
+}
+
+void audio_play_water(int kind, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {
+    if (!g_dev || !g_mutex || kind < 0 || kind > 3) return;
+    float lgain, rgain;
+    spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
+    play_sound(55 + kind, lgain, rgain);
 }
 
 /* a taxi: 0 somebody whistles for you, 1 the door, 2 they paid, 3 the clock is running out, 4 they got out without */

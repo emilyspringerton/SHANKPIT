@@ -79,7 +79,7 @@ static int lobby_start_apoc_mode(unsigned seed) {
     bigo_leave();
     g_apoc_active = 0;
     local_init_match(1, MODE_APOC);
-    bigo_city_init(&g_bigo_city, seed);
+    bigo_city_init_kind(&g_bigo_city, seed, BIGO_KIND_DRY | 0xFF);      /* (its own kind, and no water: these armies do not swim) */
     if (!bigo_city_apply(0.0f, 0.0f, 0)) { SDL_Log("APOC: city build failed"); return 0; }
     g_bigo_city.pinned = 1;               /* both cores and the avenue between them always stand: 7 x 7 blocks around the middle */
     g_level_no_auto_traffic = 1;

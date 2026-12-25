@@ -208,7 +208,7 @@ static void heat_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt) {
             if ((k == 3 || k == 4) && dx * dx + dz * dz < 60.0f * 60.0f) { t->shot_ms = now_ms; bigo_story_crime(r, s, BIGO_CRIME_SHOT, now_ms); break; }
         }
     /* do they see you: on foot, or from a car */
-    int seen = witness_ai_men_watching(s) > 0;
+    int seen = witness_ai_men_watching(s) > 0 && !r->sea.under;
     for (int k = 0; k < MAX_BUGGIES && !seen; k++) if (r->cars.foe[k]) {
         float dx = s->buggies[k].x - h->x, dz = s->buggies[k].z - h->z, far_ = t->blind ? (float)story_men_eyes(phase_of(s), 1) : 75.0f;
         seen = dx * dx + dz * dz < far_ * far_ && witness_ai_clear_between(&s->players[r->cars.foe[k]], h);
@@ -247,7 +247,7 @@ void bigo_story_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms
     if (r->launcher) t->owns |= 1u << WPN_MISSILE;
     if (r->legend) t->owns |= 1u << WPN_KATANA;
     if (!bigo_story_owns(r, h->current_weapon)) h->current_weapon = WPN_KNIFE;
-    int car = bigo_cars_driven(s); if (car >= 0) t->car = car + 1;
+    int car = bigo_cars_driven(s); if (car >= 0 && !s->buggies[car].boat) t->car = car + 1;
     look(r, s, city, now_ms);
     bigo_job_tick(r, s, city, now_ms);
     bigo_traffic_tick(r, s, city, now_ms);
@@ -307,7 +307,7 @@ void bigo_story_start(BigoRun *r, ServerState *s, const BigoCity *city, const ch
             else if (!strcmp(key, "fares")) t->fares = i;
             else if (!strcmp(key, "deaths")) t->deaths = i;
             else if (!strcmp(key, "hunted")) t->hunted = i > 5 ? 5 : i;
-            else if (!strcmp(key, "did")) t->did = i & 15;
+            else if (!strcmp(key, "did")) t->did = i & 31;
             else if (!strcmp(key, "job")) t->job.next = i < job_count() ? i : job_count();
             else if (!strcmp(key, "jobday")) t->job.day = i > 99999 ? 0 : i;
             else if (!strcmp(key, "car")) t->own_kind = i < street_car_kinds() ? i : 0;

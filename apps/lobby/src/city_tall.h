@@ -124,7 +124,7 @@ static void tall_hoarding(const BigoRoof *r, float dist, float night) {
 /* on every bridge over the highway, to both sides: what is at the next way off it, and how far that is */
 static void tall_gantry(int i, int j, int words) {
     static const float green[3] = { 0.05f, 0.36f, 0.20f }, white[3] = { 0.92f, 0.94f, 0.92f }, steel[3] = { 0.42f, 0.44f, 0.46f };
-    float y, P = (float)g_bigo_city.pitch; if (!bigo_highway_bridge(&g_bigo_city, i, j) || !bigo_highway_deck(&g_bigo_city, (float)i * P, (float)j * P, &y)) return;
+    float y, P = (float)g_bigo_city.pitch; if (!bigo_highway_bridge(&g_bigo_city, i, j) || !bigo_highway_deck(&g_bigo_city, (float)i * P, (float)j * P, &y) || g_bigo_city.canal) return;      /* (there is no way off a canal) */
     for (int way = 0; way < 2; way++) {
         BigoFrame f = { (float)i * P, y, (float)j * P, way ? 2 : 0 }; float dist = lot_far(&f, 0, -21.0f), v = -bigo_deck_z(&g_bigo_city, j) - 0.6f; int e = j;
         if (dist > 420.0f) continue;

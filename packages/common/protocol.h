@@ -1185,6 +1185,7 @@ typedef struct {
     int health_max;             /* this body's own maximum health; 0 = the ordinary one (BIG_O's hero has his own) */
     unsigned int spray_heal_ms; /* when the spray can last gave health */
     SwordState sword;           /* the katana: not on the wire but for NetPlayer.sword, what others see of it */
+    int swims;                  /* 0 dry, 1 wading, 2 swimming (physics.h g_phys_water_hook); local sim only */
 } PlayerState;
 
 typedef struct {
@@ -1301,6 +1302,7 @@ typedef struct {
        before anything else, then sets it. Appended last, local sim only, as above. */
     int fitted;
     int street;           /* which street car it is (PARENA street_car_rules.prn): 0 the rally car, 1.. a taxi, a van... Needs susp; local sim only */
+    int boat;             /* it floats, and nothing else of the above drives it (physics.h g_phys_boat_hook); local sim only */
 } BuggyState;
 
 /* ---- VESSEL (SP-ARCH-VES-001) ---------------------------------------------------------------------------------

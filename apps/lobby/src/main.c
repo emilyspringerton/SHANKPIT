@@ -2157,7 +2157,7 @@ static GLuint material_texture_for_name(const char *name) {
         if (strcmp(name, "stone") == 0) return g_wall_rock_tex.tex_id;
         if (strcmp(name, "granite") == 0) return g_wall_rock_tex.tex_id;
         if (strcmp(name, "cliff") == 0) return g_wall_rock_tex.tex_id;
-        if (strcmp(name, "wood") == 0) return g_wall_wood_tex.tex_id;
+        if (strcmp(name, "wood") == 0 || strcmp(name, "planks") == 0) return g_wall_wood_tex.tex_id;
         /* the municipal district's materials -- one per civic surface, and one per WOOD SPECIES, so a
            mahogany bench and a pine crate are not the same brown sheet with the same mass */
         if (strcmp(name, "tile") == 0) return g_wall_tile_tex.tex_id;
@@ -5250,6 +5250,7 @@ static int g_bigo_blasting = 0;   /* a car's own blast is on its way through the
 static void bigo_on_hitscan(int scene_id, float ox, float oy, float oz, float dx, float dy, float dz, int weapon) {
     if (g_bigo_active) bigo_tape_hit(ox, oy, oz, dx, dy, dz, weapon);
     if (g_bigo_prev_hitscan) g_bigo_prev_hitscan(scene_id, ox, oy, oz, dx, dy, dz, weapon);
+    if (g_bigo_active) bigo_sea_shot(ox, oy, oz, dx, dy, dz, weapon == WPN_KNIFE || weapon == WPN_HAMMER || weapon == WPN_KATANA ? 6.0f : 500.0f);
     if (apoc_on()) { apoc_on_hitscan(ox, oy, oz, dx, dy, dz, weapon); return; }
     if (!g_bigo_active || weapon < 0 || weapon >= MAX_WEAPONS || WPN_STATS[weapon].dmg <= 0) return;
     int blade = weapon == WPN_KNIFE || weapon == WPN_KATANA || weapon == WPN_HAMMER;
@@ -5395,6 +5396,12 @@ static BuggyState *bigo_street_car(void) {
     int k = (g_bigo_active && app_state == STATE_GAME_LOCAL) ? bigo_cars_driven(&local_state) : -1;
     return k >= 0 ? &local_state.buggies[k] : NULL;
 }
+/* the same for whoever is being looked at (a tape's hero is at no wheel of ours) */
+static const BuggyState *bigo_street_car_of(const PlayerState *p) {
+    if (!p->in_vehicle || p->vehicle_type != VEH_BUGGY) return NULL;
+    for (int k = 0; k < MAX_BUGGIES; k++) if (local_state.buggies[k].active && local_state.buggies[k].occupant_player_id == p->id) return &local_state.buggies[k];
+    return NULL;
+}
 static void bigo_leave(void) {
     bigo_tape_stop(&g_bigo, BIGO_TAPE_LEFT);
     local_state.players[0].health_max = 0;
@@ -5404,6 +5411,7 @@ static void bigo_leave(void) {
     g_vehicle_blast_hook = NULL; g_phys_body_ray_hook = NULL;
     g_sword_world.hurt = NULL; g_sword_world.generator = NULL; g_sword_world.floor_ = NULL;
     witness_ai_set_city_orders(NULL);
+    bigo_sea_begin(NULL, NULL); phys_set_water_hook(NULL); phys_set_boat_hook(NULL); g_bigo.sea.on = 0;
     phys_set_vehicle_bump_fn(NULL);
     race_client_street_audio(NULL, 0);
     local_state.players[0].in_vehicle = 0; local_state.players[0].vehicle_type = VEH_NONE;
@@ -5460,6 +5468,7 @@ static int lobby_start_bigo_city(unsigned seed, int story) {
     g_sword_world.hurt = &g_bigo.blade_hurt; g_sword_world.generator = bigo_generator_level; g_sword_world.floor_ = bigo_floor_slot;
     g_bigo_active = 1;
     phys_set_vehicle_bump_fn(bigo_bump_hook);     /* the cars ride over what they knocked down */
+    bigo_sea_begin(&g_bigo, &g_bigo_city); phys_set_water_hook(bigo_sea_body); phys_set_boat_hook(bigo_sea_boat);
     witness_ai_set_floor_hook(bigo_floor_hook);   /* the director spawns on the terraced streets, not at y = 0 */
     witness_ai_set_route_hook(bigo_route_hook);   /* ...and the horde comes along them, up the ramps */
     witness_ai_set_kill_memory_ms((unsigned)bigo_director_kill_memory_ms());   /* a cleared street refills: waves */
@@ -5573,6 +5582,17 @@ static void bigo_frame_heard(unsigned now_ms, int shots_were, int packs_were) {
         if (hurry && hurry != tick) TAXI(3, lp->x, lp->y, lp->z);
         riding = in; done = t->done; late = t->late + t->lost; tick = hurry;
         #undef TAXI
+    }
+    {   /* the water: somebody in, somebody out, a stroke, the wash on the beach */
+        static int splashes; static unsigned stroke, wash; const BigoSea *q = &g_bigo.sea; const PlayerState *lp = &local_state.players[0];
+        if (q->on) {
+            #define WET(k, X, Z) audio_play_water(k, X, 0.0f, Z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f)
+            if (q->splashes > splashes && q->splashes - splashes < BIGO_SPLASHES) for (int k = splashes; k < q->splashes; k++) { const BigoSplash *p = &q->splash[k % BIGO_SPLASHES]; WET(p->size > 0.62f ? 0 : p->size > 0.3f ? 1 : 2, p->x, p->z); }
+            splashes = q->splashes;
+            if (lp->swims == 2 && !q->under && lp->vx * lp->vx + lp->vz * lp->vz > 0.05f && now_ms - stroke > 780u) { stroke = now_ms; WET(2, lp->x, lp->z); }
+            if (g_bigo_city.coast && now_ms - wash > 4300u + (now_ms * 2654435761u >> 21)) { float edge = (float)(g_bigo_city.coast * g_bigo_city.pitch) + 78.0f, off = lp->x - edge; wash = now_ms; if (off > -170.0f && off < 260.0f && !q->under) WET(3, off < -26.0f ? edge : lp->x + 24.0f, lp->z + ((now_ms >> 4) & 1u ? 14.0f : -14.0f)); }
+            #undef WET
+        }
     }
     {   static unsigned heard;           /* the guards at the office */
         if (g_bigo.office.on && g_bigo.office.shot_ms != heard) { heard = g_bigo.office.shot_ms; const PlayerState *lp = &local_state.players[0]; if (heard) audio_play_weapon(WPN_MAGNUM, g_bigo.office.shot_x, g_bigo.office.shot_y, g_bigo.office.shot_z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f); }
@@ -7866,6 +7886,7 @@ void draw_grid() {
 #include "city_tall.h"
 #include "city_hoods.h"
 #include "city_icon.h"
+#include "city_water.h"
 
 int bigo_pane_tint(int);      /* PARENA bigo_city_rules.prn */
 void draw_map(const RetroLightingState *lighting) {
@@ -8308,7 +8329,7 @@ void draw_map(const RetroLightingState *lighting) {
         }
     }
 
-    if (city_here()) { const float eye[3] = { rp->x, rp->y + EYE_HEIGHT, rp->z }; city_look_decor(lighting, eye); city_tall_draw(lighting, eye); city_lots_draw(lighting, eye); city_hoods_draw(lighting, eye); city_props_draw(lighting, eye); city_icon_draw(lighting, eye); }
+    if (city_here()) { const float eye[3] = { rp->x, rp->y + EYE_HEIGHT, rp->z }; city_look_decor(lighting, eye); city_tall_draw(lighting, eye); city_lots_draw(lighting, eye); city_hoods_draw(lighting, eye); city_water_things(lighting, eye); city_props_draw(lighting, eye); city_icon_draw(lighting, eye); }
 
     /* SHADER_GLASS boxes collected above: farthest first (simple painter's sort on centre
        distance to the camera), alpha-blended, depth-write off. GL state is the stock fixed-
@@ -9516,7 +9537,7 @@ static void draw_rocket_car_model(const BuggyState *b) {
 }
 
 static void draw_buggy_entity(const BuggyState *b) {
-    if (!b || !b->active) return;
+    if (!b || !b->active || b->boat) return;      /* (a boat: city_water.h) */
     PlayerState style_driver;
     memset(&style_driver, 0, sizeof(style_driver));
     style_driver.id = b->id;      /* the car's own colours. They were its driver's, so every car you got into turned into the same one (founder 2026-12-23) */
@@ -14671,7 +14692,7 @@ void draw_hud(PlayerState *p) {
         const BuggyState *car = hud_driven_buggy(p);
         const int in_rocket = (car && car->rocket);
         glColor3f(0.0f, 1.0f, 0.0f);
-        if (!(car && car->susp))   /* BIG_O's street cars have a speedo */
+        if (!(car && (car->susp || car->boat)))   /* BIG_O's street cars and boats have a speedo */
         draw_string(p->vehicle_type == VEH_HELICOPTER ? "HELI ONLINE"
                                                       : (in_rocket ? "ROCKET CAR ONLINE" : "BUGGY ONLINE"),
                     50, 112, heli_online_scale);
@@ -18552,7 +18573,7 @@ void draw_scene(PlayerState *render_p) {
         world_lighting.fog_near = 1.0e8f;
         world_lighting.fog_far = 2.0e8f;
         sky_weather_fog_on(&g_sky_weather);
-        if (city_here()) { const float eye[3] = { render_p->x, render_p->y + EYE_HEIGHT, render_p->z }; city_haze(&g_sky_weather, eye); }
+        if (city_here()) { const float eye[3] = { render_p->x, render_p->y + EYE_HEIGHT, render_p->z }; city_haze(&g_sky_weather, eye); city_water_murk(&g_sky_weather); }
     }
 
     draw_grid();
@@ -18661,6 +18682,12 @@ void draw_scene(PlayerState *render_p) {
        code must not apply it to the other bodies this same loop draws. */
     g_drawing_local_third_person = 1;
     if ((render_p->in_vehicle && render_p->vehicle_type != VEH_BUGGY) || render_p->third_person || g_cam_override.active) draw_player_3rd(render_p);
+    if (g_bigo_active && bigo_street_car_of(render_p) && bigo_street_car_of(render_p)->boat) {      /* a boat has no roof: there you stand, at the wheel */
+        const BuggyState *b = bigo_street_car_of(render_p); PlayerState at = *render_p; float a = -b->yaw * 0.0174533f, roll = b->roll * 0.0174533f;
+        at.in_vehicle = 0; at.vehicle_type = VEH_NONE; at.third_person = 1; at.crouching = 0; at.on_ground = 1; at.vx = at.vy = at.vz = 0; at.yaw = b->yaw; at.pitch = 0; at.current_weapon = WPN_KNIFE;
+        at.x = b->x - sinf(a) * 0.55f + cosf(a) * sinf(roll) * 1.2f; at.z = b->z + cosf(a) * 0.55f + sinf(a) * sinf(roll) * 1.2f; at.y = b->y - 2.0f + 0.78f;
+        draw_player_3rd(&at);
+    }
     g_drawing_local_third_person = 0;
     for(int i=0; i<MAX_CLIENTS; i++) {
         PlayerState *p = &local_state.players[i];
@@ -18677,6 +18704,7 @@ void draw_scene(PlayerState *render_p) {
     draw_shield_packs(render_p, now_ms);
     draw_shield_bubbles(render_p, now_ms);
     shard_step_and_draw(now_ms);
+    if (city_here()) { city_water_draw(&world_lighting, g_bigo.now_ms); city_water_beams(&world_lighting); }      /* what stands in the water is drawn: now the water over it */
     /* Ground fog LAST in the world pass: it is the nearest thing to the camera and it must be faded
      * by the distance fog still being on, not after it has been switched off. */
     if (weather_fog) draw_ground_fog(render_p, &g_env, now_ms);

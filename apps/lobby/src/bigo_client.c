@@ -751,12 +751,12 @@ void bigo_client_car_hud(const BigoRun *r, const ServerState *s, unsigned now_ms
         text2d_c(buf, 640, 196, 3.2f, 1.0f, 1.0f, 1.0f);   /* over the buttons */
         rect2d(538, 158, 204, 12, 0.0f, 0.0f, 0.0f, 0.6f);
         rect2d(540, 160, 200.0f * (hull < 0.0f ? 0.0f : hull > 1.0f ? 1.0f : hull), 8, hull < 0.35f ? 1.0f : 0.4f, hull < 0.35f ? 0.3f : 0.9f, 0.3f, 0.95f);
-        text2d_c(hull <= 0.25f && ((now_ms / 250u) & 1u) ? "GET OUT  F   SHE IS GOING TO BLOW" : "F  OUT   SPACE  HANDBRAKE", 640, 150, 1.4f, 0.85f, 0.85f, 0.9f);
+        text2d_c(hull <= 0.25f && ((now_ms / 250u) & 1u) ? "GET OUT  F   SHE IS GOING TO BLOW" : b->boat ? "F  OUT" : "F  OUT   SPACE  HANDBRAKE", 640, 150, 1.4f, 0.85f, 0.85f, 0.9f);
     } else if (!h->in_vehicle) {
         int near_ = 0; float bd = 14.0f * 14.0f;
         for (int i = 0; i < MAX_BUGGIES; i++) {
             const BuggyState *b = &s->buggies[i];
-            if (!b->active || !b->susp || b->health <= 0) continue;
+            if (!b->active || !(b->susp || b->boat) || b->health <= 0) continue;
             float dx = b->x - h->x, dy = b->y - h->y, dz = b->z - h->z, d2 = dx * dx + dy * dy + dz * dz;
             if (d2 >= bd) continue;
             if (b->occupant_player_id >= 0 && (!r->story.on || !r->story.traffic.d[i].man || bigo_cars_kmh(b) > traffic_take_kmh())) { if (!r->story.on) { near_ = 1; bd = d2; } continue; }

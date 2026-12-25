@@ -80,8 +80,8 @@ float bigo_story_draw_track(const BigoRun *r, unsigned now_ms, float y) {
     }
     /* what there is to do, until you have done it */
     static const struct { int bit; const char *say; } todo[] = {
-        { BIGO_DID_FARE, "DRIVE A FARE: STOP IN A RING" }, { BIGO_DID_GUN, "BUY A GUN AT A PARTY STORE" }, { BIGO_DID_LOST, "LOSE THE MEN" }, { BIGO_DID_SLEPT, "SLEEP IN YOUR OWN BED" } };
-    for (int k = 0; k < 4; k++) if (!(t->did & todo[k].bit)) {
+        { BIGO_DID_FARE, "DRIVE A FARE: STOP IN A RING" }, { BIGO_DID_GUN, "BUY A GUN AT A PARTY STORE" }, { BIGO_DID_LOST, "LOSE THE MEN" }, { BIGO_DID_SLEPT, "SLEEP IN YOUR OWN BED" }, { BIGO_DID_SWAM, "SWIM IN THE SEA: GO EAST" } };
+    for (int k = 0; k < 5; k++) if (!(t->did & todo[k].bit)) {
         if (!n++) y = gh_track_head("THINGS TO DO", "", y);
         y = gh_track_line(todo[k].say, "", y, 0.92f, 0.92f, 0.86f);
     }

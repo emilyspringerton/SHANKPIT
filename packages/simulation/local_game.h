@@ -651,7 +651,7 @@ static inline int buggy_try_exit(PlayerState *p, BuggyState *b) {
         float pz = b->z + offsets[i][1];
         float py = terrain_sample_height(&g_scene_terrain, px, pz);
         float road = b->y - (BUGGY_WHEEL_RADIUS + BUGGY_CHASSIS_CLEARANCE);   /* a car on a deck or a terrace: out onto it, not under it */
-        if (py < 0.0f) py = 0.0f;
+        if (py < phys_floor_y()) py = phys_floor_y();
         if (py < road) py = road;
         if (!heli_point_collides(px, py + 1.0f, pz)) {
             p->x = px; p->z = pz; p->y = py;
@@ -866,7 +866,12 @@ static inline void buggy_tick_all(unsigned int now_ms) {
             }
         }
         phys_set_scene(b->scene_id);
-        if (b->rally && rally_rules_installed()) {
+        if (b->boat && g_phys_boat_hook) {
+            const PlayerState *at = b->occupant_player_id >= 0 && b->occupant_player_id < MAX_CLIENTS ? &local_state.players[b->occupant_player_id] : NULL;
+            float ox = b->x, oz = b->z;
+            g_phys_boat_hook(b, at ? at->in_drive_fwd : 0.0f, at ? at->in_drive_steer : 0.0f);
+            float dx = b->x - ox, dz = b->z - oz; b->x = ox; b->z = oz; buggy_move_xz_blocked(b, dx, dz);      /* a pier is a box like any other */
+        } else if (b->rally && rally_rules_installed()) {
             /* BEDROCK RACERS rally car (rally_car.h): driven straight from the stick -- throttle/brake on the
                forward axis, steering on the strafe axis (+ = right), the handbrake on JUMP, the sequential box on
                the shift buttons. Touching a shift button hands the box to the driver for good (no menu toggle). */
@@ -2383,7 +2388,8 @@ void update_entity(PlayerState *p, float dt, void *server_context, unsigned int 
     /* Wall ride (phys_wall_ride_tick): airborne + crouch held against a wall magnets you to it and
        replaces this tick's gravity; every other state falls through to the original line. */
     int wall_riding = (p->dash_timer <= 0 && p->state == STATE_ALIVE) ? phys_wall_ride_tick(p) : 0;
-    if (p->dash_timer <= 0 && !wall_riding) p->vy -= g; 
+    p->swims = g_phys_water_hook && !p->in_vehicle && p->state == STATE_ALIVE ? g_phys_water_hook(p) : 0;
+    if (p->dash_timer <= 0 && !wall_riding && p->swims < 2) p->vy -= g; 
     p->y += p->vy;
     
     resolve_collision(p);
@@ -2672,13 +2678,13 @@ void local_update(float fwd, float str, float yaw, float pitch, int shoot, int w
                 .wants_sprint = 0
             };
             MoveWish move_wish = shankpit_move_wish_from_intent(move_intent);
-            accelerate(p0, move_wish.dir_x, move_wish.dir_z, move_wish.magnitude * MAX_SPEED, ACCEL);
+            if (p0->swims < 2) accelerate(p0, move_wish.dir_x, move_wish.dir_z, move_wish.magnitude * MAX_SPEED, ACCEL);      /* (a swimmer's way: the water hook) */
         }
     }
     
     int fresh_jump_press = (jump && !was_holding_jump);
     // --- PHASE 485: TUNED SLIDE JUMP ---
-    if (p0->state != STATE_DEAD && jump && p0->on_ground) {
+    if (p0->state != STATE_DEAD && jump && p0->on_ground && p0->swims < 2) {
         float speed = sqrtf(p0->vx*p0->vx + p0->vz*p0->vz);
         if (p0->crouching && speed > 0.5f && fresh_jump_press) {
             float boost_mult = 1.0f + (0.25f / speed);
