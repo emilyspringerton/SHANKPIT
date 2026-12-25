@@ -10,6 +10,7 @@
 #include "bigo_taxi_draw.h"
 #include "../../../packages/ui/lang.h"
 #include "../../../packages/simulation/bigo_rivals.h"
+#include "../../../packages/world/bigo_isles.h"
 #include "../../../packages/simulation/witness_ai.h"
 
 #include <SDL2/SDL.h>
@@ -665,7 +666,17 @@ int bigo_client_choice_at(const BigoRun *r, float x, float y) {
 }
 static unsigned g_raise_at;      /* the horde's prompt was last on the screen then */
 #define RAISE_Y (bigo_client_touch ? 262.0f : 186.0f)
+/* on an island's X: E digs, and how far you are with it. Where the horde's own prompt is, instead of it */
+int isle_dig_ms(void);
+static unsigned g_dig_at;
+static void draw_dig(const BigoRun *r, unsigned now_ms) {
+    const float up = RAISE_Y - 186.0f, w = gh_text_w("DIG", 2.6f), k = r->isles.dig_ms ? (float)(now_ms - r->isles.dig_ms) / (float)isle_dig_ms() : 0.0f; g_dig_at = SDL_GetTicks() | 1u;
+    float W = w + 84.0f, x = 640.0f - W * 0.5f; if (bigo_client_key_held == 'e') gh_rect(x - 4.0f, 182.0f + up, W + 8.0f, 60.0f, k_gold[0], k_gold[1], k_gold[2], 1.0f);
+    gh_panel(x, 186.0f + up, W, 52.0f); if (k > 0.0f) gh_rect(x + 3.0f, 189.0f + up, (W - 6.0f) * (k > 1.0f ? 1.0f : k), 46.0f, 0.72f, 0.16f, 0.10f, 0.85f);
+    gh_rect(x + 14.0f, 197.0f + up, 32.0f, 30.0f, k_gold[0], k_gold[1], k_gold[2], 1.0f); gh_text_c("E", x + 30.0f, 203.0f + up, 2.8f, 0.05f, 0.04f, 0.02f); gh_text("DIG", x + 60.0f, 203.0f + up, 2.6f, 1, 1, 1);
+}
 int bigo_client_key_at(const BigoRun *r, float x, float y) {
+    if (r && r->phase == BIGO_PHASE_PLAY && g_dig_at && SDL_GetTicks() - g_dig_at < 250u && x >= 520.0f && x <= 760.0f && y >= RAISE_Y - 10.0f && y <= RAISE_Y + 62.0f) return 'e';
     if (r && r->phase == BIGO_PHASE_PLAY && ((r->story.on && r->story.at != BIGO_AT_NOWHERE && bigo_story_prompt_at(x, y, SDL_GetTicks())) || (g_raise_at && SDL_GetTicks() - g_raise_at < 250u && x >= 460.0f && x <= 820.0f && y >= RAISE_Y - 8.0f && y <= RAISE_Y + 66.0f))) return 'e';
     if (r && r->phase == BIGO_PHASE_PLAY)
         for (int k = r->story.on && !bigo_job_case(r) ? 1 : 0; k < 3; k++) if (near_box(x, y, gh_slots_x(3) + (float)k * 54.0f + GH_SLOT * 0.5f, GH_SLOT_Y, GH_SLOT, GH_SLOT, 4.0f, 7.0f)) return "qeg"[k];
@@ -685,7 +696,7 @@ static void draw_end_buttons(void) {
 static void draw_cards(const BigoRun *r, const ServerState *s, unsigned now_ms) {
     rect2d(0, 0, 1280, 720, 0.0f, 0.0f, 0.02f, 0.62f);
     int draft = r->phase == BIGO_PHASE_DRAFT;
-    text2d_c(draft ? "BIG O" : r->offer_from == 1 ? "SHRINE" : r->offer_from == 2 ? "THEIR NOTES" : r->offer_from == 3 ? "BIG RIG'S SCRAP" : "LEVEL UP", 640, 640, 5.0f, k_gold[0], k_gold[1], k_gold[2]);
+    text2d_c(draft ? "BIG O" : r->offer_from == 1 ? "SHRINE" : r->offer_from == 2 ? "THEIR NOTES" : r->offer_from == 3 && r->isles.chest_ms && now_ms - r->isles.chest_ms < 30000u ? "TREASURE" : r->offer_from == 3 ? "BIG RIG'S SCRAP" : "LEVEL UP", 640, 640, 5.0f, k_gold[0], k_gold[1], k_gold[2]);
     text2d_c(draft ? "CHOOSE YOUR ULTIMATE. KILLS FILL FLOW: Q SPENDS IT AT 100 200 300"
                    : r->offer_powers ? "TWO POWERS, EACH WITH ITS PRICE. OR A PART, AND NO PRICE"
                    : "A PART FOR THE BACKPACK. IT FIRES WHEN YOU DO", 640, 596, 1.8f, 0.9f, 0.9f, 0.95f);
@@ -943,6 +954,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
     else { gh_panel(560, 672, 160, 34); gh_text_c(buf, 640, 678, 3.0f, 1.0f, 1.0f, 1.0f); }
     int hammer = r->phase == BIGO_PHASE_PLAY && (hero->current_weapon == WPN_HAMMER || hero->current_weapon == WPN_KNIFE) && !hero->in_vehicle && hero->state != STATE_DEAD, rise = 0;
     int why = bigo_run_raise_check(r, s, &rise);
+    if (r->isles.on_x && r->phase == BIGO_PHASE_PLAY) { draw_dig(r, now_ms); hammer = 0; }
     if (hammer) draw_raise(r, why, rise);
     if (r->phase == BIGO_PHASE_PLAY && r->launcher && hero->current_weapon == WPN_MISSILE && !hero->in_vehicle && hero->state != STATE_DEAD) {   /* the jets' tank, beside the crosshair; the mark is where Pharah's would end */
         float left = bigo_run_jet_left(r), low = left < 0.2f ? 1.0f : 0.0f;
@@ -977,7 +989,8 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
     if (c) {   /* where, and who else is */
         char under[48];
         int bx = bigo_city_block_of(c, hero->x), bz = bigo_city_block_of(c, hero->z);
-        gh_map_begin(c, hero->x, hero->z, hero->yaw, 260.0f);
+        const int out = c->isles && hero->x > (float)((c->coast + 1) * c->pitch); static float reach = 260.0f; reach += ((out ? 560.0f : 260.0f) - reach) * 0.06f; if (reach < 262.0f) reach = 260.0f;      /* at sea it shows more of it */
+        gh_map_begin(c, hero->x, hero->z, hero->yaw, reach);
         if (story) bigo_story_draw_map(r, s, c, now_ms);
         bigo_taxi_draw_map(r, c, now_ms); bigo_job_draw_map(r, c, now_ms);
         for (int k = 0; k < c->pickup_count; k++) {
@@ -1013,7 +1026,11 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         if (bigo_duck_fighting(&r->duck)) { gh_map_dot(r->duck.x, r->duck.z, 7.0f, 0.10f, 0.10f, 0.14f, 1); gh_map_dot(r->duck.x, r->duck.z, 4.6f, 0.97f, 0.96f, 0.92f, 1); }
         if (r->duck.blade) { float cr, cg, cb; bigo_blade_rgb(r->duck.blade, &cr, &cg, &cb); gh_map_dot(r->duck.chair_x, r->duck.chair_z, 5.0f, cr, cg, cb, 1); }
         if (r->launcher_drop.strain) gh_map_dot(r->launcher_drop.x, r->launcher_drop.z, 3.2f, 1.0f, 0.45f, 0.2f, 1);
-        snprintf(under, sizeof under, "%s", bigo_city_district_name(bigo_city_district_of(c, bx, bz)));
+        for (int k = 0; k < r->isles.bottles; k++) gh_map_dot(r->isles.bottle[k].x, r->isles.bottle[k].z, 2.4f, 0.45f, 1.0f, 0.62f, 0);
+        if (bigo_treasure_mapped(&r->isles)) gh_map_x(r->isles.map_x, r->isles.map_z, 6.5f + 0.8f * sinf((float)now_ms * 0.005f), 0.95f, 0.16f, 0.10f);
+        else if (r->isles.at && !bigo_treasure_done(&r->isles, r->isles.at) && hypotf(r->isles.x - hero->x, r->isles.z - hero->z) < 90.0f) gh_map_x(r->isles.x, r->isles.z, 6.0f, 0.95f, 0.16f, 0.10f);      /* you can see it from here */
+        const BigoIsle *isle = out ? bigo_isle_near(c, hero->x, hero->z) : NULL;
+        if (isle) { BigoIsle q = *isle; bigo_isle_name(&q, under, (int)sizeof under); } else snprintf(under, sizeof under, "%s", bigo_city_district_name(bigo_city_district_of(c, bx, bz)));
         gh_map_end(under);
     }
     if (!bigo_duck_fighting(&r->duck)) draw_rig_bar(r, now_ms);
@@ -1064,7 +1081,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         bigo_run_card_status(r, s, BIGO_CARD_BORROWED_TIME, now_ms, buf, (int)sizeof buf);
         text2d_c(buf, 640, 360, 3.0f, 1.0f, 0.85f, 0.4f);
     }
-    if (r->phase == BIGO_PHASE_PLAY && c->kind && !story) {   /* where you are: the first five seconds of it that you can see */
+    if (r->phase == BIGO_PHASE_PLAY && c->kind && !story && !(r->isles.at && now_ms - r->isles.at_ms < 4800u)) {   /* where you are: the first five seconds of it that you can see */
         const int shown = (int)(now_ms - r->start_ms); char name[48];
         if (shown >= 0 && shown < 4800) {
             float a = shown < 400 ? (float)shown / 400.0f : 1.0f;
@@ -1072,6 +1089,11 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
             rect2d(640 - 250, 552, 500, 96, 0.02f, 0.03f, 0.05f, 0.42f * a);
             text2d_c(name, 640, 606, 4.2f, 0.98f * a, 0.94f * a, 0.84f * a); text2d_c(bigo_city_kind_label(c->kind), 640, 562, 1.9f, k_gold[0] * a, k_gold[1] * a, k_gold[2] * a);
         }
+    }
+    if (r->phase == BIGO_PHASE_PLAY && c && c->isles && r->isles.at) {      /* land */
+        const int shown = (int)(now_ms - r->isles.at_ms); const BigoIsle *q = shown >= 0 && shown < 3800 ? bigo_isle(c, r->isles.a, r->isles.b) : NULL;
+        if (q) { char name[48]; BigoIsle k = *q; bigo_isle_name(&k, name, (int)sizeof name); float a = shown < 300 ? (float)shown / 300.0f : 1.0f;
+            rect2d(640 - 250, 552, 500, 96, 0.02f, 0.03f, 0.05f, 0.42f * a); text2d_c(name, 640, 606, 4.2f, 0.98f * a, 0.94f * a, 0.84f * a); text2d_c(bigo_isle_label(k.kind), 640, 562, 1.9f, k_gold[0] * a, k_gold[1] * a, k_gold[2] * a); }
     }
     if (now_ms < r->will_until_ms) text2d_c("UNBREAKABLE", 640, 470, 2.0f, 1.0f, 0.95f, 0.6f);
     if (r->phase == BIGO_PHASE_DEAD && story) bigo_story_draw_dead(r, now_ms);

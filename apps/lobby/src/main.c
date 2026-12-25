@@ -5385,7 +5385,7 @@ static int bigo_city_apply(float x, float z, int stream) {
 }
 
 int bigo_director_kill_memory_ms(void);   /* PARENA, bigo_run_rules.c */
-static int bigo_floor_hook(float x, float z, float *y) { return bigo_city_street_y(&g_bigo_city, x, z, y); }
+static int bigo_floor_hook(float x, float z, float *y) { return bigo_city_stand_y(&g_bigo_city, x, z, y); }
 static int bigo_route_hook(float fx, float fy, float fz, float tx, float tz, float *wx, float *wz) {
     const PlayerState *h = &local_state.players[0]; int you = fabsf(h->x - tx) + fabsf(h->z - tz) < 1.0f;      /* (whose height counts where the highway runs under a street) */
     return bigo_city_route(&g_bigo_city, fx, fy, fz, tx, you ? h->y : 1e9f, tz, wx, wz);
@@ -5594,6 +5594,13 @@ static void bigo_frame_heard(unsigned now_ms, int shots_were, int packs_were) {
             #undef WET
         }
     }
+    {   /* a spade in the sand, a lid, a cork */
+        static unsigned dig, chest, map_; static int strokes; const BigoIsles *q = &g_bigo.isles; const PlayerState *lp = &local_state.players[0];
+        if (q->dig_ms != dig) { dig = q->dig_ms; strokes = 0; }
+        if (dig && now_ms >= dig && (int)((now_ms - dig) / 430u) >= strokes) { strokes++; audio_play_tone(84 + 13 * (strokes % 3), 90, 0.30f); audio_play_tone(1700 + 240 * (strokes % 2), 35, 0.05f); }
+        if (q->chest_ms != chest) { chest = q->chest_ms; if (chest && now_ms - chest < 400u) audio_play_taxi(2, lp->x, lp->y, lp->z, lp->x, lp->y, lp->z, 0.0f); }
+        if (q->map_ms != map_) { map_ = q->map_ms; if (map_ && now_ms - map_ < 400u) { audio_play_tone(880, 90, 0.16f); audio_play_tone(1320, 170, 0.14f); } }
+    }
     {   static unsigned heard;           /* the guards at the office */
         if (g_bigo.office.on && g_bigo.office.shot_ms != heard) { heard = g_bigo.office.shot_ms; const PlayerState *lp = &local_state.players[0]; if (heard) audio_play_weapon(WPN_MAGNUM, g_bigo.office.shot_x, g_bigo.office.shot_y, g_bigo.office.shot_z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f); }
     }
@@ -5626,7 +5633,7 @@ static void bigo_frame(unsigned now_ms) {
     if (getenv("SHANKPIT_BIGO_DEBUG")) {   /* the jets, and what has the car: twice a second */
         static unsigned next = 0, frames = 0; frames++;
         if (now_ms >= next) {
-            if (next && (g_bigo.jet_want || g_bigo.car_throw.state))
+            if (next && (g_bigo.jet_want || g_bigo.car_throw.state || getenv("SHANKPIT_BIGO_FRAMES")))
                 SDL_Log("BIG_O: jets %d fuel %.0f%% y %.1f vy %.2f ground %d; car throw %d; %u frames in 0.5 s", g_bigo.jet_on, (double)(100.0f * bigo_run_jet_left(&g_bigo)), h->y, h->vy, h->on_ground, g_bigo.car_throw.state, frames);
             next = now_ms + 500u; frames = 0;
         }
@@ -7887,6 +7894,7 @@ void draw_grid() {
 #include "city_hoods.h"
 #include "city_icon.h"
 #include "city_water.h"
+#include "city_isles.h"
 
 int bigo_pane_tint(int);      /* PARENA bigo_city_rules.prn */
 void draw_map(const RetroLightingState *lighting) {
@@ -8329,7 +8337,7 @@ void draw_map(const RetroLightingState *lighting) {
         }
     }
 
-    if (city_here()) { const float eye[3] = { rp->x, rp->y + EYE_HEIGHT, rp->z }; city_look_decor(lighting, eye); city_tall_draw(lighting, eye); city_lots_draw(lighting, eye); city_hoods_draw(lighting, eye); city_water_things(lighting, eye); city_props_draw(lighting, eye); city_icon_draw(lighting, eye); }
+    if (city_here()) { const float eye[3] = { rp->x, rp->y + EYE_HEIGHT, rp->z }; city_look_decor(lighting, eye); city_tall_draw(lighting, eye); city_lots_draw(lighting, eye); city_hoods_draw(lighting, eye); city_water_things(lighting, eye); city_isles_things(lighting, eye); city_props_draw(lighting, eye); city_isles_far(lighting, eye); city_icon_draw(lighting, eye); }
 
     /* SHADER_GLASS boxes collected above: farthest first (simple painter's sort on centre
        distance to the camera), alpha-blended, depth-write off. GL state is the stock fixed-
@@ -18704,7 +18712,7 @@ void draw_scene(PlayerState *render_p) {
     draw_shield_packs(render_p, now_ms);
     draw_shield_bubbles(render_p, now_ms);
     shard_step_and_draw(now_ms);
-    if (city_here()) { city_water_draw(&world_lighting, g_bigo.now_ms); city_water_beams(&world_lighting); }      /* what stands in the water is drawn: now the water over it */
+    if (city_here()) { city_water_draw(&world_lighting, g_bigo.now_ms); city_water_beams(&world_lighting); city_isles_glow(&world_lighting); }      /* what stands in the water is drawn: now the water over it */
     /* Ground fog LAST in the world pass: it is the nearest thing to the camera and it must be faded
      * by the distance fog still being on, not after it has been switched off. */
     if (weather_fog) draw_ground_fog(render_p, &g_env, now_ms);
@@ -22711,7 +22719,7 @@ int main(int argc, char* argv[]) {
                 }
                 if (g_bigo_active && g_bigo.story.on && !sc && g_bigo.story.at != BIGO_AT_NOWHERE) ability = 0;       /* E is the bed's here, or the counter's */
                 if (g_bigo_active) {   /* E with the knife or the hammer raises your horde here (not the storm charges, not the mini tower) */
-                    static int held = 0;
+                    static int held = 0; if (!sc && g_bigo.isles.on_x) { if (ability && !held) bigo_treasure_use(&g_bigo, &local_state, SDL_GetTicks()); held = ability; ability = 0; }      /* on an X E digs */
                     int hammer = !sc && (dp->current_weapon == WPN_HAMMER || dp->current_weapon == WPN_KNIFE);
                     if (hammer && ability && !held) bigo_run_raise_horde(&g_bigo, &local_state, SDL_GetTicks());
                     g_tape_raise = hammer && ability;

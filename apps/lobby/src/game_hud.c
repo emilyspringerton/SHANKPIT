@@ -2,6 +2,7 @@
 #include "game_hud.h"
 #include "../../../packages/world/bigo_ground.h"
 #include "../../../packages/world/bigo_water.h"
+#include "../../../packages/world/bigo_isles.h"
 #include "hero_client.h"
 #include "../../../packages/ui/lang.h"
 #include <SDL2/SDL.h>
@@ -107,6 +108,7 @@ void gh_unit(const GhUnit *u, float x, float y) {
 
 /* ---- the map ---- */
 static float g_mx, g_mz, g_mk, g_myaw;
+static void map_isles(const BigoCity *c, float reach);
 void gh_map_begin(const BigoCity *c, float x, float z, float yaw, float reach) {
     g_mx = x; g_mz = z; g_mk = GH_MAP_R / reach; g_myaw = yaw;
     fan(GH_MAP_X, GH_MAP_Y, GH_MAP_R, 0.13f, 0.12f, 0.13f, 0.92f);
@@ -119,6 +121,7 @@ void gh_map_begin(const BigoCity *c, float x, float z, float yaw, float reach) {
             if (k) glColor4f(0.13f, 0.34f, 0.50f, 0.97f); else glColor4f(0.60f, 0.53f, 0.38f, 0.95f);
             float a = acosf(at / R); glBegin(GL_TRIANGLE_FAN); for (int i = 0; i <= 28; i++) { float e = -a + 2.0f * a * (float)i / 28.0f; glVertex2f(GH_MAP_X + cosf(e) * R, GH_MAP_Y + sinf(e) * R); } glEnd();
         }
+        if (c->isles) map_isles(c, reach);
         BigoPier p; for (int j = (int)floorf((z - reach) / pitch) - 1; (float)j * pitch < z + reach; j++) if (bigo_pier(c, j, &p)) {
             float u0 = (p.x0 - x) * g_mk, u1 = (p.x1 - x) * g_mk, v = -(p.z - z) * g_mk, h = p.wide * 0.5f * g_mk, m = R * R - (fabsf(v) + h) * (fabsf(v) + h); if (m <= 0) continue; m = sqrtf(m); if (u0 < -m) u0 = -m; if (u1 > m) u1 = m; if (u1 > u0) gh_rect(GH_MAP_X + u0, GH_MAP_Y + v - h, u1 - u0, 2 * h, 0.55f, 0.46f, 0.34f, 1);
         }
@@ -142,6 +145,33 @@ void gh_map_begin(const BigoCity *c, float x, float z, float yaw, float reach) {
                 glEnd();
             }
         }
+    }
+}
+void gh_map_x(float x, float z, float size, float r, float g, float b) {
+    float dx = (x - g_mx) * g_mk, dy = -(z - g_mz) * g_mk, d = sqrtf(dx * dx + dy * dy), rim = GH_MAP_R - size - 1.0f; if (d > rim) { dx *= rim / d; dy *= rim / d; } dx += GH_MAP_X; dy += GH_MAP_Y;
+    for (int p = 0; p < 2; p++) for (int s = -1; s <= 1; s += 2) { float w = p ? size * 0.22f : size * 0.42f, l = p ? size * 0.80f : size, e = (float)s; if (p) glColor4f(r, g, b, 1); else glColor4f(0, 0, 0, 0.85f); glBegin(GL_QUADS); glVertex2f(dx - l - w, dy - e * l + e * w); glVertex2f(dx - l + w, dy - e * l - e * w); glVertex2f(dx + l + w, dy + e * l - e * w); glVertex2f(dx + l - w, dy + e * l + e * w); glEnd(); }
+}
+/* a triangle of the map, as much of it as is inside the circle */
+static void map_tri(const float t[3][2]) {
+    float p[40][2], q[40][2]; int n = 3; memcpy(p, t, 3 * sizeof p[0]); const float R = GH_MAP_R - 0.5f;
+    for (int k = 0; k < 28 && n > 2; k++) {
+        float a = 0.2243995f * (float)k, cx = cosf(a), cy = sinf(a); int m = 0;
+        for (int i = 0; i < n; i++) { const float *A = p[i], *B = p[(i + 1) % n]; float da = A[0] * cx + A[1] * cy - R, db = B[0] * cx + B[1] * cy - R; if (da <= 0 && m < 39) { q[m][0] = A[0]; q[m++][1] = A[1]; } if (da * db < 0 && m < 39) { float u = da / (da - db); q[m][0] = A[0] + (B[0] - A[0]) * u; q[m++][1] = A[1] + (B[1] - A[1]) * u; } }
+        n = m; memcpy(p, q, (size_t)n * sizeof p[0]);
+    }
+    if (n < 3) return; glBegin(GL_TRIANGLE_FAN); for (int i = 0; i < n; i++) glVertex2f(GH_MAP_X + p[i][0], GH_MAP_Y + p[i][1]); glEnd();
+}
+static void map_isles(const BigoCity *c, float reach) {
+    static const float GREEN[BIGO_ISLES][3] = { { 0.52f, 0.56f, 0.30f }, { 0.36f, 0.50f, 0.26f }, { 0.20f, 0.36f, 0.20f }, { 0.44f, 0.50f, 0.28f }, { 0.44f, 0.44f, 0.41f }, { 0.38f, 0.42f, 0.32f }, { 0.27f, 0.25f, 0.27f } };
+    int a, b; bigo_isle_cell(c, g_mx, g_mz, &a, &b);
+    for (int j = b - 1; j <= b + 1; j++) for (int i = a - 1; i <= a + 1; i++) {
+        const BigoIsle *at = bigo_isle(c, i, j); if (!at) continue; BigoIsle q = *at; float dx = q.x - g_mx, dz = q.z - g_mz; if (dx * dx + dz * dz > (reach + q.reach) * (reach + q.reach)) continue;
+        for (int pass = 0; pass < (q.kind == BIGO_ISLE_CRATER ? 3 : 2); pass++) {
+            const float *g = GREEN[q.kind]; if (pass == 0) glColor4f(0.72f, 0.63f, 0.44f, 1); else if (pass == 1) glColor4f(g[0], g[1], g[2], 1); else glColor4f(0.13f, 0.34f, 0.50f, 1);
+            for (int k = 0; k < 40; k++) { float t[3][2] = { { dx * g_mk, -dz * g_mk } }; for (int e = 0; e < 2; e++) { float w = 0.1570796f * (float)(k + e), cs = cosf(w), sn = sinf(w), r = pass == 2 ? q.r * 0.34f : bigo_isle_rim(&q, cs, sn) - (pass ? 26.0f : 0.0f); if (r < 0) r = 0; t[1 + e][0] = (dx + cs * r) * g_mk; t[1 + e][1] = -(dz + sn * r) * g_mk; } map_tri(t); }
+        }
+        if (q.kind == BIGO_ISLE_CRATER) { float w = 20.0f, R = q.r * 1.12f, sx = -q.gap_z * w, sz = q.gap_x * w, ex = dx + q.gap_x * R, ez = dz + q.gap_z * R, t[2][3][2] = { { { (dx + sx) * g_mk, -(dz + sz) * g_mk }, { (dx - sx) * g_mk, -(dz - sz) * g_mk }, { (ex + sx) * g_mk, -(ez + sz) * g_mk } }, { { (dx - sx) * g_mk, -(dz - sz) * g_mk }, { (ex - sx) * g_mk, -(ez - sz) * g_mk }, { (ex + sx) * g_mk, -(ez + sz) * g_mk } } }; map_tri(t[0]); map_tri(t[1]); }
+        {   float x0 = (q.jx0 - g_mx) * g_mk, x1 = (q.jx1 - g_mx) * g_mk, y = -(q.jz - g_mz) * g_mk, h = q.jwide * 0.5f * g_mk; if (h < 1.0f) h = 1.0f; float t[2][3][2] = { { { x0, y - h }, { x1, y - h }, { x1, y + h } }, { { x0, y - h }, { x1, y + h }, { x0, y + h } } }; glColor4f(0.46f, 0.36f, 0.26f, 1); map_tri(t[0]); map_tri(t[1]); }
     }
 }
 void gh_map_dot(float x, float z, float size, float r, float g, float b, int clamp) {

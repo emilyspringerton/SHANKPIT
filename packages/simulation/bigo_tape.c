@@ -140,6 +140,12 @@ static const TapeField TAXI[] = {
     I(last), I(last_xp), I(last_mood), I(last_ago),
 };
 #undef S
+#define S BigoIsles
+static const TapeField ISLE[] = {
+    I(at), I(kind), I(ring), I(a), I(b), MS(at_ms), I(on_x), MS(dig_ms), PUT(x), PUT(y), PUT(z), MS(chest_ms), PUT(cx), PUT(cy), PUT(cz), ANG(cyaw), I(cash), I(gun),
+    I(map), I(map_a), I(map_b), PUT(map_x), PUT(map_z), INTS(dug, BIGO_DUG_MAX), I(dug_n), INTS(drunk, 32), I(drunk_n), I(guards),
+};
+#undef S
 typedef struct { int on; WitnessAiPheromoneView v; } Scent;
 #define S Scent
 static const TapeField SCENT[] = { AT(v.x), AT(v.y), AT(v.z), SHS(v.spin), I(on), I(v.landed), SHS(v.age_s), SHS(v.detect_radius) };
@@ -165,7 +171,7 @@ static const TapeField RUN[] = {
 };
 #undef S
 #define N(a) (int)(sizeof a / sizeof *a)
-enum { T_HERO, T_BODY, T_CAR, T_SHOT, T_RUN, T_ALLY, T_BUG, T_RIVAL, T_STRAND, T_LUMP, T_THROW, T_TOSS, T_FX, T_PACK, T_SCENT, T_SKY, T_RIG, T_DUCK, T_EGG, T_SPIT, T_TAXI, T_FARE, T_ALL };
+enum { T_HERO, T_BODY, T_CAR, T_SHOT, T_RUN, T_ALLY, T_BUG, T_RIVAL, T_STRAND, T_LUMP, T_THROW, T_TOSS, T_FX, T_PACK, T_SCENT, T_SKY, T_RIG, T_DUCK, T_EGG, T_SPIT, T_TAXI, T_FARE, T_ISLE, T_ALL };
 static const TapeTable TABLES[T_ALL] = {
     { "hero", 1, 1, HERO, N(HERO), NULL },             { "body", MAX_CLIENTS, 0, BODY, N(BODY), "active" },
     { "car", MAX_BUGGIES, 0, CAR, N(CAR), "active" },  { "shot", MAX_PROJECTILES, 0, SHOT, N(SHOT), "active" },
@@ -179,6 +185,7 @@ static const TapeTable TABLES[T_ALL] = {
     { "duck", 1, 0, DUCK, N(DUCK), "state" },          { "egg", BIGO_EGGS_MAX, 0, EGG, N(EGG), "state" },
     { "spit", BIGO_SPITS_MAX, 0, SPIT, N(SPIT), "on" },
     { "taxi", 1, 0, TAXI, N(TAXI), NULL },             { "fare", BIGO_FARES_MAX, 0, FARE, N(FARE), "state" },
+    { "isle", 1, 0, ISLE, N(ISLE), NULL },
 };
 enum { E_BUILT, E_HIT, E_BLAST, E_BOOM, E_TOOK, E_REFLUX, E_ALL };
 #define P TAPE_PLACE
@@ -250,7 +257,7 @@ int bigo_tape_start(const char *dir, unsigned seed, int kind, const char *who, u
     char when[32] = "0";
     if (lt) strftime(when, sizeof when, "%Y%m%d_%H%M%S", lt);
     snprintf(R.path, sizeof R.path, "%.64s/%s_%08x.tape", dir, when, seed);
-    snprintf(head, sizeof head, "game BIG_O\nseed %08x\nkind %d\nsea %u\nbegan %lld\nwho %.32s\ntick_ms 16\n", seed, kind, now_ms % 3600000u, (long long)t, who);      /* sea: where in their hour the waves are */
+    snprintf(head, sizeof head, "game BIG_O\nseed %08x\nkind %d\nsea %u\nisles 1\nbegan %lld\nwho %.32s\ntick_ms 16\n", seed, kind, now_ms % 3600000u, (long long)t, who);      /* sea: where in their hour the waves are */
     if (!tape_out_open(&R.out, R.path, TABLES, T_ALL, EVENTS, E_ALL, head, now_ms)) { printf("[TAPE] cannot write %s: this run is not recorded\n", R.path); return 0; }
     R.on = 1; R.seed = seed; R.now_ms = now_ms; R.reflux = reflux_host_total_dispatched();
     reflux_host_dispatch(tape_act_started(), (int)seed, 0, 0);
@@ -310,6 +317,7 @@ void bigo_tape_world(const ServerState *s, const BigoRun *r, const BigoCity *c, 
     for (int i = 0; i < BIGO_SPITS_MAX; i++) ROW(T_SPIT, i, &r->duck.spits[i], NULL);
     ROW(T_TAXI, 0, &r->taxi, NULL);
     for (int i = 0; i < BIGO_FARES_MAX; i++) ROW(T_FARE, i, &r->taxi.fare[i], NULL);
+    ROW(T_ISLE, 0, &r->isles, NULL);
 #undef ROW
     if (r->phase != BIGO_PHASE_DEAD) R.dead_ms = 0; else if (!R.dead_ms) R.dead_ms = R.now_ms;
     if (o->failed) { bigo_tape_stop(r, BIGO_TAPE_DISK); return; }
@@ -345,7 +353,7 @@ int bigo_tape_open(const char *path, unsigned *seed) {
     reflux_host_dispatch(tape_act_played(), (int)*seed, 0, 0);
     return 1;
 }
-int bigo_tape_kind(void) { const char *k = g_open ? tape_in_head(&Q, "kind") : NULL, *w; int kind = k && *k ? atoi(k) : 0; w = g_open ? tape_in_head(&Q, "sea") : NULL; return kind | (w && *w ? 0 : BIGO_KIND_DRY); }      /* (one that does not say is from before there were kinds, or before there was water) */
+int bigo_tape_kind(void) { const char *k = g_open ? tape_in_head(&Q, "kind") : NULL, *w; int kind = k && *k ? atoi(k) : 0; w = g_open ? tape_in_head(&Q, "sea") : NULL; if (!w || !*w) return kind | BIGO_KIND_DRY; w = tape_in_head(&Q, "isles"); return kind | (w && *w ? 0 : BIGO_KIND_NO_ISLES); }      /* (one that does not say is from before there were kinds, or before there was water) */
 unsigned bigo_tape_sea_ms(int at_ms) { const char *w = g_open ? tape_in_head(&Q, "sea") : NULL; return ((w && *w ? (unsigned)strtoul(w, NULL, 10) : 0u) + (unsigned)(at_ms > 0 ? at_ms : 0)) % 3600000u; }
 void bigo_tape_close(void) { if (!g_open) return; g_open = 0; tape_in_close(&Q); witness_ai_puppets(0); }
 
@@ -456,6 +464,8 @@ int bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoC
     ROW(T_TAXI, 0, &r->taxi, NULL);
     if (r->taxi.riding < 0 || r->taxi.riding > BIGO_FARES_MAX) r->taxi.riding = 0;
     for (int i = 0; i < BIGO_FARES_MAX; i++) { BigoFare *f = &r->taxi.fare[i]; ROW(T_FARE, i, f, NULL); if (f->state < 0 || f->state > BIGO_FARE_LEAVES) f->state = 0; if (f->tier < 1 || f->tier > 3) f->tier = 1; }
+    ROW(T_ISLE, 0, &r->isles, NULL);
+    {   BigoIsles *t = &r->isles; if (t->kind < 0 || t->kind >= BIGO_ISLES || t->a < 0) t->at = 0; if (t->dug_n < 0) t->dug_n = 0; if (t->drunk_n < 0) t->drunk_n = 0; }
 #undef ROW
     return !tape_in_over(&Q);
 }

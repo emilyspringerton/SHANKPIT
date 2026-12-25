@@ -51,7 +51,7 @@ static void tape_on_boom(float x, float y, float z, float radius, int weapon) { 
 static const BigoTapeStage TAPE_STAGE = { tape_on_built, tape_on_hit, tape_on_blast, tape_on_boom };
 
 /* the waves as they were: the boats and the swimmer on the tape are where these put them */
-static void tape_sea(int at_ms) { g_bigo.sea.on = g_bigo_city.coast || g_bigo_city.canal; g_bigo.sea.sec = (double)bigo_tape_sea_ms(at_ms) * 0.001; }
+static void tape_sea(int at_ms) { g_bigo.sea.on = g_bigo_city.coast || g_bigo_city.canal; g_bigo.sea.sec = (double)bigo_tape_sea_ms(at_ms) * 0.001; if (g_bigo_city.isles) bigo_treasure_bottles(&g_bigo.isles, &g_bigo_city, local_state.players[0].x, local_state.players[0].z); }
 
 static void runs_open_list(void); static void run_seen_keep(const char *file, int ms); static void run_picture_forget(const char *file);
 static void broadcast_set(int on);

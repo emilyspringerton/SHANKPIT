@@ -1,6 +1,7 @@
 /* bigo_water.c -- see bigo_water.h. */
 #include "bigo_water.h"
 #include "bigo_ground.h"
+#include "bigo_isles.h"
 #include "bigo_city_emit.h"
 #include "../simulation/ocean.h"
 
@@ -52,7 +53,7 @@ float bigo_shore_y(const BigoCity *c, float x, float z) {
         float a = (float)(city_hash(c->seed, 31, k, 0x5EA1u) % 201u) * 0.01f - 1.0f, b = (float)(city_hash(c->seed, 31, k + 1, 0x5EA1u) % 201u) * 0.01f - 1.0f;
         d += w * (float)water_shore_wander_cu() * 0.01f * (a + (b - a) * t);
     }
-    if (d >= len) return (float)water_bed_cu() * 0.01f;
+    if (d >= len) return c->isles ? bigo_isle_land(c, x, z) : (float)water_bed_cu() * 0.01f;
     int k = (int)floorf(d); float y0 = (float)water_shore_cu(k) * 0.01f, y1 = (float)water_shore_cu(k + 1) * 0.01f;
     return y0 + (y1 - y0) * (d - (float)k);
 }
@@ -84,12 +85,22 @@ int bigo_water_shut(const BigoCity *c, float x, float z) {
     BigoPier p; if (!bigo_pier(c, (int)floorf(z / P), &p)) return 0;
     float in = (z - p.z) * (float)p.way - p.wide * 0.5f; return x > p.sx0 && x < p.sx0 + 11.0f && in > 0.0f && in < 5.0f;
 }
+int isle_boats(int);
 int bigo_moorings(const BigoCity *c, int bx, int bz, BigoMooring *out, int max) {
     int n = 0;
     #define KEY(K) (0xB0000000u | ((unsigned)(bx + 512) & 1023u) << 16 | ((unsigned)(bz + 512) & 1023u) << 6 | (unsigned)(K))
     if (c->coast > 0 && bx == c->coast) {
         BigoPier p; if (!bigo_pier(c, bz, &p)) return 0;
         for (int k = 0; k < water_boats(BIGO_WATER_SEA) && n < max; k++) { BigoMooring *m = &out[n]; m->key = KEY(k); m->where = BIGO_WATER_SEA; m->x = p.sx1 + 9.0f + 16.0f * (float)k; m->z = p.z + (float)p.way * (p.wide * 0.5f + 4.6f); m->yaw = 270.0f; n++; }      /* noses out to sea */
+    } else if (c->isles && bx > c->coast) {      /* at a jetty, noses out toward the city */
+        int a, b; float P = (float)c->pitch; bigo_isle_cell(c, ((float)bx + 0.5f) * P, ((float)bz + 0.5f) * P, &a, &b); 
+        for (int e = 0; e < 2; e++) {      /* (its jetty may reach into the cell before) */
+        const BigoIsle *q = bigo_isle(c, a + e, b); if (!q) continue;
+        for (int k = 0; k < isle_boats(q->kind) && n < max; k++) {
+            float x = q->jx0 + 8.0f + 14.0f * (float)k, z = q->jz + (float)q->jway * (q->jwide * 0.5f + 4.6f); if ((int)floorf(x / P) != bx || (int)floorf(z / P) != bz) continue;
+            BigoMooring *m = &out[n]; m->key = KEY(16 + e * 8 + k); m->where = BIGO_WATER_SEA; m->x = x; m->z = z; m->yaw = 90.0f; n++;
+        }
+        }
     } else if (c->canal) for (int k = 0; k < 1; k++) {      /* the canal at this block's west side */
         BigoSteps s; if (!bigo_canal_steps(c, bx, bz, &s)) continue;
         for (int q = 0; q < water_boats(BIGO_WATER_CANAL) && n < max; q++) { BigoMooring *m = &out[n]; m->key = KEY(8 + q); m->where = BIGO_WATER_CANAL; m->x = (s.x0 + s.x1) * 0.5f - (float)s.side * 4.9f; m->z = s.z0 + (s.z1 - s.z0) * 0.55f + 12.0f * (float)q; m->yaw = city_hash(c->seed, bx, bz, 0xB0A7u) & 1u ? 0.0f : 180.0f; n++; }
@@ -115,7 +126,7 @@ static void slope(Emit *e, float x0, float z0, float x1, float z1, float y0, flo
     city_box(e, (x0 + x1) * 0.5f, y0 + rise * 0.5f, (z0 + z1) * 0.5f, ax ? z1 - z0 : x1 - x0, rise, ax ? x1 - x0 : z1 - z0, r, g, b, mat, 1, rot[dir]);
 }
 void bigo_emit_shore(Emit *e, int bx, int bz) {
-    BigoCity *c = e->c; if (bx != c->coast) return;
+    BigoCity *c = e->c; if (bx != c->coast) { if (c->isles) bigo_emit_isles(e, bx, bz); return; }
     BigoPier p;
     if (bigo_pier(c, bz, &p)) {
         float L = p.x1 - p.x0, hw = p.wide * 0.5f, T = 0.9f;

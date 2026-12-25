@@ -265,7 +265,7 @@ static void look(BigoRun *r, const ServerState *s, const BigoCity *city, unsigne
         in_frame(&q.at, h->x, h->z, &u, &v);
         if (u > t->home_u0 && u < t->home_u1 && v > t->home_v0 && v < t->home_v1 && fabsf(h->y - q.at.oy) < 8.0f) { t->at = BIGO_AT_BED; return; }
     }
-    t->what = -1; t->sign = shop_here(city, h->x, h->y, h->z, &t->what);
+    t->what = -1; t->sign = r->isles.at && r->isles.kind == BIGO_ISLE_HAVEN ? (bigo_isle_hall(bigo_isle(city, r->isles.a, r->isles.b), h->x, h->y, h->z) ? BIGO_SIGN_PARTY : 0) : shop_here(city, h->x, h->y, h->z, &t->what);
     if (t->sign) t->at = BIGO_AT_SHOP;
 }
 
@@ -307,7 +307,8 @@ void bigo_story_start(BigoRun *r, ServerState *s, const BigoCity *city, const ch
             else if (!strcmp(key, "fares")) t->fares = i;
             else if (!strcmp(key, "deaths")) t->deaths = i;
             else if (!strcmp(key, "hunted")) t->hunted = i > 5 ? 5 : i;
-            else if (!strcmp(key, "did")) t->did = i & 31;
+            else if (!strcmp(key, "did")) t->did = i & 63;
+            else if (!strcmp(key, "dug")) { if (r->isles.dug_n < BIGO_DUG_MAX) r->isles.dug[r->isles.dug_n++] = v; }
             else if (!strcmp(key, "job")) t->job.next = i < job_count() ? i : job_count();
             else if (!strcmp(key, "jobday")) t->job.day = i > 99999 ? 0 : i;
             else if (!strcmp(key, "car")) t->own_kind = i < street_car_kinds() ? i : 0;
@@ -328,5 +329,6 @@ int bigo_story_save(const BigoRun *r, const ServerState *s, char *out, int n) {
     const BigoStory *t = &r->story;
     int w = snprintf(out, (size_t)n, "story 1\nmoney %d\nowns %u\nday %d\nminute %d\nfares %d\ndeaths %d\nhunted %d\nlegend %d\ndid %d\ncar %d\npaint %d\njob %d\njobday %d\n", t->money, t->owns, t->day,
                      day_night_clock_minute_of_day(&s->story_clock), t->fares, t->deaths, t->hunted, r->legend, t->did, t->own_kind, t->own_livery, t->job.next, t->job.day);
+    for (int k = 0; k < r->isles.dug_n && k < BIGO_DUG_MAX && w > 0 && w < n; k++) w += snprintf(out + w, (size_t)(n - w), "dug %u\n", r->isles.dug[k]);
     return w > 0 && w < n ? w : 0;
 }

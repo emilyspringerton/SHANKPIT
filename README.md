@@ -201,6 +201,8 @@ The same engine, city and fighting as ARCADE below, without the run: no draft, n
   behind it is a shell, there are no stairs, and what they do is not on a run's tape.
 - **The sea:** the city ends at the water, some 2,500 units (a minute's run) east of home, or a drive down any street that way: a promenade, a
   beach, piers with boats, a lighthouse. It is the fifth of the THINGS TO DO. Under water The Men do not see you. See "The sea" below.
+- **Islands:** seven seconds out by boat is a pirate haven, where a smuggler sells guns by day and by night. Beyond it are more, for ever. Digging up
+  treasure ($420 to $1,310, often with a gun) is the sixth thing to do. On The Men's own island being seen is two stars.
 - **Not there yet:** more missions; people behind the counters. No tapes are recorded of it. Seen in the Linux client with simulated input, not on a tablet or on Windows.
 - `packages/simulation/bigo_story.{h,c}` (on ARCADE's own `bigo_run_tick`), `apps/lobby/src/bigo_story_draw.c`, `story_host.h`; every number
   in PARENA `story_rules.prn` (`scripts/gen_story_rules.sh`); `make test-bigo-story`, and
@@ -593,7 +595,13 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   Where the water is: `packages/world/bigo_water.{h,c}`; what it does: `packages/simulation/bigo_sea.{h,c}` and `shankpit_water_step` in
   `shared_movement.h`; how it looks: `apps/lobby/src/city_water.h`; numbers: PARENA `bigo_water_rules.prn`. `make test-bigo-water` walks the shore, swims,
   sails, drowns zombies and compares the drawn wave with the one that lifts the hull, bit for bit. `SHANKPIT_BIGO_KIND=1` is OLD PORT.
-  Limits: no breath, so you can stay down for good; nobody but you uses a boat; no islands; the weather does not change the waves; the first minutes at
+  **Islands (2026-12-25)**, founder: "ok do islands" (`docs2/specs/BIGO_ISLANDS.md`): out past the buoys, for ever, one to most cells of 416 m: a
+  sandbank, a haven of pirates, a wood full of the dead, a wreck you can go into, a rock with a lighthouse, an outpost of The Men, a crater a boat gets
+  into. Each has its own shape, name, jetty and boats, and something buried under a red X: stand on it and press E. The crew that buried it gets up.
+  Bottles off the piers have maps in them. `packages/world/bigo_isles.{h,c}` (the land and what stands on it), `packages/simulation/bigo_treasure.{h,c}`
+  (digging, who is there), `apps/lobby/src/city_isles.h` (how it looks), PARENA `bigo_isle_rules.prn`. `make test-bigo-isles` lands on, walks up and
+  digs at hundreds of them; `./bin/bigo_isle_test say` lists STORY's.
+  Limits: no breath, so you can stay down for good; nobody but you uses a boat; the weather does not change the waves; the first minutes at
   the coast were seen in the Linux client with simulated keys and simulated touch, not on a tablet or on Windows. Runs recorded before this play back
   in their city as it was, without the sea.
 - **Houses and shops (2026-12-24)**, after a painting by the founder (`packages/world/bigo_lots.{h,c}` puts the boxes,

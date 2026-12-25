@@ -38,6 +38,7 @@ void bigo_emit_hood(Emit *e, int bx, int bz, int near_);      /* bigo_hoods.c: o
 void bigo_emit_office(Emit *e, int bx, int bz, int near_);    /* bigo_offices.c */
 void bigo_emit_shore(Emit *e, int bx, int bz);                /* bigo_water.c */
 void bigo_emit_canal(Emit *e, int i, int j);
+void bigo_emit_isles(Emit *e, int bx, int bz);                /* bigo_isles.c: the island whose middle is in that block */
 #include "bigo_lots.h"
 /* bigo_lots.c's own tools. A box in a frame: its middle at (u, v), its foot y over the ground; reach > 0: a detail, that far */
 void  lots_put(Emit *e, float reach, const BigoFrame *f, float u, float v, float y, float wu, float h, float wv, const float rgb[3], float k, int mat);

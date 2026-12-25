@@ -290,7 +290,12 @@ static void a_boat(void) {
     for (int k = 0; k < 500; k++) tick(-1, 0, 90, 0, 0, 0); CHECK(b->x - S > stuck + 25.0f, "and backs off: %.0f", b->x - S);
     /* into a pier's leg */
     b->x = p.x0 + 74.0f; b->z = p.z - (float)p.way * 40.0f; b->yaw = p.way > 0 ? 180.0f : 0.0f; Q.afloat[b->id] = 0; b->vx = b->vz = 0; b->health = bigo_cars_hull(b); for (int k = 0; k < 200; k++) tick(1, 0, b->yaw, 0, 0, 0);
-    CHECK((b->z - p.z) * (float)p.way < 0.0f && fabsf(b->z - p.z) > 6.0f, "it does not go through a pier: %.1f from its middle", b->z - p.z);
+    CHECK((b->z - p.z) * (float)p.way < 0.0f && fabsf(b->z - p.z) > 6.0f && fabsf(b->z - p.z) < 16.0f && ME->in_vehicle && b->health > bigo_cars_hull(b) / 2, "it does not go through a pier, nor to pieces: %.1f from its middle, hull %d", b->z - p.z, b->health);
+    /* held against it, the wheel gets you off again: no need to know that there is a reverse */
+    for (int e = -1; e <= 1; e += 2) {
+        b->x = p.x0 + 96.0f; b->z = p.z - (float)p.way * 20.0f; b->yaw = 270.0f + (p.way > 0 ? -28.0f : 28.0f) + (e > 0 ? 0.0f : p.way > 0 ? -34.0f : 34.0f); Q.afloat[b->id] = 0; b->vx = b->vz = 0; b->health = bigo_cars_hull(b); for (int k = 0; k < 260; k++) tick(1, 0, b->yaw, 0, 0, 0);
+        float held = fabsf(b->z - p.z); for (int k = 0; k < 300; k++) { float to = 270.0f + (p.way > 0 ? 40.0f : -40.0f) - b->yaw; tick(1, to > 6.0f ? -1.0f : to < -6.0f ? 1.0f : 0.0f, b->yaw, 0, 0, 0); } float off = fabsf(b->z - p.z); CHECK(off > held + 20.0f, "held against a pier (%.0f from its middle), wheel over, it gets %.0f away", held, off);
+    }
 }
 static void a_boat_on_the_canal(void) {
     float P = (float)C.pitch; int H = 1 << 20; for (int i = -12; i <= 12; i++) if (bigo_highway(&C, i) && abs(i) < abs(H)) H = i;
@@ -351,7 +356,7 @@ int main(int argc, char **argv) {
     printf("== the canals ==\n");
     int had = 0; for (int kind = 4; kind <= 8; kind++) for (unsigned s = 1, n = 0; s < 60 && n < 3; s++) if (the_canal(s * 7919u, kind, n == 0 || say)) { n++; had++; }
     CHECK(had >= 9, "%d cities with a canal", had);
-    bigo_city_init_kind(&C, 7919u, BIGO_KIND_PORT); you(); a_boat(); the_rest(); g_alone = 0; everybody(); g_alone = 1;
+    bigo_city_init_kind(&C, 7919u, BIGO_KIND_PORT | BIGO_KIND_NO_ISLES); you(); a_boat(); the_rest(); g_alone = 0; everybody(); g_alone = 1;
     for (unsigned s = 1; s < 60; s++) { bigo_city_init_kind(&C, s * 7919u, BIGO_KIND_MILLS); if (C.canal) break; }
     a_boat_on_the_canal();
     printf("%d checks, %d failures\n", g_checks, g_fail);

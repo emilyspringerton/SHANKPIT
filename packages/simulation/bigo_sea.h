@@ -36,6 +36,8 @@ int  bigo_sea_body(PlayerState *p);
 void bigo_sea_boat(BuggyState *b, float throttle, float steer);
 /* a shot: where it goes into the water, if it does, it throws some up */
 void bigo_sea_shot(float ox, float oy, float oz, float dx, float dy, float dz, float reach);
+/* could one of yours stand at (x, z)? (0: it would be up to its neck, or over) */
+int bigo_sea_dry(const BigoCity *c, float x, float z);
 /* how high the water is at (x, z) now, or far down where there is none */
 float bigo_sea_y(const BigoSea *q, const BigoCity *c, float x, float z);
 #endif

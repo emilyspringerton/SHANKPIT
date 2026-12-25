@@ -7,6 +7,7 @@
 #ifndef CITY_PROPS_H
 #define CITY_PROPS_H
 #include "../../../packages/world/bigo_props.h"
+#include "../../../packages/world/bigo_isles.h"
 
 int bigo_prop_wires(void); int bigo_haze_far(int); int bigo_night_pm(int); int bigo_haze_pm(int); int bigo_haze_warm_pm(int);
 
@@ -150,8 +151,8 @@ static void tree_bare(float x, float y, float z, float tall, unsigned h, float d
     }
 }
 /* any tree of this city's: what it is, is the kind's (PARENA bigo-kind-tree). (x, z) its foot at y, stem: how high its trunk's box is */
-static int city_tree_other(float x, float y, float z, float stem, unsigned h, float dist) {
-    int what = bigo_kind_tree(g_bigo_city.kind, (int)(prop_deal(h, 55) * 99.0f));
+static int city_tree_other(float x, float y, float z, float stem, unsigned h, float dist, int what) {
+    if (!what) what = bigo_kind_tree(g_bigo_city.kind, (int)(prop_deal(h, 55) * 99.0f));      /* (an island has its own) */
     if (what == 2) tree_pine(x, y, z, stem + 11.0f + 7.0f * prop_deal(h, 56), h, dist);
     else if (what == 3) tree_palm(x, y, z, stem + 9.0f + 8.0f * prop_deal(h, 56), h, dist);
     else if (what == 5) tree_bare(x, y, z, stem + 7.0f, h, dist);
@@ -165,11 +166,11 @@ static int city_tree_other(float x, float y, float z, float stem, unsigned h, fl
 static void city_leafy(float x, float foot, float z, float stem, float wide, unsigned h, float dist, int october);
 static void city_tree(const Box *b, float dist) {
     unsigned h = (unsigned)(int)floorf(b->x * 4.0f) * 73856093u ^ (unsigned)(int)floorf(b->z * 4.0f) * 19349663u;
-    int what = city_tree_other(b->x, b->y - b->h * 0.5f, b->z, b->h, h, dist);
+    int what = city_tree_other(b->x, b->y - b->h * 0.5f, b->z, b->h, h, dist, bigo_isle_tree(&g_bigo_city, b->x, b->z));
     if (what >= 0) city_leafy(b->x, b->y - b->h * 0.5f, b->z, b->h, b->w, h, dist, what == 1);
 }
 static void city_street_tree(const BigoProp *p, float dist) {
-    float stem = 7.5f + 2.5f * prop_deal(p->h, 54); int what = city_tree_other(p->x, p->y, p->z, stem, p->h, dist);
+    float stem = 7.5f + 2.5f * prop_deal(p->h, 54); int what = city_tree_other(p->x, p->y, p->z, stem, p->h, dist, 0);
     if (what >= 0) city_leafy(p->x, p->y, p->z, stem, 1.1f, p->h, dist, what == 1);
     if (dist < 110.0f && g_bigo_city.kind != BIGO_KIND_GARDENS) prop_box(p->x, p->y + 0.06f, p->z, 3.4f, 0.12f, 3.4f, 0, 1, 0.24f, 0.19f, 0.14f, 1);      /* the hole in the pavement it grows out of */
 }

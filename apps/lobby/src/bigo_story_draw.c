@@ -80,8 +80,8 @@ float bigo_story_draw_track(const BigoRun *r, unsigned now_ms, float y) {
     }
     /* what there is to do, until you have done it */
     static const struct { int bit; const char *say; } todo[] = {
-        { BIGO_DID_FARE, "DRIVE A FARE: STOP IN A RING" }, { BIGO_DID_GUN, "BUY A GUN AT A PARTY STORE" }, { BIGO_DID_LOST, "LOSE THE MEN" }, { BIGO_DID_SLEPT, "SLEEP IN YOUR OWN BED" }, { BIGO_DID_SWAM, "SWIM IN THE SEA: GO EAST" } };
-    for (int k = 0; k < 5; k++) if (!(t->did & todo[k].bit)) {
+        { BIGO_DID_FARE, "DRIVE A FARE: STOP IN A RING" }, { BIGO_DID_GUN, "BUY A GUN AT A PARTY STORE" }, { BIGO_DID_LOST, "LOSE THE MEN" }, { BIGO_DID_SLEPT, "SLEEP IN YOUR OWN BED" }, { BIGO_DID_SWAM, "SWIM IN THE SEA: GO EAST" }, { BIGO_DID_DUG, "DIG UP TREASURE ON AN ISLAND" } };
+    for (int k = 0; k < 6; k++) if (!(t->did & todo[k].bit)) {
         if (!n++) y = gh_track_head("THINGS TO DO", "", y);
         y = gh_track_line(todo[k].say, "", y, 0.92f, 0.92f, 0.86f);
     }
@@ -184,7 +184,7 @@ const char *bigo_shop_name(int);
 void bigo_story_draw_shop(const BigoRun *r, const ServerState *s, unsigned now_ms) {
     const BigoStory *t = &r->story; char b[48], d[24]; (void)s;
     gh_rect(0, 0, 1280, 720, 0.0f, 0.0f, 0.02f, 0.62f);
-    gh_text_c(t->sign == BIGO_SIGN_PARTY ? "PARTY STORE" : t->sign == BIGO_SIGN_FOOD ? "SUPERMARKET" : t->sign == BIGO_SIGN_PETROL ? "PETROL" : t->what >= 0 ? bigo_shop_name(t->what) : "CORNER SHOP", 640, 636, 5.0f, GOLD[0], GOLD[1], GOLD[2]);
+    gh_text_c(t->sign == BIGO_SIGN_PARTY && r->isles.at ? "THE SMUGGLER" : t->sign == BIGO_SIGN_PARTY ? "PARTY STORE" : t->sign == BIGO_SIGN_FOOD ? "SUPERMARKET" : t->sign == BIGO_SIGN_PETROL ? "PETROL" : t->what >= 0 ? bigo_shop_name(t->what) : "CORNER SHOP", 640, 636, 5.0f, GOLD[0], GOLD[1], GOLD[2]);
     gh_text_c(dollars(t->money, d, sizeof d), 640, 586, 3.4f, CASH[0], CASH[1], CASH[2]);
     for (int k = 0; k < shelf_n(t); k++) {
         int g = t->shelf[k], price = bigo_story_price(g), can = t->money >= price, held = bigo_client_key_held == '1' + k;

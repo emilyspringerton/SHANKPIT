@@ -56,7 +56,7 @@ static void load(void) {
     phys_set_custom_level_terrain(L.ground, L.ground_w, L.ground_h, L.ground_cell, L.ground_x, L.ground_z);
     phys_set_scene(SCENE_CUSTOM_LEVEL);
 }
-static int floor_hook(float x, float z, float *y) { return bigo_city_street_y(&C, x, z, y); }
+static int floor_hook(float x, float z, float *y) { return bigo_city_stand_y(&C, x, z, y); }
 static int route_hook(float fx, float fy, float fz, float tx, float tz, float *wx, float *wz) {
     const PlayerState *h = &local_state.players[0]; int you = fabsf(h->x - tx) + fabsf(h->z - tz) < 1.0f;
     return bigo_city_route(&C, fx, fy, fz, tx, you ? h->y : 1e9f, tz, wx, wz);

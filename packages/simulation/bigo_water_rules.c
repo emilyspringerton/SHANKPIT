@@ -53,8 +53,10 @@ int water_boat_coast_pm();
 int water_boat_grip_pm();
 int water_boat_beach_pm();
 int water_boat_turn(int);
+int water_boat_screw_pm();
 int water_boat_lean_pm();
 int water_boat_hull();
+int water_boat_crash_pct();
 int water_sunk_crates(int);
 int water_sunk_shrine_pct();
 int water_foam_cu();
@@ -291,12 +293,20 @@ int water_boat_turn(int at_pm __attribute__((unused))) {
     return ((at_pm <= 0) ? 0 : ((at_pm < 300) ? ((82 * at_pm) / 300) : (82 - (((at_pm - 300) * 30) / 700))));
 }
 
+int water_boat_screw_pm(void) {
+    return 230;
+}
+
 int water_boat_lean_pm(void) {
     return 620;
 }
 
 int water_boat_hull(void) {
     return 260;
+}
+
+int water_boat_crash_pct(void) {
+    return 20;
 }
 
 int water_sunk_crates(int roll __attribute__((unused))) {

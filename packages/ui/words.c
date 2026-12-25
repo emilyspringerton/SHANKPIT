@@ -22,6 +22,7 @@ char * words_page_12(int, int);
 char * words_page_13(int, int);
 char * words_page_14(int, int);
 char * words_page_15(int, int);
+char * words_page_16(int, int);
 int words_count();
 char * words_get(int, int);
 
@@ -2136,7 +2137,31 @@ char * words_page_15(int i __attribute__((unused)), int l __attribute__((unused)
     if ((i == 505)) {
     return say_in(l, "F  OUT", "F  SALIR", "F  SORTIR", "F  AUSSTEIGEN", "F  SAIR", "F  下船", "F  下船", "F  降りる", "F  내리기", "F  ลงจากเรือ", "F  RA NGOÀI", "F  TURUN", "F  उतरो");
     } else {
+    if ((i == 506)) {
+    return say_in(l, "SANDBANK", "BANCO DE ARENA", "BANC DE SABLE", "SANDBANK", "BANCO DE AREIA", "沙洲", "沙洲", "砂州", "모래톱", "สันทราย", "BÃI CÁT", "GOSONG PASIR", "रेत का टीला");
+    } else {
+    if ((i == 507)) {
+    return say_in(l, "PIRATE HAVEN", "REFUGIO PIRATA", "REPAIRE DE PIRATES", "PIRATENNEST", "REFÚGIO PIRATA", "海盗窝", "海盜窩", "海賊の隠れ家", "해적 소굴", "รังโจรสลัด", "SÀO HUYỆT CƯỚP BIỂN", "SARANG BAJAK LAUT", "समुद्री डाकुओं का अड्डा");
+    } else {
+    if ((i == 508)) {
+    return say_in(l, "THE DEAD WOOD", "EL BOSQUE MUERTO", "LE BOIS MORT", "DER TOTE WALD", "A MATA MORTA", "死林", "死林", "死者の森", "죽은 숲", "ป่าคนตาย", "RỪNG CHẾT", "HUTAN MATI", "मुर्दों का जंगल");
+    } else {
+    if ((i == 509)) {
+    return say_in(l, "SHIPWRECK", "NAUFRAGIO", "ÉPAVE", "SCHIFFSWRACK", "NAUFRÁGIO", "沉船", "沉船", "難破船", "난파선", "ซากเรือ", "XÁC TÀU", "BANGKAI KAPAL", "टूटा जहाज़");
+    } else {
+    if ((i == 510)) {
+    return say_in(l, "THE ROCK", "LA ROCA", "LE ROCHER", "DER FELS", "O ROCHEDO", "孤岩", "孤岩", "岩の島", "바위섬", "เกาะหิน", "ĐẢO ĐÁ", "PULAU KARANG", "चट्टान");
+    } else {
+    if ((i == 511)) {
+    return say_in(l, "NO TRESPASSING", "PROHIBIDO EL PASO", "DÉFENSE D'ENTRER", "BETRETEN VERBOTEN", "PROIBIDO ENTRAR", "禁止入内", "禁止入內", "立入禁止", "출입 금지", "ห้ามเข้า", "CẤM VÀO", "DILARANG MASUK", "प्रवेश वर्जित");
+    } else {
     return "";
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -2165,8 +2190,44 @@ char * words_page_15(int i __attribute__((unused)), int l __attribute__((unused)
     }
 }
 
+char * words_page_16(int i __attribute__((unused)), int l __attribute__((unused))) {
+    if ((i == 512)) {
+    return say_in(l, "THE CRATER", "EL CRÁTER", "LE CRATÈRE", "DER KRATER", "A CRATERA", "火山口", "火山口", "火口の島", "분화구", "ปล่องภูเขาไฟ", "MIỆNG NÚI LỬA", "KAWAH", "ज्वालामुखी");
+    } else {
+    if ((i == 513)) {
+    return say_in(l, "DIG", "CAVAR", "CREUSER", "GRABEN", "CAVAR", "挖", "挖", "掘る", "파기", "ขุด", "ĐÀO", "GALI", "खोदो");
+    } else {
+    if ((i == 514)) {
+    return say_in(l, "TREASURE. ITS CREW WANTS IT BACK", "UN TESORO. SU TRIPULACIÓN LO QUIERE", "UN TRÉSOR. SON ÉQUIPAGE LE RÉCLAME", "EIN SCHATZ. DIE CREW WILL IHN ZURÜCK", "UM TESOURO. A TRIPULAÇÃO O QUER DE VOLTA", "宝藏！船员们要抢回去", "寶藏！船員們要搶回去", "宝だ。船員たちが取り返しに来る", "보물이다. 선원들이 되찾으러 온다", "สมบัติ ลูกเรือจะมาเอาคืน", "KHO BÁU. THỦY THỦ ĐOÀN MUỐN LẤY LẠI", "HARTA KARUN. AWAKNYA INGIN MEREBUTNYA", "ख़ज़ाना। इसके मल्लाह इसे वापस चाहते हैं");
+    } else {
+    if ((i == 515)) {
+    return say_in(l, "A MAP IN A BOTTLE: X MARKS IT", "UN MAPA EN UNA BOTELLA: BUSCA LA X", "UNE CARTE DANS UNE BOUTEILLE : CHERCHE LE X", "EINE KARTE IN EINER FLASCHE: BEIM X", "UM MAPA NUMA GARRAFA: PROCURE O X", "瓶中地图：找到X", "瓶中地圖：找到X", "瓶の中の地図：Xを目指せ", "병 속의 지도: X를 찾아라", "แผนที่ในขวด: ไปที่ X", "BẢN ĐỒ TRONG CHAI: TÌM DẤU X", "PETA DALAM BOTOL: CARI TANDA X", "बोतल में नक़्शा: X ढूँढो");
+    } else {
+    if ((i == 516)) {
+    return say_in(l, "DIG UP TREASURE ON AN ISLAND", "DESENTIERRA UN TESORO EN UNA ISLA", "DÉTERRE UN TRÉSOR SUR UNE ÎLE", "GRAB EINEN SCHATZ AUF EINER INSEL AUS", "DESENTERRE UM TESOURO NUMA ILHA", "去岛上挖宝藏", "去島上挖寶藏", "島で宝を掘り出す", "섬에서 보물 파내기", "ขุดสมบัติบนเกาะ", "ĐÀO KHO BÁU TRÊN ĐẢO", "GALI HARTA KARUN DI PULAU", "टापू पर ख़ज़ाना खोदो");
+    } else {
+    if ((i == 517)) {
+    return say_in(l, "THE SMUGGLER", "EL CONTRABANDISTA", "LE CONTREBANDIER", "DER SCHMUGGLER", "O CONTRABANDISTA", "走私贩", "走私販", "密輸屋", "밀수꾼", "คนลักลอบของ", "TAY BUÔN LẬU", "PENYELUNDUP", "तस्कर");
+    } else {
+    if ((i == 518)) {
+    return say_in(l, "THEY HAVE SEEN YOU ON THEIR ISLAND", "TE HAN VISTO EN SU ISLA", "ILS T'ONT VU SUR LEUR ÎLE", "SIE HABEN DICH AUF IHRER INSEL GESEHEN", "ELES VIRAM VOCÊ NA ILHA DELES", "他们发现你上了他们的岛", "他們發現你上了他們的島", "島にいるのを見られた", "그들의 섬에 있는 걸 들켰다", "พวกมันเห็นคุณบนเกาะของมัน", "CHÚNG THẤY BẠN TRÊN ĐẢO CỦA CHÚNG", "MEREKA MELIHATMU DI PULAU MEREKA", "उन्होंने तुम्हें अपने टापू पर देख लिया");
+    } else {
+    if ((i == 519)) {
+    return say_in(l, "TREASURE", "EL TESORO", "LE TRÉSOR", "DER SCHATZ", "O TESOURO", "宝藏", "寶藏", "財宝", "보물", "สมบัติ", "KHO BÁU", "HARTA KARUN", "ख़ज़ाना");
+    } else {
+    return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
 int words_count(void) {
-    return 506;
+    return 520;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {
@@ -2219,7 +2280,11 @@ char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {
     if ((__case0 == 15)) {
     return words_page_15(i, l);
     } else {
+    if ((__case0 == 16)) {
+    return words_page_16(i, l);
+    } else {
     return "";
+    }
     }
     }
     }

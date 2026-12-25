@@ -39,7 +39,7 @@ int bigo_getaway_hull(void);
 int bigo_getaway_crash_pct(void);
 int bigo_bomb_ms(void);
 int bigo_crash_min_kmh(void);
-int bigo_crash_damage(int);
+int bigo_crash_damage(int); int water_boat_crash_pct(void);
 int bigo_bump_share_pct(void);
 int bigo_blast_m(void);
 int bigo_blast_damage(void);
@@ -247,6 +247,7 @@ static void blow_up(BigoRun *r, ServerState *s, int k, unsigned now_ms) {
 static void crash(BigoRun *r, ServerState *s, int k, int kmh, int share) {
     BuggyState *b = &s->buggies[k];
     int d = bigo_crash_damage(kmh) * share / 100;
+    if (b->boat) d = d * water_boat_crash_pct() / 100;
     if (r->have[BIGO_CARD_GETAWAY] && b->occupant_player_id == 0) d = d * bigo_getaway_crash_pct() / 100;
     if (r->story.on) d = d * story_car_pct(0) / 100;
     if (d <= 0) return;

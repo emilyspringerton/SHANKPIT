@@ -4,6 +4,7 @@
 #include "bigo_city_emit.h"
 #include "bigo_lots.h"
 #include "bigo_water.h"
+#include "bigo_isles.h"
 #include "bigo_ground.h"
 
 #include <math.h>
@@ -115,10 +116,11 @@ int bigo_city_kind_of(unsigned seed) { return bigo_kind_pick((int)(h32((seed ? s
 void bigo_city_init_kind(BigoCity *c, unsigned seed, int kind) {
     memset(c, 0, sizeof *c);
     c->seed = seed ? seed : 1u;
-    int dry = kind >= 0 && (kind & BIGO_KIND_DRY); if (dry) kind = (kind & 0xFF) == 0xFF ? -1 : kind & 0xFF;
+    int dry = kind >= 0 && (kind & BIGO_KIND_DRY), bald = kind >= 0 && (kind & BIGO_KIND_NO_ISLES); if (dry || bald) kind = (kind & 0xFF) == 0xFF ? -1 : kind & 0xFF;
     c->kind = kind >= 0 && kind < bigo_kinds() ? kind : bigo_city_kind_of(seed);
-    c->key = h32(c->seed) ^ (unsigned)c->kind * 0x9E3779B1u ^ (dry ? 0x0D21u : 0u);
+    c->key = h32(c->seed) ^ (unsigned)c->kind * 0x9E3779B1u ^ (dry ? 0x0D21u : bald ? 0x0B1Du : 0u);
     if (!dry) c->coast = water_coast_at(c->kind, roll100(c->seed, 2, 3, 0xC0A5u));
+    c->isles = c->coast > 0 && !bald;
     if (!dry && !c->coast) { c->canal = bigo_has_highway(c) && roll100(c->seed, 4, 1, 0xCA9Au) < water_canal_pct(c->kind); }
     c->pitch = bigo_city_block() + bigo_city_street(); c->terrace = bigo_city_terrace();
 }
@@ -300,6 +302,7 @@ static int pier_between(const BigoCity *c, float fz, float tz, BigoPier *p) {
 static int route(const BigoCity *c, float fx, float fy, float fz, float tx, float ty, float tz, float *wx, float *wz) {
     if (c->coast) {      /* the shore: straight along it, straight up from it to the promenade, and straight down to it from there */
         float X = (float)(c->coast * c->pitch), half = bigo_street_half(c, 1, c->coast);
+        if (fx > X + (float)c->pitch) return 0;                            /* out at sea, or on an island: nothing but straight on */
         if (fx > X + half) {
             BigoPier p; int pier = pier_between(c, fz, tz, &p);
             if (pier && fabsf(fz - p.z) < p.wide * 0.5f + 2.5f) {       /* on it: back the way they came. Beside it, where one does not get under it: out from there */

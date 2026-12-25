@@ -44,6 +44,7 @@
 #include "bigo_story.h"
 #include "bigo_office.h"
 #include "bigo_sea.h"
+#include "bigo_treasure.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -292,6 +293,7 @@ typedef struct {
     int legend;                                /* the katana you were owed: BIGO_BLADE_*, 0 the plain one */
     BigoOfficeLife office;                     /* the people of the office you are near (bigo_office.h) */
     BigoSea sea;                               /* the water, if this city has any (bigo_sea.h) */
+    BigoIsles isles;                           /* the island you are on, and what is buried (bigo_treasure.h) */
     BigoStory story;                           /* STORY (bigo_story.h); .on is 0 in ARCADE */
 } BigoRun;
 /* how far the run has got, which is how hard it is */
@@ -307,6 +309,11 @@ int  bigo_run_choose(BigoRun *r, int k, unsigned now_ms);
  * hero = s->players[0]. city may be NULL (no pickups). */
 void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms);
 void bigo_sea_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms);      /* bigo_sea.c; bigo_run_tick calls it */
+/* the islands (bigo_treasure.c) */
+void bigo_treasure_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms);      /* by bigo_run_tick */
+void bigo_treasure_orders(BigoRun *r, ServerState *s, unsigned now_ms);                          /* by bigo_run_tick: how many of whom are to be there */
+void bigo_treasure_guard_fell(BigoRun *r);
+int  bigo_treasure_use(BigoRun *r, ServerState *s, unsigned now_ms);                             /* E: 1 if you stand on an X (and now you dig) */
 /* Q: spend all Flow on the drafted Ultimate (tier = flow / 100). aim_yaw in degrees. 1 if it fired */
 int  bigo_run_fire_ultimate(BigoRun *r, ServerState *s, float aim_yaw, unsigned now_ms);
 

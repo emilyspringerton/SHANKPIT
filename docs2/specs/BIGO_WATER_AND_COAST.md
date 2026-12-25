@@ -51,5 +51,4 @@ inland cities, water you can see that is driven by `ocean.h`, and swimming. This
 - No breath: you can stay down as long as you like.
 - Nobody but you uses a boat, and nobody swims for the look of it.
 - Boats and water are BIG_O's, on your own machine. On the server the only sea is still Poo Poo Island's.
-- No islands: the open sea is empty past the buoys, however far you go. That is the next step toward the archipelago
-  (`docs/ARCHIPELAGO_NORTHSTAR.md`): bigger hulls, somewhere to sail to, and level streaming over water.
+- (Islands came the same day: `BIGO_ISLANDS.md`.)

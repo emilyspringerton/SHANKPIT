@@ -13,7 +13,7 @@ int water_unit_mm(void); int water_sea_state(int);
 int water_wade_cu(void); int water_swim_cu(void); int water_stand_cu(void); int water_float_cu(void); int water_wade_pm(int); int water_swim_mu(void); int water_swim_gain_mu(void); int water_rise_mu(void); int water_dive_mu(void);
 int water_look_dive_deg(void); int water_leap_mu(void); int water_buoy_pm(void); int water_damp_pm(void); int water_coast_pm(void);
 int water_dead_cu(void); int water_drown_ms(void); int water_flood_cu(void); int water_flood_ms(void); int water_sunk_ms(void);
-int water_boat_reach_u(void); int water_boat_top_mu(void); int water_boat_gain_mu(void); int water_boat_back_pm(void); int water_boat_coast_pm(void); int water_boat_grip_pm(void); int water_boat_beach_pm(void); int water_boat_turn(int); int water_boat_lean_pm(void); int water_boat_hull(void);
+int water_boat_reach_u(void); int water_boat_top_mu(void); int water_boat_gain_mu(void); int water_boat_back_pm(void); int water_boat_coast_pm(void); int water_boat_grip_pm(void); int water_boat_beach_pm(void); int water_boat_turn(int); int water_boat_screw_pm(void); int water_boat_lean_pm(void); int water_boat_hull(void);
 
 #define TICK 0.016f
 #define KEEL 2.0f                        /* a BuggyState's y is this far over what it stands on: for a boat, over its keel */
@@ -36,6 +36,7 @@ static const ShankpitWater *how(void) {
 static void splash(BigoRun *r, float x, float z, float size) {
     BigoSea *q = &r->sea; BigoSplash *p = &q->splash[q->splashes++ % BIGO_SPLASHES]; p->ms = r->now_ms; p->x = x; p->z = z; p->size = size;
 }
+int bigo_sea_dry(const BigoCity *c, float x, float z) { return !c || !c->built || !(c->coast || c->canal) || !bigo_water_at(c, x, z, NULL) || bigo_city_ground_y(c, x, z) > -1.2f; }
 float bigo_sea_y(const BigoSea *q, const BigoCity *c, float x, float z) { return q->on ? bigo_water_y(c, x, z, q->sec) : -1e9f; }
 
 void bigo_sea_shot(float ox, float oy, float oz, float dx, float dy, float dz, float reach) {
@@ -92,7 +93,8 @@ void bigo_sea_boat(BuggyState *b, float throttle, float steer) {
     off *= mu(water_boat_grip_pm());
     if ((v->flags & VESSEL_FLAG_GROUNDED) || (on > 0 && where == BIGO_WATER_SEA && bigo_city_ground_y(g_city, b->x + fx * 4.4f, b->z + fz * 4.4f) > -1.1f)) { on *= mu(water_boat_beach_pm()); off *= 0.8f; }
     b->steer_wheel += (steer - b->steer_wheel) * 0.14f;
-    float turn = b->steer_wheel * (float)water_boat_turn((int)(fabsf(at) * 1000.0f)) * (on < 0 ? -1.0f : 1.0f);                        /* degrees a second, + = to the right */
+    int way = (int)(fabsf(at) * 1000.0f), push = (int)(fabsf(throttle) * (float)water_boat_screw_pm()); if (way < push) way = push;                /* (its screw turns with the wheel: with the engine on it comes round even where a pier holds it) */
+    float turn = b->steer_wheel * (float)water_boat_turn(way) * (on < -0.02f || (on < 0.02f && throttle < 0) ? -1.0f : 1.0f);                        /* degrees a second, + = to the right */
     b->vx = fx * on + rx * off; b->vz = fz * on + rz * off;
     /* on the waves: vessel.h's */
     VesselState old = *v; float lean = mu(water_boat_lean_pm());

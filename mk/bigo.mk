@@ -1,8 +1,8 @@
 # BIG_O -- the arcade roguelike (2026-12-21): the procedural city (packages/world/bigo_city.c) and the run with its
 # backpack that fires when you do (packages/simulation/bigo_run.c). Sources are on LOBBY_SRC in the Makefile.
-BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_rig.c packages/simulation/bigo_rig_rules.c packages/simulation/bigo_duck.c packages/simulation/bigo_duck_rules.c packages/simulation/bigo_taxi.c packages/simulation/bigo_office.c packages/simulation/bigo_sea.c packages/simulation/taxi_rules.c packages/simulation/bigo_story.c packages/simulation/story_rules.c packages/simulation/bigo_job.c packages/simulation/bigo_traffic.c packages/simulation/story_jobs.c packages/simulation/sword_rules.c packages/simulation/sword_legend_rules.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_pumps.c packages/simulation/street_car_rules.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
+BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_rig.c packages/simulation/bigo_rig_rules.c packages/simulation/bigo_duck.c packages/simulation/bigo_duck_rules.c packages/simulation/bigo_taxi.c packages/simulation/bigo_office.c packages/simulation/bigo_sea.c packages/simulation/bigo_treasure.c packages/simulation/taxi_rules.c packages/simulation/bigo_story.c packages/simulation/story_rules.c packages/simulation/bigo_job.c packages/simulation/bigo_traffic.c packages/simulation/story_jobs.c packages/simulation/sword_rules.c packages/simulation/sword_legend_rules.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_pumps.c packages/simulation/street_car_rules.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
 BIGO_TAPE_SRC := packages/simulation/run_tape.c packages/simulation/bigo_tape.c packages/simulation/bigo_reel.c packages/simulation/run_tape_rules.c packages/simulation/run_player_rules.c
-BIGO_CITY_SRC := packages/world/bigo_city.c packages/world/bigo_props.c packages/world/bigo_lots.c packages/world/bigo_hoods.c packages/world/bigo_offices.c packages/world/bigo_water.c packages/world/bigo_ground.c packages/simulation/bigo_city_rules.c packages/simulation/bigo_water_rules.c packages/simulation/ocean.c packages/world/terrain.c
+BIGO_CITY_SRC := packages/world/bigo_isles.c packages/simulation/bigo_isle_rules.c packages/world/bigo_city.c packages/world/bigo_props.c packages/world/bigo_lots.c packages/world/bigo_hoods.c packages/world/bigo_offices.c packages/world/bigo_water.c packages/world/bigo_ground.c packages/simulation/bigo_city_rules.c packages/simulation/bigo_water_rules.c packages/simulation/ocean.c packages/world/terrain.c
 
 .PHONY: test-bigo-city test-bigo-rivals test-bigo-horde test-bigo-throw test-bigo-run test-bigo-men test-bigo-cars test-bigo regen-bigo-rules bake-bigo-prefabs
 
@@ -233,3 +233,16 @@ regen-bigo-water-rules:
 check-bigo-water-rules:
 	scripts/gen_bigo_water_rules.sh /tmp/bigo_water_rules.regen.c
 	cmp /tmp/bigo_water_rules.regen.c packages/simulation/bigo_water_rules.c
+
+# The islands in BIG_O's sea (bigo_isles.c, bigo_treasure.c, PARENA bigo_isle_rules): hundreds of them against the real ground and boxes; landing,
+# digging, the crew, the smuggler, The Men's outpost. docs2/specs/BIGO_ISLANDS.md. `./bin/bigo_isle_test say` lists STORY's.
+.PHONY: test-bigo-isles regen-bigo-isle-rules check-bigo-isle-rules
+ISLE_SRC = packages/simulation/bigo_isle_test.c $(filter-out packages/simulation/bigo_story_play_test.c,$(STORY_PLAY_SRC))
+test-bigo-isles: | $(BIN_DIR)
+	$(CC) -O1 -g -fsanitize=address,undefined -fno-sanitize=alignment -ffp-contract=off -w $(INCLUDES) $(ISLE_SRC) -o $(BIN_DIR)/bigo_isle_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_isle_test | grep -v '^\['; exit $${PIPESTATUS:-0}
+regen-bigo-isle-rules:
+	scripts/gen_bigo_isle_rules.sh
+check-bigo-isle-rules:
+	scripts/gen_bigo_isle_rules.sh /tmp/bigo_isle_rules.regen.c
+	cmp /tmp/bigo_isle_rules.regen.c packages/simulation/bigo_isle_rules.c

@@ -1,6 +1,10 @@
 # SHANKPIT ARCHIPELAGO — NORTHSTAR (scoping pass, SP-ARCH-ENG-004)
 
-**Status:** V0 water physics built (`PARENA/stdlib/shankpit/ocean_rules.prn`, `packages/simulation/ocean.h`,
+**Status (2026-12-25):** in BIG_O, on your own machine, items 1 to 3 of section 3 exist: a sea you can see (`docs2/specs/BIGO_WATER_AND_COAST.md`),
+boats you drive, and islands that stream in as you reach them (`docs2/specs/BIGO_ISLANDS.md`). Sectors, delta snapshots and a reliable channel, which a
+shared archipelago needs, do not.
+
+**Status (2026-10-30):** V0 water physics built (`PARENA/stdlib/shankpit/ocean_rules.prn`, `packages/simulation/ocean.h`,
 `make test-ocean`). Everything else in the pasted blueprint is scoped here, not built.
 
 Founder paste, 2026-10-30: a Destiny-inspired archipelago battle royale on the SHANKPIT engine — client-side

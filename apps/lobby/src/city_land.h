@@ -8,10 +8,12 @@
 #define CITY_LAND_H
 #include "../../../packages/world/bigo_ground.h"
 #include "../../../packages/world/bigo_water.h"
+#include "../../../packages/world/bigo_isles.h"
+int isle_tint_pm(int, int, int);
 
-enum { LAND_ROAD, LAND_GUTTER, LAND_YARD, LAND_PAVE, LAND_KERB, LAND_GRASS, LAND_BANK, LAND_SAND, LAND_LANE, LAND_PATH, LAND_PAINT, LAND_YELLOW, LAND_KINDS };      /* the last four lie on the others */
+enum { LAND_ROAD, LAND_GUTTER, LAND_YARD, LAND_PAVE, LAND_KERB, LAND_GRASS, LAND_BANK, LAND_SAND, LAND_ROCK, LAND_LANE, LAND_PATH, LAND_TURF, LAND_SCREE, LAND_TRAIL, LAND_PAINT, LAND_YELLOW, LAND_KINDS };      /* the last seven lie on the others; from TURF on they fade into them */
 typedef struct { float x, y, z, u, v; unsigned char c[4]; } LandVert;
-typedef struct { float k; signed char nx, nz; unsigned char kind, a; } LandMore;                    /* its own shade, which way it leans */
+typedef struct { float k; signed char nx, nz; unsigned char kind, a, isle; } LandMore;              /* its own shade, which way it leans; isle: 1 + an island's kind and what lies there, 0 it is the city's */
 typedef struct { unsigned key; int bx, bz, fine, ok, nv; LandVert *v; LandMore *m; unsigned short *i; int at[LAND_KINDS + 1]; float lit[6]; } LandTile;
 static LandTile g_land[8][8];
 
@@ -23,7 +25,7 @@ static unsigned short g_land_i[LAND_KINDS][LAND_I]; static int g_land_nv, g_land
 static const struct { float per, r, g, b; } LAND_LOOK[LAND_KINDS] = {
     [LAND_ROAD] = { 1.0f / 20.0f, 0.95f, 0.95f, 0.96f }, [LAND_GUTTER] = { 1.0f / 20.0f, 0.70f, 0.70f, 0.72f }, [LAND_YARD] = { 1.0f / 20.0f, 0.94f, 0.94f, 0.95f }, [LAND_LANE] = { 1.0f / 20.0f, 0.92f, 0.92f, 0.94f },
     [LAND_PAVE] = { 1.0f / 18.0f, 0.93f, 0.92f, 0.90f }, [LAND_KERB] = { 1.0f / 18.0f, 1.16f, 1.14f, 1.08f }, [LAND_PATH] = { 1.0f / 18.0f, 1.00f, 0.98f, 0.94f },
-    [LAND_GRASS] = { 1.0f / 46.0f, 1.02f, 1.02f, 1.00f }, [LAND_BANK] = { 1.0f / 16.0f, 0.86f, 0.85f, 0.83f }, [LAND_SAND] = { 1.0f / 34.0f, 0.93f, 0.83f, 0.63f }, [LAND_PAINT] = { 1.0f / 9.0f, 1.22f, 1.20f, 1.10f }, [LAND_YELLOW] = { 1.0f / 9.0f, 1.24f, 0.92f, 0.34f },
+    [LAND_GRASS] = { 1.0f / 46.0f, 1.02f, 1.02f, 1.00f }, [LAND_BANK] = { 1.0f / 16.0f, 0.86f, 0.85f, 0.83f }, [LAND_SAND] = { 1.0f / 34.0f, 0.93f, 0.83f, 0.63f }, [LAND_ROCK] = { 1.0f / 40.0f, 1.0f, 1.0f, 1.0f }, [LAND_TURF] = { 1.0f / 46.0f, 1.02f, 1.02f, 1.00f }, [LAND_SCREE] = { 1.0f / 40.0f, 1.0f, 1.0f, 1.0f }, [LAND_TRAIL] = { 1.0f / 34.0f, 0.80f, 0.69f, 0.50f }, [LAND_PAINT] = { 1.0f / 9.0f, 1.22f, 1.20f, 1.10f }, [LAND_YELLOW] = { 1.0f / 9.0f, 1.24f, 0.92f, 0.34f },
 };
 int bigo_kind_lawn(int); int bigo_kind_tint_pm(int, int, int);
 /* what this kind of city makes of the colour of a thing: PARENA's bigo-kind-tint-pm */
@@ -31,7 +33,22 @@ static float land_tint(int kind, int ch) {
     int what = kind == LAND_GRASS ? 0 : kind == LAND_ROAD || kind == LAND_GUTTER || kind == LAND_YARD || kind == LAND_LANE ? 1 : kind == LAND_PAVE || kind == LAND_KERB || kind == LAND_PATH ? 2 : kind == LAND_BANK ? 4 : -1;
     return what < 0 ? 1.0f : (float)bigo_kind_tint_pm(g_bigo_city.kind, what, ch) * 0.001f;
 }
+/* bare rock: beds of it one on the other, cracked across */
+static ProcTexture g_land_rock_tex; static int g_land_rock_ready;
+static float land_rock_noise(float x, float y, int n) { int i = (int)floorf(x), j = (int)floorf(y); float u = x - (float)i, v = y - (float)j, q[4]; for (int k = 0; k < 4; k++) { unsigned h = (unsigned)((((i + (k & 1)) % n) + n) % n) * 73856093u ^ (unsigned)((((j + (k >> 1)) % n) + n) % n) * 19349663u ^ (unsigned)n * 83492791u; h ^= h >> 13; h *= 2654435761u; h ^= h >> 15; q[k] = (float)(h & 0xFFFFu) / 65535.0f; } u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); float a = q[0] + (q[1] - q[0]) * u, b = q[2] + (q[3] - q[2]) * u; return a + (b - a) * v; }
+static GLuint land_rock(void) {
+    enum { W = 256 }; if (g_land_rock_ready) return g_land_rock_ready > 0 ? g_land_rock_tex.tex_id : 0; g_land_rock_ready = -1; if (!proc_tex_create(&g_land_rock_tex, W, W)) return 0;
+    for (int y = 0; y < W; y++) for (int x = 0; x < W; x++) {
+        float u = (float)x / W, v = (float)y / W, big = land_rock_noise(u * 4, v * 4, 4), mid = land_rock_noise(u * 11, v * 11, 11), fine = land_rock_noise(u * 47, v * 47, 47), warp = 0.06f * (mid - 0.5f) + 0.05f * (big - 0.5f);
+        float bed = fabsf(land_rock_noise((u + warp) * 7, (v + warp * 1.7f) * 7, 7) - 0.5f), crack = fabsf(land_rock_noise((u - warp * 1.3f) * 13, (v + warp) * 13, 13) - 0.5f); bed = bed < 0.035f ? 1.0f - bed / 0.035f : 0; crack = crack < 0.022f ? 1.0f - crack / 0.022f : 0;
+        float k = 0.60f + 0.26f * (big - 0.5f) + 0.22f * (mid - 0.5f) + 0.20f * (fine - 0.5f) - 0.26f * bed - 0.16f * crack; unsigned char *q = &g_land_rock_tex.pixels[(y * W + x) * 4]; k = k < 0.1f ? 0.1f : k > 1 ? 1 : k;
+        q[0] = (unsigned char)(k * 255.0f); q[1] = (unsigned char)(k * 250.0f); q[2] = (unsigned char)(k * 240.0f); q[3] = 255;
+    }
+    proc_tex_upload(&g_land_rock_tex); free(g_land_rock_tex.pixels); g_land_rock_tex.pixels = NULL; g_land_rock_ready = 1; return g_land_rock_tex.tex_id;
+}
 static GLuint land_texture(int kind) {
+    if (kind == LAND_TURF) kind = LAND_GRASS; if (kind == LAND_ROCK || kind == LAND_SCREE) { GLuint t = land_rock(); return t ? t : g_city_concrete_tex.tex_id; }
+    if (kind == LAND_TRAIL) return g_city_yard_tex[3].tex_id;
     if (kind == LAND_SAND || (kind == LAND_GRASS && bigo_kind_lawn(g_bigo_city.kind))) return g_city_yard_tex[3].tex_id;      /* nothing grows here */
     return kind == LAND_GRASS ? g_city_yard_tex[0].tex_id : kind == LAND_BANK ? g_city_concrete_tex.tex_id : kind <= LAND_YARD || kind == LAND_LANE ? g_city_asphalt_tex.tex_id : g_city_pavement_tex.tex_id;
 }
@@ -49,6 +66,7 @@ static float land_noise(float x, float z, float size) {
     return a + (b - a) * fz;
 }
 static int g_land_on; static float g_land_on_y;      /* not the ground: a bridge, this high */
+static int g_land_isle;      /* what is being laid is on an island: LandMore.isle */
 static int g_land_bent;      /* what is being laid belongs to the street, or is the land itself: it bends with the street */
 static int land_vert(int kind, float x, float z, float up, float a, float ox, float oz) {
     if (g_land_nv >= LAND_V) return 0;
@@ -57,7 +75,7 @@ static int land_vert(int kind, float x, float z, float up, float a, float ox, fl
     v->x = x; v->y = (g_land_on ? g_land_on_y : land_y(x, z)) + up; v->z = z; v->u = x * per - floorf(ox * per); v->v = z * per - floorf(oz * per);
     float dx = land_y(x + 2, z) - land_y(x - 2, z), dz = land_y(x, z + 2) - land_y(x, z - 2); if (g_land_on) dx = dz = 0; float l = 1.0f / sqrtf(dx * dx + dz * dz + 16.0f);
     m->nx = (signed char)(-dx * l * 120.0f); m->nz = (signed char)(-dz * l * 120.0f);
-    m->k = kind >= LAND_PAINT ? 1.0f : 0.80f + 0.24f * land_noise(x, z, 47.0f) + 0.16f * land_noise(x, z, 13.0f); m->kind = (unsigned char)kind; m->a = (unsigned char)(a * 255.0f);
+    m->k = kind >= LAND_PAINT ? 1.0f : 0.80f + 0.24f * land_noise(x, z, 47.0f) + 0.16f * land_noise(x, z, 13.0f); m->kind = (unsigned char)kind; m->a = (unsigned char)(a * 255.0f); m->isle = (unsigned char)g_land_isle;
     return g_land_nv++;
 }
 static void land_quad(int kind, int a, int b, int c, int d) {
@@ -190,6 +208,51 @@ static void land_shore(int bx, int bz, float ox, float oz, int fine) {
         for (int j = 0; j < nz; j++) land_quad(kind, first + j * 2, first + j * 2 + 2, first + j * 2 + 3, first + j * 2 + 1);
     }
 }
+/* an island, and the sand it stands on */
+static int land_isle(int bx, int bz, float ox, float oz, int fine) {
+    const BigoCity *city = &g_bigo_city; const float P = (float)city->pitch, step = fine ? 4.0f : 8.0f; int n = (int)(P / step + 0.5f), any = 0; static float y[53][53]; static int seen[4][53 * 53];
+    if (!city->isles) return 0;
+    for (int j = 0; j <= 4 && !any; j++) for (int i = 0; i <= 4 && !any; i++) any = bigo_isle_near(city, ox + P * 0.25f * (float)i, oz + P * 0.25f * (float)j) != NULL;
+    if (!any) return 0;
+    for (int j = 0; j <= n; j++) for (int i = 0; i <= n; i++) y[j][i] = land_y(ox + step * (float)i, oz + step * (float)j);
+    /* what lies at every post. Where two things meet, the one fades over the other */
+    static unsigned char sk[53][53]; static const int KIND[4] = { LAND_SAND, LAND_GRASS, LAND_ROCK, LAND_SAND }, OVER[4] = { LAND_SAND, LAND_TURF, LAND_SCREE, LAND_TRAIL }, di[4] = { 0, 0, 1, 1 }, dj[4] = { 0, 1, 1, 0 }; const BigoIsle *whose = NULL; int kind = 0;
+    for (int j = 0; j <= n; j++) for (int i = 0; i <= n; i++) {
+        float x = ox + step * (float)i, z = oz + step * (float)j, h = y[j][i]; sk[j][i] = BIGO_SKIN_SAND; if (h < -3.0f) continue;
+        const BigoIsle *q = bigo_isle_near(city, x, z); if (!q) continue; whose = q; kind = q->kind; if (h < 0.5f) continue;
+        float sx = (land_y(x + 3.0f, z) - land_y(x - 3.0f, z)) / 6.0f, sz = (land_y(x, z + 3.0f) - land_y(x, z - 3.0f)) / 6.0f; int skin = bigo_isle_skin(city, q, x, z, h, sqrtf(sx * sx + sz * sz));
+        if (skin == BIGO_SKIN_PATH && !(q->kind == BIGO_ISLE_HAVEN && hypotf(x - q->pad[0].x, z - q->pad[0].z) < 44.0f) && !(q->kind == BIGO_ISLE_POST && fabsf(x - q->pad[0].x) < 54.0f && fabsf(z - q->pad[0].z) < 44.0f)) skin = h < 4.4f ? BIGO_SKIN_SAND : q->kind == BIGO_ISLE_ROCK ? BIGO_SKIN_STONE : BIGO_SKIN_GREEN;      /* (the way up is laid over it, below) */
+        sk[j][i] = (unsigned char)skin;
+    }
+    memset(seen, 0xFF, sizeof seen);
+    #define POST(SKIN, K, J, I, A, UP) land_vert(K, ox + step * (float)(I), oz + step * (float)(J), UP, A, ox, oz)
+    for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) {
+        int has[4] = { 0 }, v[4], turn = fabsf(y[j][i] - y[j + 1][i + 1]) > fabsf(y[j][i + 1] - y[j + 1][i]); for (int k = 0; k < 4; k++) has[sk[j + dj[k]][i + di[k]]]++;      /* turn: cut it along the ridge */
+        int base = has[BIGO_SKIN_SAND] ? BIGO_SKIN_SAND : has[BIGO_SKIN_PATH] ? BIGO_SKIN_PATH : has[BIGO_SKIN_STONE] ? BIGO_SKIN_STONE : BIGO_SKIN_GREEN;
+        for (int s = 0; s < 4; s++) {
+            if (s != base && !has[s]) continue; g_land_isle = 1 + kind * 4 + s;
+            for (int k = 0; k < 4; k++) {
+                int J = j + dj[(k + turn) & 3], I = i + di[(k + turn) & 3];
+                if (s != base) { v[k] = POST(s, OVER[s], J, I, sk[J][I] == s ? 1.0f : 0.0f, 0.05f); continue; }
+                int *at = &seen[s][J * 53 + I]; if (*at < 0) { *at = POST(s, KIND[s], J, I, 1, 0); float h = y[J][I]; if (s == BIGO_SKIN_SAND) g_land_m[*at].k *= h > 1.2f ? 1.0f : h > 0.0f ? 0.74f + 0.26f * h / 1.2f : h > -14.0f ? 0.74f + h * 0.026f : 0.376f; else if (s == BIGO_SKIN_PATH) g_land_m[*at].k *= 0.80f; }
+                v[k] = *at;
+            }
+            land_quad(s == base ? KIND[s] : OVER[s], v[0], v[1], v[2], v[3]);
+        }
+    }
+    #undef POST
+    if (whose && whose->pads) {      /* the way up from the jetty, trodden into it */
+        BigoIsle w = *whose; float len = hypotf(w.pad[0].x - w.jx1, w.pad[0].z - w.jz), px, pz, qx, qz; int m = (int)(len / (fine ? 2.0f : 4.0f)) + 1, last = -1; g_land_isle = 1 + w.kind * 4 + 3;
+        for (int k = 0; k < m; k++) {
+            float t = (float)k / (float)m; bigo_isle_path(&w, t, &px, &pz); bigo_isle_path(&w, t + 1.0f / (float)m, &qx, &qz); if (px < ox - 2.0f || pz < oz - 2.0f || px >= ox + P + 2.0f || pz >= oz + P + 2.0f) { last = -1; continue; }
+            float dx = qx - px, dz = qz - pz, l = sqrtf(dx * dx + dz * dz) + 1e-4f, wide = 3.5f + 0.7f * sinf((float)k * 0.9f) + 0.5f * sinf((float)k * 0.37f + 1.0f); int row = g_land_nv;
+            for (int e = 0; e < 4; e++) { float o = ((float)e / 1.5f - 1.0f) * wide; land_vert(LAND_TRAIL, px - dz / l * o, pz + dx / l * o, fine ? 0.10f : 0.22f, e == 0 || e == 3 ? 0.0f : 1.0f, ox, oz); }
+            if (last >= 0) for (int e = 0; e < 3; e++) land_quad(LAND_TRAIL, last + e, row + e, row + e + 1, last + e + 1);
+            last = row;
+        }
+    }
+    g_land_isle = 0; return 1;
+}
 static void land_build(LandTile *t, int bx, int bz, int fine) {
     const BigoCity *city = &g_bigo_city; const float P = (float)city->pitch, ox = (float)bx * P, oz = (float)bz * P;
     float sx[80], sz[80]; int plan = bigo_block_plan_of(city, bx, bz), d = bigo_city_district_of(city, bx, bz);
@@ -200,7 +263,7 @@ static void land_build(LandTile *t, int bx, int bz, int fine) {
     g_land_nv = 0; memset(g_land_ni, 0, sizeof g_land_ni); g_land_bent = 1;
     static int seen[LAND_KINDS][80 * 80]; memset(seen, 0xFF, sizeof seen);
     g_land_shore = bigo_sea_block(city, bx);
-    if (g_land_shore) { g_land_bent = 0; land_shore(bx, bz, ox, oz, fine); if (bx == city->coast) land_paint(bx, bz, ox, oz, fine); }
+    if (g_land_shore) { g_land_bent = 0; if (bx == city->coast || !land_isle(bx, bz, ox, oz, fine)) land_shore(bx, bz, ox, oz, fine); if (bx == city->coast) land_paint(bx, bz, ox, oz, fine); }
     else for (int j = 0; j + 1 < nz; j++) for (int i = 0; i + 1 < nx; i++) {
         float mx = (sx[i] + sx[i + 1]) * 0.5f, mz = (sz[j] + sz[j + 1]) * 0.5f; int ex = mx >= P * 0.5f, ez = mz >= P * 0.5f;
         float a = (ex ? P - mx : mx) - hx[ex], b = (ez ? P - mz : mz) - hz[ez], ra = tx[ex] ? a : 1e9f, rb = tz[ez] ? b : 1e9f, m = ra < rb ? ra : rb;      /* how far in from the kerb of the nearer street, either way; an alley has none */
@@ -237,10 +300,12 @@ static void land_light(LandTile *t, const float lit[6]) {
     if (t->lit[0] >= 0 && off < 0.02f) return;
     memcpy(t->lit, lit, sizeof t->lit);
     float look[LAND_KINDS][3]; for (int k = 0; k < LAND_KINDS; k++) { look[k][0] = LAND_LOOK[k].r * land_tint(k, 0); look[k][1] = LAND_LOOK[k].g * land_tint(k, 1); look[k][2] = LAND_LOOK[k].b * land_tint(k, 2); }
+    float own[BIGO_ISLES * 4][3]; for (int k = 0; k < BIGO_ISLES * 4; k++) for (int e = 0; e < 3; e++) { static const int as[4] = { LAND_SAND, LAND_GRASS, LAND_ROCK, LAND_SAND }; const float *w = &LAND_LOOK[as[k & 3]].r; own[k][e] = w[e] * (float)isle_tint_pm(k >> 2, (k & 3) == 3 ? 0 : k & 3, e) * 0.001f * ((k & 3) == 2 ? 1.6f : 1.0f); }
     for (int i = 0; i < t->nv; i++) {
         const LandMore *m = &t->m[i]; float k = m->k * (1.0f + ((float)m->nx * lit[3] + (float)m->nz * lit[5]) * (1.0f / 110.0f));
         k = k < 0.55f ? 0.55f : k > 1.35f ? 1.35f : k;
-        t->v[i].c[0] = prop_u8(lit[0] * look[m->kind][0] * k); t->v[i].c[1] = prop_u8(lit[1] * look[m->kind][1] * k); t->v[i].c[2] = prop_u8(lit[2] * look[m->kind][2] * k); t->v[i].c[3] = m->a;
+        const float *w = m->isle ? own[m->isle - 1] : look[m->kind];
+        t->v[i].c[0] = prop_u8(lit[0] * w[0] * k); t->v[i].c[1] = prop_u8(lit[1] * w[1] * k); t->v[i].c[2] = prop_u8(lit[2] * w[2] * k); t->v[i].c[3] = m->a;
     }
 }
 
@@ -269,10 +334,11 @@ static int city_land_draw(const RetroLightingState *lighting) {
     glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT | GL_POLYGON_BIT | GL_DEPTH_BUFFER_BIT);
     glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE); glDisable(GL_BLEND); glEnable(GL_TEXTURE_2D);
     glEnableClientState(GL_VERTEX_ARRAY); glEnableClientState(GL_COLOR_ARRAY); glEnableClientState(GL_TEXTURE_COORD_ARRAY);
-    static const struct { int a, b; } batch[] = { { LAND_ROAD, LAND_YARD }, { LAND_PAVE, LAND_KERB }, { LAND_GRASS, LAND_GRASS }, { LAND_BANK, LAND_BANK }, { LAND_SAND, LAND_SAND }, { LAND_LANE, LAND_LANE }, { LAND_PATH, LAND_PATH }, { LAND_PAINT, LAND_YELLOW } };
-    for (int b = 0; b < 8; b++) {
-        if (b == 5) { glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(-1.5f, -3.0f); }
-        if (b == 7) { glPolygonOffset(-2.0f, -4.0f); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(GL_FALSE); }
+    static const struct { int a, b; } batch[] = { { LAND_ROAD, LAND_YARD }, { LAND_PAVE, LAND_KERB }, { LAND_GRASS, LAND_GRASS }, { LAND_BANK, LAND_BANK }, { LAND_SAND, LAND_SAND }, { LAND_ROCK, LAND_ROCK }, { LAND_LANE, LAND_LANE }, { LAND_PATH, LAND_PATH }, { LAND_TURF, LAND_TURF }, { LAND_SCREE, LAND_SCREE }, { LAND_TRAIL, LAND_TRAIL }, { LAND_PAINT, LAND_YELLOW } };
+    for (int b = 0; b < 12; b++) {
+        if (b == 6) { glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(-1.5f, -3.0f); }
+        if (b == 11) glPolygonOffset(-2.0f, -4.0f);
+        if (b == 8) { glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(GL_FALSE); }
         glBindTexture(GL_TEXTURE_2D, land_texture(batch[b].a));
         for (int k = 0; k < n; k++) {
             const LandTile *t = near_[k]; int from = t->at[batch[b].a], count = t->at[batch[b].b + 1] - from;

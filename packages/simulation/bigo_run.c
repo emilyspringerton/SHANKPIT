@@ -281,7 +281,7 @@ void bigo_run_give_part(BigoRun *r, int p, unsigned now_ms) {
 }
 
 /* ---- helpers ----------------------------------------------------------------------------------------------------- */
-int folk_rise_ms(void);
+int folk_rise_ms(void); int isle_folk(int);
 static void toast(BigoRun *r, unsigned now_ms, const char *msg) {
     snprintf(r->toast, sizeof r->toast, "%s", msg);
     r->toast_until_ms = now_ms + 2600u;
@@ -776,7 +776,7 @@ static void clones_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now
         int me = n_ally++;
         float reach = reach_all * (float)bigo_brood_reach_pct(c->strain) / 100.0f, speed = speed_all * (float)bigo_strain_speed_pct(c->strain) / 100.0f;
         float hx = c->x - h->x, hz = c->z - h->z;
-        if (hx * hx + hz * hz > 130.0f * 130.0f) {   /* left behind (a terrace, a rebuild): back to your side */
+        if (hx * hx + hz * hz > 130.0f * 130.0f && bigo_sea_dry(city, h->x + 4.0f, h->z)) {   /* left behind (a terrace, a rebuild): back to your side. (Not while you are out at sea: when you land) */
             c->x = h->x + 4.0f; c->z = h->z; c->y = h->y; c->target = -1;
         }
         float d;
@@ -1142,6 +1142,7 @@ static void men_tick(BigoRun *r, ServerState *s, unsigned now_ms) {
     const PlayerState *h = &s->players[0];
     int secs = bigo_run_secs(r, now_ms), was = r->men_level;
     r->men_level = r->story.on ? r->story.stars : bigo_men_level(secs, HAS(PUBLIC_ENEMY));
+    int guards = r->isles.at ? r->isles.guards : 0; if (guards && !r->story.on && r->men_level < 1) r->men_level = 1;      /* (an outpost of theirs: they shoot on sight, however early it is) */
     if (r->story.on && !r->men_level) r->men_due = r->men_squads = 0;          /* they have given up: the ones that are here go home */
     if (r->men_level > 0 && (!was || (now_ms >= r->next_men_ms && !(r->story.on && r->story.blind)))) {      /* (STORY: nobody new while they have lost you) */
         int squad = bigo_men_squad(r->men_level, HAS(GRAVEDIGGER)), room = (r->story.on ? story_men_most(r->men_level) : bigo_men_max(r->men_level)) - (r->men_on - bigo_cars_foes(r)) - r->men_due;
@@ -1169,7 +1170,7 @@ static void men_tick(BigoRun *r, ServerState *s, unsigned now_ms) {
         int k = bigo_run_target_kind(s, i), had = r->person[i], down = p->active && (p->state == STATE_DEAD || p->health <= 0);
         if (had && down && !witness_ai_killed_by_ai(i) && !r->cars.not_yours[i]) {
             if (had >= 2) {
-                r->men_killed++; r->kills++;
+                r->men_killed++; r->kills++; bigo_treasure_guard_fell(r);
                 pay(r, bigo_men_xp(r->men_level), bigo_men_flow());
                 bigo_run_lump(r, s, 4, 0, p->x, p->y, p->z, now_ms);
                 maybe_shield_pack(r, s, 4, p->x, p->y, p->z, i, now_ms);
@@ -1188,23 +1189,25 @@ static void men_tick(BigoRun *r, ServerState *s, unsigned now_ms) {
     o.citizens = r->story.on ? story_citizens((int)day_night_clock_phase(&s->story_clock)) : bigo_citizens();
     o.men = r->men_on + r->men_due;   /* nobody replaces the fallen before the next squad */
     if (r->story.on && !r->men_level) o.men = story_men_idle((int)day_night_clock_phase(&s->story_clock));      /* on their round: the dead are a mess in the street */
+    if (r->isles.at) { o.citizens = isle_folk(r->isles.kind); if (r->story.on && !r->men_level) o.men = 0; if (o.men < guards) o.men = guards; }      /* out on an island: whoever is at home there */
     o.blind = r->story.on && r->story.blind; o.last_x = r->story.last_x; o.last_z = r->story.last_z;
     if (o.citizens > WITNESS_AI_MAX_CITIZENS - o.men) o.citizens = WITNESS_AI_MAX_CITIZENS - o.men;   /* one pool of people: they clear the street */
-    o.men_hp = bigo_men_hp(r->men_level);
+    const int lv = guards && r->men_level < 1 ? 1 : r->men_level;
+    o.men_hp = bigo_men_hp(lv);
     o.gap_ms = bigo_men_gap_ms();
-    o.hunt = r->men_level > 0;
+    o.hunt = lv > 0; if (r->story.on && guards && !r->men_level) { o.blind = 1; o.last_x = r->isles.round_x; o.last_z = r->isles.round_z; }      /* (nobody has told them anything: they are on their rounds) */
     o.sight_m = (float)bigo_men_sight_m(); o.range_m = (float)bigo_men_range_m();
     if (r->story.on) {      /* somebody you can hide from */
         int ph = (int)day_night_clock_phase(&s->story_clock);
         o.eyes_foot = (float)story_men_eyes(ph, 0); o.eyes_car = (float)story_men_eyes(ph, 1); o.eyes_low = (float)story_men_eyes(ph, 2); o.eyes_near = (float)story_men_eyes(ph, 3); o.notice_ms = story_men_eyes(ph, 4);
     }
     o.react_ms = bigo_men_react_ms();
-    o.cooldown_ms = bigo_men_cooldown_ms(r->men_level);
-    o.damage = bigo_men_damage(r->men_level);
+    o.cooldown_ms = bigo_men_cooldown_ms(lv);
+    o.damage = bigo_men_damage(lv);
     o.hit_pct = bigo_men_hit_pct();
-    o.blade_level = r->men_level; o.blade_pct = r->blades ? (r->blades < 0 ? 0 : r->blades) : r->story.on ? story_men_blades(r->men_level) : sword_foe_pct(r->men_level);
-    o.blade_damage_pct = sword_foe_damage_pct(r->men_level) * (r->story.on ? story_blade_pct() : 100) / 100; o.blade_wind_pct = sword_foe_wind_pct(r->men_level);
-    o.blade_read_pct = sword_foe_read_pct(r->men_level); o.blade_react_ms = sword_foe_react_ms(r->men_level);
+    o.blade_level = lv; o.blade_pct = r->blades ? (r->blades < 0 ? 0 : r->blades) : r->story.on ? story_men_blades(lv) : sword_foe_pct(lv);
+    o.blade_damage_pct = sword_foe_damage_pct(lv) * (r->story.on ? story_blade_pct() : 100) / 100; o.blade_wind_pct = sword_foe_wind_pct(lv);
+    o.blade_read_pct = sword_foe_read_pct(lv); o.blade_react_ms = sword_foe_react_ms(lv);
     o.blade_rest_ms = sword_foe_rest_ms; o.blade_hold_ms = sword_foe_hold_ms; o.blade_side = sword_foe_side;
     witness_ai_set_city_orders(&o);
 
@@ -1337,6 +1340,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
     bigo_taxi_tick(r, s, city, now_ms, dt);
     bigo_office_tick(r, s, city, now_ms, dt);
     bigo_sea_tick(r, s, city, now_ms);
+    bigo_treasure_tick(r, s, city, now_ms);
     bigo_rig_tick(r, s, city, now_ms, dt);
     bigo_duck_tick(r, s, city, now_ms, dt);
 
@@ -1417,6 +1421,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
 
     body_tick(r, s, now_ms);
     if (story) bigo_story_tick(r, s, city, now_ms, dt);
+    bigo_treasure_orders(r, s, now_ms);
     men_tick(r, s, now_ms);
     if (beat) music(r, s, (int)secs);
     memset(r->cars.not_yours, 0, sizeof r->cars.not_yours);

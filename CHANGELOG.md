@@ -1,4 +1,13 @@
 ## 2026-12-25
+- feat(city): **islands.** Founder: "ok do islands". Out past the buoys of OLD PORT and of STORY's coast, for ever outwards: `docs2/specs/BIGO_ISLANDS.md`.
+  - **Seven kinds:** a sandbank with palms, a pirate haven round a fire, a wood full of the dead, a ship broken on the sand that you can walk through, a rock with a lighthouse, an outpost of The Men, a crater with the sea in it. Each island has its own outline, hills, name, jetty and boats. You see them from the beach, and they are on the map.
+  - **Treasure:** a red X on every one. Stand on it, E (or tap DIG): STORY pays $420 to $1,310 and often a gun you have not got, ARCADE XP and a choice of powers. The crew that buried it gets up round you. Bottles off the piers and jetties have a map to the nearest X in them.
+  - **Who is there:** nine pirates and a smuggler who sells guns at the haven; the dead in the wood and the wreck by day too; five of The Men on their rounds at the outpost, and being seen there is two stars in STORY. In ARCADE the horde comes on islands too.
+  - **Boats come alongside:** running into a pier or a jetty scratches a boat instead of wrecking it (a fifth of what a car takes), and with the engine on the wheel turns it even where a pier holds it; before, one bump at speed took 236 of its 260 and it stayed stuck unless you thought of reversing.
+  - Your horde waits on the shore while you are out at sea and is with you when you land.
+  - The city and its shore are the same to the byte. Runs recorded on v0.455.0 play back without islands. STORY saves what you have dug.
+  - `make test-bigo-isles` (new, in CI): 732 islands against the real ground and boxes, a crossing by boat, a dig from bottle to crew in both modes, every kind's people.
+  - Not there: anybody else in a boat, pirates who sit down or serve.
 - feat(city): **the sea.** Founder: "here's a google slop prompt for the next work" (SP-ARCH-VES-002: a coast in OLD PORT, canals inland, water driven by `ocean.h`, swimming). What was built, and where it differs from the prompt: `docs2/specs/BIGO_WATER_AND_COAST.md`.
   - **The coast:** OLD PORT ends at the water three or six streets east of where you start, STORY's city at street 12: the streets slope down to a promenade, then lawn, beach, a shelf and open water 14 m deep. Piers with steps, crates and boats, a lighthouse whose beam goes round at night, buoys, weed, fish, rocks. THE HARBOR on the map, and in STORY a fifth thing to do.
   - **Canals:** MILL TOWN, GARDEN CITY, LONG BLOCKS and CITY OF TOWERS have one in place of a sunken highway about half the time, with a bridge for every street, steps and a boat.

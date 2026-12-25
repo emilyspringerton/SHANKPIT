@@ -156,7 +156,9 @@ jobs:
           # the sea at the edge of the city and the canals through it: the shore, piers, bridges and steps against the real boxes, one
           # wave for the eyes, the hull and the feet, swimming, a boat, the dead and a car in it (ASan+UBSan)
           make check-bigo-water-rules
+          make check-bigo-isle-rules
           make test-bigo-water
+          make test-bigo-isles
           # the katana as a sword: the rules and the blade; then in the real game (The Men's swordsmen, zombies, the combo, the
           # swing timer)
           make test-sword

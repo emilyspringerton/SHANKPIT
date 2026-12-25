@@ -16,7 +16,7 @@ static int story_saved(char *out, int n) {
     return m > 0;
 }
 static void story_keep(void) {
-    char b[512]; FILE *f; int n = g_bigo_active && g_bigo.story.on ? bigo_story_save(&g_bigo, &local_state, b, (int)sizeof b) : 0;
+    char b[2560]; FILE *f; int n = g_bigo_active && g_bigo.story.on ? bigo_story_save(&g_bigo, &local_state, b, (int)sizeof b) : 0;
     if (n <= 0) return;
     g_story_kept = 1;
     if (!(f = fopen(STORY_FILE ".new", "wb"))) return;
@@ -27,7 +27,7 @@ static int g_story_day, g_story_money;     /* what the menu says of it */
 static int story_there(void) {
     static unsigned looked; static int is; unsigned now = SDL_GetTicks();
     if (looked && now - looked < 700u) return is;
-    char b[512]; const char *d, *m;
+    char b[2560]; const char *d, *m;
     looked = now | 1u; is = story_saved(b, (int)sizeof b);
     d = strstr(b, "\nday "); m = strstr(b, "\nmoney "); g_story_day = d ? atoi(d + 5) : 1; g_story_money = m ? atoi(m + 7) : 0;
     return is;
@@ -36,7 +36,7 @@ static void story_forget(void) { remove(STORY_FILE); }
 
 /* after lobby_start_bigo_city has put you in the city of your story */
 static void story_begin(unsigned now_ms) {
-    char b[512]; PlayerState *hero = &local_state.players[0];
+    char b[2560]; PlayerState *hero = &local_state.players[0];
     int had = story_saved(b, (int)sizeof b);
     bigo_story_start(&g_bigo, &local_state, &g_bigo_city, had && !getenv("SHANKPIT_STORY_FRESH") ? b : NULL, now_ms);
     {   /* debug views: SHANKPIT_START_POS="x,y,z,yaw" here too; SHANKPIT_STORY_CASH=dollars, SHANKPIT_STORY_HEAT=points */
@@ -100,6 +100,7 @@ static int story_key(SDL_Keycode k) {
         } else if (k == SDLK_e || k == SDLK_ESCAPE || k == SDLK_f) bigo_story_leave_shop(&g_bigo, now);
         return 1;
     }
+    if (k == SDLK_e && !g_paused && bigo_treasure_use(&g_bigo, &local_state, now)) { g_story_e = 1; return 1; }
     if (k == SDLK_e && g_bigo.story.at != BIGO_AT_NOWHERE && !lp->in_vehicle && !g_paused) {
         g_story_e = 1; if (bigo_story_use(&g_bigo, &local_state, now) && g_bigo.phase != BIGO_PHASE_SHOP) story_keep(); return 1; }
     if (k == SDLK_q) {         /* there is no ultimate here; there may be a case */

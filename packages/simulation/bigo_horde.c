@@ -189,7 +189,7 @@ static void choose_place(const BigoRun *r, const ServerState *s, int k, float *x
 float bigo_horde_step(BigoRun *r, ServerState *s, const BigoCity *city, int k, unsigned now_ms, float dt) {
     BigoClone *c = &r->clones[k];
     const PlayerState *h = &s->players[0];
-    if (d2(c->x, c->z, h->x, h->z) > 130.0f * 130.0f || c->stuck > 25) {   /* left behind, or walled in: up again at your side */
+    if ((d2(c->x, c->z, h->x, h->z) > 130.0f * 130.0f || c->stuck > 25) && bigo_sea_dry(city, h->x + 4.0f, h->z)) {   /* left behind, or walled in: up again at your side */
         c->x = h->x + 4.0f; c->z = h->z; c->y = h->y; c->target = -1; c->stuck = 0; c->think_ms = 0;
     }
     if (c->target > 0) { int kind = bigo_run_target_kind(s, c->target); if (!kind || kind == 3) { c->target = -1; c->think_ms = 0; } }
