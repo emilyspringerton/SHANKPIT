@@ -5,20 +5,25 @@
  * Whatever view you play in, cover is over the shoulder: the camera swings out behind you as your back hits the wall, on the side you can lean out of,
  * comes in close when you aim, and goes back into your eyes (or to where the wheel had it) when you leave. */
 int cover_view_back_cu(int); int cover_view_side_cu(int); int cover_view_up_cu(int, int); int cover_view_fov(int); int cover_view_ms(void);
+int run_ms(void); int run_again_pct(void); int run_thumb_ms(void); int run_view_fov(void); int run_view_low_cu(void);
 int phys_solid_ray(const float o[3], const float d[3], float *t, float n[3]);
 
-static struct { float on, aim, climb, side, up; int fp, forced, base_tp, took, overs, ups, left_it, known, seen; unsigned near_ms, taught_ms; } g_cov = { .side = 1.0f };
+static struct { float on, aim, climb, side, up, run, stride; int fp, forced, base_tp, took, overs, ups, left_it, known, seen; unsigned near_ms, taught_ms; } g_cov = { .side = 1.0f };
 
 static float cov_ease(float t) { return t * t * (3.0f - 2.0f * t); }
 /* the over-the-shoulder camera is there, or on its way */
 static int cover_view_on(void) { return g_cov.on > 0.0f; }
-static int cover_view_fov_now(int usual) { return g_cov.aim > 0.5f && g_cov.on > 0.5f && usual > 50 ? cover_view_fov(1) : usual; }
+static int cover_view_fov_now(int usual) { return g_cov.aim > 0.5f && g_cov.on > 0.5f && usual > 50 ? cover_view_fov(1) : usual > 50 ? usual + (int)((float)(run_view_fov() - 75) * g_cov.run + 0.5f) : usual; }
+/* flat out: the head goes down, and from side to side with your feet */
+static float run_view_low(void) { return g_cov.run * ((float)run_view_low_cu() * 0.01f + 0.16f * fabsf(sinf(g_cov.stride))); }
 /* your body is not in the way of your own eyes, on the way back into them */
 static int cover_view_hides_you(void) { return g_cov.on > 0.0f && g_cov.fp && g_cov.on < 0.42f; }
 
 /* once a frame, before the camera is placed */
 static void cover_view_frame(const PlayerState *p, float yaw, float dt) {
     const CoverState *c = &p->cover; float k = dt * 1000.0f / (float)cover_view_ms();
+    g_cov.run += ((c->running && p->state == STATE_ALIVE && !p->in_vehicle ? 1.0f : 0.0f) - g_cov.run) * fminf(1.0f, dt * 9.0f); if (g_cov.run < 0.004f) g_cov.run = 0.0f;
+    if (p->on_ground) g_cov.stride += dt * 11.0f; if (g_cov.stride > 628.3185f) g_cov.stride -= 628.3185f;
     int on = (c->on || c->climb) && p->state == STATE_ALIVE && !p->in_vehicle;
     g_cov.on += on ? k : -k; g_cov.on = g_cov.on < 0 ? 0 : g_cov.on > 1 ? 1 : g_cov.on;
     if (g_cov.on <= 0.0f) { g_cov.aim = g_cov.climb = g_cov.up = 0; return; }
@@ -117,11 +122,18 @@ static void cov_hints(const CovHint *h, int n, float y) {
         gh_text(h[i].key, x + 5.0f, y + 1.0f, 1.6f, 0.05f, 0.05f, 0.05f); gh_text(h[i].say, x + kw + 6.0f, y + 1.0f, 1.6f, 1.0f, 1.0f, 1.0f); x += kw + 24.0f + gh_text_w(h[i].say, 1.6f);
     }
 }
+/* what is left of your breath, under the sights, while there is not all of it */
+static void run_breath(const PlayerState *p) {
+    const CoverState *c = &p->cover; if (c->spent < 0.02f || c->on || c->climb) return;
+    const float w = 132.0f, x = 640.0f - w * 0.5f, y = 322.0f; int out = !c->running && c->spent * 100.0f > (float)(100 - run_again_pct());
+    gh_rect(x - 2, y - 2, w + 4, 8, 0, 0, 0, 0.45f); if (out) gh_rect(x, y, w * (1.0f - c->spent), 4, 1.0f, 0.35f, 0.25f, 0.9f); else gh_rect(x, y, w * (1.0f - c->spent), 4, 1.0f, 1.0f, 1.0f, c->running ? 0.95f : 0.55f);
+}
+static const char *run_key_name(void) { int key = kb_host_get(KB_BOOST, 1); const char *s = key ? SDL_GetScancodeName((SDL_Scancode)kb_key_scan(key)) : ""; return !s || !s[0] || strstr(s, "Shift") ? "SHIFT" : s; }
 /* hot: somebody is after you: then what there is to hide behind is always worth a word; otherwise only till you know */
 static void cover_hud(const PlayerState *p, int hot, int touch, int held_key) {
     const CoverState *c = &p->cover; unsigned now = SDL_GetTicks(); if (p->state != STATE_ALIVE || p->in_vehicle) return;
     int novice = c->took < 4, waited = g_cov.near_ms && now - g_cov.near_ms > (hot ? 120u : 450u);
-    gh_begin();
+    gh_begin(); run_breath(p);
     if (!touch) {
         const float row = p->current_weapon == WPN_KNIFE || p->current_weapon == WPN_HAMMER ? 156.0f : 212.0f; CovHint h[3]; int n = 0;
         if (c->on == COVER_HELD && c->took <= 5 && !c->outward) {
@@ -129,6 +141,7 @@ static void cover_hud(const PlayerState *p, int hot, int touch, int held_key) {
             if (c->kind == 1) h[n++] = (CovHint){ "SPACE", "OVER IT" };
         } else if (!c->on && waited && c->near_kind && (hot || novice)) h[n++] = (CovHint){ cover_key_name(), "TAKE COVER" };
         else if (!c->on && waited && c->near_climb && c->overs + c->ups < 4) h[n++] = (CovHint){ "SPACE", c->near_climb == 1 ? "OVER IT" : "CLIMB" };
+        else if (!c->on && hot && c->runs < 3 && p->on_ground && !c->running && p->vx * p->vx + p->vz * p->vz > 0.2f) h[n++] = (CovHint){ run_key_name(), "RUN" };
         if (n) cov_hints(h, n, row);
     } else if (cover_button_there(p)) {
         const float x = COV_BTN_X, y = COV_BTN_Y, r = COV_BTN_R; float k = held_key == 'c' ? 0.55f : c->on ? 0.42f : 0.26f;

@@ -2059,6 +2059,10 @@ static float g_custom_level_terrain_low = 0.0f;           /* its lowest, or 0: a
 #define PHYS_SHOT_SLACK 1.6f
 typedef int (*PhysCoverHook)(PlayerState *p, unsigned int now_ms);
 static PhysCoverHook g_phys_cover_hook = NULL;
+/* how fast a body on its own feet goes this tick, as a part of the ordinary: cover.c's run. busy: its hands are, with a gun */
+typedef float (*PhysRunHook)(PlayerState *p, float fwd, int busy);
+static PhysRunHook g_phys_run_hook = NULL;
+static inline void phys_set_run_hook(PhysRunHook fn) { g_phys_run_hook = fn; }
 static inline void phys_set_cover_hook(PhysCoverHook fn) { g_phys_cover_hook = fn; }
 static inline int phys_held(const PlayerState *p) { return p->cover.on || p->cover.climb; }
 /* Solid things that are not the map's: a street's parked cars. ray: along o + t * d, t in 0..*t, the nearest of them (then *t and its face); push:

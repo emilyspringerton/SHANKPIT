@@ -50,7 +50,7 @@ static const TapeField HERO[] = {
     I(combat_text_damage), MS(combat_text_time), F_(S, 0, combat_text_type, TAPE_U8, 0, 0, 0), I(anim_override), I(weapon_gated), F_(S, 0, weapon_owned_mask, TAPE_I32, 0, 0, 0), SHS(body_scale),
     F_(S, 0, sword.seen, TAPE_U8, 0, 0, 0), F_(S, 0, sword.grade, TAPE_U8, 0, 0, 0), F_(S, 0, sword.legend, TAPE_U8, 0, 0, 0), I(sword.tired),
     I(cover.on), I(cover.kind), I(cover.way), I(cover.shot), I(cover.outward), SHS(cover.nx), SHS(cover.nz), PUT(cover.top), SH(cover.out), F_(S, 0, cover.gun, TAPE_F32, TAPE_SHARE, TAPE_LERP, 3), F_(S, 0, cover.reach, TAPE_F32, TAPE_SHARE, TAPE_STEP, 3),
-    I(cover.climb), SH(cover.climb_at), ANG(cover.climb_yaw), F_(S, 0, cover.lip, TAPE_F32, TAPE_PLACE, TAPE_STEP, 3), I(cover.took), I(cover.overs), I(cover.ups), I(cover.left_it),
+    I(cover.climb), SH(cover.climb_at), ANG(cover.climb_yaw), F_(S, 0, cover.lip, TAPE_F32, TAPE_PLACE, TAPE_STEP, 3), I(cover.took), I(cover.overs), I(cover.ups), I(cover.left_it), I(cover.running), SH(cover.spent),
 };
 #undef S1
 typedef struct { WitnessAiPuppet is; unsigned down_ms, frost_ms, rot_ms; } BodyMore;
@@ -267,7 +267,7 @@ int bigo_tape_start(const char *dir, unsigned seed, int kind, const char *who, u
     char when[32] = "0";
     if (lt) strftime(when, sizeof when, "%Y%m%d_%H%M%S", lt);
     snprintf(R.path, sizeof R.path, "%.64s/%s_%08x.tape", dir, when, seed);
-    snprintf(head, sizeof head, "game BIG_O\nseed %08x\nkind %d\nsea %u\nisles 1\nbegan %lld\nwho %.32s\ntick_ms 16\n", seed, kind, now_ms % 3600000u, (long long)t, who);      /* sea: where in their hour the waves are */
+    snprintf(head, sizeof head, "game BIG_O\nseed %08x\nkind %d\nsea %u\nisles 1\nkerbs 1\nbegan %lld\nwho %.32s\ntick_ms 16\n", seed, kind, now_ms % 3600000u, (long long)t, who);      /* sea: where in their hour the waves are */
     if (!tape_out_open(&R.out, R.path, TABLES, T_ALL, EVENTS, E_ALL, head, now_ms)) { printf("[TAPE] cannot write %s: this run is not recorded\n", R.path); return 0; }
     R.on = 1; R.seed = seed; R.now_ms = now_ms; R.reflux = reflux_host_total_dispatched();
     reflux_host_dispatch(tape_act_started(), (int)seed, 0, 0);
@@ -364,7 +364,7 @@ int bigo_tape_open(const char *path, unsigned *seed) {
     reflux_host_dispatch(tape_act_played(), (int)*seed, 0, 0);
     return 1;
 }
-int bigo_tape_kind(void) { const char *k = g_open ? tape_in_head(&Q, "kind") : NULL, *w; int kind = k && *k ? atoi(k) : 0; w = g_open ? tape_in_head(&Q, "sea") : NULL; if (!w || !*w) return kind | BIGO_KIND_DRY; w = tape_in_head(&Q, "isles"); return kind | (w && *w ? 0 : BIGO_KIND_NO_ISLES); }      /* (one that does not say is from before there were kinds, or before there was water) */
+int bigo_tape_kind(void) { const char *k = g_open ? tape_in_head(&Q, "kind") : NULL, *w; int kind = k && *k ? atoi(k) : 0; w = g_open ? tape_in_head(&Q, "sea") : NULL; if (!w || !*w) return kind | BIGO_KIND_DRY; w = tape_in_head(&Q, "isles"); if (!w || !*w) return kind | BIGO_KIND_NO_ISLES; w = tape_in_head(&Q, "kerbs"); return kind | (w && *w ? 0 : BIGO_KIND_BARE); }      /* (one that does not say is from before there were kinds, or before there was water) */
 unsigned bigo_tape_sea_ms(int at_ms) { const char *w = g_open ? tape_in_head(&Q, "sea") : NULL; return ((w && *w ? (unsigned)strtoul(w, NULL, 10) : 0u) + (unsigned)(at_ms > 0 ? at_ms : 0)) % 3600000u; }
 void bigo_tape_close(void) { if (!g_open) return; g_open = 0; tape_in_close(&Q); witness_ai_puppets(0); }
 

@@ -30,6 +30,7 @@ static void draw_player_skin_you(PlayerState *p, float yaw, float draw_pitch, fl
     along[0] = sinf(turn) * cosf(pr); along[1] = sinf(pr); along[2] = cosf(turn) * cosf(pr);
     float shift[2] = { 0, 0 }, gun = 1.0f;
     if (p->crouching && !c->on && !dead) { b.drop = 1.55f; b.bend = 10.0f; grip[1] -= 1.45f; }
+    if (c->running && !c->on && !dead) { b.drop = 0.35f; b.bend = 26.0f; grip[0] += 0.25f; grip[1] -= 0.75f; grip[2] -= 0.15f; }      /* flat out */
     if (c->on && !dead) {
         float low = c->kind == 1 ? 2.72f : 0.10f, gy = EYE_HEIGHT + c->reach[1] - 0.2f, high = 5.05f - gy; high = high < 0.0f ? 0.0f : high > 2.6f ? 2.6f : high;
         float want[3] = { p->x + c->reach[0], p->y + EYE_HEIGHT + c->reach[1], p->z + c->reach[2] }, g[3]; you_in(p, yaw, want, g);

@@ -2691,7 +2691,8 @@ void local_update(float fwd, float str, float yaw, float pitch, int shoot, int w
                 .wants_sprint = 0
             };
             MoveWish move_wish = shankpit_move_wish_from_intent(move_intent);
-            if (p0->swims < 2 && !phys_held(p0)) accelerate(p0, move_wish.dir_x, move_wish.dir_z, move_wish.magnitude * MAX_SPEED, ACCEL);      /* (a swimmer's way: the water hook) */
+            float pace = g_phys_run_hook ? g_phys_run_hook(p0, fwd, shoot || ability2 || crouch) : 1.0f;
+            if (p0->swims < 2 && !phys_held(p0)) accelerate(p0, move_wish.dir_x, move_wish.dir_z, move_wish.magnitude * MAX_SPEED * pace, ACCEL * pace);      /* (a swimmer's way: the water hook) */
         }
     }
     
@@ -2942,7 +2943,7 @@ void local_update(float fwd, float str, float yaw, float pitch, int shoot, int w
         /* MODE_ZOMBIES citizen bodies: turn this tick's PARENA-chosen action into inputs (jump
            impulse, crouch/slide, trigger) just before the shared physics runs, so it wins over any
            generic bot input written earlier in the same tick. A no-op for every other body. */
-        citizen_actor_apply(i, p, cmd_time);
+        if (!witness_ai_man_hides(i)) citizen_actor_apply(i, p, cmd_time);      /* (behind something his knees are his own) */
         update_entity(p, 0.016f, server_context, cmd_time);
         if (local_state.game_mode == MODE_CTFB) ctf_try_capture(p, cmd_time);
         p->use_was_down = p->in_use;

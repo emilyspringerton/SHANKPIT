@@ -11,6 +11,7 @@
 | come out, aim, shoot | hold **right mouse**, then left | left trigger, right trigger | hold FIRE, or the shield button and FIRE |
 | blind fire, staying down | **left mouse** | right trigger | tap FIRE |
 | over it | **Space** | A | JUMP |
+| **run** | hold **Shift** with W | press the left stick | push the stick right up and hold it there |
 | off it | push away from it, or C | push away | push away, or the button |
 
 - **Anything that stands there is cover**, if it is high enough: from about a car's bonnet to your shoulders you kneel behind it and shoot over the top or round
@@ -19,6 +20,15 @@
   as easy to see as ever.
 - **The Men know where you went.** They keep shooting at the edge of it for two to four seconds, each for a different while, and then they come round.
 - **Blind fire** goes wide, about five degrees either way: worth something at close quarters, little down a street.
+- **The Men take cover as well.** Three in four of those with guns, once they have you in sight and you are not close: they run to something that stands
+  between you and them, kneel, come up for one to three shots, and go down again. Round a corner they step out and back. Down there your bullets do not
+  reach them, only their hats show; hit one while he is up and he stays down longer. Behind cover yourself, you hear them on your wall from theirs. Come
+  round theirs and they take the other side of it, or stand and fight; not finding you twice, they come looking. The ones with swords still just come.
+- **There is something to get behind along the kerbs:** concrete barriers in rows of one to three, planters with a hedge, crates, bricks on a pallet, by
+  what kind of place it is, clear of lamps, bus stops and crossings, and chest-high from both sides of a sloping pavement. Quiet streets of houses have none.
+- **The run** is for getting from one thing to the next: head down, 38% faster than you walk (57 units a second to 42), for four seconds; the bar under the
+  sights is your breath. All of it is back in five, and with a quarter back you can go again. Forwards only, and a shot, aiming or crouching ends it.
+  Nobody hits you as easily while you do it (70% of a moving mark). Hold C as well and you slam into the first cover that comes; Space goes over it.
 - **Climbing** is the jump key and a way to go. Something up to chest height with a far side: a hand on it and over. Something taller, up to the reach of your
   arms: up onto it. In the air your hands take hold of an edge at the top of your jump, so a jump and a hand get you onto a house of about 19 units (a floor
   is about 10). It needs room on top and a free way up.
@@ -38,11 +48,18 @@ used to be from outside stands to a zombie's knee. Any other skin you chose is s
 - `packages/common/physics.h`: `phys_set_cover_hook`, `phys_set_solid_hooks`, `phys_gun_at` (every shot leaves from there).
 - `packages/simulation/bigo_cars.c` `bigo_cars_solid_*`: a car as two boxes, bonnet and cabin (PARENA `street-car-hood-cu`, `-cabin-cu`).
 - `packages/simulation/witness_ai.c`: `wai_sees_hero`, `pin_ms`. Crouching hides you behind low things too, from The Men and from the dead.
+- `cover_run` (`cover.c`, PARENA `run-*`) is the run, through `phys_set_run_hook`. Shift also turns the action bar's page; a page with nothing on it no longer
+  comes up, so the number keys go on choosing guns.
+- `cover_hide` (`cover.c`, numbers PARENA `men-hide-*`) finds a place for one of The Men, looking from where he is and from a few steps to each side and
+  back; `wai_man_hide` (`witness_ai.c`) is what he does there. `witness_ai_set_hide(NULL)`: they stand in the street.
+- `emit_low` (`packages/world/bigo_city.c`, PARENA `bigo-low-*`): what stands along the kerbs. A run recorded before it plays back in a city without it
+  (`BIGO_KIND_BARE`).
 - `apps/lobby/src/cover_view.h` (camera, sights, prompts, button, sounds 67 to 70), `apps/lobby/src/hero_you.h` (his poses).
 - Runs on tape keep it (`HERO` columns `cover.*`): a replay shows the pose and the view.
 - `make test-cover` (in CI): a yard of walls, a thousand runs of random keys, every kind of parked car, The Men, and random keys in every kind of city.
   `./bin/cover_test say` says where he climbs and what is wrong where. Debug view: `SHANKPIT_BIGO_CARSHOW=6,90,2` puts a taxi in front of you,
-  `SHANKPIT_BIGO_GUNS=1 SHANKPIT_BIGO_CLOCK=200` leaves only The Men.
+  `SHANKPIT_BIGO_GUNS=1 SHANKPIT_BIGO_CLOCK=200` leaves only The Men; `SHANKPIT_BIGO_KERBS=n[,far]` stands you before the n-th thing along the kerbs, with
+  two of them behind it when there is a `far`.
 
 ## Invariants
 
@@ -54,8 +71,8 @@ used to be from outside stands to a zombie's knee. Any other skin you chose is s
 ## Not there yet
 
 - **Games over the network.** The server does not know the key, and nothing of this is on the wire.
-- **The Men, and anybody else, taking cover themselves.** They stand in the street.
-- **A sprint, a roll, a slide into cover, swapping from one to the next, a timed reload.**
-- **Low things to hide behind.** Counted over nine kinds of city, a street has cars and corners and very little else that is waist-high.
+- **Anybody but you and The Men** taking cover: citizens run, the dead do not care.
+- **A roll, swapping from one cover to the next in one move, a timed reload.**
+- **Low things among houses.** HILL TOWN, SUNBELT and GARDEN CITY have cars, fences and corners to hide behind and few barriers.
 - Climbing is for boxes and cars: trees, fences drawn as pictures and lamp posts are not climbed.
 - Nobody has played it with a gamepad or on a tablet yet; the tests hold the keys down themselves.

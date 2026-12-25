@@ -293,6 +293,16 @@ void witness_ai_set_zombie_target(int n);              /* so many in the streets
 /* solid things that are not the map's, for eyes (physics.h's PhysSolidRayHook: a street's parked cars). NULL: there are none */
 typedef int (*WitnessSolidFn)(const float o[3], const float d[3], float *t, float n[3]);
 void witness_ai_set_solid_hook(WitnessSolidFn fn);
+/* One of The Men with a gun hides from you (cover.c fills this in from PARENA men-hide-*; docs2/specs/COVER_AND_CLIMBING.md). find: is there something
+ * within reach of p that stands between him and (tx, tz)? at: where he kneels or stands, its face (at[3], at[4]: away from it), and how far he has to step
+ * out to shoot, along (at[4], -at[3]); 0: he looks over it; at[6], at[7]: by way of there. NULL: they stand in the street, as ever */
+typedef struct {
+    int (*find)(const PlayerState *p, float tx, float tz, float reach, float at[8]);
+    int pct, again_ms, run_ms, react_ms, hurt_ms, blind_ups; float reach, near_, apart; int (*down_ms)(int roll), (*shots)(int roll);
+} WitnessHide;
+void witness_ai_set_hide(const WitnessHide *h);
+const WitnessHide *cover_for_men(void);                /* cover.c: the one there is */
+int  witness_ai_man_hides(int player_id);              /* 0 no, 1 running to it, 2 behind it, 3 up or out and shooting */
 typedef int (*WitnessGuardFn)(ServerState *s, int by, int damage, unsigned int now_ms);
 void witness_ai_set_guard_hook(WitnessGuardFn fn);
 int  witness_ai_guard_keeps(ServerState *s, int by, int damage, unsigned int now_ms);   /* the same, for what bodies do that is not a bite */

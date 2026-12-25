@@ -1,4 +1,11 @@
 ## 2026-12-25
+- feat(movement): **The Men take cover too, and the streets have something to take it behind.** `docs2/specs/COVER_AND_CLIMBING.md`.
+  - Three in four of The Men with guns run to a barrier, a car or a corner that stands between you and them, kneel, come up for one to three shots, and go down again; round a corner they step out and back. Down there your bullets do not reach them; hit one while he is up and he stays down longer. Come round it and he takes the other side, or fights.
+  - **Along the kerbs:** concrete barriers, planters, crates, bricks on a pallet, chest-high from both sides, clear of lamps, bus stops and crossings. Before, a car was nearly the only low thing in a street.
+  - **A run: Shift** (left stick pressed on a gamepad, the stick held right up on a tablet): 38% faster for four seconds, a bar for your breath, harder to hit, no shooting. The keys screen has always listed "Boost / Sprint" there, and nothing was behind it on foot. In every game on your own machine.
+  - Runs recorded on v0.457.0 and before play back in the streets they were run in.
+  - `make test-cover`: 2,329 checks; new are one of The Men at a low wall and at a corner (kneeling he cannot be hit, up he can, it ends when you come round or the wall goes), and four of them in three kinds of city.
+  - fix(build): the robot dogs' rules asked for SDL's headers, which a machine without a screen has not got: CI's tests stopped there on v0.457.0.
 - feat(movement): **taking cover, shooting from behind it, and climbing.** Founder: "can we start working on gears of war affordances? like the taking cover and climbing, shooting from behind cover etc". `docs2/specs/COVER_AND_CLIMBING.md`.
   - **C** (left shoulder on a gamepad, a button on a tablet) puts your back to the nearest thing that is high enough: a parked car, a wall, a crate, the corner of a house. Hold it while you run and you slam into the first one that comes. Along it with A and D; push away, or C again, to leave.
   - **Right mouse** brings you out, over the top or round the end, for an aimed shot; **left mouse** alone is a blind one over your shoulder. On a tablet a tap on FIRE is blind and holding it brings you out. Behind it nobody in front sees or hits you; The Men keep shooting at the edge of it for a few seconds, then come round.

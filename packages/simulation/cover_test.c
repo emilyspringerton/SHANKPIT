@@ -229,9 +229,13 @@ static void the_city(int say, int runs) {
         for (int run = 0; run < runs; run++) {
             float x = (float)((int)(RND(3)) - 1) * P + (float)((int)(RND(30)) - 15), z = (float)((int)(RND(2000)) - 1000) * 0.001f * P, y; if (run & 1) { float q = x; x = z; z = q; }
             if (!bigo_city_street_y(&C, x, z, &y)) continue;
+            city_at(x, z);      /* (what is small is only there near you) */
             stand(x, y + 0.3f, z, (float)(RND(360))); if (city_wall(0)) continue;
-            still(20); spots++; CoverSpot q; int k = 0; for (int d = 0; d < 8 && !k; d++) k = cover_look(ME, sinf((float)d * 0.785f), cosf((float)d * 0.785f), 28.0f, &q);
-            low += k == 1; high += k == 2;
+            still(20); spots++; for (int i = 1, w = 0; i < map_count && !w; i++) {      /* (the longer side of anything chest-high, one way or the other) */
+                Box q = map_geo[i]; float g = bigo_city_ground_y(&C, q.x, q.z), top = q.y + q.h * 0.5f - g; if (top < 2.4f || top > 5.0f || fmaxf(q.w, q.d) < 3.0f || q.y - q.h * 0.5f > g + 1.6f) continue;
+                if (hypotf(q.x - ME->x, q.z - ME->z) < 45.0f) { w = 1; low++; } }
+            CoverSpot q; int k = 0; for (int d = 0; d < 8 && !k; d++) k = cover_look(ME, sinf((float)d * 0.785f), cosf((float)d * 0.785f), 28.0f, &q);
+            high += k > 0;
             float fwd = 1, str = 0; int j = 0, c = 0, ups = 0, in = 0; float yaw0 = ME->yaw;
             for (int n = 0; n < 300; n++) {
                 if (RND(40) == 0) { fwd = (RND(5)) ? 1.0f : -1.0f; str = (float)(int)(RND(3)) - 1; }
@@ -248,8 +252,8 @@ static void the_city(int say, int runs) {
             float most = 0; for (int a = 0; a < 6 && most < 1.2f; a++) { ME->yaw = (float)a * 60; float ox = ME->x, oz = ME->z; for (int n = 0; n < 34; n++) step(1, 0, n > 6 && n < 12, 0, 0, 0); float m = hypotf(ME->x - ox, ME->z - oz); if (m > most) most = m; }
             if (most < 1.2f) { stuck++; if (say) printf("  kind %d: stuck at %.2f %.2f %.2f\n", kind, ME->x, ME->y, ME->z); }
         }
-        printf("  %-14s %3d places: something low near %3d, a wall %3d; taken %3d, over %3d, up %3d\n", bigo_city_kind_label(C.kind), spots, low, high, took, over, up);
-        CHECK(spots > runs / 3 && low + high > spots / 5, "%s: %d of %d places have something to hide behind", bigo_city_kind_label(C.kind), low + high, spots); CHECK(!inside && !under && !stuck, "%s: in a wall %d, under the ground %d, stuck %d", bigo_city_kind_label(C.kind), inside, under, stuck);
+        printf("  %-14s %3d places: something chest-high within 45 of %3d, a wall within 28 of %3d; taken %3d, over %3d, up %3d\n", bigo_city_kind_label(C.kind), spots, low, high, took, over, up);
+        CHECK(spots > runs / 3 && high > spots / 5 && (low >= spots / 4 || kind == BIGO_KIND_GARDENS || kind == BIGO_KIND_SUNBELT), "%s: %d of %d places have something to hide behind", bigo_city_kind_label(C.kind), low, spots); CHECK(!inside && !under && !stuck, "%s: in a wall %d, under the ground %d, stuck %d", bigo_city_kind_label(C.kind), inside, under, stuck);
     }
 }
 static int under_fire(int ms, int *shots) {      /* what The Men do to you in so long */
@@ -273,11 +277,85 @@ static void the_men(void) {
     printf("  in the open %d hurt of %d shots, behind it %d of %d, out over it %d of %d\n", lost[0], shots[0], lost[1], shots[1], lost[2], shots[2]);
     CHECK(lost[0] > 40, "in the open they hurt you: %d", lost[0]); CHECK(lost[1] == 0, "behind it they do not: %d", lost[1]); CHECK(shots[1] > 0, "but they keep you there: %d shots", shots[1]); CHECK(lost[2] > 0 && lost[2] < lost[0], "looking over it, some of them: %d", lost[2]);
 }
+/* one of The Men with a wall near him, and you in the street */
+typedef struct { int was[4], shots, hurt_down, hurt_up, up_low, kneel; float far_; } HideRun;
+static int man_at(float x, float z, int pct) {
+    static WitnessHide h; h = *cover_for_men(); h.pct = pct; memset(local_state.players + 1, 0, sizeof local_state.players[0] * (MAX_CLIENTS - 1)); witness_ai_reset(5u, t); witness_ai_set_map_hook(map_cb); witness_ai_set_hide(&h); witness_ai_set_zombie_target(0); local_state.story_phase = STORY_PHASE_PLAYING;
+    WitnessCityOrders o; memset(&o, 0, sizeof o); o.men = 1; o.men_hp = 9000; o.gap_ms = 900000; o.hunt = 1; o.sight_m = 200; o.range_m = 70; o.hit_pct = 60; o.damage = 5; o.cooldown_ms = 700; o.react_ms = 300; witness_ai_set_city_orders(&o);
+    WitnessManShot s; while (witness_ai_poll_man_shot(&s)) {}
+    int c = witness_ai_spawn_the_men(&local_state, 0, 60, 10, x, 0, z, t); (void)c; for (int i = 1; i < MAX_CLIENTS; i++) if (local_state.players[i].active && witness_ai_role_for_player(i) == WITNESS_AI_ROLE_THE_MEN) return i; return 0;
+}
+static HideRun his(int id, int ticks, int fire) {
+    HideRun r; memset(&r, 0, sizeof r); PlayerState *m = &local_state.players[id]; WitnessManShot s; float x0 = m->x, z0 = m->z;
+    for (int n = 0; n < ticks; n++) {
+        for (int i = 1; i < MAX_CLIENTS; i++) if (i != id && local_state.players[i].active) witness_ai_despawn_body(&local_state, i);      /* only the two of you */
+        m->health = 9000; m->shield = 100; if (fire) { PlayerState head = *m; if (!m->crouching) head.y += 3.0f; look_at(&head); ME->ammo[WPN_AR] = 30; }
+        int st = witness_ai_man_hides(id), hp = m->health + m->shield; step(0, 0, 0, 0, fire, 0); if (m->health + m->shield < hp) { if (st == 2 && witness_ai_man_hides(id) == 2 && m->crouching) r.hurt_down++; else if (st == 3) r.hurt_up++; }
+        st = witness_ai_man_hides(id); r.was[st]++; r.kneel += m->crouching; if (st == 3 && m->crouching) r.up_low++;
+        while (witness_ai_poll_man_shot(&s)) r.shots++; float d = hypotf(m->x - x0, m->z - z0); if (d > r.far_) r.far_ = d;
+    }
+    return r;
+}
+static void they_hide(void) {
+    printf("== and take cover from you ==\n"); g_only = -2; local_state.game_mode = MODE_ZOMBIES; N = 0; box(3, 0, -48, 12, 3.4f, 1.4f); box(0, 0, -120, 260, 20, 2); box(0, 0, 60, 260, 20, 2); load();
+    stand(0, 0, 0, 0); int id = man_at(0, -62, 100); PlayerState *m = &local_state.players[id]; HideRun r = his(id, 1500, 0);
+    printf("  a low wall: %d ticks in the open, %d running to it, %d down, %d up; %d shots; at %.1f %.1f\n", r.was[0], r.was[1], r.was[2], r.was[3], r.shots, m->x, m->z);
+    CHECK(id && r.was[2] > 250 && r.was[3] > 150 && r.was[0] < 200, "he takes it"); CHECK(r.shots > 8, "and shoots over it: %d", r.shots); CHECK(!r.up_low && abs(r.kneel - r.was[2]) < 25, "kneeling when he is down, and only then: %d %d", r.kneel, r.up_low);
+    CHECK(m->z < -48.7f - 0.9f && m->z > -52.0f && fabsf(m->x - 3) < 6.5f, "behind it: %.1f %.1f", m->x, m->z);
+    r = his(id, 1500, 1); printf("  you shoot at him all the while: %d hits down, %d up; %d down, %d up\n", r.hurt_down, r.hurt_up, r.was[2], r.was[3]); CHECK(r.hurt_down == 0, "down there you do not hit him: %d", r.hurt_down); CHECK(r.hurt_up > 0, "up, you do: %d", r.hurt_up);
+    ME->x = 3; ME->z = -72; r = his(id, 260, 0); CHECK(!witness_ai_man_hides(id) || m->z > -47.0f, "you come round it: so does he (%d at %.1f)", witness_ai_man_hides(id), m->z);
+    stand(0, 0, 0, 0); id = man_at(0, -62, 100); m = &local_state.players[id]; his(id, 400, 0); int had = witness_ai_man_hides(id); B[1][0] = -40; load(); r = his(id, 260, 0); CHECK(had && !witness_ai_man_hides(id), "it falls: %d, %d", had, witness_ai_man_hides(id)); B[1][0] = 1.7f; load();
+    stand(0, 0, 0, 0); id = man_at(0, -62, 0); r = his(id, 900, 0); CHECK(!r.was[1] && !r.was[2] && r.shots > 5, "one who does not, stands there: %d shots", r.shots);
+    /* round the end of a high one */
+    N = 0; box(14, 0, -50, 22, 14, 2); box(0, 0, -120, 260, 20, 2); box(0, 0, 60, 260, 20, 2); load(); stand(0, 0, 0, 0); id = man_at(-3, -62, 100); m = &local_state.players[id]; r = his(id, 1800, 0);
+    printf("  round a corner: %d open, %d running, %d behind it, %d out; %d shots; at %.1f %.1f\n", r.was[0], r.was[1], r.was[2], r.was[3], r.shots, m->x, m->z); CHECK(r.was[2] > 200 && r.was[3] > 100 && r.shots > 5 && !r.kneel, "he steps out of it to shoot");
+    N = 0; box(0, 0, -120, 260, 20, 2); box(0, 0, 60, 260, 20, 2); load(); stand(0, 0, 0, 0); id = man_at(0, -62, 100); r = his(id, 600, 0); CHECK(!r.was[1] && !r.was[2] && r.shots > 3, "nothing to hide behind: he shoots where he stands (%d)", r.shots);
+    witness_ai_set_hide(NULL); local_state.players[id].active = 0;
+}
+/* four of them come at you in a street, with what stands in it, and without */
+static void they_hide_in_the_city(int runs) {
+    printf("== in the city ==\n"); g_only = -2; local_state.game_mode = MODE_ZOMBIES; unsigned r = 4711; int kinds[3] = { 0, 4, 5 };
+    for (int q = 0; q < 3; q++) for (int with = 0; with < 2; with++) {
+        r = 4711u + (unsigned)q; bigo_city_init_kind(&C, 7u + (unsigned)kinds[q], kinds[q]); int st[4] = { 0 }, shots = 0, hurt = 0, inside = 0, under = 0, n = 0, stuck = 0; float P = (float)C.pitch;
+        for (int run = 0; run < runs; run++) {
+            float x = (float)((int)(RND(3)) - 1) * P, z = ((float)((int)(RND(1000))) * 0.001f - 0.5f) * P, y, my; if (!bigo_city_street_y(&C, x, z, &y)) continue; city_at(x, z);
+            stand(x, y + 0.3f, z, 0); memset(local_state.players + 1, 0, sizeof local_state.players[0] * (MAX_CLIENTS - 1)); witness_ai_reset(5u + (unsigned)run, t); witness_ai_set_map_hook(map_cb); witness_ai_set_zombie_target(0); witness_ai_set_hide(with ? cover_for_men() : NULL); local_state.story_phase = STORY_PHASE_PLAYING;
+            WitnessCityOrders o; memset(&o, 0, sizeof o); o.men = 4; o.men_hp = 9000; o.gap_ms = 900000; o.hunt = 1; o.sight_m = 200; o.range_m = 70; o.hit_pct = 45; o.damage = 5; o.cooldown_ms = 900; o.react_ms = 500; witness_ai_set_city_orders(&o);
+            for (int k = 0; k < 4; k++) { float mx = x + (float)(k * 5 - 8), mz = z - 52 - (float)(k & 1) * 6; if (bigo_city_street_y(&C, mx, mz, &my)) witness_ai_spawn_the_men(&local_state, 0, 60, 10, mx, my + 0.3f, mz, t); }
+            WitnessManShot s; while (witness_ai_poll_man_shot(&s)) {}
+            float was[8][3] = { { 0 } }; int still_[8] = { 0 };
+            for (int k = 0; k < 1250; k++) {
+                ME->x = x; ME->z = z; ME->y = y + 0.1f; ME->shield = 100; step(0, 0, 0, 0, 0, 0); hurt += 200 - ME->health - ME->shield; ME->health = 100; ME->shield = 100; while (witness_ai_poll_man_shot(&s)) shots++;
+                for (int i = 1, w = 0; i < MAX_CLIENTS && w < 8; i++) { PlayerState *m = &local_state.players[i]; if (!m->active || witness_ai_role_for_player(i) != WITNESS_AI_ROLE_THE_MEN) continue; int h = witness_ai_man_hides(i); st[h]++; n++;
+                    if (h >= 2 && k % 25 == 0) { PlayerState me = *ME; ME->x = m->x; ME->y = m->y; ME->z = m->z; inside += city_wall(0.15f) != 0; *ME = me; under += m->y < bigo_city_ground_y(&C, m->x, m->z) - 1.5f; }
+                    if (h == 1) { if (hypotf(m->x - was[w][0], m->z - was[w][2]) < 0.02f) still_[w]++; if (still_[w] > 190) { stuck++; still_[w] = 0; } } was[w][0] = m->x; was[w][2] = m->z; w++; }
+            }
+        }
+        printf("  %-14s %s: of their time %2d%% in the open, %2d%% running to something, %2d%% behind it, %2d%% up or out of it; %d shots, %d hurt\n", bigo_city_kind_label(C.kind), with ? "hiding " : "as ever", n ? st[0] * 100 / n : 0, n ? st[1] * 100 / n : 0, n ? st[2] * 100 / n : 0, n ? st[3] * 100 / n : 0, shots, hurt);
+        CHECK(!inside && !under && !stuck, "%s: %d in a wall, %d under the ground, %d ran on the spot", bigo_city_kind_label(C.kind), inside, under, stuck); if (with) CHECK((st[2] + st[3]) * 100 > n * 12 && shots > 60, "%s: they find something", bigo_city_kind_label(C.kind));
+    }
+    witness_ai_set_hide(NULL); memset(local_state.players + 1, 0, sizeof local_state.players[0] * (MAX_CLIENTS - 1)); witness_ai_reset(1u, t); local_state.game_mode = MODE_DEATHMATCH;
+}
+static float pace(int ticks, float fwd, float str, int run, int fire, int crouch) { float x = ME->x, z = ME->z; for (int k = 0; k < ticks; k++) { ME->in_boost = run; t += 16; for (int i = 1; i < MAX_CLIENTS; i++) local_state.players[i].active = 0; local_update(fwd, str, ME->yaw, 0, fire, -1, 0, crouch, 0, 0, 0, 0, NULL, t); } return hypotf(ME->x - x, ME->z - z) / ((float)ticks * 0.016f); }
+static void running(void) {
+    printf("== flat out ==\n"); g_only = -1; phys_set_run_hook(cover_run); local_state.game_mode = MODE_DEATHMATCH; N = 0; box(0, 0, -900, 40, 3.4f, 1.4f); load();
+    stand(0, 0, 0, 0); pace(60, 1, 0, 0, 0, 0); float walk = pace(100, 1, 0, 0, 0, 0); pace(40, 1, 0, 1, 0, 0); float run = pace(100, 1, 0, 1, 0, 0); printf("  %.1f units a second, flat out %.1f\n", walk, run);
+    CHECK(run > walk * 1.30f && run < walk * 1.46f && K.running && K.runs == 1, "faster: %.1f and %.1f", walk, run);
+    int n = 140; while (K.running && n < 600) { pace(1, 1, 0, 1, 0, 0); n++; } CHECK(n > 250 && n < 275, "for so long: %d ticks", n); pace(20, 1, 0, 1, 0, 0); CHECK(!K.running && pace(40, 1, 0, 1, 0, 0) < walk * 1.05f, "then no more");
+    n = 0; while (!K.running && n < 400) { pace(1, 1, 0, 1, 0, 0); n++; } CHECK(K.running && n < 120, "till some breath is back: %d", n);
+    pace(400, 0, 0, 0, 0, 0); CHECK(K.spent == 0, "all of it, in the end: %.2f", K.spent);
+    pace(20, 1, 0, 1, 0, 0); CHECK(K.running, "off again"); pace(2, 1, 0, 1, 1, 0); CHECK(!K.running, "a shot ends it"); pace(200, 0, 0, 0, 0, 0);
+    pace(30, -1, 0, 1, 0, 0); CHECK(!K.running, "not backwards"); pace(30, 0, 1, 1, 0, 0); CHECK(!K.running, "nor sideways"); pace(30, 0.7f, 0.7f, 1, 0, 0); CHECK(K.running, "at a slant, yes"); pace(3, 1, 0, 1, 0, 1); CHECK(!K.running, "down is not running");
+    ME->swims = 0; K.can = 0; pace(30, 1, 0, 1, 0, 0); CHECK(!K.running, "nobody who does not"); K.can = 1;
+    /* into cover from it, and over a wall */
+    N = 0; box(0, 0, -60, 40, 3.4f, 1.4f); load(); stand(0, 0, 0, 0); n = 0; while (K.on != COVER_HELD && n++ < 200) { ME->in_boost = 1; step(1, 0, 0, 1, 0, 0); } CHECK(K.on == COVER_HELD && !K.running && n < 90, "slams into what comes (%d ticks)", n); ME->in_boost = 0;
+    stand(0, 0, 0, 0); n = 0; while (!K.overs && n++ < 200) { ME->in_boost = 1; step(1, 0, ME->z < -57.0f, 0, 0, 0); } CHECK(K.overs == 1, "and goes over it"); while (K.climb) step(1, 0, 0, 0, 0, 0); CHECK(ME->z < -60.6f, "z %.1f", ME->z); ME->in_boost = 0;
+}
 int main(int argc, char **argv) {
     int say = argc > 1 && !strcmp(argv[1], "say"); if (argc > 3) g_kind0 = atoi(argv[3]); (void)argv;
     local_init_match(1, MODE_DEATHMATCH); g_level_no_auto_traffic = 1; for (int i = 0; i < MAX_BUGGIES; i++) local_state.buggies[i].active = 0;
     local_state.scene_id = ME->scene_id = SCENE_CUSTOM_LEVEL; ME->active = 1; local_state.story_phase = STORY_PHASE_PLAYING; phys_set_cover_hook(cover_tick);
-    yard(); the_rules(); in_and_along(); shooting(); climbing(); at_random(); cars(); the_men(); the_city(say, argc > 2 ? atoi(argv[2]) : 40);
+    yard(); the_rules(); in_and_along(); shooting(); climbing(); at_random(); cars(); running(); the_men(); they_hide(); the_city(say, argc > 2 ? atoi(argv[2]) : 40); they_hide_in_the_city(8);
     printf("cover: %d checks, %d failures\n", g_checks, g_fail);
     return g_fail != 0;
 }

@@ -1,5 +1,6 @@
 /* bigo_city.c -- see bigo_city.h. Geometry only; every number and choice is PARENA (bigo_city_rules.prn). */
 #include "bigo_city.h"
+#include "bigo_props.h"
 #include "bigo_prefabs_gen.h"
 #include "bigo_city_emit.h"
 #include "bigo_lots.h"
@@ -116,9 +117,10 @@ int bigo_city_kind_of(unsigned seed) { return bigo_kind_pick((int)(h32((seed ? s
 void bigo_city_init_kind(BigoCity *c, unsigned seed, int kind) {
     memset(c, 0, sizeof *c);
     c->seed = seed ? seed : 1u;
-    int dry = kind >= 0 && (kind & BIGO_KIND_DRY), bald = kind >= 0 && (kind & BIGO_KIND_NO_ISLES); if (dry || bald) kind = (kind & 0xFF) == 0xFF ? -1 : kind & 0xFF;
+    int dry = kind >= 0 && (kind & BIGO_KIND_DRY), bald = kind >= 0 && (kind & BIGO_KIND_NO_ISLES), bare = kind >= 0 && (kind & BIGO_KIND_BARE); if (dry || bald || bare) kind = (kind & 0xFF) == 0xFF ? -1 : kind & 0xFF;
     c->kind = kind >= 0 && kind < bigo_kinds() ? kind : bigo_city_kind_of(seed);
-    c->key = h32(c->seed) ^ (unsigned)c->kind * 0x9E3779B1u ^ (dry ? 0x0D21u : bald ? 0x0B1Du : 0u);
+    c->key = h32(c->seed) ^ (unsigned)c->kind * 0x9E3779B1u ^ (dry ? 0x0D21u : bald ? 0x0B1Du : bare ? 0x0BA3u : 0u);
+    c->no_low = dry || bald || bare;
     if (!dry) c->coast = water_coast_at(c->kind, roll100(c->seed, 2, 3, 0xC0A5u));
     c->isles = c->coast > 0 && !bald;
     if (!dry && !c->coast) { c->canal = bigo_has_highway(c) && roll100(c->seed, 4, 1, 0xCA9Au) < water_canal_pct(c->kind); }
@@ -691,6 +693,50 @@ static void emit_street_things(Emit *e, int bx, int bz) {
     }
 }
 
+/* ---- along the kerb: something to get behind (cover.h) -------------------------------------------------------------------------------------
+ * Barriers, planters, crates, bricks: as high as a chest, so that a street has a place to run to that is not a car. Clear of the lamps, the trees and the
+ * crossings, with the pavement open behind them. How many and what: PARENA bigo-low-* */
+int bigo_low_most(int); int bigo_low_kind(int, int); int bigo_low_run(int); int bigo_low_in_cu(void); int bigo_low_clear_cu(void); int bigo_low_corner_cu(void); int bigo_low_leave_cu(void);
+static void emit_low(Emit *e, int bx, int bz) {
+    const BigoCity *c = e->c; int d = bigo_city_district_of(c, bx, bz), plan = bigo_block_plan_of(c, bx, bz), most = bigo_low_most(d);
+    if (c->no_low || most <= 0 || (plan != BIGO_PLAN_LOTS && plan != BIGO_PLAN_ROWS) || bigo_sea_block(c, bx)) return;
+    BigoProp near_[BIGO_PROPS_MAX]; int n = bigo_city_props(c, bx, bz, near_, BIGO_PROPS_MAX); float K[4], corner = (float)bigo_low_corner_cu() * 0.01f, clear = (float)bigo_low_clear_cu() * 0.01f; bigo_block_rect(c, bx, bz, 0, K);
+    int shelter = roll100(c->seed, bx, bz, 0xB05u) < bigo_shelter_pct(d), stop = (int)(hash4(c->seed, bx, bz, 0xB06u) & 1u) ? 1 : 2; float stop_at = (float)bigo_prop_lamp_gap() * (stop == 1 ? 1.25f : 1.0f);      /* where people wait for a bus */
+    float put[8][2]; int had = 0; if (most > 8) most = 8;
+    for (int g = 0; g < most; g++) {
+        unsigned r = hash4(c->seed, bx, bz, 0xC0F0u + (unsigned)g); int side = (int)(r & 3u), ew = side == 1 || side == 3, line = side == 1 ? bx + 1 : side == 3 ? bx : side == 2 ? bz + 1 : bz;      /* side 0 the -z edge, 1 +x, 2 +z, 3 -x */
+        if (ew && bigo_highway(c, line)) continue;
+        int kind = bigo_low_kind(d, (int)((r >> 4) % 100u)), run = bigo_low_run((int)((r >> 12) % 100u)), ok = 0; float walk = bigo_street_walk(c, ew ? 1 : 0, line), len = ew ? K[3] - K[1] : K[2] - K[0], x = 0, z = 0, deep = 0, off = (float)bigo_low_in_cu() * 0.01f, leave = (float)bigo_low_leave_cu() * 0.01f;
+        if (kind && walk < off + (kind == 1 ? 3.0f : 3.6f) + leave) kind = 0;                  /* a narrow pavement has room for a barrier */
+        if (kind) run = 1;
+        for (int t = 0; t < 8 && !ok; t++) {                                                  /* a few places along it, and a shorter row of them */
+            if (t > 2 && run > 1) run--;
+            float wide = kind == 0 ? 7.6f * (float)run : kind == 1 ? 8.4f : 7.4f, room = len - 2.0f * corner - wide; deep = kind == 0 ? 1.9f : kind == 1 ? 3.0f : 3.6f; if (room <= 0 || walk < off + deep + leave) continue;
+            float in = off + deep * 0.5f, at = corner + wide * 0.5f + room * (float)(hash4(r, g, t, 0xC0F1u) % 1000u) * 0.001f; if (shelter && side == stop && fabsf(at - stop_at) < wide * 0.5f + 10.0f) continue;
+            x = side == 1 ? K[2] - in : side == 3 ? K[0] + in : K[0] + at; z = side == 0 ? K[1] + in : side == 2 ? K[3] - in : K[1] + at; ok = 1;
+            for (int i = 0; i < n && ok; i++) { float a = (ew ? near_[i].z - z : near_[i].x - x), b = (ew ? near_[i].x - x : near_[i].z - z); if (fabsf(a) < wide * 0.5f + clear * 0.5f && fabsf(b) < deep * 0.5f + clear) ok = 0; }
+            for (int i = 0; i < had && ok; i++) if (fabsf(put[i][0] - x) + fabsf(put[i][1] - z) < 26.0f) ok = 0;
+            if (ok) { put[had][0] = x; put[had++][1] = z; }
+        }
+        if (!ok) continue;
+        if (kind >= 2 && fabsf(bigo_city_ground_y(c, ew ? x - 3.0f : x, ew ? z : z - 3.0f) - bigo_city_ground_y(c, ew ? x + 3.0f : x, ew ? z : z + 3.0f)) > 1.2f) { kind = 0; deep = 1.9f; }      /* nobody stacks bricks on a slope */
+        #define LOW(A, IN, Y0, Y1, W, D, R, G, B_, M) city_detail(e, 215.0f, ew ? x + (IN) : x + (A), ((Y0) + (Y1)) * 0.5f, ew ? z + (A) : z + (IN), ew ? (D) : (W), (Y1) - (Y0), ew ? (W) : (D), R, G, B_, M, 0, 0.0f)
+        for (int k = 0; k < run; k++) {
+            float a = ((float)k - 0.5f * (float)(run - 1)) * 7.6f, y0 = bigo_city_ground_y(c, ew ? x - (deep * 0.5f + 1.2f) : x + a, ew ? z + a : z - (deep * 0.5f + 1.2f)), y1 = bigo_city_ground_y(c, ew ? x + deep * 0.5f + 1.2f : x + a, ew ? z + a : z + deep * 0.5f + 1.2f), y = fmaxf(y0, y1), lo = fminf(y0, y1) - 0.8f /* chest-high from either side, its foot in the ground */, q = 0.94f + 0.06f * (float)((r >> (8 + k)) & 1u);
+            if (kind == 0) {
+                LOW(a, 0, lo, y + 1.1f, 7.56f, 1.55f, 0.70f * q, 0.69f * q, 0.66f * q, e->mat_deck); LOW(a, 0, y + 1.1f, y + 3.4f, 7.5f, 1.05f, 0.76f * q, 0.75f * q, 0.72f * q, e->mat_deck);
+                if (run > 1 || (r >> 9 & 1u)) LOW(a, 0, y + 2.5f, y + 3.0f, 7.55f, 1.12f, 0.80f, 0.30f, 0.16f, e->mat_pump);
+            } else if (kind == 1) {
+                LOW(a, 0, lo, y + 2.35f, 8.4f, 3.0f, 0.68f, 0.66f, 0.62f, e->mat_deck); LOW(-2.5f, 0, y + 2.35f, y + 3.45f, 2.7f, 2.2f, 0.22f, 0.38f, 0.17f, e->mat_pump); LOW(0.1f, 0.05f, y + 2.35f, y + 3.85f, 2.6f, 2.4f, 0.27f, 0.44f, 0.19f, e->mat_pump); LOW(2.6f, -0.05f, y + 2.35f, y + 3.6f, 2.5f, 2.2f, 0.23f, 0.40f, 0.20f, e->mat_pump);
+            } else if (kind == 2) {
+                LOW(-1.95f, 0, lo, y + 3.5f, 3.6f, 3.5f, 0.62f * q, 0.46f * q, 0.28f * q, e->mat_wood); LOW(1.95f, 0.1f, lo, y + 3.1f, 3.2f, 3.2f, 0.56f, 0.41f, 0.25f, e->mat_wood);
+                if (r >> 11 & 1u) LOW(-1.7f, -0.1f, y + 3.5f, y + 6.3f, 2.8f, 2.8f, 0.66f, 0.50f, 0.31f, e->mat_wood);
+            } else { LOW(a, 0, lo, y + 0.5f, 6.6f, 3.6f, 0.50f, 0.38f, 0.24f, e->mat_wood); LOW(a, 0, y + 0.5f, y + 3.4f, 6.0f, 3.2f, 0.60f * q, 0.30f * q, 0.22f * q, e->mat_brick); }
+        }
+        #undef LOW
+    }
+}
+
 /* ---- the highway's bridges, and the low walls along its edge (bigo_ground.c has dug it) ------------------------------------------------ */
 static void emit_highway(Emit *e, int i, int j) {
     const BigoCity *c = e->c; float P = (float)c->pitch, x = (float)i * P, z = (float)j * P, y;
@@ -867,7 +913,7 @@ int bigo_city_build_at(BigoCity *c, CustomLevelData *lvl, float fx, float fz) {
 
     /* 2. buildings; the founder's last, with every box that is left */
     for (int bx = cbx - R; bx <= cbx + R; bx++)
-        for (int bz = cbz - R; bz <= cbz + R; bz++) { emit_block_buildings(&e, bx, bz); emit_street_things(&e, bx, bz); }
+        for (int bz = cbz - R; bz <= cbz + R; bz++) { emit_block_buildings(&e, bx, bz); emit_street_things(&e, bx, bz); emit_low(&e, bx, bz); }
     for (int i = cbx - R; i <= cbx + R + 1; i++) for (int j = cbz - R; j <= cbz + R; j++) emit_highway(&e, i, j);
     c->bare = lvl->count; c->wanted = e.detail_count;
     emit_founders(&e);

@@ -36,11 +36,33 @@ int cover_pin_gap_ms();
 int cover_away_pm();
 int cover_away_ms();
 int cover_lost_ticks();
+int men_hide_pct();
+int men_hide_reach_cu();
+int men_hide_near_cu();
+int men_hide_apart_cu();
+int men_hide_again_ms();
+int men_hide_run_ms();
+int men_hide_tall_pct();
+int men_hide_most_out_cu();
+int men_hide_down_ms(int);
+int men_hide_hurt_ms();
+int men_hide_react_ms();
+int men_hide_shots(int);
+int men_hide_blind_ups();
 int cover_view_back_cu(int);
 int cover_view_side_cu(int);
 int cover_view_up_cu(int, int);
 int cover_view_fov(int);
 int cover_view_ms();
+int run_pm();
+int run_ms();
+int run_rest_ms();
+int run_again_pct();
+int run_fwd_pm();
+int run_hit_pct();
+int run_thumb_ms();
+int run_view_fov();
+int run_view_low_cu();
 int climb_reach_cu(int);
 int climb_over_cu();
 int climb_deep_cu();
@@ -222,6 +244,58 @@ int cover_lost_ticks(void) {
     return 5;
 }
 
+int men_hide_pct(void) {
+    return 75;
+}
+
+int men_hide_reach_cu(void) {
+    return 3000;
+}
+
+int men_hide_near_cu(void) {
+    return 1500;
+}
+
+int men_hide_apart_cu(void) {
+    return 340;
+}
+
+int men_hide_again_ms(void) {
+    return 1500;
+}
+
+int men_hide_run_ms(void) {
+    return 3200;
+}
+
+int men_hide_tall_pct(void) {
+    return 160;
+}
+
+int men_hide_most_out_cu(void) {
+    return 420;
+}
+
+int men_hide_down_ms(int roll __attribute__((unused))) {
+    return (700 + (13 * roll));
+}
+
+int men_hide_hurt_ms(void) {
+    return 900;
+}
+
+int men_hide_react_ms(void) {
+    return 420;
+}
+
+int men_hide_shots(int roll __attribute__((unused))) {
+    return ((roll < 30) ? 1 : ((roll < 78) ? 2 : 3));
+}
+
+int men_hide_blind_ups(void) {
+    return 2;
+}
+
 int cover_view_back_cu(int what __attribute__((unused))) {
     if ((what == 1)) {
     return 430;
@@ -276,6 +350,42 @@ int cover_view_fov(int what __attribute__((unused))) {
 
 int cover_view_ms(void) {
     return 170;
+}
+
+int run_pm(void) {
+    return 1380;
+}
+
+int run_ms(void) {
+    return 4200;
+}
+
+int run_rest_ms(void) {
+    return 5200;
+}
+
+int run_again_pct(void) {
+    return 25;
+}
+
+int run_fwd_pm(void) {
+    return 450;
+}
+
+int run_hit_pct(void) {
+    return 70;
+}
+
+int run_thumb_ms(void) {
+    return 650;
+}
+
+int run_view_fov(void) {
+    return 83;
+}
+
+int run_view_low_cu(void) {
+    return 45;
 }
 
 int climb_reach_cu(int ground __attribute__((unused))) {

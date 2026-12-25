@@ -605,8 +605,10 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   behind cover etc" (`docs2/specs/COVER_AND_CLIMBING.md`): C puts your back to whatever is there and high enough, a car, a wall, a corner; the view goes
   over your shoulder; right mouse leans out and aims, left mouse alone fires blind, Space goes over it or up it, and a jump and a hand get you onto a roof.
   The Men cannot see or hit you behind it, keep you there for a while, and come round. Nothing in a level is marked for it: the code asks the world with rays,
-  so it works in every mode on your own machine and stops working when the wall is gone. Parked cars are solid now, and walls stop bullets. Not in games
-  over the network yet, and nobody but you takes cover. `make test-cover`.
+  so it works in every mode on your own machine and stops working when the wall is gone. Parked cars are solid now, and walls stop bullets. The Men do
+  the same to you: they run behind barriers, cars and corners, kneel, come up to shoot, and go down again, and the streets have barriers, planters, crates and
+  bricks along the kerbs for both of you. **Shift** (the stick held right up on a tablet) is a run between them, while your breath lasts. Not in games over the
+  network yet. `make test-cover`.
 
   **Robot dogs (2026-12-25)**, founder: "add robot dogs; use GOLDENBAND; use real servo data use RL powered animations" (`docs2/specs/BIGO_HOUNDS.md`):
   The Men bring them, in black coats and ties, one with the first squad in ARCADE and up to four later, in STORY from two stars on and in the yard of

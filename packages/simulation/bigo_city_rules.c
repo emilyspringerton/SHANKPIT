@@ -21,6 +21,13 @@ int bigo_highway_at(int);
 int bigo_highway_exit();
 int bigo_highway_deep();
 int bigo_shelter_pct(int);
+int bigo_low_most(int);
+int bigo_low_kind(int, int);
+int bigo_low_run(int);
+int bigo_low_in_cu();
+int bigo_low_clear_cu();
+int bigo_low_corner_cu();
+int bigo_low_leave_cu();
 int bigo_dumpster_pct(int);
 int bigo_pad_margin();
 int bigo_plinth();
@@ -259,6 +266,94 @@ int bigo_shelter_pct(int district __attribute__((unused))) {
     }
     }
     }
+}
+
+int bigo_low_most(int district __attribute__((unused))) {
+    if ((district == 0)) {
+    return 5;
+    } else {
+    if ((district == 1)) {
+    return 5;
+    } else {
+    if ((district == 2)) {
+    return 5;
+    } else {
+    if ((district == 3)) {
+    return 5;
+    } else {
+    if ((district == 4)) {
+    return 4;
+    } else {
+    if ((district == 5)) {
+    return 6;
+    } else {
+    if ((district == 8)) {
+    return 4;
+    } else {
+    if ((district == 10)) {
+    return 4;
+    } else {
+    if ((district == 11)) {
+    return 4;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_low_kind(int district __attribute__((unused)), int roll __attribute__((unused))) {
+    if ((district == 1)) {
+    return ((roll < 40) ? 0 : ((roll < 75) ? 2 : 3));
+    } else {
+    if ((district == 2)) {
+    return ((roll < 45) ? 1 : ((roll < 80) ? 2 : 0));
+    } else {
+    if ((district == 3)) {
+    return ((roll < 70) ? 1 : 0);
+    } else {
+    if ((district == 4)) {
+    return 1;
+    } else {
+    if ((district == 5)) {
+    return ((roll < 35) ? 2 : ((roll < 70) ? 3 : 0));
+    } else {
+    if ((district == 8)) {
+    return ((roll < 60) ? 1 : ((roll < 80) ? 3 : 0));
+    } else {
+    return ((roll < 55) ? 0 : ((roll < 90) ? 1 : 2));
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int bigo_low_run(int roll __attribute__((unused))) {
+    return ((roll < 30) ? 1 : ((roll < 75) ? 2 : 3));
+}
+
+int bigo_low_in_cu(void) {
+    return 40;
+}
+
+int bigo_low_clear_cu(void) {
+    return 120;
+}
+
+int bigo_low_corner_cu(void) {
+    return 1700;
+}
+
+int bigo_low_leave_cu(void) {
+    return 340;
 }
 
 int bigo_dumpster_pct(int district __attribute__((unused))) {

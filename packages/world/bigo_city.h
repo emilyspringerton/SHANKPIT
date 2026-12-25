@@ -81,6 +81,7 @@ typedef struct {
 /* what kind of city a seed is (PARENA, "kinds of city"): how its streets lie, how high its hills, what is built, what colour it all is */
 enum { BIGO_KIND_CLASSIC = 0 /* as it was until 2026-12-24: STORY's, and the old tapes' */, BIGO_KIND_PORT, BIGO_KIND_SUNBELT, BIGO_KIND_HILLS, BIGO_KIND_TOWERS, BIGO_KIND_MILLS, BIGO_KIND_GARDENS, BIGO_KIND_NEON, BIGO_KIND_LONG, BIGO_KINDS };
 #define BIGO_KIND_NO_ISLES 0x200 /* with a kind: the sea without islands, as it was for an hour of 2026-12-25 */
+#define BIGO_KIND_BARE 0x400     /* with a kind: nothing along the kerbs to hide behind, as it was until the evening of 2026-12-25 (and with either of the other two) */
 #define BIGO_KIND_DRY 0x100      /* with a kind: as it was before there was water (2026-12-25): the runs recorded until then, and APOCALYPSE */
 
 typedef struct {
@@ -89,6 +90,7 @@ typedef struct {
     unsigned key;                       /* the seed and the kind in one: whose something is that somebody kept */
     int coast;                          /* the last street along z before the sea, 0 = it has none (bigo_water.h) */
     int canal;                          /* its highways are canals */
+    int no_low;                         /* nothing waist-high along the kerbs */
     int isles;                          /* there are islands in its sea (bigo_isles.h) */
     int cbx, cbz;                       /* the centre block of the last build */
     float fx, fz;                       /* where the last build was seen from */

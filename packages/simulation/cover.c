@@ -1,5 +1,6 @@
 /* cover.c -- see cover.h. */
 #include "cover.h"
+#include "witness_ai.h"
 
 #include <math.h>
 #include <string.h>
@@ -86,6 +87,47 @@ int cover_look(const PlayerState *p, float dx, float dz, float reach, CoverSpot 
     CoverState c; memset(&c, 0, sizeof c); c.nx = out->nx; c.nz = out->nz; ends(&c, out->x, p->y, out->z);
     out->left = c.left; out->right = c.right;
     return out->kind;
+}
+
+/* The Men's: something between p and (tx, tz). It is looked for the way he looks at you: whatever stands there with its back to you has its face to him */
+int men_hide_pct(void); int men_hide_reach_cu(void); int men_hide_near_cu(void); int men_hide_again_ms(void); int men_hide_run_ms(void); int men_hide_down_ms(int); int men_hide_hurt_ms(void);
+int men_hide_shots(int); int men_hide_react_ms(void); int men_hide_most_out_cu(void); int men_hide_tall_pct(void); int men_hide_blind_ups(void); int men_hide_apart_cu(void);
+int cover_hide(const PlayerState *p, float tx, float tz, float reach, float at[8]) {
+    static const float turn[7] = { 0, 0.5f, -0.5f, 1.0f, -1.0f, 1.6f, -1.6f }; static PlayerState q; float best = 1e9f, n[3], b, fx = tx - p->x, fz = tz - p->z, fl = sqrtf(fx * fx + fz * fz); CoverSpot s;
+    if (fl < 1.0f) return 0;
+    fx /= fl; fz /= fl;
+    for (int from = 0; from < 4; from++) {      /* from where he is; from a few steps to either side; and from further back: then it is what he has just run past */
+        float side = from == 1 ? 1.0f : from == 2 ? -1.0f : 0.0f, back = from == 3 ? 1.0f : 0.0f, leg = from ? reach * 0.5f : 0.0f, vx = (-fz * side - fx * back), vz = (fx * side - fz * back); if (best < 1e8f && from == 3) break;
+        q = *p;
+        if (from) {
+            if (ray(p->x, p->y + KNEE, p->z, vx, 0, vz, leg + WIDE, &b, n) && fabsf(n[1]) < 0.45f) { leg = b - 2.0f * WIDE; if (leg < 5.0f) continue; }
+            q.x += vx * leg; q.z += vz * leg; if (!ray(q.x, p->y + 4.0f, q.z, 0, -1, 0, 8.0f, &b, n)) continue;
+            q.y = p->y + 4.0f - b;
+        }
+        float dx = tx - q.x, dz = tz - q.z;
+        for (int k = 0; k < 7; k++) {
+            float c = cosf(turn[k]), w = sinf(turn[k]); if (!cover_look(&q, dx * c - dz * w, dx * w + dz * c, reach - leg, &s)) continue;
+            float ux = tx - s.x, uz = tz - s.z, l = sqrtf(ux * ux + uz * uz), run = leg + sqrtf((s.x - q.x) * (s.x - q.x) + (s.z - q.z) * (s.z - q.z)), cost = run, out = 0.0f; if (l < 1.0f) continue;
+            ux /= l; uz /= l; if (s.nx * ux + s.nz * uz > (s.kind == 1 ? -0.55f : -0.35f)) continue;                 /* it has to be between them */
+            if (s.kind == 2) {      /* round the end of it nearer to you, if there is one near enough */
+                float to_r = s.nz * ux - s.nx * uz, end = to_r > 0 ? s.right : s.left, way = to_r > 0 ? 1.0f : -1.0f, most = (float)men_hide_most_out_cu() * 0.01f;
+                if (end > 90.0f) continue;
+                float along = end - 1.2f > 0 ? end - 1.2f : 0, rx = s.nz * way, rz = -s.nx * way, room = most + 0.8f;      /* he stands near the end */
+                s.x += rx * along; s.z += rz * along; out = most * 0.75f;
+                if (ray(s.x, q.y + KNEE, s.z, rx, 0, rz, room, &b, n) || ray(s.x, q.y + 4.5f, s.z, rx, 0, rz, room, &b, n)) continue;
+                out *= way; cost = (run + along) * (float)men_hide_tall_pct() * 0.01f;
+            } else {
+                float in = s.right < 1.4f && s.left > 2.6f ? s.right - 1.4f : s.left < 1.4f && s.right > 2.6f ? 1.4f - s.left : 0.0f; s.x += s.nz * in; s.z -= s.nx * in;      /* all of him */
+                if (!ray(s.x, q.y + 2.5f, s.z, 0, -1, 0, 7.0f, &b, n) || s.top - (q.y + 2.5f - b) < 2.6f) continue;      /* he would show over it, from where he kneels */
+            }
+            if (cost < best) { best = cost; at[0] = s.x; at[1] = s.z; at[2] = s.top; at[3] = s.nx; at[4] = s.nz; at[5] = out; at[6] = q.x; at[7] = q.z; }
+        }
+    }
+    return best < 1e8f;
+}
+const WitnessHide *cover_for_men(void) {
+    static WitnessHide h; h.find = cover_hide; h.pct = men_hide_pct(); h.again_ms = men_hide_again_ms(); h.run_ms = men_hide_run_ms(); h.react_ms = men_hide_react_ms(); h.hurt_ms = men_hide_hurt_ms(); h.blind_ups = men_hide_blind_ups();
+    h.reach = cu(men_hide_reach_cu()); h.near_ = cu(men_hide_near_cu()); h.apart = cu(men_hide_apart_cu()); h.down_ms = men_hide_down_ms; h.shots = men_hide_shots; return &h;
 }
 
 void cover_let_go(PlayerState *p, unsigned int now) {
@@ -177,7 +219,7 @@ static int climb_step(PlayerState *p, unsigned int now) {
 
 /* ---- behind something ------------------------------------------------------------------------------------------------------------------------------------ */
 static void take(PlayerState *p, const CoverSpot *s, unsigned int now) {
-    CoverState *c = &p->cover; c->on = COVER_COMING; c->kind = s->kind; c->nx = s->nx; c->nz = s->nz; c->top = s->top; c->left = s->left; c->right = s->right;
+    CoverState *c = &p->cover; p->vx = p->vz = 0.0f; c->on = COVER_COMING; c->kind = s->kind; c->nx = s->nx; c->nz = s->nz; c->top = s->top; c->left = s->left; c->right = s->right;
     c->hit_pct = cover_hit_pct(); c->pin_ms = cover_pin_ms(); c->pin_gap_ms = cover_pin_gap_ms();
     c->to[0] = s->x; c->to[1] = p->y; c->to[2] = s->z; c->out = 0; c->shot = 0; c->way = 0; c->outward = 0; c->want = 0; c->lost = 0; c->away_ms = 0; c->fire_ms = 0; c->rest_ms = now; c->edges_in = 0;
 }
@@ -317,4 +359,14 @@ int cover_tick(PlayerState *p, unsigned int now) {
         c->near_climb = c->near_kind || !p->on_ground ? climb_look(p, wx, wz, p->on_ground, &w) : 0;
     }
     return 0;
+}
+
+/* ---- the run --------------------------------------------------------------------------------------------------------------------------------------------- */
+int run_pm(void); int run_ms(void); int run_rest_ms(void); int run_again_pct(void); int run_fwd_pm(void); int run_hit_pct(void);
+float cover_run(PlayerState *p, float fwd, int busy) {
+    CoverState *c = &p->cover; int able = c->can && p->state == STATE_ALIVE && !p->in_vehicle && !p->swims && !c->on && !c->climb && p->dash_timer <= 0, want = able && p->in_boost && !busy && fwd * 1000.0f > (float)run_fwd_pm();
+    if (want && !c->running && p->on_ground && c->spent * 100.0f <= (float)(100 - run_again_pct())) { c->running = 1; c->runs++; c->run_hit_pct = run_hit_pct(); }
+    if (!want || c->spent >= 1.0f) c->running = 0;
+    c->spent += c->running ? (float)TICK_MS / (float)run_ms() : -(float)TICK_MS / (float)run_rest_ms(); c->spent = c->spent < 0 ? 0 : c->spent > 1 ? 1 : c->spent;
+    return c->running ? mu(run_pm()) : 1.0f;
 }

@@ -126,7 +126,8 @@ static void the_sea(unsigned seed, int kind, int say) {
 }
 /* the city and its shore are what they were */
 static void the_rest_as_it_was(unsigned seed, int kind) {
-    bigo_city_init_kind(&C, seed, kind); bigo_city_init_kind(&C2, seed, kind | BIGO_KIND_NO_ISLES); CHECK(C2.coast == C.coast && !C2.isles && bigo_isle(&C2, 0, 0) == NULL && !bigo_isle_on(&C2, 3300, 0), "a sea without islands has some");
+    bigo_city_init_kind(&C, seed, kind | BIGO_KIND_BARE); bigo_city_init_kind(&C2, seed, kind | BIGO_KIND_NO_ISLES);      /* (and neither has the kerbs' barriers) */
+    CHECK(C2.coast == C.coast && !C2.isles && bigo_isle(&C2, 0, 0) == NULL && !bigo_isle_on(&C2, 3300, 0), "a sea without islands has some");
     float P = (float)C.pitch; int off = 0; for (int k = -3; k <= 3; k += 3) {
         bigo_city_build_at(&C, &L, ((float)C.coast - 2.5f) * P, (float)k * P * 2.0f); bigo_city_build_at(&C2, &L2, ((float)C.coast - 2.5f) * P, (float)k * P * 2.0f);
         off += L.count != L2.count || memcmp(L.boxes, L2.boxes, sizeof(LevelBox) * (size_t)L.count) != 0;

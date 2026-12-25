@@ -1049,6 +1049,7 @@ typedef struct CoverState {
     int want, key_was, jump_was, lost, shoved, look_in, edges_in;
     unsigned fire_ms, away_ms, rest_ms, dry_ms;
     float px, py, pz;
+    int running, runs, run_hit_pct; float spent;            /* flat out (cover_run); how much of your breath is gone, 0..1 */
 } CoverState;
 
 typedef struct {

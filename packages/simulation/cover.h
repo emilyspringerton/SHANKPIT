@@ -20,4 +20,9 @@ void cover_let_go(PlayerState *p, unsigned int now_ms);       /* out of it, what
 typedef struct { int kind; float x, z, nx, nz, top, left, right; } CoverSpot;
 int cover_look(const PlayerState *p, float dx, float dz, float reach, CoverSpot *out);
 
+/* physics.h's PhysRunHook: p->in_boost held and a way to go: head down, flat out, till the breath is gone. How fast, 1 = as ever */
+float cover_run(PlayerState *p, float fwd, int busy);
+/* somewhere for p to hide from (tx, tz), within reach of him: witness_ai.h's WitnessHide.find */
+int cover_hide(const PlayerState *p, float tx, float tz, float reach, float at[8]);
+
 #endif
