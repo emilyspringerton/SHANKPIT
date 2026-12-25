@@ -5039,6 +5039,10 @@ void update_weapons(PlayerState *p, PlayerState *targets, Projectile *projectile
             }
             if (w == WPN_HAMMER) {
                 p->recoil_anim = 0.8f;
+                if (g_phys_map_hitscan_hook) {      /* as the knife does: a chest, an egg of THE DUCK's (brick_world has it from the surface hook, and ignores this one) */
+                    float kr = -p->yaw * 0.0174533f, kp = p->pitch * 0.0174533f;
+                    g_phys_map_hitscan_hook(p->scene_id, p->x, p->y + EYE_HEIGHT, p->z, sinf(kr) * cosf(kp), sinf(kp), -cosf(kr) * cosf(kp), w);
+                }
                 phys_hammer_strike(p, targets, now_ms, respawn_delay_ms);
                 return;
             }

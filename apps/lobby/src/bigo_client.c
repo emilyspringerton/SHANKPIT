@@ -683,7 +683,7 @@ int bigo_client_key_at(const BigoRun *r, float x, float y) {
     if (r && r->phase == BIGO_PHASE_PLAY && g_dig_at && SDL_GetTicks() - g_dig_at < 250u && x >= 520.0f && x <= 760.0f && y >= RAISE_Y - 10.0f && y <= RAISE_Y + 62.0f) return 'e';
     if (r && r->phase == BIGO_PHASE_PLAY && ((r->story.on && r->story.at != BIGO_AT_NOWHERE && bigo_story_prompt_at(x, y, SDL_GetTicks())) || (g_raise_at && SDL_GetTicks() - g_raise_at < 250u && x >= 460.0f && x <= 820.0f && y >= RAISE_Y - 8.0f && y <= RAISE_Y + 66.0f))) return 'e';
     if (r && r->phase == BIGO_PHASE_PLAY)
-        for (int k = r->story.on && !bigo_job_case(r) ? 1 : 0; k < 3; k++) if (near_box(x, y, gh_slots_x(3) + (float)k * 54.0f + GH_SLOT * 0.5f, GH_SLOT_Y, GH_SLOT, GH_SLOT, 4.0f, 7.0f)) return "qeg"[k];
+        for (int k = 0; k < 3; k++) if (near_box(x, y, gh_slots_x(3) + (float)k * 54.0f + GH_SLOT * 0.5f, GH_SLOT_Y, GH_SLOT, GH_SLOT, 4.0f, 7.0f)) return (r->story.on && !bigo_job_case(r) ? "peg" : "qeg")[k];
     return 0;
 }
 static void draw_end_buttons(void) {
@@ -750,6 +750,7 @@ static void draw_cards(const BigoRun *r, const ServerState *s, unsigned now_ms) 
     if (bigo_client_touch != 2) text2d_c(bigo_client_touch ? "TAP A CARD" : "PRESS 1 2 OR 3", 640, 40, 2.0f, 1.0f, 1.0f, 1.0f);
 }
 
+int bigo_client_unread;                      /* messages on the phone */
 const char *bigo_client_shield_note = "";     /* main.c says: the shield's own clock, the scent canister's */
 unsigned bigo_client_scent_ms = 0;
 int traffic_take_kmh(void);
@@ -984,6 +985,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         if (!story) gh_xp(need > 0.0f ? (float)r->xp / need : 0.0f);
         float x = gh_slots_x(3), y = GH_SLOT_Y;
         if (!story) gh_slot(x, y, "Q", GH_ICON_ULT, tier ? 0.0f : 1.0f - (float)r->flow / 100.0f, 0.0f, tier, tier > 2 ? 1.0f : 0.8f, tier > 1 ? 0.8f : 0.4f, tier > 2 ? 0.3f : 1.0f);
+        if (story && !bigo_job_case(r)) { gh_slot(x, y, "P", GH_ICON_PHONE, 0.0f, 0.0f, 1, 0.55f, 0.85f, 1.0f); if (bigo_client_unread > 0) { gh_rect(x + GH_SLOT - 15.0f, y + GH_SLOT - 15.0f, 15, 15, 1.0f, 0.42f, 0.20f, 1.0f); snprintf(buf, sizeof buf, "%d", bigo_client_unread > 9 ? 9 : bigo_client_unread); gh_text_c(buf, x + GH_SLOT - 7.5f, y + GH_SLOT - 13.0f, 1.5f, 1, 1, 1); } }
         if (bigo_job_case(r)) gh_slot(x, y, "Q", GH_ICON_CASE, 0.0f, 0.0f, 1, 0.80f, 0.55f, 1.0f);           /* what she gave you. Q looks into it */
         if (tier && !story) { snprintf(buf, sizeof buf, "%s %d", bigo_run_ult_name(r->ult), tier * 100); gh_text_r(buf, x - 10.0f, y + 18.0f, 1.5f, 1.0f, 0.82f, 0.25f); }
         static int most = 1;
@@ -992,7 +994,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         else if (hammer) gh_slot(x + 54.0f, y, "E", GH_ICON_HAND, 0.0f, 0.0f, why == BIGO_RAISE_OK, 0.95f, 0.45f, 0.35f);
         else gh_slot(x + 54.0f, y, "E", GH_ICON_HAND, hero->ability_cooldown > 0 ? (float)hero->ability_cooldown / (float)most : 0.0f, (float)hero->ability_cooldown / 60.0f, 1, 0.35f, 0.8f, 1.0f);
         gh_slot(x + 108.0f, y, "G", GH_ICON_SCENT, (float)cd / 2000.0f, (float)cd / 1000.0f, 1, 0.95f, 0.4f, 0.85f);
-        for (int k = 0; k < 3; k++) if (bigo_client_key_held == "qeg"[k]) gh_rect(x + (float)k * 54.0f, y, GH_SLOT, GH_SLOT, 1, 1, 1, 0.35f);   /* a finger is on it */
+        for (int k = 0; k < 3; k++) if (bigo_client_key_held == (story && !bigo_job_case(r) ? "peg" : "qeg")[k]) gh_rect(x + (float)k * 54.0f, y, GH_SLOT, GH_SLOT, 1, 1, 1, 0.35f);   /* a finger is on it */
     }
     {   /* you */
         GhUnit u = { "THE BIG O", 8, r->level + 1, hero->health, r->max_hp > 0 ? r->max_hp : 100, hero->shield, 100, bigo_client_shield_note, (float)r->flow / 300.0f, buf, { 0.62f, 0.50f, 0.28f }, GH_UNIT_SCALE };
@@ -1036,7 +1038,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
             int up = bigo_rig_fighting(&r->rig);
             gh_map_dot(r->rig.x, r->rig.z, 7.0f, 1.0f, 0.42f, 0.08f, 1); gh_map_dot(r->rig.x, r->rig.z, 3.0f, up ? 1.0f : 0.25f, up ? 0.1f + 0.8f * (float)((now_ms / 300u) & 1u) : 0.1f, 0.05f, 1);
         }
-        for (int k = 0; k < BIGO_EGGS_MAX; k++) if (r->duck.eggs[k].state) gh_map_dot(r->duck.eggs[k].x, r->duck.eggs[k].z, 2.4f, 1.0f, 0.55f, 0.15f, 0);
+        for (int k = 0; k < BIGO_EGGS_MAX; k++) if (r->duck.eggs[k].state) { const BigoEgg *e = &r->duck.eggs[k]; if (e->black) { gh_map_dot(e->x, e->z, 3.2f, 0.80f, 0.76f, 0.66f, 0); gh_map_dot(e->x, e->z, 2.2f, 0.05f, 0.05f, 0.07f, 0); } else gh_map_dot(e->x, e->z, 2.4f, 1.0f, 0.55f, 0.15f, 0); }
         for (int k = 0; k < BIGO_HOUNDS_MAX; k++) if (r->hounds.dog[k].state == BIGO_HOUND_LIVE) { const BigoHoundPose *at = &r->hounds.dog[k].at; gh_map_dot(at->x, at->z, 4.4f, 0.08f, 0.08f, 0.10f, 1); gh_map_dot(at->x, at->z, 2.8f, 1.0f, 0.16f, 0.12f, 1); }
         for (int k = 0; k < BIGO_RAPTORS_MAX; k++) {      /* the map has the one that wants to be seen, whoever is at you, and whoever has just called */
             const BigoRaptor *d = &r->raptors.one[k]; if (d->state != BIGO_RAPTOR_LIVE) continue;

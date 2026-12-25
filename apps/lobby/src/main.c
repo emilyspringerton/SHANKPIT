@@ -1595,13 +1595,37 @@ static WorldAlertBridge g_story_alert_bridge = {0};
 // comments). Not phone.h's concern (that header is pure state, no display text) -- this lookup is
 // this client's own real, minimal answer to "what does message id 3 actually say," same role a
 // future real phone-UI content table would play, just narrowed to what a banner needs.
+enum { PHONE_MSG_GUNN = 40, PHONE_MSG_GUNN_PAID };
 static const char *story_phone_message_text(int msg_id) {
     switch (msg_id) {
         case 2: return "NIGHTFALL";
         case 3: return "DAYBREAK";
         case 4: return "STORM WARNING";
+        case PHONE_MSG_GUNN: return tr("YOU SLEPT ON IT. GOOD. LOOK UNDER 0. GUNN");          /* STORY's BLACK DUCK (PARENA gunn-letter) */
+        case PHONE_MSG_GUNN_PAID: return tr("YOU SLEPT ON IT. GOOD. YOU HAVE A LAUNCHER, SO: MONEY. GUNN");
         default: return "NEW MESSAGE";
     }
+}
+/* the same, in the corner of the screen, where there is no room for a letter */
+static const char *story_phone_banner_text(int msg_id) { return msg_id == PHONE_MSG_GUNN || msg_id == PHONE_MSG_GUNN_PAID ? tr("A MESSAGE FROM GUNN") : story_phone_message_text(msg_id); }
+/* text in lines no wider than w: broken at spaces, or anywhere in a language that has none. Returns the y under it */
+static float draw_phone_lines(const char *s, float x, float y, float size, float w) {
+    char line[256];
+    while (*s) {
+        const char *p = s, *brk = NULL, *last = s;
+        while (*p) {
+            const char *next = p; lang_next(&next);
+            size_t n = (size_t)(next - s); if (n >= sizeof line) break;
+            memcpy(line, s, n); line[n] = 0;
+            if (lang_width(line, size) > w && last > s) break;
+            if (*p == ' ') brk = p;
+            p = last = next;
+        }
+        const char *end = !*p ? p : brk ? brk : last; size_t n = (size_t)(end - s); if (n >= sizeof line) n = sizeof line - 1;
+        memcpy(line, s, n); line[n] = 0; draw_string(line, x, y, size); y -= size * 11.0f;
+        s = end; while (*s == ' ') s++;
+    }
+    return y;
 }
 
 /* --- Real phone app UI ("full phone app parity" follow-up, EMILY/BACKLOG.md SECTION 536, founder
@@ -1622,7 +1646,7 @@ static const char *story_phone_message_text(int msg_id) {
 static void draw_phone_panel_bg(const char *title) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    glColor4f(0.04f, 0.05f, 0.08f, 0.90f);
+    glColor4f(0.04f, 0.05f, 0.08f, 0.95f);
     glRectf(PHONE_PANEL_X0, PHONE_PANEL_Y0, PHONE_PANEL_X1, PHONE_PANEL_Y1);
     glColor4f(0.22f, 0.50f, 0.70f, 0.9f);
     glRectf(PHONE_PANEL_X0, PHONE_PANEL_Y1 - 40.0f, PHONE_PANEL_X1, PHONE_PANEL_Y1);
@@ -1827,7 +1851,7 @@ static void draw_phone_app(Phone *p) {
             draw_string("NO MESSAGES", col_x, row_y, 2.6f);
         } else if (p->detail) {
             glColor3f(0.85f, 0.92f, 0.97f);
-            draw_string(story_phone_message_text(p->messages[p->cursor]), col_x, row_y, 3.0f);
+            draw_phone_lines(story_phone_message_text(p->messages[p->cursor]), col_x, row_y, 3.0f, PHONE_PANEL_X1 - PHONE_PANEL_X0 - 48.0f);
             glColor3f(0.45f, 0.55f, 0.65f);
             draw_string("[ENTER] BACK TO LIST", col_x, PHONE_PANEL_Y0 + 40.0f, 2.0f);
         } else {
@@ -1835,7 +1859,7 @@ static void draw_phone_app(Phone *p) {
                 float y = row_y - i * row_h;
                 int sel = (i == p->cursor);
                 glColor3f(sel ? 1.0f : 0.6f, sel ? 1.0f : 0.72f, sel ? 1.0f : 0.82f);
-                draw_string(story_phone_message_text(p->messages[i]), col_x, y, 2.4f);
+                draw_string(story_phone_message_text(p->messages[i]), col_x, y, lang_fit(story_phone_message_text(p->messages[i]), 2.4f, PHONE_PANEL_X1 - PHONE_PANEL_X0 - 48.0f));
             }
         }
     } else if (p->app == BP_APP_CONTACTS) {
@@ -1858,13 +1882,19 @@ static void draw_phone_app(Phone *p) {
         }
     } else if (p->app == BP_APP_CARGO) {
         /* BIG_O basic food system's own real content -- founder real-time, 2026-09-22. */
-        if (p->cargo_count == 0) {
+        for (int i = 0; i < p->key_count; i++) {      /* what is not to be eaten comes first */
+            int sel = (i == p->cursor); glColor3f(sel ? 1.0f : 0.80f, sel ? 0.97f : 0.77f, sel ? 0.86f : 0.68f); draw_string(tr(BP_KEY_NAMES[p->keys[i]]), col_x, row_y - i * row_h, 2.6f);
+            if (sel) { glColor3f(0.62f, 0.66f, 0.72f); if (p->detail) draw_phone_lines(tr(BP_KEY_SAYS[p->keys[i]]), col_x, PHONE_PANEL_Y0 + 96.0f, 2.4f, PHONE_PANEL_X1 - PHONE_PANEL_X0 - 48.0f); else draw_string("[ENTER] LOOK AT IT", col_x, PHONE_PANEL_Y0 + 40.0f, 2.0f); }
+        }
+        row_y -= p->key_count * row_h;
+        if (p->cargo_count == 0 && p->key_count) { }
+        else if (p->cargo_count == 0) {
             glColor3f(0.5f, 0.55f, 0.6f);
             draw_string("CARGO EMPTY", col_x, row_y, 2.6f);
         } else {
             for (int i = 0; i < p->cargo_count; i++) {
                 float y = row_y - i * row_h;
-                int sel = (i == p->cursor);
+                int sel = (i + p->key_count == p->cursor);
                 char buf[48];
                 snprintf(buf, sizeof(buf), "%s (+%d)", food_item_name(p->cargo[i]), food_item_points(p->cargo[i]));
                 glColor3f(sel ? 1.0f : 0.65f, sel ? 1.0f : 0.75f, sel ? 1.0f : 0.55f);
@@ -5272,7 +5302,7 @@ static void bigo_on_hitscan(int scene_id, float ox, float oy, float oz, float dx
         if (who) { bigo_office_hurt(&g_bigo, &local_state, who - 1, WPN_STATS[weapon].dmg, 1, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; }
     }
     if (!blade) bigo_office_bang(&g_bigo, ox, oz, SDL_GetTicks());
-    if (k < 0 && egg) { bigo_duck_hit_egg(&g_bigo, egg, WPN_STATS[weapon].dmg, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; }
+    if (k < 0 && egg) { bigo_duck_hit_egg(&g_bigo, egg, WPN_STATS[weapon].dmg, weapon, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; }
     if (k < 0) return;
     int dmg = WPN_STATS[weapon].dmg;
     if (weapon == WPN_SHOTGUN && at > 25.0f) dmg = (int)((float)dmg * 25.0f / at);   /* the spread: a few pellets find it far off */
@@ -5360,7 +5390,7 @@ static void bigo_projectiles_meet_cars(unsigned now_ms) {
         q->active = 0;
         if (q->splash_radius > 0.0f)
             explode_splash(q->x - q->vx + ux * at, q->y - q->vy + uy * at, q->z - q->vz + uz * at, q->scene_id, 0, q->damage, q->splash_radius, q->weapon, now_ms);
-        else if (egg) bigo_duck_hit_egg(&g_bigo, egg, q->damage, now_ms);
+        else if (egg) bigo_duck_hit_egg(&g_bigo, egg, q->damage, -1, now_ms);
         else if (rig) bigo_run_hit(&g_bigo, &local_state, g_bigo.rig.slot, q->damage * (rig == 2 ? 3 : 1), now_ms);
         else bigo_cars_shoot(&g_bigo, &local_state, k, q->damage);
     }
@@ -5659,7 +5689,7 @@ static void bigo_frame_heard(unsigned now_ms, int shots_were, int packs_were) {
         if (q->map_ms != map_) { map_ = q->map_ms; if (map_ && now_ms - map_ < 400u) { audio_play_tone(880, 90, 0.16f); audio_play_tone(1320, 170, 0.14f); } }
     }
     {   static unsigned heard;           /* the guards at the office */
-        if (g_bigo.office.on && g_bigo.office.shot_ms != heard) { heard = g_bigo.office.shot_ms; const PlayerState *lp = &local_state.players[0]; if (heard) audio_play_weapon(WPN_MAGNUM, g_bigo.office.shot_x, g_bigo.office.shot_y, g_bigo.office.shot_z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f); }
+        if ((g_bigo.office.on || bigo_counsel_away(&g_bigo)) && g_bigo.office.shot_ms != heard) { heard = g_bigo.office.shot_ms; const PlayerState *lp = &local_state.players[0]; if (heard) audio_play_weapon(WPN_MAGNUM, g_bigo.office.shot_x, g_bigo.office.shot_y, g_bigo.office.shot_z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f); }
     }
     if (g_bigo.men_shots != shots_were) {   /* The Men's guns, from where they stand */
         const PlayerState *lp = &local_state.players[0];
@@ -5780,7 +5810,7 @@ static void bigo_frame(unsigned now_ms) {
             if (d->state == BIGO_DUCK_FIGHT && was != BIGO_DUCK_FIGHT && d->slot) local_state.players[d->slot].health = d->last_hp = d->max_hp * atoi(ed) / 100 + 1;
             was = d->state;
             if (local_state.players[0].health < 60) local_state.players[0].health = 100;
-            const char *ew = getenv("SHANKPIT_BIGO_DUCK_WATCH");      /* 1: him and nobody else, and you face him (2: what hatched; 3: the nearest egg; 4: what hatched, held thirty metres off, where it spits) */
+            const char *ew = getenv("SHANKPIT_BIGO_DUCK_WATCH");      /* 1: him and nobody else, and you face him (2: what hatched; 3: the nearest egg; 4: what hatched, held thirty metres off, where it spits; 5: a black egg) */
             if (ew) {
                 PlayerState *me = &local_state.players[0];
                 float tx = d->state == BIGO_DUCK_GONE ? d->chair_x : d->x, tz = d->state == BIGO_DUCK_GONE ? d->chair_z : d->z, best = 1e9f;
@@ -5790,6 +5820,9 @@ static void bigo_frame(unsigned now_ms) {
                     if (atoi(ew) == 4 && q->state != STATE_DEAD && dx * dx + dz * dz < 900.0f) { float l = sqrtf(dx * dx + dz * dz) + 0.1f; q->x = me->x + dx / l * 30.0f; q->z = me->z + dz / l * 30.0f; }
                     if (!(atoi(ew) & 1) && q->state != STATE_DEAD && dx * dx + dz * dz < best) { best = dx * dx + dz * dz; tx = q->x; tz = q->z; }
                 }
+                if (atoi(ew) == 5) for (int k = 0; k < BIGO_EGGS_MAX; k++) if (d->eggs[k].state == BIGO_EGG_SITS && d->eggs[k].black) {      /* (5: before a black egg, within reach of a blade) */
+                    float dx = d->eggs[k].x - me->x, dz = d->eggs[k].z - me->z, l = sqrtf(dx * dx + dz * dz) + 0.01f; if (l > 5.5f || l < 4.2f) { me->x = d->eggs[k].x - dx / l * 5.0f; me->z = d->eggs[k].z - dz / l * 5.0f; me->y = d->eggs[k].y + 0.2f; me->vx = me->vy = me->vz = 0; }
+                    tx = d->eggs[k].x; tz = d->eggs[k].z; cam_pitch = -28.0f; break; }
                 if (atoi(ew) == 3) for (int k = 0; k < BIGO_EGGS_MAX; k++) if (d->eggs[k].state) { float dx = d->eggs[k].x - me->x, dz = d->eggs[k].z - me->z; if (dx * dx + dz * dz < best) { best = dx * dx + dz * dz; tx = d->eggs[k].x; tz = d->eggs[k].z; } }
                 if (d->came && (d->state != BIGO_DUCK_GONE || d->blade)) cam_yaw = atan2f(me->x - tx, me->z - tz) * 57.29578f;
             }
@@ -7062,12 +7095,26 @@ static void remap_mouse(int wx, int wy, int *vx, int *vy) {
     *vy = (int)((float)(g_win_h - wy - g_vp_y) / g_vp_h * VIRTUAL_H);
 }
 
+#define PHONE_TAP 0x30000000      /* a finger on the phone, as a key nobody has */
 #ifdef SHANKPIT_TOUCH
 /* BIG_O's card, or a button when it is over, under a finger (android_touch_set_choices) */
 static int touch_choice_at(int px, int py) {
     int x, y;
     remap_mouse(px, py, &x, &y);
     return bigo_client_choice_at(&g_bigo, (float)x, (float)y);
+}
+/* the phone, when it is open: a finger on an app, on a line, on its head (back) or beside it (away with it). PHONE_TAP + the n'th of them */
+static int touch_phone_at(int px, int py) {
+    int x, y; const Phone *p = &g_story_phone; remap_mouse(px, py, &x, &y);
+    if (x < PHONE_PANEL_X0 - 12 || x > PHONE_PANEL_X1 + 12 || y < PHONE_PANEL_Y0 - 12 || y > PHONE_PANEL_Y1 + 12) return 'p';
+    if (y > PHONE_PANEL_Y1 - 48) return p->app < 0 ? 'p' : SDLK_BACKSPACE;
+    if (p->app < 0) {
+        int col = (int)((x - (PHONE_PANEL_X0 + 18.0f)) / 190.0f), row = (int)((PHONE_PANEL_Y1 - 90.0f + 22.0f - y) / 46.0f), n = row * 3 + col;
+        return col >= 0 && col < 3 && row >= 0 && n < BP_APP_COUNT ? PHONE_TAP + n : 0;
+    }
+    if (p->app != BP_APP_MESSAGES && p->app != BP_APP_CARGO && p->app != BP_APP_WARDROBE && p->app != BP_APP_ARPANET && p->app != BP_APP_CONTACTS) return 0;
+    if (p->detail) return PHONE_TAP + p->cursor;
+    int n = (int)((PHONE_PANEL_Y1 - 90.0f + 22.0f - y) / 30.0f); return n >= 0 && n < bp_rows(p) ? PHONE_TAP + n : 0;
 }
 /* the key of what is under a finger: a slot of the action bar, or one of BIG_O's icons (android_touch_set_keys) */
 static int touch_key_at(int px, int py) {
@@ -14476,6 +14523,21 @@ static void draw_groove_hud(PlayerState *p, unsigned int now_ms, float x, float 
     }
 }
 
+/* the phone in the zombie sandbox, the LAB and BIG_O: what has just come in, and itself when it is out. In 1280x720 */
+static void draw_phone_hud(void) {
+    if (PHONE_SANDBOX() && app_state == STATE_GAME_LOCAL) {   /* SECTION 591/592: same phone HUD MODE_STORY draws */
+        if (g_story_phone.banner_id) {
+            glColor4f(0.06f, 0.08f, 0.10f, 0.72f);
+            glRectf(20.0f, 680.0f, 300.0f, 714.0f);
+            glColor3f(0.55f, 0.85f, 1.0f);
+            draw_string(story_phone_banner_text(g_story_phone.banner_id), 32.0f, 692.0f, lang_fit(story_phone_banner_text(g_story_phone.banner_id), 3.4f, 256.0f));
+        }
+        if (g_story_phone.open) {
+            if (g_story_phone.app < 0) draw_phone_home_grid(&g_story_phone);
+            else draw_phone_app(&g_story_phone);
+        }
+    }
+}
 void draw_hud(PlayerState *p) {
     /* Pre-existing broken build, found live (S170-110): the MODE_STORY branch below calls
        draw_tyler_cutscene()/cutscene_tick() with a `now_ms` that was never declared anywhere in
@@ -14739,7 +14801,7 @@ void draw_hud(PlayerState *p) {
             glColor4f(0.06f, 0.08f, 0.10f, 0.72f);
             glRectf(20.0f, 680.0f, 300.0f, 714.0f);
             glColor3f(0.55f, 0.85f, 1.0f);
-            draw_string(story_phone_message_text(g_story_phone.banner_id), 32.0f, 692.0f, 3.4f);
+            draw_string(story_phone_banner_text(g_story_phone.banner_id), 32.0f, 692.0f, lang_fit(story_phone_banner_text(g_story_phone.banner_id), 3.4f, 256.0f));
         }
 
         /* "full phone app parity" follow-up: the real phone app UI, drawn last so it sits above
@@ -14951,18 +15013,7 @@ void draw_hud(PlayerState *p) {
     }
 
     draw_chat_pane(SDL_GetTicks());
-    if (PHONE_SANDBOX() && app_state == STATE_GAME_LOCAL) {   /* SECTION 591/592: same phone HUD MODE_STORY draws */
-        if (g_story_phone.banner_id) {
-            glColor4f(0.06f, 0.08f, 0.10f, 0.72f);
-            glRectf(20.0f, 680.0f, 300.0f, 714.0f);
-            glColor3f(0.55f, 0.85f, 1.0f);
-            draw_string(story_phone_message_text(g_story_phone.banner_id), 32.0f, 692.0f, 3.4f);
-        }
-        if (g_story_phone.open) {
-            if (g_story_phone.app < 0) draw_phone_home_grid(&g_story_phone);
-            else draw_phone_app(&g_story_phone);
-        }
-    }
+    if (!g_bigo_active) draw_phone_hud();      /* (in BIG_O it lies over that game's own HUD) */
     draw_lab_hud(SDL_GetTicks());
     draw_orb_overlay();
 
@@ -16247,9 +16298,10 @@ static int autopilot_frame(void) {
                           why == BIGO_RAISE_OK ? "OK" : why == BIGO_RAISE_NOT_NOW ? "NOT_NOW" : why == BIGO_RAISE_FULL ? "FULL" : "NEED_BIOMATTER",
                           can, bigo_run_raise_price(), g_bigo.kills, g_bigo.level + 1, bp->health, g_bigo.taxi.riding ? "riding" : "free", g_bigo.taxi.left_ms, g_bigo.taxi.done, bp->current_weapon);
                    if (g_bigo.story.on) { printf("[AUTOPILOT] story: day %d %02d:%02d $%d heat %d stars %d%s at %d sign %d owns %x men %d, hero %.0f,%.0f,%.0f\n", g_bigo.story.day, day_night_clock_minute_of_day(&local_state.story_clock) / 60, day_night_clock_minute_of_day(&local_state.story_clock) % 60, g_bigo.story.money, g_bigo.story.heat, g_bigo.story.stars, g_bigo.story.blind ? " (lost)" : "", g_bigo.story.at, g_bigo.story.sign, g_bigo.story.owns, g_bigo.men_on, bp->x, bp->y, bp->z); { const BigoJob *jb = &g_bigo.story.job; printf("[AUTOPILOT] job: %d state %d on %d end %d she %d at %.0f,%.0f,%.0f door %.0f,%.0f,%.0f out %.0f\n", jb->next, jb->state, jb->on, jb->end, jb->who, jb->who_x, jb->who_y, jb->who_z, jb->door_x, jb->door_y, jb->door_z, bigo_frame_out(&jb->door)); } } }
-        } else if (!strcmp(st->act, "goto")) {      /* x,y,z,yaw: be there */
+        } else if (!strcmp(st->act, "goto")) {      /* x,y,z,yaw: be there, with the car if you are in one */
             PlayerState *gp = &local_state.players[0]; float gx, gy, gz, gw;
-            if (sscanf(st->arg, "%f,%f,%f,%f", &gx, &gy, &gz, &gw) == 4) { gp->x = gx; gp->y = gy; gp->z = gz; gp->yaw = gw; gp->vx = gp->vy = gp->vz = 0; cam_yaw = norm_yaw_deg(gw); cam_pitch = 0.0f; if (g_bigo_active) bigo_city_apply(gx, gz, 1); }
+            if (sscanf(st->arg, "%f,%f,%f,%f", &gx, &gy, &gz, &gw) == 4) { gp->x = gx; gp->y = gy; gp->z = gz; gp->yaw = gw; gp->vx = gp->vy = gp->vz = 0; cam_yaw = norm_yaw_deg(gw); cam_pitch = 0.0f; if (g_bigo_active) bigo_city_apply(gx, gz, 1);
+                int car = g_bigo_active ? bigo_cars_driven(&local_state) : -1; if (car >= 0) { BuggyState *gb = &local_state.buggies[car]; gb->x = gx; gb->y = gy + 2.0f; gb->z = gz; gb->yaw = gw; gb->vx = gb->vy = gb->vz = 0; } }      /* and what you sit in */
         } else if (!strcmp(st->act, "traffic")) {      /* ahead,right: stand so far in front of somebody who is driving about, and look at them */
             float ahead = 20, right = 6; sscanf(st->arg, "%f,%f", &ahead, &right);
             for (int k = 0; k < MAX_BUGGIES; k++) if (g_bigo.story.traffic.d[k].man) {
@@ -18907,7 +18959,7 @@ void draw_scene(PlayerState *render_p) {
         int tenths = render_p->shield < shield_max() ? shield_regen_counter_tenths(render_p, now_ms) : 0;
         note[0] = 0;
         if (tenths > 0) snprintf(note, sizeof note, "%d  BACK IN %d.%d", render_p->shield, tenths / 10, tenths % 10);
-        bigo_client_shield_note = note;
+        bigo_client_shield_note = note; bigo_client_unread = g_story_phone.unread;
         if (!(g_bigo_active && bigo_run_paused(&g_bigo)) && !g_tape.on) cover_hud(render_p, witness_ai_men_watching(&local_state) > 0, COVER_THUMB, COVER_HELD_KEY);
         bigo_client_scent_ms = witness_ai_pheromone_cooldown_ms(0, SDL_GetTicks());
         if (!(g_bigo_active && bigo_run_paused(&g_bigo)) && !apoc_paused()) {
@@ -18930,6 +18982,7 @@ void draw_scene(PlayerState *render_p) {
         }
     }
     if (apoc_on()) apoc_client_hud(&g_apoc, &local_state, APOC_ME, SDL_GetTicks());
+    if (g_bigo_active && !g_tape.on) { gh_begin(); draw_phone_hud(); gh_end(); }
     race_menu_hud(now_ms);       /* BEDROCK RACERS: the cabinet prompt and its race setup */
     draw_widget_affordances(render_p);
     draw_garage_overlay(render_p);
@@ -22173,6 +22226,10 @@ int main(int argc, char* argv[]) {
                         }
                         techtree_sync();   /* re-seed points from XP before any phone input */
                         dw_phone_sync();   /* ...and the ladder, so a row's index matches what is drawn */
+                        if (e.key.keysym.sym >= PHONE_TAP && e.key.keysym.sym < PHONE_TAP + 64) {      /* a finger: there, and in */
+                            if (g_story_phone.app < 0) g_story_phone.home_cursor = e.key.keysym.sym - PHONE_TAP; else g_story_phone.cursor = e.key.keysym.sym - PHONE_TAP;
+                            e.key.keysym.sym = SDLK_RETURN;
+                        }
                         if (e.key.keysym.sym == SDLK_UP) phone_input(&g_story_phone, BP_UP, 0);
                         else if (e.key.keysym.sym == SDLK_DOWN) phone_input(&g_story_phone, BP_DOWN, 0);
                         else if (e.key.keysym.sym == SDLK_LEFT) phone_input(&g_story_phone, BP_LEFT, 0);
@@ -22867,7 +22924,9 @@ int main(int argc, char* argv[]) {
 #endif
 #ifdef SHANKPIT_TOUCH
             android_touch_set_keys(touch_key_at);
-            android_touch_set_choices(app_state == STATE_GAME_LOCAL && bigo_asks && !g_paused && !g_chat_open && level_shell_world_input() ? touch_choice_at : NULL, g_bigo_cards_ms);
+            static Uint32 phone_ms; if (!g_story_phone.open) phone_ms = 0; else if (!phone_ms) phone_ms = SDL_GetTicks();
+            if (app_state == STATE_GAME_LOCAL && g_story_phone.open && !bigo_asks && !g_paused && level_shell_world_input()) android_touch_set_choices(touch_phone_at, phone_ms);
+            else android_touch_set_choices(app_state == STATE_GAME_LOCAL && bigo_asks && !g_paused && !g_chat_open && level_shell_world_input() ? touch_choice_at : NULL, g_bigo_cards_ms);
             bigo_client_key_held = android_touch_key();
             android_touch_set_racing(app_state == STATE_GAME_NET && race_client_active(SDL_GetTicks()));
 #endif

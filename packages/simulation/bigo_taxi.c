@@ -230,7 +230,7 @@ void bigo_taxi_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsigned now_
             if (ol > 0.01f) { f->x = f->stand_x + ox / ol * HOP * f->back; f->z = f->stand_z + oz / ol * HOP * f->back; }
             f->y = f->stand_y;
             if (d >= 0) f->yaw = atan2f(t->x - f->x, t->z - f->z) * 57.29578f;
-            if (d >= 0 && !t->riding && t->kmh < taxi_stop_kmh() && near2(t->x, t->z, f->ring_x, f->ring_z) < ring * ring && fabsf(t->y - f->stand_y) < 6.0f) {
+            if (d >= 0 && !t->riding && !bigo_counsel_rides(r) && t->kmh < taxi_stop_kmh() && near2(t->x, t->z, f->ring_x, f->ring_z) < ring * ring && fabsf(t->y - f->stand_y) < 6.0f) {
                 f->state = BIGO_FARE_BOARDS; f->ms = 0;
                 t->riding = 1 + k; t->car = d;
             }

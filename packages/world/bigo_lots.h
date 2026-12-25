@@ -52,6 +52,7 @@ int bigo_block_houses(const BigoCity *c, int bx, int bz, BigoHouse *out);
 /* a shop you can walk into: a glass front, a flat roof, things on shelves */
 typedef struct { BigoFrame at; float u, v, w, d, h; int side, sign; float r, g, b; int brick; unsigned h_; int what, open; } BigoShop;      /* what: PARENA's bigo-shop-name. open: you can go in */   /* side: which way its front looks: 0 out to the street, 1 along +u, 3 along -u */
 enum { BIGO_SIGN_PETROL = 1, BIGO_SIGN_PARTY, BIGO_SIGN_FOOD, BIGO_SIGN_ROW, BIGO_SIGN_PLAZA };
+float bigo_noodle_stool_v(const BigoShop *q);      /* how far in the stools of a noodle shop are */
 #define BIGO_SHOPS_MAX 8                /* to a block that is one */
 #define BIGO_BAYS_MAX 60
 typedef struct {

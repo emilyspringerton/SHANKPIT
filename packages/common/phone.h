@@ -145,6 +145,7 @@ typedef struct { BpEffectKind kind; int arg; } BpEffect;
                                                 own grace window -- see BP_TECH_PHEROMONE_MS_PER_LEVEL */
 #define BP_TECH_PHEROMONE_MS_PER_LEVEL 2000  /* +2 s of thrower immunity per level */
 #define BP_INV_SLOTS 8
+#define BP_KEY_ITEMS 4
 #define BP_ZONES 5
 #define BP_COSTUMES 4
 #define BP_BANNER_MS 5000
@@ -167,6 +168,11 @@ static const char *const BP_MISSION_ROW_NAMES[BP_MISSION_ROWS] = {
     "GO: MAINTENANCE HALL", "TAKE LAB SMOCK", "ENTER SECTOR-2", "SHOULDER-SURF PIN", "SUPERVISOR BREAK",
     "INSERT DRIVE", "SWAP DRIVE", "GRAB MOP", "SERVICE ELEVATOR", "UPLOAD IN BASEMENT"
 };
+
+/* Things in CARGO that are not food: they are for somebody, or for something, and SELECT only looks at them. Host-fed (phone_key_items). */
+enum { BP_KEY_NONE = 0, BP_KEY_BLACK_SHELL /* STORY's BLACK DUCK: packages/simulation/bigo_counsel.h */, BP_KEY_KINDS };
+static const char *const BP_KEY_NAMES[BP_KEY_KINDS] = { "", "BLACK DUCK EGGSHELL" };
+static const char *const BP_KEY_SAYS[BP_KEY_KINDS] = { "", "WARM. IT HUMS WHEN YOU ARE TIRED." };
 
 /* Contacts: trust ladder observer -> witness -> bound -> documented (spec). Preset replies advance it. */
 static const char *const BP_TRUST_NAMES[4] = { "observer", "witness", "bound", "documented" };
@@ -234,6 +240,7 @@ typedef struct {
                                * shadow war's own rating (shadow_war_host.h). 0 = never fought,
                                * lazily seeded to SHADOW_WAR_ELO_DEFAULT (1200) on first deploy. */
     int cargo[BP_INV_SLOTS]; int cargo_count;   /* CARGO's own real content -- FoodItemId values */
+    int keys[BP_KEY_ITEMS]; int key_count;      /* ...and what is not to be eaten (BP_KEY_*): the first rows of it */
     int costume;             /* worn costume index */
     int weapons_owned;       /* bitmask, mirrored from server */
     int current_weapon;
@@ -332,7 +339,7 @@ static inline int bp_rows(const Phone *p) {
     case BP_APP_MAP: return BP_ZONES;
     case BP_APP_NOTES: return BP_NOTE_LINES;
     case BP_APP_LAB: return 4;       /* base, trait, SPLICE, clone list */
-    case BP_APP_CARGO: return p->cargo_count > 0 ? p->cargo_count : 1;
+    case BP_APP_CARGO: return p->key_count + p->cargo_count > 0 ? p->key_count + p->cargo_count : 1;
     case BP_APP_GFD: return p->term_line_count > 0 ? p->term_line_count : 1;
     case BP_APP_IDUNA: return 1;
     case BP_APP_ARPANET: return BP_ARPANET_NODES;
@@ -500,6 +507,14 @@ static inline int phone_cargo_add(Phone *p, int item_id) {
     return 1;
 }
 
+/* what you carry that is not food: the whole list, as the host has it */
+static inline void phone_key_items(Phone *p, const int *items, int n) {
+    if (n > BP_KEY_ITEMS) n = BP_KEY_ITEMS;
+    p->key_count = 0;
+    for (int i = 0; i < n; i++) if (items[i] > BP_KEY_NONE && items[i] < BP_KEY_KINDS) p->keys[p->key_count++] = items[i];
+    if (p->app == BP_APP_CARGO && p->cursor >= bp_rows(p)) p->cursor = bp_rows(p) - 1;
+}
+
 /* Feed one abstract input. Returns the effect the host must carry out (BP_FX_NONE mostly). */
 static inline BpEffect phone_input(Phone *p, BpAction a, int unspent_points) {
     BpEffect fx = { BP_FX_NONE, 0 };
@@ -516,8 +531,9 @@ static inline BpEffect phone_input(Phone *p, BpAction a, int unspent_points) {
         return fx;
     }
 
-    if (a == BP_BACK) { if ((p->app == BP_APP_MESSAGES || p->app == BP_APP_ARPANET) && p->detail) p->detail = 0; else p->app = -1; return fx; }
+    if (a == BP_BACK) { if ((p->app == BP_APP_MESSAGES || p->app == BP_APP_ARPANET || p->app == BP_APP_CARGO) && p->detail) p->detail = 0; else p->app = -1; return fx; }
     int n = bp_rows(p);
+    if (p->app == BP_APP_CARGO && (a == BP_UP || a == BP_DOWN)) p->detail = 0;      /* another thing: you look at that one yourself */
     if (a == BP_UP) { p->cursor = bp_wrap(p->cursor - 1, n); return fx; }
     if (a == BP_DOWN) { p->cursor = bp_wrap(p->cursor + 1, n); return fx; }
 
@@ -539,8 +555,9 @@ static inline BpEffect phone_input(Phone *p, BpAction a, int unspent_points) {
         if (a == BP_SELECT) { p->photos++; fx.kind = BP_FX_TAKE_PHOTO; fx.arg = p->photos; }
         break;
     case BP_APP_CARGO: /* use the selected food item -- the real "use" half of the pickup-and-use ask */
-        if (a == BP_SELECT && p->cargo_count > 0 && p->cursor < p->cargo_count) {
-            int item = p->cargo[p->cursor];
+        if (a == BP_SELECT && p->cursor < p->key_count) p->detail = !p->detail;      /* look at it: that is all that can be done with it here */
+        else if (a == BP_SELECT && p->cargo_count > 0 && p->cursor - p->key_count < p->cargo_count) {
+            int at = p->cursor - p->key_count, item = p->cargo[at];
             /* FOOD_CAKE is smashed, not eaten -- founder real-time follow-up: "if the cake gets
                smashed it flies everywhere and causes a big distraction." No heal; the host
                triggers the real distraction effect instead (see BP_FX_SMASH_CAKE's own doc
@@ -551,9 +568,9 @@ static inline BpEffect phone_input(Phone *p, BpAction a, int unspent_points) {
                 fx.kind = BP_FX_EAT_FOOD;
                 fx.arg = food_item_heal(item);
             }
-            for (int i = p->cursor; i < p->cargo_count - 1; i++) p->cargo[i] = p->cargo[i + 1];
+            for (int i = at; i < p->cargo_count - 1; i++) p->cargo[i] = p->cargo[i + 1];
             p->cargo_count--;
-            if (p->cursor >= p->cargo_count && p->cursor > 0) p->cursor--;
+            if (p->cursor >= p->key_count + p->cargo_count && p->cursor > 0) p->cursor--;
         }
         break;
     case BP_APP_LAB:

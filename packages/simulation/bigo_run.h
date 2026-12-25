@@ -344,7 +344,8 @@ void bigo_taxi_drive(const BigoCity *c, const BuggyState *b, float tx, float tz,
 /* bigo_duck.c: by bigo_run_tick; and what of yours meets an egg (its number, bigo_duck_egg_ray's) */
 void bigo_duck_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt);
 int  bigo_duck_drives(BigoRun *r, const BigoCity *city, int k, unsigned now_ms, float dt);   /* clone k is afraid: it was moved */
-void bigo_duck_hit_egg(BigoRun *r, int egg, int amount, unsigned now_ms);
+void bigo_duck_hit_egg(BigoRun *r, int egg, int amount, int weapon, unsigned now_ms);      /* weapon: WPN_*, in your hand; -1 anything else */
+void bigo_duck_again(BigoRun *r, ServerState *s, unsigned rest_ms);                          /* as if he had not been: he can come again */
 void bigo_duck_splash(BigoRun *r, float x, float y, float z, float radius, int amount, unsigned now_ms);
 void bigo_run_fx(BigoRun *r, int kind, float x0, float y0, float z0, float x1, float y1, float z1, float radius, unsigned now_ms, unsigned ms);
 void bigo_run_strand(BigoRun *r, float x, float y, float z, int strain, unsigned now_ms);   /* a strand of DNA on the ground */
@@ -377,6 +378,7 @@ int  bigo_run_raise(BigoRun *r, int kind, int strain, float x, float y, float z,
 /* the office (bigo_office.h) */
 void bigo_office_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsigned now_ms, float dt);      /* by bigo_run_tick; and by the host while a tape plays */
 int  bigo_office_ray(const BigoRun *r, float ox, float oy, float oz, float dx, float dy, float dz, float range, float *at);      /* 1 + whom a shot meets */
+void bigo_office_fires(BigoRun *r, ServerState *s, BigoFolk *f, unsigned now_ms);                 /* at f->foe, if his gun is ready */
 void bigo_office_hurt(BigoRun *r, ServerState *s, int k, int amount, int yours, unsigned now_ms);
 void bigo_office_bang(BigoRun *r, float x, float z, unsigned now_ms);                             /* a shot was fired there */
 void bigo_office_blast(BigoRun *r, ServerState *s, float x, float y, float z, float radius, int damage, unsigned now_ms);
@@ -403,6 +405,19 @@ void bigo_job_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned no
 int  bigo_job_use(BigoRun *r, unsigned now_ms);
 int  bigo_job_check(BigoRun *r, ServerState *s, unsigned now_ms);                                  /* Q: look into the case. The first time only asks */
 void bigo_job_woke(BigoRun *r, unsigned now_ms);
+void bigo_job_says(BigoRun *r, int when, unsigned now_ms);                                         /* GUNN: PARENA gunn-line */
+/* the second mission (bigo_counsel.h) */
+void bigo_counsel_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms);         /* by bigo_job_tick, once it is his turn */
+void bigo_counsel_egg(BigoRun *r, int weapon, float x, float y, float z, unsigned now_ms);         /* a black one is broken: with that in your hand, or -1 */
+int  bigo_counsel_knock(BigoRun *r, unsigned now_ms);
+void bigo_counsel_slept(BigoRun *r, ServerState *s, unsigned now_ms);
+void bigo_counsel_woke(BigoRun *r, unsigned now_ms);
+int  bigo_counsel_away(const BigoRun *r);                                                          /* he is out with you, not in the office */
+int  bigo_counsel_stays(const BigoRun *r);                                                         /* he is in this office, waiting for you */
+int  bigo_counsel_rides(const BigoRun *r);                                                         /* he has the other seat */
+int  bigo_counsel_crowd(const BigoRun *r);                                                         /* how big a horde brings THE DUCK: a full one, or less when GUNN has asked for him */
+int  bigo_counsel_cargo(const BigoRun *r);                                                         /* you have the shell */
+int  bigo_counsel_where(const BigoRun *r, float *x, float *y, float *z);                           /* where it goes on; 0: nobody says */
 void bigo_traffic_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsigned now_ms);            /* people driving about (bigo_traffic.h), by bigo_story_tick */
 int  bigo_traffic_take(BigoRun *r, ServerState *s, float reach, unsigned now_ms);                  /* F: the slot of the car you may get into now; whoever was in it is out */
 void bigo_traffic_clear(BigoRun *r, ServerState *s);

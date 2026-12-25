@@ -45,6 +45,10 @@ static void story_begin(unsigned now_ms) {
         if (ec) g_bigo.story.money = atoi(ec);
         if (eh) { g_bigo.story.heat = atoi(eh); g_bigo.story.seen_ms = now_ms; g_bigo.story.last_x = hero->x; g_bigo.story.last_y = hero->y; g_bigo.story.last_z = hero->z; }
     }
+    if (g_bigo.story.job.next > BIGO_COUNSEL_JOB) {      /* what he wrote is still there, and read */
+        Phone *p = &g_story_phone; int have = 0; for (int k = 0; k < p->message_count; k++) have |= p->messages[k] == PHONE_MSG_GUNN || p->messages[k] == PHONE_MSG_GUNN_PAID;
+        if (!have && p->message_count < BP_MAX_MESSAGES) p->messages[p->message_count++] = PHONE_MSG_GUNN;
+    }
     hero->current_weapon = wpn_req = bigo_story_owns(&g_bigo, WPN_AR) ? WPN_AR : WPN_MAGNUM;
     cam_yaw = norm_yaw_deg(hero->yaw); cam_pitch = 0.0f;
     g_story_kept = 0;
@@ -68,9 +72,15 @@ static void story_frame(unsigned now_ms) {
     {   /* somebody speaks: a tone to each */
         static unsigned said_ms; static int said = -1; const BigoJob *j = &t->job;
         if (j->say_n > 0 && (said != j->say || said_ms != j->say_ms)) {
-            static const int hz[4] = { 587, 330, 196, 98 }, ms[4] = { 70, 60, 260, 190 };
-            int who = job_who(j->say) & 3; said = j->say; said_ms = j->say_ms; audio_play_tone(hz[who], ms[who], who == 3 ? 0.30f : 0.16f);
+            static const int hz[5] = { 587, 330, 196, 98, 147 }, ms[5] = { 70, 60, 260, 190, 110 };
+            int who = job_who(j->say) % 5; said = j->say; said_ms = j->say_ms; audio_play_tone(hz[who], ms[who], who == 3 ? 0.30f : 0.16f);
         }
+    }
+    {   /* GUNN's business: what you carry for him is in CARGO, and what he writes is in MESSAGES (bigo_counsel.h) */
+        static unsigned paid, got; const BigoCounsel *g = &t->counsel; int item = BP_KEY_BLACK_SHELL;
+        phone_key_items(&g_story_phone, &item, bigo_counsel_cargo(&g_bigo));
+        if (g->shell_ms != got) { got = g->shell_ms; if (got) { audio_play_tone(740, 160, 0.18f); audio_play_tone(1109, 420, 0.14f); story_keep(); } }
+        if (g->paid_ms != paid) { paid = g->paid_ms; if (paid) phone_notify(&g_story_phone, g->had ? PHONE_MSG_GUNN_PAID : PHONE_MSG_GUNN, now_ms); }
     }
     for (int k = 0; k < MAX_BUGGIES; k++) {      /* somebody is waiting for somebody to get out of the road */
         static unsigned honked[MAX_BUGGIES]; const BigoDriver *d = &t->traffic.d[k]; const BuggyState *b = &local_state.buggies[k];

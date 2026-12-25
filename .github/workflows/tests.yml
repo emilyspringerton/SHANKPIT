@@ -165,6 +165,8 @@ jobs:
           # raptors, once THE DUCK is down: when they come, how a pack hunts, over walls and up houses, in four kinds of city (ASan+UBSan)
           make check-bigo-raptor-rules
           make test-bigo-raptors
+          # STORY's second mission, BLACK DUCK: the lawyer who is always shooting, the drive to the noodle shop, black eggs, the door, your bed (ASan+UBSan)
+          make test-bigo-counsel
           # taking cover, shooting from behind it, climbing: walls, cars, The Men, random keys in every kind of city
           make check-cover-rules
           make test-cover

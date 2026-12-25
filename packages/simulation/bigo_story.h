@@ -15,6 +15,7 @@
 #define SHANKPIT_BIGO_STORY_H
 
 #include "bigo_job.h"
+#include "bigo_counsel.h"
 #include "bigo_traffic.h"
 
 #define BIGO_SHELF 3
@@ -48,6 +49,7 @@ typedef struct {
     int did;                                           /* BIGO_DID_*, for good */
     BigoTraffic traffic;                               /* people driving about (bigo_traffic.h) */
     BigoJob job;                                       /* the mission there is (bigo_job.h) */
+    BigoCounsel counsel;                               /* the second one's man (bigo_counsel.h) */
     unsigned next_look_ms;
     int citizens_was, men_was, wrecked_was, blown_was, crates_was, shrines_was, fares_was, rig_was, duck_was;
 } BigoStory;

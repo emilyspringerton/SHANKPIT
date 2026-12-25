@@ -36,6 +36,7 @@ typedef struct {
     float x, y, z;                         /* where it is; flying: where it is going */
     float x0, y0, z0;                      /* and where from */
     unsigned at_ms, end_ms;                /* since when; when it lands, or hatches */
+    int black;                             /* one of the black ones (bigo_counsel.h) */
 } BigoEgg;
 typedef struct { int on; float x, y, z, vx, vy, vz; unsigned end_ms; int by; } BigoSpit;      /* a ball of fire, metres a second, and whose */
 
@@ -57,7 +58,7 @@ typedef struct {
     unsigned smoke_ms; float smoke_x, smoke_y, smoke_z;      /* the last smoke bomb */
     int blade; float chair_x, chair_y, chair_z;              /* what he left: a katana across a folding chair; 0 = nothing there */
     unsigned hurt_ms, dead_ms;
-    int came, due, killed;
+    int came, due, killed; unsigned rest_ms;      /* rest: not again before then */
     int laid, hatched, broken, quacks, resisted, yanks, pulled, pecks, lifts, spat, burnt;   /* what happened (sounds, tests, the end card) */
     /* his own business */
     int side, last_hp, sees, said, gone_down, paid;

@@ -31,7 +31,7 @@ static int own_place(const BigoOfficeLife *o, const BigoFolk *f) {
     int n = 0; for (int k = 0; k < idx(o, f); k++) n += o->folk[k].job == f->job;
     switch (f->job) {
     case CITIZEN_JOB_DESK: return bigo_office_place(AT_DESK, n % OFFICE_DESKS);
-    case CITIZEN_JOB_SECURITY: return bigo_office_place(n == 1 ? AT_GUARD_SIDE : AT_GUARD, 0);      /* (the third has nights: the front) */
+    case CITIZEN_JOB_SECURITY: return bigo_office_place(n == 1 || (n == 2 && o->stays) ? AT_GUARD_SIDE : AT_GUARD, 0);      /* (the third has nights: the front) */
     case CITIZEN_JOB_RECEPTION: return bigo_office_place(AT_RECEPTION, 0);
     case CITIZEN_JOB_ASSISTANT: return bigo_office_place(AT_ASSISTANT, 0);
     case CITIZEN_JOB_CHIEF: return bigo_office_place(AT_CHIEF, 0);
@@ -84,6 +84,7 @@ static void arrive(BigoOfficeLife *o, BigoFolk *f, unsigned now) {
     if (f->job == CITIZEN_JOB_NONE) go_do(f, DO_ASK, bigo_office_place(AT_ASK, idx(o, f) & 1), now); else home(o, f, now);
 }
 static int at_work(const BigoOfficeLife *o, const BigoFolk *f) {      /* by the clock */
+    if (o->stays && idx(o, f) == BIGO_COUNSEL) return 1;                  /* he has something to ask you, and does not go home before he has */
     if (office_nights(idx(o, f))) return o->minute > office_goes(CITIZEN_JOB_SECURITY, 0) + 2 || o->minute < office_comes(CITIZEN_JOB_SECURITY, 0) - 1;      /* when the others are not there */
     if (f->job == CITIZEN_JOB_NONE) return 0;
     return o->minute >= office_comes(f->job, f->roll) && o->minute < office_goes(f->job, f->roll);
@@ -93,7 +94,7 @@ static void new_day(BigoOfficeLife *o, int day) {
     for (int k = 0; k < o->n; k++) { BigoFolk *f = &o->folk[k]; f->lunch = f->visited = 0; f->out = 0; if (f->hp < 0) f->hp = 0; if (f->job == CITIZEN_JOB_NONE) { f->roll = (int)(mix(o->plan.h ^ (unsigned)day * 7919u, k) % 100u); f->who = o->plan.h * 31u + (unsigned)(day * 97 + k); witness_ai_person(f->who, 0, &f->look); } if (f->state == FOLK_DOWN && !f->down_ms) f->state = FOLK_GONE; }
 }
 static void open_up(BigoOfficeLife *o, const BigoOffice *p, int bx, int bz, int minute, unsigned now) {
-    int quiet = o->quiet; memset(o, 0, sizeof *o); o->quiet = quiet;
+    int quiet = o->quiet, stays = o->stays; memset(o, 0, sizeof *o); o->quiet = quiet; o->stays = stays;
     o->on = 1; o->bx = bx; o->bz = bz; o->plan = *p; o->minute = minute; o->rng = p->h ^ now * 2654435761u; if (!o->rng) o->rng = 1u;
     o->n = office_cast_n(); if (o->n > BIGO_FOLK_MAX) o->n = BIGO_FOLK_MAX;
     for (int k = 0; k < o->n; k++) {
@@ -306,15 +307,23 @@ int bigo_office_foe(const BigoRun *r, const PlayerState *p, float reach, float *
     }
     return at;
 }
-static void guard(BigoRun *r, ServerState *s, BigoFolk *f, unsigned now, float dt) {
-    BigoOfficeLife *o = &r->office; const PlayerState *p = f->foe > 0 ? &s->players[f->foe] : NULL; float far_ = (float)office_guard_u();
-    if (!p || !p->active || p->state == STATE_DEAD || witness_ai_role_for_player(f->foe) != WITNESS_AI_ROLE_ZOMBIE || (p->x - f->wx) * (p->x - f->wx) + (p->z - f->wz) * (p->z - f->wz) > far_ * far_ * 1.3f) { f->foe = 0; f->state = FOLK_DOES; home(o, f, now); return; }
-    f->holds = 3; f->place = -1; face(f, atan2f(p->x - f->wx, p->z - f->wz) * 57.29578f, dt);
+/* a shot at whom he has in his sights. One in four misses, and goes by three units to the side whoever is standing there: his own people in the
+   lobby, or you.
+   LEAVE IT AS IT IS. It has been taken for a bug. Founder, 2026-12-25: "YOU MUST NOT FIX THE PART WHERE HE LOOKS LIKE HE IS RANDOMLY FIRING AT HIS
+   CREW OR AT THE PLAYER ITS META NEXT LEVEL". It is who he is (bigo_counsel.h); `make test-bigo-counsel` fails if he ever learns to look. */
+void bigo_office_fires(BigoRun *r, ServerState *s, BigoFolk *f, unsigned now) {
+    BigoOfficeLife *o = &r->office; const PlayerState *p = &s->players[f->foe];
     if (until(f->until_ms, now)) return;
     f->until_ms = now + (unsigned)office_guard_ms(roll(o)); f->shot = 1; o->shots++; o->shot_x = f->wx; o->shot_y = f->wy + 4.8f; o->shot_z = f->wz; o->shot_ms = now;
     int hit = roll(o) < office_guard_pct() && !o->quiet; float miss = hit ? 0.0f : 3.0f;
     bigo_run_fx(r, BIGO_FX_SHOT, f->wx, f->wy + 4.6f, f->wz, p->x + miss, p->y + 3.4f, p->z - miss, (float)hit, now, 160u);
     if (hit) witness_ai_npc_hit(s, f->foe, office_guard_dmg(), p->x - f->wx, p->z - f->wz, now);
+}
+static void guard(BigoRun *r, ServerState *s, BigoFolk *f, unsigned now, float dt) {
+    BigoOfficeLife *o = &r->office; const PlayerState *p = f->foe > 0 ? &s->players[f->foe] : NULL; float far_ = (float)office_guard_u();
+    if (!p || !p->active || p->state == STATE_DEAD || witness_ai_role_for_player(f->foe) != WITNESS_AI_ROLE_ZOMBIE || (p->x - f->wx) * (p->x - f->wx) + (p->z - f->wz) * (p->z - f->wz) > far_ * far_ * 1.3f) { f->foe = 0; f->state = FOLK_DOES; home(o, f, now); return; }
+    f->holds = 3; f->place = -1; face(f, atan2f(p->x - f->wx, p->z - f->wz) * 57.29578f, dt);
+    bigo_office_fires(r, s, f, now);
 }
 static void trouble(BigoRun *r, ServerState *s, unsigned now) {
     BigoOfficeLife *o = &r->office; float fear = (float)office_fear_u(), bang = (float)office_bang_u(), far_ = (float)office_guard_u();
@@ -346,6 +355,7 @@ static void live(BigoRun *r, ServerState *s, const BigoCity *c, BigoFolk *f, uns
     int hero = h->state != STATE_DEAD && !h->in_vehicle && fabsf(h->y - f->wy) < 8.0f; float hd = hypotf(h->x - f->wx, h->z - f->wz);
     switch (f->state) {
     case FOLK_GONE:
+        if (o->stays && idx(o, f) == BIGO_COUNSEL && f->hp < 0 && !until(o->alarm_ms, now)) { f->hp = 0; f->back_ms = 0; arrive(o, f, now); return; }      /* it takes more than that */
         if (f->back_ms) { if (!until(f->back_ms, now) && !until(o->alarm_ms, now)) { f->back_ms = 0; if (at_work(o, f)) arrive(o, f, now); } return; }
         if (f->out && o->minute < f->out && o->minute > 600) return;
         if (f->job == CITIZEN_JOB_NONE) { if (!f->visited && o->minute >= office_comes(0, f->roll) && o->minute < office_comes(0, f->roll) + 25 && !until(o->alarm_ms, now)) { f->visited = 1; if ((int)(f->who * 31u >> 5 & 127u) * 100 / 128 < office_visits_pct()) arrive(o, f, now); } return; }
@@ -409,6 +419,7 @@ void bigo_office_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsigned no
         float x, z; bigo_office_at(&o->plan, 0, 0, &x, &z);
         if (hypotf(h->x - x, h->z - z) > LEFT_AT || abs(o->bx - c->cbx) > 1 || abs(o->bz - c->cbz) > 1) o->on = 0;
     }
+    int away = bigo_counsel_away(r); o->stays = bigo_counsel_stays(r);
     if (!o->on) {
         if (until(o->look_ms, now)) return;
         o->look_ms = now + 700u; int bx = bigo_city_block_of(c, h->x), bz = bigo_city_block_of(c, h->z); float best = SEEN_FROM; BigoOffice p, q; int at[2] = { 0, 0 }, found = 0;
@@ -423,6 +434,7 @@ void bigo_office_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsigned no
     int was = meeting(o); o->minute = minute;
     if (!was && (was = meeting(o))) for (int k = 0; k < o->n; k++) { BigoFolk *f = &o->folk[k]; if (f->state == FOLK_DOES && f->what == DO_WORK && !f->with && asked(o, f, was)) f->until_ms = now + (unsigned)(roll(o) * 45); }      /* it is time */
     if (!until(o->turn_ms, now)) { o->turn = (o->turn + 1) & 0xffff; o->turn_ms = now + (unsigned)office_turn_ms(roll(o)); }
+    if (away) { BigoFolk *f = &o->folk[BIGO_COUNSEL]; if (f->state != FOLK_GONE) part(o, f, now); f->state = FOLK_GONE; f->foe = 0; f->hp = f->back_ms = 0; }      /* he is out with you */
     trouble(r, s, now);
-    for (int k = 0; k < o->n; k++) live(r, s, c, &o->folk[k], now, dt);
+    for (int k = 0; k < o->n; k++) if (!away || k != BIGO_COUNSEL) live(r, s, c, &o->folk[k], now, dt);
 }

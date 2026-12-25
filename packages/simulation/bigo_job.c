@@ -7,7 +7,7 @@
 #include <string.h>
 
 int job_count(void); int job_num(int, int); char *job_say(int); char *job_goal(int, int);
-int job_talk_u(void); int job_here_u(void); int job_line_ms(int); int job_ask_ms(void); int job_vanish_u(void); int job_spring_ms(void);
+int gunn_line(int); int gunn_lines(int); int job_talk_u(void); int job_here_u(void); int job_line_ms(int); int job_ask_ms(void); int job_vanish_u(void); int job_spring_ms(void);
 int story_home_block_x(void); int story_home_block_z(void); int story_star_at(int); int story_quiet_u(void); int story_door_men_u(void);
 
 int bigo_job_door(const BigoCity *c, BigoFrame *f, float *u, float *v) {
@@ -41,6 +41,7 @@ static void place(BigoStory *t, const BigoCity *c) {
 static void speak(BigoJob *b, int from, int n, unsigned now_ms) {
     b->say = from; b->say_n = n; b->say_ms = now_ms; b->say_for = n > 0 ? (unsigned)job_line_ms((int)strlen(job_say(from))) : 0u;
 }
+void bigo_job_says(BigoRun *r, int when, unsigned now_ms) { speak(&r->story.job, gunn_line(when), gunn_lines(when), now_ms); }
 static void ends(BigoRun *r, int how, int pay, unsigned now_ms) {
     BigoStory *t = &r->story; BigoJob *b = &t->job;
     b->end = how; b->end_job = b->next; b->end_pay = pay; b->end_ms = now_ms ? now_ms : 1u;
@@ -52,6 +53,7 @@ static void ends(BigoRun *r, int how, int pay, unsigned now_ms) {
 /* E at the door; 0 = you are not there */
 int bigo_job_use(BigoRun *r, unsigned now_ms) {
     BigoStory *t = &r->story; BigoJob *b = &t->job; int j = b->next;
+    if (t->at == BIGO_AT_JOB && t->counsel.open) return bigo_counsel_knock(r, now_ms);
     if (!b->on || t->at != BIGO_AT_JOB) return 0;
     if (b->state == 2) { if (!b->say_n || b->say != job_num(j, 6)) speak(b, job_num(j, 6), 1, now_ms); return 1; }
     b->open_ms = now_ms ? now_ms : 1u; t->at = BIGO_AT_NOWHERE;
@@ -72,12 +74,13 @@ int bigo_job_check(BigoRun *r, ServerState *s, unsigned now_ms) {
     return 1;
 }
 /* you woke up at home, and the case is not there */
-void bigo_job_woke(BigoRun *r, unsigned now_ms) { if (r->story.job.on) { speak(&r->story.job, 0, 0, now_ms); ends(r, BIGO_JOB_TAKEN, 0, now_ms); } }
+void bigo_job_woke(BigoRun *r, unsigned now_ms) { bigo_counsel_woke(r, now_ms); if (r->story.job.on) { speak(&r->story.job, 0, 0, now_ms); ends(r, BIGO_JOB_TAKEN, 0, now_ms); } }
 
 /* the dead do not hang about where she waits, or at the door you are bringing it to: those who are after you are your business */
 static void quiet(BigoRun *r, ServerState *s, const BigoJob *b) {
     const PlayerState *h = &s->players[0]; const BigoStory *t = &r->story; float most = (float)story_quiet_u();
-    float x = b->state < 0 ? t->home_x : b->on ? b->door_x : b->who_x, z = b->state < 0 ? t->home_z : b->on ? b->door_z : b->who_z;
+    int shell = t->counsel.open, there = shell && t->counsel.stage >= BIGO_GUNN_SHELL;      /* (who comes to the office is GUNN's business) */
+    float x = shell ? there ? b->door_x : t->home_x : b->state < 0 ? t->home_x : b->on ? b->door_x : b->who_x, z = shell ? there ? b->door_z : t->home_z : b->state < 0 ? t->home_z : b->on ? b->door_z : b->who_z;
     for (int i = 1; i < MAX_CLIENTS; i++) {
         const PlayerState *p = &s->players[i]; int kind = bigo_run_target_kind(s, i); float dx = p->x - x, dz = p->z - z, ex = p->x - t->home_x, ez = p->z - t->home_z, hx = p->x - h->x, hz = p->z - h->z;
         if ((dx * dx + dz * dz > most * most && ex * ex + ez * ez > most * most) || (kind != 1 && kind != 2) || i == r->rig.slot || i == r->duck.slot || r->duck.whelp[i] || p->state == STATE_DEAD || witness_ai_zombie_after_hero(i)) continue;
@@ -114,18 +117,27 @@ void bigo_job_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned no
     if (!b->placed) place(t, city);
     if (b->say_n > 0 && now_ms - b->say_ms >= b->say_for) speak(b, b->say + 1, b->say_n - 1, now_ms);
     if (now_ms >= b->quiet_ms) { b->quiet_ms = now_ms + 500u; quiet(r, s, b); }
-    if (b->on && now_ms >= b->way_ms) { b->way_ms = now_ms + 200u; way(b, city, h); }
+    int his = b->next == BIGO_COUNSEL_JOB && t->day >= b->day, carry = his && t->counsel.stage >= BIGO_GUNN_SHELL;
+    if ((b->on || carry) && now_ms >= b->way_ms) { b->way_ms = now_ms + 200u; way(b, city, h); }
     int j = b->next, alive = h->state != STATE_DEAD && h->health > 0;
     float dx = h->x - b->who_x, dz = h->z - b->who_z, d2 = dx * dx + dz * dz;
     b->state = -1;
     if (!b->on) {
-        int waits = j < job_count() && t->day >= b->day;
+        int waits = j < job_count() && j != BIGO_COUNSEL_JOB && t->day >= b->day;
         /* she is not one to be seen with The Men about, and nobody sees her come or go */
         if (!b->who) { if (waits && !t->stars && d2 > 30.0f * 30.0f) b->who = 1; }
         else if (!waits && d2 > (float)(job_vanish_u() * job_vanish_u())) {
             float a = h->yaw * 0.0174533f, l = sqrtf(d2);
             if (((-sinf(a)) * -dx + (-cosf(a)) * -dz) / l < 0.2f || l > 120.0f) b->who = 0;
         } else if (waits && t->stars > 0 && d2 > 60.0f * 60.0f) b->who = 0;
+        t->counsel.open = 0;
+        if (his) {
+            bigo_counsel_tick(r, s, city, now_ms);
+            if (t->counsel.stage < BIGO_GUNN_SHELL) return;      /* the door: the same one */
+            dx = h->x - b->door_x; dz = h->z - b->door_z;
+            if (alive && !h->in_vehicle && dx * dx + dz * dz < (float)(job_here_u() * job_here_u()) && fabsf(h->y - b->door_y) < 8.0f) t->at = BIGO_AT_JOB; else if (t->at == BIGO_AT_JOB) t->at = BIGO_AT_NOWHERE;
+            return;
+        }
         if (!waits) return;
         b->state = 0;
         if (!b->who || !alive || h->in_vehicle || t->stars > 0 || d2 > (float)(job_talk_u() * job_talk_u()) || fabsf(h->y - b->who_y) > 8.0f) return;

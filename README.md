@@ -610,6 +610,10 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   bricks along the kerbs for both of you. **Shift** (the stick held right up on a tablet) is a run between them, while your breath lasts. Not in games over the
   network yet. `make test-cover`.
 
+  **BLACK DUCK (2026-12-25)**, STORY's second mission, founder: "one of the lawyer pirates recruits you ... make it somewhat mysterious like the ffxi quests"
+  (`docs2/specs/BIGO_BLACK_DUCK.md`, which spoils it): the day after THE BLACK CASE somebody at PLANK LEGAL wants a word, and then noodles, and you are driving. What
+  he wants after that the game does not explain. What you carry is in CARGO on your phone (P, or its icon on a tablet). `make test-bigo-counsel`.
+
   **Raptors (2026-12-25)**, founder: "add velociraptor enemies that start spawning after you defeat duck / they should be coordinated high speed pack hunters"
   (`docs2/specs/BIGO_RAPTORS.md`): one of THE DUCK's eggs was not a dragon's. A pack comes up all round you, one of them shows itself in front, and the ones you
   are not looking at go for you together, at 67 units a second to your 42. Over cars and barriers without slowing down, up the wall if you are on a roof; kill one

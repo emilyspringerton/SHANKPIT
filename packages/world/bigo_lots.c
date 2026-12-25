@@ -264,6 +264,8 @@ static void loot_in(Emit *e, int bx, int bz, int idx, int k, const BigoShop *q, 
     city_pickup(e->c, bx, bz, 60 + idx * 12 + k, x, q->at.oy + 1.0f, z, what == 3 ? BIGO_PICKUP_LAUNCHER : what == 2 ? BIGO_PICKUP_SHIELD : BIGO_PICKUP_CRATE);
 }
 /* what a shop has on its floor between u0..u1 and v0..v1, which is empty down the middle: that is the way in, and out */
+#define NOODLES 11      /* bigo-shop-name */
+float bigo_noodle_stool_v(const BigoShop *q) { float T = 1.4f; return q->v + T + (q->d - 2.0f * T) * 0.66f - 1.2f - 1.9f; }      /* before the counter of style 2 */
 static void inside(Emit *e, const BigoShop *q, int style, float u0, float u1, float v0, float v1) {
     static const float WHITE[3] = { 0.90f, 0.91f, 0.92f }, STEEL[3] = { 0.62f, 0.64f, 0.66f }, WOOD[3] = { 0.48f, 0.34f, 0.22f }, SEAT[3] = { 0.74f, 0.20f, 0.18f }, BLACK[3] = { 0.10f, 0.10f, 0.13f }, GLASS[3] = { 0.55f, 0.72f, 0.80f };
     const BigoFrame *f = &q->at; float w = u1 - u0, d = v1 - v0, u = q->u;
@@ -276,6 +278,7 @@ static void inside(Emit *e, const BigoShop *q, int style, float u0, float u1, fl
     case 2:         /* a counter with the kitchen behind it, booths along the window */
         for (int s = -1; s <= 1; s += 2) THING(u + (float)s * (w * 0.25f + 2.0f), v0 + d * 0.66f, 0, w * 0.5f - 6.0f, 3.9f, 2.4f, SEAT, 0.8f, e->mat_pump);
         THING(u, v1 - 2.0f, 0, w - 8.0f, 7.0f, 3.0f, STEEL, 1.1f, e->mat_metal);
+        if (q->what == NOODLES) for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 2; k++) THING(u + (float)s * (7.4f + 4.4f * (float)k), bigo_noodle_stool_v(q), 0, 1.7f, 1.62f, 1.7f, SEAT, 1.1f, e->mat_pump);      /* and stools at it, for noodles */
         for (int s = -1; s <= 1; s += 2) for (int k = 0; k < (w > 34.0f ? 2 : 1); k++) {
             float at = u + (float)s * (8.4f + 9.4f * (float)k); if (fabsf(at - u) > w * 0.5f - 3.5f) continue;
             THING(at, v0 + 5.0f, 0, 3.6f, 2.7f, 4.6f, WHITE, 0.95f, e->mat_pump); for (int b = -1; b <= 1; b += 2) THING(at + (float)b * 3.1f, v0 + 5.0f, 0, 1.4f, 3.8f, 4.6f, SEAT, 1, e->mat_pump);

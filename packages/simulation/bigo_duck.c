@@ -12,7 +12,7 @@
 int duck_comes(int, int, int); int duck_warn_ms(void); int duck_arrive_m(void); int duck_size_pct(void); int duck_hp(int); int duck_phase(int, int);
 int duck_walk_dm(void); int duck_orbit_m(void); int duck_orbit_deg(void); int duck_far_m(void); int duck_lost_ms(void);
 int duck_lay_ms(void); int duck_lay_gap_ms(int); int duck_lay_count(int); int duck_lay_behind(int, int); int duck_lay_behind_m(void); int duck_float_ms(void);
-int duck_egg_most(void); int duck_egg_hp(void); int duck_egg_tread_dm(void); int duck_egg_crack_ms(void); int duck_egg_cold_ms(void); int duck_egg_hp_left(int, int);
+int duck_egg_most(void); int duck_egg_hp(void); int duck_egg_tread_dm(void); int duck_egg_crack_ms(void); int duck_egg_cold_ms(void); int duck_egg_hp_left(int, int); int duck_egg_black(int);
 int duck_quack_first_ms(void); int duck_quack_gap_ms(int); int duck_quack_wind_ms(int); int duck_quack_m(void); int duck_fear_ms(int); int duck_horde_fear_ms(void);
 int duck_fear_bend(int, int); int duck_fear_lean_pct(void); int duck_fear_speed_pct(void); int duck_parry_ms(void);
 int duck_yank_gap_ms(int); int duck_yank_wind_ms(void); int duck_yank_lock_pct(void); int duck_yank_m(void); int duck_yank_wide_dm(void); int duck_yank_to_m(void); int duck_yank_ms(void); int duck_yank_damage(void);
@@ -103,7 +103,7 @@ static int egg_put(BigoRun *r, const BigoCity *city, float x, float z, int fly_m
         memset(e, 0, sizeof *e);
         e->x0 = d->x; e->y0 = d->y + 6.0f; e->z0 = d->z;
         e->x = px; e->z = pz; e->y = ground(city, px, pz, d->y);
-        e->hp = duck_egg_hp(); e->at_ms = now_ms;
+        e->hp = duck_egg_hp(); e->at_ms = now_ms; e->black = duck_egg_black(d->laid);
         e->state = fly_ms > 0 ? BIGO_EGG_FLIES : BIGO_EGG_SITS; e->end_ms = now_ms + (unsigned)(fly_ms > 0 ? fly_ms : duck_egg_cold_ms());
         d->laid++;
         return 1;
@@ -129,17 +129,18 @@ int bigo_duck_egg_ray(const BigoDuck *d, unsigned now_ms, float ox, float oy, fl
     if (hit && dist) *dist = best;
     return hit;
 }
-static void egg_break(BigoRun *r, BigoEgg *e, unsigned now_ms) {
+static void egg_break(BigoRun *r, BigoEgg *e, int weapon, unsigned now_ms) {
     float x, y, z; bigo_duck_egg_at(e, now_ms, &x, &y, &z);
     e->state = BIGO_EGG_NONE;
     r->duck.broken++;
+    if (e->black && weapon > -2) bigo_counsel_egg(r, weapon, x, y, z, now_ms);
     bigo_run_fx(r, BIGO_FX_SPLAT, x, y, z, 0, 0, 0, 3.0f, now_ms, 900u);
 }
-void bigo_duck_hit_egg(BigoRun *r, int n, int amount, unsigned now_ms) {
+void bigo_duck_hit_egg(BigoRun *r, int n, int amount, int weapon, unsigned now_ms) {
     if (n < 1 || n > BIGO_EGGS_MAX || !r->duck.eggs[n - 1].state || amount <= 0) return;
     BigoEgg *e = &r->duck.eggs[n - 1];
     e->hp = duck_egg_hp_left(e->hp, amount);
-    if (e->hp <= 0) egg_break(r, e, now_ms);
+    if (e->hp <= 0) egg_break(r, e, weapon, now_ms);
 }
 void bigo_duck_splash(BigoRun *r, float x, float y, float z, float radius, int amount, unsigned now_ms) {
     for (int k = 0; k < BIGO_EGGS_MAX; k++) {
@@ -147,7 +148,7 @@ void bigo_duck_splash(BigoRun *r, float x, float y, float z, float radius, int a
         if (!r->duck.eggs[k].state) continue;
         bigo_duck_egg_at(&r->duck.eggs[k], now_ms, &ex, &ey, &ez);
         float dx = ex - x, dy = ey + 1.5f - y, dz = ez - z;
-        if (dx * dx + dy * dy + dz * dz < (radius + 1.4f) * (radius + 1.4f)) bigo_duck_hit_egg(r, k + 1, amount, now_ms);
+        if (dx * dx + dy * dy + dz * dz < (radius + 1.4f) * (radius + 1.4f)) bigo_duck_hit_egg(r, k + 1, amount, -1, now_ms);
     }
 }
 
@@ -440,7 +441,7 @@ static void enough(BigoRun *r, ServerState *s, unsigned now_ms) {   /* he straig
     BigoDuck *d = &r->duck;
     d->state = BIGO_DUCK_BOW; d->state_ms = d->dead_ms = now_ms; d->hp = 0; d->killed++;
     d->fear_until_ms = d->pull_until_ms = 0;
-    for (int k = 0; k < BIGO_EGGS_MAX; k++) if (d->eggs[k].state) { egg_break(r, &d->eggs[k], now_ms); d->broken--; }
+    for (int k = 0; k < BIGO_EGGS_MAX; k++) if (d->eggs[k].state) { egg_break(r, &d->eggs[k], -2, now_ms); d->broken--; }      /* (they go with him: nobody broke them) */
     for (int i = 1; i < MAX_CLIENTS; i++) if (d->whelp[i] == 1) {   /* they go with him */
         bigo_run_fx(r, BIGO_FX_SPLAT, s->players[i].x, s->players[i].y, s->players[i].z, 2, 0, 0, 3.0f, now_ms, 700u);
         witness_ai_despawn_body(s, i); r->alive[i] = 0; d->whelp[i] = 0;
@@ -450,6 +451,14 @@ static void enough(BigoRun *r, ServerState *s, unsigned now_ms) {   /* he straig
     leave_slot(r, s);
     r->kills++;
     bigo_run_toast(r, now_ms, "THE DUCK: FAIR");
+}
+/* STORY: you are dead, or he is wanted again (bigo_counsel.c). He, his eggs and his young are not there, and he comes the next time there is a
+   crowd, but not before rest_ms. What he has already given is not taken back */
+void bigo_duck_again(BigoRun *r, ServerState *s, unsigned rest_ms) {
+    BigoDuck *d = &r->duck; int killed = d->killed;
+    for (int i = 1; i < MAX_CLIENTS; i++) if (d->whelp[i]) { witness_ai_despawn_body(s, i); r->alive[i] = 0; }
+    if (d->slot) leave_slot(r, s);
+    memset(d, 0, sizeof *d); d->killed = killed; d->rest_ms = rest_ms ? rest_ms : 1u;
 }
 static void pays(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms) {
     BigoDuck *d = &r->duck;
@@ -656,7 +665,7 @@ void bigo_duck_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned n
     PlayerState *h = &s->players[0];
     h->sword.legend = (unsigned char)r->legend;
     if (d->state == BIGO_DUCK_NONE) {
-        if (duck_comes(bigo_run_horde(r), bigo_run_horde_max(), d->came)) d->due = 1;     /* the first time your horde is full */
+        if (duck_comes(bigo_run_horde(r), bigo_counsel_crowd(r), d->came) && (!d->rest_ms || until(d->rest_ms, now_ms) <= 0)) d->due = 1;     /* the first time your horde is full */
         if (!d->due || bigo_rig_fighting(&r->rig) || h->state == STATE_DEAD) return;      /* one at a time */
         d->came = 1; d->state = BIGO_DUCK_COMING; d->state_ms = now_ms;
         bigo_run_toast(r, now_ms, "SOMEBODY IS ABOUT TO ARRIVE, AND WE ARE VERY GLAD");

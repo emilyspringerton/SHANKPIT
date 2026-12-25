@@ -128,7 +128,7 @@ static const TapeField DUCK[] = {
 };
 #undef S
 #define S BigoEgg
-static const TapeField EGG[] = { I(state), I(hp), PUT(x), PUT(y), PUT(z), PUT(x0), PUT(y0), PUT(z0), MS(at_ms), MS(end_ms) };
+static const TapeField EGG[] = { I(state), I(hp), PUT(x), PUT(y), PUT(z), PUT(x0), PUT(y0), PUT(z0), MS(at_ms), MS(end_ms), I(black) };
 #undef S
 #define S BigoSpit
 static const TapeField SPIT[] = { I(on), AT(x), AT(y), AT(z), SHS(vx), SHS(vz) };

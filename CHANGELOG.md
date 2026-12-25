@@ -1,4 +1,11 @@
 ## 2026-12-25
+- feat(story): **BLACK DUCK, STORY's second mission.** Founder: "one of the lawyer pirates recruits you ... figure out who is the one that is always shooting at the zombies and sometimes the crew ... have him take you to eat noodle shop ... black duck eggshells ... somewhat mysterious like the ffxi quests". How it is done is in `docs2/specs/BIGO_BLACK_DUCK.md`, and nowhere in the game.
+  - **GUNN**, of PLANK LEGAL: the guard at the front door, who was counted firing four of the office's five shots, and all of those that go by a colleague. **How he shoots is as it was, on purpose, and a test holds it there** (`bigo_office_fires`).
+  - He walks out to the kerb, gets into your car, talks and shoots out of the window on the way, and sits down at the counter of the noodle shop three streets north. Noodle shops have stools now.
+  - Some of THE DUCK's eggs are black, in ARCADE too. In STORY he can come more than once while you need something of his, and for half a horde; and he does not wait at your house when he has killed you.
+  - **The phone:** CARGO holds things that are not food; messages wrap; it has an icon in STORY's HUD, and on a tablet a finger opens it and works it. In BIG_O it lies over the rest of the HUD instead of under it.
+  - Thirty-four phrases in thirteen languages. `make test-bigo-counsel` (new, in CI).
+- fix(hammer): **a swing of the hammer hits what is before you, not only walls and bodies.** It never told the world where it struck, so it could not open a chest or break an egg; the knife could.
 - feat(city): **raptors.** Founder, with a rigged model: "add velociraptor enemies that start spawning after you defeat duck / they should be coordinated high speed pack hunters". `docs2/specs/BIGO_RAPTORS.md`.
   - **When:** fourteen seconds after THE DUCK has gone, three of them; then a bigger pack each time, up to eight. In STORY they are out there from then on, and the save knows.
   - **They hunt as a pack:** all round you first, low and a long way off; one shows itself in front and stays; the ones you are not looking at go for you, two or three at once and timed to arrive together, leap, bite, and are through and gone while the next set off. Kill one and they break off. The last one runs to fetch more: kill it before it gets away.

@@ -111,11 +111,12 @@ static void draw_egg(const BigoEgg *e, int k, unsigned now_ms, int risk) {
     if (e->state == BIGO_EGG_CRACKS) { u = 1.0f - (float)(int)(e->end_ms - now_ms) / (float)duck_egg_crack_ms(); tilt = sinf((float)now_ms * 0.07f) * (6.0f + 16.0f * u); }
     else if (e->state == BIGO_EGG_SITS) { float q = (float)((now_ms + (unsigned)k * 731u) % 5200u); if (q < 260.0f) tilt = sinf(q * 0.06f) * 5.0f; }     /* now and then, something turns over in there */
     else { tilt = 14.0f; spin += (float)now_ms * 0.18f; }
+    static const float COAL[2][3] = { { 0.075f, 0.07f, 0.095f }, { 0.30f, 0.26f, 0.42f } }, bone[3] = { 0.80f, 0.76f, 0.66f };      /* a black one, and the line round it */
     const float pen[3] = { 0.05f, 0.04f, 0.06f }, hot[3] = { 1.0f, 0.55f, 0.15f }, sky[3] = { 0.62f, 0.94f, 1.0f }, warn[3] = { 1.0f, 0.20f, 0.12f };
     solid_state();
     begin_at(x, y + 0.02f, z, spin, 1.0f, 1.0f); rz(tilt);
-    glDepthMask(GL_FALSE); egg_shell(0.15f, NULL, NULL, e->state == BIGO_EGG_CRACKS ? hot : e->state == BIGO_EGG_FLIES ? sky : risk ? warn : pen, 0); glDepthMask(GL_TRUE);
-    egg_shell(0.0f, EGG_C[k & 3][0], EGG_C[k & 3][1], NULL, k);
+    glDepthMask(GL_FALSE); egg_shell(0.15f, NULL, NULL, e->state == BIGO_EGG_CRACKS ? hot : e->state == BIGO_EGG_FLIES ? sky : risk ? warn : e->black ? bone : pen, 0); glDepthMask(GL_TRUE);
+    egg_shell(0.0f, e->black ? COAL[0] : EGG_C[k & 3][0], e->black ? COAL[1] : EGG_C[k & 3][1], NULL, k);
     if (e->state == BIGO_EGG_CRACKS) {                                    /* light through the cracks */
         glLineWidth(2.5f + 2.0f * u); glColor3f(1.0f, 0.85f - 0.2f * u, 0.35f);
         for (int c = 0; c < 5; c++) {

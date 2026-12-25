@@ -143,8 +143,8 @@ int main(void) {
     e = egg_at(30, 0); int was = D->broken; float at = 0;
     CHECK(bigo_duck_egg_ray(D, t, 0, 3.9f, 0, 1, 0, 0, 100, &at) == 0 && bigo_duck_egg_ray(D, t, 0, 1.6f, 0, 1, 0, 0, 100, &at) == e + 1 && at > 27 && at < 30, "a shot meets it where it is (%.1f)", at);
     CHECK(bigo_duck_egg_ray(D, t, 0, 1.6f, 0, 1, 0, 0, 20, &at) == 0, "and not past its reach");
-    bigo_duck_hit_egg(&R, e + 1, duck_egg_hp() / 2, t); CHECK(D->eggs[e].state, "half of that does not break it");
-    bigo_duck_hit_egg(&R, e + 1, duck_egg_hp(), t); run_ms(1500, 0);
+    bigo_duck_hit_egg(&R, e + 1, duck_egg_hp() / 2, -1, t); CHECK(D->eggs[e].state, "half of that does not break it");
+    bigo_duck_hit_egg(&R, e + 1, duck_egg_hp(), -1, t); run_ms(1500, 0);
     CHECK(!D->eggs[e].state && D->broken == was + 1 && D->hatched == 1, "broken: nothing comes out");
     e = egg_at(5, 4); ME->x = 5; ME->z = 3; tick(0); was = D->hatched; CHECK(D->eggs[e].state == BIGO_EGG_CRACKS, "one more under your foot");
     ME->z = -20; bigo_duck_splash(&R, 5, 1, 4, 6.0f, 100, t); run_ms(1500, 0); CHECK(D->hatched == was, "broken while it cracks: in time");

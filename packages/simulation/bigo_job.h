@@ -9,7 +9,7 @@
 
 #include "../world/bigo_lots.h"
 
-enum { BIGO_JOB_PAID = 1, BIGO_JOB_CHECKED, BIGO_JOB_TAKEN };                    /* how the last one ended */
+enum { BIGO_JOB_PAID = 1, BIGO_JOB_CHECKED, BIGO_JOB_TAKEN, BIGO_JOB_SLEPT /* the second one's */ };                    /* how the last one ended */
 typedef struct {
     int next, day;                             /* the one that waits, and not before this day; job_count() = there is none */
     int on;                                    /* you have the case */

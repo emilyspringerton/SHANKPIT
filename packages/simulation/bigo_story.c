@@ -134,7 +134,7 @@ int bigo_story_use(BigoRun *r, ServerState *s, unsigned now_ms) {
     t->day += min + gone >= 1440;
     day_night_clock_tick(&s->story_clock, gone);
     s->players[0].health = r->max_hp; quiet_street(r, s); park_yours(r, s);
-    bigo_run_toast(r, now_ms, "GAME SAVED"); t->did |= BIGO_DID_SLEPT;
+    bigo_run_toast(r, now_ms, "GAME SAVED"); t->did |= BIGO_DID_SLEPT; bigo_counsel_slept(r, s, now_ms);
     t->at = BIGO_AT_NOWHERE; t->next_look_ms = now_ms + 1500u;
     return 1;
 }
@@ -276,6 +276,7 @@ void bigo_story_wake(BigoRun *r, ServerState *s, int died, unsigned now_ms) {
     int min = day_night_clock_minute_of_day(&s->story_clock), gone = (story_wake_hour() * 60 - min + 1440) % 1440;
     if (died) {
         bigo_job_woke(r, now_ms);
+        if (r->duck.state != BIGO_DUCK_NONE && r->duck.state != BIGO_DUCK_GONE) bigo_duck_again(r, s, now_ms + 90000u);      /* he does not wait in your garden */
         t->deaths++; t->day += min >= story_wake_hour() * 60;
         day_night_clock_tick(&s->story_clock, gone);
         bigo_story_earn(r, -story_bill(t->money), now_ms);
@@ -312,6 +313,7 @@ void bigo_story_start(BigoRun *r, ServerState *s, const BigoCity *city, const ch
             else if (!strcmp(key, "dug")) { if (r->isles.dug_n < BIGO_DUG_MAX) r->isles.dug[r->isles.dug_n++] = v; }
             else if (!strcmp(key, "job")) t->job.next = i < job_count() ? i : job_count();
             else if (!strcmp(key, "jobday")) t->job.day = i > 99999 ? 0 : i;
+            else if (!strcmp(key, "gunn")) t->counsel.stage = i >= BIGO_GUNN_WANTS && i < BIGO_GUNN_STAGES ? i : BIGO_GUNN_WAITS;
             else if (!strcmp(key, "car")) t->own_kind = i < street_car_kinds() ? i : 0;
             else if (!strcmp(key, "paint")) t->own_livery = i == 1 || i > 40 ? 2 : i;
             else if (!strcmp(key, "raptors")) { r->raptors.loose = i > 0; r->raptors.packs = i > 0 ? (i > 1000 ? 999 : i - 1) : 0; }      /* THE DUCK is down, and what hatched is out there */
@@ -332,6 +334,7 @@ int bigo_story_save(const BigoRun *r, const ServerState *s, char *out, int n) {
     int w = snprintf(out, (size_t)n, "story 1\nmoney %d\nowns %u\nday %d\nminute %d\nfares %d\ndeaths %d\nhunted %d\nlegend %d\ndid %d\ncar %d\npaint %d\njob %d\njobday %d\n", t->money, t->owns, t->day,
                      day_night_clock_minute_of_day(&s->story_clock), t->fares, t->deaths, t->hunted, r->legend, t->did, t->own_kind, t->own_livery, t->job.next, t->job.day);
     for (int k = 0; k < r->isles.dug_n && k < BIGO_DUG_MAX && w > 0 && w < n; k++) w += snprintf(out + w, (size_t)(n - w), "dug %u\n", r->isles.dug[k]);
+    if (t->job.next == BIGO_COUNSEL_JOB && t->counsel.stage >= BIGO_GUNN_WANTS && w > 0 && w < n) w += snprintf(out + w, (size_t)(n - w), "gunn %d\n", t->counsel.stage);
     if (r->raptors.loose && w > 0 && w < n) w += snprintf(out + w, (size_t)(n - w), "raptors %d\n", r->raptors.packs + 1);
     return w > 0 && w < n ? w : 0;
 }

@@ -46,6 +46,7 @@ static int in_game(void) { return SDL_GetRelativeMouseMode() == SDL_TRUE; }
 
 /* where it is on the board: the letters, the digits and Escape, which is all a finger can press here */
 static SDL_Scancode board(SDL_Keycode k) {
+    if (k == SDLK_BACKSPACE) return SDL_SCANCODE_BACKSPACE;
     return k >= 'a' && k <= 'z' ? (SDL_Scancode)(SDL_SCANCODE_A + (k - 'a')) : k >= '1' && k <= '9' ? (SDL_Scancode)(SDL_SCANCODE_1 + (k - '1')) :
            k == '0' ? SDL_SCANCODE_0 : k == SDLK_ESCAPE ? SDL_SCANCODE_ESCAPE : SDL_SCANCODE_UNKNOWN;
 }

@@ -19,16 +19,28 @@ int job_ask_ms();
 int job_open_ms();
 int job_vanish_u();
 int job_spring_ms();
+int gunn_line(int);
+int gunn_lines(int);
+int gunn_num(int);
+char * gunn_letter(int);
+int shell_rite(int, int);
+char * shell_note(int, int);
+int shell_again_ms();
+int shell_crowd();
 
 int job_count(void) {
-    return 1;
+    return 2;
 }
 
 char * job_name(int j __attribute__((unused))) {
     if ((j == 0)) {
     return "THE BLACK CASE";
     } else {
+    if ((j == 1)) {
+    return "BLACK DUCK";
+    } else {
     return "";
+    }
     }
 }
 
@@ -93,6 +105,7 @@ int job_num(int j __attribute__((unused)), int what __attribute__((unused))) {
 }
 
 char * job_goal(int j __attribute__((unused)), int state __attribute__((unused))) {
+    if ((j == 0)) {
     if ((state == 0)) {
     return "SOMEBODY IS WAITING FOR YOU";
     } else {
@@ -108,6 +121,53 @@ char * job_goal(int j __attribute__((unused)), int state __attribute__((unused))
     return "";
     }
     }
+    }
+    }
+    } else {
+    if ((j == 1)) {
+    if ((state == 0)) {
+    return "PLANK LEGAL WANTS A WORD";
+    } else {
+    if ((state == 1)) {
+    return "GET A CAR. HE WILL BE OUT FRONT";
+    } else {
+    if ((state == 2)) {
+    return "PICK HIM UP OUT FRONT";
+    } else {
+    if ((state == 3)) {
+    return "PICK HIM UP OUT FRONT";
+    } else {
+    if ((state == 4)) {
+    return "DRIVE HIM TO THE NOODLE SHOP";
+    } else {
+    if ((state == 5)) {
+    return "GO IN AND SIT WITH HIM";
+    } else {
+    if ((state == 6)) {
+    return "GO IN AND SIT WITH HIM";
+    } else {
+    if ((state == 7)) {
+    return "BRING HIM A BLACK DUCK EGGSHELL";
+    } else {
+    if ((state == 8)) {
+    return "TAKE IT TO THE DOOR";
+    } else {
+    if ((state == 9)) {
+    return "FIGURE IT OUT";
+    } else {
+    return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    return "";
     }
     }
 }
@@ -152,7 +212,63 @@ char * job_say(int i __attribute__((unused))) {
     if ((i == 12)) {
     return "YOU CHECKED.";
     } else {
+    if ((i == 13)) {
+    return "THOSE WERE NOT AIMED AT YOU.";
+    } else {
+    if ((i == 14)) {
+    return "GUNN. OF COUNSEL. I HAVE NOT EATEN SINCE THE VERDICT.";
+    } else {
+    if ((i == 15)) {
+    return "GET A CAR. I KNOW A PLACE.";
+    } else {
+    if ((i == 16)) {
+    return "NOODLES. THREE STREETS NORTH. IGNORE THE SHOOTING.";
+    } else {
+    if ((i == 17)) {
+    return "EVERYBODY IN THAT OFFICE THINKS I AM AIMING AT THEM.";
+    } else {
+    if ((i == 18)) {
+    return "NOBODY HAS ASKED ME.";
+    } else {
+    if ((i == 19)) {
+    return "COME IN. SIT. THIS IS BILLABLE.";
+    } else {
+    if ((i == 20)) {
+    return "I NEED BLACK DUCK EGGSHELL.";
+    } else {
+    if ((i == 21)) {
+    return "NOT A BLACK DUCK. THE DUCK. SOME OF HIS EGGS ARE BLACK.";
+    } else {
+    if ((i == 22)) {
+    return "HE COMES WHEN YOU HAVE MORE FRIENDS THAN YOU CAN FEED.";
+    } else {
+    if ((i == 23)) {
+    return "AN EGG KNOWS HOW THE LAST ONE WENT.";
+    } else {
+    if ((i == 24)) {
+    return "LEAVE IT AT THE DOOR. YOU KNOW THE ONE.";
+    } else {
+    if ((i == 25)) {
+    return "NO.";
+    } else {
+    if ((i == 26)) {
+    return "YOU HAVE TO FIGURE IT OUT.";
+    } else {
     return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -169,6 +285,9 @@ char * job_say(int i __attribute__((unused))) {
 }
 
 int job_who(int i __attribute__((unused))) {
+    if ((i > 12)) {
+    return 4;
+    } else {
     if ((i == 1)) {
     return 1;
     } else {
@@ -210,6 +329,7 @@ int job_who(int i __attribute__((unused))) {
     }
     }
     }
+    }
 }
 
 char * job_who_name(int w __attribute__((unused))) {
@@ -225,7 +345,11 @@ char * job_who_name(int w __attribute__((unused))) {
     if ((w == 3)) {
     return "ARCHIVIST";
     } else {
+    if ((w == 4)) {
+    return "GUNN";
+    } else {
     return "";
+    }
     }
     }
     }
@@ -258,5 +382,121 @@ int job_vanish_u(void) {
 
 int job_spring_ms(void) {
     return 100000;
+}
+
+int gunn_line(int when __attribute__((unused))) {
+    if ((when == 0)) {
+    return 13;
+    } else {
+    if ((when == 1)) {
+    return 16;
+    } else {
+    if ((when == 2)) {
+    return 17;
+    } else {
+    if ((when == 3)) {
+    return 19;
+    } else {
+    if ((when == 4)) {
+    return 20;
+    } else {
+    if ((when == 5)) {
+    return 25;
+    } else {
+    if ((when == 6)) {
+    return 25;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int gunn_lines(int when __attribute__((unused))) {
+    if ((when == 0)) {
+    return 3;
+    } else {
+    if ((when == 1)) {
+    return 1;
+    } else {
+    if ((when == 2)) {
+    return 2;
+    } else {
+    if ((when == 3)) {
+    return 1;
+    } else {
+    if ((when == 4)) {
+    return 5;
+    } else {
+    if ((when == 5)) {
+    return 2;
+    } else {
+    if ((when == 6)) {
+    return 1;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int gunn_num(int what __attribute__((unused))) {
+    if ((what == 0)) {
+    return 1050;
+    } else {
+    if ((what == 1)) {
+    return 10;
+    } else {
+    if ((what == 2)) {
+    return 45;
+    } else {
+    if ((what == 3)) {
+    return 340;
+    } else {
+    if ((what == 4)) {
+    return 800;
+    } else {
+    if ((what == 5)) {
+    return 700;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+char * gunn_letter(int had __attribute__((unused))) {
+    if ((had == 1)) {
+    return "YOU SLEPT ON IT. GOOD. YOU HAVE A LAUNCHER, SO: MONEY. GUNN";
+    } else {
+    return "YOU SLEPT ON IT. GOOD. LOOK UNDER 0. GUNN";
+    }
+}
+
+int shell_rite(int was __attribute__((unused)), int weapon __attribute__((unused))) {
+    return ((weapon == 8) ? 1 : (((was == 1) && (weapon == 5)) ? 2 : 0));
+}
+
+char * shell_note(int was __attribute__((unused)), int now __attribute__((unused))) {
+    return ((now == 2) ? "BLACK DUCK EGGSHELL" : (((now == 1) && (was == 0)) ? "THE OTHER BLACK ONES HEARD THAT" : (((was == 1) && (now == 0)) ? "THEY HAVE FORGOTTEN IT" : "")));
+}
+
+int shell_again_ms(void) {
+    return 150000;
+}
+
+int shell_crowd(void) {
+    return 6;
 }
 

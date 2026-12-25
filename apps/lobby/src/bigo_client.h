@@ -21,6 +21,7 @@ int  bigo_cabinet_use(int in_hub, float hx, float hy, float hz);
 void bigo_cabinet_hud(void);
 
 /* the host fills these each frame for the portrait and the buttons */
+extern int bigo_client_unread;              /* messages on your phone that you have not read (main.c says) */
 extern const char *bigo_client_shield_note;
 extern unsigned bigo_client_scent_ms;
 extern int bigo_client_touch;             /* 1: fingers, not keys; 2: and a run is being watched, there is nothing to press */

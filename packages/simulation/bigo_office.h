@@ -49,6 +49,7 @@ typedef struct {
     int day, minute; unsigned rng, alarm_ms, look_ms, turn_ms, last_ms; int turn;       /* turn: whose word it is, of any two who talk */
     float bang_x, bang_z; unsigned bang_ms;                                              /* a shot you fired, and where */
     int quiet;                          /* a run on tape: they live, but nobody turns */
+    int stays;                          /* the one at the front door waits for you (bigo_counsel.h), day and night */
     /* for the record (tests, the log) */
     int shots, bitten, turned, chats, meetings, lunches, coffees, came, left;
     float shot_x, shot_y, shot_z; unsigned shot_ms;

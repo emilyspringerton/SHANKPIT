@@ -1,7 +1,7 @@
 # BIG_O -- the arcade roguelike (2026-12-21): the procedural city (packages/world/bigo_city.c) and the run with its
 # backpack that fires when you do (packages/simulation/bigo_run.c). Sources are on LOBBY_SRC in the Makefile.
 COVER_SRC := packages/simulation/cover.c packages/simulation/cover_rules.c
-BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_rig.c packages/simulation/bigo_rig_rules.c packages/simulation/bigo_duck.c packages/simulation/bigo_duck_rules.c packages/simulation/bigo_taxi.c packages/simulation/bigo_office.c packages/simulation/bigo_sea.c packages/simulation/bigo_treasure.c packages/simulation/taxi_rules.c packages/simulation/bigo_story.c packages/simulation/story_rules.c packages/simulation/bigo_job.c packages/simulation/bigo_traffic.c packages/simulation/story_jobs.c packages/simulation/sword_rules.c packages/simulation/sword_legend_rules.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_pumps.c packages/simulation/street_car_rules.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
+BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_rig.c packages/simulation/bigo_rig_rules.c packages/simulation/bigo_duck.c packages/simulation/bigo_duck_rules.c packages/simulation/bigo_taxi.c packages/simulation/bigo_office.c packages/simulation/bigo_sea.c packages/simulation/bigo_treasure.c packages/simulation/taxi_rules.c packages/simulation/bigo_story.c packages/simulation/story_rules.c packages/simulation/bigo_job.c packages/simulation/bigo_counsel.c packages/simulation/bigo_traffic.c packages/simulation/story_jobs.c packages/simulation/sword_rules.c packages/simulation/sword_legend_rules.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_pumps.c packages/simulation/street_car_rules.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
 # Taking cover, shooting from behind it, climbing (cover.c, PARENA cover_rules): a yard of walls, a thousand runs of random keys, a parked car, The Men
 # shooting at somebody behind one. docs2/specs/COVER_AND_CLIMBING.md. Seconds.
 .PHONY: test-cover regen-cover-rules check-cover-rules
@@ -210,6 +210,12 @@ test-bigo-story-play: | $(BIN_DIR)
 sim-bigo-story-play: | $(BIN_DIR)
 	$(CC) -O2 -g -w $(INCLUDES) $(STORY_PLAY_SRC) -o $(BIN_DIR)/bigo_story_play_test $(LIBS_M)
 	./$(BIN_DIR)/bigo_story_play_test sim $(or $(GAMES),8)
+
+# STORY's second mission: GUNN of PLANK LEGAL, the noodle shop, black eggs, the door and your bed (bigo_counsel.h)
+.PHONY: test-bigo-counsel
+test-bigo-counsel: | $(BIN_DIR)
+	$(CC) -O1 -g -fsanitize=address,undefined -fno-sanitize=alignment -w $(INCLUDES) packages/simulation/bigo_counsel_test.c $(filter-out packages/simulation/bigo_story_play_test.c,$(STORY_PLAY_SRC)) -o $(BIN_DIR)/bigo_counsel_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_counsel_test
 
 # THE DUCK, the raid boss (bigo_duck.c, PARENA bigo_duck_rules): when he comes, his eggs, the quack, the yank, what hatches, the three katanas
 .PHONY: test-bigo-duck regen-bigo-duck-rules regen-sword-legend-rules

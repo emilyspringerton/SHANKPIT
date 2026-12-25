@@ -28,6 +28,7 @@ int duck_egg_hp();
 int duck_egg_tread_dm();
 int duck_egg_crack_ms();
 int duck_egg_cold_ms();
+int duck_egg_black(int);
 int duck_egg_hp_left(int, int);
 int duck_quack_first_ms();
 int duck_quack_gap_ms(int);
@@ -208,6 +209,14 @@ int duck_egg_crack_ms(void) {
 
 int duck_egg_cold_ms(void) {
     return 80000;
+}
+
+int duck_egg_black(int n __attribute__((unused))) {
+    if (((((n + 2) * 5) % 7) < 2)) {
+    return 1;
+    } else {
+    return 0;
+    }
 }
 
 int duck_egg_hp_left(int hp __attribute__((unused)), int hit __attribute__((unused))) {

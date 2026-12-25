@@ -55,6 +55,11 @@ int main(void) {
     fx = phone_input(&p, BP_SELECT, 0); CHECK(fx.kind == BP_FX_NONE);   /* empty cargo, nothing to eat */
     { Phone full; phone_init(&full); for (int i = 0; i < BP_INV_SLOTS; i++) CHECK(phone_cargo_add(&full, FOOD_APPLE));
       CHECK(!phone_cargo_add(&full, FOOD_APPLE) && full.cargo_count == BP_INV_SLOTS); }   /* real, honest cap */
+    /* what is not food (STORY's shell): first in the list, looked at and not eaten, and the food under it is still the food you point at */
+    { Phone k; int item = BP_KEY_BLACK_SHELL; phone_init(&k); phone_cargo_add(&k, FOOD_CHERRY); phone_cargo_add(&k, FOOD_APPLE); phone_key_items(&k, &item, 1); go(&k, BP_APP_CARGO); CHECK(bp_rows(&k) == 3);
+      fx = phone_input(&k, BP_SELECT, 0); CHECK(fx.kind == BP_FX_NONE && k.key_count == 1 && k.cargo_count == 2 && k.detail == 1);
+      phone_input(&k, BP_DOWN, 0); CHECK(k.cursor == 1 && !k.detail); phone_input(&k, BP_DOWN, 0); fx = phone_input(&k, BP_SELECT, 0); CHECK(fx.kind == BP_FX_EAT_FOOD && k.cargo_count == 1 && k.cargo[0] == FOOD_CHERRY && k.cursor == 1);
+      phone_key_items(&k, &item, 0); CHECK(!k.key_count && k.cursor == 0 && bp_rows(&k) == 1); item = 99; phone_key_items(&k, &item, 1); CHECK(!k.key_count); }
     /* lab: splice needs a sample; consumes exactly one; base/trait choice recorded */
     go(&p, BP_APP_LAB); phone_input(&p, BP_DOWN, 0); phone_input(&p, BP_DOWN, 0);
     phone_input(&p, BP_SELECT, 0); CHECK(p.clone_count == 0);
