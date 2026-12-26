@@ -680,6 +680,9 @@ static PhysWeaponHitHook g_phys_weapon_hit_hook = NULL;
 static inline void phys_set_groove_hooks(PhysGrooveHook groove, PhysWeaponHitHook hit) {
     g_phys_groove_hook = groove; g_phys_weapon_hit_hook = hit;
 }
+/* what somebody holds up between himself and a shot (BIG_O: The Men's shield): how much of `damage`, coming along (dx, dz), gets through */
+typedef int (*PhysWardHook)(PlayerState *target, float dx, float dz, int damage);
+static PhysWardHook g_phys_ward_hook __attribute__((unused)) = NULL;
 /* A body that two spheres cannot stand for (BIG_O's boss, fifty metres of legs and gun) has body_scale < 0, and whoever put it
    there answers for it: 0 a miss, 1 a hit, 2 its head, and how far along the ray. Explosions leave it to the map-blast hook. */
 typedef int (*PhysBodyRayHook)(const PlayerState *target, float ox, float oy, float oz, float dx, float dy, float dz, float *dist);
@@ -5117,7 +5120,8 @@ void update_weapons(PlayerState *p, PlayerState *targets, Projectile *projectile
                     int damage = WPN_STATS[w].dmg;
                     if (hit_type == 2 && targets[i].shield <= 0) { damage *= 3; p->hit_feedback = 20;
                     } else { p->hit_feedback = 10; }
-                    if (g_phys_weapon_hit_hook) damage = g_phys_weapon_hit_hook(p, &targets[i], w, damage, now_ms);
+                    if (g_phys_ward_hook) damage = g_phys_ward_hook(&targets[i], dx, dz, damage);
+                    if (g_phys_weapon_hit_hook && damage > 0) damage = g_phys_weapon_hit_hook(p, &targets[i], w, damage, now_ms);
                     katana_apply_damage(p, &targets[i], damage, p->hit_feedback, now_ms, respawn_delay_ms);
                     combat_text_note_damage(p, damage, now_ms);
                     if (damage > 0) combat_text_note_damage(p, damage, now_ms);

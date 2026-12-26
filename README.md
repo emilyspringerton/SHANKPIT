@@ -179,8 +179,9 @@ The same engine, city and fighting as ARCADE below, without the run: no draft, n
   sells a shotgun $350, rifle $500, sniper $900, katana $1,600 and launcher $4,000. You begin with the knife, the hammer and a magnum.
 - **Traffic:** people drive about, up to four near you by day. They stop for you and honk. **F** beside one that is slow or standing takes the
   car and leaves them in the road (`packages/simulation/bigo_traffic.c`, `make test-bigo-traffic`).
-- **Heat:** five wrenches under the clock. Killing people, blowing up cars and pumps and shooting in earshot fill them, and that many of
-  The Men come, on foot and in cars. They have to see you: what is in front of them, 62 units off on foot, 44 in a car, 30 crouched, less
+- **Heat:** five wrenches under the clock. Killing people, blowing up cars and pumps and shooting in earshot fill them, and The Men
+  come, as a squad: three at one wrench, four at two, the hit squad (six, in helmets, one with a shield) at three, eight at five, and cars and dogs from
+  two on. They have to see you: what is in front of them, 62 units off on foot, 44 in a car, 30 crouched, less
   at night. Under the wrenches it says whether they do, and the map shows what each of them sees and where they are searching. Out of
   sight they search where they last saw you, nobody new comes, and the wrenches blink, then go out.
 - **The dead** notice you with their eyes (13 units by day, 18 at dusk, 24 at night; about half that when you stand still or crouch, less
@@ -480,10 +481,14 @@ of the crosshair (your rival's on the right), a round minimap with a tracker und
 
 **The Men (founder 2026-12-22: "this isnt a stealth game it turns out the men can just be a hard enemy that comes and tries to
 silence you").** Heat, stars, witnesses and the crows' eyes are gone. Nothing you do calls The Men and nothing hides you.
-- **They come on the clock:** the first after a minute and a half, then a squad every 40 s, sooner and bigger every minute, up to four every 24 s
+- **They come on the clock:** the first two after a minute and a half, then a squad every 40 s, sooner and bigger every minute, up to six every 24 s
   after five and a half minutes. The ones you kill are not replaced before the next squad.
-- **They know where you are,** walk to you by the streets and shoot on sight from 70 m, harder and faster every minute. A zombie has about 60 health;
-  a Man has 240 at first, 400 later.
+- **They know where you are,** and fight as a squad (founder 2026-12-25: "more like the squad of commandos from half life 1 or 2";
+  `packages/simulation/bigo_squad.c`, `docs2/specs/BIGO_SQUADS.md`, `make test-bigo-squad`). Two of them fire at a time, in bursts, never twice from one spot;
+  the others go round you, get behind things to change magazines, come nearer while the rest cover them, and run in with a shotgun. Sit still and one throws
+  a grenade: a ring shows where. They run from yours. What they do they say, over the radio, and the words stand over their heads. From the third
+  minute (three wrenches in STORY) it is the hit squad: plates and helmets, a shield (go round it, or blow it up), breachers, a red light that stops moving just
+  before the shot. A zombie has about 60 health; one of The Men 170 at first, up to 420 later.
 - **They are enemies like the rest:** your pack, your zombies and your Ultimates go for them, frost slows them, Glacial Prison holds them.
   One pays 8 to 16 XP and 25 Flow. They used to be left alone by the pack.
 - **Citizens** walk the streets, wait for a taxi, and are pirates for now, all of them one kind of person (`citizen_avatar.h`, PARENA

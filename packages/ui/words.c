@@ -2469,7 +2469,87 @@ char * words_page_18(int i __attribute__((unused)), int l __attribute__((unused)
     if ((i == 579)) {
     return say_in(l, "GEOMETRY: SIMPLE", "GEOMETRÍA: SIMPLE", "GÉOMÉTRIE : SIMPLE", "GEOMETRIE: EINFACH", "GEOMETRIA: SIMPLES", "几何：简单", "幾何：簡單", "形状：シンプル", "지형: 간단", "รูปทรง: เรียบง่าย", "HÌNH KHỐI: ĐƠN GIẢN", "GEOMETRI: SEDERHANA", "आकार: सादा");
     } else {
+    if ((i == 580)) {
+    return say_in(l, "THERE HE IS", "AHÍ ESTÁ", "IL EST LÀ", "DA IST ER", "ALI ESTÁ ELE", "他在那儿", "他在那裡", "いたぞ", "저기 있다", "เขาอยู่นั่น", "HẮN KIA RỒI", "ITU DIA", "वह रहा");
+    } else {
+    if ((i == 581)) {
+    return say_in(l, "LEFT SIDE", "POR LA IZQUIERDA", "PAR LA GAUCHE", "LINKS HERUM", "PELA ESQUERDA", "走左边", "走左邊", "左から回る", "왼쪽으로", "อ้อมซ้าย", "VÒNG BÊN TRÁI", "DARI KIRI", "बाईं तरफ़ से");
+    } else {
+    if ((i == 582)) {
+    return say_in(l, "RIGHT SIDE", "POR LA DERECHA", "PAR LA DROITE", "RECHTS HERUM", "PELA DIREITA", "走右边", "走右邊", "右から回る", "오른쪽으로", "อ้อมขวา", "VÒNG BÊN PHẢI", "DARI KANAN", "दाईं तरफ़ से");
+    } else {
+    if ((i == 583)) {
+    return say_in(l, "HE IS BEHIND SOMETHING", "ESTÁ DETRÁS DE ALGO", "IL EST À COUVERT", "ER IST IN DECKUNG", "ELE ESTÁ ATRÁS DE ALGO", "他躲在后面", "他躲在後面", "物陰にいる", "엄폐했다", "เขาหลบอยู่", "HẮN ĐANG NẤP", "DIA BERLINDUNG", "वह आड़ में है");
+    } else {
+    if ((i == 584)) {
+    return say_in(l, "FRAG OUT", "¡GRANADA VA!", "GRENADE LANCÉE", "GRANATE FLIEGT", "GRANADA!", "扔手雷了", "丟手榴彈了", "グレネード", "수류탄 투척", "ปาระเบิด", "NÉM LỰU ĐẠN", "GRANAT DILEMPAR", "ग्रेनेड फेंका");
+    } else {
+    if ((i == 585)) {
+    return say_in(l, "CHANGING MAGAZINES", "CAMBIO DE CARGADOR", "JE RECHARGE", "MAGAZINWECHSEL", "TROCANDO O PENTE", "换弹匣", "換彈匣", "弾倉交換", "탄창 교체", "เปลี่ยนแม็ก", "THAY BĂNG ĐẠN", "GANTI MAGASIN", "मैगज़ीन बदल रहा हूँ");
+    } else {
+    if ((i == 586)) {
+    return say_in(l, "WE LOST ONE", "HEMOS PERDIDO A UNO", "ON EN A PERDU UN", "EINER IST GEFALLEN", "PERDEMOS UM", "我们倒了一个", "我們倒了一個", "一人やられた", "한 명 당했다", "เสียไปหนึ่งคน", "MẤT MỘT NGƯỜI", "SATU GUGUR", "एक मारा गया");
+    } else {
+    if ((i == 587)) {
+    return say_in(l, "I AM HIT", "ME HAN DADO", "JE SUIS TOUCHÉ", "BIN GETROFFEN", "FUI ATINGIDO", "我中弹了", "我中彈了", "撃たれた", "맞았다", "ผมโดนยิง", "TÔI TRÚNG ĐẠN", "SAYA TERTEMBAK", "मुझे गोली लगी");
+    } else {
+    if ((i == 588)) {
+    return say_in(l, "MOVE UP", "AVANZAD", "ON AVANCE", "VORRÜCKEN", "AVANCEM", "往前推", "往前推進", "前進しろ", "전진", "เดินหน้า", "TIẾN LÊN", "MAJU", "आगे बढ़ो");
+    } else {
+    if ((i == 589)) {
+    return say_in(l, "GOING IN", "ENTRO", "J'Y VAIS", "GEHE REIN", "VOU ENTRAR", "我上了", "我上了", "突っ込む", "들어간다", "บุกเข้าไป", "XÔNG VÀO", "SAYA MASUK", "अंदर जा रहा हूँ");
+    } else {
+    if ((i == 590)) {
+    return say_in(l, "WHERE DID HE GO", "¿DÓNDE SE HA METIDO?", "OÙ EST-IL PASSÉ", "WO IST ER HIN", "PARA ONDE ELE FOI", "他去哪了", "他去哪了", "どこへ行った", "어디로 갔지", "เขาหายไปไหน", "HẮN ĐI ĐÂU RỒI", "KE MANA DIA", "वह कहाँ गया");
+    } else {
+    if ((i == 591)) {
+    return say_in(l, "KEEP HIM THERE", "QUE NO SE MUEVA DE AHÍ", "GARDEZ-LE LÀ", "HALTET IHN DORT", "SEGUREM ELE AÍ", "把他压住", "把他壓住", "釘付けにしろ", "붙잡아 둬", "ตรึงเขาไว้", "GHÌM HẮN LẠI", "TAHAN DIA DI SITU", "उसे वहीं रोको");
+    } else {
+    if ((i == 592)) {
+    return say_in(l, "GET AWAY FROM IT", "¡APARTAOS!", "ÉCARTEZ-VOUS", "WEG DA", "SAIAM DAÍ", "快躲开", "快躲開", "離れろ", "피해", "หลบไป", "TRÁNH RA", "MENJAUH", "हटो वहाँ से");
+    } else {
+    if ((i == 593)) {
+    return say_in(l, "HE IS SILENCED", "SILENCIADO", "IL EST RÉDUIT AU SILENCE", "ER SCHWEIGT", "ELE FOI SILENCIADO", "他安静了", "他安靜了", "沈黙した", "침묵했다", "เขาเงียบแล้ว", "HẮN IM RỒI", "DIA SUDAH DIAM", "वह चुप हो गया");
+    } else {
+    if ((i == 594)) {
+    return say_in(l, "THE BIRD IS ON ITS WAY", "EL PÁJARO VIENE DE CAMINO", "L'OISEAU ARRIVE", "DER VOGEL IST UNTERWEGS", "O PÁSSARO ESTÁ A CAMINHO", "直升机来了", "直升機來了", "ヘリが来る", "헬기가 온다", "เฮลิคอปเตอร์กำลังมา", "TRỰC THĂNG ĐANG TỚI", "HELIKOPTER DATANG", "हेलिकॉप्टर आ रहा है");
+    } else {
+    if ((i == 595)) {
+    return say_in(l, "A HIT SQUAD IS COMING FOR YOU", "UN COMANDO VIENE A POR TI", "UN COMMANDO VIENT POUR TOI", "EIN KILLERKOMMANDO KOMMT", "UM ESQUADRÃO VEM ATRÁS DE VOCÊ", "突击队冲你来了", "突擊隊衝你來了", "特殊部隊が来る", "특공대가 온다", "หน่วยสังหารกำลังมา", "ĐỘI SÁT THỦ ĐANG TỚI", "REGU PEMBUNUH DATANG", "एक हिट स्क्वाड आ रहा है");
+    } else {
+    if ((i == 596)) {
+    return say_in(l, "THEY HAVE A HELICOPTER", "TIENEN UN HELICÓPTERO", "ILS ONT UN HÉLICOPTÈRE", "SIE HABEN EINEN HUBSCHRAUBER", "ELES TÊM UM HELICÓPTERO", "他们有直升机", "他們有直升機", "ヘリを出してきた", "헬기를 띄웠다", "พวกเขามีเฮลิคอปเตอร์", "CHÚNG CÓ TRỰC THĂNG", "MEREKA PUNYA HELIKOPTER", "उनके पास हेलिकॉप्टर है");
+    } else {
+    if ((i == 597)) {
+    return say_in(l, "THE HELICOPTER IS DOWN", "EL HELICÓPTERO HA CAÍDO", "L'HÉLICOPTÈRE EST ABATTU", "DER HUBSCHRAUBER IST UNTEN", "O HELICÓPTERO CAIU", "直升机坠毁了", "直升機墜毀了", "ヘリを撃墜した", "헬기 격추", "เฮลิคอปเตอร์ตกแล้ว", "TRỰC THĂNG ĐÃ RƠI", "HELIKOPTERNYA JATUH", "हेलिकॉप्टर गिर गया");
+    } else {
+    if ((i == 598)) {
+    return say_in(l, "SHOT FROM THE AIR", "ABATIDO DESDE EL AIRE", "ABATTU DEPUIS LES AIRS", "AUS DER LUFT ERLEDIGT", "ABATIDO PELO AR", "死于空中扫射", "死於空中掃射", "空から撃たれた", "공중 사격에 당했다", "ถูกยิงจากบนฟ้า", "BỊ BẮN TỪ TRÊN KHÔNG", "DITEMBAK DARI UDARA", "हवा से मारे गए");
+    } else {
+    if ((i == 599)) {
+    return say_in(l, "THE HELICOPTER", "EL HELICÓPTERO", "L'HÉLICOPTÈRE", "DER HUBSCHRAUBER", "O HELICÓPTERO", "直升机", "直升機", "ヘリコプター", "헬리콥터", "เฮลิคอปเตอร์", "TRỰC THĂNG", "HELIKOPTER", "हेलिकॉप्टर");
+    } else {
     return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -2477,7 +2557,7 @@ char * words_page_18(int i __attribute__((unused)), int l __attribute__((unused)
 }
 
 int words_count(void) {
-    return 580;
+    return 600;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {

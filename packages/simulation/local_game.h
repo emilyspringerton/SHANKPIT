@@ -2536,7 +2536,8 @@ static void arrow_fly(Projectile *p, unsigned int now_ms) {
         p->x += dx * best; p->y += dy * best; p->z += dz * best; p->active = 0;
         if (!owner) { apply_projectile_damage(NULL, q, damage, now_ms, p->vx, p->vz); return; }
         owner->hit_feedback = damage > p->damage ? 20 : 10;
-        if (g_phys_weapon_hit_hook) damage = g_phys_weapon_hit_hook(owner, q, WPN_BOW, damage, now_ms);
+        if (g_phys_ward_hook) damage = g_phys_ward_hook(q, dx, dz, damage);
+        if (g_phys_weapon_hit_hook && damage > 0) damage = g_phys_weapon_hit_hook(owner, q, WPN_BOW, damage, now_ms);
         katana_apply_damage(owner, q, damage, owner->hit_feedback, now_ms, mode_respawn_delay_ms(local_state.game_mode));
         combat_text_note_damage(owner, damage, now_ms);
         return;

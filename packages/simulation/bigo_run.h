@@ -42,6 +42,7 @@
 #include "bigo_duck.h"
 #include "bigo_hound.h"
 #include "bigo_raptor.h"
+#include "bigo_squad.h"
 #include "bigo_taxi.h"
 #include "bigo_story.h"
 #include "bigo_office.h"
@@ -287,6 +288,7 @@ typedef struct {
     int blades;                                /* how many in a hundred of The Men carry a katana: 0 what the rules say, -1 nobody (the bot, a debug view) */
     int blade_hurt;                            /* a Man's blade has just been in him (sword_world.h) */
     unsigned char person[MAX_CLIENTS];         /* last frame: 0 no, 1 citizen, 2 Man, 3 Man at the wheel (alive) */
+    BigoSquad squad;                           /* The Men on foot, together (bigo_squad.h) */
     BigoCars cars;
     BigoPumps pumps;
     BigoRig rig; unsigned rig_hit_ms;          /* the boss of the nearest parking lot (bigo_rig.h); when he last hurt you */
@@ -328,6 +330,10 @@ void bigo_run_hit(BigoRun *r, ServerState *s, int slot, int amount, unsigned now
 void bigo_run_toast(BigoRun *r, unsigned now_ms, const char *msg);
 void bigo_run_pay(BigoRun *r, int xp, int flow);   /* for something you did */
 void bigo_rig_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt);   /* bigo_rig.c; by bigo_run_tick */
+/* The Men together (bigo_squad.c): by men_tick, when they are after you. blind: they only know where you were. An explosion of theirs, whatever of */
+void bigo_squad_tick(BigoRun *r, ServerState *s, const BigoCity *city, int hunt, int level, int blind, float last_x, float last_z, unsigned now_ms, float dt);
+void bigo_squad_blast(BigoRun *r, ServerState *s, float x, float y, float z, float rad, int damage, unsigned now_ms);
+void bigo_squad_clear(BigoRun *r);
 /* the raptors (bigo_raptor.c): by bigo_run_tick; how much of your stride one leaves you; the street without them; one of them, here (a debug view) */
 void bigo_raptors_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt);
 float bigo_raptor_grip(const BigoRun *r, unsigned now_ms);

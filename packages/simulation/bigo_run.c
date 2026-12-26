@@ -170,7 +170,7 @@ int bigo_public_beams(int);
 int bigo_citizens(void);
 int bigo_zombie_tough_pct(int);
 int bigo_car_soak_pct(void);
-int story_citizens(int); int story_men_idle(int); int story_men_eyes(int, int); int story_men_most(int); int story_men_blades(int); int story_blade_pct(void); int story_car_pct(int); int story_bugs_most(int); int story_bug_nose(void);   /* story_rules.c */
+int story_citizens(int); int story_men_idle(int); int story_men_eyes(int, int); int story_men_most(int); int squad_blades(int); int story_men_squad(int); int story_men_blades(int); int story_blade_pct(void); int story_car_pct(int); int story_bugs_most(int); int story_bug_nose(void);   /* story_rules.c */
 int rig_hit_cap(void);   /* bigo_rig_rules.c */
 int rig_score(void);
 int duck_hit_cap(void);   /* bigo_duck_rules.c */
@@ -1141,19 +1141,19 @@ void bigo_run_pay(BigoRun *r, int xp, int flow) { pay(r, xp, flow); }
 
 /* ---- The Men: a hard enemy on the run's clock ----------------------------------------------------------------------- */
 /* once a frame: send the next squad when it is time, hand the street its orders, count who fell */
-static void men_tick(BigoRun *r, ServerState *s, unsigned now_ms) {
+static void men_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt) {
     const PlayerState *h = &s->players[0];
     int secs = bigo_run_secs(r, now_ms), was = r->men_level;
     r->men_level = r->story.on ? r->story.stars : bigo_men_level(secs, HAS(PUBLIC_ENEMY));
     int guards = r->isles.at ? r->isles.guards : 0; if (guards && !r->story.on && r->men_level < 1) r->men_level = 1;      /* (an outpost of theirs: they shoot on sight, however early it is) */
     if (r->story.on && !r->men_level) r->men_due = r->men_squads = 0;          /* they have given up: the ones that are here go home */
     if (r->men_level > 0 && (!was || (now_ms >= r->next_men_ms && !(r->story.on && r->story.blind)))) {      /* (STORY: nobody new while they have lost you) */
-        int squad = bigo_men_squad(r->men_level, HAS(GRAVEDIGGER)), room = (r->story.on ? story_men_most(r->men_level) : bigo_men_max(r->men_level)) - (r->men_on - bigo_cars_foes(r)) - r->men_due;
+        int squad = r->story.on ? story_men_squad(r->men_level) : bigo_men_squad(r->men_level, HAS(GRAVEDIGGER)), room = (r->story.on ? story_men_most(r->men_level) : bigo_men_max(r->men_level)) - (r->men_on - bigo_cars_foes(r)) - r->men_due;
         if (squad > room) squad = room;
         if (squad > 0) {
             r->men_due += squad;
             r->men_squads++;
-            toast(r, now_ms, r->men_squads == 1 ? "THE MEN HAVE COME TO SILENCE YOU" : "MORE OF THE MEN ARE COMING");
+            toast(r, now_ms, r->men_level >= 3 ? "A HIT SQUAD IS COMING FOR YOU" : r->men_squads == 1 ? "THE MEN HAVE COME TO SILENCE YOU" : "MORE OF THE MEN ARE COMING");
         }
         r->next_men_ms = now_ms + (unsigned)bigo_men_every_ms(r->men_level, HAS(PUBLIC_ENEMY));
     }
@@ -1212,7 +1212,9 @@ static void men_tick(BigoRun *r, ServerState *s, unsigned now_ms) {
     o.blade_damage_pct = sword_foe_damage_pct(lv) * (r->story.on ? story_blade_pct() : 100) / 100; o.blade_wind_pct = sword_foe_wind_pct(lv);
     o.blade_read_pct = sword_foe_read_pct(lv); o.blade_react_ms = sword_foe_react_ms(lv);
     o.blade_rest_ms = sword_foe_rest_ms; o.blade_hold_ms = sword_foe_hold_ms; o.blade_side = sword_foe_side;
+    o.together = 1; o.blade_most = r->blades > 0 ? 0 : squad_blades(lv);
     witness_ai_set_city_orders(&o);
+    bigo_squad_tick(r, s, city, o.hunt, lv, o.blind, o.last_x, o.last_z, now_ms, dt);
 
     WitnessManShot sh;
     if (r->hero_hp_last > h->health) r->hp_men = 0;   /* a fresh wound: a bullet, or the horde? */
@@ -1427,7 +1429,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
     body_tick(r, s, now_ms);
     if (story) bigo_story_tick(r, s, city, now_ms, dt);
     bigo_treasure_orders(r, s, now_ms);
-    men_tick(r, s, now_ms);
+    men_tick(r, s, city, now_ms, dt);
     if (beat) music(r, s, (int)secs);
     memset(r->cars.not_yours, 0, sizeof r->cars.not_yours);
 

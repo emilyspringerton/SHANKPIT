@@ -241,13 +241,27 @@ static void spraycan(const InkGunPose *p) {
     if (p->hands) fist(0, -0.08f, 0.0f, 0.34f, 1.0f, 34.0f, -10.0f);
 }
 
+/* The Men's: short, square, a long straight magazine, and a stock of bent wire */
+static void smg(const InkGunPose *p) {
+    float back = 0.14f * p->recoil;
+    ROD(0, 0.22f, -0.52f, 0.56f, 0.21f, 0.27f, 0.25f, INK_PANEL, INK_STEEL, BLACK);
+    ROD(0, 0.37f, -0.46f, 0.50f, 0.09f, 0.05f, 0.0f, INK_VENT, INK_VENT, GUNMETAL);
+    rod(0, 0.22f, 0.54f, 1.12f, 0.17f, 0.18f, 0.15f, 0.16f, 0.8f, CELLS(INK_VENT, INK_VENT, INK_VENT, INK_STEEL), GUNMETAL);
+    ROD(0, 0.22f, 1.10f, 1.36f, 0.09f, 0.09f, 0.9f, INK_STEEL, INK_STEEL, STEEL); bore(0.22f, 1.36f, 0.06f);
+    post(0, 1.04f, 0.30f, 0.48f, 0.04f, 0.05f, 0.03f, 0.03f, 0, 0, INK_STEEL, INK_STEEL, BLACK);
+    post(0, 0.30f, -0.82f, 0.12f, 0.15f, 0.24f, 0.15f, 0.24f, 0.05f, 0.2f, INK_PANEL, INK_STEEL, GUNMETAL);
+    ROD(0.11f, 0.26f, -0.10f - back, 0.18f - back, 0.03f, 0.08f, 0.0f, INK_STEEL, INK_STEEL, STEEL);
+    guard(-0.24f, 0.12f, -0.16f, 0.08f); grip(-0.30f, 0.08f, 0.56f, INK_CHECKER, RUBBER);
+    for (int s = -1; s <= 1; s += 2) ROD((float)s * 0.07f, 0.24f, -1.26f, -0.50f, 0.035f, 0.035f, 0.0f, INK_STEEL, INK_STEEL, STEEL);
+    post(0, -1.26f, -0.10f, 0.28f, 0.18f, 0.05f, 0.18f, 0.05f, 0, 0.0f, INK_STEEL, INK_STEEL, STEEL);
+}
 void ink_gun_draw(int id, const InkGunPose *p) {
     g_light = p->light; g_no_arms = p->hands == 2;
     ink_begin(INK_SHEET_GUN, p->light);
     switch (id) {
     case WPN_KNIFE: knife(p); break;       case WPN_AR: rifle(p); break;          case WPN_SHOTGUN: shotgun(p); break;
     case WPN_SNIPER: sniper(p); break;     case WPN_KATANA: katana(p); break;     case WPN_MISSILE: launcher(p); break;
-    case WPN_HAMMER: hammer(p); break;     case WPN_BOW: bow(p); break; case WPN_SPRAYCAN: spraycan(p); break;
+    case WPN_HAMMER: hammer(p); break;     case WPN_BOW: bow(p); break; case WPN_SPRAYCAN: spraycan(p); break; case INK_SMG: smg(p); break;
     default: magnum(p); break;
     }
     ink_end();

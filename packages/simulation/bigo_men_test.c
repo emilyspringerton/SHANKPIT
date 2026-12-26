@@ -15,7 +15,7 @@
 int bigo_men_squad(int, int);
 int bigo_men_level(int, int);
 int bigo_men_every_ms(int, int);
-int bigo_men_max(int);
+int bigo_men_max(int); int squad_hp_pct(int); int squad_kit(int, int);
 int bigo_men_hp(int);
 int bigo_men_xp(int);
 int bigo_zombie_tough_pct(int);
@@ -56,7 +56,7 @@ static int man(float x, float z, unsigned t) { return witness_ai_spawn_the_men(&
 static void kill_it(int slot) { S.players[slot].health = 0; S.players[slot].state = STATE_DEAD; }
 static void at(int secs, unsigned t) { R.start_ms = t - (unsigned)secs * 1000u; }
 static void no_horde(void) { for (int i = 1; i < MAX_CLIENTS; i++) if (bigo_run_target_kind(&S, i) == 1 || bigo_run_target_kind(&S, i) == 2) S.players[i].active = 0; }
-static void whole(void) { S.players[0].health = R.hero_hp_last = 100; S.players[0].state = STATE_ALIVE; }
+static void whole(void) { S.players[0].health = R.hero_hp_last = 100; S.players[0].state = STATE_ALIVE; R.xp = 0; }
 static int men_alive(void) { int n = 0; for (int i = 1; i < MAX_CLIENTS; i++) n += bigo_run_target_kind(&S, i) == 4; return n; }
 
 int main(void) {
@@ -116,7 +116,8 @@ int main(void) {
     world(t); at(155, t);
     bigo_run_tick(&R, &S, NULL, t += 16);
     m = man(30, 0, t);
-    CHECK(S.players[m].health == bigo_men_hp(2), "tough (%d)", S.players[m].health);
+    bigo_run_tick(&R, &S, NULL, t += 16);
+    CHECK(S.players[m].health == bigo_men_hp(2) * squad_hp_pct(squad_kit(2, 0)) / 100, "tough (%d)", S.players[m].health);
     int c = citizen(20, 5, t), chp = S.players[c].health, k0 = R.kills, xp0 = R.xp, fl0 = R.flow;
     R.part[BIGO_PART_LASER] = 1; S.players[0].in_shoot = 1;
     for (int k = 0; k < 400 && S.players[m].health > 0; k++) { S.players[m].x = 30; S.players[m].z = 0; bigo_run_tick(&R, &S, NULL, t += 50); if (S.players[m].health <= 0) S.players[m].state = STATE_DEAD; }

@@ -1997,7 +1997,7 @@ typedef enum {
     SKIN_THE_MEN,
     SKIN_SHAMBLER, SKIN_WALKER, SKIN_RUNNER, SKIN_BRUTE, SKIN_ALPHA,
     SKIN_FROST, SKIN_ROT, SKIN_JITTER, SKIN_TITAN, SKIN_CLIMBER,
-    SKIN_SCIENTIST, SKIN_CITIZEN,
+    SKIN_SCIENTIST, SKIN_CITIZEN, SKIN_HANA_, SKIN_YOU_, SKIN_SQUAD,
     SKIN_COUNT
 } PlayerSkin;
 #define SKIN_BODY(b) (SKIN_THE_MEN + (b))   /* a BIGO_BODY_* as a skin */
@@ -5109,6 +5109,7 @@ static int bigo_body_ray(const PlayerState *t, float ox, float oy, float oz, flo
     *dist = at;
     return part;
 }
+static int bigo_ward(PlayerState *t, float dx, float dz, int damage) { return g_bigo_active ? bigo_squad_ward(&g_bigo.squad, t, dx, dz, damage) : damage; }      /* The Men's shield */
 static int bigo_vehicle_blast(int slot) { return g_bigo_active && slot >= 0 && slot < MAX_BUGGIES && g_bigo.cars.mine[slot]; }
 static void bigo_install_hooks(void) {   /* after every city refresh: loading brick puts its own hooks back at the front */
     if (g_phys_map_hitscan_hook != bigo_on_hitscan) {
@@ -5116,7 +5117,7 @@ static void bigo_install_hooks(void) {   /* after every city refresh: loading br
         g_phys_map_hitscan_hook = bigo_on_hitscan; g_phys_map_blast_hook = bigo_on_blast;
     }
     g_vehicle_blast_hook = bigo_vehicle_blast;
-    g_phys_body_ray_hook = bigo_body_ray;
+    g_phys_body_ray_hook = bigo_body_ray; g_phys_ward_hook = bigo_ward;
 }
 /* a car went up: the fireball, the hole in the wall, the bang */
 static void bigo_blast_fx(float x, float y, float z, float radius, unsigned now_ms) {
@@ -5280,7 +5281,7 @@ static int lobby_start_bigo_city(unsigned seed, int story) {
     g_bigo_active = 1;
     phys_set_vehicle_bump_fn(bigo_bump_hook);     /* the cars ride over what they knocked down */
     bigo_sea_begin(&g_bigo, &g_bigo_city); phys_set_water_hook(bigo_sea_body); phys_set_boat_hook(bigo_sea_boat);
-    bigo_cars_solid(&g_bigo, &local_state); phys_set_solid_hooks(bigo_cars_solid_ray, bigo_cars_solid_push); witness_ai_set_solid_hook(bigo_cars_solid_ray); witness_ai_set_hide(cover_for_men()); bigo_raptors_feel(phys_solid_ray);      /* a parked car is a thing like any other */
+    bigo_cars_solid(&g_bigo, &local_state); phys_set_solid_hooks(bigo_cars_solid_ray, bigo_cars_solid_push); witness_ai_set_solid_hook(bigo_cars_solid_ray); witness_ai_set_hide(cover_for_men()); bigo_raptors_feel(phys_solid_ray); bigo_squad_feel(phys_solid_ray);      /* a parked car is a thing like any other */
     witness_ai_set_floor_hook(bigo_floor_hook);   /* the director spawns on the terraced streets, not at y = 0 */
     witness_ai_set_route_hook(bigo_route_hook);   /* ...and the horde comes along them, up the ramps */
     witness_ai_set_kill_memory_ms((unsigned)bigo_director_kill_memory_ms());   /* a cleared street refills: waves */
@@ -5395,6 +5396,20 @@ static void bigo_frame_heard(unsigned now_ms, int shots_were, int packs_were) {
             memcpy(was[k], now, sizeof now);
         }
     }
+    {   /* The Men in a squad: the radio, a pin, a grenade on the street, a round on the shield and the end of it, the red light finding you */
+        static unsigned said[SQUAD_MAX], thrown[SQUAD_NADES], lit_ms[SQUAD_MAX]; static int bounce[SQUAD_NADES], clangs, broke; const BigoSquad *q = &g_bigo.squad; const PlayerState *lp = &local_state.players[0]; const float ly = cam_yaw * 0.0174533f;
+        for (int k = 0; k < SQUAD_MAX; k++) {
+            const SquadMan *m = &q->man[k]; const PlayerState *p = &local_state.players[m->slot > 0 && m->slot < MAX_CLIENTS ? m->slot : 0]; if (!m->slot) { said[k] = lit_ms[k] = 0; continue; }
+            if (m->say_ms != said[k]) { said[k] = m->say_ms; if (m->say && now_ms - m->say_ms < 300u) audio_play_radio(m->say, p->x, p->y + 5.0f, p->z, lp->x, lp->y, lp->z, ly); }
+            if (m->aim_ms != lit_ms[k]) { lit_ms[k] = m->aim_ms; if (m->aim_ms && now_ms - m->aim_ms < 300u) audio_play_tone(1760, 70, 0.09f); }
+        }
+        for (int k = 0; k < SQUAD_NADES; k++) {
+            const SquadNade *g = &q->nade[k]; if (!g->on) { thrown[k] = 0; continue; }
+            if (g->thrown_ms != thrown[k]) { thrown[k] = g->thrown_ms; bounce[k] = 0; if (now_ms - g->thrown_ms < 300u) audio_play_squad(1, 1.0f, g->x, g->y, g->z, lp->x, lp->y, lp->z, ly); }
+            if (g->bounces > bounce[k]) { if (g->bounces < 5) audio_play_squad(0, 1.0f / (float)g->bounces, g->x, g->y, g->z, lp->x, lp->y, lp->z, ly); bounce[k] = g->bounces; }
+        }
+        if (q->clangs != clangs || q->broke != broke) { for (int k = 0; k < SQUAD_MAX; k++) if (q->man[k].slot && (q->man[k].kit == SQUAD_SHIELD || q->broke != broke)) { const PlayerState *p = &local_state.players[q->man[k].slot]; if (q->clangs > clangs || q->broke > broke) audio_play_squad(q->broke > broke ? 3 : 2, 1.0f, p->x, p->y + 4.0f, p->z, lp->x, lp->y, lp->z, ly); break; } clangs = q->clangs; broke = q->broke; }
+    }
     {   /* raptors: the call and the answer, a snarl, claws on the street, the leap, the teeth, and the end of one */
         static int was[BIGO_RAPTORS_MAX][7]; static unsigned foot_ms, answer_ms; static int answer;
         const PlayerState *lp = &local_state.players[0];
@@ -5458,8 +5473,13 @@ static void bigo_frame_heard(unsigned now_ms, int shots_were, int packs_were) {
     }
     if (g_bigo.men_shots != shots_were) {   /* The Men's guns, from where they stand */
         const PlayerState *lp = &local_state.players[0];
-        const BigoFx *f = &g_bigo.fx[(g_bigo.fx_head + BIGO_FX_MAX - 1) % BIGO_FX_MAX];
-        audio_play_weapon(WPN_MAGNUM, f->x0, f->y0, f->z0, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f);
+        int n = g_bigo.men_shots - shots_were; float lx = 0, lz = 0; n = n < 0 ? 0 : n > 24 ? 24 : n;
+        for (int k = n; k >= 1; k--) {      /* each of them once, with his own gun (a shotgun is a handful of lines out of one barrel) */
+            const BigoFx *f = &g_bigo.fx[(g_bigo.fx_head + BIGO_FX_MAX - k) % BIGO_FX_MAX]; if (f->kind != BIGO_FX_SHOT || (fabsf(f->x0 - lx) < 0.05f && fabsf(f->z0 - lz) < 0.05f)) continue;
+            lx = f->x0; lz = f->z0; int w = WPN_MAGNUM; float bd = 9.0f;
+            for (int i = 0; i < SQUAD_MAX; i++) { const SquadMan *m = &g_bigo.squad.man[i]; if (!m->slot) continue; const PlayerState *p = &local_state.players[m->slot]; float d = (p->x - lx) * (p->x - lx) + (p->z - lz) * (p->z - lz); if (d < bd) { bd = d; w = m->kit == SQUAD_PUMP || m->kit == SQUAD_RAM ? WPN_SHOTGUN : m->kit == SQUAD_EYE ? WPN_SNIPER : m->kit == SQUAD_SHIELD ? WPN_MAGNUM : WPN_AR; } }
+            audio_play_weapon(w, lx, f->y0, lz, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f);
+        }
     }
 }
 static void bigo_frame(unsigned now_ms) {
@@ -5617,6 +5637,20 @@ static void bigo_frame(unsigned now_ms) {
                     d->x = o[0] + q[0] * t + nn[0] * 2.3f; d->z = o[2] + q[2] * t + nn[2] * 2.3f; d->y = bigo_city_ground_y(&g_bigo_city, d->x, d->z) + fmodf(s * 7.0f, 14.0f); d->yaw = atan2f(-nn[0], -nn[2]) * 57.29578f; d->clip = d->was_clip = RAPTOR_CLIP_CLIMB; d->phase = fmodf(s * 1.4f, 1.0f) * 360.0f; d->move = RAPTOR_CLIMBS; d->pitch = d->lean = 0;
                 }
             }
+        }
+    }
+    /* SHANKPIT_BIGO_SQUAD=level (a debug view): The Men as they come at that level, over and over, and nobody else; you do not die. _WATCH=1: you face the nearest who sees you */
+    {
+        const char *es = getenv("SHANKPIT_BIGO_SQUAD"), *ew = getenv("SHANKPIT_BIGO_SQUAD_WATCH");
+        if (es && g_bigo.phase == BIGO_PHASE_PLAY && !g_tape.on) {
+            PlayerState *me = &local_state.players[0]; int lv = atoi(es); unsigned now = SDL_GetTicks(); static int cars = -1;
+            g_bigo.start_ms = now - (unsigned)(lv * 60 + 35) * 1000u; if (!g_bigo.squad.here && !g_bigo.men_due && (int)(g_bigo.next_men_ms - now) > 1500) g_bigo.next_men_ms = now + 1500u;
+            if (cars < 0) cars = getenv("SHANKPIT_BIGO_SQUAD_ALL") != NULL;
+            bigo_hounds_keep_in(!cars); for (int k = 0; k < BIGO_RIVALS_MAX; k++) if (!g_bigo.rivals[k].slot) g_bigo.rivals[k].next_ms = now + 60000u;
+            for (int i = 1; i < MAX_CLIENTS; i++) { int role = witness_ai_role_for_player(i); if (local_state.players[i].active && role != WITNESS_AI_ROLE_NONE && (role != WITNESS_AI_ROLE_THE_MEN || (local_state.players[i].in_vehicle && !cars)) && role != WITNESS_AI_ROLE_HOUND) witness_ai_despawn_body(&local_state, i); }
+            if (me->health < 60) me->health = 100;
+            if (ew && atoi(ew)) { float best = 1e9f, tx = 0, tz = 0; for (int k = 0; k < SQUAD_MAX; k++) { const SquadMan *m = &g_bigo.squad.man[k]; if (!m->slot) continue; const PlayerState *p = &local_state.players[m->slot]; float dx = p->x - me->x, dz = p->z - me->z, d = dx * dx + dz * dz + (witness_ai_clear_between(me, p) ? 0.0f : 40000.0f); if (d < best) { best = d; tx = dx; tz = dz; } }
+                if (best < 1e8f) { float want = atan2f(-tx, -tz) * 57.29578f, off = want - cam_yaw; while (off > 180) off -= 360; while (off < -180) off += 360; cam_yaw += off * 0.08f; me->yaw = cam_yaw; } }
         }
     }
     /* SHANKPIT_BIGO_HOUNDS=n (a debug view): n robot dogs round you, always, and nobody else but the city; you do not die. _WATCH=1: you face the
@@ -11439,7 +11473,7 @@ static int bigo_wear_tint(const PlayerState *p, int role) {
 static int enemy_skin_for(const PlayerState *p) {
     if (p->id <= 0 || p->id >= MAX_CLIENTS || p->forced_kit != AI_KIT_AUTO) return -1;
     switch (witness_ai_role_for_player(p->id)) {
-    case WITNESS_AI_ROLE_THE_MEN: return SKIN_BODY(BIGO_BODY_MEN);
+    case WITNESS_AI_ROLE_THE_MEN: return SKIN_BODY(g_bigo_active && g_bigo.squad.look[p->id] >= SQUAD_RIFLE ? BIGO_BODY_SQUAD : BIGO_BODY_MEN);
     case WITNESS_AI_ROLE_SCIENTIST: return SKIN_BODY(BIGO_BODY_SCIENTIST);
     case WITNESS_AI_ROLE_CITIZEN: return SKIN_CITIZEN;
     case WITNESS_AI_ROLE_ZOMBIE: {
@@ -11540,6 +11574,12 @@ static void draw_player_skin_enemy(PlayerState *p, int skin, float draw_pitch, f
         static float down[MAX_CLIENTS]; static unsigned at[MAX_CLIENTS]; int id = p->id > 0 && p->id < MAX_CLIENTS ? p->id : 0; float dt = clamp01f((float)(now - at[id]) * 0.001f); at[id] = now;
         down[id] += ((p->crouching && p->on_ground ? 1.0f : 0.0f) - down[id]) * fminf(1.0f, dt * 13.0f);
         if (down[id] > 0.02f) { b.drop = 2.55f * down[id]; b.bend = 15.0f * down[id]; if (down[id] > 0.5f && b.attack < 0.05f) { b.hands = 1; b.hand[0][0] = -0.42f; b.hand[0][1] = 4.55f - b.drop; b.hand[0][2] = 0.85f; } }
+    }
+    if (g_bigo_active && role == WITNESS_AI_ROLE_THE_MEN) {      /* in a squad: his own gun, at his shoulder when he means to use it (bigo_squad.c) */
+        static float aim[MAX_CLIENTS]; static unsigned at[MAX_CLIENTS]; int id = p->id > 0 && p->id < MAX_CLIENTS ? p->id : 0; float dt = clamp01f((float)(now - at[id]) * 0.001f); at[id] = now;
+        const SquadMan *m = bigo_squad_man(&g_bigo.squad, p->id); int up = m && (m->job == SQUAD_FIGHT || m->job == SQUAD_PIN || m->job == SQUAD_RUSH || m->job == SQUAD_AIM || m->job == SQUAD_WATCH);
+        b.kit = g_bigo.squad.look[p->id]; aim[id] += ((up || draw_recoil > 0.05f ? 1.0f : 0.0f) - aim[id]) * fminf(1.0f, dt * 9.0f); b.aim = aim[id]; b.kick = clamp01f(draw_recoil);
+        if (m && m->job == SQUAD_THROW) { b.kit = 0; b.hands = 1; float u = clamp01f((float)(now - m->job_ms) / 520.0f); b.hand[0][0] = -1.0f; b.hand[0][1] = 5.6f + 1.4f * sinf(u * 2.6f); b.hand[0][2] = -0.9f + 2.6f * u * u; }
     }
     if (g_bigo_active && role == WITNESS_AI_ROLE_SCIENTIST) { int k = bigo_rival_seat_of(&g_bigo, p->id); strain = k >= 0 ? g_bigo.rivals[k].strain : 0; }
     bigo_client_strain_rgb(strain, &b.mark[0], &b.mark[1], &b.mark[2]);
@@ -12163,7 +12203,7 @@ void draw_player_3rd(PlayerState *p) {
                 draw_player_skin_mannequin(p, draw_pitch, draw_recoil);
                 break;
             case SKIN_THE_MEN: case SKIN_SHAMBLER: case SKIN_WALKER: case SKIN_RUNNER: case SKIN_BRUTE: case SKIN_ALPHA: case SKIN_FROST:
-            case SKIN_ROT: case SKIN_JITTER: case SKIN_TITAN: case SKIN_CLIMBER: case SKIN_SCIENTIST: case SKIN_CITIZEN:
+            case SKIN_ROT: case SKIN_JITTER: case SKIN_TITAN: case SKIN_CLIMBER: case SKIN_SCIENTIST: case SKIN_CITIZEN: case SKIN_SQUAD:
                 draw_player_skin_enemy(p, draw_skin, draw_pitch, draw_recoil);
                 break;
             case SKIN_BAT:
@@ -18790,6 +18830,7 @@ void draw_scene(PlayerState *render_p) {
             app_state == STATE_GAME_LOCAL && local_state.game_mode == MODE_TYLER && g_tyler_scene == TYLER_SCENE_CONSTRUCT,
             ah->x, ah->y, ah->z);   /* BIG_O machine */
         if (apoc_on()) apoc_client_draw_world(&g_apoc, &local_state, APOC_ME, SDL_GetTicks());
+        if (g_bigo_active) bigo_client_state(&local_state);
         if (g_bigo_active) bigo_client_draw_world(&g_bigo, &g_bigo_city, ah->x, ah->y, ah->z, SDL_GetTicks());
         sword_fx_draw();
     }

@@ -19,6 +19,7 @@ enum { BIGO_BODY_MEN = 0,                 /* dark suit, white shirt, hat and gla
        BIGO_BODY_CITIZEN,                 /* anybody else: whoever `who` is (citizen_avatar.h). For now they are all pirates */
        BIGO_BODY_HANA,                    /* a long dark coat, black hair cut straight; look 1: with a black case in her hand */
        BIGO_BODY_YOU,                     /* THE BIG O: green, orange eyes, a long violet coat with the hood up and his mark on the back */
+       BIGO_BODY_SQUAD,                   /* The Men when they mean it: a helmet, a plate over the shirt and the tie, knees and elbows, the glasses */
        BIGO_BODY_COUNT };
 
 #define BIGO_BODY_FOLK (MAX_CLIENTS + 32 + 10 + 1)  /* from here on: people at work (bigo_office.h) */
@@ -48,6 +49,8 @@ typedef struct {
     float grip[3], along[3];   /* its guard, and the way the blade points, in the body's own frame (feet at the origin, +z forward) */
     float drop, bend, roll;    /* the hips come down this far, over bent knees; the back bends forward and tips to its left, degrees (bend and roll: with drop, hands or fold) */
     float fold;                /* 0..1: the legs drawn up, swinging over something */
+    int kit;                   /* The Men in a squad: SQUAD_* (bigo_squad.h), what he carries; 0 = the pistol */
+    float aim, kick;           /* that gun: 0 held low across him .. 1 at his shoulder, along pitch; 0..1 it has just gone off */
     int hands;                 /* 1 the right one goes to hand[0], 2 the left one to hand[1], in the same frame as grip */
     float hand[2][3];
 } BigoBodyPose;

@@ -15,6 +15,7 @@ typedef struct {
     float tip, turn, roll;   /* and turned about the grip: degrees muzzle up, muzzle left, clockwise */
 } InkGunPose;
 
+#define INK_SMG 64      /* The Men's: not one of yours */
 /* gun space: the grip at the origin, +z out of the muzzle, +y up. Lengths are about 3 (a rifle) to 1.8 (a revolver) */
 void ink_gun_draw(int weapon_id, const InkGunPose *p);
 void ink_gun_hold(int weapon_id);                              /* moves the matrix from another player's hand (+z forward) to gun space */

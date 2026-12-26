@@ -22,7 +22,7 @@
 #define NUM_CHANNELS   2        /* stereo */
 #define BUFFER_FRAMES  512
 
-#define MAX_SOUNDS     81       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
+#define MAX_SOUNDS     90       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
 #define MAX_MIX        16       /* simultaneous effect voices */
 #define MAX_CLIP_VOICES 4       /* spoken clips (TYLER VO) have their own pool, never stolen by effects */
 #define NUM_VOICES     (MAX_MIX + MAX_CLIP_VOICES)
@@ -567,6 +567,28 @@ static SoundBuf synth_screech(float dur, float hz0, float hz1, float hz2, float 
     free(dry);
     return b;
 }
+/* somebody on a radio: a click, a few syllables of a man's voice through a hole in a tin, and the squelch when he lets go. No words in it: those stand
+ * over his head. seed: who, and what */
+static SoundBuf synth_radio(uint32_t seed, int syllables, float hz0, float amp) {
+    float each = 0.115f, dur = 0.05f + each * (float)syllables + 0.13f; int n = (int)(SAMPLE_RATE * dur);
+    SoundBuf b = buf_alloc(n); uint32_t rng = seed * 2654435761u + 77u; float ph = 0, lo[2] = { 0, 0 }, bd[2] = { 0, 0 }, hp = 0, lp = 0, f[2] = { 600, 1700 }, want[2] = { 600, 1700 }, hz = hz0; int was = -1;
+    for (int i = 0; i < n; i++) {
+        float t = (float)i / SAMPLE_RATE, o = 0; rng = rng * 1664525u + 1013904223u; float air = (float)(int32_t)rng / 2147483648.0f;
+        if (t < 0.03f) o = air * 0.5f * expf(-t * 160.0f) + (t < 0.004f ? 0.8f : 0.0f);
+        else if (t < 0.05f + each * (float)syllables) {
+            float u = (t - 0.05f) / each; int k = u < 0 ? 0 : (int)u; float v = u - (float)k;
+            if (k != was) { was = k; uint32_t h = (seed + (uint32_t)k * 97u) * 2246822519u; h ^= h >> 13; want[0] = 320.0f + (float)(h & 511u); want[1] = 1050.0f + (float)(h >> 9 & 1023u); hz = hz0 * (0.92f + 0.22f * (float)(h >> 20 & 255u) / 255.0f) * (1.0f - 0.10f * (float)k / (float)syllables); }
+            for (int j = 0; j < 2; j++) f[j] += (want[j] - f[j]) * 0.0016f;
+            ph += hz / SAMPLE_RATE; if (ph >= 1) ph -= 1;
+            float hard = v < 0.16f ? 1.0f : 0.0f, src = (2.0f * ph - 1.0f) * 0.8f * (1.0f - 0.7f * hard) + air * (0.10f + 0.65f * hard), env = v < 0.12f ? v / 0.12f : v > 0.78f ? (1.0f - v) / 0.22f : 1.0f;
+            for (int j = 0; j < 2; j++) { float c = 2.0f * sinf(3.14159f * f[j] / SAMPLE_RATE); lo[j] += c * bd[j]; float hi = src - lo[j] - 0.20f * bd[j]; bd[j] += c * hi; o += bd[j] * (j ? 0.55f : 0.9f); }
+            o = o * env + air * 0.045f;
+        } else { float q = (t - 0.05f - each * (float)syllables) / 0.13f; o = air * 0.42f * (1.0f - q) * (1.0f - q); }
+        o = tanhf(o * 2.6f); hp += 0.055f * (o - hp); lp += 0.36f * ((o - hp) - lp);      /* the tin */
+        o = fclampf(lp * amp, -1.0f, 1.0f); buf_write(&b, i, o, o);
+    }
+    return b;
+}
 /* steel on steel, and what drives it: a tick with two ringing notes under it, and a geared motor that runs from hz0 to hz1 while it does */
 static SoundBuf synth_servo(float dur, float hz0, float hz1, float whirr, float tick, float ring, float amp) {
     int n = (int)(SAMPLE_RATE * dur);
@@ -931,6 +953,12 @@ void audio_init(void) {
         /* the bow: the string and the arrow going; the arrow in a wall */
         c = synth_tone(148.0f, 0.24f, 0.62f, 17.0f); d = synth_swish(0.22f, 0.34f); g_snd[79] = synth_layer(&c, &d); free(c.buf); free(d.buf);
         c = synth_kick(230.0f, 92.0f, 0.07f, 0.72f); d = synth_tone(410.0f, 0.13f, 0.20f, 30.0f); g_snd[80] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        /* The Men's radio, five ways of it; a grenade on the street, its pin, a round on their shield, the shield in pieces */
+        g_snd[81] = synth_radio(11u, 3, 118.0f, 0.62f); g_snd[82] = synth_radio(29u, 4, 104.0f, 0.62f); g_snd[83] = synth_radio(53u, 2, 126.0f, 0.66f); g_snd[84] = synth_radio(71u, 5, 98.0f, 0.60f); g_snd[85] = synth_radio(97u, 3, 88.0f, 0.62f);
+        c = synth_tone(1950.0f, 0.09f, 0.34f, 52.0f); d = synth_kick(420.0f, 150.0f, 0.05f, 0.55f); g_snd[86] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_tone(3200.0f, 0.10f, 0.26f, 40.0f); d = synth_noise(0.05f, 0.22f, 60.0f); g_snd[87] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_tone(1240.0f, 0.22f, 0.34f, 24.0f); d = synth_noise(0.05f, 0.46f, 70.0f); g_snd[88] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_tone(620.0f, 0.45f, 0.40f, 9.0f); d = synth_noise(0.50f, 0.62f, 8.0f); g_snd[89] = synth_layer(&c, &d); free(c.buf); free(d.buf);
     }
 
     {
@@ -1108,6 +1136,19 @@ void audio_play_raptor(int kind, float gain, float sx, float sy, float sz, float
     float lgain, rgain, k = kind < 2 ? 0.55f : 1.0f;   /* a call is for the others, and they are a long way off */
     spatial_gains(lx + (sx - lx) * k, ly + (sy - ly) * k, lz + (sz - lz) * k, lx, ly, lz, lyaw, &lgain, &rgain);
     play_sound(71 + kind, lgain * gain, rgain * gain);
+}
+
+void audio_play_radio(int what, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {
+    if (!g_dev || !g_mutex || what < 0) return;
+    float lgain, rgain, k = 0.6f;
+    spatial_gains(lx + (sx - lx) * k, ly + (sy - ly) * k, lz + (sz - lz) * k, lx, ly, lz, lyaw, &lgain, &rgain);
+    play_sound(81 + what % 5, lgain, rgain);
+}
+void audio_play_squad(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {
+    if (!g_dev || !g_mutex || kind < 0 || kind > 3) return;
+    float lgain, rgain;
+    spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
+    play_sound(86 + kind, lgain * gain, rgain * gain);
 }
 
 /* a taxi: 0 somebody whistles for you, 1 the door, 2 they paid, 3 the clock is running out, 4 they got out without */

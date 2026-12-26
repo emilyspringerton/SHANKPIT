@@ -5,6 +5,7 @@
  * the stacks over his back. Shapes are ink_model.c's bars with the truck sheet on them; an outline first, like the enemies'. */
 #include "bigo_rig_draw.h"
 #include "ink_model.h"
+#include "bigo_squad_draw.h"
 
 #include <SDL2/SDL_opengl.h>
 #include <math.h>
@@ -241,6 +242,7 @@ static void band(const BigoCity *c, float x, float z, float y, float r0, float r
     }
     glEnd();
 }
+void bigo_ground_band(const BigoCity *c, float x, float z, float y, float r0, float r1, float h0, float h1, float r, float g, float b, float a0, float a1) { band(c, x, z, y, r0, r1, h0, h1, r, g, b, a0, a1); }
 static float g_eye[16];   /* the view, kept for the puffs: they face you */
 /* a lump of dust or smoke: eight-sided, thin at its edge, and not there at all when it would be in your face */
 static void puff(float x, float y, float z, float s, float r, float g, float b, float a) {

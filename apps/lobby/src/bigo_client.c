@@ -9,6 +9,7 @@
 #include "bigo_duck_draw.h"
 #include "bigo_hound_draw.h"
 #include "bigo_raptor_draw.h"
+#include "bigo_squad_draw.h"
 #include "bigo_taxi_draw.h"
 #include "../../../packages/ui/lang.h"
 #include "../../../packages/simulation/bigo_rivals.h"
@@ -327,6 +328,9 @@ static GLdouble g_wm[16], g_wp[16];
 static GLint g_wv[4];
 static int g_have_world = 0;
 
+/* whose world it is (bodies are the engine's): the host says so once a frame */
+static const ServerState *g_draw_state = NULL;
+void bigo_client_state(const ServerState *s) { g_draw_state = s; }
 void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float hy, float hz, unsigned now_ms) {
     g_lie_of = c;
     if (!r) return;
@@ -442,6 +446,7 @@ void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float
     bigo_duck_draw(r, hx, hy, hz, now_ms);
     bigo_hounds_draw(r, now_ms);
     bigo_raptors_draw(r, now_ms);
+    if (g_draw_state) bigo_squad_draw(r, g_draw_state, c, now_ms);
     /* the pack's shots and the ultimates */
     glDepthMask(GL_FALSE);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE);
@@ -913,6 +918,47 @@ static void draw_raptor_marks(const BigoRun *r, const PlayerState *h) {
         glDisable(GL_TEXTURE_2D); glEnable(GL_BLEND); glColor4f(1.0f, 0.62f - 0.50f * k_, 0.12f, 0.40f + 0.5f * k_); glBegin(GL_TRIANGLES); glVertex2f(x + ux * 20, y + uy * 20); glVertex2f(x + uy * w, y - ux * w); glVertex2f(x - uy * w, y + ux * w); glEnd();
     }
 }
+/* something of theirs lies near you, or is on its way: which side, whether you look that way or not, and how long it still has */
+int squad_nade_u(void); int squad_nade_fuse_ms(void); int squad_say_ms(void); int squad_hear_u(void); int squad_aim_ms(void);
+static void mark_round(const PlayerState *h, float x, float z, float *sx, float *sy, float *ux, float *uy, float rad) {
+    float t = -(atan2f(x - h->x, z - h->z) * 57.29578f - h->yaw - 180.0f) * 0.0174533f; *ux = sinf(t); *uy = cosf(t); *sx = 640 + *ux * rad; *sy = 360 + *uy * rad;
+}
+static void draw_squad_marks(const BigoRun *r, const PlayerState *h, unsigned now_ms) {
+    const BigoSquad *q = &r->squad; float sx, sy, ux, uy;
+    for (int k = 0; k < SQUAD_NADES; k++) {
+        const SquadNade *g = &q->nade[k]; if (!g->on) continue;
+        float x = g->on == 2 ? g->x : g->to_x, z = g->on == 2 ? g->z : g->to_z, m = sqrtf((x - h->x) * (x - h->x) + (z - h->z) * (z - h->z)), rad = (float)squad_nade_u(); if (m > rad * 1.5f) continue;
+        float left = (float)(int)(g->blow_ms - now_ms) / (float)squad_nade_fuse_ms(), in = m < rad ? 1.0f : 0.45f, b = 0.7f + 0.3f * sinf((float)now_ms * 0.03f); left = left < 0 ? 0 : left;
+        mark_round(h, x, z, &sx, &sy, &ux, &uy, 176.0f);
+        glDisable(GL_TEXTURE_2D); glEnable(GL_BLEND);
+        glColor4f(0, 0, 0, 0.55f * in); glBegin(GL_TRIANGLE_FAN); glVertex2f(sx, sy); for (int i = 0; i <= 20; i++) glVertex2f(sx + 24.0f * cosf(0.314159f * (float)i), sy + 24.0f * sinf(0.314159f * (float)i)); glEnd();
+        glColor4f(1.0f, 0.55f - 0.4f * (1.0f - left), 0.12f, in * b); glLineWidth(4.0f); glBegin(GL_LINE_STRIP); for (int i = 0; i <= 28; i++) { float a = 1.5708f + 6.2831853f * left * (float)i / 28.0f; glVertex2f(sx + 24.0f * cosf(a), sy + 24.0f * sinf(a)); } glEnd();
+        rect2d(sx - 6, sy - 9, 12, 15, 1.0f, 0.75f, 0.3f, in); rect2d(sx - 3, sy + 7, 6, 4, 1.0f, 0.75f, 0.3f, in);
+        glColor4f(1.0f, 0.6f, 0.15f, in); glBegin(GL_TRIANGLES); glVertex2f(sx + ux * 40, sy + uy * 40); glVertex2f(sx + ux * 28 + uy * 9, sy + uy * 28 - ux * 9); glVertex2f(sx + ux * 28 - uy * 9, sy + uy * 28 + ux * 9); glEnd();
+    }
+}
+static void draw_aim_marks(const BigoRun *r, const ServerState *s, const PlayerState *h, unsigned now_ms) {      /* the red light, from where you do not look */
+    for (int k = 0; k < SQUAD_MAX; k++) {
+        const SquadMan *m = &r->squad.man[k]; float sx, sy, ux, uy; if (!m->slot || !m->aim_ms) continue;
+        const PlayerState *p = &s->players[m->slot]; float a = atan2f(p->x - h->x, p->z - h->z) * 57.29578f - h->yaw - 180.0f, u = (float)(now_ms - m->aim_ms) / (float)squad_aim_ms(); while (a > 180) a -= 360; while (a < -180) a += 360;
+        if (fabsf(a) < 34.0f) continue;
+        mark_round(h, p->x, p->z, &sx, &sy, &ux, &uy, 214.0f); glDisable(GL_TEXTURE_2D); glEnable(GL_BLEND); glColor4f(1.0f, 0.10f, 0.06f, 0.35f + 0.6f * (u > 1 ? 1 : u)); glLineWidth(u > 0.75f ? 5.0f : 3.0f);
+        glBegin(GL_LINES); glVertex2f(sx + ux * 46.0f, sy + uy * 46.0f); glVertex2f(sx - ux * 8.0f, sy - uy * 8.0f); glEnd();
+    }
+}
+/* what they say, over their heads, for whoever is near enough to hear it */
+static void draw_squad_words(const BigoRun *r, const ServerState *s, unsigned now_ms) {
+    const PlayerState *h = &s->players[0];
+    for (int k = 0; k < SQUAD_MAX; k++) {
+        const SquadMan *m = &r->squad.man[k]; if (!m->slot || !m->say || now_ms - m->say_ms > (unsigned)squad_say_ms()) continue;
+        const PlayerState *p = &s->players[m->slot]; float dx = p->x - h->x, dy = p->y - h->y, dz = p->z - h->z, d = sqrtf(dx * dx + dy * dy + dz * dz), sx, sy; if (d > (float)squad_hear_u() || p->state == STATE_DEAD) continue;
+        if (!tag_xy(p->x, p->y + 8.4f, p->z, &sx, &sy)) continue;
+        float u = (float)(now_ms - m->say_ms) / (float)squad_say_ms(), a = u > 0.75f ? (1.0f - u) * 4.0f : 1.0f, size = d < 30.0f ? 2.1f : d < 60.0f ? 1.8f : 1.5f; const char *w = bigo_squad_words(m->say); float half = text_w(w, size) * 0.5f + 8.0f; int hot = m->say == SAY_NADE || m->say == SAY_RUSH || m->say == SAY_HELI;
+        sx = sx < half ? half : sx > 1280.0f - half ? 1280.0f - half : sx;
+        rect2d(sx - half, sy - 10.0f * size, half * 2.0f, 13.0f * size, 0.02f, 0.03f, 0.04f, 0.62f * a); rect2d(sx - half, sy - 10.0f * size, 3.0f, 13.0f * size, hot ? 1.0f : 0.62f, hot ? 0.35f : 0.74f, hot ? 0.12f : 0.80f, a);
+        text2d_c(w, sx, sy, size, hot ? 1.0f : 0.90f, hot ? 0.72f : 0.94f, hot ? 0.40f : 0.96f);
+    }
+}
 int duck_quack_m(void); int duck_warn_ms(void);
 static void draw_duck_hud(const BigoRun *r, const PlayerState *h, unsigned now_ms) {
     const BigoDuck *d = &r->duck;
@@ -962,7 +1008,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
     int story = r->story.on;
     if (r->phase == BIGO_PHASE_DRAFT || r->phase == BIGO_PHASE_OFFER) { draw_cards(r, s, now_ms); end2d(); return; }
     if (r->phase == BIGO_PHASE_SHOP) { bigo_story_draw_shop(r, s, now_ms); end2d(); return; }
-    if (r->phase == BIGO_PHASE_PLAY) { draw_tags(r, s, now_ms); if (!r->taxi.riding) draw_first_sight(r, now_ms); if (g_have_world) { bigo_taxi_draw_hud(r, c, g_wm, g_wp, now_ms); bigo_job_draw_hud(r, c, g_wm, g_wp, now_ms); } }
+    if (r->phase == BIGO_PHASE_PLAY) { draw_tags(r, s, now_ms); draw_squad_words(r, s, now_ms); if (!r->taxi.riding) draw_first_sight(r, now_ms); if (g_have_world) { bigo_taxi_draw_hud(r, c, g_wm, g_wp, now_ms); bigo_job_draw_hud(r, c, g_wm, g_wp, now_ms); } }
     unsigned t_ms = (r->phase == BIGO_PHASE_DEAD ? r->end_ms : now_ms) - r->start_ms;
     char buf[128];
     snprintf(buf, sizeof buf, "%02u:%02u", t_ms / 60000u, (t_ms / 1000u) % 60u);
@@ -1120,7 +1166,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
     }
     if (r->hounds.grip_ms && (int)(r->hounds.grip_ms - now_ms) > 0) text2d_c("IT HAS YOU BY THE LEG", 640, 430, 2.4f, 1.0f, 0.32f, 0.26f);
     if (r->raptors.grip_ms && (int)(r->raptors.grip_ms - now_ms) > 0) text2d_c("IT IS ON YOU", 640, 430, 2.4f, 1.0f, 0.32f, 0.26f);
-    if (r->phase == BIGO_PHASE_PLAY) draw_raptor_marks(r, hero);
+    if (r->phase == BIGO_PHASE_PLAY) { draw_raptor_marks(r, hero); draw_squad_marks(r, hero, now_ms); draw_aim_marks(r, s, hero, now_ms); }
     if (now_ms < r->will_until_ms) text2d_c("UNBREAKABLE", 640, 470, 2.0f, 1.0f, 0.95f, 0.6f);
     if (r->phase == BIGO_PHASE_DEAD && story) bigo_story_draw_dead(r, now_ms);
     else if (r->phase == BIGO_PHASE_DEAD) {

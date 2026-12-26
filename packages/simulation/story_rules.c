@@ -22,6 +22,7 @@ int story_men_idle(int);
 int story_nose(int, int);
 int story_men_eyes(int, int);
 int story_men_most(int);
+int story_men_squad(int);
 int story_men_blades(int);
 int story_blade_pct();
 int story_told_heat(int);
@@ -338,23 +339,27 @@ int story_men_most(int stars __attribute__((unused))) {
     return 0;
     } else {
     if ((stars == 1)) {
-    return 1;
+    return 3;
     } else {
     if ((stars == 2)) {
-    return 2;
-    } else {
-    if ((stars == 3)) {
     return 4;
     } else {
-    if ((stars == 4)) {
-    return 5;
+    if ((stars == 3)) {
+    return 6;
     } else {
-    return 7;
+    if ((stars == 4)) {
+    return 6;
+    } else {
+    return 8;
     }
     }
     }
     }
     }
+}
+
+int story_men_squad(int stars __attribute__((unused))) {
+    return story_men_most(stars);
 }
 
 int story_men_blades(int stars __attribute__((unused))) {
@@ -406,7 +411,7 @@ int story_crime(int what __attribute__((unused))) {
     return 90;
     } else {
     if ((what == 1)) {
-    return 90;
+    return 50;
     } else {
     if ((what == 2)) {
     return 70;
@@ -490,7 +495,7 @@ int story_shrine_cash(void) {
 }
 
 int story_wallet_cash(int stars __attribute__((unused))) {
-    return (20 + (10 * stars));
+    return (12 + (8 * stars));
 }
 
 int story_boss_cash(void) {

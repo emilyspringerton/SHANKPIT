@@ -274,10 +274,12 @@ typedef struct {
     int blind; float last_x, last_z;   /* ...only where he was: they search round there until one of them sees him */
     float sight_m, range_m;
     float eyes_foot, eyes_car, eyes_low, eyes_near; int notice_ms;      /* STORY: how far one sees a hero he has not got yet, in front of him, on foot, in a car, crouched; this near all round; for so long before he is sure. eyes_foot 0 = sight_m, at once */
+    int together;              /* a squad comes as one, out of the same street */
     int react_ms;              /* from first sight to the first shot */
     int cooldown_ms, damage, hit_pct;
     /* some of The Men carry a katana (sword.h) and come to you with it: this many in a hundred of those who arrive. The rest is
        how good they are, the host's rules again (PARENA sword_rules.prn, sword-foe-*); the last three take a level and a roll 0..99 */
+    int blade_most;            /* and no more of them at once than this; 0 = as many as it comes to */
     int blade_pct, blade_level, blade_damage_pct, blade_wind_pct, blade_read_pct, blade_react_ms;
     int (*blade_rest_ms)(int level, int roll), (*blade_hold_ms)(int level, int roll), (*blade_side)(int roll);
 } WitnessCityOrders;
@@ -303,6 +305,19 @@ typedef struct {
 void witness_ai_set_hide(const WitnessHide *h);
 const WitnessHide *cover_for_men(void);                /* cover.c: the one there is */
 int  witness_ai_man_hides(int player_id);              /* 0 no, 1 running to it, 2 behind it, 3 up or out and shooting */
+/* A SQUAD'S ORDERS (bigo_squad.c is their head; this file is their feet and hands). NULL: each hunts by himself, as ever. He keeps his own eyes, and what
+ * is on him (a zombie, being frozen, a sword in his hand) still comes first. */
+enum { MAN_FREE = 0, MAN_FIGHT /* stands off, fires a burst, is somewhere else for the next */, MAN_GO /* runs to (x, z) by the streets, his gun down */, MAN_PUSH /* comes at you, firing as he comes */,
+       MAN_HIDE /* gets behind something, or just away, and stays there */, MAN_PIN /* fires at (x, y, z), whoever is there */, MAN_STAND /* stays, and looks that way */ };
+typedef struct {
+    int what; float x, y, z, pace, turn /* degrees a second while he pushes, 0 = at once */;
+    int rounds, gap_ms, rest_ms, damage, hit_pct, react_ms; float range, whole;      /* his gun; whole: a shotgun is all of it up to here, and nothing at its range. 0: a bullet is a bullet */
+    int kneel, hold /* not his turn, or one of theirs is in the way: he does not fire */, cover /* may look for something to get behind */;
+} WitnessManOrder;
+void witness_ai_man_order(int player_id, const WitnessManOrder *o);
+typedef struct { int sees /* ms he has had you in sight, 0 = he has not */, hides, blade, held, bursts, fighting /* a zombie is on him */; } WitnessManReport;
+int  witness_ai_man_report(int player_id, unsigned int now_ms, WitnessManReport *out);
+void witness_ai_man_shot_by_host(int player_id, float x0, float y0, float z0, float x1, float y1, float z1, int hit);      /* one the host worked out itself: it is drawn and heard like theirs */
 typedef int (*WitnessGuardFn)(ServerState *s, int by, int damage, unsigned int now_ms);
 void witness_ai_set_guard_hook(WitnessGuardFn fn);
 int  witness_ai_guard_keeps(ServerState *s, int by, int damage, unsigned int now_ms);   /* the same, for what bodies do that is not a bite */

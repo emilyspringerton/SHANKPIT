@@ -740,7 +740,7 @@ int bigo_men_level(int seconds __attribute__((unused)), int public __attribute__
 }
 
 int bigo_men_squad(int level __attribute__((unused)), int graves __attribute__((unused))) {
-    return (((graves > 0) ? 1 : 0) + ((level <= 1) ? 1 : ((level <= 3) ? 2 : ((level == 4) ? 3 : 4))));
+    return (((graves > 0) ? 1 : 0) + ((level <= 1) ? 2 : (level + 1)));
 }
 
 int bigo_men_every_ms(int level __attribute__((unused)), int public __attribute__((unused))) {
