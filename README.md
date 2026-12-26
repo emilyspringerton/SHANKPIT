@@ -312,7 +312,8 @@ up they come, one for every 6 biomatter, 12 at most. In BIG_O this replaces the 
 - Code: `packages/simulation/bigo_horde.c`; every number and choice in `PARENA/stdlib/shankpit/bigo_run_rules.prn`; `make test-bigo-horde`.
   `SHANKPIT_BIGO_HORDESHOW=1` with `--bigo` starts you with biomatter and DNA.
 
-**The enemy scientists (founder: "enemy scientists that have their own zombie hordes ... this is the multiplayer").** From 75 s one
+**The enemy scientists (founder: "enemy scientists that have their own zombie hordes ... this is the multiplayer").** Their body is the founder's own
+model (2026-12-26, `scientist_rigged.glb` through GOLDENBAND, `bigo_scientist_draw.c`). From 75 s one
 comes, a second may from 210 s, a third from 360 s, each with a horde of one strain. They do what you do: take DNA off the
 ground, turn wild zombies into theirs, hold more the more DNA they have (5 to 12), send them at you and at each other, and shoot
 a ray of their own. Killing one drops the DNA they carried, frees the horde and opens an offer of powers.

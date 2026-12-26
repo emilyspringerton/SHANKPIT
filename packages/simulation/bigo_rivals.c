@@ -148,7 +148,7 @@ int bigo_rival_act(BigoRun *r, ServerState *s, int seat, const BigoRivalAction *
         if (load + rival_strain_cost(v->strain) > cap) return BIGO_ACT_FULL;
         take(r, s, seat, t, now_ms);
         v->raise_ms = now_ms; v->raised++;
-        bigo_run_fx(r, BIGO_FX_RAY, p->x, p->y + 4.4f, p->z, s->players[t].x, s->players[t].y + 3.0f, s->players[t].z, (float)v->strain, now_ms, 500u);
+        bigo_run_fx(r, BIGO_FX_RAY, p->x, p->y + 6.2f, p->z, s->players[t].x, s->players[t].y + 3.0f, s->players[t].z, (float)v->strain, now_ms, 500u);
         return BIGO_ACT_OK;
     }
     case BIGO_ACT_HARVEST:
@@ -171,7 +171,7 @@ int bigo_rival_act(BigoRun *r, ServerState *s, int seat, const BigoRivalAction *
         if (q->vx * q->vx + q->vz * q->vz > 0.15f * 0.15f || q->in_vehicle) pct = pct * 6 / 10;   /* a moving mark */
         int hit = (int)(h32(r->seed ^ now_ms ^ (unsigned)(v->slot * 7919)) % 100u) < pct;
         float il = d > 0.1f ? 1.0f / d : 0.0f, miss = hit ? 0.0f : 3.0f;
-        bigo_run_fx(r, BIGO_FX_RAY, p->x + dx * il, p->y + 4.4f, p->z + dz * il, q->x - dz * il * miss, q->y + 3.4f + miss * 0.3f, q->z + dx * il * miss,
+        bigo_run_fx(r, BIGO_FX_RAY, p->x + dx * il * 2.5f, p->y + 4.4f, p->z + dz * il * 2.5f, q->x - dz * il * miss, q->y + 3.4f + miss * 0.3f, q->z + dx * il * miss,
                     (float)v->strain, now_ms, 220u);
         if (hit && t == 0) witness_ai_hurt_hero(s, rival_ray_damage(), dx, dz, now_ms);
         else if (hit) witness_ai_npc_hit(s, t, rival_ray_body_damage(), dx, dz, now_ms);

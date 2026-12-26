@@ -1,3 +1,10 @@
+## 2026-12-26
+
+- feat(bigo): **the enemy scientists have the founder's scientist for a body** (`scientist_rigged.glb`, taken in by GOLDENBAND: 22 bones, twelve colours, seventeen clips, in
+  `assets/goldenband/scientist/`). Block figures until now. He walks and runs with his coat flying, looks round when nothing is on, keeps his eyes on whoever it is about while his legs go elsewhere, holds his
+  left hand out at you before the ray and lets it go from there, throws both arms up when he raises somebody, and falls. Goggles and gloves have the colour of his strain. `SHANKPIT_BIGO_CASTSHOW=3` shows one going through all of it.
+  - `apps/lobby/src/rig_model.{h,c}`: one place that draws a rigged GOLDENBAND model (clips, one running into the next, a part of the body doing something else, joints turned, the line round it). The raptors use it too now.
+
 ## 2026-12-25
 
 - feat(bigo): **The Men drive up.** Founder: "the squad like insta spawned on me they need to like drive up or take longer to arrive something". Nobody is put in the street near you any more, in STORY or ARCADE. Somebody calls it in, their black sedan (the hit squad: a SWAT van) sets off streets away, stops short of you, and they get out: 15 to 25 seconds, in all nine kinds of city. Blow it up on the way and the whole squad is gone with it. Drive, and they stay behind you. `docs2/specs/BIGO_SQUADS.md`, `make test-bigo-ride` (new, in CI).

@@ -103,6 +103,7 @@ static int hud_own(void);   /* PLAY or APOCALYPSE_CITY is on and draws its own H
 #include "../../../packages/simulation/bigo_rivals.h"
 #include "bigo_music.h"
 #include "../../../packages/simulation/bigo_tape.h"   /* every BIG_O run is recorded, and can be watched again */
+#include "bigo_scientist_draw.h"
 #include "bigo_client.h"
 #include "bigo_duck_draw.h"
 #include "bigo_rig_draw.h"   /* BIG_O: the run's HUD, effects, pickups and its CONSTRUCT machine */
@@ -5826,8 +5827,26 @@ static void bigo_frame(unsigned now_ms) {
             g_bigo.launcher_drop = (BigoStrand){ 1, h->x + fx * 18.0f + rx * 12.0f, h->y, h->z + fz * 18.0f + rz * 12.0f, 0 };
             bigo_run_give(&g_bigo, BIGO_CARD_LAST_ROUND); bigo_run_give(&g_bigo, BIGO_CARD_BREAKER); bigo_run_give(&g_bigo, BIGO_CARD_GRAVEDIGGER);
         }
-        /* SHANKPIT_BIGO_CASTSHOW=1: the wild classes in a row; =2: a scientist, one of The Men and a citizen */
+        /* SHANKPIT_BIGO_CASTSHOW=1: the wild classes in a row; =2: a scientist, one of The Men and a citizen; =3: a scientist alone, who stands, walks, runs, fires, raises and falls in front of you */
         const char *cast = getenv("SHANKPIT_BIGO_CASTSHOW");
+        if (cast && cast[0] == '3' && g_bigo.phase == BIGO_PHASE_PLAY && now_ms - g_bigo.start_ms > 200u && !g_tape.on) {
+            static float yaw0; BigoRival *v = &g_bigo.rivals[0]; float t = (float)((now_ms - g_bigo.start_ms) % 24000u) * 0.001f, fx, fz; static unsigned last;
+            g_bigo.next_men_ms = now_ms + 60000u; local_state.players[0].health = 100;
+            for (int i = 1; i < MAX_CLIENTS; i++) if (local_state.players[i].active && witness_ai_role_for_player(i) != WITNESS_AI_ROLE_NONE && witness_ai_role_for_player(i) != WITNESS_AI_ROLE_SCIENTIST) witness_ai_despawn_body(&local_state, i);
+            if (!shown) { shown = 3; yaw0 = h->yaw; bigo_rivals_set_policy(0, bigo_castshow_still, NULL); bigo_rivals_set_policy(1, bigo_castshow_still, NULL); bigo_rivals_set_policy(2, bigo_castshow_still, NULL); }
+            fx = -sinf(yaw0 * 0.0174533f); fz = -cosf(yaw0 * 0.0174533f);
+            if (!v->slot) bigo_rival_spawn_at(&g_bigo, &local_state, 0, 1 + (int)((now_ms / 24000u) % 5u), h->x + fx * 13.0f, h->y + 0.5f, h->z + fz * 13.0f, now_ms);
+            if (v->slot && !v->dead_ms) {
+                PlayerState *p = &local_state.players[v->slot]; v->moving = 0; v->order = 0; v->plan = t > 9.0f && t < 15.0f ? BIGO_PLAN_HUNT : BIGO_PLAN_ROAM; float a = (yaw0 + 180.0f) * 0.0174533f + (t - 3.0f) * (t < 6.0f ? 0.6f : 1.9f), d = 13.0f;
+                if (t > 3.0f && t < 9.0f) { p->x = h->x + sinf(a) * d; p->z = h->z + cosf(a) * d; p->vx = cosf(a) * 0.2f; p->vz = -sinf(a) * 0.2f; p->yaw = a * 57.29578f + 90.0f; cam_yaw = a * 57.29578f + 180.0f; }
+                else { p->vx = p->vz = 0; }
+                if (t > 11.0f && t < 15.0f && now_ms - v->ray_ms > 1600u) v->ray_ms = now_ms;
+                if (t > 15.0f && t < 18.0f && now_ms - v->raise_ms > 1500u) v->raise_ms = now_ms;
+                if (t > 18.5f) { p->health = 0; p->state = STATE_DEAD; }
+                last = now_ms;
+            }
+            (void)last;
+        }
         if (!shown && g_bigo.phase == BIGO_PHASE_PLAY && now_ms - g_bigo.start_ms > 200u && cast) {
             shown = 3;
             float fx = -sinf(h->yaw * 0.0174533f), fz = -cosf(h->yaw * 0.0174533f), rx = -fz, rz = fx, y = h->y + 0.5f;
@@ -12074,6 +12093,12 @@ void draw_player_3rd(PlayerState *p) {
         return;
     }
     if (witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_BIRD) { draw_crow(p); return; }
+    if (g_bigo_active && g_bigo.start_ms && witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_SCIENTIST) {      /* an enemy scientist: the founder's own (bigo_scientist_draw.c) */
+        int seat = bigo_rival_seat_of(&g_bigo, p->id), mode = p->state == STATE_DEAD ? 0 : outline_mode_for(p, WITNESS_AI_ROLE_SCIENTIST); float mark[3], rim[4] = { 0, 0, 0, 0 }, em = env_outline_emissive_scale();
+        bigo_client_strain_rgb(seat >= 0 ? g_bigo.rivals[seat].strain : 0, &mark[0], &mark[1], &mark[2]);
+        if (mode) { for (int i = 0; i < 3; i++) rim[i] = mark[i] * em; rim[3] = 1.0f; }
+        if (bigo_scientist_draw(&g_bigo, &local_state, p, 180.0f + norm_yaw_deg(witness_ai_move_yaw(p->id, p->yaw)), mark, rim, SDL_GetTicks())) return;
+    }
     if (rd_draw_corpse(p)) return; /* rigid-body ragdoll corpse of a citizen / the men / a zombie */
     float draw_yaw = norm_yaw_deg(witness_ai_move_yaw(p->id, p->yaw));   /* it faces where it walks */
     if (hero_is_tall(p) && p->state != STATE_DEAD) draw_yaw = you_yaw(p);
