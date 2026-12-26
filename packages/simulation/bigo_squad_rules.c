@@ -19,6 +19,8 @@ int ride_door_ms();
 int ride_out_ms();
 int ride_stuck_ms();
 int ride_long_ms();
+int ride_vain_ms();
+int ride_kerb_u();
 int ride_bail_pct();
 int ride_again_ms();
 int ride_keep();
@@ -227,6 +229,14 @@ int ride_stuck_ms(void) {
 
 int ride_long_ms(void) {
     return 40000;
+}
+
+int ride_vain_ms(void) {
+    return 6500;
+}
+
+int ride_kerb_u(void) {
+    return 15;
 }
 
 int ride_bail_pct(void) {

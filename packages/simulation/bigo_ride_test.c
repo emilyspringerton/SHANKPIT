@@ -48,7 +48,7 @@ static void load(void) {
     phys_set_scene(SCENE_CUSTOM_LEVEL);
 }
 static void hurt(ServerState *s, int slot, int amount, unsigned now) { (void)now; PlayerState *p = &s->players[slot]; p->health -= amount; if (p->health <= 0) { p->health = 0; p->state = STATE_DEAD; } }
-static int g_arcade;
+static int g_arcade, g_seen;      /* g_seen: they have you in sight (nobody walks in this test, so whoever got out at a kerb would never come round the house) */
 static void fresh(int kind, unsigned seed, float x, float z) {
     t += 60000u;
     bigo_city_init_kind(&C, seed, kind); bigo_city_build_at(&C, &L, x, z); load();
@@ -71,7 +71,7 @@ static void cars(void) {
 static void tick(void) {
     t += 16; H->health = 100; H->state = STATE_ALIVE;
     if (bigo_city_needs_refresh(&C, H->x, H->z)) { bigo_city_build_at(&C, &L, H->x, H->z); load(); }
-    cars(); witness_ai_zombies_tick(&S, t); bigo_run_tick(&R, &S, &C, t); R.xp = 0; R.next_men_ms += 0;
+    cars(); witness_ai_zombies_tick(&S, t); bigo_run_tick(&R, &S, &C, t); R.xp = 0; if (g_seen) { T.seen_ms = t; T.last_x = H->x; T.last_z = H->z; }
 }
 
 static int men(int afoot) { int n = 0; for (int i = 1; i < MAX_CLIENTS; i++) n += bigo_run_target_kind(&S, i) == 4 && (afoot < 0 || !S.players[i].in_vehicle == afoot); return n; }
@@ -108,6 +108,11 @@ static int kill_one(void) { for (int i = 1; i < MAX_CLIENTS; i++) if (bigo_run_t
 int main(void) {
     rally_rules_install(); phys_set_street_car_rules(street_car_pm);
     static const float at[4][2] = { { -104, 4 }, { 312, -620 }, { -520, 316 }, { 520, 936 } };
+    {   /* twenty calls from four places, two of them off the road: a yard, a car park. It goes to the kerb nearest to you, and is not still trying a minute later */
+        printf("== twenty calls ==\n"); int late = 0, short_ = 0; float sum = 0, most = 0; for (int q = 0; q < 20; q++) { int p = q % 4; fresh(BIGO_KIND_CLASSIC, (unsigned)story_city(), at[p][0], at[p][1]); for (int k = 0; k < 120 + q * 37; k++) tick();
+            witness_ai_spawn_the_men(&S, 0, 85, 15, H->x + 14, H->y, H->z + 6, t); tick(); tick(); kill_one(); Came w = wait_for(3, 60); late += w.first_s < 0 || w.first_s > 40; short_ += w.stopped > 135 || w.nearest_new > 135; sum += w.first_s; most = fmaxf(most, w.first_s); }
+        printf("  %.0f s on the whole, %.0f at the most\n", sum / 20, most); CHECK(!late && !short_, "%d late, %d let them out a long way off", late, short_);
+    }
     printf("== the founder's afternoon ==\n");
     for (int p = 0; p < 4; p++) {
         fresh(BIGO_KIND_CLASSIC, (unsigned)story_city(), at[p][0], at[p][1]); for (int k = 0; k < 120; k++) tick();
@@ -120,7 +125,8 @@ int main(void) {
         CHECK(w.born > 110 && !w.seen_born && w.nearest_new > 22, "nobody appears before your eyes: the car %.0f away, a Man %.0f", w.born, w.nearest_new);
         CHECK(T.heat >= 90 && T.stars == 1, "and nothing cooled on the way (%d)", T.heat);
         kill_one(); CHECK(T.stars == 1, "two dead is one wrench (%d, heat %d)", T.stars, T.heat); kill_one(); CHECK(T.stars == 2, "three dead is two (%d, heat %d)", T.stars, T.heat);
-        int up = 0; for (int k = 0; k < 6 && T.stars < 3; k++) { while (kill_one()) up++; w = wait_for(4, 60); }
+        g_seen = 1; int up = 0; for (int k = 0; k < 6 && T.stars < 3; k++) { while (kill_one()) up++; w = wait_for(3, 60); }
+        g_seen = 0;
         CHECK(T.stars >= 3, "and so on: %d wrenches after %d more", T.stars, up);
         for (int i = 1; i < MAX_CLIENTS; i++) if (bigo_run_target_kind(&S, i) == 4) { witness_ai_despawn_body(&S, i); R.person[i] = 0; } bigo_cars_foes_gone(&R, &S); R.men_due = 0; R.men_on = 0; R.next_men_ms = t; T.seen_ms = t; T.last_x = H->x; T.last_z = H->z; T.heat = 600;
         w = wait_for(6, 70); printf("            the hit squad: %d get out after %.0f s, %d vans, stopped at %.0f\n", w.got_out, w.first_s, w.vans, w.stopped);

@@ -51,7 +51,7 @@ int bigo_men_car_gap_ms(int);
 int bigo_men_car_kmh(int);
 int bigo_men_car_ram_pct(void);
 int street_car_men_van(void); int ride_call_ms(int level); int ride_van(int level, int n); int ride_seats(int van); int ride_come_u(void); int ride_kmh(int level); int ride_stop_u(void); int ride_near_u(void);
-int ride_door_ms(void); int ride_out_ms(void); int ride_stuck_ms(void); int ride_long_ms(void); int ride_bail_pct(void); int ride_again_ms(void); int ride_keep(void); int ride_keep_ms(void);   /* bigo_squad_rules.prn */
+int ride_door_ms(void); int ride_out_ms(void); int ride_stuck_ms(void); int ride_vain_ms(void); int ride_kerb_u(void); int ride_long_ms(void); int ride_bail_pct(void); int ride_again_ms(void); int ride_keep(void); int ride_keep_ms(void);   /* bigo_squad_rules.prn */
 
 #define CAR_KMH (0.5f / 0.016f * 3.6f)   /* units a tick -> km/h (rally_car.h: 0.5 m a unit, 16 ms a tick) */
 #define CAR_RIDE 2.0f                    /* wheel radius + clearance: where the body stands over the road */
@@ -495,7 +495,7 @@ static int foe_spawn(BigoRun *r, ServerState *s, const BigoCity *city, unsigned 
         p->health = bigo_men_hp(r->men_level) * 100 / (100 - bigo_car_soak_pct());   /* the bodywork is between you and him */
         c->foe[slot] = man;
         c->foe_stuck_ms[slot] = now_ms; c->foe_back_ms[slot] = c->foe_run_ms[slot] = 0;
-        if (ride) { c->ride[slot] = BIGO_RIDE_COMES; c->load[slot] = (signed char)load; c->ride_ms[slot] = c->ride_slow_ms[slot] = now_ms; c->rides_came++; return 1; }
+        if (ride) { c->ride[slot] = BIGO_RIDE_COMES; c->load[slot] = (signed char)load; c->ride_ms[slot] = c->ride_slow_ms[slot] = now_ms; c->ride_best_ms[slot] = 0; c->rides_came++; return 1; }
         if (!c->foes_came++) bigo_run_toast(r, now_ms, "THE MEN ARE DRIVING");
         return 1;
     }
@@ -517,15 +517,28 @@ static int step_out(BigoRun *r, ServerState *s, const BigoCity *city, int k, uns
     }
     return 0;
 }
+/* the kerb nearest to (x, z), when that is off the road: a car goes no further. 0: it is on it, or there is none */
+static int kerb(const BigoCity *city, float x, float z, float *kx, float *kz) {
+    float y, best = 1e9f; if (!city || !city->built || bigo_city_street_y(city, x, z, &y)) return 0;
+    float P = (float)city->pitch; int i = (int)floorf(x / P), j = (int)floorf(z / P);
+    for (int n = 0; n < 4; n++) {
+        int line = n < 2 ? i + n : j + n - 2; float qx = n < 2 ? (float)line * P : x, qz = n < 2 ? z : (float)line * P, d = fabsf(qx - x) + fabsf(qz - z);
+        if (d < best && bigo_street_tier(city, n < 2, line) != 0 && bigo_city_street_y(city, qx, qz, &y)) { best = d; *kx = qx; *kz = qz; }
+    }
+    return best < 1e8f;
+}
 static void ride_stop(BigoCars *c, int k, unsigned now_ms) { c->ride[k] = BIGO_RIDE_STOPS; c->ride_ms[k] = now_ms; c->ride_out_ms[k] = 0; }
 /* on the road: is this the place to get out? */
-static void ride_there(BigoRun *r, ServerState *s, int k, unsigned now_ms) {
+static void ride_there(BigoRun *r, ServerState *s, const BigoCity *city, int k, unsigned now_ms) {
     BigoCars *c = &r->cars; const BuggyState *b = &s->buggies[k]; const PlayerState *h = &s->players[0]; int blind = r->story.on && r->story.blind, mine = bigo_cars_driven(s);
     float dx = (blind ? r->story.last_x : h->x) - b->x, dz = (blind ? r->story.last_z : h->z) - b->z, d = sqrtf(dx * dx + dz * dz);
     if (bigo_cars_kmh(b) > 7) c->ride_slow_ms[k] = now_ms;
     if (b->health * 100 < bigo_cars_hull(b) * ride_bail_pct() || !c->foe[k]) { ride_stop(c, k, now_ms); return; }
     if (now_ms - c->ride_slow_ms[k] > (unsigned)ride_stuck_ms() && d < 170.0f) { ride_stop(c, k, now_ms); return; }
     if (!blind && mine >= 0 && bigo_cars_kmh(&s->buggies[mine]) > 22 && now_ms - c->ride_ms[k] < 3u * (unsigned)ride_long_ms()) return;      /* you drive: so do they, for as long as you do */
+    float kx, kz; if (kerb(city, b->x + dx, b->z + dz, &kx, &kz)) { float ex = kx - b->x, ez = kz - b->z, e = sqrtf(ex * ex + ez * ez); if (e < (float)ride_kerb_u()) { ride_stop(c, k, now_ms); return; } }
+    if (!c->ride_best_ms[k] || d < c->ride_best[k] - 6.0f) { c->ride_best[k] = d; c->ride_best_ms[k] = now_ms; }
+    else if (now_ms - c->ride_best_ms[k] > (unsigned)ride_vain_ms() && d < 130.0f) { ride_stop(c, k, now_ms); return; }
     int sees = !blind && witness_ai_clear_between(&s->players[c->foe[k]], h);
     if (d < (float)(sees ? ride_stop_u() : ride_near_u()) || (now_ms - c->ride_ms[k] > (unsigned)ride_long_ms() && d < 200.0f)) ride_stop(c, k, now_ms);
 }
@@ -556,7 +569,7 @@ void bigo_rides_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned 
             continue;
         }
         if (foe_calm(r)) { if (!c->foe[k]) { c->ride[k] = BIGO_RIDE_STANDS; c->ride_ms[k] = now_ms; c->load[k] = 0; } continue; }      /* they have lost you: he drives off with them */
-        if (c->ride[k] == BIGO_RIDE_COMES) { ride_there(r, s, k, now_ms); continue; }
+        if (c->ride[k] == BIGO_RIDE_COMES) { ride_there(r, s, city, k, now_ms); continue; }
         if (!c->ride_out_ms[k]) { if (bigo_cars_kmh(b) > 7 && now_ms - c->ride_ms[k] < 3000u) continue; c->ride_out_ms[k] = now_ms + (unsigned)ride_door_ms(); }
         if ((int)(now_ms - c->ride_out_ms[k]) < 0) continue;
         c->ride_out_ms[k] = now_ms + (unsigned)ride_out_ms();
@@ -585,18 +598,19 @@ static void foe_drive(BigoRun *r, ServerState *s, const BigoCity *city, int k, u
     }
     /* where to: along the streets, then straight at you with a little lead; to where you were, when that is all they know */
     float tox = h->x, toy = h->y, toz = h->z; int blind = r->story.on && r->story.blind; if (blind) { tox = r->story.last_x; toy = r->story.last_y; toz = r->story.last_z; }
-    int calm = foe_calm(r);
+    int calm = foe_calm(r), mine_ = bigo_cars_driven(s);
     if (calm) { float ax = b->x - h->x, az = b->z - h->z, al = sqrtf(ax * ax + az * az); if (al < 1.0f) { ax = fx; az = fz; al = 1.0f; } tox = b->x + ax / al * 260.0f; toz = b->z + az / al * 260.0f; toy = b->y; blind = 1; }
+    int by_road = 0; if (c->ride[k] == BIGO_RIDE_COMES && !calm && mine_ < 0) { float kx, kz; if (kerb(city, tox, toz, &kx, &kz)) { tox = kx; toz = kz; by_road = 1; } }
     float hd = sqrtf((tox - b->x) * (tox - b->x) + (toz - b->z) * (toz - b->z));
-    float hvx = blind ? 0 : h->vx, hvz = blind ? 0 : h->vz;
+    float hvx = blind || by_road ? 0 : h->vx, hvz = blind ? 0 : h->vz;
     int mine = bigo_cars_driven(s);
     if (mine >= 0 && !blind) { hvx = s->buggies[mine].vx; hvz = s->buggies[mine].vz; }
     float speed = sqrtf(b->vx * b->vx + b->vz * b->vz), lead = speed > 0.1f ? hd / speed * 0.6f : 0.0f;
     if (lead > 40.0f) lead = 40.0f;
     float gx = tox + hvx * lead, gz = toz + hvz * lead, want = calm ? 45.0f : (float)(riding(c, k) && mine < 0 ? ride_kmh(r->men_level) : bigo_men_car_kmh(r->men_level));
-    if (riding(c, k) && mine < 0 && !calm) { float to = hd - (float)ride_stop_u(), slow = 24.0f + (to > 0 ? to : 0) * 0.9f; if (want > slow) want = slow; }      /* it does not come sliding in */
+    if (riding(c, k) && mine < 0 && !calm) { float to = hd - (by_road ? 0.0f : (float)ride_stop_u()), slow = 24.0f + (to > 0 ? to : 0) * 0.9f; if (want > slow) want = slow; }      /* it does not come sliding in */
     float wx, wz;
-    int routed = city && city->built && hd > 45.0f && bigo_city_route(city, b->x, b->y, b->z, tox, toy, toz, &wx, &wz);
+    int routed = city && city->built && hd > (by_road ? 12.0f : 45.0f) && bigo_city_route(city, b->x, b->y, b->z, tox, toy, toz, &wx, &wz);
     if (routed) {
         float nx, nz, tx = wx - b->x, tz = wz - b->z, td = sqrtf(tx * tx + tz * tz);
         gx = wx; gz = wz;

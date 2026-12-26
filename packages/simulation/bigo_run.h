@@ -167,7 +167,8 @@ typedef struct {
     /* a squad on its way (2026-12-25): what its car is doing, who sits in it beside the driver, and since when */
     unsigned char ride[MAX_BUGGIES];            /* BIGO_RIDE_* */
     signed char load[MAX_BUGGIES], left[MAX_BUGGIES];   /* still in it; got out of it already */
-    unsigned ride_ms[MAX_BUGGIES], ride_out_ms[MAX_BUGGIES], ride_slow_ms[MAX_BUGGIES];
+    unsigned ride_ms[MAX_BUGGIES], ride_out_ms[MAX_BUGGIES], ride_slow_ms[MAX_BUGGIES], ride_best_ms[MAX_BUGGIES];
+    float ride_best[MAX_BUGGIES];                      /* how near it has got to you, and since when it has not got nearer */
     unsigned call_ms, foot_until_ms, landed_ms; /* the next cars set off then (0: none called); no road to you: they walk, until; the last car that let them out */
     float landed_x, landed_z;
     int rides_came, rides_landed, call_tries;

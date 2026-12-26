@@ -1,5 +1,8 @@
 ## 2026-12-26
 
+- fix(bigo): **The Men's car got stuck when you were off the road.** With you in a yard or a car park its last leg went straight at you through the block, ended at a house corner, and went to and fro there until they gave up, up to 51 s
+  after the call and nowhere near you. It drives to the kerb nearest to you now and they walk in from there (seen in the client: eight to ten seconds more). A car that has not got any nearer for 6.5 s lets them out where it is. Twenty calls from four places:
+  19 s on the whole, 31 at the most. This is also what had turned `make test-bigo-ride` red in CI.
 - feat(bigo): **tigersharks.** The founder's second model of the night (`tigershark_rigged.glb`): a shark on two legs, wrapped hands, claws, a tail. The enemy scientists made them. `docs2/specs/BIGO_TIGERSHARK.md`.
   - ARCADE: the second scientist of a run brings one, and every other one after him. It stands between you and him; near either of them it comes for you, a bite that carries it fifteen units, two claws, a jump kick with
     a ring on the ground where it will come down, over the roof if a house stands between you. Backing away from the bite does not help, one step aside does. It is a little faster than your sprint until it is out of breath. After each attack it goes round you, side on: **the gills count three times**, its back half. Kill him first and nobody holds it.
