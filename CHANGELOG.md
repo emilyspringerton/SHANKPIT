@@ -1,5 +1,6 @@
 ## 2026-12-25
 
+- fix(bigo, STORY): **killing one of The Men throws wrenches again, and they do not fall off you in seconds.** Founder: "revert the change you made about making killing one of the men give less wrench response ... my wrenches went down super fast way too fast". One of them is worth 90 again (it had been 50 for a day): three dead is two wrenches, six is three. It cools after ten seconds of nobody seeing you (it was 4.5) and at 5 to 13 a second (it was 20 to 36): about half a minute to a wrench.
 - fix(bigo, STORY): **The Men's cars know when it is over.** One of them went on driving after you had died and woken up, into your bedroom. They are gone when you wake up, and so are the dogs that hunted you; when they lose you, or your car has new paint, the ones on the road drive away and are gone once you do not see them.
 - fix(bigo, STORY): **they do come by car at four and five wrenches.** Citizens and The Men share sixteen places, and by day the street was so full that their drivers found none.
 - fix(bigo, STORY): the helicopter's and BIG RIG's bars stand under the wrenches, not over them.

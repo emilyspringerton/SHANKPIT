@@ -411,7 +411,7 @@ int story_crime(int what __attribute__((unused))) {
     return 90;
     } else {
     if ((what == 1)) {
-    return 50;
+    return 90;
     } else {
     if ((what == 2)) {
     return 70;
@@ -467,11 +467,11 @@ int story_stars(int heat __attribute__((unused))) {
 }
 
 int story_cool_after_ms(void) {
-    return 4500;
+    return 10000;
 }
 
 int story_cool(int stars __attribute__((unused))) {
-    return (16 + (4 * stars));
+    return (3 + (2 * stars));
 }
 
 int story_blind_after_ms(void) {
