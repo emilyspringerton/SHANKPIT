@@ -208,6 +208,7 @@ static int g_scientists[WITNESS_AI_OWNERS_MAX + 1];   /* by owner: the player sl
 static int g_rig, g_duck;                             /* BIG_O's bosses: their slots, 0 = none */
 static int g_hounds[WITNESS_AI_HOUNDS_MAX];           /* and The Men's robot dogs */
 static int g_raptors[WITNESS_AI_RAPTORS_MAX];         /* and what hatched */
+static int g_heli;                                    /* The Men's helicopter */
 #define WAI_SHOTS 32
 static WitnessManShot g_shots[WAI_SHOTS];
 static int g_shot_head, g_shot_n;
@@ -481,7 +482,7 @@ void witness_ai_reset(unsigned int seed, unsigned int now_ms) {
     memset(g_ai_killed, 0, sizeof g_ai_killed);
     memset(g_scientists, 0, sizeof g_scientists);
     g_rig = g_duck = 0;
-    memset(g_hounds, 0, sizeof g_hounds); memset(g_raptors, 0, sizeof g_raptors);
+    memset(g_hounds, 0, sizeof g_hounds); memset(g_raptors, 0, sizeof g_raptors); g_heli = 0;
     for (int k = 0; k <= WITNESS_AI_OWNERS_MAX; k++) g_horde_orders[k] = (WaiHordeOrder){ -1, 0.0f, 0.0f };
     g_target_all = -1;
     g_have_last_sim_tick = 0;
@@ -646,6 +647,7 @@ int witness_ai_role_for_player(int player_id) {
     if (player_id > 0 && g_duck == player_id) return WITNESS_AI_ROLE_DUCK;
     for (int k = 0; k < WITNESS_AI_HOUNDS_MAX; k++) if (player_id > 0 && g_hounds[k] == player_id) return WITNESS_AI_ROLE_HOUND;
     for (int k = 0; k < WITNESS_AI_RAPTORS_MAX; k++) if (player_id > 0 && g_raptors[k] == player_id) return WITNESS_AI_ROLE_RAPTOR;
+    if (player_id > 0 && g_heli == player_id) return WITNESS_AI_ROLE_HELI;
     return WITNESS_AI_ROLE_NONE;
 }
 
@@ -728,6 +730,7 @@ static void deactivate_managed_player(ServerState *s, int player_id) {
     if (g_duck == player_id) g_duck = 0;
     for (int k = 0; k < WITNESS_AI_HOUNDS_MAX; k++) if (g_hounds[k] == player_id) g_hounds[k] = 0;
     for (int k = 0; k < WITNESS_AI_RAPTORS_MAX; k++) if (g_raptors[k] == player_id) g_raptors[k] = 0;
+    if (g_heli == player_id) g_heli = 0;
     if (s && player_id > 0 && player_id < MAX_CLIENTS) s->players[player_id].active = 0;
 }
 
@@ -781,6 +784,14 @@ int witness_ai_spawn_raptor(ServerState *s, float x, float y, float z) {
     init_bot_player(s, slot, x, y, z);
     s->players[slot].current_weapon = 0;
     return g_raptors[k] = slot;
+}
+int witness_ai_spawn_heli(ServerState *s, float x, float y, float z) {
+    if (!s || g_heli) return -1;
+    int slot = find_free_player_slot(s);
+    if (slot < 0) return -1;
+    init_bot_player(s, slot, x, y, z);
+    s->players[slot].current_weapon = 0;
+    return g_heli = slot;
 }
 void witness_ai_despawn_body(ServerState *s, int player_id) { deactivate_managed_player(s, player_id); }
 void witness_ai_hold(int player_id, unsigned int until_ms) {
@@ -1658,6 +1669,18 @@ static void wai_man_hunt(ServerState *s, WitnessAiCitizen *man, PlayerState *mp,
     mp->in_fwd = 0.95f;
 }
 
+/* two of them do not stand in one place: each gives a little, unless there is a wall */
+static void wai_men_apart(ServerState *s, const WitnessAiCitizen *man, PlayerState *mp) {
+    if (man->hide > 1 || !mp->on_ground) return;
+    for (int i = 0; i < WITNESS_AI_MAX_CITIZENS; i++) {
+        const WitnessAiCitizen *o = &g_citizens[i]; if (o == man || !o->active || o->dead_ms || o->brain.archetype != NPC_ARCHETYPE_THE_MEN) continue;
+        const PlayerState *q = &s->players[o->player_id]; if (q->state == STATE_DEAD || q->in_vehicle || fabsf(q->y - mp->y) > 4.0f) continue;
+        float dx = mp->x - q->x, dz = mp->z - q->z, d = sqrtf(dx * dx + dz * dz), room = 3.0f; if (d >= room) continue;
+        if (d < 0.05f) { float a = (float)man->player_id * 2.4f; dx = sinf(a); dz = cosf(a); d = 1.0f; }
+        float k = 0.16f * (1.0f - (d < room ? d : room) / room) + 0.03f, x = mp->x + dx / d * k, z = mp->z + dz / d * k, wide = 1.0f / d;
+        if (!wai_point_blocked(x + dx * wide, mp->y, z + dz * wide)) { mp->x = x; mp->z = z; }
+    }
+}
 static int wai_heading_clear(const PlayerState *p, float yaw_deg, float look) {
     float r = yaw_deg * 0.0174533f;
     float sx = sinf(r), cz = cosf(r);
@@ -2994,7 +3017,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
         }
 
         if (g_orders_on) mp->in_strafe = 0.0f;
-        if (g_orders_on && g_orders.hunt && hero_live) { wai_man_hunt(s, man, mp, now_ms); continue; }
+        if (g_orders_on && g_orders.hunt && hero_live) { wai_man_hunt(s, man, mp, now_ms); if (g_orders.together) wai_men_apart(s, man, mp); continue; }
         if (man->hide) wai_man_unhides(man, mp, now_ms);
 
         int target_ci = -1;

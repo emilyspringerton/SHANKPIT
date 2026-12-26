@@ -213,6 +213,7 @@ static void heat_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt) {
         float dx = s->buggies[k].x - h->x, dz = s->buggies[k].z - h->z, far_ = t->blind ? (float)story_men_eyes(phase_of(s), 1) : 75.0f;
         seen = dx * dx + dz * dz < far_ * far_ && witness_ai_clear_between(&s->players[r->cars.foe[k]], h);
     }
+    if (r->heli.sees && bigo_heli_up(&r->heli)) seen = 1;                               /* or it is over your head */
     if (r->hounds.scent) seen = 1;                                                      /* or their dogs smell you: neither the dark nor a wall is any help */
     if (seen && t->stars > 0) { t->seen_ms = now_ms; t->last_x = h->x; t->last_y = h->y; t->last_z = h->z; }
     unsigned lost = now_ms - t->seen_ms;
@@ -287,7 +288,7 @@ void bigo_story_wake(BigoRun *r, ServerState *s, int died, unsigned now_ms) {
     h->x = t->home_x; h->y = t->home_y; h->z = t->home_z; h->yaw = t->home_yaw;
     r->hero_hp_last = -1; r->phase = BIGO_PHASE_PLAY; r->last_tick_ms = 0; r->men_due = 0; r->men_squads = 0;
     r->frost_until_ms = r->rot_until_ms = 0; r->borrowed_until_ms = 0;
-    quiet_street(r, s); bigo_raptors_clear(r, s); r->raptors.next_ms = 0; park_yours(r, s);
+    quiet_street(r, s); bigo_raptors_clear(r, s); r->raptors.next_ms = 0; bigo_heli_clear(r, s); park_yours(r, s);
     t->next_look_ms = 0; t->open = 0;
 }
 

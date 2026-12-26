@@ -1,4 +1,12 @@
 ## 2026-12-25
+- feat(bigo): **from four wrenches on they have a helicopter.** Founder: "give the helicopter a gatling gun like the big rig has that shows where he is shooting and similar indicator for oncoming missiles". `docs2/specs/BIGO_HELICOPTER.md`.
+  - **Its gun is a ring on the ground that walks after you**, slower than you do; it starts short of you, and winds up for a second first.
+  - **Its missiles each have a ring before they leave**, closing while they fly, and a mark at the sights: which side, how long. Two of them, four at five wrenches: one where you are, one where you are going.
+  - It goes round you as low as the houses let it and still see you; put a wall between you and it has to find another place. In STORY, when they have lost you, it looks for you with a light.
+  - Any gun brings it down, rockets best; the glass and the tail rotor are its head. It comes down spinning, and that is an explosion too. Shield packs beside the wreck, the rocket launcher if you have none, $650 in STORY. A bar, a dot on the map, an arrow when it is behind you.
+  - **Five wrenches is everything:** eight of the hit squad, three cars, dogs, and a helicopter with a quicker gun and four missiles.
+  - It is on the tape. `make test-bigo-heli` (new, in CI): every kind of city. Debug view: `SHANKPIT_BIGO_HELI=4`.
+- fix(bigo): two of The Men no longer stand in one place; a grenade's fireball no longer fills the whole screen when you are a few steps from it.
 - feat(bigo): **The Men fight as a squad, and from three wrenches on they send the hit squad.** Founder: "3 wrenches should be like a hit squad like a swat team / even the 1 and 2 wrench response .... more like the squad of commandos from half life 1 or 2". `docs2/specs/BIGO_SQUADS.md`.
   - **One head for all of them** (`bigo_squad.c`): only two of them fire at once (three from four wrenches on); the others come round you left and right, get behind things, change magazines, come nearer by halves while the rest cover them. Bursts, and never twice from one spot.
   - **They throw grenades** at somebody who sits still or stays behind something. A ring on the ground shows where and how long, a mark at the sights shows the side. They run from yours.

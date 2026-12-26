@@ -54,7 +54,7 @@ static float walls[24][6]; static int wall_n;
 static void flat(void) {      /* a yard with whatever walls[] says in it */
     static float a[6][32], c[32]; static int m[32]; int n = 0; a[0][0] = 0; a[1][0] = -5; a[2][0] = 0; a[3][0] = 1600; a[4][0] = 10; a[5][0] = 1600; c[0] = 1; n = 1;
     for (int i = 0; i < wall_n; i++, n++) { for (int k = 0; k < 6; k++) a[k][n] = walls[i][k]; c[n] = 1; }
-    memset(&C, 0, sizeof C); phys_set_custom_level(a[0], a[1], a[2], a[3], a[4], a[5], c, c, c, m, n, 1, 40); phys_set_scene(SCENE_CUSTOM_LEVEL);
+    memset(&C, 0, sizeof C); phys_set_custom_level(a[0], a[1], a[2], a[3], a[4], a[5], c, c, c, m, n, 1, 40); { static float o[3][32]; static unsigned char rp[32]; phys_set_custom_level_orient(o[0], o[1], o[2], rp, n); phys_set_custom_level_terrain(NULL, 0, 0, 0, 0, 0); } phys_set_scene(SCENE_CUSTOM_LEVEL);
 }
 static void wall(float x, float y, float z, float w, float h, float d) { const float v[6] = { x, y, z, w, h, d }; memcpy(walls[wall_n++], v, sizeof v); }
 /* kind -1: the yard */
@@ -195,6 +195,11 @@ int main(int argc, char **argv) {
         CHECK(most <= squad_slots(lv) + 1 && most >= 1, "level %d: at most %d with a rifle inside two thirds of a second, %d may", lv, most, squad_slots(lv)); CHECK(others > 200, "level %d: while the others go round (%d)", lv, others);
     }
 
+    printf("== not in one place ==\n");
+    {
+        wall_n = 0; fresh(-1, 15, 5); tick(5); for (int k = 0; k < 8; k++) one_of_them(20.0f, 50.0f); int on_top = 0, n = 0; for (int i = 0; i < 900; i++) { ME->health = 100; ME->shield = 100; ME->state = STATE_ALIVE; tick(5); if (i > 180) for (int a = 0; a < SQUAD_MAX; a++) for (int b = a + 1; b < SQUAD_MAX; b++) if (Q.man[a].slot && Q.man[b].slot) { const PlayerState *p = &local_state.players[Q.man[a].slot], *q = &local_state.players[Q.man[b].slot]; n++; on_top += hypotf(p->x - q->x, p->z - q->z) < 1.0f; } }
+        CHECK(on_top * 100 < n, "eight out of one spot: %d of %d times two of them stood in each other", on_top, n);
+    }
     printf("== the radio ==\n");
     {
         wall_n = 0; fresh(-1, 21, 2); tick(2); for (int k = 0; k < 4; k++) one_of_them((float)(k * 7 - 10), 60.0f); unsigned last = 0; int n = 0, close_ = 0, seen[SAY_COUNT] = { 0 };

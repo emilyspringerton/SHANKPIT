@@ -154,9 +154,9 @@ static int choose_fight(const BigoRun *r, const ServerState *s, int k) {
     const PlayerState *h = &s->players[0];
     float leash = (float)bigo_brood_leash_m(c->strain);
     int best = -1, top = 0;
-    if (r->mark) return r->mark;   /* the GRAVEDIGGER points, all of yours go */
+    if (r->mark && r->mark != r->heli.slot) return r->mark;   /* the GRAVEDIGGER points, all of yours go */
     for (int i = 1; i < MAX_CLIENTS; i++) {
-        int kind = bigo_run_target_kind(s, i), on = 0;
+        int kind = bigo_run_target_kind(s, i), on = 0; if (kind == 9) kind = 0;
         if (!kind || kind == 3) continue;
         const PlayerState *q = &s->players[i];
         float hero = d2(q->x, q->z, h->x, h->z);
@@ -192,7 +192,7 @@ float bigo_horde_step(BigoRun *r, ServerState *s, const BigoCity *city, int k, u
     if ((d2(c->x, c->z, h->x, h->z) > 130.0f * 130.0f || c->stuck > 25) && bigo_sea_dry(city, h->x + 4.0f, h->z)) {   /* left behind, or walled in: up again at your side */
         c->x = h->x + 4.0f; c->z = h->z; c->y = h->y; c->target = -1; c->stuck = 0; c->think_ms = 0;
     }
-    if (c->target > 0) { int kind = bigo_run_target_kind(s, c->target); if (!kind || kind == 3) { c->target = -1; c->think_ms = 0; } }
+    if (c->target > 0) { int kind = bigo_run_target_kind(s, c->target); if (!kind || kind == 3 || kind == 9) { c->target = -1; c->think_ms = 0; } }
     float x, z, wx, wz;
     if (now_ms >= c->think_ms) {
         c->think_ms = now_ms + LOOK_MS + (unsigned)(k % 5) * 9u;

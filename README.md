@@ -180,8 +180,9 @@ The same engine, city and fighting as ARCADE below, without the run: no draft, n
 - **Traffic:** people drive about, up to four near you by day. They stop for you and honk. **F** beside one that is slow or standing takes the
   car and leaves them in the road (`packages/simulation/bigo_traffic.c`, `make test-bigo-traffic`).
 - **Heat:** five wrenches under the clock. Killing people, blowing up cars and pumps and shooting in earshot fill them, and The Men
-  come, as a squad: three at one wrench, four at two, the hit squad (six, in helmets, one with a shield) at three, eight at five, and cars and dogs from
-  two on. They have to see you: what is in front of them, 62 units off on foot, 44 in a car, 30 crouched, less
+  come, as a squad: three at one wrench, four at two, the hit squad (six, in helmets, one with a shield) at three, eight at five; cars and dogs from
+  two on, and at four **a helicopter**: its gun is a ring that walks after you, each of its missiles has a ring where it will land
+  (`docs2/specs/BIGO_HELICOPTER.md`). They have to see you: what is in front of them, 62 units off on foot, 44 in a car, 30 crouched, less
   at night. Under the wrenches it says whether they do, and the map shows what each of them sees and where they are searching. Out of
   sight they search where they last saw you, nobody new comes, and the wrenches blink, then go out.
 - **The dead** notice you with their eyes (13 units by day, 18 at dusk, 24 at night; about half that when you stand still or crouch, less
@@ -488,7 +489,7 @@ silence you").** Heat, stars, witnesses and the crows' eyes are gone. Nothing yo
   the others go round you, get behind things to change magazines, come nearer while the rest cover them, and run in with a shotgun. Sit still and one throws
   a grenade: a ring shows where. They run from yours. What they do they say, over the radio, and the words stand over their heads. From the third
   minute (three wrenches in STORY) it is the hit squad: plates and helmets, a shield (go round it, or blow it up), breachers, a red light that stops moving just
-  before the shot. A zombie has about 60 health; one of The Men 170 at first, up to 420 later.
+  before the shot. After four and a half minutes (four wrenches) a helicopter comes with them. A zombie has about 60 health; one of The Men 170 at first, up to 420 later.
 - **They are enemies like the rest:** your pack, your zombies and your Ultimates go for them, frost slows them, Glacial Prison holds them.
   One pays 8 to 16 XP and 25 Flow. They used to be left alone by the pack.
 - **Citizens** walk the streets, wait for a taxi, and are pirates for now, all of them one kind of person (`citizen_avatar.h`, PARENA

@@ -153,6 +153,15 @@ static const TapeField SQUAD[] = { I(slot), I(kit), I(job), I(say), MS(say_ms), 
 #define S SquadNade
 static const TapeField NADE[] = { I(on), AT(x), AT(y), AT(z), PUT(to_x), PUT(to_y), PUT(to_z), MS(blow_ms), MS(thrown_ms), I(rests), I(bounces) };
 #undef S
+#define S BigoHeli
+static const TapeField HELI[] = {
+    AT(x), AT(y), AT(z), ANG(yaw), ANG(pitch), ANG(bank), AT(aim_x), AT(aim_y), AT(aim_z), AT(spot_x), AT(spot_y), AT(spot_z), I(hp), I(rounds), I(act), MS(act_ms),
+    I(state), I(slot), I(max_hp), I(level), I(sees), I(lit), MS(state_ms), MS(hurt_ms), MS(dead_ms), I(launched), I(came), I(killed),
+};
+#undef S
+#define S HeliBolt
+static const TapeField BOLT[] = { I(on), AT(x), AT(y), AT(z), PUT(x0), PUT(y0), PUT(z0), PUT(to_x), PUT(to_y), PUT(to_z), MS(t0), MS(t1) };
+#undef S
 #define S BigoFare
 static const TapeField FARE[] = { AT(x), AT(y), AT(z), ANG(yaw), SH(back), I(ms), I(state), I(tier), I(look), I(glad), PUT(stand_x), PUT(stand_y), PUT(stand_z), PUT(ring_x), PUT(ring_z), PUT(to_x), PUT(to_y), PUT(to_z), I(metres) };
 #undef S
@@ -187,13 +196,13 @@ static const TapeField RUN[] = {
     I(launcher), I(launcher_drop.strain), PUT(launcher_drop.x), PUT(launcher_drop.y), PUT(launcher_drop.z), SHS(climbed_ms), INTS(card_used, BIGO_CARD_COUNT),
     MS(freeze_until_ms), MS(will_until_ms), I(will_tier), I(will_hp), I(bugs_spawned), I(bugs_killed), I(bug_molts), I(bug_meals), I(risen),
     INTS(shots, BIGO_SHOT_KINDS), I(clone_bites), I(crates), I(shrines), I(fx_head), MS(toast_until_ms), I(packs_dropped), I(packs_taken), PUT(pack_x), PUT(pack_y), PUT(pack_z),
-    I(music_going), I(music_chase), I(men_level), I(men_on), I(men_due), I(men_squads), I(citizens_killed), I(men_killed), I(men_shots), I(hp_men), I(squad.threw), I(squad.clangs), I(squad.broke), MS(rig_hit_ms), MS(duck_hit_ms), I(legend),
+    I(music_going), I(music_chase), I(men_level), I(men_on), I(men_due), I(men_squads), I(citizens_killed), I(men_killed), I(men_shots), I(hp_men), I(squad.threw), I(squad.clangs), I(squad.broke), MS(rig_hit_ms), MS(duck_hit_ms), MS(heli_hit_ms), I(legend),
     { "cars_rammed", offsetof(S, cars.rammed), 0, TAPE_I32, 0, 0, 0 }, { "cars_wrecked", offsetof(S, cars.wrecked), 0, TAPE_I32, 0, 0, 0 },
     { "toast", offsetof(S, toast), 0, TAPE_U8, 0, 0, 80 },
 };
 #undef S
 #define N(a) (int)(sizeof a / sizeof *a)
-enum { T_HERO, T_BODY, T_CAR, T_SHOT, T_RUN, T_ALLY, T_BUG, T_RIVAL, T_STRAND, T_LUMP, T_THROW, T_TOSS, T_FX, T_PACK, T_SCENT, T_SKY, T_RIG, T_DUCK, T_EGG, T_SPIT, T_TAXI, T_FARE, T_ISLE, T_HOUND, T_RAPTOR, T_SQUAD, T_NADE, T_ALL };
+enum { T_HERO, T_BODY, T_CAR, T_SHOT, T_RUN, T_ALLY, T_BUG, T_RIVAL, T_STRAND, T_LUMP, T_THROW, T_TOSS, T_FX, T_PACK, T_SCENT, T_SKY, T_RIG, T_DUCK, T_EGG, T_SPIT, T_TAXI, T_FARE, T_ISLE, T_HOUND, T_RAPTOR, T_SQUAD, T_NADE, T_HELI, T_BOLT, T_ALL };
 static const TapeTable TABLES[T_ALL] = {
     { "hero", 1, 1, HERO, N(HERO), NULL },             { "body", MAX_CLIENTS, 0, BODY, N(BODY), "active" },
     { "car", MAX_BUGGIES, 0, CAR, N(CAR), "active" },  { "shot", MAX_PROJECTILES, 0, SHOT, N(SHOT), "active" },
@@ -210,6 +219,7 @@ static const TapeTable TABLES[T_ALL] = {
     { "isle", 1, 0, ISLE, N(ISLE), NULL },             { "hound", BIGO_HOUNDS_MAX, 0, HOUND, N(HOUND), "state" },
     { "raptor", BIGO_RAPTORS_MAX, 0, RAPTOR, N(RAPTOR), "state" },
     { "squad", SQUAD_MAX, 0, SQUAD, N(SQUAD), "slot" }, { "nade", SQUAD_NADES, 0, NADE, N(NADE), "on" },
+    { "heli", 1, 0, HELI, N(HELI), "state" }, { "bolt", HELI_BOLTS, 0, BOLT, N(BOLT), "on" },
 };
 enum { E_BUILT, E_HIT, E_BLAST, E_BOOM, E_TOOK, E_REFLUX, E_ALL };
 #define P TAPE_PLACE
@@ -346,6 +356,8 @@ void bigo_tape_world(const ServerState *s, const BigoRun *r, const BigoCity *c, 
     for (int i = 0; i < BIGO_RAPTORS_MAX; i++) ROW(T_RAPTOR, i, &r->raptors.one[i], NULL);
     for (int i = 0; i < SQUAD_MAX; i++) ROW(T_SQUAD, i, &r->squad.man[i], NULL);
     for (int i = 0; i < SQUAD_NADES; i++) ROW(T_NADE, i, &r->squad.nade[i], NULL);
+    ROW(T_HELI, 0, &r->heli, NULL);
+    for (int i = 0; i < HELI_BOLTS; i++) ROW(T_BOLT, i, &r->heli.bolt[i], NULL);
 #undef ROW
     if (r->phase != BIGO_PHASE_DEAD) R.dead_ms = 0; else if (!R.dead_ms) R.dead_ms = R.now_ms;
     if (o->failed) { bigo_tape_stop(r, BIGO_TAPE_DISK); return; }
@@ -446,7 +458,7 @@ int bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoC
         p->id = i;
         if (p->current_weapon < 0 || p->current_weapon >= MAX_WEAPONS) p->current_weapon = 0;
         if (!i) continue;
-        if (m.is.role1 < 0 || m.is.role1 > WITNESS_AI_ROLE_RAPTOR + 1) m.is.role1 = 0;
+        if (m.is.role1 < 0 || m.is.role1 > WITNESS_AI_ROLE_HELI + 1) m.is.role1 = 0;
         if (m.is.strain < 0 || m.is.strain >= BIGO_STRAINS) m.is.strain = 0;
         if (m.is.cls < 0 || m.is.cls >= ZCLASS_COUNT) m.is.cls = 0;
         *witness_ai_puppet(i) = m.is;
@@ -519,6 +531,12 @@ int bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoC
         if (m->say < 0 || m->say >= SAY_COUNT) m->say = 0;
     }
     for (int i = 0; i < SQUAD_NADES; i++) { SquadNade *g = &r->squad.nade[i]; ROW(T_NADE, i, g, NULL); if (g->on < 0 || g->on > 2) g->on = 0; }
+    ROW(T_HELI, 0, &r->heli, NULL);
+    if (r->heli.state < 0 || r->heli.state > HELI_WRECK) r->heli.state = HELI_NONE;
+    if (r->heli.slot < 0 || r->heli.slot >= MAX_CLIENTS) r->heli.slot = 0;
+    if (r->heli.act < 0 || r->heli.act > HELI_MISSILES) r->heli.act = HELI_FLIES;
+    if (r->heli.level < 1 || r->heli.level > 5) r->heli.level = 4;
+    for (int i = 0; i < HELI_BOLTS; i++) { HeliBolt *b = &r->heli.bolt[i]; ROW(T_BOLT, i, b, NULL); if (b->on && (int)(b->t1 - b->t0) <= 0) b->on = 0; }
 #undef ROW
     return !tape_in_over(&Q);
 }

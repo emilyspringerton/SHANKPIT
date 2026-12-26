@@ -10,6 +10,7 @@
 #include "bigo_hound_draw.h"
 #include "bigo_raptor_draw.h"
 #include "bigo_squad_draw.h"
+#include "bigo_heli_draw.h"
 #include "bigo_taxi_draw.h"
 #include "../../../packages/ui/lang.h"
 #include "../../../packages/simulation/bigo_rivals.h"
@@ -447,6 +448,7 @@ void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float
     bigo_hounds_draw(r, now_ms);
     bigo_raptors_draw(r, now_ms);
     if (g_draw_state) bigo_squad_draw(r, g_draw_state, c, now_ms);
+    bigo_heli_draw(&r->heli, now_ms); { int ph = g_draw_state ? (int)day_night_clock_phase(&g_draw_state->story_clock) : 1; bigo_heli_draw_air(&r->heli, c, ph == 3 ? 1.0f : ph == 1 ? 0.0f : 0.45f, now_ms); }
     /* the pack's shots and the ultimates */
     glDepthMask(GL_FALSE);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE);
@@ -923,19 +925,31 @@ int squad_nade_u(void); int squad_nade_fuse_ms(void); int squad_say_ms(void); in
 static void mark_round(const PlayerState *h, float x, float z, float *sx, float *sy, float *ux, float *uy, float rad) {
     float t = -(atan2f(x - h->x, z - h->z) * 57.29578f - h->yaw - 180.0f) * 0.0174533f; *ux = sinf(t); *uy = cosf(t); *sx = 640 + *ux * rad; *sy = 360 + *uy * rad;
 }
+/* left: how much of its time it still has; what: 0 a grenade, 1 a missile */
+static void mark_icon(const PlayerState *h, float x, float z, float rad, float left, int what, unsigned now_ms) {
+    float sx, sy, ux, uy, m = sqrtf((x - h->x) * (x - h->x) + (z - h->z) * (z - h->z)); if (m > rad * 1.5f) return;
+    float in = m < rad ? 1.0f : 0.45f, b = 0.7f + 0.3f * sinf((float)now_ms * 0.03f), big = what ? 28.0f : 24.0f; left = left < 0 ? 0 : left > 1 ? 1 : left;
+    mark_round(h, x, z, &sx, &sy, &ux, &uy, 176.0f);
+    glDisable(GL_TEXTURE_2D); glEnable(GL_BLEND);
+    glColor4f(0, 0, 0, 0.55f * in); glBegin(GL_TRIANGLE_FAN); glVertex2f(sx, sy); for (int i = 0; i <= 20; i++) glVertex2f(sx + big * cosf(0.314159f * (float)i), sy + big * sinf(0.314159f * (float)i)); glEnd();
+    glColor4f(1.0f, 0.55f - 0.4f * (1.0f - left), 0.12f, in * b); glLineWidth(what ? 5.0f : 4.0f); glBegin(GL_LINE_STRIP); for (int i = 0; i <= 28; i++) { float a = 1.5708f + 6.2831853f * left * (float)i / 28.0f; glVertex2f(sx + big * cosf(a), sy + big * sinf(a)); } glEnd();
+    if (what) { glColor4f(1.0f, 0.42f, 0.22f, in); glBegin(GL_TRIANGLES); glVertex2f(sx, sy - 16); glVertex2f(sx + 5, sy - 4); glVertex2f(sx - 5, sy - 4); glEnd(); rect2d(sx - 5, sy - 4, 10, 14, 1.0f, 0.75f, 0.3f, in); rect2d(sx - 9, sy + 8, 18, 4, 1.0f, 0.75f, 0.3f, in); }      /* nose down */
+    else { rect2d(sx - 6, sy - 9, 12, 15, 1.0f, 0.75f, 0.3f, in); rect2d(sx - 3, sy + 7, 6, 4, 1.0f, 0.75f, 0.3f, in); }
+    glColor4f(1.0f, 0.6f, 0.15f, in); glBegin(GL_TRIANGLES); glVertex2f(sx + ux * (big + 16), sy + uy * (big + 16)); glVertex2f(sx + ux * (big + 4) + uy * 9, sy + uy * (big + 4) - ux * 9); glVertex2f(sx + ux * (big + 4) - uy * 9, sy + uy * (big + 4) + ux * 9); glEnd();
+}
+int heli_missile_u(void);
 static void draw_squad_marks(const BigoRun *r, const PlayerState *h, unsigned now_ms) {
-    const BigoSquad *q = &r->squad; float sx, sy, ux, uy;
-    for (int k = 0; k < SQUAD_NADES; k++) {
-        const SquadNade *g = &q->nade[k]; if (!g->on) continue;
-        float x = g->on == 2 ? g->x : g->to_x, z = g->on == 2 ? g->z : g->to_z, m = sqrtf((x - h->x) * (x - h->x) + (z - h->z) * (z - h->z)), rad = (float)squad_nade_u(); if (m > rad * 1.5f) continue;
-        float left = (float)(int)(g->blow_ms - now_ms) / (float)squad_nade_fuse_ms(), in = m < rad ? 1.0f : 0.45f, b = 0.7f + 0.3f * sinf((float)now_ms * 0.03f); left = left < 0 ? 0 : left;
-        mark_round(h, x, z, &sx, &sy, &ux, &uy, 176.0f);
-        glDisable(GL_TEXTURE_2D); glEnable(GL_BLEND);
-        glColor4f(0, 0, 0, 0.55f * in); glBegin(GL_TRIANGLE_FAN); glVertex2f(sx, sy); for (int i = 0; i <= 20; i++) glVertex2f(sx + 24.0f * cosf(0.314159f * (float)i), sy + 24.0f * sinf(0.314159f * (float)i)); glEnd();
-        glColor4f(1.0f, 0.55f - 0.4f * (1.0f - left), 0.12f, in * b); glLineWidth(4.0f); glBegin(GL_LINE_STRIP); for (int i = 0; i <= 28; i++) { float a = 1.5708f + 6.2831853f * left * (float)i / 28.0f; glVertex2f(sx + 24.0f * cosf(a), sy + 24.0f * sinf(a)); } glEnd();
-        rect2d(sx - 6, sy - 9, 12, 15, 1.0f, 0.75f, 0.3f, in); rect2d(sx - 3, sy + 7, 6, 4, 1.0f, 0.75f, 0.3f, in);
-        glColor4f(1.0f, 0.6f, 0.15f, in); glBegin(GL_TRIANGLES); glVertex2f(sx + ux * 40, sy + uy * 40); glVertex2f(sx + ux * 28 + uy * 9, sy + uy * 28 - ux * 9); glVertex2f(sx + ux * 28 - uy * 9, sy + uy * 28 + ux * 9); glEnd();
-    }
+    for (int k = 0; k < SQUAD_NADES; k++) { const SquadNade *g = &r->squad.nade[k]; if (g->on) mark_icon(h, g->on == 2 ? g->x : g->to_x, g->on == 2 ? g->z : g->to_z, (float)squad_nade_u(), (float)(int)(g->blow_ms - now_ms) / (float)squad_nade_fuse_ms(), 0, now_ms); }
+    for (int k = 0; k < HELI_BOLTS; k++) { const HeliBolt *b = &r->heli.bolt[k]; if (b->on) mark_icon(h, b->to_x, b->to_z, (float)heli_missile_u(), (float)(int)(b->t1 - now_ms) / (float)(int)(b->t1 - b->t0), 1, now_ms); }
+}
+/* how much of it there is, where the bosses' bars are; and an arrow when it is not in front of you */
+static void draw_heli_bar(const BigoRun *r, const PlayerState *h, unsigned now_ms) {
+    const BigoHeli *g = &r->heli; if (r->phase != BIGO_PHASE_PLAY || g->state != HELI_FIGHTS || g->max_hp <= 0) return;
+    float f = (float)g->hp / (float)g->max_hp, hit = now_ms - g->hurt_ms < 90u ? 0.25f : 0.0f; f = f < 0 ? 0 : f > 1 ? 1 : f;
+    gh_panel(460, 630, 360, 36); text2d_in("THE HELICOPTER", 640, 663, 1.6f, 340.0f, 1.0f, 0.62f, 0.30f); rect2d(472, 636, 336, 9, 0, 0, 0, 0.75f); rect2d(474, 638, 332.0f * f, 5, 0.95f + hit, 0.42f + hit, 0.12f + hit, 0.98f);
+    float a = atan2f(g->x - h->x, g->z - h->z) * 57.29578f - h->yaw - 180.0f, sx, sy, ux, uy; while (a > 180) a -= 360; while (a < -180) a += 360;
+    if (fabsf(a) < 40.0f || g->act == HELI_FLIES) return;
+    mark_round(h, g->x, g->z, &sx, &sy, &ux, &uy, 240.0f); glDisable(GL_TEXTURE_2D); glEnable(GL_BLEND); glColor4f(1.0f, 0.35f, 0.12f, 0.55f + 0.35f * sinf((float)now_ms * 0.02f)); glBegin(GL_TRIANGLES); glVertex2f(sx + ux * 22, sy + uy * 22); glVertex2f(sx + uy * 20, sy - ux * 20); glVertex2f(sx - uy * 20, sy + ux * 20); glEnd();
 }
 static void draw_aim_marks(const BigoRun *r, const ServerState *s, const PlayerState *h, unsigned now_ms) {      /* the red light, from where you do not look */
     for (int k = 0; k < SQUAD_MAX; k++) {
@@ -1092,6 +1106,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
             int hot = d->act == RAPTOR_CHARGE || d->act == RAPTOR_BAIT, heard = d->call_ms && now_ms - d->call_ms < 1400u, hurt = d->hurt_ms && now_ms - d->hurt_ms < 900u; if (!hot && !heard && !hurt) continue;
             gh_map_dot(d->x, d->z, 4.6f, 0.06f, 0.10f, 0.04f, 1); gh_map_dot(d->x, d->z, 3.0f, d->act == RAPTOR_CHARGE ? 1.0f : 0.62f, d->act == RAPTOR_CHARGE ? 0.35f : 0.95f, 0.12f, 1);
         }
+        if (bigo_heli_up(&r->heli)) { float w = 5.0f + 1.6f * ((now_ms / 260u) & 1u); gh_map_dot(r->heli.x, r->heli.z, w + 1.8f, 0.02f, 0.02f, 0.03f, 1); gh_map_dot(r->heli.x, r->heli.z, w, 1.0f, 0.45f, 0.15f, 1); }
         if (bigo_duck_fighting(&r->duck)) { gh_map_dot(r->duck.x, r->duck.z, 7.0f, 0.10f, 0.10f, 0.14f, 1); gh_map_dot(r->duck.x, r->duck.z, 4.6f, 0.97f, 0.96f, 0.92f, 1); }
         if (r->duck.blade) { float cr, cg, cb; bigo_blade_rgb(r->duck.blade, &cr, &cg, &cb); gh_map_dot(r->duck.chair_x, r->duck.chair_z, 5.0f, cr, cg, cb, 1); }
         if (r->launcher_drop.strain) gh_map_dot(r->launcher_drop.x, r->launcher_drop.z, 3.2f, 1.0f, 0.45f, 0.2f, 1);
@@ -1103,6 +1118,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         gh_map_end(under);
     }
     if (!bigo_duck_fighting(&r->duck)) draw_rig_bar(r, now_ms);
+    if (!bigo_duck_fighting(&r->duck) && !bigo_rig_fighting(&r->rig)) draw_heli_bar(r, hero, now_ms);
     draw_duck_hud(r, hero, now_ms);
     /* what they did to you: the edges of the screen */
     if (now_ms < r->frost_until_ms || now_ms < r->rot_until_ms) {
@@ -1171,7 +1187,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
     if (r->phase == BIGO_PHASE_DEAD && story) bigo_story_draw_dead(r, now_ms);
     else if (r->phase == BIGO_PHASE_DEAD) {
         rect2d(0, 0, 1280, 720, 0.12f, 0.0f, 0.0f, 0.6f);
-        text2d_c(r->raptor_hit_ms && r->end_ms - r->raptor_hit_ms < 700u ? "THE PACK GOT YOU" : r->hound_hit_ms && r->end_ms - r->hound_hit_ms < 700u ? "RUN DOWN BY THEIR DOGS" : r->duck_hit_ms && r->end_ms - r->duck_hit_ms < 1200u ? "THE DUCK TAKES THE DAY" : r->rig_hit_ms && r->end_ms - r->rig_hit_ms < 1200u ? "FLATTENED BY BIG RIG" : r->hp_men ? "SILENCED BY THE MEN" : "THE CITY TOOK YOU", 640, 520, 4.5f, 1.0f, 0.35f, 0.3f);
+        text2d_c(r->heli_hit_ms && r->end_ms - r->heli_hit_ms < 700u ? "SHOT FROM THE AIR" : r->raptor_hit_ms && r->end_ms - r->raptor_hit_ms < 700u ? "THE PACK GOT YOU" : r->hound_hit_ms && r->end_ms - r->hound_hit_ms < 700u ? "RUN DOWN BY THEIR DOGS" : r->duck_hit_ms && r->end_ms - r->duck_hit_ms < 1200u ? "THE DUCK TAKES THE DAY" : r->rig_hit_ms && r->end_ms - r->rig_hit_ms < 1200u ? "FLATTENED BY BIG RIG" : r->hp_men ? "SILENCED BY THE MEN" : "THE CITY TOOK YOU", 640, 520, 4.5f, 1.0f, 0.35f, 0.3f);
         snprintf(buf, sizeof buf, "%02u:%02u   %d KILLS   LEVEL %d", t_ms / 60000u, (t_ms / 1000u) % 60u, r->kills, r->level + 1);
         text2d_c(buf, 640, 440, 2.4f, 1.0f, 1.0f, 1.0f);
         snprintf(buf, sizeof buf, "SCORE %d", r->score);

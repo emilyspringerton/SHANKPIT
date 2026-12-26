@@ -22,7 +22,7 @@
 #define NUM_CHANNELS   2        /* stereo */
 #define BUFFER_FRAMES  512
 
-#define MAX_SOUNDS     90       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
+#define MAX_SOUNDS     93       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
 #define MAX_MIX        16       /* simultaneous effect voices */
 #define MAX_CLIP_VOICES 4       /* spoken clips (TYLER VO) have their own pool, never stolen by effects */
 #define NUM_VOICES     (MAX_MIX + MAX_CLIP_VOICES)
@@ -959,6 +959,10 @@ void audio_init(void) {
         c = synth_tone(3200.0f, 0.10f, 0.26f, 40.0f); d = synth_noise(0.05f, 0.22f, 60.0f); g_snd[87] = synth_layer(&c, &d); free(c.buf); free(d.buf);
         c = synth_tone(1240.0f, 0.22f, 0.34f, 24.0f); d = synth_noise(0.05f, 0.46f, 70.0f); g_snd[88] = synth_layer(&c, &d); free(c.buf); free(d.buf);
         c = synth_tone(620.0f, 0.45f, 0.40f, 9.0f); d = synth_noise(0.50f, 0.62f, 8.0f); g_snd[89] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        /* The Men's helicopter: one blade; a missile for you (two notes, quick); the alarm */
+        c = synth_kick(96.0f, 42.0f, 0.10f, 0.80f); d = synth_swish(0.11f, 0.30f); g_snd[90] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_tone(1180.0f, 0.26f, 0.22f, 7.0f); d = synth_tone(1570.0f, 0.26f, 0.18f, 9.0f); g_snd[91] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_whistle(1.6f, 0.30f); d = synth_servo(1.8f, 520.0f, 90.0f, 0.55f, 0.0f, 300.0f, 0.60f); g_snd[92] = synth_layer(&c, &d); free(c.buf); free(d.buf);
     }
 
     {
@@ -1149,6 +1153,13 @@ void audio_play_squad(int kind, float gain, float sx, float sy, float sz, float 
     float lgain, rgain;
     spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
     play_sound(86 + kind, lgain * gain, rgain * gain);
+}
+
+void audio_play_heli(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {
+    if (!g_dev || !g_mutex || kind < 0 || kind > 2) return;
+    float lgain, rgain, k = kind == 0 ? 0.42f : kind == 2 ? 0.6f : 1.0f;      /* you hear it long before you see it */
+    spatial_gains(lx + (sx - lx) * k, ly + (sy - ly) * k, lz + (sz - lz) * k, lx, ly, lz, lyaw, &lgain, &rgain);
+    play_sound(90 + kind, lgain * gain, rgain * gain);
 }
 
 /* a taxi: 0 somebody whistles for you, 1 the door, 2 they paid, 3 the clock is running out, 4 they got out without */

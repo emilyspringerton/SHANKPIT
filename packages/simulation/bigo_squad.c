@@ -121,7 +121,7 @@ void bigo_squad_blast(BigoRun *r, ServerState *s, float x, float y, float z, flo
         const PlayerState *p = &s->players[i]; float px = p->x - x, pz = p->z - z, pd = len2(px, pz);
         if (pd < rad && fabsf(p->y - y) < 9.0f) witness_ai_npc_hit(s, i, damage * 4 * squad_nade_fall((int)(pd / rad * 100.0f)) / 100, px, pz, now);
     }
-    if (r->blast) r->blast(x, y, z, rad, now);
+    if (r->blast) r->blast(x, y, z, rad * 0.62f, now);      /* (the host's fireball: there are more of these than of cars, and you are often close) */
     bigo_run_fx(r, BIGO_FX_SHELL, x, y, z, x, y + 0.6f, z, rad, now, 420u);
 }
 static void nades(BigoRun *r, ServerState *s, unsigned now, float dt) {
@@ -382,4 +382,5 @@ void bigo_squad_tick(BigoRun *r, ServerState *s, const BigoCity *city, int hunt,
     throws(r, s, &w, now);
     for (int k = 0; k < SQUAD_MAX; k++) { SquadMan *m = &q->man[k]; if (!m->slot) continue; aims(r, s, m, &is[k], &w, dt, now); orders(r, s, m, &is[k], &w, may[k], now); }
 }
+void bigo_squad_say(BigoRun *r, int what, unsigned now) { for (int k = 0; k < SQUAD_MAX; k++) if (r->squad.man[k].slot) { r->squad.radio_ms = now; say(&r->squad, &r->squad.man[k], what, now); return; } }
 void bigo_squad_clear(BigoRun *r) { memset(&r->squad, 0, sizeof r->squad); }

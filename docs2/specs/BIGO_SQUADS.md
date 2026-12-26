@@ -12,8 +12,8 @@ men are pretty non dynamic characters to fight currently lets have it more like 
 | 1 | 3 | the one who gives the orders (red tie, aerial), a suit with a submachine gun, a suit with a shotgun |
 | 2 | 4 | one more suit; a dog |
 | 3 | 6 | **the hit squad**: one behind a shield, two breachers with shotguns, two riflemen, one far back with a red light |
-| 4 | 6 | the same |
-| 5 | 8 | the same, and two more rifles |
+| 4 | 6 | the same, and a helicopter (`BIGO_HELICOPTER.md`) |
+| 5 | 8 | the same, two more rifles, and a worse helicopter |
 
 They come as one, out of the same street, where you do not look. At most one of them (two from four on) has a katana instead.
 

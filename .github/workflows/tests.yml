@@ -168,6 +168,9 @@ jobs:
           # The Men as a squad: who may fire, who goes round, what they throw, the shield, the red light, and that you can win (ASan+UBSan)
           make check-bigo-squad-rules
           make test-bigo-squad
+          # their helicopter: it flies through every kind of city and never through a wall, its rings, what brings it down (ASan+UBSan)
+          make check-bigo-heli-rules
+          make test-bigo-heli
           # STORY's second mission, BLACK DUCK: the lawyer who is always shooting, the drive to the noodle shop, black eggs, the door, your bed (ASan+UBSan)
           make test-bigo-counsel
           # taking cover, shooting from behind it, climbing: walls, cars, The Men, random keys in every kind of city

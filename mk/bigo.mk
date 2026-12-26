@@ -1,7 +1,7 @@
 # BIG_O -- the arcade roguelike (2026-12-21): the procedural city (packages/world/bigo_city.c) and the run with its
 # backpack that fires when you do (packages/simulation/bigo_run.c). Sources are on LOBBY_SRC in the Makefile.
 COVER_SRC := packages/simulation/cover.c packages/simulation/cover_rules.c
-BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_squad.c packages/simulation/bigo_squad_rules.c packages/simulation/bigo_rig.c packages/simulation/bigo_rig_rules.c packages/simulation/bigo_duck.c packages/simulation/bigo_duck_rules.c packages/simulation/bigo_taxi.c packages/simulation/bigo_office.c packages/simulation/bigo_sea.c packages/simulation/bigo_treasure.c packages/simulation/taxi_rules.c packages/simulation/bigo_story.c packages/simulation/story_rules.c packages/simulation/bigo_job.c packages/simulation/bigo_counsel.c packages/simulation/bigo_traffic.c packages/simulation/story_jobs.c packages/simulation/sword_rules.c packages/simulation/sword_legend_rules.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_pumps.c packages/simulation/street_car_rules.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
+BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_squad.c packages/simulation/bigo_squad_rules.c packages/simulation/bigo_heli.c packages/simulation/bigo_heli_rules.c packages/simulation/bigo_rig.c packages/simulation/bigo_rig_rules.c packages/simulation/bigo_duck.c packages/simulation/bigo_duck_rules.c packages/simulation/bigo_taxi.c packages/simulation/bigo_office.c packages/simulation/bigo_sea.c packages/simulation/bigo_treasure.c packages/simulation/taxi_rules.c packages/simulation/bigo_story.c packages/simulation/story_rules.c packages/simulation/bigo_job.c packages/simulation/bigo_counsel.c packages/simulation/bigo_traffic.c packages/simulation/story_jobs.c packages/simulation/sword_rules.c packages/simulation/sword_legend_rules.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_pumps.c packages/simulation/street_car_rules.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
 # Taking cover, shooting from behind it, climbing (cover.c, PARENA cover_rules): a yard of walls, a thousand runs of random keys, a parked car, The Men
 # shooting at somebody behind one. docs2/specs/COVER_AND_CLIMBING.md. Seconds.
 .PHONY: test-cover regen-cover-rules check-cover-rules
@@ -311,3 +311,18 @@ regen-bigo-squad-rules:
 check-bigo-squad-rules:
 	scripts/gen_bigo_squad_rules.sh /tmp/bigo_squad_rules.regen.c
 	cmp /tmp/bigo_squad_rules.regen.c packages/simulation/bigo_squad_rules.c
+
+# The Men's helicopter (bigo_heli.c, PARENA bigo_heli_rules): it flies, never through a wall; the rings of its gun and its missiles; what brings it down (docs2/specs/BIGO_HELICOPTER.md)
+.PHONY: test-bigo-heli regen-bigo-heli-rules check-bigo-heli-rules
+test-bigo-heli: | $(BIN_DIR)
+	$(CC) -O2 -g -fsanitize=address,undefined -fno-sanitize=alignment -w $(INCLUDES) packages/simulation/bigo_heli_test.c packages/simulation/cover.c packages/simulation/cover_rules.c $(filter-out apps/server/src/main.c,$(SERVER_SRC)) \
+	  $(filter-out $(SERVER_SRC),$(BIGO_RUN_SRC) $(BIGO_CITY_SRC) $(GROOVE_RULES)) -o $(BIN_DIR)/bigo_heli_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_heli_test
+bigo-heli-bench: | $(BIN_DIR)
+	$(CC) -O2 -g -w $(INCLUDES) packages/simulation/bigo_heli_test.c packages/simulation/cover.c packages/simulation/cover_rules.c $(filter-out apps/server/src/main.c,$(SERVER_SRC)) \
+	  $(filter-out $(SERVER_SRC),$(BIGO_RUN_SRC) $(BIGO_CITY_SRC) $(GROOVE_RULES)) -o $(BIN_DIR)/bigo_heli_bench $(LIBS_M)
+regen-bigo-heli-rules:
+	scripts/gen_bigo_heli_rules.sh
+check-bigo-heli-rules:
+	scripts/gen_bigo_heli_rules.sh /tmp/bigo_heli_rules.regen.c
+	cmp /tmp/bigo_heli_rules.regen.c packages/simulation/bigo_heli_rules.c

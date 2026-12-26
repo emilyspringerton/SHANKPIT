@@ -172,7 +172,7 @@ int bigo_zombie_tough_pct(int);
 int bigo_car_soak_pct(void);
 int story_citizens(int); int story_men_idle(int); int story_men_eyes(int, int); int story_men_most(int); int squad_blades(int); int story_men_squad(int); int story_men_blades(int); int story_blade_pct(void); int story_car_pct(int); int story_bugs_most(int); int story_bug_nose(void);   /* story_rules.c */
 int rig_hit_cap(void);   /* bigo_rig_rules.c */
-int rig_score(void);
+int rig_score(void); int heli_score(void); int heli_hit_cap(void);
 int duck_hit_cap(void);   /* bigo_duck_rules.c */
 int duck_score(void);
 
@@ -298,12 +298,13 @@ void bigo_run_fx(BigoRun *r, int kind, float x0, float y0, float z0, float x1, f
     fx(r, kind, x0, y0, z0, x1, y1, z1, radius, now_ms, ms);
 }
 
-/* the ones whose fall the run counts through `alive`: 1 zombie, 2 bug, 5 enemy scientist, 6 BIG RIG, 7 THE DUCK and 8 a robot dog or a raptor (who count their own), 0 none of them */
+/* the ones whose fall the run counts through `alive`: 1 zombie, 2 bug, 5 enemy scientist, 6 BIG RIG, 7 THE DUCK and 8 a robot dog or a raptor (who count their own), 9 their helicopter (and it: nobody on foot can do anything about that one), 0 none of them */
 static int enemy_kind(const ServerState *s, int i) {
     if (i <= 0 || i >= MAX_CLIENTS) return 0;
     const PlayerState *p = &s->players[i];
     if (!p->active || p->state == STATE_DEAD || p->health <= 0) return 0;
     int role = witness_ai_role_for_player(i);
+    if (role == WITNESS_AI_ROLE_HELI) return 9;
     return role == WITNESS_AI_ROLE_ZOMBIE ? 1 : role == WITNESS_AI_ROLE_GIANT_BUG ? 2 : role == WITNESS_AI_ROLE_SCIENTIST ? 5 : role == WITNESS_AI_ROLE_RIG ? 6 : role == WITNESS_AI_ROLE_DUCK ? 7 : role == WITNESS_AI_ROLE_HOUND || role == WITNESS_AI_ROLE_RAPTOR ? 8 : 0;
 }
 int bigo_run_target_kind(const ServerState *s, int i) {
@@ -325,6 +326,7 @@ void bigo_run_hit(BigoRun *r, ServerState *s, int slot, int amount, unsigned now
     if (amount <= 0 || !bigo_run_target_kind(s, slot)) return;
     if (slot == r->rig.slot && amount > rig_hit_cap()) amount = rig_hit_cap();   /* what kills anything does not kill him */
     if (slot == r->duck.slot && amount > duck_hit_cap()) amount = duck_hit_cap();   /* nor him */
+    if (slot == r->heli.slot && amount > heli_hit_cap()) amount = heli_hit_cap();
     if (r->damage) r->damage(s, slot, amount, now_ms);
     else {
         s->players[slot].health -= amount;
@@ -785,12 +787,12 @@ static void clones_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now
         if (c->kind == BIGO_ALLY_BROOD) d = bigo_horde_step(r, s, city, k, now_ms, dt);   /* your horde minds itself */
         else {
         if (r->mark) c->target = r->mark;   /* every one of yours, whoever raised it */
-        else if (c->target >= 0 && (!is_enemy(s, c->target) || dist2(&s->players[c->target], h->x, h->z) > reach * reach))
+        else if (c->target >= 0 && (!is_enemy(s, c->target) || c->target == r->heli.slot || dist2(&s->players[c->target], h->x, h->z) > reach * reach))
             c->target = -1;
         if (c->target < 0) {   /* the nearest enemy to this one within reach of the hero, spreading out over them */
             float bd = 1e9f;
             for (int i = 1; i < MAX_CLIENTS; i++) {
-                if (!is_enemy(s, i) || dist2(&s->players[i], h->x, h->z) > reach * reach) continue;
+                if (!is_enemy(s, i) || i == r->heli.slot || dist2(&s->players[i], h->x, h->z) > reach * reach) continue;
                 float d = dist2(&s->players[i], c->x, c->z);
                 for (int o = 0; o < BIGO_CLONES_MAX; o++)
                     if (o != k && r->clones[o].active && r->clones[o].target == i) d += 400.0f;   /* taken: look further */
@@ -1215,6 +1217,7 @@ static void men_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned 
     o.together = 1; o.blade_most = r->blades > 0 ? 0 : squad_blades(lv);
     witness_ai_set_city_orders(&o);
     bigo_squad_tick(r, s, city, o.hunt, lv, o.blind, o.last_x, o.last_z, now_ms, dt);
+    bigo_heli_tick(r, s, city, r->men_level > 0, r->men_level, o.blind, o.last_x, o.last_z, now_ms, dt);
 
     WitnessManShot sh;
     if (r->hero_hp_last > h->health) r->hp_men = 0;   /* a fresh wound: a bullet, or the horde? */
@@ -1251,7 +1254,7 @@ static int borrowed(BigoRun *r, ServerState *s, unsigned now_ms) {
 static void end_run(BigoRun *r, unsigned now_ms) {
     r->phase = BIGO_PHASE_DEAD;
     r->end_ms = now_ms;
-    r->score = bigo_score((int)((now_ms - r->start_ms) / 1000u), r->kills, r->level) + r->rig.killed * rig_score() + r->duck.killed * duck_score() + r->taxi.score;
+    r->score = bigo_score((int)((now_ms - r->start_ms) / 1000u), r->kills, r->level) + r->rig.killed * rig_score() + r->duck.killed * duck_score() + r->heli.killed * heli_score() + r->taxi.score;
     if (r->score > r->best_score) r->best_score = r->score;
 }
 

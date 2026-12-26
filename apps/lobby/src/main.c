@@ -5080,6 +5080,8 @@ static void bigo_on_blast(int scene_id, float x, float y, float z, float radius,
         bigo_pumps_heat(&g_bigo, x, y, z, radius * 1.25f, 1);
         bigo_duck_splash(&g_bigo, x, y, z, radius, damage, SDL_GetTicks());
         bigo_office_blast(&g_bigo, &local_state, x, y, z, radius, damage, SDL_GetTicks());
+        int bird = bigo_heli_splash(&g_bigo.heli, x, y, z, radius, damage);
+        if (bird > 0 && g_bigo.heli.slot) { bigo_run_hit(&g_bigo, &local_state, g_bigo.heli.slot, bird, SDL_GetTicks()); local_state.players[0].hit_feedback = 20; }
         int rig = bigo_rig_splash(&g_bigo.rig, x, y, z, radius, damage);
         if (rig > 0 && g_bigo.rig.slot) { bigo_run_hit(&g_bigo, &local_state, g_bigo.rig.slot, rig, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; }
     }
@@ -5090,8 +5092,14 @@ static int bigo_body_ray(const PlayerState *t, float ox, float oy, float oz, flo
     if (!g_bigo_active || l < 0.001f) return 0;
     BigoHound *dog = bigo_hound_of(&g_bigo.hounds, (int)(t - local_state.players));
     BigoRaptor *claws = dog ? NULL : bigo_raptor_of(&g_bigo.raptors, (int)(t - local_state.players));
-    if (!dog && !claws && t != &local_state.players[g_bigo.rig.slot]) return 0;
+    int air = g_bigo.heli.slot && t == &local_state.players[g_bigo.heli.slot];
+    if (!dog && !claws && !air && t != &local_state.players[g_bigo.rig.slot]) return 0;
     dx /= l; dy /= l; dz /= l;                          /* a spread shot's direction is a little long */
+    if (air) {
+        int part = bigo_heli_ray(&g_bigo.heli, ox, oy, oz, dx, dy, dz, 420.0f, &at);
+        if (!part || trace_map(ox, oy, oz, ox + dx * at, oy + dy * at, oz + dz * at, &hx, &hy, &hz, &nx, &ny, &nz)) return 0;
+        *dist = at; return part == 2 ? 2 : 1;
+    }
     if (claws) {
         int part = bigo_raptor_ray(claws, ox, oy, oz, dx, dy, dz, 420.0f, &at);
         if (!part || trace_map(ox, oy, oz, ox + dx * at, oy + dy * at, oz + dz * at, &hx, &hy, &hz, &nx, &ny, &nz)) return 0;
@@ -5145,18 +5153,20 @@ static void bigo_projectiles_meet_cars(unsigned now_ms) {
             int part = g_bigo.rig.slot ? bigo_rig_ray(&g_bigo.rig, q->x - q->vx, q->y - q->vy, q->z - q->vz, ux, uy, uz, k < 0 ? v : at, &to) : 0;
             if (part) { rig = part; at = to; k = -1; }
         }
-        int egg = bigo_duck_egg_ray(&g_bigo.duck, now_ms, q->x - q->vx, q->y - q->vy, q->z - q->vz, ux, uy, uz, k < 0 && !rig ? v : at, &at);
-        if (egg) { k = -1; rig = 0; }
-        if (k < 0 && !rig && !egg && q->weapon == WPN_BOW) {      /* somebody at the office */
+        int bird = q->weapon != WPN_BOW && g_bigo.heli.slot ? bigo_heli_ray(&g_bigo.heli, q->x - q->vx, q->y - q->vy, q->z - q->vz, ux, uy, uz, k < 0 && !rig ? v : at, &at) : 0; if (bird) { k = -1; rig = 0; }      /* their helicopter (an arrow meets it by itself, as it meets a body) */
+        int egg = bigo_duck_egg_ray(&g_bigo.duck, now_ms, q->x - q->vx, q->y - q->vy, q->z - q->vz, ux, uy, uz, k < 0 && !rig && !bird ? v : at, &at);
+        if (egg) { k = -1; rig = 0; bird = 0; }
+        if (k < 0 && !rig && !egg && !bird && q->weapon == WPN_BOW) {      /* somebody at the office */
             int who = bigo_office_ray(&g_bigo, q->x - q->vx, q->y - q->vy, q->z - q->vz, ux, uy, uz, v, &at);
             if (who) { bigo_office_hurt(&g_bigo, &local_state, who - 1, q->damage, 1, now_ms); local_state.players[0].hit_feedback = 10; q->active = 0; }
         }
-        if (k < 0 && !rig && !egg) continue;
+        if (k < 0 && !rig && !egg && !bird) continue;
         q->active = 0;
         if (q->splash_radius > 0.0f)
             explode_splash(q->x - q->vx + ux * at, q->y - q->vy + uy * at, q->z - q->vz + uz * at, q->scene_id, 0, q->damage, q->splash_radius, q->weapon, now_ms);
         else if (egg) bigo_duck_hit_egg(&g_bigo, egg, q->damage, -1, now_ms);
         else if (rig) bigo_run_hit(&g_bigo, &local_state, g_bigo.rig.slot, q->damage * (rig == 2 ? 3 : 1), now_ms);
+        else if (bird) bigo_run_hit(&g_bigo, &local_state, g_bigo.heli.slot, q->damage * (bird == 2 ? 3 : 1), now_ms);
         else bigo_cars_shoot(&g_bigo, &local_state, k, q->damage);
     }
 }
@@ -5281,7 +5291,7 @@ static int lobby_start_bigo_city(unsigned seed, int story) {
     g_bigo_active = 1;
     phys_set_vehicle_bump_fn(bigo_bump_hook);     /* the cars ride over what they knocked down */
     bigo_sea_begin(&g_bigo, &g_bigo_city); phys_set_water_hook(bigo_sea_body); phys_set_boat_hook(bigo_sea_boat);
-    bigo_cars_solid(&g_bigo, &local_state); phys_set_solid_hooks(bigo_cars_solid_ray, bigo_cars_solid_push); witness_ai_set_solid_hook(bigo_cars_solid_ray); witness_ai_set_hide(cover_for_men()); bigo_raptors_feel(phys_solid_ray); bigo_squad_feel(phys_solid_ray);      /* a parked car is a thing like any other */
+    bigo_cars_solid(&g_bigo, &local_state); phys_set_solid_hooks(bigo_cars_solid_ray, bigo_cars_solid_push); witness_ai_set_solid_hook(bigo_cars_solid_ray); witness_ai_set_hide(cover_for_men()); bigo_raptors_feel(phys_solid_ray); bigo_squad_feel(phys_solid_ray); bigo_heli_feel(phys_solid_ray);      /* a parked car is a thing like any other */
     witness_ai_set_floor_hook(bigo_floor_hook);   /* the director spawns on the terraced streets, not at y = 0 */
     witness_ai_set_route_hook(bigo_route_hook);   /* ...and the horde comes along them, up the ramps */
     witness_ai_set_kill_memory_ms((unsigned)bigo_director_kill_memory_ms());   /* a cleared street refills: waves */
@@ -5409,6 +5419,14 @@ static void bigo_frame_heard(unsigned now_ms, int shots_were, int packs_were) {
             if (g->bounces > bounce[k]) { if (g->bounces < 5) audio_play_squad(0, 1.0f / (float)g->bounces, g->x, g->y, g->z, lp->x, lp->y, lp->z, ly); bounce[k] = g->bounces; }
         }
         if (q->clangs != clangs || q->broke != broke) { for (int k = 0; k < SQUAD_MAX; k++) if (q->man[k].slot && (q->man[k].kit == SQUAD_SHIELD || q->broke != broke)) { const PlayerState *p = &local_state.players[q->man[k].slot]; if (q->clangs > clangs || q->broke > broke) audio_play_squad(q->broke > broke ? 3 : 2, 1.0f, p->x, p->y + 4.0f, p->z, lp->x, lp->y, lp->z, ly); break; } clangs = q->clangs; broke = q->broke; }
+    }
+    {   /* their helicopter: its rotor all the time it is near, louder the nearer; its missiles leaving; and it in pieces */
+        static unsigned chop_ms; static int left, state, rounds; const BigoHeli *g = &g_bigo.heli; const PlayerState *lp = &local_state.players[0]; const float ly = cam_yaw * 0.0174533f;
+        if (g->state && g->state != HELI_WRECK && (int)(now_ms - chop_ms) >= 0) { int gap = g->state == HELI_FALLS ? 74 : 98; chop_ms = now_ms - chop_ms > 400u ? now_ms + (unsigned)gap : chop_ms + (unsigned)gap; audio_play_heli(0, g->state == HELI_FALLS ? 1.0f : 0.8f, g->x, g->y, g->z, lp->x, lp->y, lp->z, ly); }
+        if (g->launched > left && g->launched < left + 5) { audio_play_weapon(WPN_MISSILE, g->x, g->y, g->z, lp->x, lp->y, lp->z, ly); audio_play_heli(1, 0.9f, lp->x, lp->y, lp->z, lp->x, lp->y, lp->z, ly); }
+        if (g->state == HELI_FALLS && state != HELI_FALLS && state) audio_play_heli(2, 1.0f, g->x, g->y, g->z, lp->x, lp->y, lp->z, ly);
+        if (g->rounds != rounds && (g->rounds & 1)) audio_play_weapon(WPN_AR, lp->x + (g->x - lp->x) * 0.6f, lp->y + (g->y - lp->y) * 0.6f, lp->z + (g->z - lp->z) * 0.6f, lp->x, lp->y, lp->z, ly);
+        left = g->launched; state = g->state; rounds = g->rounds;
     }
     {   /* raptors: the call and the answer, a snarl, claws on the street, the leap, the teeth, and the end of one */
         static int was[BIGO_RAPTORS_MAX][7]; static unsigned foot_ms, answer_ms; static int answer;
@@ -5639,7 +5657,7 @@ static void bigo_frame(unsigned now_ms) {
             }
         }
     }
-    /* SHANKPIT_BIGO_SQUAD=level (a debug view): The Men as they come at that level, over and over, and nobody else; you do not die. _WATCH=1: you face the nearest who sees you */
+    /* SHANKPIT_BIGO_SQUAD=level (a debug view): The Men as they come at that level, over and over, and nobody else; you do not die. _ALL=1: with their cars, dogs and helicopter. _WATCH=1: you face the nearest who sees you */
     {
         const char *es = getenv("SHANKPIT_BIGO_SQUAD"), *ew = getenv("SHANKPIT_BIGO_SQUAD_WATCH");
         if (es && g_bigo.phase == BIGO_PHASE_PLAY && !g_tape.on) {
@@ -5647,10 +5665,23 @@ static void bigo_frame(unsigned now_ms) {
             g_bigo.start_ms = now - (unsigned)(lv * 60 + 35) * 1000u; if (!g_bigo.squad.here && !g_bigo.men_due && (int)(g_bigo.next_men_ms - now) > 1500) g_bigo.next_men_ms = now + 1500u;
             if (cars < 0) cars = getenv("SHANKPIT_BIGO_SQUAD_ALL") != NULL;
             bigo_hounds_keep_in(!cars); for (int k = 0; k < BIGO_RIVALS_MAX; k++) if (!g_bigo.rivals[k].slot) g_bigo.rivals[k].next_ms = now + 60000u;
-            for (int i = 1; i < MAX_CLIENTS; i++) { int role = witness_ai_role_for_player(i); if (local_state.players[i].active && role != WITNESS_AI_ROLE_NONE && (role != WITNESS_AI_ROLE_THE_MEN || (local_state.players[i].in_vehicle && !cars)) && role != WITNESS_AI_ROLE_HOUND) witness_ai_despawn_body(&local_state, i); }
+            for (int i = 1; i < MAX_CLIENTS; i++) { int role = witness_ai_role_for_player(i); if (local_state.players[i].active && role != WITNESS_AI_ROLE_NONE && (role != WITNESS_AI_ROLE_THE_MEN || (local_state.players[i].in_vehicle && !cars)) && role != WITNESS_AI_ROLE_HOUND && (role != WITNESS_AI_ROLE_HELI || !cars)) witness_ai_despawn_body(&local_state, i); }
             if (me->health < 60) me->health = 100;
             if (ew && atoi(ew)) { float best = 1e9f, tx = 0, tz = 0; for (int k = 0; k < SQUAD_MAX; k++) { const SquadMan *m = &g_bigo.squad.man[k]; if (!m->slot) continue; const PlayerState *p = &local_state.players[m->slot]; float dx = p->x - me->x, dz = p->z - me->z, d = dx * dx + dz * dz + (witness_ai_clear_between(me, p) ? 0.0f : 40000.0f); if (d < best) { best = d; tx = dx; tz = dz; } }
                 if (best < 1e8f) { float want = atan2f(-tx, -tz) * 57.29578f, off = want - cam_yaw; while (off > 180) off -= 360; while (off < -180) off += 360; cam_yaw += off * 0.08f; me->yaw = cam_yaw; } }
+        }
+    }
+    /* SHANKPIT_BIGO_HELI=level (a debug view): their helicopter at that level, and nobody else; you do not die. _WATCH=1: you look at it (2: at the ground before you) */
+    {
+        const char *es = getenv("SHANKPIT_BIGO_HELI"), *ew = getenv("SHANKPIT_BIGO_HELI_WATCH"); static unsigned next = 0;
+        if (es && g_bigo.phase == BIGO_PHASE_PLAY && !g_tape.on && g_bigo_city.built) {
+            PlayerState *me = &local_state.players[0]; int lv = atoi(es), w = ew ? atoi(ew) : 0; unsigned now = SDL_GetTicks(); BigoHeli *g = &g_bigo.heli;
+            g_bigo.start_ms = now - (unsigned)(lv * 60 + 35) * 1000u; g_bigo.next_men_ms = now + 60000u; g_bigo.men_due = 0; bigo_hounds_keep_in(1); if (!next) next = now + 800u;
+            for (int k = 0; k < BIGO_RIVALS_MAX; k++) if (!g_bigo.rivals[k].slot) g_bigo.rivals[k].next_ms = now + 60000u;
+            for (int i = 1; i < MAX_CLIENTS; i++) { int role = witness_ai_role_for_player(i); if (local_state.players[i].active && role != WITNESS_AI_ROLE_NONE && role != WITNESS_AI_ROLE_HELI && role != WITNESS_AI_ROLE_CITIZEN) witness_ai_despawn_body(&local_state, i); }
+            if (!g->state && now >= next) { bigo_heli_debug(&g_bigo, &local_state, &g_bigo_city, me->x - sinf(me->yaw * 0.0174533f) * 150.0f, me->y + 120.0f, me->z - cosf(me->yaw * 0.0174533f) * 150.0f, lv, now); next = now + 4000u; }
+            if (me->health < 60) me->health = 100;
+            if (w && (bigo_heli_up(g) || g->state == HELI_FALLS)) { float dx = g->x - me->x, dy = g->y - me->y - 5.0f, dz = g->z - me->z, want = atan2f(-dx, -dz) * 57.29578f, off = want - cam_yaw; while (off > 180) off -= 360; while (off < -180) off += 360; cam_yaw += off * 0.1f; me->yaw = cam_yaw; cam_pitch += ((w == 2 ? -14.0f : atan2f(dy, sqrtf(dx * dx + dz * dz)) * 57.29578f) - cam_pitch) * 0.1f; }
         }
     }
     /* SHANKPIT_BIGO_HOUNDS=n (a debug view): n robot dogs round you, always, and nobody else but the city; you do not die. _WATCH=1: you face the
@@ -12032,6 +12063,7 @@ void draw_player_3rd(PlayerState *p) {
     if (g_bigo_active && witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_DUCK) return;  /* THE DUCK: bigo_duck_draw.c */
     if (g_bigo_active && witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_HOUND) return; /* a robot dog: bigo_hound_draw.c */
     if (g_bigo_active && witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_RAPTOR) return; /* bigo_raptor_draw.c */
+    if (g_bigo_active && witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_HELI) return; /* bigo_heli_draw.c */
     if (g_bigo_active && p->id > 0 && p->id < MAX_CLIENTS && g_bigo.duck.whelp[p->id]) {     /* and what hatched */
         int dead = p->state == STATE_DEAD, mode = dead ? 0 : outline_mode_for(p, WITNESS_AI_ROLE_ZOMBIE);
         float em = env_outline_emissive_scale(), rim[4] = { em, (mode == 2 ? 0.12f : 0.62f) * em, 0.06f * em, mode ? 1.0f : 0.0f };

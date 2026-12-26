@@ -181,7 +181,7 @@ static void bot(Bot *b, const Skill *k, Pad *p, unsigned t) {
     if (R.phase == BIGO_PHASE_PLAY && bigo_run_tier(&R) >= 1 && (h->health < 45 || bigo_run_tier(&R) >= 2)) bigo_run_fire_ultimate(&R, &local_state, b->yaw + 180.0f, t);
 }
 
-typedef struct { int d_hurt, d_his, d_h0, d_h1, d_raised, d_came, d_down, d_hatched, d_broken, d_quacks, d_by; float d_at, d_s; int d_hp, d_max; float secs; int rigs, rigs_down, rig_hurt, rig_died; float rig_s; int kills, level, squads, men, packs, died; float lvl_s[24], night_s, drums_s; int k60, k120; int have[BIGO_CARD_COUNT], used[BIGO_CARD_COUNT], part[BIGO_PART_COUNT], came, fell; int brood, thrown[4]; long matter; int hurt[2], dna[BIGO_STRAINS], spl[BIGO_STRAINS], rockets; float low; } Out;
+typedef struct { int d_hurt, d_his, d_h0, d_h1, d_raised, d_came, d_down, d_hatched, d_broken, d_quacks, d_by; float d_at, d_s; int d_hp, d_max; float secs; int helis, helis_down, heli_died, heli_rounds, heli_missiles, heli_hits, squad_hits; int rigs, rigs_down, rig_hurt, rig_died; float rig_s; int kills, level, squads, men, packs, died; float lvl_s[24], night_s, drums_s; int k60, k120; int have[BIGO_CARD_COUNT], used[BIGO_CARD_COUNT], part[BIGO_PART_COUNT], came, fell; int brood, thrown[4]; long matter; int hurt[2], dna[BIGO_STRAINS], spl[BIGO_STRAINS], rockets; float low; } Out;
 
 static int generator(void) { return R.part[BIGO_PART_GENERATOR]; }
 static void floored(int slot, float dx, float dz, float push, unsigned until_ms) { bigo_throw_floor(&R, slot, dx, dz, push, until_ms); }
@@ -204,6 +204,7 @@ static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
     bigo_city_spawn(&C, &h->x, &h->y, &h->z);
     h->health = BIGO_HERO_MAX_HEALTH;
     witness_ai_reset(seed, t);
+    bigo_squad_feel(phys_solid_ray); bigo_heli_feel(phys_solid_ray);      /* what they throw meets the city, and it flies round the houses */
     bigo_run_start(&R, seed, t, 0, damage_hook);
     R.blades = getenv("BLADES") ? atoi(getenv("BLADES")) : 0;
     phys_set_vehicle_bump_fn(bump_hook);
@@ -271,6 +272,7 @@ static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
     for (int i = 0; i < BIGO_PART_COUNT; i++) o->part[i] = R.part[i];
     o->brood = R.brood_raised; o->thrown[0] = R.throws_yours; o->thrown[1] = R.bowled; o->thrown[2] = R.throws_theirs; o->thrown[3] = R.throws_spoiled;
     o->d_down = R.duck.killed; o->d_hatched = R.duck.hatched; o->d_broken = R.duck.broken; o->d_quacks = R.duck.quacks; o->d_by = o->died && bigo_duck_fighting(&R.duck);
+    o->helis = R.heli.came; o->helis_down = R.heli.killed; o->heli_died = o->died && R.heli_hit_ms && R.end_ms - R.heli_hit_ms < 1200u; o->heli_rounds = R.heli.rounds; o->heli_missiles = R.heli.launched; o->heli_hits = R.heli.hits; o->squad_hits = R.squad.hits;
     o->rigs = R.rig.woken; o->rigs_down = R.rig.killed; o->rig_died = o->died && R.rig_hit_ms && R.end_ms - R.rig_hit_ms < 1200u;
     o->came = R.rivals_came; o->fell = R.rivals_killed;
     for (int i = 0; i < BIGO_CARD_COUNT; i++) { o->have[i] = R.have[i]; o->used[i] = R.card_used[i]; }
@@ -324,6 +326,8 @@ int main(int argc, char **argv) {
         { float b = 0, m2 = 0, sec = 0; for (int i = 0; i < seeds; i++) { b += (float)o[i].brood; m2 += (float)o[i].matter; sec += o[i].secs; }
           printf("   your horde: %.1f raised a run; %.0f biomatter a minute", b / (float)seeds, m2 * 60.0f / (sec + 1.0f));
           for (int k = 0; k < 4; k++) { float v2 = 0; for (int i = 0; i < seeds; i++) v2 += (float)o[i].thrown[k]; printf("%s %.1f%s", k ? "," : "; throws:", v2 / (float)seeds, k == 0 ? " yours" : k == 1 ? " bowled over" : k == 2 ? " theirs" : " spoiled\n"); } }
+        { int c = 0, d = 0, k = 0, n = 0, m2 = 0, h = 0, g = 0; for (int i = 0; i < seeds; i++) { c += o[i].helis; d += o[i].helis_down; k += o[i].heli_died; n += o[i].heli_rounds; m2 += o[i].heli_missiles; h += o[i].heli_hits; g += o[i].squad_hits; }
+          printf("   their helicopter: came %d times in %d runs, shot down %d, killed the player %d; %d rounds and %d missiles, of which %d hit; %d grenades that hurt\n", c, seeds, d, k, n, m2, h, g); }
         { int w = 0, d = 0, h = 0, k = 0, m2 = 0; float sec = 0; for (int i = 0; i < seeds; i++) { w += o[i].rigs; m2 += o[i].rigs > 0; d += o[i].rigs_down; h += o[i].rig_hurt; k += o[i].rig_died; sec += o[i].rig_s; }
           printf("   BIG RIG: woken in %d of %d runs, scrapped %d, killed the player %d; %.0f s of fight and %.0f damage for each one woken\n", m2, seeds, d, k, sec / (float)(w ? w : 1), (float)h / (float)(w ? w : 1)); }
         { int c = 0, w = 0, by = 0, e = 0, q = 0; float sec = 0, at = 0, left = 0; int nl = 0;

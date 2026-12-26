@@ -6,6 +6,7 @@
 #include "bigo_rig_draw.h"
 #include "ink_model.h"
 #include "bigo_squad_draw.h"
+#include "bigo_heli_draw.h"
 
 #include <SDL2/SDL_opengl.h>
 #include <math.h>
@@ -259,6 +260,8 @@ static void puff(float x, float y, float z, float s, float r, float g, float b, 
     }
     glEnd();
 }
+void bigo_puffs_begin(void) { glGetFloatv(GL_MODELVIEW_MATRIX, g_eye); }
+void bigo_puff(float x, float y, float z, float s, float r, float g, float b, float a) { puff(x, y, z, s, r, g, b, a); }
 void bigo_rig_draw_ground(const BigoRig *g, const BigoCity *c, unsigned now_ms) {
     if (g->state == BIGO_RIG_NONE) return;
     glGetFloatv(GL_MODELVIEW_MATRIX, g_eye);

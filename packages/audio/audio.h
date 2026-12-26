@@ -48,6 +48,8 @@ void audio_play_duck(int kind, float sx, float sy, float sz, float lx, float ly,
 void audio_play_radio(int what, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
 /* 0 a grenade on the street, 1 its pin, 2 a round on their shield, 3 the shield in pieces */
 void audio_play_squad(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
+/* The Men's helicopter: 0 a blade going round, 1 a missile is meant for you, 2 the alarm in it as it falls */
+void audio_play_heli(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
 /* a raptor: 0 the call, 1 an answer, 2 a snarl, 3 hurt, 4 the leap, 5 the teeth, 6 a foot, 7 the end of it */
 void audio_play_raptor(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
 void audio_play_cover(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);

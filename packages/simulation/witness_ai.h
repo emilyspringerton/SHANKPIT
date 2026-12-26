@@ -352,6 +352,7 @@ int  witness_ai_spawn_rig(ServerState *s, float x, float y, float z);   /* the b
 int  witness_ai_spawn_duck(ServerState *s, float x, float y, float z);  /* the other one's */
 int  witness_ai_spawn_hound(ServerState *s, float x, float y, float z); /* a robot dog's, or -1 */
 int  witness_ai_spawn_raptor(ServerState *s, float x, float y, float z);
+int  witness_ai_spawn_heli(ServerState *s, float x, float y, float z);
 /* a round thing standing at (x, z), its feet at y, `tall` high: out of the walls it is in. 1 if it was moved; (nx, nz) the way */
 int  witness_ai_push_out(float *x, float y, float *z, float radius, float tall, float *nx, float *nz);
 void witness_ai_despawn_body(ServerState *s, int player_id);       /* any managed body: gone, its slot free */
@@ -450,6 +451,7 @@ int witness_ai_citizen_zone(int player_id);
 #define WITNESS_AI_HOUNDS_MAX 4
 #define WITNESS_AI_ROLE_RAPTOR 9       /* one of a pack (bigo_raptor.h): the same */
 #define WITNESS_AI_RAPTORS_MAX 8
+#define WITNESS_AI_ROLE_HELI 10       /* The Men's helicopter (bigo_heli.h): the same, and one of it */
 int witness_ai_role_for_player(int player_id);
 /* The yaw to MOVE a slot by. witness_ai (and citizen_actor / citizen_life) steer with a heading whose forward is
  * (sin yaw, cos yaw) -- atan2f(dx, dz) points at the target, and every wall probe here walks that way. The engine moves
