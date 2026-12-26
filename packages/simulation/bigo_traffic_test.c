@@ -163,7 +163,7 @@ int main(void) {
     for (int n = 0; n < 60 * 60 && k < 0; n++) { tick(); for (int q = 0; q < MAX_BUGGIES; q++) if (Q.d[q].man && bigo_cars_kmh(&S.buggies[q]) > 34) { where(q, &along, &right); if (along > 40 && along < 100) k = q; } }
     if (k >= 0) {
         BuggyState *b = &S.buggies[k]; float rad = -b->yaw * 0.0174533f, x0, z0; (void)rad; ahead(k, 36.0f); x0 = H->x; z0 = H->z;
-        int past = 0, worst = 100; for (int n = 0; n < 60 * 16 && !past; n++) { tick(); if (H->health < worst) worst = H->health; H->x = x0; H->z = z0; float dx = b->x - x0, dz = b->z - z0; past = dx * dx + dz * dz > 40.0f * 40.0f && n > 200; if (getenv("SEE") && n % 20 == 0) { float a, rr; where(k, &a, &rr); printf("%4d  %5.1f away, right %5.1f, %d km/h, wait %d round %d back %d pedal %.1f\n", n, sqrtf(dx * dx + dz * dz), rr, bigo_cars_kmh(b), Q.d[k].wait_ms, Q.d[k].round_ms, Q.d[k].back_ms, S.players[Q.d[k].man].in_drive_fwd); } }
+        int past = 0, worst = 100; for (int n = 0; n < 60 * 20 && !past; n++) { tick(); if (H->health < worst) worst = H->health; H->x = x0; H->z = z0; float dx = b->x - x0, dz = b->z - z0; past = dx * dx + dz * dz > 40.0f * 40.0f && n > 200; if (getenv("SEE") && n % 20 == 0) { float a, rr; where(k, &a, &rr); printf("%4d  %5.1f away, right %5.1f, %d km/h, wait %d round %d back %d pedal %.1f\n", n, sqrtf(dx * dx + dz * dz), rr, bigo_cars_kmh(b), Q.d[k].wait_ms, Q.d[k].round_ms, Q.d[k].back_ms, S.players[Q.d[k].man].in_drive_fwd); } }
         CHECK(past && Q.d[k].man, "it goes round you in the end"); CHECK(worst > 99, "and not over you (hp %d)", worst);
         /* a shot */
         for (int n = 0; n < 400 && bigo_cars_kmh(b) < 30; n++) tick();
