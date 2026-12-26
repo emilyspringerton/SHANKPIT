@@ -18,5 +18,6 @@ typedef struct {
 typedef struct {
     BigoDriver d[16];                          /* by the car's slot (MAX_BUGGIES) */
     unsigned next_ms, rng, last_ms; int came, taken, wrecked_was;
+    int only;                                  /* tests and debug views: everybody drives this kind (+ 1) */
 } BigoTraffic;
 #endif

@@ -152,8 +152,16 @@ int race_client_chase_cam(const BuggyState *b, unsigned int now_ms, float eye[3]
     return chase_cam(b, m ? m->kmh_x10 / 10 : 0, 1, now_ms, eye, aim, cam_yaw_out);
 }
 /* the same camera on a street car (BIG_O): no race, no track ground */
+int street_car_size(int kind, int what); int street_car_top_cu(int kind);   /* PARENA street_car_rules.prn */
 int race_client_street_cam(const BuggyState *b, int kmh, unsigned int now_ms, float eye[3], float aim[3], float *cam_yaw_out) {
-    return chase_cam(b, kmh, 0, now_ms, eye, aim, cam_yaw_out);
+    if (!chase_cam(b, kmh, 0, now_ms, eye, aim, cam_yaw_out)) return 0;
+    if (b->street > 5) {      /* a long or a tall one: further back, and over its roof */
+        float r = -*cam_yaw_out * (3.14159265f / 180.0f), back = (float)(street_car_size(b->street, 0) - 430) * 0.013f, up = (float)(street_car_top_cu(b->street) - 390) * 0.009f;
+        if (street_car_size(b->street, 3) > 0) { back += 12.0f; up += 7.0f; }
+        if (back > 0) { eye[0] -= sinf(r) * back; eye[2] += cosf(r) * back; }
+        if (up > 0) { eye[1] += up + back * 0.12f; aim[1] += up * 0.75f; }
+    }
+    return 1;
 }
 static int chase_cam(const BuggyState *b, int kmh, int ground, unsigned int now_ms, float eye[3], float aim[3], float *cam_yaw_out) {
     static float cy = 0.0f;

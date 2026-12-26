@@ -11,8 +11,8 @@
  * ticks that no tyre could have taken. The Men's cars are the same rally car with a Man in the seat; this file is his
  * hands (in_drive_fwd / in_drive_steer), the street grid is his map, and he still shoots (witness_ai).
  *
- * Founder 2026-12-23: "can we add a few new cars?" -- a street has one of six kinds in it, by the seed: the rally car, a
- * hatchback, a taxi, a pickup, a van, a muscle car. What each is like is PARENA street_car_rules.prn. */
+ * Founder 2026-12-23: "can we add a few new cars?" -- a street has a car of some kind in it, by the seed and the neighbourhood: the rally car, a
+ * hatchback, a taxi, a pickup, a van, a muscle car, and since 2026-12-25 the long ones (car_box: how big each is, and its trailer). What each is like is PARENA street_car_rules.prn. */
 #include "bigo_run.h"
 #include "witness_ai.h"
 #include "../world/bigo_lots.h"
@@ -27,7 +27,7 @@ int bigo_ram_slow_pct(int);
 int bigo_ram_hull(int);
 int bigo_ram_gap_ms(void);
 int bigo_car_hull(void);
-int street_car_kinds(void); int street_car_pick(int); int street_car_pm(int, int); int street_car_hull(int); int street_car_ram_pct(int); int street_car_top_cu(int); int street_car_paint(int, int);
+int street_car_kinds(void); int street_car_pick(int); int street_car_pick_in(int, int); int street_car_men(void); int street_car_size(int, int); int street_car_pm(int, int); int street_car_hull(int); int street_car_ram_pct(int); int street_car_top_cu(int); int street_car_paint(int, int);
 int bigo_car_block_pct(void);
 int bigo_car_max(void);
 int bigo_lot_car_max(void);
@@ -57,6 +57,7 @@ int bigo_men_car_ram_pct(void);
 #define CAR_HALF_WID 1.9f
 #define BODY_R 1.5f
 
+static float size_of(int kind, int what) { return (float)street_car_size(kind, what) * 0.01f; }
 static unsigned h32(unsigned x) { x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16; return x; }
 
 /* the street from crossing (i, j) along +x (axis 0) or +z (axis 1), as a number that is never 0 */
@@ -98,7 +99,7 @@ static void park(BigoCars *c, ServerState *s, int slot, unsigned key, int kind, 
     b->rally = 1; b->susp = 1;
     b->street = kind; b->livery = livery;
     b->health = bigo_cars_hull(b);
-    b->gear = 1; b->rpm = 950.0f;
+    b->gear = 1; b->rpm = 950.0f; b->tow_yaw = yaw; b->tow_hx = x; b->tow_hz = z;      /* (a trailer: straight behind it) */
     c->home[slot] = key;
     c->wreck_ms[slot] = 0;
     c->mine[slot] = 1;
@@ -110,7 +111,7 @@ int bigo_cars_put(BigoRun *r, ServerState *s, unsigned key, int kind, int livery
     for (int k = 0; k < MAX_BUGGIES; k++) {
         BuggyState *b = &s->buggies[k];
         if (!b->active || !c->mine[k] || b->occupant_player_id >= 0) continue;
-        if ((key && c->home[k] == key) || (fabsf(b->x - x) < 9.0f && fabsf(b->z - z) < 9.0f)) { b->active = 0; c->mine[k] = 0; }
+        if ((key && c->home[k] == key) || (fabsf(b->x - x) < 9.0f && fabsf(b->z - z) < 9.0f) || bigo_cars_off(b, x, z) < size_of(kind, 0) + 0.5f) { b->active = 0; c->mine[k] = 0; }
     }
     for (int k = 0; k < MAX_BUGGIES && slot < 0; k++) if (!s->buggies[k].active) slot = k;
     if (slot < 0) for (int k = 0; k < MAX_BUGGIES; k++) {      /* the street is full: the one furthest away goes */
@@ -128,6 +129,35 @@ static void lose(BuggyState *b, int amount) {
     b->health -= amount;
     if (b->health < 0) b->health = 0;
 }
+/* ---- how big each is ------------------------------------------------------------------------------------------------ */
+/* the box of a car on the road (part 0), and of what it pulls (part 1; 0: it pulls nothing). road: what it stands on; the cabin is the part
+ * between c0 and c1 of its length that is higher than the bonnet */
+typedef struct { float x, z, road, fx, fz, rx, rz, hl, hw, hood, top, c0, c1; } CarBox;
+int street_car_hood_cu(int); int street_car_cabin_cu(int, int);
+static int car_box(const BuggyState *b, int part, CarBox *o) {
+    float a = -b->yaw * 0.0174533f; int look = b->street;
+    if (part) {
+        float hitch = size_of(b->street, 3); if (hitch <= 0.0f || b->boat) return 0;
+        float hx = b->x - sinf(a) * hitch, hz = b->z + cosf(a) * hitch, mid = size_of(b->street, 6); a = -b->tow_yaw * 0.0174533f; look = street_car_kinds();
+        o->x = hx - sinf(a) * mid; o->z = hz + cosf(a) * mid; o->road = b->y - CAR_RIDE - hitch * sinf(b->pitch * 0.0174533f) - mid * sinf(b->tow_pitch * 0.0174533f);
+        o->hl = size_of(b->street, 5); o->hw = size_of(b->street, 7);
+    } else { o->x = b->x; o->z = b->z; o->road = b->y - CAR_RIDE; o->hl = b->street > 0 ? size_of(b->street, 0) : CAR_HALF_LEN; o->hw = b->street > 0 ? size_of(b->street, 1) : CAR_HALF_WID; }
+    o->fx = sinf(a); o->fz = -cosf(a); o->rx = cosf(a); o->rz = sinf(a);
+    o->hood = (float)street_car_hood_cu(look) * 0.01f; o->top = (float)street_car_top_cu(look) * 0.01f; o->c0 = (float)street_car_cabin_cu(look, 0) * 0.01f; o->c1 = (float)street_car_cabin_cu(look, 1) * 0.01f;
+    return 1;
+}
+float bigo_cars_half_len(int kind) { return size_of(kind, 0); }
+float bigo_cars_tail(int kind) { return size_of(kind, 3) > 0.0f ? size_of(kind, 3) + size_of(kind, 6) + size_of(kind, 5) : size_of(kind, 0); }
+/* how far (x, z) is from its bodywork, whatever is nearest: 0 inside it */
+float bigo_cars_off(const BuggyState *b, float x, float z) {
+    float best = 1e9f; CarBox q;
+    for (int part = 0; part < 2; part++) {
+        if (!car_box(b, part, &q)) continue;
+        float dx = x - q.x, dz = z - q.z, u = fabsf(dx * q.fx + dz * q.fz) - q.hl, w = fabsf(dx * q.rx + dz * q.rz) - q.hw; u = u < 0 ? 0 : u; w = w < 0 ? 0 : w;
+        float d = sqrtf(u * u + w * w); if (d < best) best = d;
+    }
+    return best;
+}
 static float falloff(float d, float reach) { return d >= reach ? 0.0f : 1.0f - 0.6f * d / reach; }
 
 /* ---- shooting them ------------------------------------------------------------------------------------------------- */
@@ -137,11 +167,11 @@ int bigo_cars_ray(const BigoRun *r, const ServerState *s, float ox, float oy, fl
     for (int k = 0; k < MAX_BUGGIES; k++) {
         const BuggyState *b = &s->buggies[k];
         if (!r->cars.mine[k] || !b->active || b->health <= 0 || b->occupant_player_id == 0) continue;
-        /* into the car's own frame: right, up, forward */
-        float rad = -b->yaw * 0.0174533f, fx = sinf(rad), fz = -cosf(rad), rx = cosf(rad), rz = sinf(rad);
-        float px = ox - b->x, py = oy - b->y, pz = oz - b->z;
-        float o[3] = { px * rx + pz * rz, py, px * fx + pz * fz }, d[3] = { dx * rx + dz * rz, dy, dx * fx + dz * fz };
-        const float lo[3] = { -CAR_HALF_WID, -CAR_RIDE, -CAR_HALF_LEN }, hi[3] = { CAR_HALF_WID, b->street > 0 ? (float)street_car_top_cu(b->street) * 0.01f - CAR_RIDE : 1.9f, CAR_HALF_LEN };
+        for (int part = 0; part < 2; part++) {      /* into the car's own frame: right, up, forward */
+        CarBox q; if (!car_box(b, part, &q)) continue;
+        float px = ox - q.x, py = oy - q.road, pz = oz - q.z;
+        float o[3] = { px * q.rx + pz * q.rz, py, px * q.fx + pz * q.fz }, d[3] = { dx * q.rx + dz * q.rz, dy, dx * q.fx + dz * q.fz };
+        const float lo[3] = { -q.hw, 0.0f, -q.hl }, hi[3] = { q.hw, q.top, q.hl };
         float t0 = 0.0f, t1 = bt;
         for (int a = 0; a < 3 && t0 <= t1; a++) {
             if (fabsf(d[a]) < 1e-6f) { if (o[a] < lo[a] || o[a] > hi[a]) t1 = -1.0f; continue; }
@@ -151,6 +181,7 @@ int bigo_cars_ray(const BigoRun *r, const ServerState *s, float ox, float oy, fl
             if (v < t1) t1 = v;
         }
         if (t0 <= t1 && t0 < bt) { bt = t0; best = k; }
+        }
     }
     if (best >= 0 && dist) *dist = bt;
     return best;
@@ -159,7 +190,6 @@ int bigo_cars_ray(const BigoRun *r, const ServerState *s, float ox, float oy, fl
 /* ---- solid ---------------------------------------------------------------------------------------------------------------------
  * A car that stands there, or creeps, is a thing like any other: nobody walks through it, you can stand on it, vault it and take cover
  * behind it (physics.h phys_set_solid_hooks). Two boxes: all of it up to the bonnet, and the cabin. One that is moving is run_down's. */
-int street_car_hood_cu(int); int street_car_cabin_cu(int, int);
 static const BigoRun *g_solid_run; static ServerState *g_solid_s;
 void bigo_cars_solid(const BigoRun *r, ServerState *s) { g_solid_run = r; g_solid_s = s; }
 static int solid(int k) {
@@ -170,13 +200,15 @@ int bigo_cars_solid_ray(const float o[3], const float d[3], float *t, float n[3]
     int hit = 0; if (!g_solid_run || !g_solid_s) return 0;
     for (int k = 0; k < MAX_BUGGIES; k++) {
         const BuggyState *b = &g_solid_s->buggies[k]; if (!b->active || !solid(k)) continue;
-        float mx = b->x - o[0], mz = b->z - o[2], dd = d[0] * d[0] + d[2] * d[2], u = dd > 1e-6f ? (mx * d[0] + mz * d[2]) / dd : 0.0f; u = u < 0 ? 0 : u > *t ? *t : u;
-        if ((mx - d[0] * u) * (mx - d[0] * u) + (mz - d[2] * u) * (mz - d[2] * u) > 25.0f) continue;       /* nowhere near it */
-        float rad = -b->yaw * 0.0174533f, fx = sinf(rad), fz = -cosf(rad), rx = cosf(rad), rz = sinf(rad), road = b->y - CAR_RIDE;
-        float p[3] = { -(mx * rx + mz * rz), o[1] - road, -(mx * fx + mz * fz) }, v[3] = { d[0] * rx + d[2] * rz, d[1], d[0] * fx + d[2] * fz };
+        for (int piece = 0; piece < 2; piece++) {
+        CarBox q_; if (!car_box(b, piece, &q_)) continue;
+        float mx = q_.x - o[0], mz = q_.z - o[2], dd = d[0] * d[0] + d[2] * d[2], u = dd > 1e-6f ? (mx * d[0] + mz * d[2]) / dd : 0.0f; u = u < 0 ? 0 : u > *t ? *t : u;
+        if ((mx - d[0] * u) * (mx - d[0] * u) + (mz - d[2] * u) * (mz - d[2] * u) > (q_.hl + 0.7f) * (q_.hl + 0.7f)) continue;       /* nowhere near it */
+        float fx = q_.fx, fz = q_.fz, rx = q_.rx, rz = q_.rz;
+        float p[3] = { -(mx * rx + mz * rz), o[1] - q_.road, -(mx * fx + mz * fz) }, v[3] = { d[0] * rx + d[2] * rz, d[1], d[0] * fx + d[2] * fz };
         for (int part = 0; part < 2; part++) {
-            float lo[3] = { -CAR_HALF_WID, -1.0f, -CAR_HALF_LEN }, hi[3] = { CAR_HALF_WID, (float)street_car_hood_cu(b->street) * 0.01f, CAR_HALF_LEN }, t0 = 0.0f, t1 = *t; int ax = -1, side = 0, ok = 1;
-            if (part) { hi[1] = (float)street_car_top_cu(b->street) * 0.01f; lo[2] = (float)street_car_cabin_cu(b->street, 0) * 0.01f; hi[2] = (float)street_car_cabin_cu(b->street, 1) * 0.01f; }
+            float lo[3] = { -q_.hw, -1.0f, -q_.hl }, hi[3] = { q_.hw, q_.hood, q_.hl }, t0 = 0.0f, t1 = *t; int ax = -1, side = 0, ok = 1;
+            if (part) { hi[1] = q_.top; lo[2] = q_.c0; hi[2] = q_.c1; }
             for (int a = 0; a < 3 && ok; a++) {
                 if (fabsf(v[a]) < 1e-6f) { if (p[a] < lo[a] || p[a] > hi[a]) ok = 0; continue; }
                 float q = (lo[a] - p[a]) / v[a], w = (hi[a] - p[a]) / v[a]; int s0 = -1; if (q > w) { float h = q; q = w; w = h; s0 = 1; }
@@ -188,27 +220,31 @@ int bigo_cars_solid_ray(const float o[3], const float d[3], float *t, float n[3]
             *t = t0; hit = 1; n[0] = n[1] = n[2] = 0.0f;
             if (ax == 0) { n[0] = rx * (float)side; n[2] = rz * (float)side; } else if (ax == 2) { n[0] = fx * (float)side; n[2] = fz * (float)side; } else n[1] = (float)side;
         }
+        }
     }
     return hit;
 }
 void bigo_cars_solid_push(PlayerState *p, float was_y) {
     if (!g_solid_run || !g_solid_s || p->body_scale < 0.0f) return;
     for (int k = 0; k < MAX_BUGGIES; k++) {
-        const BuggyState *b = &g_solid_s->buggies[k]; float dx = p->x - b->x, dz = p->z - b->z;
-        if (!b->active || dx * dx + dz * dz > 40.0f || !solid(k)) continue;
-        float rad = -b->yaw * 0.0174533f, fx = sinf(rad), fz = -cosf(rad), rx = cosf(rad), rz = sinf(rad), road = b->y - CAR_RIDE, r = 0.97f;
-        float x = dx * rx + dz * rz, z = dx * fx + dz * fz, wide = CAR_HALF_WID + r, len = CAR_HALF_LEN + r;
+        const BuggyState *b = &g_solid_s->buggies[k];
+        if (!b->active || (p->x - b->x) * (p->x - b->x) + (p->z - b->z) * (p->z - b->z) > 900.0f || !solid(k)) continue;
+        for (int part = 0; part < 2; part++) {
+        CarBox q; if (!car_box(b, part, &q)) continue;
+        float dx = p->x - q.x, dz = p->z - q.z, fx = q.fx, fz = q.fz, rx = q.rx, rz = q.rz, road = q.road, r = 0.97f;
+        float x = dx * rx + dz * rz, z = dx * fx + dz * fz, wide = q.hw + r, len = q.hl + r;
         if (fabsf(x) >= wide || fabsf(z) >= len || p->y + 6.4f < road) continue;
-        int cabin = z > (float)street_car_cabin_cu(b->street, 0) * 0.01f - r * 0.5f && z < (float)street_car_cabin_cu(b->street, 1) * 0.01f + r * 0.5f;
-        float top = road + (float)(cabin ? street_car_top_cu(b->street) : street_car_hood_cu(b->street)) * 0.01f;
+        int cabin = z > q.c0 - r * 0.5f && z < q.c1 + r * 0.5f;
+        float top = road + (cabin ? q.top : q.hood);
         if (p->y >= top) continue;
-        if (was_y >= top - 0.45f || (p->vy <= 0.0f && top - p->y < 0.6f) || (cabin && p->y > road + (float)street_car_hood_cu(b->street) * 0.01f - 0.3f)) {      /* on it (off the bonnet, a step up) */
+        if (was_y >= top - 0.45f || (p->vy <= 0.0f && top - p->y < 0.6f) || (cabin && p->y > road + q.hood - 0.3f)) {      /* on it (off the bonnet, a step up) */
             if (p->vy < 0.0f || was_y < top) p->vy = p->vy > 0.0f ? p->vy : 0.0f;
             p->y = top; p->on_ground = 1; continue;
         }
         float ox = wide - fabsf(x), oz = len - fabsf(z), slip = p->id > 0 ? 0.10f : 0.0f;       /* out by the nearer side; the dead feel their way round it */
         if (ox < oz) { float s = x < 0 ? -1.0f : 1.0f, e = z < 0 ? -slip : slip; p->x += rx * ox * s + fx * e; p->z += rz * ox * s + fz * e; float v = (p->vx * rx + p->vz * rz) * s; if (v < 0) { p->vx -= rx * v * s; p->vz -= rz * v * s; } }
         else { float s = z < 0 ? -1.0f : 1.0f, e = x < 0 ? -slip : slip; p->x += fx * oz * s + rx * e; p->z += fz * oz * s + rz * e; float v = (p->vx * fx + p->vz * fz) * s; if (v < 0) { p->vx -= fx * v * s; p->vz -= fz * v * s; } }
+        }
     }
 }
 
@@ -222,8 +258,9 @@ void bigo_cars_shoot(BigoRun *r, ServerState *s, int k, int amount) {
 void bigo_cars_splash(BigoRun *r, ServerState *s, float x, float y, float z, float radius, int amount) {
     for (int k = 0; k < MAX_BUGGIES; k++) {
         BuggyState *b = &s->buggies[k];
+        if (!b->active) continue;
         float dx = b->x - x, dy = b->y - y, dz = b->z - z;
-        float d = sqrtf(dx * dx + dy * dy + dz * dz) - CAR_HALF_LEN;
+        float d = sqrtf(dx * dx + dy * dy + dz * dz) - CAR_HALF_LEN, by = bigo_cars_off(b, x, z); if (b->street > 5 && d > sqrtf(by * by + dy * dy)) d = sqrtf(by * by + dy * dy);      /* (a long one is hit at its near end) */
         float f = falloff(d < 0.0f ? 0.0f : d, radius);
         if (f > 0.0f) bigo_cars_shoot(r, s, k, (int)((float)amount * f));
     }
@@ -312,6 +349,18 @@ static void crash(BigoRun *r, ServerState *s, int k, int kmh, int share) {
     if (b->occupant_player_id == 0) r->cars.yours[k] = 1;
 }
 
+/* a car is discs along it: two for an ordinary one, more for a long one, and its trailer's. {x, z, radius} */
+static float disc_end(const BuggyState *b) { return b->street <= 5 ? 2.2f : size_of(b->street, 3) > 0.0f ? size_of(b->street, 3) + size_of(b->street, 6) + size_of(b->street, 5) : size_of(b->street, 0); }
+static int discs(const BuggyState *b, float (*out)[3]) {
+    int n = 0; CarBox q;
+    for (int part = 0; part < 2; part++) {
+        if (!car_box(b, part, &q)) continue;
+        float R = b->street <= 5 ? 2.1f : q.hw + 0.1f, end = b->street <= 5 ? 2.2f : q.hl - R; int m = b->street <= 5 ? 2 : (int)ceilf(2.0f * end / (R * 1.7f)) + 1; if (m > 5) m = 5;
+        for (int k = 0; k < m; k++) { float off = -end + 2.0f * end * (float)k / (float)(m - 1); out[n][0] = q.x + q.fx * off; out[n][1] = q.z + q.fz * off; out[n][2] = R; n++; }
+    }
+    return n;
+}
+
 static void crashes(BigoRun *r, ServerState *s) {
     BigoCars *c = &r->cars;
     for (int k = 0; k < MAX_BUGGIES; k++) {
@@ -324,17 +373,17 @@ static void crashes(BigoRun *r, ServerState *s) {
     for (int i = 0; i < MAX_BUGGIES; i++) for (int j = i + 1; j < MAX_BUGGIES; j++) {
         BuggyState *a = &s->buggies[i], *b = &s->buggies[j];
         if (!c->mine[i] || !c->mine[j] || !a->active || !b->active || fabsf(a->y - b->y) > 3.5f) continue;
-        float cx = b->x - a->x, cz = b->z - a->z;
-        if (cx * cx + cz * cz > 9.5f * 9.5f) continue;
-        float ar = -a->yaw * 0.0174533f, br = -b->yaw * 0.0174533f, deep = 0.0f, nx = 0.0f, nz = 0.0f;
-        for (int q = 0; q < 4; q++) {
-            float sa = (q & 1) ? 2.2f : -2.2f, sb = (q & 2) ? 2.2f : -2.2f;
-            float dx = cx + sinf(br) * sb - sinf(ar) * sa, dz = cz - cosf(br) * sb + cosf(ar) * sa, d = sqrtf(dx * dx + dz * dz);
-            if (4.2f - d > deep && d > 0.01f) { deep = 4.2f - d; nx = dx / d; nz = dz / d; }
+        float cx = b->x - a->x, cz = b->z - a->z, far_ = disc_end(a) + disc_end(b) + 5.1f;
+        if (cx * cx + cz * cz > far_ * far_) continue;
+        float at[2][10][3], deep = 0.0f, nx = 0.0f, nz = 0.0f; int na = discs(a, at[0]), nb = discs(b, at[1]);
+        for (int u = 0; u < na; u++) for (int v = 0; v < nb; v++) {
+            float dx = at[1][v][0] - at[0][u][0], dz = at[1][v][1] - at[0][u][1], d = sqrtf(dx * dx + dz * dz), both = at[0][u][2] + at[1][v][2];
+            if (both - d > deep && d > 0.01f) { deep = both - d; nx = dx / d; nz = dz / d; }
         }
         if (deep <= 0.0f) continue;
-        a->x -= nx * deep * 0.5f; a->z -= nz * deep * 0.5f;
-        b->x += nx * deep * 0.5f; b->z += nz * deep * 0.5f;
+        float ha = 0.5f; if (a->street > 5 || b->street > 5) { float wa = (float)street_car_pm(a->street, 0), wb = (float)street_car_pm(b->street, 0); ha = wb / (wa + wb); }      /* (a truck does not step aside for a hatchback) */
+        a->x -= nx * deep * ha; a->z -= nz * deep * ha;
+        b->x += nx * deep * (1.0f - ha); b->z += nz * deep * (1.0f - ha);
         float closing = (a->vx - b->vx) * nx + (a->vz - b->vz) * nz;
         if (closing <= 0.0f) continue;
         /* the light one is thrown, the heavy one hardly feels it */
@@ -416,7 +465,7 @@ static int foe_spawn(BigoRun *r, ServerState *s, const BigoCity *city, unsigned 
         int man = witness_ai_spawn_the_men(s, 0, 85, 15, x, y, z, now_ms);
         if (man <= 0) return 0;
         PlayerState *p = &s->players[man];
-        park(c, s, slot, 0u, 0, 1, x, y, z, atan2f(-(wx - x), -(wz - z)) * 57.29578f);   /* The Men drive black */
+        park(c, s, slot, 0u, street_car_men(), 1, x, y, z, atan2f(-(wx - x), -(wz - z)) * 57.29578f);   /* The Men drive black */
         BuggyState *b = &s->buggies[slot];
         b->occupant_player_id = man;
         p->in_vehicle = 1; p->vehicle_type = VEH_BUGGY;
@@ -558,7 +607,10 @@ static void park_streets(BigoCars *c, ServerState *s, const BigoCity *city, unsi
                 int slot = -1;
                 for (int k = 0; k < MAX_BUGGIES && slot < 0; k++) if (!s->buggies[k].active) slot = k;
                 if (slot < 0) return;
-                int kind = street_car_pick((int)((hh >> 9) % 100u));      /* the same car in the same street, in the same paint */
+                /* the same car in the same street, in the same paint; what is bigger than a van stands only where a lane is left beside it */
+                int kind = street_car_pick_in(bigo_city_district_of(city, bigo_city_block_of(city, x + 1.0f), bigo_city_block_of(city, z + 1.0f)), (int)((hh >> 9) % 100u)), big = size_of(kind, 1) > 2.2f;
+                if (big && (half < 13.0f || first)) { kind = 1 + (int)(hh >> 5 & 3u); big = 0; }
+                if (big) { float more = size_of(kind, 3) > 0.0f ? 12.0f : size_of(kind, 0) - 6.0f, in = hh & 0x100u ? -0.8f : 0.8f; if (axis) { z += more; x += in; } else { x += more; z += in; } if (!bigo_city_street_y(city, x, z, &y)) continue; }
                 park(c, s, slot, key, kind, 2 + street_car_paint(kind, (int)((hh >> 17) % 97u)), x, y, z, axis ? 180.0f : 270.0f);
                 live++;
             }
@@ -570,10 +622,10 @@ void bigo_cars_show(BigoRun *r, ServerState *s, const BigoCity *city, float x, f
     float rad = -yaw * 0.0174533f, fx = sinf(rad), fz = -cosf(rad), rx = cosf(rad), rz = sinf(rad), y = s->players[0].y;
     for (int k = 0; k < MAX_BUGGIES; k++) if (r->cars.mine[k]) { s->buggies[k].active = 0; r->cars.mine[k] = 0; }
     for (int kind = 0; kind < street_car_kinds() && kind < MAX_BUGGIES; kind++) {
-        float at = only >= 0 ? 0.0f : ((float)kind - 0.5f * (float)(street_car_kinds() - 1)) * 8.0f, px = x + fx * ahead + rx * at, pz = z + fz * ahead + rz * at;
+        float at = only >= 0 ? 0.0f : ((float)kind - 0.5f * (float)(street_car_kinds() - 1)) * 7.0f, px = x + fx * ahead + rx * at, pz = z + fz * ahead + rz * at;
         if (only >= 0 && kind != only) continue;
         if (city && city->built) bigo_city_street_y(city, px, pz, &y);
-        park(&r->cars, s, kind, 0xC0u + (unsigned)kind, kind, 2 + street_car_paint(kind, kind), px, y, pz, yaw + turn);
+        park(&r->cars, s, kind, 0xC0u + (unsigned)kind, kind, kind == street_car_men() ? 1 : 2 + street_car_paint(kind, kind), px, y, pz, yaw + turn);
     }
 }
 
@@ -585,7 +637,7 @@ static void aside(BigoRun *r, ServerState *s, int k) {
     float fx = b->vx / v, fz = b->vz / v, out = (float)story_aside_cu() * 0.01f;
     for (int i = 1; i < MAX_CLIENTS; i++) {
         PlayerState *p = &s->players[i]; float dx = p->x - b->x, dz = p->z - b->z, on = dx * fx + dz * fz, side = dz * fx - dx * fz;
-        if (on < 0.0f || on > (float)story_aside_u() || fabsf(side) > CAR_HALF_WID + BODY_R + 1.5f || fabsf(p->y - b->y) > 6.0f || p->in_vehicle || bigo_run_target_kind(s, i) != 3) continue;
+        if (on < 0.0f || on > (float)story_aside_u() || fabsf(side) > (b->street > 5 ? size_of(b->street, 1) : CAR_HALF_WID) + BODY_R + 1.5f || fabsf(p->y - b->y) > 6.0f || p->in_vehicle || bigo_run_target_kind(s, i) != 3) continue;
         float to = side < 0.0f ? -1.0f : 1.0f;
         p->vx = -fz * to * out; p->vz = fx * to * out; if (p->on_ground) p->vy = 0.16f;
     }
@@ -597,14 +649,15 @@ static void run_down(BigoRun *r, ServerState *s, int k, unsigned now_ms) {
     BigoCars *c = &r->cars;
     BuggyState *b = &s->buggies[k];
     int foe = b->occupant_player_id != 0;
-    float rad = -b->yaw * 0.0174533f, fx = sinf(rad), fz = -cosf(rad), rx = cosf(rad), rz = sinf(rad);
     for (int i = foe ? 0 : 1; i < MAX_CLIENTS; i++) {
         PlayerState *p = &s->players[i];
         int kind = i == 0 ? (p->state != STATE_DEAD && p->health > 0 ? 3 : 0) : bigo_run_target_kind(s, i);
         if (!kind || kind == 6 || p->in_vehicle || now_ms < c->ram_until_ms[i]) continue;   /* (BIG RIG's feet: bigo_rig.c) */
-        float dx = p->x - b->x, dz = p->z - b->z, dy = p->y - (b->y - CAR_RIDE);
-        float grow = kind == 2 ? 3.0f : BODY_R;
-        if (fabsf(dx * fx + dz * fz) > CAR_HALF_LEN + grow || fabsf(dx * rx + dz * rz) > CAR_HALF_WID + grow || fabsf(dy) > 5.0f) continue;
+        float grow = kind == 2 ? 3.0f : BODY_R; int on = 0; CarBox q;
+        for (int part = 0; part < 2 && !on; part++) if (car_box(b, part, &q)) {
+            float dx = p->x - q.x, dz = p->z - q.z; on = fabsf(dx * q.fx + dz * q.fz) <= q.hl + grow && fabsf(dx * q.rx + dz * q.rz) <= q.hw + grow && fabsf(p->y - q.road) <= 5.0f;
+        }
+        if (!on) continue;
         int kmh = bigo_cars_kmh(b);
         if (kmh < bigo_ram_min_kmh()) break;
         float bvx = b->vx, bvz = b->vz, v = sqrtf(bvx * bvx + bvz * bvz);
@@ -623,13 +676,13 @@ static void run_down(BigoRun *r, ServerState *s, int k, unsigned now_ms) {
             p->vx = bvx * 0.9f; p->vz = bvz * 0.9f; p->vy = 0.35f + 0.1f * v;
             if (v > 0.001f) { p->death_dir_x = bvx / v; p->death_dir_z = bvz / v; }
         }
-        float keep = (float)(100 - bigo_ram_slow_pct(kind)) / 100.0f;
+        int heavy = street_car_pm(b->street, 0); float keep = 1.0f - (float)bigo_ram_slow_pct(kind) / 100.0f * (heavy > 2100 ? 2100.0f / (float)heavy : 1.0f);      /* (a bus hardly feels one) */
         b->vx *= keep; b->vz *= keep;
         if (!foe && kind == 1 && r->have[BIGO_CARD_GETAWAY]) {   /* GETAWAY: the road mends her */
             b->health += bigo_getaway_hull();
             if (b->health > bigo_cars_hull(b)) b->health = bigo_cars_hull(b);
             r->card_used[BIGO_CARD_GETAWAY]++;
-        } else lose(b, bigo_ram_hull(kind));
+        } else lose(b, heavy > 2100 ? (bigo_ram_hull(kind) + 1) / 2 : bigo_ram_hull(kind));
     }
 }
 

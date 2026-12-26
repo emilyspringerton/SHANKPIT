@@ -1330,6 +1330,8 @@ typedef struct {
     int fitted;
     int street;           /* which street car it is (PARENA street_car_rules.prn): 0 the rally car, 1.. a taxi, a van... Needs susp; local sim only */
     int boat;             /* it floats, and nothing else of the above drives it (physics.h g_phys_boat_hook); local sim only */
+    int tow_on;           /* a big rig's trailer (physics.h buggy_tow): it has been hung on; which way it points and leans, and where the hitch was */
+    float tow_yaw, tow_pitch, tow_hx, tow_hz;
 } BuggyState;
 
 /* ---- VESSEL (SP-ARCH-VES-001) ---------------------------------------------------------------------------------

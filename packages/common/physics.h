@@ -3928,13 +3928,47 @@ typedef int (*VehicleBumpFn)(float x, float y, float z);
 static VehicleBumpFn g_vehicle_bump_fn = NULL;
 static inline void phys_set_vehicle_bump_fn(VehicleBumpFn fn) { g_vehicle_bump_fn = fn; }
 static inline int buggy_sprung(const BuggyState *b) { return b->susp && g_phys_susp.spring > 0.0f; }
+/* how big a street car is (PARENA street_car_rules.prn's street-car-size, through street-car-pm: `what` from 10 on), hundredths of a unit: a
+   school bus is not a hatchback. Installed with the rest of the kinds (phys_set_street_car_rules); without it, or for any other car, `was`. */
+static int (*g_street_size_fn)(int kind, int what) = NULL;
+enum { STREET_HALF_LEN = 10, STREET_HALF_WID, STREET_AXLES, STREET_HITCH, STREET_TOW, STREET_TOW_HALF_LEN, STREET_TOW_MID, STREET_TOW_HALF_WID, STREET_TALL, STREET_HULL };
+static inline float street_size(const BuggyState *b, int what, float was) { return g_street_size_fn && b->street > 0 && buggy_sprung(b) ? (float)g_street_size_fn(b->street, what) * 0.01f : was; }
+static inline float buggy_wheelbase(const BuggyState *b) { return street_size(b, STREET_AXLES, BUGGY_WHEELBASE); }
 static inline float buggy_step_height(const BuggyState *b) { return buggy_sprung(b) ? g_phys_susp.step : BUGGY_STEP_HEIGHT; }
+
+/* the road under (wx, wz) for something whose wheels stand at `foot`; *walled when that is inside a wall */
+static inline float buggy_road_y(const BuggyState *b, float wx, float wz, float foot, int *walled) {
+    float h = terrain_sample_height(&g_scene_terrain, wx, wz);
+    if (h < phys_floor_y()) h = phys_floor_y();
+    /* Box tops are ground too: a wheel over a platform, ramp piece or curb rides on it when the
+       top is within reach (BUGGY_STEP_HEIGHT above the current wheel bottom) -- the same
+       threshold buggy_move_xz_blocked uses to decide a box is a step, not a wall. A box above that
+       (a bridge, a ceiling) is ignored, so the buggy drives under it. */
+    float reach = foot + buggy_step_height(b) + 0.15f;
+    for (int bi = 1; bi < map_count; bi++) {
+        const Box bx = map_geo[bi];
+        if (bx.w <= 0.0f || bx.d <= 0.0f || bx.h <= 0.0f) continue;
+        float top = bx.y + bx.h / 2;
+        const BoxOrient *bo = phys_box_orient(bi);
+        if (bo) {   /* a ramp or a turned box: its real surface under the wheel, not its bounding slab */
+            if (top + bx.w + bx.d <= h || !obb_ground_y(bx.x, bx.y, bx.z, bx.w, bx.h, bx.d, bo, wx, wz, &top)) continue;
+            if (top > reach && top - bx.h * 1.5f <= reach) *walled = 1;
+            if (top > h && top <= reach) h = top;
+            continue;
+        }
+        if (top <= h) continue;
+        if (fabsf(wx - bx.x) > bx.w / 2 || fabsf(wz - bx.z) > bx.d / 2) continue;
+        if (top > reach) { if (bx.y - bx.h / 2 <= reach) *walled = 1; continue; }
+        h = top;
+    }
+    return h;
+}
 
 static inline void buggy_sample_wheel_heights(const BuggyState *b, float heights[4]) {
     float r = -b->yaw * (3.14159265358979323846f / 180.0f);
     float fwd_x = sinf(r), fwd_z = -cosf(r);
     float right_x = cosf(r), right_z = sinf(r);
-    const float half_wb = BUGGY_WHEELBASE * 0.5f;
+    const float half_wb = buggy_wheelbase(b) * 0.5f;
     const float half_tw = BUGGY_TRACK_WIDTH * 0.5f;
     const float ox[4] = { half_wb,  half_wb, -half_wb, -half_wb };
     const float oz[4] = { -half_tw, half_tw, -half_tw,  half_tw };
@@ -3942,29 +3976,8 @@ static inline void buggy_sample_wheel_heights(const BuggyState *b, float heights
     for (int i = 0; i < 4; i++) {
         float wx = b->x + fwd_x * ox[i] + right_x * oz[i];
         float wz = b->z + fwd_z * ox[i] + right_z * oz[i];
-        float h = terrain_sample_height(&g_scene_terrain, wx, wz);
-        if (h < phys_floor_y()) h = phys_floor_y();
-        /* Box tops are ground too: a wheel over a platform, ramp piece or curb rides on it when the
-           top is within reach (BUGGY_STEP_HEIGHT above the current wheel bottom) -- the same
-           threshold buggy_move_xz_blocked uses to decide a box is a step, not a wall. A box above that
-           (a bridge, a ceiling) is ignored, so the buggy drives under it. */
-        float reach = b->y - (BUGGY_WHEEL_RADIUS + BUGGY_CHASSIS_CLEARANCE) + buggy_step_height(b) + 0.15f;
-        for (int bi = 1; bi < map_count; bi++) {
-            const Box bx = map_geo[bi];
-            if (bx.w <= 0.0f || bx.d <= 0.0f || bx.h <= 0.0f) continue;
-            float top = bx.y + bx.h / 2;
-            const BoxOrient *bo = phys_box_orient(bi);
-            if (bo) {   /* a ramp or a turned box: its real surface under the wheel, not its bounding slab */
-                if (top + bx.w + bx.d <= h || !obb_ground_y(bx.x, bx.y, bx.z, bx.w, bx.h, bx.d, bo, wx, wz, &top)) continue;
-                if (top > reach && top - bx.h * 1.5f <= reach) walled |= 1 << i;
-                if (top > h && top <= reach) h = top;
-                continue;
-            }
-            if (top <= h) continue;
-            if (fabsf(wx - bx.x) > bx.w / 2 || fabsf(wz - bx.z) > bx.d / 2) continue;
-            if (top > reach) { if (bx.y - bx.h / 2 <= reach) walled |= 1 << i; continue; }
-            h = top;
-        }
+        int in_wall = 0; float h = buggy_road_y(b, wx, wz, b->y - (BUGGY_WHEEL_RADIUS + BUGGY_CHASSIS_CLEARANCE), &in_wall);
+        walled |= in_wall << i;
         if (buggy_sprung(b) && g_vehicle_bump_fn && g_vehicle_bump_fn(wx, h, wz)) h += g_phys_susp.bump;
         heights[i] = h;
     }
@@ -3987,7 +4000,88 @@ static inline void buggy_sample_wheel_heights(const BuggyState *b, float heights
    velocity component (a wall hit scrubs speed). Shared sim: server and local play both run this via
    simulate_buggy_state, so multiplayer is authoritative. Walls carved by brick destruction are just
    map_geo boxes too, so a blasted hole is drivable. */
+/* a disc of radius R at (x, z), from `bottom` (already a step up) to `top`, against one box: how deep, and which way out */
+static inline int buggy_disc_push(int i, float x, float z, float R, float bottom, float top, float n[3], float *pen) {
+    const Box *bx = &map_geo[i];
+    if (bx->w <= 0.0f || bx->d <= 0.0f || bx->h <= 0.0f) return 0;
+    float reach = R + 0.5f * (bx->w + bx->d);
+    if (fabsf(x - bx->x) > reach || fabsf(z - bx->z) > reach) return 0;
+    const BoxOrient *bo = phys_box_orient(i);
+    if (bo) return obb_sphere_push(bx->x, bx->y, bx->z, bx->w, bx->h, bx->d, bo, x, bottom + R, z, R, n, pen) && fabsf(n[1]) <= 0.5f;
+    if (bx->y + bx->h / 2 <= bottom || bx->y - bx->h / 2 >= top) return 0;
+    float ox = (R + bx->w / 2) - fabsf(x - bx->x), oz = (R + bx->d / 2) - fabsf(z - bx->z);
+    if (ox <= 0.0f || oz <= 0.0f) return 0;
+    n[0] = n[1] = n[2] = 0.0f;
+    if (ox < oz) { n[0] = x > bx->x ? 1.0f : -1.0f; *pen = ox; } else { n[2] = z > bx->z ? 1.0f : -1.0f; *pen = oz; }
+    return 1;
+}
+/* a long one (a bus, a truck: street_size) is a row of discs from its nose to its tail: what one of them meets pushes the body away and turns
+   it, so that a tail that swings into a corner of a house comes round it instead of going through */
+static int g_buggy_near[256], g_buggy_near_n = 0;
+static inline void buggy_gather(float x, float z, float reach) {
+    g_buggy_near_n = 0;
+    for (int i = 1; i < map_count && g_buggy_near_n < 256; i++) {
+        const Box *bx = &map_geo[i]; float r = reach + 0.75f * (bx->w + bx->d);
+        if (fabsf(x - bx->x) < r && fabsf(z - bx->z) < r) g_buggy_near[g_buggy_near_n++] = i;
+    }
+}
+static inline void buggy_long_push(BuggyState *b, float hl, float R) {
+    float bottom = b->y - (BUGGY_WHEEL_RADIUS + BUGGY_CHASSIS_CLEARANCE), top = bottom + street_size(b, STREET_TALL, BUGGY_BODY_HEIGHT), foot = bottom + buggy_step_height(b), end = hl - R;
+    int discs = (int)ceilf(2.0f * end / (R * 1.5f)) + 1;
+    for (int k = 0; k < discs; k++) {
+        float off = discs > 1 ? end - 2.0f * end * (float)k / (float)(discs - 1) : 0.0f;
+        for (int q = 0; q < g_buggy_near_n; q++) {
+            const int i = g_buggy_near[q];
+            float r = -b->yaw * (3.14159265358979323846f / 180.0f), fx = sinf(r), fz = -cosf(r), n[3], pen;
+            if (!buggy_disc_push(i, b->x + fx * off, b->z + fz * off, R, foot, top, n, &pen)) continue;
+            float arm = off * (cosf(r) * n[0] + sinf(r) * n[2]), k2 = 3.0f / (hl * hl), give = pen / (1.0f + arm * arm * k2);
+            b->x += n[0] * give; b->z += n[2] * give;
+            b->yaw = norm_yaw_deg(b->yaw - arm * k2 * give * 57.29578f);
+            float vn = b->vx * n[0] + b->vz * n[2];
+            if (vn < 0.0f) { float keep = 1.0f / (1.0f + arm * arm * k2); b->vx -= vn * keep * n[0]; b->vz -= vn * keep * n[2]; }
+        }
+    }
+}
+/* what hangs on it: the trailer's axles follow the hitch. It swings round what it meets as far as it can; against something it cannot get
+   round it holds the truck back */
+static inline void buggy_tow(BuggyState *b) {
+    float hitch = street_size(b, STREET_HITCH, 0.0f); if (hitch <= 0.0f) return;
+    float L = street_size(b, STREET_TOW, 1.0f), hl = street_size(b, STREET_TOW_HALF_LEN, 1.0f), mid = street_size(b, STREET_TOW_MID, 1.0f), R = street_size(b, STREET_TOW_HALF_WID, 1.0f);
+    float r = -b->yaw * (3.14159265358979323846f / 180.0f), hx = b->x - sinf(r) * hitch, hz = b->z + cosf(r) * hitch, a;
+    if (!b->tow_on) { b->tow_on = 1; b->tow_yaw = b->yaw; b->tow_pitch = b->pitch; b->tow_hx = hx; b->tow_hz = hz; }
+    a = -b->tow_yaw * (3.14159265358979323846f / 180.0f);
+    float ax = b->tow_hx - sinf(a) * L, az = b->tow_hz + cosf(a) * L, dx = hx - ax, dz = hz - az;
+    if ((hx - b->tow_hx) * (hx - b->tow_hx) + (hz - b->tow_hz) * (hz - b->tow_hz) < L * L * 0.25f && dx * dx + dz * dz > 0.01f) a = atan2f(dx, -dz);
+    float bottom = b->y - (BUGGY_WHEEL_RADIUS + BUGGY_CHASSIS_CLEARANCE), foot = bottom + buggy_step_height(b) + 0.8f, top = bottom + street_size(b, STREET_TALL, BUGGY_BODY_HEIGHT); int stuck = 0;
+    for (int pass = 0; pass < 2; pass++) for (int k = 0; k < 5; k++) {
+        float at = mid - (hl - R) + 2.0f * (hl - R) * (float)k / 4.0f; if (at < 3.0f) continue;      /* (over the hitch it cannot turn away) */
+        for (int q = 0; q < g_buggy_near_n; q++) {
+            const int i = g_buggy_near[q];
+            float fx = sinf(a), fz = -cosf(a), n[3], pen;
+            if (!buggy_disc_push(i, hx - fx * at, hz - fz * at, R, foot, top, n, &pen)) continue;
+            float side = -(cosf(a) * n[0] + sinf(a) * n[2]);      /* which way the turn takes that place */
+            if (fabsf(side) < 0.35f) { stuck |= n[0] * b->vx + n[2] * b->vz < 0.0f; continue; }
+            float turn = pen / (side * at); a += turn > 0.12f ? 0.12f : turn < -0.12f ? -0.12f : turn; stuck |= pass;
+        }
+    }
+    float yaw = norm_yaw_deg(-a * 57.29578f), fold = norm_yaw_deg(yaw - b->yaw); if (fold > 180.0f) fold -= 360.0f;
+    if (fold > 78.0f || fold < -78.0f) { yaw = norm_yaw_deg(b->yaw + (fold > 0 ? 78.0f : -78.0f)); a = -yaw * (3.14159265358979323846f / 180.0f); }
+    if (stuck) { b->vx *= 0.93f; b->vz *= 0.93f; }
+    b->tow_yaw = yaw; b->tow_hx = hx; b->tow_hz = hz;
+    int walled = 0; float road = buggy_road_y(b, hx - sinf(a) * L, hz + cosf(a) * L, bottom - hitch * sinf(b->pitch / 57.29578f) - (L * sinf(b->tow_pitch / 57.29578f)), &walled);
+    float at_hitch = b->y - hitch * sinf(b->pitch / 57.29578f) - (BUGGY_WHEEL_RADIUS + BUGGY_CHASSIS_CLEARANCE), want = atan2f(at_hitch - road, L) * 57.29578f; want = want > 26.0f ? 26.0f : want < -26.0f ? -26.0f : want;
+    if (!walled) b->tow_pitch += (want - b->tow_pitch) * 0.2f;
+}
+
 static inline void buggy_move_xz_blocked(BuggyState *b, float dx, float dz) {
+    float hl = street_size(b, STREET_HALF_LEN, 0.0f);
+    if (hl > 4.4f) {
+        float go = sqrtf(dx * dx + dz * dz); int n = (int)(go / 1.0f) + 1; if (n > 8) n = 8;
+        buggy_gather(b->x, b->z, hl + go + 4.0f + 2.0f * street_size(b, STREET_TOW_HALF_LEN, 0.0f));
+        for (int s = 0; s < n; s++) { b->x += dx / (float)n; b->z += dz / (float)n; buggy_long_push(b, hl, street_size(b, STREET_HALF_WID, BUGGY_COLLIDE_R)); }
+        buggy_tow(b);
+        return;
+    }
     float dist = sqrtf(dx * dx + dz * dz);
     int steps = (int)(dist / 1.0f) + 1;
     if (steps > 16) steps = 16;
@@ -4330,7 +4424,7 @@ static inline void buggy_settle_on_springs(BuggyState *b, float dt_scale) {
     if (squash > 0.0f) {
         /* the damper works between the body and the ROAD: over a crest the body keeps the climb it had, and flies */
         float r = -b->yaw * (3.14159265358979323846f / 180.0f);
-        float climb = (front - rear) / BUGGY_WHEELBASE * (b->vx * sinf(r) - b->vz * cosf(r));
+        float climb = (front - rear) / buggy_wheelbase(b) * (b->vx * sinf(r) - b->vz * cosf(r));
         climb = climb > 0.6f ? 0.6f : (climb < -0.6f ? -0.6f : climb);
         b->vy += S->spring * squash * dt_scale;
         b->vy -= (b->vy - climb) * S->damp * dt_scale;
@@ -4338,7 +4432,7 @@ static inline void buggy_settle_on_springs(BuggyState *b, float dt_scale) {
     b->y += b->vy * dt_scale;
     if (b->y < ride - S->travel) { b->y = ride - S->travel; if (b->vy < 0.0f) b->vy = 0.0f; }   /* the bump stops */
     if (b->grounded) {
-        float tp = atanf((front - rear) / BUGGY_WHEELBASE) * (180.0f / 3.14159265358979323846f);
+        float tp = atanf((front - rear) / buggy_wheelbase(b)) * (180.0f / 3.14159265358979323846f);
         float tr = atanf((left - right) / BUGGY_TRACK_WIDTH) * (180.0f / 3.14159265358979323846f);
         tp = tp > 28.0f ? 28.0f : (tp < -28.0f ? -28.0f : tp);
         tr = tr > 22.0f ? 22.0f : (tr < -22.0f ? -22.0f : tr);

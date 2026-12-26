@@ -24,7 +24,7 @@ static int g_fail, g_checks;
 int street_car_kinds(void); int street_car_pm(int, int);
 int taxi_waiting_max(void); int taxi_blocks_min(int); int taxi_blocks_max(int); int taxi_ring_cu(void); int taxi_time_ms(int, int); int taxi_xp(int); int taxi_flow(int);
 int taxi_mood(int); int taxi_tip_pct(int); int taxi_cab_pct(int); int taxi_streak_pct(int); int taxi_tier_pick(int); int taxi_tier_pm(int, int); int taxi_board_ms(void); int taxi_bye_ms(void);
-static const char *const NAME[] = { "rally car", "hatchback", "taxi", "pickup", "van", "muscle car" };
+static const char *const NAME[] = { "rally car", "hatchback", "taxi", "pickup", "van", "muscle car", "The Men's", "off-roader", "wagon", "coupe", "SWAT van", "box truck", "school bus", "big rig" };
 
 static CustomLevelData L;
 static BigoCity C;
@@ -269,7 +269,7 @@ int main(void) {
             }
         }
         printf("   %-10s %d of %d in time\n", NAME[kind], got, all);
-        CHECK(all >= 7 && got * 10 >= all * 8, "the %s is quick enough (%d of %d)", NAME[kind], got, all);
+        CHECK(all >= 6 && got * 10 >= all * (kind < 10 ? 8 : 7), "the %s is quick enough (%d of %d)", NAME[kind], got, all);
     }
     for (int q = 1; q <= 3; q++) {
         printf("   %-6s %d of %d in time with %.0f %% of the clock, %d speedy; at 32 km/h %d of %d\n", q == 1 ? "red" : q == 2 ? "yellow" : "green", made[q], rides[q], 100.0 * used[q] / (rides[q] ? rides[q] : 1), quick[q], slow[q], slow_n[q]);

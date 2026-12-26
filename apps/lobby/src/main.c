@@ -5758,12 +5758,13 @@ static void bigo_frame(unsigned now_ms) {
             shield_packs_drop(h->x + sinf(a) * 18.0f, h->y, h->z - cosf(a) * 18.0f, h->x, h->z);
         }
     }
-    {   /* SHANKPIT_BIGO_CARSHOW=ahead[,turn[,kind]] (a debug view): one of every car in the street in a row in front of you, or one kind alone */
+    {   /* SHANKPIT_BIGO_CARSHOW=ahead[,turn[,kind[,paint]]] (a debug view): one of every car in the street in a row in front of you, or one kind alone */
         static unsigned shown = 0; const PlayerState *cp = &local_state.players[0];
+        if (g_bigo.phase == BIGO_PHASE_PLAY && getenv("SHANKPIT_BIGO_CARSHOW")) for (int i = 1; i < MAX_CLIENTS; i++) if (bigo_run_target_kind(&local_state, i) == 1) witness_ai_despawn_body(&local_state, i);      /* (none of the dead in the picture) */
         if (g_bigo.phase == BIGO_PHASE_PLAY && getenv("SHANKPIT_BIGO_CARSHOW") && shown != g_bigo.start_ms && now_ms - g_bigo.start_ms > 300u) {
-            float ahead = 26.0f, turn = 145.0f; int only = -1;
-            sscanf(getenv("SHANKPIT_BIGO_CARSHOW"), "%f,%f,%d", &ahead, &turn, &only);
-            shown = g_bigo.start_ms; bigo_cars_show(&g_bigo, &local_state, &g_bigo_city, cp->x, cp->z, cp->yaw, ahead, turn, only);
+            float ahead = 26.0f, turn = 145.0f; int only = -1, paint = -1;
+            sscanf(getenv("SHANKPIT_BIGO_CARSHOW"), "%f,%f,%d,%d", &ahead, &turn, &only, &paint);
+            shown = g_bigo.start_ms; bigo_cars_show(&g_bigo, &local_state, &g_bigo_city, cp->x, cp->z, cp->yaw, ahead, turn, only); if (only >= 0 && paint >= 0) local_state.buggies[only].livery = paint + 2;
         }
     }
     {   /* SHANKPIT_BIGO_KERBS=n[,far] (a debug view): the n-th thing along the kerbs to get behind, with you in the street before it. far: so far off, and two of The Men there */

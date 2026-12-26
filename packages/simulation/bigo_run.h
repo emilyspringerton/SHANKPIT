@@ -446,6 +446,7 @@ int  bigo_cars_hull(const BuggyState *b);             /* what it stands when it 
 int  bigo_cars_paint(const BuggyState *b);            /* PARENA street-paint-pm's number, -1 The Men's black. The car's own: whoever is in it */
 void bigo_cars_show(BigoRun *r, ServerState *s, const BigoCity *city, float x, float z, float yaw, float ahead, float turn, int only);   /* a debug view: one of each, in a row, so far ahead and turned so; only >= 0: that kind alone */
 void bigo_cars_foes_gone(BigoRun *r, ServerState *s);   /* and none of them any more: you woke up at home (STORY) */
+float bigo_cars_half_len(int kind); float bigo_cars_tail(int kind); float bigo_cars_off(const BuggyState *b, float x, float z);      /* how long it is, and how far that place is from its bodywork */
 int  bigo_cars_foes(const BigoRun *r);                /* The Men's cars on the street */
 /* a ray (unit direction) against the cars: the first within max_dist, its slot and *dist, or -1. The hero's own is skipped */
 int  bigo_cars_ray(const BigoRun *r, const ServerState *s, float ox, float oy, float oz, float dx, float dy, float dz, float max_dist, float *dist);

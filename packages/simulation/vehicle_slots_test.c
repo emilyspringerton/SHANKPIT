@@ -132,9 +132,23 @@ static float bigo_run(unsigned seed, int secs, int every, int *born_dead) {
     return (float)live / (float)ticks;
 }
 
+int street_car_pm(int, int); int street_car_kinds(void); int street_car_hull(int);
+/* a street car's parts add up to 300, whatever its own hull is: it is not cut down to that, and it still wears */
+static void own_hull(void) {
+    printf("== every kind keeps its own hull ==\n");
+    for (int kind = 1; kind < street_car_kinds(); kind++) {
+        for (int i = 0; i < MAX_BUGGIES; i++) local_state.buggies[i].active = 0;
+        BuggyState *b = fresh_car(0); b->rally = b->susp = 1; b->street = kind; b->health = street_car_hull(kind); for (int k = 0; k < 20; k++) step();
+        CHECK(b->health == street_car_hull(kind), "kind %d: %d of %d", kind, b->health, street_car_hull(kind));
+        b->health -= 60; int was = b->health; for (int k = 0; k < 5; k++) step();
+        CHECK(b->health <= was && b->health > was - 25, "kind %d, hurt: %d, it was %d", kind, b->health, was);
+    }
+    local_state.buggies[0].active = 0;
+}
+
 int main(void) {
-    rally_rules_install();
-    any_mode();
+    rally_rules_install(); phys_set_street_car_rules(street_car_pm);
+    any_mode(); own_hull();
     float first = 0, n;
     printf("== BIG_O: a run where you blow up a car, then another run, and another ==\n");
     {

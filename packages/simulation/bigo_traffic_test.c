@@ -20,7 +20,7 @@ PlayerState *get_best_bot(void) { return NULL; }
 void evolve_bot(PlayerState *a, PlayerState *b) { (void)a; (void)b; }
 static int g_fail, g_checks;
 #define CHECK(c, ...) do { g_checks++; if (!(c)) { printf("FAIL %s:%d  ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); g_fail++; } } while (0)
-int story_city(void); int traffic_cars(int); int traffic_lane_cu(void); int traffic_take_kmh(void); int street_car_pm(int, int);
+int story_city(void); int traffic_cars(int); int traffic_lane_cu(void); int traffic_take_kmh(void); int street_car_pm(int, int); int street_car_kinds(void); int street_car_size(int, int);
 
 static CustomLevelData L;
 static BigoCity C;
@@ -116,6 +116,26 @@ int main(void) {
         CHECK(samples > 500 && off * 100 <= samples && wrong * 100 <= samples * 6, "in the street, on their side: %d and %d of %d", off, wrong, samples);
         CHECK(v / samples > 22.0 && slow * 100 < samples * 22, "they get on: %.0f km/h, %d of %d slow", v / samples, slow, samples);
         CHECK(turns >= 3, "%d corners", turns);
+    }
+
+    printf("== long ones ==\n");
+    for (int kind = 8; kind < street_car_kinds(); kind++) { const int city = kind & 1; if (kind == 9) continue;
+        fresh(at[city * 2][0], at[city * 2][1]); Q.only = kind + 1;
+        int samples = 0, off = 0, slow = 0, came = 0, turns = 0, hits = 0, folded = 0, gave_up = 0; double v = 0; int was[MAX_BUGGIES] = { 0 }, head[MAX_BUGGIES] = { 0 };
+        for (int k = 0; k < 60 * 70; k++) {
+            int c0 = R.cars.crashes; tick(); hits += R.cars.crashes - c0;
+            for (int q = 0; q < MAX_BUGGIES; q++) {
+                const BigoDriver *d = &Q.d[q]; const BuggyState *b = &S.buggies[q]; float y; int hd = d->hx * 2 + d->hz;
+                if (!d->man) { was[q] = 0; continue; }
+                if (was[q] != d->man) came++; else turns += hd != head[q];
+                was[q] = d->man; head[q] = hd; gave_up += d->tries == 4 && !d->stuck_ms;
+                if (k % 20) continue;
+                samples++; v += bigo_cars_kmh(b); slow += bigo_cars_kmh(b) < 6; off += !bigo_city_street_y(&C, b->x, b->z, &y);
+                float fold = fmodf(b->tow_yaw - b->yaw + 540.0f, 360.0f) - 180.0f; folded += street_car_size(kind, 3) > 0 && fabsf(fold) > 70.0f;
+            }
+        }
+        printf("  kind %2d, corner %d: %d came, %d turns, %.0f km/h, slow %.0f%%, off %.1f%%, folded %.1f%%, %d crashes\n", kind, city, came, turns, v / (samples ? samples : 1), 100.0 * slow / (samples ? samples : 1), 100.0 * off / (samples ? samples : 1), 100.0 * folded / (samples ? samples : 1), hits);
+        CHECK(samples > 200 && v / samples > 15.0 && slow * 100 < samples * 35 && off * 100 <= samples * 4, "a kind %d gets about: %.0f km/h, %d of %d slow, %d off the street", kind, v / samples, slow, samples, off);
     }
 
     printf("== you in the road ==\n");

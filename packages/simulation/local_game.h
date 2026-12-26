@@ -918,7 +918,11 @@ static inline void buggy_tick_all(unsigned int now_ms) {
                sync returns the hull it could represent, and the car is set to exactly that, so the
                two can never drift apart. */
             unsigned int fresh = 0;
-            b->health = vehicle_salvage_sync(sv, b->health, &fresh);
+            /* The parts add up to 300. A street car of another hull (a van's 440, a big rig's 1150) keeps its own, and they follow it
+               in proportion: until 2026-12-25 every one of them was cut down to 300 the first time it was looked at. */
+            int full = (int)(street_size(b, STREET_HULL, 3.0f) * 100.0f + 0.5f), whole = full > 0 && b->street > 0 ? (b->health * 300 + full - 1) / full : b->health;
+            int kept = vehicle_salvage_sync(sv, whole, &fresh);
+            if (full <= 0 || b->street <= 0) b->health = kept; else if (kept != whole) b->health = kept * full / 300;
             if (fresh && !adopted)
                 for (int c = 0; c < SALVAGE_MAX_COMPONENTS; c++) {
                     if (!(fresh & (1u << c))) continue;

@@ -9,7 +9,7 @@
 
 int traffic_cars(int); int traffic_kmh(void); int traffic_turn_kmh(void); int traffic_scared_kmh(void); int traffic_lane_cu(void); int traffic_take_kmh(void);
 int traffic_patience_ms(void); int traffic_scared_ms(void); int traffic_turn(int);
-int street_car_pick(int); int street_car_paint(int, int);
+int street_car_pick_in(int, int); int street_car_paint(int, int);
 
 #define CAR_KMH (0.5f / 0.016f * 3.6f)
 _Static_assert(sizeof ((BigoTraffic *)0)->d / sizeof(BigoDriver) == MAX_BUGGIES, "a driver to a car");
@@ -63,7 +63,7 @@ static int come(BigoRun *r, ServerState *s, const BigoCity *c, unsigned now_ms) 
         if (dd < 125.0f || dd > 235.0f || (dd < 190.0f && (dx * lx + dz * lz) / dd > 0.45f) || !bigo_city_street_y(c, x, z, &y)) continue;
         int taken = 0; for (int k = 0; k < MAX_BUGGIES; k++) taken |= s->buggies[k].active && fabsf(s->buggies[k].x - x) < 20.0f && fabsf(s->buggies[k].z - z) < 20.0f;
         if (taken) continue;
-        int kind = street_car_pick((int)(roll(q) % 100u));
+        int kind = street_car_pick_in(bigo_city_district_of(c, bigo_city_block_of(c, x), bigo_city_block_of(c, z)), (int)(roll(q) % 100u)); if (q->only) kind = q->only - 1;
         int k = bigo_cars_put(r, s, 0u, kind, 2 + street_car_paint(kind, (int)(roll(q) % 97u)), x, y, z, atan2f(-(float)d.hx, -(float)d.hz) * 57.29578f);
         if (k < 0) return 0;
         BuggyState *b = &s->buggies[k]; PlayerState *p = &s->players[man]; float v = (float)traffic_kmh() * 0.8f / CAR_KMH;
@@ -82,10 +82,10 @@ static int in_the_way(const BigoCity *c, const BigoDriver *d, const ServerState 
     street_at(c, d, b->x, b->z, &mine, &side);
     #define AHEAD(X, Z, WIDE, MORE) (dx = (X) - b->x, dz = (Z) - b->z, dx * dx + dz * dz < 60.0f * 60.0f && (f = dx * fx + dz * fz, w = dx * rx + dz * rz, street_at(c, d, (X), (Z), &a, &q), \
         (f > 1.0f && f < (round_ ? 7.4f : reach < 14.0f ? reach : 14.0f) + (MORE) && fabsf(w) < (WIDE) - (round_ ? 0.4f : 0.0f)) || (!round_ && a > mine + 2.0f && a < mine + reach + (MORE) && fabsf(q - side) < (WIDE) && f > 0.0f)))
-    float dx, dz, f, w;
-    if (!h->in_vehicle && h->state != STATE_DEAD && fabsf(h->y - b->y) < 6.0f && AHEAD(h->x, h->z, 3.0f, 0)) return 2;
-    for (int i = 0; i < MAX_BUGGIES; i++) if (i != k && s->buggies[i].active && fabsf(s->buggies[i].y - b->y) < 5.0f && AHEAD(s->buggies[i].x, s->buggies[i].z, 3.7f, 4.0f)) return 1;
-    for (int i = 1; i < MAX_CLIENTS; i++) if (s->players[i].active && !s->players[i].in_vehicle && bigo_run_target_kind(s, i) == 3 && fabsf(s->players[i].y - b->y) < 6.0f && AHEAD(s->players[i].x, s->players[i].z, 2.8f, 0)) return 1;
+    float dx, dz, f, w; const float nose = b->street > 5 ? bigo_cars_half_len(b->street) - 4.3f : 0.0f, wide = nose > 2.0f ? 0.6f : 0.0f; reach += nose;
+    if (!h->in_vehicle && h->state != STATE_DEAD && fabsf(h->y - b->y) < 6.0f && AHEAD(h->x, h->z, 3.0f + wide, nose)) return 2;
+    for (int i = 0; i < MAX_BUGGIES; i++) if (i != k && s->buggies[i].active && fabsf(s->buggies[i].y - b->y) < 5.0f && AHEAD(s->buggies[i].x, s->buggies[i].z, 3.7f + wide, 4.0f + nose + bigo_cars_tail(s->buggies[i].street) - 4.3f)) return 1;
+    for (int i = 1; i < MAX_CLIENTS; i++) if (s->players[i].active && !s->players[i].in_vehicle && bigo_run_target_kind(s, i) == 3 && fabsf(s->players[i].y - b->y) < 6.0f && AHEAD(s->players[i].x, s->players[i].z, 2.8f + wide, nose)) return 1;
     #undef AHEAD
     return 0;
 }

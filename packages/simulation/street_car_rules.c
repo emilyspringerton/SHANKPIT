@@ -6,7 +6,11 @@
 #include <math.h>
 
 int street_car_kinds();
+int street_car_men();
+int street_car_men_van();
 int street_car_pick(int);
+int street_car_pick_in(int, int);
+int street_car_size(int, int);
 int street_car_pm(int, int);
 int street_car_hull(int);
 int street_car_ram_pct(int);
@@ -18,17 +22,287 @@ int street_car_paint(int, int);
 int street_paint_pm(int, int);
 int street_car_wheel(int, int);
 char * street_car_sign(int);
+char * street_car_letters(int);
+int street_car_letters_pm(int, int);
 char * street_car_shape(int);
 
 int street_car_kinds(void) {
+    return 14;
+}
+
+int street_car_men(void) {
     return 6;
 }
 
+int street_car_men_van(void) {
+    return 10;
+}
+
 int street_car_pick(int roll __attribute__((unused))) {
-    return ((roll < 18) ? 0 : ((roll < 37) ? 1 : ((roll < 56) ? 2 : ((roll < 72) ? 3 : ((roll < 85) ? 4 : 5)))));
+    return ((roll < 9) ? 0 : ((roll < 22) ? 1 : ((roll < 35) ? 2 : ((roll < 46) ? 3 : ((roll < 55) ? 4 : ((roll < 63) ? 5 : ((roll < 72) ? 7 : ((roll < 83) ? 8 : ((roll < 90) ? 9 : ((roll < 91) ? 10 : ((roll < 96) ? 11 : ((roll < 98) ? 12 : 13))))))))))));
+}
+
+int street_car_pick_in(int district __attribute__((unused)), int roll __attribute__((unused))) {
+    if ((roll < 75)) {
+    return street_car_pick(((roll * 100) / 75));
+    } else {
+    int r __attribute__((unused)) = (roll - 75);
+    if ((district == 0)) {
+    return ((r < 9) ? 2 : ((r < 15) ? 11 : ((r < 20) ? 9 : 8)));
+    } else {
+    if ((district == 1)) {
+    return ((r < 12) ? 11 : ((r < 19) ? 4 : 9));
+    } else {
+    if ((district == 2)) {
+    return ((r < 14) ? 11 : ((r < 20) ? 2 : 3));
+    } else {
+    if ((district == 3)) {
+    return ((r < 9) ? 10 : ((r < 17) ? 12 : 2));
+    } else {
+    if ((district == 5)) {
+    return ((r < 12) ? 13 : ((r < 21) ? 11 : 3));
+    } else {
+    if ((district == 6)) {
+    return ((r < 9) ? 12 : ((r < 18) ? 8 : 7));
+    } else {
+    if ((district == 7)) {
+    return ((r < 10) ? 7 : ((r < 18) ? 3 : 12));
+    } else {
+    if ((district == 8)) {
+    return ((r < 9) ? 8 : ((r < 17) ? 12 : 1));
+    } else {
+    if ((district == 9)) {
+    return ((r < 14) ? 3 : ((r < 20) ? 13 : 7));
+    } else {
+    if ((district == 11)) {
+    return ((r < 12) ? 9 : ((r < 19) ? 5 : 8));
+    } else {
+    if ((district == 13)) {
+    return ((r < 13) ? 13 : ((r < 21) ? 11 : 7));
+    } else {
+    return ((r < 9) ? 8 : ((r < 16) ? 7 : ((r < 20) ? 9 : 11)));
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int street_car_size(int kind __attribute__((unused)), int what __attribute__((unused))) {
+    if ((kind == 6)) {
+    if ((what == 0)) {
+    return 575;
+    } else {
+    if ((what == 1)) {
+    return 205;
+    } else {
+    if ((what == 2)) {
+    return 680;
+    } else {
+    if ((what == 8)) {
+    return 300;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 7)) {
+    if ((what == 0)) {
+    return 462;
+    } else {
+    if ((what == 1)) {
+    return 200;
+    } else {
+    if ((what == 2)) {
+    return 500;
+    } else {
+    if ((what == 8)) {
+    return 400;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 8)) {
+    if ((what == 0)) {
+    return 552;
+    } else {
+    if ((what == 1)) {
+    return 205;
+    } else {
+    if ((what == 2)) {
+    return 630;
+    } else {
+    if ((what == 8)) {
+    return 380;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 9)) {
+    if ((what == 0)) {
+    return 450;
+    } else {
+    if ((what == 1)) {
+    return 194;
+    } else {
+    if ((what == 2)) {
+    return 500;
+    } else {
+    if ((what == 8)) {
+    return 280;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 10)) {
+    if ((what == 0)) {
+    return 615;
+    } else {
+    if ((what == 1)) {
+    return 236;
+    } else {
+    if ((what == 2)) {
+    return 700;
+    } else {
+    if ((what == 8)) {
+    return 540;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 11)) {
+    if ((what == 0)) {
+    return 700;
+    } else {
+    if ((what == 1)) {
+    return 238;
+    } else {
+    if ((what == 2)) {
+    return 800;
+    } else {
+    if ((what == 8)) {
+    return 680;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 12)) {
+    if ((what == 0)) {
+    return 1035;
+    } else {
+    if ((what == 1)) {
+    return 246;
+    } else {
+    if ((what == 2)) {
+    return 1180;
+    } else {
+    if ((what == 8)) {
+    return 560;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 13)) {
+    if ((what == 0)) {
+    return 755;
+    } else {
+    if ((what == 1)) {
+    return 236;
+    } else {
+    if ((what == 2)) {
+    return 1010;
+    } else {
+    if ((what == 3)) {
+    return 470;
+    } else {
+    if ((what == 4)) {
+    return 1500;
+    } else {
+    if ((what == 5)) {
+    return 1000;
+    } else {
+    if ((what == 6)) {
+    return 800;
+    } else {
+    if ((what == 7)) {
+    return 246;
+    } else {
+    if ((what == 8)) {
+    return 700;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((what == 0)) {
+    return 430;
+    } else {
+    if ((what == 1)) {
+    return 190;
+    } else {
+    if ((what == 2)) {
+    return 480;
+    } else {
+    if ((what == 8)) {
+    return 300;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
 }
 
 int street_car_pm(int kind __attribute__((unused)), int what __attribute__((unused))) {
+    if ((what >= 10)) {
+    if ((what == 19)) {
+    return street_car_hull(kind);
+    } else {
+    return street_car_size(kind, (what - 10));
+    }
+    } else {
     if ((kind == 1)) {
     if ((what == 0)) {
     return 740;
@@ -184,7 +458,264 @@ int street_car_pm(int kind __attribute__((unused)), int what __attribute__((unus
     }
     }
     } else {
+    if ((kind == 6)) {
+    if ((what == 0)) {
+    return 1800;
+    } else {
+    if ((what == 1)) {
+    return 2050;
+    } else {
+    if ((what == 2)) {
+    return 900;
+    } else {
+    if ((what == 3)) {
+    return 900;
+    } else {
+    if ((what == 4)) {
+    return 1300;
+    } else {
+    if ((what == 5)) {
+    return 950;
+    } else {
+    if ((what == 6)) {
+    return 960;
+    } else {
     return 1000;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 7)) {
+    if ((what == 0)) {
+    return 1700;
+    } else {
+    if ((what == 1)) {
+    return 1250;
+    } else {
+    if ((what == 2)) {
+    return 880;
+    } else {
+    if ((what == 3)) {
+    return 1020;
+    } else {
+    if ((what == 4)) {
+    return 1900;
+    } else {
+    if ((what == 5)) {
+    return 900;
+    } else {
+    if ((what == 6)) {
+    return 1220;
+    } else {
+    return 1000;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 8)) {
+    if ((what == 0)) {
+    return 2050;
+    } else {
+    if ((what == 1)) {
+    return 1750;
+    } else {
+    if ((what == 2)) {
+    return 850;
+    } else {
+    if ((what == 3)) {
+    return 890;
+    } else {
+    if ((what == 4)) {
+    return 1800;
+    } else {
+    if ((what == 5)) {
+    return 880;
+    } else {
+    if ((what == 6)) {
+    return 1070;
+    } else {
+    return 1000;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 9)) {
+    if ((what == 0)) {
+    return 1100;
+    } else {
+    if ((what == 1)) {
+    return 1290;
+    } else {
+    if ((what == 2)) {
+    return 1130;
+    } else {
+    if ((what == 3)) {
+    return 1000;
+    } else {
+    if ((what == 4)) {
+    return 900;
+    } else {
+    if ((what == 5)) {
+    return 1100;
+    } else {
+    if ((what == 6)) {
+    return 930;
+    } else {
+    return 1000;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 10)) {
+    if ((what == 0)) {
+    return 4300;
+    } else {
+    if ((what == 1)) {
+    return 2650;
+    } else {
+    if ((what == 2)) {
+    return 790;
+    } else {
+    if ((what == 3)) {
+    return 760;
+    } else {
+    if ((what == 4)) {
+    return 4200;
+    } else {
+    if ((what == 5)) {
+    return 800;
+    } else {
+    if ((what == 6)) {
+    return 1200;
+    } else {
+    return 1000;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 11)) {
+    if ((what == 0)) {
+    return 3900;
+    } else {
+    if ((what == 1)) {
+    return 2050;
+    } else {
+    if ((what == 2)) {
+    return 770;
+    } else {
+    if ((what == 3)) {
+    return 660;
+    } else {
+    if ((what == 4)) {
+    return 4200;
+    } else {
+    if ((what == 5)) {
+    return 780;
+    } else {
+    if ((what == 6)) {
+    return 1330;
+    } else {
+    return 1000;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 12)) {
+    if ((what == 0)) {
+    return 6400;
+    } else {
+    if ((what == 1)) {
+    return 2800;
+    } else {
+    if ((what == 2)) {
+    return 740;
+    } else {
+    if ((what == 3)) {
+    return 540;
+    } else {
+    if ((what == 4)) {
+    return 5600;
+    } else {
+    if ((what == 5)) {
+    return 740;
+    } else {
+    if ((what == 6)) {
+    return 1380;
+    } else {
+    return 1000;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 13)) {
+    if ((what == 0)) {
+    return 8500;
+    } else {
+    if ((what == 1)) {
+    return 3900;
+    } else {
+    if ((what == 2)) {
+    return 760;
+    } else {
+    if ((what == 3)) {
+    return 640;
+    } else {
+    if ((what == 4)) {
+    return 6400;
+    } else {
+    if ((what == 5)) {
+    return 760;
+    } else {
+    if ((what == 6)) {
+    return 1330;
+    } else {
+    return 1000;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    return 1000;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -208,7 +739,39 @@ int street_car_hull(int kind __attribute__((unused))) {
     if ((kind == 5)) {
     return 290;
     } else {
+    if ((kind == 6)) {
+    return 430;
+    } else {
+    if ((kind == 7)) {
+    return 390;
+    } else {
+    if ((kind == 8)) {
+    return 430;
+    } else {
+    if ((kind == 9)) {
+    return 290;
+    } else {
+    if ((kind == 10)) {
+    return 900;
+    } else {
+    if ((kind == 11)) {
+    return 620;
+    } else {
+    if ((kind == 12)) {
+    return 860;
+    } else {
+    if ((kind == 13)) {
+    return 1150;
+    } else {
     return 300;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -232,7 +795,39 @@ int street_car_ram_pct(int kind __attribute__((unused))) {
     if ((kind == 5)) {
     return 110;
     } else {
+    if ((kind == 6)) {
+    return 130;
+    } else {
+    if ((kind == 7)) {
+    return 130;
+    } else {
+    if ((kind == 8)) {
+    return 140;
+    } else {
+    if ((kind == 9)) {
     return 100;
+    } else {
+    if ((kind == 10)) {
+    return 200;
+    } else {
+    if ((kind == 11)) {
+    return 190;
+    } else {
+    if ((kind == 12)) {
+    return 240;
+    } else {
+    if ((kind == 13)) {
+    return 320;
+    } else {
+    return 100;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -256,7 +851,39 @@ int street_car_voice_pm(int kind __attribute__((unused))) {
     if ((kind == 5)) {
     return 640;
     } else {
+    if ((kind == 6)) {
+    return 700;
+    } else {
+    if ((kind == 7)) {
+    return 790;
+    } else {
+    if ((kind == 8)) {
+    return 720;
+    } else {
+    if ((kind == 9)) {
+    return 1020;
+    } else {
+    if ((kind == 10)) {
+    return 580;
+    } else {
+    if ((kind == 11)) {
+    return 600;
+    } else {
+    if ((kind == 12)) {
+    return 520;
+    } else {
+    if ((kind == 13)) {
+    return 440;
+    } else {
     return 1000;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -280,7 +907,43 @@ int street_car_top_cu(int kind __attribute__((unused))) {
     if ((kind == 5)) {
     return 312;
     } else {
+    if ((kind == 6)) {
+    return 306;
+    } else {
+    if ((kind == 7)) {
+    return 408;
+    } else {
+    if ((kind == 8)) {
+    return 384;
+    } else {
+    if ((kind == 9)) {
+    return 274;
+    } else {
+    if ((kind == 10)) {
+    return 544;
+    } else {
+    if ((kind == 11)) {
+    return 680;
+    } else {
+    if ((kind == 12)) {
+    return 558;
+    } else {
+    if ((kind == 13)) {
+    return 700;
+    } else {
+    if ((kind == 14)) {
+    return 800;
+    } else {
     return 390;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -304,7 +967,43 @@ int street_car_hood_cu(int kind __attribute__((unused))) {
     if ((kind == 5)) {
     return 206;
     } else {
+    if ((kind == 6)) {
+    return 208;
+    } else {
+    if ((kind == 7)) {
+    return 262;
+    } else {
+    if ((kind == 8)) {
+    return 256;
+    } else {
+    if ((kind == 9)) {
+    return 186;
+    } else {
+    if ((kind == 10)) {
+    return 284;
+    } else {
+    if ((kind == 11)) {
+    return 500;
+    } else {
+    if ((kind == 12)) {
+    return 304;
+    } else {
+    if ((kind == 13)) {
+    return 372;
+    } else {
+    if ((kind == 14)) {
+    return 800;
+    } else {
     return 233;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -329,7 +1028,43 @@ int street_car_cabin_cu(int kind __attribute__((unused)), int end __attribute__(
     if ((kind == 5)) {
     return -276;
     } else {
+    if ((kind == 6)) {
+    return -262;
+    } else {
+    if ((kind == 7)) {
+    return -440;
+    } else {
+    if ((kind == 8)) {
+    return -530;
+    } else {
+    if ((kind == 9)) {
+    return -250;
+    } else {
+    if ((kind == 10)) {
+    return -610;
+    } else {
+    if ((kind == 11)) {
+    return -690;
+    } else {
+    if ((kind == 12)) {
+    return -1028;
+    } else {
+    if ((kind == 13)) {
     return -300;
+    } else {
+    if ((kind == 14)) {
+    return -1000;
+    } else {
+    return -300;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -351,7 +1086,43 @@ int street_car_cabin_cu(int kind __attribute__((unused)), int end __attribute__(
     if ((kind == 5)) {
     return 20;
     } else {
+    if ((kind == 6)) {
+    return 110;
+    } else {
+    if ((kind == 7)) {
+    return 124;
+    } else {
+    if ((kind == 8)) {
+    return 170;
+    } else {
+    if ((kind == 9)) {
+    return 40;
+    } else {
+    if ((kind == 10)) {
+    return 300;
+    } else {
+    if ((kind == 11)) {
+    return 330;
+    } else {
+    if ((kind == 12)) {
+    return 690;
+    } else {
+    if ((kind == 13)) {
+    return 240;
+    } else {
+    if ((kind == 14)) {
+    return 1000;
+    } else {
     return 130;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -427,6 +1198,7 @@ int street_car_paint(int kind __attribute__((unused)), int roll __attribute__((u
     }
     }
     } else {
+    if ((kind == 5)) {
     int __case3 __attribute__((unused)) = (roll % 5);
     if ((__case3 == 0)) {
     return 14;
@@ -441,6 +1213,126 @@ int street_car_paint(int kind __attribute__((unused)), int roll __attribute__((u
     return 8;
     } else {
     return 12;
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 6)) {
+    return 16;
+    } else {
+    if ((kind == 7)) {
+    int __case4 __attribute__((unused)) = (roll % 5);
+    if ((__case4 == 0)) {
+    return 12;
+    } else {
+    if ((__case4 == 1)) {
+    return 23;
+    } else {
+    if ((__case4 == 2)) {
+    return 18;
+    } else {
+    if ((__case4 == 3)) {
+    return 11;
+    } else {
+    return 13;
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 8)) {
+    int __case5 __attribute__((unused)) = (roll % 6);
+    if ((__case5 == 0)) {
+    return 16;
+    } else {
+    if ((__case5 == 1)) {
+    return 13;
+    } else {
+    if ((__case5 == 2)) {
+    return 8;
+    } else {
+    if ((__case5 == 3)) {
+    return 11;
+    } else {
+    if ((__case5 == 4)) {
+    return 12;
+    } else {
+    return 20;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 9)) {
+    int __case6 __attribute__((unused)) = (roll % 6);
+    if ((__case6 == 0)) {
+    return 24;
+    } else {
+    if ((__case6 == 1)) {
+    return 14;
+    } else {
+    if ((__case6 == 2)) {
+    return 1;
+    } else {
+    if ((__case6 == 3)) {
+    return 16;
+    } else {
+    if ((__case6 == 4)) {
+    return 18;
+    } else {
+    return 10;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 10)) {
+    return 22;
+    } else {
+    if ((kind == 11)) {
+    int __case7 __attribute__((unused)) = (roll % 4);
+    if ((__case7 == 0)) {
+    return 11;
+    } else {
+    if ((__case7 == 1)) {
+    return 20;
+    } else {
+    if ((__case7 == 2)) {
+    return 8;
+    } else {
+    return 9;
+    }
+    }
+    }
+    } else {
+    if ((kind == 12)) {
+    return 21;
+    } else {
+    int __case8 __attribute__((unused)) = (roll % 5);
+    if ((__case8 == 0)) {
+    return 25;
+    } else {
+    if ((__case8 == 1)) {
+    return 20;
+    } else {
+    if ((__case8 == 2)) {
+    return 12;
+    } else {
+    if ((__case8 == 3)) {
+    return 17;
+    } else {
+    return 16;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -936,7 +1828,127 @@ int street_paint_pm(int paint __attribute__((unused)), int ch __attribute__((unu
     }
     }
     } else {
+    if ((paint == 21)) {
+    if ((ch == 0)) {
+    return 960;
+    } else {
+    if ((ch == 1)) {
+    return 640;
+    } else {
+    if ((ch == 2)) {
+    return 40;
+    } else {
+    if ((ch == 3)) {
+    return 50;
+    } else {
+    if ((ch == 4)) {
+    return 48;
+    } else {
+    return 50;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((paint == 22)) {
+    if ((ch == 0)) {
+    return 105;
+    } else {
+    if ((ch == 1)) {
+    return 120;
+    } else {
+    if ((ch == 2)) {
+    return 150;
+    } else {
+    if ((ch == 3)) {
+    return 880;
+    } else {
+    if ((ch == 4)) {
+    return 890;
+    } else {
+    return 900;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((paint == 23)) {
+    if ((ch == 0)) {
+    return 720;
+    } else {
+    if ((ch == 1)) {
+    return 640;
+    } else {
+    if ((ch == 2)) {
+    return 480;
+    } else {
+    if ((ch == 3)) {
+    return 930;
+    } else {
+    if ((ch == 4)) {
+    return 910;
+    } else {
+    return 860;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((paint == 24)) {
+    if ((ch == 0)) {
+    return 930;
+    } else {
+    if ((ch == 1)) {
+    return 930;
+    } else {
+    if ((ch == 2)) {
+    return 945;
+    } else {
+    if ((ch == 3)) {
+    return 60;
+    } else {
+    if ((ch == 4)) {
+    return 60;
+    } else {
+    return 66;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((paint == 25)) {
+    if ((ch == 0)) {
+    return 690;
+    } else {
+    if ((ch == 1)) {
+    return 80;
+    } else {
+    if ((ch == 2)) {
+    return 70;
+    } else {
+    if ((ch == 3)) {
+    return 940;
+    } else {
+    if ((ch == 4)) {
+    return 760;
+    } else {
+    return 160;
+    }
+    }
+    }
+    }
+    }
+    } else {
     return 500;
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -977,7 +1989,11 @@ int street_car_wheel(int kind __attribute__((unused)), int what __attribute__((u
     if ((what == 4)) {
     return -245;
     } else {
+    if ((what == 5)) {
     return 106;
+    } else {
+    return 0;
+    }
     }
     }
     }
@@ -1000,7 +2016,11 @@ int street_car_wheel(int kind __attribute__((unused)), int what __attribute__((u
     if ((what == 4)) {
     return -226;
     } else {
+    if ((what == 5)) {
     return 98;
+    } else {
+    return 0;
+    }
     }
     }
     }
@@ -1023,7 +2043,11 @@ int street_car_wheel(int kind __attribute__((unused)), int what __attribute__((u
     if ((what == 4)) {
     return -258;
     } else {
+    if ((what == 5)) {
     return 101;
+    } else {
+    return 0;
+    }
     }
     }
     }
@@ -1046,7 +2070,11 @@ int street_car_wheel(int kind __attribute__((unused)), int what __attribute__((u
     if ((what == 4)) {
     return -272;
     } else {
+    if ((what == 5)) {
     return 116;
+    } else {
+    return 0;
+    }
     }
     }
     }
@@ -1069,13 +2097,18 @@ int street_car_wheel(int kind __attribute__((unused)), int what __attribute__((u
     if ((what == 4)) {
     return -268;
     } else {
+    if ((what == 5)) {
     return 114;
+    } else {
+    return 0;
+    }
     }
     }
     }
     }
     }
     } else {
+    if ((kind == 5)) {
     if ((what == 0)) {
     return 95;
     } else {
@@ -1091,7 +2124,262 @@ int street_car_wheel(int kind __attribute__((unused)), int what __attribute__((u
     if ((what == 4)) {
     return -268;
     } else {
+    if ((what == 5)) {
     return 107;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 6)) {
+    if ((what == 0)) {
+    return 98;
+    } else {
+    if ((what == 1)) {
+    return 172;
+    } else {
+    if ((what == 2)) {
+    return 52;
+    } else {
+    if ((what == 3)) {
+    return 356;
+    } else {
+    if ((what == 4)) {
+    return -326;
+    } else {
+    if ((what == 5)) {
+    return 106;
+    } else {
+    if ((what == 7)) {
+    return 1;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 7)) {
+    if ((what == 0)) {
+    return 108;
+    } else {
+    if ((what == 1)) {
+    return 166;
+    } else {
+    if ((what == 2)) {
+    return 58;
+    } else {
+    if ((what == 3)) {
+    return 258;
+    } else {
+    if ((what == 4)) {
+    return -246;
+    } else {
+    if ((what == 5)) {
+    return 122;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 8)) {
+    if ((what == 0)) {
+    return 106;
+    } else {
+    if ((what == 1)) {
+    return 172;
+    } else {
+    if ((what == 2)) {
+    return 58;
+    } else {
+    if ((what == 3)) {
+    return 332;
+    } else {
+    if ((what == 4)) {
+    return -300;
+    } else {
+    if ((what == 5)) {
+    return 120;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 9)) {
+    if ((what == 0)) {
+    return 92;
+    } else {
+    if ((what == 1)) {
+    return 162;
+    } else {
+    if ((what == 2)) {
+    return 64;
+    } else {
+    if ((what == 3)) {
+    return 256;
+    } else {
+    if ((what == 4)) {
+    return -246;
+    } else {
+    if ((what == 5)) {
+    return 102;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 10)) {
+    if ((what == 0)) {
+    return 128;
+    } else {
+    if ((what == 1)) {
+    return 196;
+    } else {
+    if ((what == 2)) {
+    return 74;
+    } else {
+    if ((what == 3)) {
+    return 360;
+    } else {
+    if ((what == 4)) {
+    return -340;
+    } else {
+    if ((what == 5)) {
+    return 144;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 11)) {
+    if ((what == 0)) {
+    return 122;
+    } else {
+    if ((what == 1)) {
+    return 190;
+    } else {
+    if ((what == 2)) {
+    return 74;
+    } else {
+    if ((what == 3)) {
+    return 470;
+    } else {
+    if ((what == 4)) {
+    return -330;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 12)) {
+    if ((what == 0)) {
+    return 128;
+    } else {
+    if ((what == 1)) {
+    return 200;
+    } else {
+    if ((what == 2)) {
+    return 74;
+    } else {
+    if ((what == 3)) {
+    return 640;
+    } else {
+    if ((what == 4)) {
+    return -540;
+    } else {
+    if ((what == 5)) {
+    return 146;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 13)) {
+    if ((what == 0)) {
+    return 128;
+    } else {
+    if ((what == 1)) {
+    return 192;
+    } else {
+    if ((what == 2)) {
+    return 80;
+    } else {
+    if ((what == 3)) {
+    return 520;
+    } else {
+    if ((what == 4)) {
+    return -390;
+    } else {
+    if ((what == 6)) {
+    return -660;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((kind == 14)) {
+    if ((what == 0)) {
+    return 122;
+    } else {
+    if ((what == 1)) {
+    return 196;
+    } else {
+    if ((what == 2)) {
+    return 90;
+    } else {
+    if ((what == 3)) {
+    return -620;
+    } else {
+    if ((what == 4)) {
+    return -884;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -1108,11 +2396,86 @@ char * street_car_sign(int kind __attribute__((unused))) {
     if ((kind == 2)) {
     return "TAXI";
     } else {
+    if ((kind == 12)) {
+    return "SCHOOL BUS";
+    } else {
     return "";
+    }
+    }
+}
+
+char * street_car_letters(int kind __attribute__((unused))) {
+    if ((kind == 10)) {
+    return "SWAT";
+    } else {
+    if ((kind == 11)) {
+    return "PARTY STORE";
+    } else {
+    if ((kind == 14)) {
+    return "BEDROCK FREIGHT";
+    } else {
+    return "";
+    }
+    }
+    }
+}
+
+int street_car_letters_pm(int kind __attribute__((unused)), int ch __attribute__((unused))) {
+    if ((kind == 10)) {
+    return 930;
+    } else {
+    if ((kind == 11)) {
+    if ((ch == 0)) {
+    return 720;
+    } else {
+    if ((ch == 1)) {
+    return 90;
+    } else {
+    return 70;
+    }
+    }
+    } else {
+    if ((ch == 0)) {
+    return 110;
+    } else {
+    if ((ch == 1)) {
+    return 150;
+    } else {
+    return 300;
+    }
+    }
+    }
     }
 }
 
 char * street_car_shape(int kind __attribute__((unused))) {
+    if ((kind == 6)) {
+    return "b 0 396 58 180 -556 552 12 8 8 0  b 0 374 178 210 104 548 40 0 18 0  b 0 374 178 206 -552 -230 0 16 16 0  B 180 28 176 262 -572 -270 236 6 10 0  g 0 362 206 294 -266 122 92 104 48 2  k 0 268 292 304 -168 34 10 10 10 0  c 0 248 100 164 548 562 0 0 0 0  k 0 232 106 114 562 565 0 0 0 0  k 0 232 122 130 562 565 0 0 0 0  k 0 232 138 146 562 565 0 0 0 0  c 0 412 58 98 552 592 10 0 10 0  C 74 34 76 112 580 616 12 0 8 0  c 0 412 58 100 -592 -552 0 10 10 0  C 150 34 66 92 -604 -588 0 0 0 0  L 176 34 124 160 548 562 0 0 0 0  L 138 34 124 160 548 562 0 0 0 0  R 180 20 206 240 -582 -570 0 0 0 0  C 199 4 134 143 -548 540 0 0 0 0  C 199 4 172 178 -230 530 0 0 0 0  C 199 4 64 76 -200 220 0 0 0 0  K 199 3 78 200 -76 -72 0 0 0 0  K 199 3 78 200 112 116 0 0 0 0  K 199 3 120 200 -262 -258 0 0 0 0  C 200 6 184 192 -62 -28 0 0 0 0  C 200 6 184 192 -248 -214 0 0 0 0  C 208 22 214 236 96 118 4 4 4 0  c 0 8 210 226 440 530 60 0 2 0  c 0 90 112 140 -562 -553 0 0 0 0  C 183 5 262 268 -560 -330 0 0 0 0  k 0 5 268 330 -440 -434 0 0 2 0";
+    } else {
+    if ((kind == 7)) {
+    return "b 0 376 80 238 -442 432 6 2 4 0  b 0 336 236 262 118 430 8 0 16 0  g 0 368 238 388 -440 130 26 8 14 3  s 0 364 386 406 -444 112 12 8 12 0  B 178 38 150 216 176 408 30 26 10 0  k 0 396 80 116 430 464 4 0 4 0  k 0 384 80 112 -470 -440 0 4 4 0  k 0 214 134 226 430 438 0 0 0 0  k 0 60 128 142 438 442 0 0 0 0  L 146 48 156 204 430 442 4 0 4 0  O 146 22 210 226 430 440 0 0 0 0  R 168 20 150 200 -452 -440 0 0 0 0  O 168 20 204 222 -450 -440 0 0 0 0  K 150 8 408 432 -420 84 0 0 0 0  k 0 306 424 432 -420 -412 0 0 0 0  k 0 306 424 432 -256 -248 0 0 0 0  k 0 306 424 432 -86 -78 0 0 0 0  k 0 306 424 432 76 84 0 0 0 0  s 40 170 432 470 -380 -230 8 8 8 0  k -190 14 250 440 108 124 0 0 0 0  y 44 150 210 200 -474 -474 0 0 0 0  K 190 3 88 238 -54 -50 0 0 0 0  K 190 3 88 238 120 124 0 0 0 0  K 190 3 88 238 -234 -230 0 0 0 0  K 191 5 206 214 -44 -14 0 0 0 0  K 191 5 206 214 -224 -194 0 0 0 0  K 206 26 254 292 116 134 4 4 4 0  K 192 22 72 86 -140 150 0 0 0 0  k 0 4 90 236 -446 -441 0 0 0 0  K 189 6 80 160 -372 -354 0 0 0 0";
+    } else {
+    if ((kind == 8)) {
+    return "b 0 396 72 234 -544 532 12 4 8 0  b 0 370 232 258 166 526 30 0 14 0  g 0 384 234 372 -540 180 80 22 28 3  b 0 324 370 382 -504 92 8 8 10 0  K 138 6 382 394 -470 60 0 0 0 0  K 138 6 378 384 -470 -460 0 0 0 0  c 0 216 142 210 530 546 0 0 0 0  k 0 200 150 160 546 550 0 0 0 0  k 0 200 168 178 546 550 0 0 0 0  k 0 200 186 196 546 550 0 0 0 0  c 0 406 74 116 532 570 8 0 6 0  c 0 400 74 112 -572 -540 0 6 6 0  L 154 62 150 202 530 544 4 0 4 0  O 186 14 150 202 520 540 0 0 0 0  R 184 22 170 330 -556 -540 0 0 0 0  S 199 3 96 128 -536 524 0 0 0 0  C 200 4 128 134 -536 524 0 0 0 0  K 199 3 84 232 -64 -60 0 0 0 0  K 199 3 84 232 170 174 0 0 0 0  K 199 3 84 232 -284 -280 0 0 0 0  C 200 5 206 214 -54 -22 0 0 0 0  C 200 5 206 214 -274 -242 0 0 0 0  K 210 28 250 280 164 186 4 4 4 0  K 198 24 62 76 -190 220 0 0 0 0  k 0 4 90 360 -549 -542 0 0 0 0  c 0 60 128 144 -552 -543 0 0 0 0";
+    } else {
+    if ((kind == 9)) {
+    return "b 0 372 50 160 -432 436 26 18 8 0  b 0 340 158 186 24 420 170 0 30 0  b 0 348 158 190 -426 -170 0 24 18 0  B 164 50 146 186 168 372 60 60 18 0  B 166 50 146 198 -372 -112 60 70 18 0  g 0 336 184 266 -300 86 134 156 60 1  b 0 214 262 272 -150 -44 8 8 8 0  B 128 10 184 260 -416 -384 -14 14 0 0  b 0 340 256 268 -436 -380 8 0 0 0  B 166 10 226 268 -436 -380 0 0 0 0  k 0 230 58 108 430 450 8 0 10 0  K 154 50 64 100 424 440 8 0 6 0  L 138 66 128 156 408 432 16 0 6 0  R 152 28 126 156 -442 -430 0 0 0 0  R 112 28 126 156 -442 -430 0 0 0 0  R 74 24 128 154 -440 -430 0 0 0 0  k 0 364 48 66 440 462 10 0 10 0  k 0 330 50 96 -450 -428 0 6 8 0  c -112 44 52 88 -470 -436 0 0 0 0  k 0 80 187 194 170 280 30 8 10 0  K 187 6 90 140 -108 -70 8 8 0 0  K 186 3 62 176 -74 -70 0 0 0 0  K 186 3 62 176 92 96 0 0 0 0  K 187 4 154 160 -60 -34 0 0 0 0  K 192 26 188 208 78 100 6 6 4 0  K 187 8 48 62 -150 170 0 0 0 0  c 0 52 112 126 -440 -431 0 0 0 0";
+    } else {
+    if ((kind == 10)) {
+    return "b 0 462 88 306 -608 300 0 4 4 0  b 0 462 304 536 -608 130 50 14 26 0  b 0 430 88 284 296 588 16 0 12 0  g 0 448 296 500 96 330 110 0 34 1  k 0 472 80 146 584 614 6 0 8 0  k 0 470 80 122 -632 -604 0 4 6 0  K 84 12 146 262 602 614 0 0 0 0  k 0 330 250 262 602 614 0 0 0 0  k 0 330 196 206 602 614 0 0 0 0  k 0 250 150 246 586 594 0 0 0 0  L 172 50 182 232 586 600 4 0 4 0  R 206 26 180 260 -616 -604 0 0 0 0  E 84 130 536 562 40 84 4 4 4 0  k 0 330 532 540 36 88 0 0 0 0  E 200 30 470 500 -614 -604 0 0 0 0  k 0 130 536 560 -330 -200 6 6 6 0  t 230 0 336 432 -520 -130 0 0 0 0  W 220 6 440 490 -84 20 0 0 0 0  K 232 3 98 300 -40 -36 0 0 0 0  K 232 3 98 300 150 154 0 0 0 0  K 233 6 230 240 -30 6 0 0 0 0  K 236 34 84 100 -560 200 0 0 0 0  k 0 4 100 520 -613 -606 0 0 0 0  W 92 110 390 470 -612 -600 0 0 0 0  c 30 40 240 250 -620 -608 0 0 0 0  c -30 40 240 250 -620 -608 0 0 0 0  K 250 36 300 360 262 286 4 4 4 0  S 232 3 306 316 -600 120 0 0 0 0  K 224 5 296 304 -606 290 0 0 0 0  B 212 44 88 240 270 460 0 40 8 0";
+    } else {
+    if ((kind == 11)) {
+    return "k 0 396 78 134 -668 640 0 0 0 0  m 0 474 136 676 -694 326 0 0 2 0  b 0 436 88 296 352 676 14 0 4 0  g 0 430 294 498 356 664 96 4 24 1  b 0 384 496 512 366 560 8 4 10 0  b 0 360 510 640 366 540 150 0 20 0  K 235 6 130 680 -698 -686 0 0 0 0  K 235 6 130 680 318 330 0 0 0 0  k 0 478 670 682 -698 330 0 0 0 0  k 0 478 130 142 -698 330 0 0 0 0  t 238 0 340 470 -560 200 0 0 0 0  S 238 2 230 262 -690 322 0 0 0 0  S 238 2 540 556 -690 322 0 0 0 0  k 0 446 78 124 670 700 6 0 8 0  k 0 270 140 220 674 684 0 0 0 0  k 0 300 236 246 674 682 0 0 0 0  L 178 54 146 196 670 686 4 0 4 0  O 210 14 200 230 660 680 0 0 0 0  R 206 40 88 116 -704 -692 0 0 0 0  k 0 430 158 650 -700 -694 0 0 0 0  s 0 410 172 230 -704 -699 0 0 0 0  s 0 410 244 302 -704 -699 0 0 0 0  s 0 410 316 374 -704 -699 0 0 0 0  s 0 410 388 446 -704 -699 0 0 0 0  s 0 410 460 518 -704 -699 0 0 0 0  s 0 410 532 636 -704 -699 0 0 0 0  K 219 3 100 296 366 370 0 0 0 0  K 219 3 100 296 600 604 0 0 0 0  C 220 5 262 270 380 414 0 0 0 0  K 238 34 330 420 604 624 4 4 4 0  o 0 24 640 652 380 396 0 0 0 0  O 120 24 640 652 380 396 0 0 0 0  K 196 50 60 80 -120 260 0 0 0 0  k 0 470 60 74 -700 -680 0 0 0 0";
+    } else {
+    if ((kind == 12)) {
+    return "b 0 480 104 334 -1026 700 0 8 4 0  g 0 474 332 508 -1022 690 34 10 28 9  b 0 420 506 548 -1018 650 40 12 26 0  b 0 356 108 302 696 1006 36 0 18 0  B 194 74 108 236 540 760 0 40 8 0  B 192 82 150 238 560 746 40 40 14 0  k 0 482 84 134 1000 1036 8 0 8 0  k 0 482 84 132 -1056 -1024 0 6 6 0  c 0 236 150 276 1004 1014 0 0 0 0  k 0 220 168 178 1014 1018 0 0 0 0  k 0 220 198 208 1014 1018 0 0 0 0  k 0 220 228 238 1014 1018 0 0 0 0  L 150 48 176 226 1000 1014 4 0 4 0  O 150 24 236 256 996 1008 0 0 0 0  K 241 3 188 202 -1020 690 0 0 0 0  K 241 3 262 274 -1020 690 0 0 0 0  K 241 3 118 130 -1020 520 0 0 0 0  a 0 236 514 552 -1034 656 0 0 0 0  R 160 36 518 548 640 654 0 0 0 0  O 206 30 512 540 630 644 0 0 0 0  R 160 36 518 548 -1032 -1020 0 0 0 0  O 206 30 512 540 -1030 -1018 0 0 0 0  R 206 36 200 250 -1034 -1024 0 0 0 0  k 0 120 150 480 -1033 -1025 0 0 0 0  w 0 96 350 470 -1036 -1030 0 0 0 0  r 246 6 270 330 380 436 0 0 0 0  k -240 4 120 500 560 566 0 0 0 0  k -240 4 120 500 646 652 0 0 0 0  k -240 4 120 500 603 608 0 0 0 0  K 262 40 330 420 690 712 4 4 4 0  K 176 20 280 340 940 960 4 4 4 0  k 0 90 548 566 -700 -600 6 6 6 0  k 0 90 548 566 80 180 6 6 6 0";
+    } else {
+    if ((kind == 13)) {
+    return "k 0 220 96 156 -730 700 0 0 0 0  b 0 276 152 366 230 716 24 0 24 0  b 0 444 152 372 -60 246 0 0 6 0  g 0 440 370 550 -56 244 64 0 30 1  b 0 452 152 610 -300 -56 0 6 14 0  b 0 420 608 700 -296 -40 130 6 40 0  b 0 380 548 566 -56 190 20 0 14 0  k 0 420 536 552 180 262 0 0 0 0  c 0 236 140 352 712 730 0 0 10 0  k 0 12 146 346 730 734 0 0 0 0  K 40 10 146 342 730 734 0 0 0 0  K 78 10 146 336 730 734 0 0 0 0  c 0 484 70 134 720 764 16 0 10 0  B 188 104 118 254 388 680 70 60 24 0  L 188 56 196 244 672 690 6 0 6 0  C 236 30 160 690 -324 -294 0 0 4 0  K 236 36 250 480 -328 -290 0 0 4 0  C 196 92 92 172 -200 60 4 4 16 0  K 196 96 88 100 -170 -150 0 0 0 0  K 196 96 88 100 20 40 0 0 0 0  o 0 22 566 580 150 170 0 0 0 0  O 60 22 566 580 150 170 0 0 0 0  O 130 22 566 580 150 170 0 0 0 0  k 0 170 156 180 -560 -380 0 40 10 0  K 196 86 46 150 -756 -748 0 0 0 0  R 90 40 104 130 -742 -730 0 0 0 0  K 196 90 240 262 -780 -270 40 40 10 0  S 223 3 262 282 -56 240 0 0 0 0  S 227 3 262 282 -296 -60 0 0 0 0  S 139 3 262 282 240 690 0 0 0 0  K 223 3 160 370 -40 -36 0 0 0 0  K 223 3 160 370 200 204 0 0 0 0  C 224 5 330 338 -30 6 0 0 0 0  K 252 34 380 500 210 230 4 4 4 0  c 0 12 366 392 640 700 30 0 2 0  C 150 30 372 396 40 160 0 0 6 0";
+    } else {
+    if ((kind == 14)) {
+    return "m 0 490 172 796 -1000 1000 0 0 2 0  K 92 22 118 174 -980 640 0 0 0 0  k 0 494 786 800 -1004 1004 0 0 0 0  k 0 494 166 182 -1004 1004 0 0 0 0  K 243 6 172 796 -1006 -992 0 0 0 0  K 243 6 172 796 992 1006 0 0 0 0  t 247 0 420 580 -760 640 0 0 0 0  S 246 2 260 300 -996 996 0 0 0 0  S 246 2 690 708 -996 996 0 0 0 0  K 150 18 14 174 420 446 0 0 0 0  k 0 320 24 36 424 442 0 0 0 0  k 0 440 46 66 -1012 -996 0 0 0 0  K 150 14 66 172 -1008 -996 0 0 0 0  R 200 60 142 164 -1010 -1000 0 0 0 0  O 246 4 184 196 -20 20 0 0 0 0  O 246 4 184 196 900 940 0 0 0 0  k 0 4 184 786 -1007 -1000 0 0 0 0  C 60 8 200 770 -1010 -1002 0 0 0 0  R 230 14 772 784 -1008 -1000 0 0 0 0  K 196 100 40 118 -1010 -1002 0 0 0 0  c 0 60 760 780 -1008 -1000 0 0 0 0  C 246 2 330 334 -996 996 0 0 0 0  C 246 2 640 644 -996 996 0 0 0 0";
+    } else {
     if ((kind == 0)) {
     return "b 0 362 58 202 -402 416 16 6 8 0  b 0 344 200 232 118 404 38 0 14 0  B 172 34 196 214 136 372 22 22 8 0  B 172 34 196 214 -364 -126 22 22 8 0  g 0 346 216 344 -332 160 104 60 38 2  b 0 262 340 354 -264 48 8 8 8 0  s 0 84 230 234 124 364 0 0 0 0  s 0 84 353 357 -258 42 0 0 0 0  s 0 354 356 366 -410 -344 4 4 4 0  K 118 10 198 358 -394 -364 0 0 0 0  k 0 376 60 112 398 430 6 0 8 0  k 0 376 60 112 -418 -386 0 6 8 0  k 0 180 124 164 408 422 0 0 0 0  L 132 60 136 180 406 421 6 0 4 0  L 36 48 238 276 338 354 0 0 6 0  L 104 48 238 276 338 354 0 0 6 0  k 0 270 230 242 334 350 0 0 0 0  K 36 54 234 282 326 340 0 0 6 0  K 104 54 234 282 326 340 0 0 6 0  R 138 58 146 184 -408 -396 0 0 0 0  S 181 3 128 172 -120 128 0 0 0 0  K 181 3 78 206 -34 -30 0 0 0 0  K 181 3 78 206 124 128 0 0 0 0  C 182 5 186 193 -18 12 0 0 0 0  K 190 26 222 246 122 146 4 4 4 0  C 96 22 56 72 -432 -404 0 0 0 0  K 150 56 26 74 -388 -384 0 0 0 0";
     } else {
@@ -1128,7 +2491,20 @@ char * street_car_shape(int kind __attribute__((unused))) {
     if ((kind == 4)) {
     return "b 0 370 60 244 -452 436 18 4 4 0  b 0 370 242 488 -452 96 0 6 16 0  b 0 338 484 500 -440 84 10 10 10 0  b 0 352 242 268 236 424 60 0 14 0  g 0 370 244 484 94 312 196 0 16 1  k 0 376 66 118 420 452 6 0 8 0  k 0 376 66 112 -468 -436 0 6 8 0  k 0 196 146 190 430 441 0 0 0 0  L 142 54 146 196 426 440 4 0 4 0  R 172 22 176 268 -460 -446 0 0 0 0  S 185 4 214 240 -444 96 0 0 0 0  K 185 3 84 460 80 84 0 0 0 0  K 185 3 84 300 238 242 0 0 0 0  K 185 3 84 460 -110 -106 0 0 0 0  C 186 5 224 232 -100 -70 0 0 0 0  C 186 5 224 232 94 124 0 0 0 0  k 0 4 90 470 -457 -450 0 0 0 0  W 84 116 330 430 -456 -444 0 0 0 0  c 0 60 150 166 -462 -450 0 0 0 0  K 204 32 262 306 232 256 4 4 4 0";
     } else {
+    if ((kind == 5)) {
     return "b 0 370 54 178 -442 462 12 14 6 0  b 0 306 174 208 58 446 26 0 14 0  B 167 36 150 205 178 420 30 40 12 0  B 167 36 150 204 -398 -128 40 34 12 0  g 0 340 192 296 -334 76 116 176 50 1  b 0 238 292 304 -166 -34 8 8 8 0  b 0 344 176 198 -434 -286 0 10 12 0  k 0 330 200 210 -446 -404 0 0 4 0  K 148 8 186 202 -432 -416 0 0 0 0  k 0 104 200 226 176 306 40 8 10 0  S 34 34 207 211 72 418 0 0 0 0  S 34 34 303 307 -162 -40 0 0 0 0  S 34 34 197 201 -400 -300 0 0 0 0  k 0 376 58 96 446 474 6 0 8 0  k 0 376 58 104 -456 -430 0 4 8 0  k 0 334 112 160 452 466 0 0 0 0  L 134 44 116 156 460 470 0 0 0 0  R 118 100 134 162 -450 -438 0 0 0 0  c 0 60 116 134 -452 -440 0 0 0 0  C 112 26 58 74 -474 -440 0 0 0 0  K 185 3 74 182 -92 -88 0 0 0 0  K 185 3 74 182 110 114 0 0 0 0  C 186 5 166 173 -76 -44 0 0 0 0  K 192 26 196 218 92 116 4 4 4 0  K 187 8 54 70 -160 190 0 0 0 0";
+    } else {
+    return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }

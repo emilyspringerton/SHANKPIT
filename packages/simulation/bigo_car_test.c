@@ -22,10 +22,10 @@ void evolve_bot(PlayerState *a, PlayerState *b) { (void)a; (void)b; }
 static int g_fail, g_checks;
 #define CHECK(c, ...) do { g_checks++; if (!(c)) { printf("FAIL %s:%d  ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); g_fail++; } } while (0)
 
-int street_car_kinds(void); int street_car_pick(int); int street_car_pm(int, int); int street_car_hull(int); int street_car_ram_pct(int); int street_car_voice_pm(int); int street_car_top_cu(int);
+int street_car_kinds(void); int street_car_pick(int); int street_car_pick_in(int, int); int street_car_size(int, int); int street_car_men(void); int street_car_men_van(void); int street_car_hood_cu(int); int street_car_pm(int, int); int street_car_hull(int); int street_car_ram_pct(int); int street_car_voice_pm(int); int street_car_top_cu(int);
 int street_car_paint(int, int); int street_paint_pm(int, int); int street_car_wheel(int, int); char *street_car_shape(int); char *street_car_sign(int);
 int rally_mass_kg(void); int bigo_car_max(void); int bigo_lot_car_max(void); int bigo_pump_ram_kmh(void);
-static const char *const NAME[] = { "rally car", "hatchback", "taxi", "pickup", "van", "muscle car" };
+static const char *const NAME[] = { "rally car", "hatchback", "taxi", "pickup", "van", "muscle car", "The Men's sedan", "off-roader", "long wagon", "sports coupe", "SWAT van", "box truck", "school bus", "big rig" };
 
 static CustomLevelData L;
 static BigoCity C;
@@ -205,7 +205,7 @@ int main(void) {
         CHECK(up == of, "the %s goes up %d of %d ramps", NAME[kind], up, of);
     }
     flat(); add(0, 0, 9000, 4, 2, 4); load();
-    float t60[8], t140[8], top_kmh[8], turn[8], stop_u[8];
+    float t60[16], t140[16], top_kmh[16], turn[16], stop_u[16];
     for (int kind = 0; kind < street_car_kinds(); kind++) {
         car(&b, 0, 0, 0, 0, 1); b.street = kind;
         int k = 0; while (k < 3000 && bigo_cars_kmh(&b) < 60) { drive(&b, 1, 0); k++; }
@@ -237,19 +237,51 @@ int main(void) {
         for (int k = 0; k < 300; k++) { drive(&is, 1, 0.2f); drive(&was, 1, 0.2f); }
         CHECK(was.x == is.x && was.z == is.z, "a race car has no kind");
     }
-    int kinds = 0, share[8] = { 0 };
+    int kinds = 0, share[16] = { 0 };
     for (int k = 0; k < 100; k++) share[street_car_pick(k)]++;
     for (int k = 0; k < street_car_kinds(); k++) {
         int n_ = 0; const char *sh = street_car_shape(k); while (*sh) { strtol(sh, (char **)&sh, 10); if (*sh) { if (*sh != ' ') n_++; sh++; } }
         int toks = 0; for (sh = street_car_shape(k); *sh; ) { while (*sh == ' ') sh++; if (*sh) toks++; while (*sh && *sh != ' ') sh++; }
         CHECK(n_ > 12 && n_ <= 72 && toks == n_ * 11, "the %s is %d pieces of eleven words (%d)", NAME[k], n_, toks);
-        CHECK(share[k] >= 10, "one in ten or more is a %s (%d)", NAME[k], share[k]);
-        CHECK(street_car_wheel(k, 0) > 70 && street_car_wheel(k, 3) > 200 && street_car_wheel(k, 4) < -200 && street_car_top_cu(k) > 280, "it stands on wheels");
-        CHECK(k == 0 || street_car_top_cu(k) < 520, "and goes under things");
-        for (int r_ = 0; r_ < 97; r_++) { int p_ = street_car_paint(k, r_); for (int ch = 0; ch < 6; ch++) if (street_paint_pm(p_, ch) < 0 || street_paint_pm(p_, ch) > 1000) kinds = -99; if (p_ < 0 || p_ > 20) kinds = -99; }
+        CHECK(k == street_car_men() ? !share[k] : share[k] >= (k < 6 ? 7 : k > 9 ? 1 : 7), "%d in a hundred are a %s", share[k], NAME[k]);
+        CHECK(street_car_wheel(k, 0) > 70 && street_car_wheel(k, 3) > 200 && street_car_wheel(k, 4) < -200 && street_car_top_cu(k) > 270, "it stands on wheels");
+        CHECK(k == 0 || street_car_top_cu(k) < (k < 10 ? 520 : 760), "and goes under things");
+        CHECK(street_car_size(k, 0) >= 430 && street_car_wheel(k, 3) < street_car_size(k, 0) && -street_car_wheel(k, 4) < street_car_size(k, 0) && street_car_size(k, 1) >= 190 && street_car_hood_cu(k) <= street_car_top_cu(k), "its wheels are under it");
+        for (int r_ = 0; r_ < 97; r_++) { int p_ = street_car_paint(k, r_); for (int ch = 0; ch < 6; ch++) if (street_paint_pm(p_, ch) < 0 || street_paint_pm(p_, ch) > 1000) kinds = -99; if (p_ < 0 || p_ > 25) kinds = -99; }
         kinds++;
     }
     CHECK(kinds == street_car_kinds(), "every paint is a colour");
+
+    printf("== the long ones: all of them is solid ==\n");
+    for (int kind = 6; kind < street_car_kinds(); kind++) {
+        const float hl = (float)street_car_size(kind, 0) * 0.01f, hw = (float)street_car_size(kind, 1) * 0.01f;
+        flat(); add(0, 0, 900, 4, 2, 4); add(0, 6, -80, 60, 12, 4); load();      /* a wall across the road, its near face at -78 */
+        car(&b, 0, 0, 0, 0, 1); b.street = kind; for (int k = 0; k < 900; k++) drive(&b, 0.5f, 0);
+        CHECK(b.z - hl > -78.6f && b.z - hl < -77.0f && fabsf(b.x) < 1.0f, "the %s stops with its nose at the wall (%.1f)", NAME[kind], b.z - hl);
+        flat(); add(0, 0, 900, 4, 2, 4); add(5.5f + hw, 6, -40, 8, 12, 60); load();      /* a house close beside it: it turns away from it, and its tail does not go in */
+        car(&b, 0, 0, -20, 0, 1); b.street = kind; float in = 0;
+        for (int k = 0; k < 400; k++) {
+            drive(&b, k < 200 ? 0.4f : -0.4f, -1.0f); float a = -b.yaw * 0.0174533f;
+            for (int s = -1; s <= 1; s += 2) { float x = b.x + sinf(a) * hl * 0.8f * (float)s + cosf(a) * hw, z = b.z - cosf(a) * hl * 0.8f * (float)s; if (z > -70 && z < -10 && x - (1.5f + hw) > in) in = x - 1.5f - hw; }
+        }
+        CHECK(in < 0.9f, "the %s's tail stays out of the house beside it (%.2f in)", NAME[kind], in);
+    }
+    {   /* the trailer */
+        flat(); add(0, 0, 9000, 4, 2, 4); load();
+        car(&b, 0, 0, 0, 0, 1); b.street = 13; for (int k = 0; k < 300; k++) drive(&b, 0.6f, 0);
+        CHECK(fabsf(b.tow_yaw - b.yaw) < 1.0f, "straight behind it on a straight road (%.1f, %.1f)", b.tow_yaw, b.yaw);
+        float most = 0, last = 0; for (int k = 0; k < 260; k++) { drive(&b, bigo_cars_kmh(&b) > 25 ? -0.3f : 0.4f, 0.8f); last = fmodf(b.tow_yaw - b.yaw + 540.0f, 360.0f) - 180.0f; if (last > most) most = last; }
+        CHECK(most > 12.0f && most < 78.5f, "in a right turn it comes after (%.0f degrees behind)", most);
+        for (int k = 0; k < 500; k++) drive(&b, 0.5f, 0); last = fmodf(b.tow_yaw - b.yaw + 540.0f, 360.0f) - 180.0f; CHECK(fabsf(last) < 6.0f, "and straightens (%.1f)", last);
+        for (int k = 0; k < 900; k++) { drive(&b, -1.0f, 0.5f); last = fmodf(b.tow_yaw - b.yaw + 540.0f, 360.0f) - 180.0f; if (fabsf(last) > most) most = fabsf(last); }
+        CHECK(most <= 78.5f && b.x == b.x && b.z == b.z, "backing up it folds, and no further than it can (%.0f)", most);
+        memset(&S, 0, sizeof S); memset(&R, 0, sizeof R); car(&S.buggies[0], 0, 0, 0, 0, 1); BuggyState *p = &S.buggies[0]; p->street = 13; p->health = 1000; p->tow_yaw = 0; R.cars.mine[0] = 1; bigo_cars_solid(&R, &S);
+        float d = 0; CHECK(bigo_cars_ray(&R, &S, -20, 4, 14, 1, 0, 0, 50, &d) == 0 && fabsf(d - 17.54f) < 0.1f, "a bullet meets the trailer (%.2f)", d);
+        CHECK(bigo_cars_ray(&R, &S, -20, 4, 24, 1, 0, 0, 50, &d) < 0, "and nothing behind it");
+        PlayerState w; memset(&w, 0, sizeof w); w.active = 1; w.x = 2.0f; w.z = 14.0f; bigo_cars_solid_push(&w, 0.0f); CHECK(w.x > 3.3f, "nobody walks through it (%.2f)", w.x);
+        CHECK(bigo_cars_off(p, 0, 22) < 0.1f && bigo_cars_off(p, 0, 30) > 6.0f && bigo_cars_off(p, 0, -7) < 0.1f, "as long as it is");
+        bigo_cars_solid(NULL, NULL);
+    }
 
     printf("== whoever gets in, it is the same car ==\n");
     {
@@ -277,8 +309,8 @@ int main(void) {
                 }
             }
         }
-        int np = 0; for (int k = 0; k < 21; k++) np += paints >> k & 1;
-        CHECK(seen == (1 << street_car_kinds()) - 1 && np >= 10, "all six are out there, in %d paints", np);
+        int np = 0; for (int k = 0; k < 26; k++) np += paints >> k & 1;
+        CHECK((seen & 0x3f) == 0x3f && !(seen >> street_car_men() & 1) && (seen >> 7) && np >= 10, "all of them are out there, and none of The Men's (%x), in %d paints", seen, np);
         BuggyState m; memset(&m, 0, sizeof m); m.livery = 1; m.id = 3; CHECK(bigo_cars_paint(&m) == -1, "The Men's is black"); m.livery = 0; CHECK(bigo_cars_paint(&m) == 3, "an old tape's cars are painted by number, as they were");
         printf("   %d paints over twelve cities\n", np);
     }

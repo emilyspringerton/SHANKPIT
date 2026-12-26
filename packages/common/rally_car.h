@@ -119,7 +119,7 @@ static inline int rally_surface_at(float x, float z) { return g_rally_surface_fn
 enum { STREET_MASS = 0, STREET_POWER, STREET_GRIP, STREET_LOCK, STREET_DRAG, STREET_BRAKE, STREET_GEAR };
 typedef int (*StreetCarFn)(int kind, int what);
 static StreetCarFn g_street_car_fn = 0;
-static inline void phys_set_street_car_rules(StreetCarFn fn) { g_street_car_fn = fn; }
+static inline void phys_set_street_car_rules(StreetCarFn fn) { g_street_car_fn = fn; g_street_size_fn = fn; }
 static inline float street_car_k(const BuggyState *b, int what) {
     return g_street_car_fn && b->street > 0 && buggy_sprung(b) ? (float)g_street_car_fn(b->street, what) * 0.001f : 1.0f;
 }
