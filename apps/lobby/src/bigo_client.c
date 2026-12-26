@@ -943,10 +943,13 @@ static void draw_squad_marks(const BigoRun *r, const PlayerState *h, unsigned no
     for (int k = 0; k < HELI_BOLTS; k++) { const HeliBolt *b = &r->heli.bolt[k]; if (b->on) mark_icon(h, b->to_x, b->to_z, (float)heli_missile_u(), (float)(int)(b->t1 - now_ms) / (float)(int)(b->t1 - b->t0), 1, now_ms); }
 }
 /* how much of it there is, where the bosses' bars are; and an arrow when it is not in front of you */
-static void draw_heli_bar(const BigoRun *r, const PlayerState *h, unsigned now_ms) {
+static void draw_heli_bar(const BigoRun *r, unsigned now_ms) {
     const BigoHeli *g = &r->heli; if (r->phase != BIGO_PHASE_PLAY || g->state != HELI_FIGHTS || g->max_hp <= 0) return;
     float f = (float)g->hp / (float)g->max_hp, hit = now_ms - g->hurt_ms < 90u ? 0.25f : 0.0f; f = f < 0 ? 0 : f > 1 ? 1 : f;
     gh_panel(460, 630, 360, 36); text2d_in("THE HELICOPTER", 640, 663, 1.6f, 340.0f, 1.0f, 0.62f, 0.30f); rect2d(472, 636, 336, 9, 0, 0, 0, 0.75f); rect2d(474, 638, 332.0f * f, 5, 0.95f + hit, 0.42f + hit, 0.12f + hit, 0.98f);
+}
+static void draw_heli_mark(const BigoRun *r, const PlayerState *h, unsigned now_ms) {      /* it is up there, on that side */
+    const BigoHeli *g = &r->heli; if (r->phase != BIGO_PHASE_PLAY || g->state != HELI_FIGHTS || g->max_hp <= 0) return;
     float a = atan2f(g->x - h->x, g->z - h->z) * 57.29578f - h->yaw - 180.0f, sx, sy, ux, uy; while (a > 180) a -= 360; while (a < -180) a += 360;
     if (fabsf(a) < 40.0f || g->act == HELI_FLIES) return;
     mark_round(h, g->x, g->z, &sx, &sy, &ux, &uy, 240.0f); glDisable(GL_TEXTURE_2D); glEnable(GL_BLEND); glColor4f(1.0f, 0.35f, 0.12f, 0.55f + 0.35f * sinf((float)now_ms * 0.02f)); glBegin(GL_TRIANGLES); glVertex2f(sx + ux * 22, sy + uy * 22); glVertex2f(sx + uy * 20, sy - ux * 20); glVertex2f(sx - uy * 20, sy + ux * 20); glEnd();
@@ -1117,8 +1120,11 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         if (isle) { BigoIsle q = *isle; bigo_isle_name(&q, under, (int)sizeof under); } else snprintf(under, sizeof under, "%s", bigo_city_district_name(bigo_city_district_of(c, bx, bz)));
         gh_map_end(under);
     }
-    if (!bigo_duck_fighting(&r->duck)) draw_rig_bar(r, now_ms);
-    if (!bigo_duck_fighting(&r->duck) && !bigo_rig_fighting(&r->rig)) draw_heli_bar(r, hero, now_ms);
+    if (!bigo_duck_fighting(&r->duck)) {
+        const float low = r->story.on && r->story.stars ? -66.0f : 0.0f;                     /* STORY: under the wrenches, and what They know */
+        glPushMatrix(); glTranslatef(0, low, 0); draw_rig_bar(r, now_ms); if (!bigo_rig_fighting(&r->rig)) draw_heli_bar(r, now_ms); glPopMatrix();
+        if (!bigo_rig_fighting(&r->rig)) draw_heli_mark(r, hero, now_ms);
+    }
     draw_duck_hud(r, hero, now_ms);
     /* what they did to you: the edges of the screen */
     if (now_ms < r->frost_until_ms || now_ms < r->rot_until_ms) {

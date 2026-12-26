@@ -1,4 +1,8 @@
 ## 2026-12-25
+
+- fix(bigo, STORY): **The Men's cars know when it is over.** One of them went on driving after you had died and woken up, into your bedroom. They are gone when you wake up, and so are the dogs that hunted you; when they lose you, or your car has new paint, the ones on the road drive away and are gone once you do not see them.
+- fix(bigo, STORY): **they do come by car at four and five wrenches.** Citizens and The Men share sixteen places, and by day the street was so full that their drivers found none.
+- fix(bigo, STORY): the helicopter's and BIG RIG's bars stand under the wrenches, not over them.
 - feat(bigo): **from four wrenches on they have a helicopter.** Founder: "give the helicopter a gatling gun like the big rig has that shows where he is shooting and similar indicator for oncoming missiles". `docs2/specs/BIGO_HELICOPTER.md`.
   - **Its gun is a ring on the ground that walks after you**, slower than you do; it starts short of you, and winds up for a second first.
   - **Its missiles each have a ring before they leave**, closing while they fly, and a mark at the sights: which side, how long. Two of them, four at five wrenches: one where you are, one where you are going.

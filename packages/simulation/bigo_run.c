@@ -170,7 +170,7 @@ int bigo_public_beams(int);
 int bigo_citizens(void);
 int bigo_zombie_tough_pct(int);
 int bigo_car_soak_pct(void);
-int story_citizens(int); int story_men_idle(int); int story_men_eyes(int, int); int story_men_most(int); int squad_blades(int); int story_men_squad(int); int story_men_blades(int); int story_blade_pct(void); int story_car_pct(int); int story_bugs_most(int); int story_bug_nose(void);   /* story_rules.c */
+int bigo_men_cars(int); int story_citizens(int); int story_men_idle(int); int story_men_eyes(int, int); int story_men_most(int); int squad_blades(int); int story_men_squad(int); int story_men_blades(int); int story_blade_pct(void); int story_car_pct(int); int story_bugs_most(int); int story_bug_nose(void);   /* story_rules.c */
 int rig_hit_cap(void);   /* bigo_rig_rules.c */
 int rig_score(void); int heli_score(void); int heli_hit_cap(void);
 int duck_hit_cap(void);   /* bigo_duck_rules.c */
@@ -1196,7 +1196,9 @@ static void men_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned 
     if (r->story.on && !r->men_level) o.men = story_men_idle((int)day_night_clock_phase(&s->story_clock));      /* on their round: the dead are a mess in the street */
     if (r->isles.at) { o.citizens = isle_folk(r->isles.kind); if (r->story.on && !r->men_level) o.men = 0; if (o.men < guards) o.men = guards; }      /* out on an island: whoever is at home there */
     o.blind = r->story.on && r->story.blind; o.last_x = r->story.last_x; o.last_z = r->story.last_z;
-    if (o.citizens > WITNESS_AI_MAX_CITIZENS - o.men) o.citizens = WITNESS_AI_MAX_CITIZENS - o.men;   /* one pool of people: they clear the street */
+    int seats = r->men_level > 0 && !o.blind ? bigo_men_cars(r->men_level) - bigo_cars_foes(r) : 0; if (seats < 0) seats = 0;      /* (and a driver for each car of theirs that is still to come) */
+    if (o.citizens > WITNESS_AI_MAX_CITIZENS - o.men - seats) o.citizens = WITNESS_AI_MAX_CITIZENS - o.men - seats;   /* one pool of people: they clear the street */
+    if (o.citizens < 0) o.citizens = 0;
     const int lv = guards && r->men_level < 1 ? 1 : r->men_level;
     o.men_hp = bigo_men_hp(lv);
     o.gap_ms = bigo_men_gap_ms();

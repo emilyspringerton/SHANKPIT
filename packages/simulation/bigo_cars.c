@@ -371,6 +371,20 @@ static void foe_out(BigoCars *c, ServerState *s, int k) {   /* he gets out: a Ma
     c->foe[k] = 0;
 }
 
+/* he and his car, gone from the world */
+static void foe_gone(BigoRun *r, ServerState *s, int k) {
+    BigoCars *c = &r->cars; int man = c->foe[k];
+    if (man > 0 && driving_man(s, man)) { witness_ai_despawn_body(s, man); r->alive[man] = 0; r->kind[man] = 0; }
+    s->buggies[k].occupant_player_id = -1; s->buggies[k].active = 0; c->mine[k] = 0; c->foe[k] = 0;
+}
+void bigo_cars_foes_gone(BigoRun *r, ServerState *s) { for (int k = 0; k < MAX_BUGGIES; k++) if (r->cars.foe[k]) foe_gone(r, s, k); }
+/* STORY, and nobody is after you any more: he drives away, and is gone when he is far off or behind your back */
+static int foe_calm(const BigoRun *r) { return r->story.on && !r->story.stars; }
+static int foe_left(const ServerState *s, int k) {
+    const PlayerState *h = &s->players[0]; float a = h->yaw * 0.0174533f, dx = s->buggies[k].x - h->x, dz = s->buggies[k].z - h->z, d2 = dx * dx + dz * dz;
+    return d2 > 230.0f * 230.0f || (d2 > 90.0f * 90.0f && -dx * sinf(a) - dz * cosf(a) < 0.0f);
+}
+
 static int foe_spawn(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms) {
     BigoCars *c = &r->cars;
     const PlayerState *h = &s->players[0];
@@ -431,13 +445,15 @@ static void foe_drive(BigoRun *r, ServerState *s, const BigoCity *city, int k, u
     }
     /* where to: along the streets, then straight at you with a little lead; to where you were, when that is all they know */
     float tox = h->x, toy = h->y, toz = h->z; int blind = r->story.on && r->story.blind; if (blind) { tox = r->story.last_x; toy = r->story.last_y; toz = r->story.last_z; }
+    int calm = foe_calm(r);
+    if (calm) { float ax = b->x - h->x, az = b->z - h->z, al = sqrtf(ax * ax + az * az); if (al < 1.0f) { ax = fx; az = fz; al = 1.0f; } tox = b->x + ax / al * 260.0f; toz = b->z + az / al * 260.0f; toy = b->y; blind = 1; }
     float hd = sqrtf((tox - b->x) * (tox - b->x) + (toz - b->z) * (toz - b->z));
     float hvx = blind ? 0 : h->vx, hvz = blind ? 0 : h->vz;
     int mine = bigo_cars_driven(s);
     if (mine >= 0 && !blind) { hvx = s->buggies[mine].vx; hvz = s->buggies[mine].vz; }
     float speed = sqrtf(b->vx * b->vx + b->vz * b->vz), lead = speed > 0.1f ? hd / speed * 0.6f : 0.0f;
     if (lead > 40.0f) lead = 40.0f;
-    float gx = tox + hvx * lead, gz = toz + hvz * lead, want = (float)bigo_men_car_kmh(r->men_level);
+    float gx = tox + hvx * lead, gz = toz + hvz * lead, want = calm ? 45.0f : (float)bigo_men_car_kmh(r->men_level);
     float wx, wz;
     int routed = city && city->built && hd > 45.0f && bigo_city_route(city, b->x, b->y, b->z, tox, toy, toz, &wx, &wz);
     if (routed) {
@@ -476,6 +492,7 @@ static void foes(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_
             c->foe[k] = 0;
             continue;
         }
+        if (foe_calm(r) && foe_left(s, k)) { foe_gone(r, s, k); continue; }
         foe_drive(r, s, city, k, now_ms);
     }
     if (!bigo_men_cars(r->men_level) || (r->story.on && r->story.blind)) return;      /* (STORY: they do not find you by driving up to you) */

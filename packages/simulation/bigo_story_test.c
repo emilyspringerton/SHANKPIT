@@ -158,6 +158,29 @@ int main(void) {
     CHECK(R.men_level == 0 && R.men_due == 0, "and nobody else is sent");
     for (int k = 1; k <= 5; k++) CHECK(story_stars(story_star_at(k)) == k && story_stars(story_star_at(k) - 1) == k - 1, "%d stars from %d on", k, story_star_at(k));
 
+    printf("== their cars ==\n");
+    {   int cars = 0; float px = 0, pz = 0, yy = 0;
+        for (int go = 0; go < 2; go++) {
+            stand(0.0f, bigo_city_ground_y(&C, 0, 0) + 0.2f, 0.0f); T.blind = 0;
+            for (int k = 0; k < 60 * 40 && !bigo_cars_foes(&R); k++) { T.heat = 1300; T.seen_ms = t; live(1); }
+            cars = bigo_cars_foes(&R); CHECK(cars > 0, "they drive after you (%d)", cars);
+            int f = 0; for (int k = 0; k < MAX_BUGGIES; k++) if (R.cars.foe[k]) f = k;
+            int man = R.cars.foe[f]; px = S.buggies[f].x; pz = S.buggies[f].z; yy = S.buggies[f].yaw; (void)yy;
+            T.heat = T.heat_c = 0;
+            if (go) { H->health = 0; H->state = STATE_DEAD; tick(); bigo_story_wake(&R, &S, 1, t);
+                CHECK(!bigo_cars_foes(&R) && !S.buggies[f].active && !(S.players[man].active && S.players[man].in_vehicle), "you wake up, and nobody drives to your bed");
+            } else {
+                live(2); CHECK(T.stars == 0, "they have lost you");
+                H->yaw = atan2f(-(px - H->x), -(pz - H->z)) * 57.29578f;      /* you look at him: he does not vanish while you do, he drives off */
+                S.players[man].in_drive_fwd = 0; live(2); CHECK(S.buggies[f].active && R.cars.foe[f] == man && S.players[man].in_drive_fwd != 0.0f, "he drives (%.1f)", S.players[man].in_drive_fwd);
+                float hx = S.buggies[f].x - H->x, hz = S.buggies[f].z - H->z, l = sqrtf(hx * hx + hz * hz); S.buggies[f].x = H->x + hx / l * 240.0f; S.buggies[f].z = H->z + hz / l * 240.0f; live(2);
+                CHECK(!R.cars.foe[f] && !S.buggies[f].active, "and is gone when he is far off");
+                live(60 * 10); CHECK(!bigo_cars_foes(&R), "and no other comes");
+            }
+        }
+        T.deaths = 0; T.day = 2; hour(10); tick();
+    }
+
     printf("== money ==\n");
     T.money = 0; R.crates++; tick(); CHECK(T.money == story_crate_cash(), "a crate: $%d", T.money);
     R.taxi.done++; R.taxi.last_xp = 26; before = T.money; tick(); CHECK(T.money == before + 104 && T.fares == 1, "a fare: $%d", T.money - before);

@@ -434,6 +434,7 @@ void bigo_hounds_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned
 /* you, with one of them hanging on: how much of your stride is left */
 float bigo_hound_grip(const BigoRun *r, unsigned now) { int hound_grip_pct(void); return r->hounds.grip_ms && until(r->hounds.grip_ms, now) > 0 ? (float)hound_grip_pct() * 0.01f : 1.0f; }
 /* gone from the street (STORY: you woke up; a new run) */
+void bigo_hounds_home(BigoRun *r, ServerState *s) { for (int k = 0; k < BIGO_HOUNDS_MAX; k++) if (r->hounds.dog[k].state && !r->hounds.dog[k].guard) go(&r->hounds.dog[k], s); r->hounds.due = 0; r->hounds.grip_ms = 0; r->hounds.scent = 0; }
 void bigo_hounds_clear(BigoRun *r, ServerState *s) { for (int k = 0; k < BIGO_HOUNDS_MAX; k++) if (r->hounds.dog[k].state) go(&r->hounds.dog[k], s); r->hounds.due = 0; r->hounds.grip_ms = 0; }
 /* a debug view: one of them, here */
 int bigo_hound_debug(BigoRun *r, ServerState *s, const BigoCity *city, float x, float z, float yaw, unsigned now) { return put_down(r, s, city, x, z, yaw, 0, now); }

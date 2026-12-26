@@ -349,6 +349,7 @@ int  bigo_raptor_debug(BigoRun *r, ServerState *s, const BigoCity *city, float x
 /* the dogs (bigo_hound.c): by bigo_run_tick; how much of your stride one leaves you; the street without them; one of them, here (a debug view) */
 void bigo_hounds_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt);
 float bigo_hound_grip(const BigoRun *r, unsigned now_ms);
+void bigo_hounds_home(BigoRun *r, ServerState *s);    /* the ones that hunt you, not the ones that guard something */
 void bigo_hounds_clear(BigoRun *r, ServerState *s);
 int  bigo_hound_debug(BigoRun *r, ServerState *s, const BigoCity *city, float x, float z, float yaw, unsigned now_ms);
 void bigo_taxi_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt);  /* bigo_taxi.c; by bigo_run_tick */
@@ -444,6 +445,7 @@ int  bigo_cars_kmh(const BuggyState *b);
 int  bigo_cars_hull(const BuggyState *b);             /* what it stands when it is whole */
 int  bigo_cars_paint(const BuggyState *b);            /* PARENA street-paint-pm's number, -1 The Men's black. The car's own: whoever is in it */
 void bigo_cars_show(BigoRun *r, ServerState *s, const BigoCity *city, float x, float z, float yaw, float ahead, float turn, int only);   /* a debug view: one of each, in a row, so far ahead and turned so; only >= 0: that kind alone */
+void bigo_cars_foes_gone(BigoRun *r, ServerState *s);   /* and none of them any more: you woke up at home (STORY) */
 int  bigo_cars_foes(const BigoRun *r);                /* The Men's cars on the street */
 /* a ray (unit direction) against the cars: the first within max_dist, its slot and *dist, or -1. The hero's own is skipped */
 int  bigo_cars_ray(const BigoRun *r, const ServerState *s, float ox, float oy, float oz, float dx, float dy, float dz, float max_dist, float *dist);

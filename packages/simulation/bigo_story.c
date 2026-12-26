@@ -46,6 +46,7 @@ static void quiet_street(BigoRun *r, ServerState *s) {
         if ((k != 1 && k != 4 && k != 8) || i == r->rig.slot || i == r->duck.slot || r->duck.whelp[i] || dx * dx + dz * dz > 100.0f * 100.0f) continue;
         witness_ai_despawn_body(s, i); r->alive[i] = 0; r->kind[i] = 0;
     }
+    bigo_cars_foes_gone(r, s); bigo_hounds_home(r, s);      /* nor do they wait for you in a car, nor their dogs */
 }
 /* your car, at your kerb or in your driveway */
 #define KERB_KEY 0xF00Du
