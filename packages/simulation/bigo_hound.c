@@ -398,9 +398,12 @@ static void come(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now)
         }
     }
     if (lv <= 0) h->due = 0;
+    const int van = r->cars.landed_ms && now - r->cars.landed_ms < 12000u;      /* they jump out of the car their Men came in */
+    if (h->due > 0 && bigo_rides_coming(r)) h->next_ms = now + 500u;
     if (h->due > 0 && until(h->next_ms, now) <= 0 && bigo_hounds_alive(h) < hound_most()) {
         h->next_ms = now + (unsigned)hound_gap_ms();
-        if (corner(s, city, r->seed ^ now, (float)hound_come_u(), &x, &z) && put_down(r, s, city, x, z, atan2f(s->players[0].x - x, s->players[0].z - z) / RAD, 0, now)) {
+        if (van) { x = r->cars.landed_x + ((now >> 4) & 1u ? 5.0f : -5.0f); z = r->cars.landed_z + ((now >> 5) & 1u ? 6.0f : -6.0f); }
+        if ((van || corner(s, city, r->seed ^ now, (float)hound_come_u(), &x, &z)) && put_down(r, s, city, x, z, atan2f(s->players[0].x - x, s->players[0].z - z) / RAD, 0, now)) {
             h->due--;
             if (!(h->said & 1)) { h->said |= 1; bigo_run_toast(r, now, "THE MEN HAVE LET THEIR DOGS OUT"); }
         }

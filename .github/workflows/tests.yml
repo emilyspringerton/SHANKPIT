@@ -168,6 +168,10 @@ jobs:
           # The Men as a squad: who may fire, who goes round, what they throw, the shield, the red light, and that you can win (ASan+UBSan)
           make check-bigo-squad-rules
           make test-bigo-squad
+          # how they come: a car sets off streets away, stops short of you and lets them out, in every kind of city; and what cools when (ASan+UBSan)
+          make test-bigo-ride
+          # people driving about in STORY, the bus and the big rig among them: in their lane, round corners, stopping for you
+          make test-bigo-traffic
           # their helicopter: it flies through every kind of city and never through a wall, its rings, what brings it down (ASan+UBSan)
           make check-bigo-heli-rules
           make test-bigo-heli

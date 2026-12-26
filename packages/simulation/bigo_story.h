@@ -34,6 +34,7 @@ typedef struct {
     int money, money_plus; unsigned money_ms;          /* the last gain or price, and when (the HUD lights it) */
     unsigned owns;                                     /* weapons, a bit each */
     int heat, heat_c, stars; unsigned star_ms;         /* heat_c: hundredths; when the stars last changed */
+    unsigned sent_ms;                                  /* the last moment some of them were on their way */
     unsigned seen_ms, shot_ms;                         /* when one of The Men last had you in sight; the last shot anybody heard */
     float last_x, last_y, last_z; int blind;           /* where that was; 1 = that is all they know */
     int at, sign, open;                                /* BIGO_AT_*: what E is for here; the shop's BIGO_SIGN_*; you are at its counter */

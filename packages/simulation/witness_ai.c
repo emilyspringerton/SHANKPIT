@@ -592,6 +592,19 @@ int witness_ai_spawn_the_men(ServerState *s, int zone, int base_vigilance, int a
     return spawn_human(s, NPC_ARCHETYPE_THE_MEN, zone, base_vigilance, arrogance, x, y, z, now_ms);
 }
 
+static void deactivate_managed_player(ServerState *s, int player_id);
+int witness_ai_make_room(ServerState *s) {
+    const PlayerState *h = &s->players[0]; int best = -1; float most = 0.0f;
+    for (int i = 0; i < WITNESS_AI_MAX_CITIZENS; i++) {
+        const WitnessAiCitizen *c = &g_citizens[i]; if (!c->active) return 1;
+        const PlayerState *p = &s->players[c->player_id]; float dx = p->x - h->x, dz = p->z - h->z, d2 = dx * dx + dz * dz; int dead = c->dead_ms || p->state == STATE_DEAD;
+        if (!dead && (c->brain.archetype == NPC_ARCHETYPE_THE_MEN || d2 < 45.0f * 45.0f || p->in_vehicle)) continue;
+        float score = d2 + (dead ? 1e8f : 0.0f); if (score > most) { most = score; best = i; }
+    }
+    if (best < 0) return 0;
+    deactivate_managed_player(s, g_citizens[best].player_id); return 1;
+}
+
 /* a recorded crowd (witness_ai.h) */
 static WitnessAiPuppet g_puppets[MAX_CLIENTS];
 static WitnessAiPheromoneView g_puppet_scent[PHEROMONE_MAX];
@@ -3383,7 +3396,7 @@ void witness_ai_zombies_tick(ServerState *s, unsigned int now_ms) {
     if (now_ms - g_zlast_civ_ms < (g_orders_on ? (unsigned int)g_orders.gap_ms : 2500u)) return;
     g_zlast_civ_ms = now_ms;
     PlayerState told = *hero; told.x = g_orders.last_x; told.z = g_orders.last_z;      /* The Men who only know where you were come to there */
-    if (g_orders_on && g_orders.hunt && g_orders.together && nm < want_m) {      /* a squad: all of them, out of one street */
+    if (g_orders_on && g_orders.hunt && g_orders.together && !g_orders.by_car && nm < want_m) {      /* a squad: all of them, out of one street */
         if (zombies_ring_spot_ex(g_orders.blind ? &told : hero, 85.0f, 160.0f, 1, &x, &z)) {
             for (int k = 0; k < want_m - nm && k < 9; k++) {
                 static const signed char BY[9][2] = { { 0, 0 }, { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { -1, -1 }, { 1, -1 }, { -1, 1 } };
@@ -3397,13 +3410,13 @@ void witness_ai_zombies_tick(ServerState *s, unsigned int now_ms) {
         }
         return;
     }
-    if (nc < want_c && !(g_orders_on && g_orders.hunt && nm < want_m && (g_civ_turn++ & 1)) && zombies_ring_spot(hero, 60.0f, 150.0f, &x, &z)) {
+    if (nc < want_c && !(g_orders_on && g_orders.hunt && !g_orders.by_car && nm < want_m && (g_civ_turn++ & 1)) && zombies_ring_spot(hero, 60.0f, 150.0f, &x, &z)) {
         int one = witness_ai_spawn_citizen(s, ZONE_PUBLIC, 30 + (int)(zrand() % 30u), 20 + (int)(zrand() % 30u), x, zdir_spawn_y(x, z), z, now_ms);
         if (one > 0 && nc + 1 < want_c && (int)(zrand() % 100u) < folk_pair_pct()) {      /* out with somebody */
             int two = witness_ai_spawn_citizen(s, ZONE_PUBLIC, 40, 30, x + 3.0f, zdir_spawn_y(x + 3.0f, z), z, now_ms);
             if (two > 0) { wai_citizen_by_pid(one)->buddy1 = two + 1; wai_citizen_by_pid(two)->buddy1 = one + 1; }
         }
-    } else if (nm < want_m && zombies_ring_spot(g_orders_on && g_orders.hunt && g_orders.blind ? &told : hero, 80.0f, 160.0f, &x, &z)) {
+    } else if (nm < want_m && !(g_orders_on && g_orders.by_car) && zombies_ring_spot(g_orders_on && g_orders.hunt && g_orders.blind ? &told : hero, 80.0f, 160.0f, &x, &z)) {
         witness_ai_spawn_the_men(s, ZONE_PUBLIC, 85, 15, x, zdir_spawn_y(x, z), z, now_ms);
     }
 }

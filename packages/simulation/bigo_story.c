@@ -219,7 +219,8 @@ static void heat_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt) {
     if (seen && t->stars > 0) { t->seen_ms = now_ms; t->last_x = h->x; t->last_y = h->y; t->last_z = h->z; }
     unsigned lost = now_ms - t->seen_ms;
     t->blind = t->stars > 0 && lost > (unsigned)story_blind_after_ms();
-    if (t->heat > 0 && lost > (unsigned)story_cool_after_ms()) {
+    if (t->stars > 0 && bigo_rides_coming(r)) t->sent_ms = now_ms;                      /* somebody is on the way: it does not cool before they have been and seen */
+    if (t->heat > 0 && lost > (unsigned)story_cool_after_ms() && (!t->sent_ms || now_ms - t->sent_ms > (unsigned)story_cool_after_ms())) {
         t->heat_c += (int)((float)story_cool(t->stars) * dt * 100.0f); t->heat -= t->heat_c / 100; t->heat_c %= 100;
         if (t->heat < 0) t->heat = 0;
     }

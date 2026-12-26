@@ -163,7 +163,15 @@ typedef struct {
     unsigned next_foe_ms;
     int foes_came, foes_wrecked;
     unsigned hero_hit_ms;                       /* one of them ran you down */
+    /* a squad on its way (2026-12-25): what its car is doing, who sits in it beside the driver, and since when */
+    unsigned char ride[MAX_BUGGIES];            /* BIGO_RIDE_* */
+    signed char load[MAX_BUGGIES], left[MAX_BUGGIES];   /* still in it; got out of it already */
+    unsigned ride_ms[MAX_BUGGIES], ride_out_ms[MAX_BUGGIES], ride_slow_ms[MAX_BUGGIES];
+    unsigned call_ms, foot_until_ms, landed_ms; /* the next cars set off then (0: none called); no road to you: they walk, until; the last car that let them out */
+    float landed_x, landed_z;
+    int rides_came, rides_landed, call_tries;
 } BigoCars;
+enum { BIGO_RIDE_NONE, BIGO_RIDE_COMES, BIGO_RIDE_STOPS, BIGO_RIDE_STANDS };
 
 /* petrol pumps (bigo_pumps.c): those with something on the way to them, and what went up a moment ago that may have reached one */
 #define BIGO_PUMP_FUSES 12
@@ -281,6 +289,7 @@ typedef struct {
     float pack_x, pack_y, pack_z;              /* where the last one was taken, for the client's effect */
     int music_going, music_chase, music_kills;  /* it has gotten going: Zombie Night, for good; and its drums, while they are close */
     int men_level;                             /* 0 not here yet, 1..5 with the clock */
+    int men_silent;                            /* STORY: the last squad does not answer: the next one goes to see, though nobody has you in sight */
     int men_on, men_due, men_squads;           /* alive on the street (drivers too), still walking in, squads sent */
     unsigned next_men_ms;
     int citizens_killed, men_killed, men_shots;
@@ -447,6 +456,11 @@ int  bigo_cars_paint(const BuggyState *b);            /* PARENA street-paint-pm'
 void bigo_cars_show(BigoRun *r, ServerState *s, const BigoCity *city, float x, float z, float yaw, float ahead, float turn, int only);   /* a debug view: one of each, in a row, so far ahead and turned so; only >= 0: that kind alone */
 void bigo_cars_foes_gone(BigoRun *r, ServerState *s);   /* and none of them any more: you woke up at home (STORY) */
 float bigo_cars_half_len(int kind); float bigo_cars_tail(int kind); float bigo_cars_off(const BuggyState *b, float x, float z);      /* how long it is, and how far that place is from its bodywork */
+int  bigo_rides_coming(const BigoRun *r);            /* called, or on the road, or getting out */
+int  bigo_rides_aboard(const BigoRun *r);            /* in cars that are still on their way, drivers not counted */
+int  bigo_rides_on(const BigoRun *r, const BigoCity *city, unsigned now_ms);   /* they come by car here */
+void bigo_rides_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms);   /* bigo_run.c's men_tick: r->men_due sets off */
+int  bigo_cars_hunters(const BigoRun *r);            /* the ones that mean to run you down */
 int  bigo_cars_foes(const BigoRun *r);                /* The Men's cars on the street */
 /* a ray (unit direction) against the cars: the first within max_dist, its slot and *dist, or -1. The hero's own is skipped */
 int  bigo_cars_ray(const BigoRun *r, const ServerState *s, float ox, float oy, float oz, float dx, float dy, float dz, float max_dist, float *dist);

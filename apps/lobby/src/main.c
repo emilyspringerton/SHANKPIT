@@ -5662,12 +5662,13 @@ static void bigo_frame(unsigned now_ms) {
         const char *es = getenv("SHANKPIT_BIGO_SQUAD"), *ew = getenv("SHANKPIT_BIGO_SQUAD_WATCH");
         if (es && g_bigo.phase == BIGO_PHASE_PLAY && !g_tape.on) {
             PlayerState *me = &local_state.players[0]; int lv = atoi(es); unsigned now = SDL_GetTicks(); static int cars = -1;
-            g_bigo.start_ms = now - (unsigned)(lv * 60 + 35) * 1000u; if (!g_bigo.squad.here && !g_bigo.men_due && (int)(g_bigo.next_men_ms - now) > 1500) g_bigo.next_men_ms = now + 1500u;
+            g_bigo.start_ms = now - (unsigned)(lv * 60 + 35) * 1000u; if (!g_bigo.squad.here && !g_bigo.men_due && !bigo_rides_coming(&g_bigo) && (int)(g_bigo.next_men_ms - now) > 1500) g_bigo.next_men_ms = now + 1500u;
             if (cars < 0) cars = getenv("SHANKPIT_BIGO_SQUAD_ALL") != NULL;
-            bigo_hounds_keep_in(!cars); for (int k = 0; k < BIGO_RIVALS_MAX; k++) if (!g_bigo.rivals[k].slot) g_bigo.rivals[k].next_ms = now + 60000u;
-            for (int i = 1; i < MAX_CLIENTS; i++) { int role = witness_ai_role_for_player(i); if (local_state.players[i].active && role != WITNESS_AI_ROLE_NONE && (role != WITNESS_AI_ROLE_THE_MEN || (local_state.players[i].in_vehicle && !cars)) && role != WITNESS_AI_ROLE_HOUND && (role != WITNESS_AI_ROLE_HELI || !cars)) witness_ai_despawn_body(&local_state, i); }
+            bigo_hounds_keep_in(!cars); if (!cars) g_bigo.cars.next_foe_ms = now + 60000u; for (int k = 0; k < BIGO_RIVALS_MAX; k++) if (!g_bigo.rivals[k].slot) g_bigo.rivals[k].next_ms = now + 60000u;
+            for (int i = 1; i < MAX_CLIENTS; i++) { int role = witness_ai_role_for_player(i); if (local_state.players[i].active && role != WITNESS_AI_ROLE_NONE && role != WITNESS_AI_ROLE_THE_MEN && role != WITNESS_AI_ROLE_HOUND && (role != WITNESS_AI_ROLE_HELI || !cars)) witness_ai_despawn_body(&local_state, i); }
             if (me->health < 60) me->health = 100;
             if (ew && atoi(ew)) { float best = 1e9f, tx = 0, tz = 0; for (int k = 0; k < SQUAD_MAX; k++) { const SquadMan *m = &g_bigo.squad.man[k]; if (!m->slot) continue; const PlayerState *p = &local_state.players[m->slot]; float dx = p->x - me->x, dz = p->z - me->z, d = dx * dx + dz * dz + (witness_ai_clear_between(me, p) ? 0.0f : 40000.0f); if (d < best) { best = d; tx = dx; tz = dz; } }
+                for (int k = 0; k < MAX_BUGGIES; k++) { int st = g_bigo.cars.ride[k]; if (st != BIGO_RIDE_COMES && st != BIGO_RIDE_STOPS) continue; float dx = local_state.buggies[k].x - me->x, dz = local_state.buggies[k].z - me->z, d = 0.3f * (dx * dx + dz * dz); if (d < best) { best = d; tx = dx; tz = dz; } }      /* or their car, on its way */
                 if (best < 1e8f) { float want = atan2f(-tx, -tz) * 57.29578f, off = want - cam_yaw; while (off > 180) off -= 360; while (off < -180) off += 360; cam_yaw += off * 0.08f; me->yaw = cam_yaw; } }
         }
     }

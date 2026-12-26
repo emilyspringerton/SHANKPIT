@@ -8,6 +8,21 @@
 int squad_kit(int, int);
 int squad_blades(int);
 int squad_hp_pct(int);
+int ride_call_ms(int);
+int ride_van(int, int);
+int ride_seats(int);
+int ride_come_u();
+int ride_kmh(int);
+int ride_stop_u();
+int ride_near_u();
+int ride_door_ms();
+int ride_out_ms();
+int ride_stuck_ms();
+int ride_long_ms();
+int ride_bail_pct();
+int ride_again_ms();
+int ride_keep();
+int ride_keep_ms();
 int squad_rounds(int);
 int squad_gap_ms(int);
 int squad_rest_ms(int, int);
@@ -160,6 +175,74 @@ int squad_hp_pct(int kit __attribute__((unused))) {
     }
     }
     }
+}
+
+int ride_call_ms(int level __attribute__((unused))) {
+    return (9000 - (1000 * level));
+}
+
+int ride_van(int level __attribute__((unused)), int n __attribute__((unused))) {
+    if (((level >= 3) && (n == 0))) {
+    return 1;
+    } else {
+    return 0;
+    }
+}
+
+int ride_seats(int van __attribute__((unused))) {
+    if ((van == 1)) {
+    return 6;
+    } else {
+    return 4;
+    }
+}
+
+int ride_come_u(void) {
+    return 185;
+}
+
+int ride_kmh(int level __attribute__((unused))) {
+    return (60 + (5 * level));
+}
+
+int ride_stop_u(void) {
+    return 64;
+}
+
+int ride_near_u(void) {
+    return 38;
+}
+
+int ride_door_ms(void) {
+    return 420;
+}
+
+int ride_out_ms(void) {
+    return 340;
+}
+
+int ride_stuck_ms(void) {
+    return 3200;
+}
+
+int ride_long_ms(void) {
+    return 40000;
+}
+
+int ride_bail_pct(void) {
+    return 55;
+}
+
+int ride_again_ms(void) {
+    return 5000;
+}
+
+int ride_keep(void) {
+    return 2;
+}
+
+int ride_keep_ms(void) {
+    return 45000;
 }
 
 int squad_rounds(int kit __attribute__((unused))) {

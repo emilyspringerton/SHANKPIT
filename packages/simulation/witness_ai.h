@@ -275,6 +275,7 @@ typedef struct {
     float sight_m, range_m;
     float eyes_foot, eyes_car, eyes_low, eyes_near; int notice_ms;      /* STORY: how far one sees a hero he has not got yet, in front of him, on foot, in a car, crouched; this near all round; for so long before he is sure. eyes_foot 0 = sight_m, at once */
     int together;              /* a squad comes as one, out of the same street */
+    int by_car;                /* ...or the host brings them (bigo_cars.c): nobody of The Men is put in the street here */
     int react_ms;              /* from first sight to the first shot */
     int cooldown_ms, damage, hit_pct;
     /* some of The Men carry a katana (sword.h) and come to you with it: this many in a hundred of those who arrive. The rest is
@@ -284,6 +285,7 @@ typedef struct {
     int (*blade_rest_ms)(int level, int roll), (*blade_hold_ms)(int level, int roll), (*blade_side)(int roll);
 } WitnessCityOrders;
 void witness_ai_set_city_orders(const WitnessCityOrders *o);
+int witness_ai_make_room(ServerState *s);              /* the world is full of people: one of the dead is cleared away, or whoever is furthest off goes home. 0: nobody could */
 int witness_ai_men_watching(const ServerState *s);     /* how many of The Men have the hero in sight now */
 /* STORY: how the city's own dead find the hero, instead of the director's "across a block, whatever it is doing" and hunger's scent.
  * Distances with a clear line; NULL = as ever. */

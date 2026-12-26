@@ -1,5 +1,9 @@
 ## 2026-12-25
 
+- feat(bigo): **The Men drive up.** Founder: "the squad like insta spawned on me they need to like drive up or take longer to arrive something". Nobody is put in the street near you any more, in STORY or ARCADE. Somebody calls it in, their black sedan (the hit squad: a SWAT van) sets off streets away, stops short of you, and they get out: 15 to 25 seconds, in all nine kinds of city. Blow it up on the way and the whole squad is gone with it. Drive, and they stay behind you. `docs2/specs/BIGO_SQUADS.md`, `make test-bigo-ride` (new, in CI).
+  - **Kill a whole squad and the next one comes**, five seconds after nobody answers, to where it was. It used to be a way out: with nobody left to see you the wrenches went down.
+  - Nothing cools while a car is on its way to you.
+  - The dead of a long fight no longer keep the next squad's places: they are cleared away when The Men need them.
 - feat(bigo): **eight new vehicles.** Founder: "make a larger old school cadillac looking car for the men to drive in ... add more cars to the city". The Men's long black sedan with fins, chrome and white walls (theirs alone), and in the streets, the car parks and STORY's traffic a boxy off-roader, a long wagon, a sports coupe with a wing, a SWAT van, a box truck, a school bus and a big rig with its trailer. More of each where it belongs: buses in the suburbs, big rigs by the harbor and the warehouses, taxis and deliveries downtown.
   - They are as long as they look, for walls, bullets, people and other cars. The trailer follows its hitch, folds when you back up and swings round corners. The camera stands further back and higher for them.
   - All of them can be driven, taken from whoever is in them (STORY) and used for fares.

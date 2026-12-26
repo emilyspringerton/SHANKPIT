@@ -15,7 +15,21 @@ men are pretty non dynamic characters to fight currently lets have it more like 
 | 4 | 6 | the same, and a helicopter (`BIGO_HELICOPTER.md`) |
 | 5 | 8 | the same, two more rifles, and a worse helicopter |
 
-They come as one, out of the same street, where you do not look. At most one of them (two from four on) has a katana instead.
+At most one of them (two from four on) has a katana instead.
+
+**How they come** (founder, the same evening: "the squad like insta spawned on me they need to like drive up"). Somebody calls it in: eight seconds at one wrench,
+four at five. Then their long black sedan sets off 150 to 275 units away, on a street you do not look down, and drives to you, or to where you were last
+seen; at three wrenches and up the hit squad has a SWAT van, and whoever does not fit in it follows in the sedan. It stops 64 units short of you when it sees
+you, 38 when it does not, and they get out of it one after the other, left and right, the driver last. The dogs jump out with them. From the first shot to the
+first of them on foot is 15 to 25 seconds (`make test-bigo-ride`, nine kinds of city).
+
+- Shoot the car to half and they get out where they are; blow it up and all of them are gone with it, and count. Shot at the wheel, the same.
+- You drive: they stay behind you, and get out when you stop. When they have lost you they drive away.
+- Their empty cars stay where they stopped, two at most, and are yours if you want one.
+- On an island, in the sea, or where no street leads to you, they come on foot as before.
+- **STORY:** one of The Men is worth 90 (three dead are two wrenches, six are three). When nobody of a squad is left, the next one is called five seconds
+  later, to where it was, whether anybody sees you or not. Nothing cools while they are on the way; after that ten seconds of nobody seeing you, and then
+  about half a minute to a wrench: 40 seconds for one of them killed, under three minutes from five.
 
 **How they fight.** The idea is Half-Life's: only a few of them shoot at once, and the rest use the time.
 
@@ -48,6 +62,7 @@ lasts 30, 20, 9, 7 and 6 seconds.
   (every other mode).
 - `PARENA stdlib/shankpit/bigo_squad_rules.prn`: every number, and the choice. `story_rules.prn` (`story-men-most`, `-squad`) and `bigo_run_rules.prn`
   (`bigo-men-squad`): how many.
+- `bigo_cars.c` ("a squad comes by car", `bigo_rides_tick`): the call, the road, the doors. Numbers: `ride-*` in `bigo_squad_rules.prn`.
 - `apps/lobby/src/bigo_squad_draw.c`: grenades, rings, the red light. `bigo_bodies.c`: their guns (`SquadMan.kit`), the armour (`BIGO_BODY_SQUAD`), the shield.
   `bigo_client.c`: the words and the marks.
 - `physics.h` `g_phys_ward_hook`: what a shield lets through. `phys_solid_ray` (`bigo_squad_feel`): how a grenade finds the street.
@@ -61,5 +76,5 @@ seven, with their guns up and down). `bin/bigo_squad_bench say 2 7 3` prints a f
 ## Limits
 
 - In network games The Men are not there (BIG_O is played alone).
-- They do not throw anything back, climb, or drive while they fight; their cars come by themselves.
+- They do not throw anything back, climb, or get back into their car. Its doors do not open; they stand beside it.
 - GUNN, his crew and the guards of the offices are not a squad and fight as they did, on purpose.

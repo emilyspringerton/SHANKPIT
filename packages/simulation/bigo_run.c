@@ -170,7 +170,7 @@ int bigo_public_beams(int);
 int bigo_citizens(void);
 int bigo_zombie_tough_pct(int);
 int bigo_car_soak_pct(void);
-int bigo_men_cars(int); int story_citizens(int); int story_men_idle(int); int story_men_eyes(int, int); int story_men_most(int); int squad_blades(int); int story_men_squad(int); int story_men_blades(int); int story_blade_pct(void); int story_car_pct(int); int story_bugs_most(int); int story_bug_nose(void);   /* story_rules.c */
+int ride_again_ms(void); int bigo_men_cars(int); int story_citizens(int); int story_men_idle(int); int story_men_eyes(int, int); int story_men_most(int); int squad_blades(int); int story_men_squad(int); int story_men_blades(int); int story_blade_pct(void); int story_car_pct(int); int story_bugs_most(int); int story_bug_nose(void);   /* story_rules.c */
 int rig_hit_cap(void);   /* bigo_rig_rules.c */
 int rig_score(void); int heli_score(void); int heli_hit_cap(void);
 int duck_hit_cap(void);   /* bigo_duck_rules.c */
@@ -1149,8 +1149,9 @@ static void men_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned 
     r->men_level = r->story.on ? r->story.stars : bigo_men_level(secs, HAS(PUBLIC_ENEMY));
     int guards = r->isles.at ? r->isles.guards : 0; if (guards && !r->story.on && r->men_level < 1) r->men_level = 1;      /* (an outpost of theirs: they shoot on sight, however early it is) */
     if (r->story.on && !r->men_level) r->men_due = r->men_squads = 0;          /* they have given up: the ones that are here go home */
-    if (r->men_level > 0 && (!was || (now_ms >= r->next_men_ms && !(r->story.on && r->story.blind)))) {      /* (STORY: nobody new while they have lost you) */
-        int squad = r->story.on ? story_men_squad(r->men_level) : bigo_men_squad(r->men_level, HAS(GRAVEDIGGER)), room = (r->story.on ? story_men_most(r->men_level) : bigo_men_max(r->men_level)) - (r->men_on - bigo_cars_foes(r)) - r->men_due;
+    const int by_car = bigo_rides_on(r, city, now_ms);
+    if (r->men_level > 0 && (!was || (now_ms >= r->next_men_ms && (!(r->story.on && r->story.blind) || r->men_silent)))) {      /* (STORY: nobody new while they have lost you, unless the last ones do not answer) */
+        int squad = r->story.on ? story_men_squad(r->men_level) : bigo_men_squad(r->men_level, HAS(GRAVEDIGGER)), room = (r->story.on ? story_men_most(r->men_level) : bigo_men_max(r->men_level)) - (r->men_on - bigo_cars_hunters(r)) - r->men_due - bigo_rides_aboard(r); r->men_silent = 0;
         if (squad > room) squad = room;
         if (squad > 0) {
             r->men_due += squad;
@@ -1169,13 +1170,13 @@ static void men_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned 
     }
 
     /* who fell since last frame by your hand (the AI's own kills are not yours), who is new, who was left far behind */
-    r->men_on = 0;
+    r->men_on = 0; int fell = 0;
     for (int i = 1; i < MAX_CLIENTS; i++) {
         const PlayerState *p = &s->players[i];
         int k = bigo_run_target_kind(s, i), had = r->person[i], down = p->active && (p->state == STATE_DEAD || p->health <= 0);
         if (had && down && !witness_ai_killed_by_ai(i) && !r->cars.not_yours[i]) {
             if (had >= 2) {
-                r->men_killed++; r->kills++; bigo_treasure_guard_fell(r);
+                fell++; r->men_killed++; r->kills++; bigo_treasure_guard_fell(r);
                 pay(r, bigo_men_xp(r->men_level), bigo_men_flow());
                 bigo_run_lump(r, s, 4, 0, p->x, p->y, p->z, now_ms);
                 maybe_shield_pack(r, s, 4, p->x, p->y, p->z, i, now_ms);
@@ -1184,19 +1185,24 @@ static void men_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned 
         }
         if (k == 4) {
             r->men_on++;
-            if (had < 2 && !p->in_vehicle && r->men_due > 0) r->men_due--;   /* one of the squad is here */
+            if (had < 2 && !p->in_vehicle && r->men_due > 0 && !by_car) r->men_due--;   /* one of the squad is here */
         } else if (had == 2 && !down && r->men_level > 0 && !r->story.on) r->men_due++;   /* you outran him: he comes round again */
         r->person[i] = (unsigned char)(k == 3 ? 1 : k != 4 ? 0 : p->in_vehicle ? 3 : 2);
+    }
+
+    if (by_car || bigo_rides_coming(r)) bigo_rides_tick(r, s, city, now_ms);
+    if (r->story.on && fell && r->men_level > 0 && r->men_on - bigo_cars_hunters(r) <= 0 && r->men_due <= 0 && !bigo_rides_coming(r)) {      /* the last of them: nobody answers any more, and somebody is sent to see */
+        r->men_silent = 1; unsigned soon = now_ms + (unsigned)ride_again_ms(); if ((int)(r->next_men_ms - soon) > 0) r->next_men_ms = soon;
     }
 
     WitnessCityOrders o;
     memset(&o, 0, sizeof o);
     o.citizens = r->story.on ? story_citizens((int)day_night_clock_phase(&s->story_clock)) : bigo_citizens();
-    o.men = r->men_on + r->men_due;   /* nobody replaces the fallen before the next squad */
+    o.men = r->men_on + r->men_due + bigo_rides_aboard(r); o.by_car = by_car && r->men_level > 0 && !guards;   /* nobody replaces the fallen before the next squad */
     if (r->story.on && !r->men_level) o.men = story_men_idle((int)day_night_clock_phase(&s->story_clock));      /* on their round: the dead are a mess in the street */
     if (r->isles.at) { o.citizens = isle_folk(r->isles.kind); if (r->story.on && !r->men_level) o.men = 0; if (o.men < guards) o.men = guards; }      /* out on an island: whoever is at home there */
     o.blind = r->story.on && r->story.blind; o.last_x = r->story.last_x; o.last_z = r->story.last_z;
-    int seats = r->men_level > 0 && !o.blind ? bigo_men_cars(r->men_level) - bigo_cars_foes(r) : 0; if (seats < 0) seats = 0;      /* (and a driver for each car of theirs that is still to come) */
+    int seats = r->men_level > 0 && !o.blind ? bigo_men_cars(r->men_level) - bigo_cars_hunters(r) : 0; if (seats < 0) seats = 0;      /* (and a driver for each car of theirs that is still to come) */
     if (o.citizens > WITNESS_AI_MAX_CITIZENS - o.men - seats) o.citizens = WITNESS_AI_MAX_CITIZENS - o.men - seats;   /* one pool of people: they clear the street */
     if (o.citizens < 0) o.citizens = 0;
     const int lv = guards && r->men_level < 1 ? 1 : r->men_level;

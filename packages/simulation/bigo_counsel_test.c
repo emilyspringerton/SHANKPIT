@@ -150,7 +150,7 @@ static void idle(int ms) { g_fwd = 0; for (int k = 0; k < ms / 16; k++) go(); }
 static void put(float x, float z) { if (bigo_city_needs_refresh(&C, x, z)) { bigo_city_build_at(&C, &L, x, z); load(); } ME->x = x; ME->z = z; ME->y = bigo_city_ground_y(&C, x, z) + 0.3f; ME->vx = ME->vy = ME->vz = 0; T.next_look_ms = 0; }
 static int a_car_at(float x, float y, float z, float yaw) { y = bigo_city_ground_y(&C, x, z); for (int k = 0; k < MAX_BUGGIES; k++) if (S.buggies[k].active && k != T.car - 1 && hyp(S.buggies[k].x, S.buggies[k].z, x, z) < 14) S.buggies[k].active = 0; return bigo_cars_put(&R, &S, 4242u, 1, 15, x, y, z, yaw); }
 static int egg(int black) { for (int k = 0; k < BIGO_EGGS_MAX; k++) if (D.eggs[k].state == BIGO_EGG_SITS && !D.eggs[k].black == !black) return k + 1; return 0; }
-static int breaks(int black, int weapon) { for (int n = 0; n < 60 * 60 && !egg(black); n++) { D.hp = S.players[D.slot].health = D.max_hp; go(); } int e = egg(black); if (e) bigo_duck_hit_egg(&R, e, 100, weapon, t); return e; }
+static int breaks(int black, int weapon) { for (int n = 0; n < 60 * 150 && !egg(black); n++) { D.hp = S.players[D.slot].health = D.max_hp; go(); } int e = egg(black); if (e) bigo_duck_hit_egg(&R, e, 100, weapon, t); return e; }
 static const char *const AGAIN = "story 1\nmoney 500\nowns 1\nday 3\nminute 600\njob 1\njobday 2\n";
 static void reload(void) { char b[2560]; CHECK(bigo_story_save(&R, &S, b, sizeof b) > 0, "saved"); int keep = G.stage, next = J.next; begin(3, b); for (int k = 0; k < 4; k++) tick(); CHECK(J.next == next && (next != BIGO_COUNSEL_JOB || G.stage == (keep < BIGO_GUNN_WANTS ? 0 : keep)), "and read again: job %d stage %d, it was %d", J.next, G.stage, keep); }
 

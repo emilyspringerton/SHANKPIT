@@ -180,11 +180,12 @@ The same engine, city and fighting as ARCADE below, without the run: no draft, n
 - **Traffic:** people drive about, up to four near you by day. They stop for you and honk. **F** beside one that is slow or standing takes the
   car and leaves them in the road (`packages/simulation/bigo_traffic.c`, `make test-bigo-traffic`).
 - **Heat:** five wrenches under the clock. Killing people, blowing up cars and pumps and shooting in earshot fill them, and The Men
-  come, as a squad: three at one wrench, four at two, the hit squad (six, in helmets, one with a shield) at three, eight at five; cars and dogs from
+  drive up, as a squad, in their black sedan or the hit squad's van, 15 to 25 s after somebody has called them (`make test-bigo-ride`): three at one wrench, four at two, the hit squad (six, in helmets, one with a shield) at three, eight at five; cars and dogs from
   two on, and at four **a helicopter**: its gun is a ring that walks after you, each of its missiles has a ring where it will land
   (`docs2/specs/BIGO_HELICOPTER.md`). They have to see you: what is in front of them, 62 units off on foot, 44 in a car, 30 crouched, less
   at night. Under the wrenches it says whether they do, and the map shows what each of them sees and where they are searching. Out of
-  sight they search where they last saw you, nobody new comes, and the wrenches blink, then go out.
+  sight they search where they last saw you, and the wrenches blink, then go out one by one, about half a minute each. Kill a whole squad and
+  the next one is sent to see why nobody answers.
 - **The dead** notice you with their eyes (13 units by day, 18 at dusk, 24 at night; about half that when you stand still or crouch, less
   than half from behind) or by a shot. By day they are few and slow and you can walk away from one. None of them hang about your house.
 - **Day and night:** citizens by day and hardly a zombie; after dark the other way round. Killed zombies are biomatter, and E with the
@@ -540,7 +541,7 @@ Race cars are untouched by it.
   120 destroys it, throws you out and takes 45 health.
 - **They fly and they corner.** Sprung cars have their own low gravity: about 1 s in the air off a ramp that gave 0.2 s
   before. On the throttle they turn 15-40 % tighter between 20 and 100 km/h; top speed is about the same.
-- **The Men drive** from 2:30: one black car, two from 4:30, three from 5:30. They follow the streets, slow for
+- **The Men drive** from 2:30, to run you down (their squads come by car from the first): one black car, two from 4:30, three from 5:30. They follow the streets, slow for
   corners, run you over, and come round again. Shoot the car out from under them; when it burns they get out and walk.
 
 - **Fixed for every wheeled car:** a ramp box was a solid wall to vehicles. Wheels now read the ramp's real surface.

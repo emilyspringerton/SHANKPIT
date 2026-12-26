@@ -107,6 +107,13 @@ test-bigo-traffic: | $(BIN_DIR)
 	  $(BIGO_CITY_SRC) $(WAI_ASAN_OBJS) -o $(BIN_DIR)/bigo_traffic_test $(LIBS_M)
 	./$(BIN_DIR)/bigo_traffic_test
 
+# The Men drive up (bigo_cars.c's rides, PARENA bigo_squad_rules ride-*): called, on the road, out of the car; in every kind of city. Half a minute.
+.PHONY: test-bigo-ride
+test-bigo-ride: | $(BIN_DIR)
+	$(CC) -O2 -g -fsanitize=address,undefined -fno-sanitize=alignment -w $(INCLUDES) packages/simulation/bigo_ride_test.c packages/simulation/cover.c packages/simulation/cover_rules.c $(filter-out apps/server/src/main.c,$(SERVER_SRC)) \
+	  $(filter-out $(SERVER_SRC),$(BIGO_RUN_SRC) $(BIGO_CITY_SRC) $(GROOVE_RULES)) -o $(BIN_DIR)/bigo_ride_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_ride_test
+
 # Taxi missions (bigo_taxi.c, PARENA taxi_rules): who waits, the way there, the clock and the pay, driven in every kind of car. Seconds.
 .PHONY: test-bigo-taxi regen-taxi-rules
 test-bigo-taxi: | $(BIN_DIR)
