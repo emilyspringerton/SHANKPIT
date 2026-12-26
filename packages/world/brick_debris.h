@@ -22,12 +22,14 @@ typedef struct {
     float rx, ry, rz;      /* euler angles, degrees */
     float vrx, vry, vrz;   /* spin, degrees per second */
     float sx, sy, sz;      /* flake extents */
-    float shade;           /* 0.7 .. 1.15 brick tint multiplier */
+    float shade;           /* 0.7 .. 1.15 tint multiplier */
+    float ink[3];          /* what it is a flake of: its colour */
     float life;            /* seconds remaining */
 } BrickDebris;
 
 typedef struct {
     BrickDebris d[BRICK_DEBRIS_MAX];
+    float ink[3];          /* the colour of what is broken next; all 0: brick */
     int cursor;            /* ring: the oldest chunk is recycled when the pool is full */
 } BrickDebrisPool;
 
@@ -74,6 +76,7 @@ static inline void brick_debris_spawn(BrickDebrisPool *p, float cx, float cy, fl
         b->sy = base * (0.18f + 0.22f * brick_debris_r01(&s));   /* thin: a torn flake, not a cube */
         b->sz = base * (0.7f + 0.5f * brick_debris_r01(&s));
         b->shade = 0.7f + 0.45f * brick_debris_r01(&s);
+        if (p->ink[0] + p->ink[1] + p->ink[2] > 0.0f) { b->ink[0] = p->ink[0]; b->ink[1] = p->ink[1]; b->ink[2] = p->ink[2]; } else { b->ink[0] = 0.62f; b->ink[1] = 0.36f; b->ink[2] = 0.28f; }
         b->life = 1.6f + 1.2f * brick_debris_r01(&s);
     }
 }

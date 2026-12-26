@@ -916,6 +916,7 @@ int bigo_city_build_at(BigoCity *c, CustomLevelData *lvl, float fx, float fz) {
     e.mat_bark = add_material(lvl, "bark", "standard", 0.05f, 6.0f, 0.4f);   /* a tree: this box is its trunk; the client draws the rest of it */
     e.mat_pane = add_material(lvl, "pane", "glass", 0.6f, 90.0f, 0.2f);      /* clear: you look in through it */
     if (c->campus) e.mat_campus = add_material(lvl, "campus", "standard", 0.1f, 18.0f, 0.3f);      /* the client draws the university itself (campus_draw.h) */
+    if (c->campus) e.mat_stained = add_material(lvl, "stained", "glass", 0.6f, 90.0f, 0.2f);      /* and of its box's own colour: the university's Glass Room */
     if (c->coast) e.mat_planks = add_material(lvl, "planks", "standard", 0.05f, 6.0f, 0.4f);      /* a pier: wood that nobody shoots to pieces */
 
     /* 1. the ground: a heightfield, not boxes (bigo_ground.c) */

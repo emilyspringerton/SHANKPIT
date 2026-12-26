@@ -8568,6 +8568,11 @@ void draw_map(const RetroLightingState *lighting) {
         for (int k = 0; k < glass_count; k++) {
             const Box *gb = &map_geo[glass_list[k]];
             int gmat = g_custom_level_material_idx[glass_list[k]];
+            if (gmat >= 0 && gmat < g_custom_level_material_count && !strcmp(g_custom_level_material_name[gmat], "stained")) {      /* coloured glass */
+                const float ink[4] = { g_custom_level_r[glass_list[k]], g_custom_level_g[glass_list[k]], g_custom_level_b[glass_list[k]], 0.34f };
+                draw_material_glass_box_as(gb->x, gb->y, gb->z, gb->w, gb->h, gb->d, material_mvp.m, material_light_dir, material_cam_pos, ink, 1);
+                continue;
+            }
             if (gmat >= 0 && gmat < g_custom_level_material_count && !strcmp(g_custom_level_material_name[gmat], "pane")) {      /* a window to look in at: BIG_O's shops and offices */
                 const float clear_[4] = { bigo_pane_tint(0) * 0.001f, bigo_pane_tint(1) * 0.001f, bigo_pane_tint(2) * 0.001f, bigo_pane_tint(3) * 0.001f };
                 draw_material_glass_box_as(gb->x, gb->y, gb->z, gb->w, gb->h, gb->d, material_mvp.m, material_light_dir, material_cam_pos, clear_, 0);
@@ -17050,6 +17055,10 @@ static void brick_world_frame(void) {
             unsigned int seed = (unsigned int)ev[i].parent * 7919u + (unsigned int)ev[i].state * 131u +
                                 (unsigned int)(int)(ev[i].x * 8.0f) * 31u + (unsigned int)(int)(ev[i].z * 8.0f) * 17u +
                                 (unsigned int)(int)(ev[i].y * 8.0f);
+            /* in the colour of what it is a flake of (they were all of brick, a window's too) */
+            { static const float ink[4][3] = { { 0.62f, 0.36f, 0.28f }, { 0.60f, 0.60f, 0.61f }, { 0.56f, 0.41f, 0.25f }, { 0.66f, 0.90f, 0.94f } }; int pk = ev[i].parent >= 0 && ev[i].parent < BF_MAX_PARENTS ? g_brick.parent[ev[i].parent].kind : 0, pm = ev[i].parent >= 0 && ev[i].parent + 1 < g_custom_level_count ? g_custom_level_material_idx[ev[i].parent + 1] : -1; const float *ic = ink[pk < 0 || pk > 3 ? 0 : pk]; float own[3];
+              if (pm >= 0 && pm < g_custom_level_material_count && !strcmp(g_custom_level_material_name[pm], "stained")) { own[0] = g_custom_level_r[ev[i].parent + 1]; own[1] = g_custom_level_g[ev[i].parent + 1]; own[2] = g_custom_level_b[ev[i].parent + 1]; ic = own; }
+              memcpy(g_brick_debris.ink, ic, sizeof g_brick_debris.ink); }
             brick_debris_spawn(&g_brick_debris, ev[i].x, ev[i].y, ev[i].z, ev[i].cw, ev[i].ch, ev[i].cd, ev[i].debris, seed);
         }
         if (ev[i].state == BF_STATE_GONE) {
@@ -17070,7 +17079,7 @@ static void draw_brick_debris(void) {
         const BrickDebris *b = &g_brick_debris.d[i];
         if (!b->active) continue;
         float fade = b->life < 0.4f ? b->life / 0.4f : 1.0f;
-        float r = 0.62f * b->shade * fade, g = 0.36f * b->shade * fade, bl = 0.28f * b->shade * fade;
+        float r = b->ink[0] * b->shade * fade, g = b->ink[1] * b->shade * fade, bl = b->ink[2] * b->shade * fade;
         glPushMatrix();
         glTranslatef(b->x, b->y, b->z);
         glRotatef(b->rx, 1.0f, 0.0f, 0.0f); glRotatef(b->ry, 0.0f, 1.0f, 0.0f); glRotatef(b->rz, 0.0f, 0.0f, 1.0f);

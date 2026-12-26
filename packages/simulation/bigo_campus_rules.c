@@ -27,6 +27,8 @@ int campus_shop_price(int);
 int campus_shop_heal(int);
 int campus_shop_shield(int);
 int campus_shop_awake_s(int);
+int campus_pictures();
+char * campus_picture_name(int);
 int campus_lift_ms();
 int campus_lift_door_ms();
 int campus_lift_near_cu();
@@ -903,6 +905,114 @@ int campus_shop_awake_s(int n __attribute__((unused))) {
     return 20;
     } else {
     return 0;
+    }
+    }
+}
+
+int campus_pictures(void) {
+    return 25;
+}
+
+char * campus_picture_name(int n __attribute__((unused))) {
+    if ((n == 0)) {
+    return "STANDING WAVE";
+    } else {
+    if ((n == 1)) {
+    return "CITY, RAIN";
+    } else {
+    if ((n == 2)) {
+    return "SEVEN SUNS";
+    } else {
+    if ((n == 3)) {
+    return "HOW A RIVER THINKS";
+    } else {
+    if ((n == 4)) {
+    return "PORTRAIT OF NOBODY";
+    } else {
+    if ((n == 5)) {
+    return "RED ROOM";
+    } else {
+    if ((n == 6)) {
+    return "MITOSIS";
+    } else {
+    if ((n == 7)) {
+    return "WINTER WHEAT";
+    } else {
+    if ((n == 8)) {
+    return "THE DUCK, AT REST";
+    } else {
+    if ((n == 9)) {
+    return "JULIA, SLEEPING";
+    } else {
+    if ((n == 10)) {
+    return "TRUCHET NO. 4";
+    } else {
+    if ((n == 11)) {
+    return "MOUNTAIN, BLUE";
+    } else {
+    if ((n == 12)) {
+    return "STAINED GLASS FOR A GARDEN";
+    } else {
+    if ((n == 13)) {
+    return "STORM AT SEA";
+    } else {
+    if ((n == 14)) {
+    return "ORBITS";
+    } else {
+    if ((n == 15)) {
+    return "GOLD, WITH HOLES";
+    } else {
+    if ((n == 16)) {
+    return "ELEMENTS";
+    } else {
+    if ((n == 17)) {
+    return "MOTHLIGHT";
+    } else {
+    if ((n == 18)) {
+    return "THE LONG STREET";
+    } else {
+    if ((n == 19)) {
+    return "RAPTOR, RUNNING";
+    } else {
+    if ((n == 20)) {
+    return "FIELD NOTES";
+    } else {
+    if ((n == 21)) {
+    return "TIDE";
+    } else {
+    if ((n == 22)) {
+    return "SIX HOURS";
+    } else {
+    if ((n == 23)) {
+    return "BLACK SQUARE, TIRED";
+    } else {
+    if ((n == 24)) {
+    return "TWO ROADS, ONE PLACE";
+    } else {
+    return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
 }

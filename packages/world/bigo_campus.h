@@ -70,6 +70,7 @@ int   bigo_campus_rails(int h, int s, CampusWall *out, int max);
 /* how high a thing is that you bump into, how far in from its cells it keeps; 0 you do not */
 float bigo_campus_thing_box(char what, float *inset, float *foot);
 int   bigo_campus_is_floor(char c);                   /* can one stand on it */
+int   bigo_campus_picture(int h, int s, int i, int j);       /* which of the pictures hangs there (campus-picture-name) */
 int   bigo_campus_blocks(int h, int s, int i, int j);  /* nobody walks through that cell */
 
 /* ---- out of doors ---- */

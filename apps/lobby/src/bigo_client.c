@@ -1055,7 +1055,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
     int why = bigo_run_raise_check(r, s, &rise);
     if (r->isles.on_x && r->phase == BIGO_PHASE_PLAY) { draw_dig(r, now_ms); hammer = 0; }
     const char *campus_say = bigo_campus_prompt(r, s, now_ms); if (campus_say && !(r->story.on && r->story.at != BIGO_AT_NOWHERE)) { g_campus_at = SDL_GetTicks() | 1u; bigo_story_prompt(campus_say, now_ms); bigo_campus_draw_counter(r, bigo_client_touch ? 300.0f : 214.0f, now_ms); hammer = 0; }
-    bigo_campus_draw_panel(r, now_ms);
+    bigo_campus_draw_panel(r, now_ms); if (c && !campus_say) bigo_campus_draw_plate(r, s, c, bigo_client_touch ? 330.0f : 250.0f, now_ms);
     if (hammer) draw_raise(r, why, rise);
     if (r->phase == BIGO_PHASE_PLAY && r->launcher && hero->current_weapon == WPN_MISSILE && !hero->in_vehicle && hero->state != STATE_DEAD) {   /* the jets' tank, beside the crosshair; the mark is where Pharah's would end */
         float left = bigo_run_jet_left(r), low = left < 0.2f ? 1.0f : 0.0f;
@@ -1143,7 +1143,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         if (bigo_treasure_mapped(&r->isles)) gh_map_x(r->isles.map_x, r->isles.map_z, 6.5f + 0.8f * sinf((float)now_ms * 0.005f), 0.95f, 0.16f, 0.10f);
         else if (r->isles.at && !bigo_treasure_done(&r->isles, r->isles.at) && hypotf(r->isles.x - hero->x, r->isles.z - hero->z) < 90.0f) gh_map_x(r->isles.x, r->isles.z, 6.0f, 0.95f, 0.16f, 0.10f);      /* you can see it from here */
         const BigoIsle *isle = out ? bigo_isle_near(c, hero->x, hero->z) : NULL;
-        if (isle) { BigoIsle q = *isle; bigo_isle_name(&q, under, (int)sizeof under); } else snprintf(under, sizeof under, "%s", bigo_city_district_name(bigo_city_district_of(c, bx, bz)));
+        if (isle) { BigoIsle q = *isle; bigo_isle_name(&q, under, (int)sizeof under); } else { const char *room = bigo_campus_room(r, s, c); snprintf(under, sizeof under, "%s", room ? room : bigo_city_district_name(bigo_city_district_of(c, bx, bz))); }
         gh_map_end(under);
     }
     if (!bigo_duck_fighting(&r->duck)) {

@@ -13,7 +13,7 @@
 #include <stdio.h>
 #include <string.h>
 
-char *campus_storey_name(int, int); char *campus_shop_name(int); char *campus_shop_dish(int); int campus_shop_price(int); int campus_shop_heal(int); int campus_shop_shield(int); int campus_shop_awake_s(int);
+char *campus_storey_name(int, int); char *campus_shop_name(int); char *campus_shop_dish(int); char *campus_picture_name(int); char *campus_house_name(int); int campus_shop_price(int); int campus_shop_heal(int); int campus_shop_shield(int); int campus_shop_awake_s(int);
 
 void bigo_campus_folk_draw(const BigoRun *r, float ex, float ey, float ez, unsigned now_ms) {
     const BigoCampusLife *o = &r->campus; const CampusPlace *all; if (!o->on) return; bigo_campus_places(&all);
@@ -80,4 +80,23 @@ void bigo_campus_draw_counter(const BigoRun *r, float y, unsigned now_ms) {
 void bigo_campus_draw_map(const BigoRun *r, const BigoCity *c) {
     const BigoCampus *q = bigo_campus(c); if (!q) return; const CampusHouse *h = bigo_campus_house(CAMPUS_HELIX); float x, z; bigo_campus_at(q, (h->u0 + h->u1) * 0.5f, h->v1 + 8.0f, &x, &z);
     int far_ = r->story.on && !(r->story.did & BIGO_DID_LUNCH); gh_map_dot(x, z, 5.2f, GOLD_[0], GOLD_[1], GOLD_[2], far_); gh_map_dot(x, z, 3.4f, 0.10f, 0.07f, 0.04f, far_); gh_map_dot(x, z, 1.8f, GOLD_[0], GOLD_[1], GOLD_[2], far_);
+}
+/* before a picture: what it is called, on the plate beside it */
+void bigo_campus_draw_plate(const BigoRun *r, const ServerState *s, const BigoCity *c, float y, unsigned now_ms) {
+    static int was = -1; static unsigned since; static CampusThing th[CAMPUS_THINGS_MAX]; const PlayerState *h = &s->players[0]; const BigoCampus *q = r->campus.on ? bigo_campus(c) : NULL; int at = -1, hs, st, i, j; if (!q || h->in_vehicle || r->phase != BIGO_PHASE_PLAY) { was = -1; return; }
+    float u, v, au, av, yaw = h->yaw * 0.0174533f, best = 15.0f; bigo_campus_uv(q, h->x, h->z, &u, &v); bigo_campus_uv(q, h->x - sinf(yaw), h->z - cosf(yaw), &au, &av); hs = bigo_campus_in(u, v, h->y - bigo_campus_y(c), &st, &i, &j);
+    if (hs >= 0) {
+        static const float FX[4] = { 0, 1, 0, -1 }, FZ[4] = { 1, 0, -1, 0 }; const CampusHouse *k = bigo_campus_house(hs); int n = bigo_campus_things(hs, st, th, CAMPUS_THINGS_MAX);
+        for (int e = 0; e < n; e++) if (th[e].what == 'P' && th[e].face < 4) {      /* it hangs on the wall behind its cell */
+            float pu = k->u0 + ((float)th[e].i + 0.5f) * CAMPUS_CELL - FX[th[e].face] * 3.2f - u, pv = k->v0 + ((float)th[e].j + 0.5f) * CAMPUS_CELL - FZ[th[e].face] * 3.2f - v, d = hypotf(pu, pv);
+            if (d < best && d > 0.1f && (pu * (au - u) + pv * (av - v)) / d > 0.86f && -(pu * FX[th[e].face] + pv * FZ[th[e].face]) / d > 0.3f) { best = d; at = bigo_campus_picture(hs, st, th[e].i, th[e].j); }
+        }
+    }
+    if (at != was) { was = at; since = now_ms; } if (at < 0) return; float a = (float)(now_ms - since) / 350.0f; if (a > 1) a = 1; char b[64]; snprintf(b, sizeof b, "NEWELL COLLECTION, NO. %d", at + 1); const char *w = campus_picture_name(at);
+    gh_text_c(w, 640.0f, y + 20.0f, 2.2f, GOLD_[0] * a, GOLD_[1] * a, GOLD_[2] * a); gh_text_c(b, 640.0f, y, 1.4f, 0.72f * a, 0.72f * a, 0.70f * a);
+}
+/* the room you are in, for under the map; NULL: you are not in one of its houses */
+const char *bigo_campus_room(const BigoRun *r, const ServerState *s, const BigoCity *c) {
+    const BigoCampus *q = r->campus.on ? bigo_campus(c) : NULL; if (!q) return NULL; float u, v; int st, i, j; bigo_campus_uv(q, s->players[0].x, s->players[0].z, &u, &v);
+    int h = bigo_campus_in(u, v, s->players[0].y - bigo_campus_y(c), &st, &i, &j); if (h < 0) return NULL; const char *w = campus_storey_name(h, st); return w && *w ? w : campus_house_name(h);
 }

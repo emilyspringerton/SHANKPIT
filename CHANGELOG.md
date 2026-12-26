@@ -7,9 +7,12 @@
     of doors. Under the Helix a vault with a sodium light on one side and a white one on the other, walls to slide under, and gold. Its guards shoot the dead, and you once you have helped yourself.
   - The Helix' black marble is polished: the room, the storey over it and the turning helix stand upside down in it (a stencil beside the depth of the off-screen buffer and of the window;
     not with GEOMETRY: SIMPLE, not on Android).
+  - The Glass Room has 21 sheets of coloured glass that shatter when they are shot (material `stained`: glass of its box's own colour). What flies off anything that breaks is now the
+    colour of the thing; it was always brick.
   - 22 counters with signs over them: coffee, noodles, burgers, ice cream, soup, tea, something strong, pie. Food is health, tea is shield, coffee makes you run faster for a minute.
-  - 25 pictures and 14 sculptures, all made by code. Up to 40 people by the hour: lectures, lunch, evenings in the lounge, guards at night. They run from the dead, are bitten, get up again.
-  - A seventh thing to do, HAVE LUNCH AT NEWELL UNIVERSITY; a gold ring on the map; 54 phrases in thirteen languages.
+  - 25 pictures (113 of them hang there) and 14 sculptures, all made by code. Stand before one and its plate says what it is called. Under the map stands the room you are in.
+    Up to 40 people by the hour: lectures, lunch, evenings in the lounge, guards at night. They run from the dead, are bitten, get up again.
+  - A seventh thing to do, HAVE LUNCH AT NEWELL UNIVERSITY; a gold ring on the map; 80 phrases in thirteen languages.
 - feat(bigo): **the dead find you indoors.** A route may say "this whole line is clear for a body" (`witness_ai.h`, 2), and then they walk it without feeling for walls. Door posts and
   the foot of a staircase used to hold them. From the lawn to the third floor of the Helix: under half a minute. A runner no longer circles whoever stands still, four units off.
 - test(bigo): the taxi test asks 7 of 10 of each car and 9 of 10 of all of them together (its driver cuts a corner into a house now and then, and nine rides are few), and says which ride was late.

@@ -138,12 +138,14 @@ static int open_way(int h, int s, const CampusThing *t) {      /* away from a wa
 float bigo_campus_thing_box(char c, float *inset, float *foot) {
     static const struct { char c; float h, in; } B[] = { { 'k', 3.7f, 0.4f }, { 'b', 10.0f, 0.5f }, { 'T', 2.7f, 0.6f }, { 'e', 1.6f, 1.0f }, { 's', 1.9f, 0.3f }, { 'q', 3.2f, 0.3f }, { 'S', 1.0f, 0.0f }, { 'A', 1.8f, 0.7f }, { 'K', 3.6f, 0.2f },
         { 'C', 9.0f, 0.6f }, { 'M', 8.0f, 0.4f }, { 'I', 13.0f, 0.0f }, { 'g', 1.3f, 0.2f }, { 'R', 9.0f, 0.5f }, { 'a', 7.0f, 0.8f }, { 'x', 4.6f, 0.7f }, { 'm', 7.0f, 0.5f }, { 'n', 3.6f, 0.7f }, { 'h', 3.0f, 0.1f }, { 't', 2.6f, 1.1f },
-        { 'U', 2.8f, 1.1f }, { 'd', 2.9f, 0.5f }, { 'y', 3.9f, -0.6f }, { 'p', 3.0f, 1.2f }, { 'V', 11.0f, 0.3f }, { 'F', 2.4f, -5.0f }, { 'H', 13.0f, 0.8f }, { 'E', 11.0f, -3.0f } };
+        { 'U', 2.8f, 1.1f }, { 'd', 2.9f, 0.5f }, { 'y', 3.9f, -0.6f }, { 'j', 9.6f, 0.3f }, { 'p', 3.0f, 1.2f }, { 'V', 11.0f, 0.3f }, { 'F', 2.4f, -5.0f }, { 'H', 13.0f, 0.8f }, { 'E', 11.0f, -3.0f } };
     if (foot) *foot = 0.0f;
     for (unsigned k = 0; k < sizeof B / sizeof B[0]; k++) if (B[k].c == c) { if (inset) *inset = B[k].in; return B[k].h; }
     if (inset) *inset = 0.0f;
     return 0.0f;
 }
+int campus_pictures(void);
+int bigo_campus_picture(int h, int s, int i, int j) { return (i * 7 + j * 13 + s * 5 + h * 11 + 5) % campus_pictures(); }
 int bigo_campus_is_floor(char c) { return c != ' ' && c != 'o' && c != 'L' && !wallish(c); }
 int bigo_campus_blocks(int h, int s, int i, int j) {
     char c = bigo_campus_cell(h, s, i, j); if (c == 'D') return 0;
@@ -155,7 +157,7 @@ int bigo_campus_things(int h, int s, CampusThing *out, int max) {
         char c = bigo_campus_cell(h, s, i, j);
         if (used[j][i] || wallish(c) || stair(c) || strchr(" .,:;`*oL", c)) continue;
         int w = 1, d = 1;
-        if (strchr("kbTesqSAKCMIgGWdn", c)) {      /* one long one */
+        if (strchr("kbTesqSAKCMIgGWdnj", c)) {      /* one long one */
             while (i + w < q->w && !used[j][i + w] && bigo_campus_cell(h, s, i + w, j) == c && !(c == 'M' && w == 3) && !(c == 'C' && w == 5) && !(c == 'n' && w == 1)) w++;
             for (int go = 1; go && j + d < q->d; ) { for (int k = 0; k < w; k++) go &= !used[j + d][i + k] && bigo_campus_cell(h, s, i + k, j + d) == c; if (go) d++; }
         }
@@ -274,10 +276,11 @@ int bigo_campus_out(const CampusOut **out) {
 #define OPEN_WITHIN 93.0f                 /* nothing may come or go within 60 of you, and the city is only built again every 32 */
 typedef struct { Emit *e; const BigoCampus *q; float y, fu, fv; } Put;
 static int near_line(const Put *p, float u0, float u1, float v0, float v1) { float du = p->fu < u0 ? u0 - p->fu : p->fu > u1 ? p->fu - u1 : 0, dv = p->fv < v0 ? v0 - p->fv : p->fv > v1 ? p->fv - v1 : 0; return du * du + dv * dv < 64.0f * 64.0f; }
-static void put(const Put *p, float u0, float v0, float u1, float v1, float y0, float y1, int mat) {
+static void put_of(const Put *p, float u0, float v0, float u1, float v1, float y0, float y1, const float *c, int mat) {
     float ax, az, bx, bz; bigo_campus_at(p->q, u0, v0, &ax, &az); bigo_campus_at(p->q, u1, v1, &bx, &bz);
-    city_box(p->e, (ax + bx) * 0.5f, p->y + (y0 + y1) * 0.5f, (az + bz) * 0.5f, fabsf(bx - ax), y1 - y0, fabsf(bz - az), 0.8f, 0.8f, 0.8f, mat, 0, 0.0f);
+    city_box(p->e, (ax + bx) * 0.5f, p->y + (y0 + y1) * 0.5f, (az + bz) * 0.5f, fabsf(bx - ax), y1 - y0, fabsf(bz - az), c[0], c[1], c[2], mat, 0, 0.0f);
 }
+static void put(const Put *p, float u0, float v0, float u1, float v1, float y0, float y1, int mat) { static const float grey[3] = { 0.8f, 0.8f, 0.8f }; put_of(p, u0, v0, u1, v1, y0, y1, grey, mat); }
 static void climb(const Put *p, float u0, float v0, float u1, float v1, float y0, float rise, int way) {      /* way: 0 +v, 1 +u, 2 -v, 3 -u */
     float ax, az, bx, bz; bigo_campus_at(p->q, u0, v0, &ax, &az); bigo_campus_at(p->q, u1, v1, &bx, &bz);
     float along = way & 1 ? u1 - u0 : v1 - v0, across = way & 1 ? v1 - v0 : u1 - u0; int dir = (way + 4 - p->q->turn) & 3;
@@ -341,6 +344,11 @@ static void emit_storey(const Put *p, int h, int s, int vs, int in) {      /* in
     for (int k = 0; k < n; k++) { const CampusWall *q = &w[k]; float y1 = Y + (float)campus_rail_pm() * 0.01f; if (q->axis) put(p, U + q->at - 0.25f, V + q->a0, U + q->at + 0.25f, V + q->a1, Y, y1, solid); else put(p, U + q->a0, V + q->at - 0.25f, U + q->a1, V + q->at + 0.25f, Y, y1, solid); }
     n = s == vs ? bigo_campus_things(h, s, th, CAMPUS_THINGS_MAX) : 0;
     for (int k = 0; k < n; k++) {
+        if (th[k].what == 'j') {      /* a sheet of coloured glass: it breaks */
+            static const float INK[7][3] = { { 0.95f, 0.16f, 0.30f }, { 0.98f, 0.56f, 0.10f }, { 0.96f, 0.86f, 0.20f }, { 0.16f, 0.86f, 0.46f }, { 0.12f, 0.70f, 0.98f }, { 0.44f, 0.30f, 0.98f }, { 0.96f, 0.30f, 0.86f } }; const float *c = INK[(th[k].i * 3 + th[k].j * 5) % 7];
+            float a0 = U + (float)th[k].i * C, b0 = V + (float)th[k].j * C, a1 = a0 + (float)th[k].w * C, b1 = b0 + (float)th[k].d * C, m; if (th[k].w >= th[k].d) { m = (b0 + b1) * 0.5f; a0 += 0.5f; a1 -= 0.5f; b0 = m - 0.17f; b1 = m + 0.17f; } else { m = (a0 + a1) * 0.5f; b0 += 0.5f; b1 -= 0.5f; a0 = m - 0.17f; a1 = m + 0.17f; }
+            put_of(p, a0, b0, a1, b1, Y + 0.4f, Y + 9.6f, c, p->e->mat_stained); continue;
+        }
         float in, up = bigo_campus_thing_box(th[k].what, &in, NULL); if (up <= 0 || (th[k].what == 'A' && th[k].w * th[k].d < 3)) continue;
         put(p, U + (float)th[k].i * C + in, V + (float)th[k].j * C + in, U + (float)(th[k].i + th[k].w) * C - in, V + (float)(th[k].j + th[k].d) * C - in, Y, Y + up, solid);
     }

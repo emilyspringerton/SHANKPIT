@@ -129,7 +129,7 @@ static Ink paint(int n, float x, float y) {
         c = over(ink(0.05f, 0.07f, 0.17f), ink(0.12f, 0.17f, 0.32f), y); if (deal((int)(x * 90), (int)(y * 90), 151u) > 0.992f) c = ink(0.90f, 0.92f, 1.0f); for (int k = 0; k < 6; k++) { float cx = 0.19f + 0.31f * (float)(k % 3), cy = k < 3 ? 0.70f : 0.31f, d = hypotf(x - cx, y - cy); if (d < 0.105f) { float sh = (x - cx) / 0.105f, lim = cosf(3.1416f * ((float)k + 0.5f) / 6.0f) * sqrtf(fmaxf(0, 1 - (y - cy) * (y - cy) / 0.011025f)); float lit = sh > lim ? 1.0f : 0.10f; c = over(ink(0.10f, 0.12f, 0.24f), ink(0.97f, 0.94f, 0.82f), lit * (0.82f + 0.26f * noise(x * 28, y * 28, 28, 152u))); } } } break;
     case 23: {      /* BLACK SQUARE, TIRED */
         c = ink(0.93f, 0.91f, 0.86f); float a = 0.22f, dx = x - 0.52f, dy = y - 0.40f, p = dx * cosf(a) - dy * sinf(a), q = dx * sinf(a) + dy * cosf(a); q += 0.10f * p * p * 4; if (fabsf(p) < 0.26f && fabsf(q) < 0.24f) c = ink(0.07f, 0.07f, 0.08f); if (y < 0.13f) c = over(c, ink(0.70f, 0.66f, 0.60f), 0.5f); } break;
-    default: {      /* TWO ROADS, ONE PLACE: a helix */
+    default: {      /* TWO ROADS, ONE PLACE */
         c = over(ink(0.05f, 0.05f, 0.10f), ink(0.16f, 0.07f, 0.26f), y); float t = y * 13.0f, a = 0.5f + 0.22f * sinf(t), b = 0.5f - 0.22f * sinf(t), rung = fmodf(y * 26, 1.0f); if (fabsf(rung - 0.5f) < 0.12f && x > fminf(a, b) && x < fmaxf(a, b)) c = x < 0.5f ? ink(0.92f, 0.34f, 0.40f) : ink(0.30f, 0.72f, 0.92f); if (fabsf(x - a) < 0.026f) c = over(ink(0.90f, 0.70f, 0.26f), ink(1, 0.94f, 0.66f), 0.5f + 0.5f * cosf(t)); if (fabsf(x - b) < 0.026f) c = over(ink(0.86f, 0.88f, 0.94f), ink(0.46f, 0.50f, 0.62f), 0.5f + 0.5f * cosf(t)); } break;
     }
     c.r += 0.045f * grain; c.g += 0.045f * grain; c.b += 0.045f * grain; return c;

@@ -27,7 +27,8 @@ THE EVENT HORIZON and PI. **E** in front of one when somebody is behind it. In S
 of each every 25 seconds. Food gives health, tea and strong things shield, coffee and tea make you faster for 20 to 60 seconds.
 
 **Art:** 25 pictures and 14 sculptures, all of them drawn by the game's own code (`campus_art.c`, `campus_front.c`): automata, attractors,
-tilings, spectra, fields. None is copied from anything. Outside, a walk with the 118 elements set in the ground.
+tilings, spectra, fields. None is copied from anything. 113 hang there; stand before one
+and the plate says what it is called (HOW A RIVER THINKS; BLACK SQUARE, TIRED). Outside, a walk with the 118 elements set in the ground.
 
 **Lifts:** walk up and one comes. Inside, the panel: 1 to 9, or a finger on it. The gate is shut when the car is elsewhere.
 
@@ -36,7 +37,8 @@ floor: slide. Six stacks of gold, $750 each in STORY (ARCADE: 40 biomatter), eac
 after a week. Four guards (and two in the lobby) let you walk about. Take gold, hurt one of them or fire down there, and for forty seconds they
 shoot: standing still in the middle of them costs half of what you have in twelve seconds, running and sliding less. They shoot the dead at any time.
 
-**Glass** on the storey you are on breaks when it is shot.
+**Glass** on the storey you are on breaks when it is shot. At the top, in the GLASS ROOM, there is little else: glass walls, and 21 sheets of coloured glass
+to see somebody through, or not to.
 
 ## The people
 

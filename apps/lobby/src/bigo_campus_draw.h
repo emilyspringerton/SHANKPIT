@@ -4,6 +4,8 @@
 #include "../../../packages/simulation/bigo_run.h"
 void bigo_campus_draw_map(const BigoRun *r, const BigoCity *c);                                /* where it is */
 int  bigo_campus_panel_key(const BigoRun *r, float x, float y);                    /* the storey under that point: '1' .. '9', 0 none */
+void bigo_campus_draw_plate(const BigoRun *r, const ServerState *s, const BigoCity *c, float y, unsigned now_ms);      /* what a picture is called */
+const char *bigo_campus_room(const BigoRun *r, const ServerState *s, const BigoCity *c);
 void bigo_campus_draw_panel(const BigoRun *r, unsigned now_ms);
 const char *bigo_campus_prompt(const BigoRun *r, const ServerState *s, unsigned now_ms);
 void bigo_campus_draw_counter(const BigoRun *r, float y, unsigned now_ms);
