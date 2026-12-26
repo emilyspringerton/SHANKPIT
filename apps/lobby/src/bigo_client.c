@@ -5,6 +5,7 @@
 #include "bigo_job_draw.h"
 #include "bigo_bodies.h"
 #include "bigo_office_draw.h"
+#include "bigo_campus_draw.h"
 #include "bigo_rig_draw.h"
 #include "bigo_duck_draw.h"
 #include "bigo_hound_draw.h"
@@ -343,7 +344,7 @@ void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float
     glDisable(GL_TEXTURE_2D); glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE);
     glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     float pulse = 0.5f + 0.5f * sinf((float)now_ms * 0.005f);
-    bigo_taxi_draw_world(r, c, now_ms); bigo_job_draw_world(r, c, now_ms); bigo_office_draw(r, hx, hy, hz, now_ms);
+    bigo_taxi_draw_world(r, c, now_ms); bigo_job_draw_world(r, c, now_ms); bigo_office_draw(r, hx, hy, hz, now_ms); bigo_campus_folk_draw(r, hx, hy, hz, now_ms);
     {   /* SHANKPIT_BIGO_PEOPLESHOW=1..3 (a debug view): people in a row, 17 to the north of where you came to stand, looking at you */
         static const char *show; static int asked; static float px = 1e9f, pz;
         if (!asked) { asked = 1; show = getenv("SHANKPIT_BIGO_PEOPLESHOW"); }
@@ -679,6 +680,7 @@ int bigo_client_choice_at(const BigoRun *r, float x, float y) {
     return 0;
 }
 static unsigned g_raise_at;      /* the horde's prompt was last on the screen then */
+static unsigned g_campus_at;     /* and the university's */
 #define RAISE_Y (bigo_client_touch ? 262.0f : 186.0f)
 /* on an island's X: E digs, and how far you are with it. Where the horde's own prompt is, instead of it */
 int isle_dig_ms(void);
@@ -690,6 +692,8 @@ static void draw_dig(const BigoRun *r, unsigned now_ms) {
     gh_rect(x + 14.0f, 197.0f + up, 32.0f, 30.0f, k_gold[0], k_gold[1], k_gold[2], 1.0f); gh_text_c("E", x + 30.0f, 203.0f + up, 2.8f, 0.05f, 0.04f, 0.02f); gh_text("DIG", x + 60.0f, 203.0f + up, 2.6f, 1, 1, 1);
 }
 int bigo_client_key_at(const BigoRun *r, float x, float y) {
+    { int k = bigo_campus_panel_key(r, x, y); if (k) return k; }
+    if (r && r->phase == BIGO_PHASE_PLAY && g_campus_at && SDL_GetTicks() - g_campus_at < 250u && bigo_story_prompt_at(x, y, SDL_GetTicks())) return 'e';
     if (r && r->phase == BIGO_PHASE_PLAY && g_dig_at && SDL_GetTicks() - g_dig_at < 250u && x >= 520.0f && x <= 760.0f && y >= RAISE_Y - 10.0f && y <= RAISE_Y + 62.0f) return 'e';
     if (r && r->phase == BIGO_PHASE_PLAY && ((r->story.on && r->story.at != BIGO_AT_NOWHERE && bigo_story_prompt_at(x, y, SDL_GetTicks())) || (g_raise_at && SDL_GetTicks() - g_raise_at < 250u && x >= 460.0f && x <= 820.0f && y >= RAISE_Y - 8.0f && y <= RAISE_Y + 66.0f))) return 'e';
     if (r && r->phase == BIGO_PHASE_PLAY)
@@ -1050,6 +1054,8 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
     int hammer = r->phase == BIGO_PHASE_PLAY && (hero->current_weapon == WPN_HAMMER || hero->current_weapon == WPN_KNIFE) && !hero->in_vehicle && hero->state != STATE_DEAD, rise = 0;
     int why = bigo_run_raise_check(r, s, &rise);
     if (r->isles.on_x && r->phase == BIGO_PHASE_PLAY) { draw_dig(r, now_ms); hammer = 0; }
+    const char *campus_say = bigo_campus_prompt(r, s, now_ms); if (campus_say && !(r->story.on && r->story.at != BIGO_AT_NOWHERE)) { g_campus_at = SDL_GetTicks() | 1u; bigo_story_prompt(campus_say, now_ms); bigo_campus_draw_counter(r, bigo_client_touch ? 300.0f : 214.0f, now_ms); hammer = 0; }
+    bigo_campus_draw_panel(r, now_ms);
     if (hammer) draw_raise(r, why, rise);
     if (r->phase == BIGO_PHASE_PLAY && r->launcher && hero->current_weapon == WPN_MISSILE && !hero->in_vehicle && hero->state != STATE_DEAD) {   /* the jets' tank, beside the crosshair; the mark is where Pharah's would end */
         float left = bigo_run_jet_left(r), low = left < 0.2f ? 1.0f : 0.0f;
@@ -1088,7 +1094,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         const int out = c->isles && hero->x > (float)((c->coast + 1) * c->pitch); static float reach = 260.0f; reach += ((out ? 560.0f : 260.0f) - reach) * 0.06f; if (reach < 262.0f) reach = 260.0f;      /* at sea it shows more of it */
         gh_map_begin(c, hero->x, hero->z, hero->yaw, reach);
         if (story) bigo_story_draw_map(r, s, c, now_ms);
-        bigo_taxi_draw_map(r, c, now_ms); bigo_job_draw_map(r, c, now_ms);
+        bigo_campus_draw_map(r, c); bigo_taxi_draw_map(r, c, now_ms); bigo_job_draw_map(r, c, now_ms);
         for (int k = 0; k < c->pickup_count; k++) {
             const BigoPickup *q = &c->pickups[k];
             if (q->taken) continue;

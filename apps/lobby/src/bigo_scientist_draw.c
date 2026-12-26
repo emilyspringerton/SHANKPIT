@@ -72,3 +72,18 @@ int bigo_scientist_draw(const BigoRun *r, const ServerState *s, const PlayerStat
     rig_draw(&M, &a, &ink); glPopMatrix(); rig_end();
     return 1;
 }
+
+int bigo_scientist_stands(int slot, float x, float y, float z, float heading, float pace, int talk, float look, unsigned now) {
+    static struct { int clip, was; float t, was_t, mix, talk; unsigned at; } G[40]; static RigPose a, b; if (slot < 0 || slot >= 40 || !bigo_scientist_ready()) return 0;
+    float eye[16], far_m, dt; glPushMatrix(); glTranslatef(x, y + 3.0f, z); glGetFloatv(GL_MODELVIEW_MATRIX, eye); glPopMatrix(); far_m = sqrtf(eye[12] * eye[12] + eye[13] * eye[13] + eye[14] * eye[14]); if (far_m > 260.0f || eye[14] > 8.0f) return 1;
+    if (now - G[slot].at > 500u) { memset(&G[slot], 0, sizeof G[0]); G[slot].mix = 1.0f; G[slot].at = now; G[slot].t = (float)(slot * 37 % 40) * 0.1f; }
+    dt = clampf((float)(now - G[slot].at) * 0.001f, 0.0f, 0.1f); G[slot].at = now; int want = pace < 1.5f ? IDLE : pace < 19.0f ? WALK : RUN; float rate = want == WALK ? clampf(pace / (1.25f * S), 0.6f, 3.0f) : want == RUN ? clampf(pace / (3.6f * S), 0.8f, 2.1f) : 1.0f;
+    if (want != G[slot].clip) { G[slot].was = G[slot].clip; G[slot].was_t = G[slot].t; G[slot].clip = want; G[slot].t = 0; G[slot].mix = 0; }
+    G[slot].t = fmodf(G[slot].t + dt * rate, SECS[want]); G[slot].mix = clampf(G[slot].mix + dt / 0.16f, 0, 1); G[slot].talk += ((talk ? 1.0f : 0.0f) - G[slot].talk) * clampf(dt * 5.0f, 0, 1);
+    rig_sample(&M, want, G[slot].t / SECS[want] * 360.0f, &a); if (G[slot].mix < 1.0f) { float k = G[slot].mix; rig_sample(&M, G[slot].was, G[slot].was_t / SECS[G[slot].was] * 360.0f, &b); rig_mix(&M, &b, &a, k * k * (3.0f - 2.0f * k)); a = b; }
+    if (G[slot].talk > 0.01f) { float t = 0.5f + 0.5f * sinf((float)now * 0.0031f + (float)slot); rig_sample(&M, AIM, (0.2f + 0.5f * t) * 360.0f, &b); rig_over(&M, &a, &b, K.spine, G[slot].talk * (0.25f + 0.45f * t)); }      /* a hand that goes with it */
+    rig_turn(&a, K.neck, look * 0.4f, 0); rig_turn(&a, K.head, look * 0.6f, talk ? 5.0f * sinf((float)now * 0.006f) : 0);
+    RigInk ink; rig_ink_plain(&ink); ink.yaw = heading; static const float LENS[4][3] = { { 0.55f, 0.75f, 0.85f }, { 0.80f, 0.70f, 0.40f }, { 0.60f, 0.82f, 0.62f }, { 0.78f, 0.60f, 0.70f } }, GLOVE[3] = { 0.82f, 0.84f, 0.86f }; if (K.lens >= 0) ink.paint[K.lens] = LENS[slot & 3]; if (K.glove >= 0) ink.paint[K.glove] = GLOVE;
+    if (far_m < 200.0f) ink.line_m = 0.0065f + 0.00022f * far_m;
+    rig_begin(); glPushMatrix(); glTranslatef(x, y, z); glRotatef(heading, 0, 1, 0); glScalef(S, S, S); rig_draw(&M, &a, &ink); glPopMatrix(); rig_end(); return 1;
+}

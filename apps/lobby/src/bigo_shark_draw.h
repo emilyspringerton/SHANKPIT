@@ -10,4 +10,6 @@ void bigo_sharks_draw(const BigoRun *r, unsigned now_ms);
 void bigo_sharks_draw_ground(const BigoRun *r, unsigned now_ms);
 /* the water a fin cuts: after the sea */
 void bigo_sharks_draw_wake(const BigoRun *r, const BigoCity *c);
+/* one behind glass, at the university: it swims there, whoever looks */
+void bigo_shark_swims(float x, float y, float z, float yaw, float lean, float speed, unsigned now_ms);
 #endif

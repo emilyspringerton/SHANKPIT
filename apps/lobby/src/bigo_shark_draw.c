@@ -95,3 +95,9 @@ void bigo_sharks_draw_wake(const BigoRun *r, const BigoCity *c) {
         }
     }
 }
+
+void bigo_shark_swims(float x, float y, float z, float yaw, float lean, float speed, unsigned now_ms) {
+    static BigoShark d; if (!bigo_sharks_ready()) return;
+    d.state = BIGO_SHARK_LIVE; d.x = x; d.y = y - 0.92f * bigo_shark_scale(); d.z = z; d.yaw = yaw; d.lean = lean; d.v = speed; d.prone = 1.0f; d.mix = 1.0f; d.swing = 1.0f; d.phase = (float)(now_ms % 4000u) * 0.09f; d.sea = 0; d.slot = 7;
+    float ahead, far_m = away(x, y, z, &ahead); if (far_m > 260.0f || ahead > 14.0f) return; rig_begin(); one(&d, far_m, now_ms); rig_end();
+}

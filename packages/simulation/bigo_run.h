@@ -48,6 +48,7 @@
 #include "bigo_taxi.h"
 #include "bigo_story.h"
 #include "bigo_office.h"
+#include "bigo_campus_life.h"
 #include "bigo_sea.h"
 #include "bigo_treasure.h"
 
@@ -313,6 +314,7 @@ typedef struct {
     BigoTaxi taxi;                             /* fares (bigo_taxi.h) */
     int legend;                                /* the katana you were owed: BIGO_BLADE_*, 0 the plain one */
     BigoOfficeLife office;                     /* the people of the office you are near (bigo_office.h) */
+    BigoCampusLife campus;                     /* and of the university (bigo_campus_life.h) */
     BigoSea sea;                               /* the water, if this city has any (bigo_sea.h) */
     BigoIsles isles;                           /* the island you are on, and what is buried (bigo_treasure.h) */
     BigoStory story;                           /* STORY (bigo_story.h); .on is 0 in ARCADE */
@@ -407,6 +409,21 @@ float bigo_throw_ground(const BigoRun *r, int b, float y);   /* the ground under
 /* one more of yours (BIGO_ALLY_*), 1 if there was room */
 int  bigo_run_raise(BigoRun *r, int kind, int strain, float x, float y, float z, unsigned now_ms);
 
+/* the university (bigo_campus_life.h): the same, and its lifts, its counters, its gold */
+void bigo_campus_life_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsigned now_ms, float dt);
+int  bigo_campus_ray(const BigoRun *r, float ox, float oy, float oz, float dx, float dy, float dz, float range, float *at);
+void bigo_campus_hurt(BigoRun *r, ServerState *s, int k, int amount, int yours, unsigned now_ms);
+void bigo_campus_bang(BigoRun *r, const BigoCity *c, float x, float y, float z, unsigned now_ms);
+void bigo_campus_blast(BigoRun *r, ServerState *s, const BigoCity *c, float x, float y, float z, float radius, int damage, unsigned now_ms);
+int  bigo_campus_foe(const BigoRun *r, const PlayerState *zombie, float reach, float *x, float *z);
+int  bigo_campus_use(BigoRun *r, ServerState *s, unsigned now_ms);                                   /* E: 1 you got something, -1 you did not, 0 there is nothing here */
+int  bigo_campus_open_now(const BigoRun *r);                                                          /* somebody stands behind the counter you are at */
+int  bigo_campus_lift_go(BigoRun *r, int lift, int storey, unsigned now_ms);
+void bigo_campus_lift_at(int lift, float *u, float *v, int *gate);                                    /* its middle; which side its gate is on, +1 or -1 along u */
+void bigo_campus_solid(const BigoCampusLife *o, const BigoCity *c);                                  /* whose lifts bigo_campus_solid_push is about; NULL: nobody's */
+void bigo_campus_solid_push(PlayerState *p, float was_y);                                             /* for physics.h phys_set_solid_hooks, after the cars' */
+float bigo_campus_pace(const BigoRun *r, unsigned now_ms);                                            /* wide awake: how much faster you run */
+void bigo_campus_gold_at(int k, float *u, float *v); int bigo_campus_golds(void);
 /* the office (bigo_office.h) */
 void bigo_office_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsigned now_ms, float dt);      /* by bigo_run_tick; and by the host while a tape plays */
 int  bigo_office_ray(const BigoRun *r, float ox, float oy, float oz, float dx, float dy, float dz, float range, float *at);      /* 1 + whom a shot meets */

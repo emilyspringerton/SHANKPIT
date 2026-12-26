@@ -24,7 +24,7 @@ enum { BIGO_GOOD_FOOD = 0, BIGO_GOOD_ARMOUR, BIGO_GOOD_REPAIR, BIGO_GOOD_PAINT }
 enum { BIGO_AT_NOWHERE = 0, BIGO_AT_BED, BIGO_AT_SHOP, BIGO_AT_JOB };
 /* what of ARCADE there is in it (story-has) */
 enum { BIGO_HAS_PACK = 0, BIGO_HAS_LEVELS, BIGO_HAS_RIVALS, BIGO_HAS_BUGS, BIGO_HAS_DUCK, BIGO_HAS_RIG, BIGO_HAS_STRAINS };
-enum { BIGO_DID_FARE = 1, BIGO_DID_GUN = 2, BIGO_DID_LOST = 4, BIGO_DID_SLEPT = 8, BIGO_DID_SWAM = 16, BIGO_DID_DUG = 32 };       /* the first things there are to do */
+enum { BIGO_DID_FARE = 1, BIGO_DID_GUN = 2, BIGO_DID_LOST = 4, BIGO_DID_SLEPT = 8, BIGO_DID_SWAM = 16, BIGO_DID_DUG = 32, BIGO_DID_LUNCH = 64 };       /* the first things there are to do */
 enum { BIGO_CRIME_CITIZEN = 0, BIGO_CRIME_MAN, BIGO_CRIME_CAR, BIGO_CRIME_PUMP, BIGO_CRIME_SHOT, BIGO_CRIME_TAKE };
 
 typedef struct {
@@ -48,6 +48,7 @@ typedef struct {
     float kerb_x, kerb_y, kerb_z, kerb_yaw; unsigned kerb_key;      /* there */
     int fares, deaths, hunted;                         /* for the record: fares paid, times you woke up, the most stars */
     int did;                                           /* BIGO_DID_*, for good */
+    unsigned gold; int gold_day;                       /* the stacks you have had out of the university's vault, and the day of the last: they fill it up again (PARENA campus-gold-days) */
     BigoTraffic traffic;                               /* people driving about (bigo_traffic.h) */
     BigoJob job;                                       /* the mission there is (bigo_job.h) */
     BigoCounsel counsel;                               /* the second one's man (bigo_counsel.h) */

@@ -5062,8 +5062,9 @@ static void bigo_on_hitscan(int scene_id, float ox, float oy, float oz, float dx
     if (k < 0 && !egg) {                 /* somebody at the office */
         int who = bigo_office_ray(&g_bigo, ox, oy, oz, dx, dy, dz, range, &at);
         if (who) { bigo_office_hurt(&g_bigo, &local_state, who - 1, phys_shot_damage(weapon), 1, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; }
+        else if ((who = bigo_campus_ray(&g_bigo, ox, oy, oz, dx, dy, dz, range, &at)) > 0) { bigo_campus_hurt(&g_bigo, &local_state, who - 1, phys_shot_damage(weapon), 1, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; }
     }
-    if (!blade && weapon != WPN_BOW) bigo_office_bang(&g_bigo, ox, oz, SDL_GetTicks());
+    if (!blade && weapon != WPN_BOW) { bigo_office_bang(&g_bigo, ox, oz, SDL_GetTicks()); bigo_campus_bang(&g_bigo, &g_bigo_city, ox, oy, oz, SDL_GetTicks()); }
     if (k < 0 && egg) { bigo_duck_hit_egg(&g_bigo, egg, phys_shot_damage(weapon), weapon, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; }
     if (k < 0) return;
     int dmg = phys_shot_damage(weapon);
@@ -5082,6 +5083,7 @@ static void bigo_on_blast(int scene_id, float x, float y, float z, float radius,
         bigo_pumps_heat(&g_bigo, x, y, z, radius * 1.25f, 1);
         bigo_duck_splash(&g_bigo, x, y, z, radius, damage, SDL_GetTicks());
         bigo_office_blast(&g_bigo, &local_state, x, y, z, radius, damage, SDL_GetTicks());
+        bigo_campus_blast(&g_bigo, &local_state, &g_bigo_city, x, y, z, radius, damage, SDL_GetTicks());
         int bird = bigo_heli_splash(&g_bigo.heli, x, y, z, radius, damage);
         if (bird > 0 && g_bigo.heli.slot) { bigo_run_hit(&g_bigo, &local_state, g_bigo.heli.slot, bird, SDL_GetTicks()); local_state.players[0].hit_feedback = 20; }
         int rig = bigo_rig_splash(&g_bigo.rig, x, y, z, radius, damage);
@@ -5167,6 +5169,7 @@ static void bigo_projectiles_meet_cars(unsigned now_ms) {
         if (k < 0 && !rig && !egg && !bird && q->weapon == WPN_BOW) {      /* somebody at the office */
             int who = bigo_office_ray(&g_bigo, q->x - q->vx, q->y - q->vy, q->z - q->vz, ux, uy, uz, v, &at);
             if (who) { bigo_office_hurt(&g_bigo, &local_state, who - 1, q->damage, 1, now_ms); local_state.players[0].hit_feedback = 10; q->active = 0; }
+            else if ((who = bigo_campus_ray(&g_bigo, q->x - q->vx, q->y - q->vy, q->z - q->vz, ux, uy, uz, v, &at)) > 0) { bigo_campus_hurt(&g_bigo, &local_state, who - 1, q->damage, 1, now_ms); local_state.players[0].hit_feedback = 10; q->active = 0; }
         }
         if (k < 0 && !rig && !egg && !bird) continue;
         q->active = 0;
@@ -5179,6 +5182,7 @@ static void bigo_projectiles_meet_cars(unsigned now_ms) {
     }
 }
 
+#include "../../../packages/world/bigo_campus.h"
 static int bigo_best_load(void) {
     FILE *f = fopen("var/bigo_best.txt", "r");
     int best = 0;
@@ -5195,6 +5199,7 @@ static int bigo_city_apply(float x, float z, int stream) {
     static CustomLevelData lvl;
     int was_x = g_bigo_city.cbx, was_z = g_bigo_city.cbz;
     Uint64 t0 = SDL_GetPerformanceCounter();
+    g_bigo_city.fy = local_state.players[0].y;
     int n = bigo_city_build_at(&g_bigo_city, &lvl, x, z);
     if (n <= 0) return 0;
     if (stream) brick_world_stream_begin(g_play_lvl, &lvl);
@@ -5216,9 +5221,11 @@ static int bigo_city_apply(float x, float z, int stream) {
 int bigo_director_kill_memory_ms(void);   /* PARENA, bigo_run_rules.c */
 static int bigo_floor_hook(float x, float z, float *y) { return bigo_city_stand_y(&g_bigo_city, x, z, y); }
 static int bigo_route_hook(float fx, float fy, float fz, float tx, float tz, float *wx, float *wz) {
-    const PlayerState *h = &local_state.players[0]; int you = fabsf(h->x - tx) + fabsf(h->z - tz) < 1.0f;      /* (whose height counts where the highway runs under a street) */
+    const PlayerState *h = &local_state.players[0]; int you = fabsf(h->x - tx) + fabsf(h->z - tz) < 12.0f;      /* (whose height counts where the highway runs under a street) */
     return bigo_city_route(&g_bigo_city, fx, fy, fz, tx, you ? h->y : 1e9f, tz, wx, wz);
 }
+static void bigo_solid_push(PlayerState *p, float was_y) { bigo_cars_solid_push(p, was_y); bigo_campus_solid_push(p, was_y); }      /* parked cars; the university's lifts */
+static float bigo_run_pace(PlayerState *p, float fwd, int busy) { float k = cover_run(p, fwd, busy); return g_bigo_active && p == &local_state.players[0] ? k * bigo_campus_pace(&g_bigo, SDL_GetTicks()) : k; }      /* coffee */
 static int bigo_bump_hook(float x, float y, float z) { return g_bigo_active && bigo_cars_bump(&local_state, x, y, z); }
 /* the car the hero is driving in the city, or NULL */
 static BuggyState *bigo_street_car(void) {
@@ -5241,7 +5248,7 @@ static void bigo_leave(void) {
     g_sword_world.hurt = NULL; g_sword_world.generator = NULL; g_sword_world.floor_ = NULL;
     witness_ai_set_city_orders(NULL);
     bigo_sea_begin(NULL, NULL); phys_set_water_hook(NULL); phys_set_boat_hook(NULL); g_bigo.sea.on = 0;
-    phys_set_solid_hooks(NULL, NULL); witness_ai_set_solid_hook(NULL); witness_ai_set_hide(NULL); bigo_cars_solid(NULL, NULL);
+    phys_set_solid_hooks(NULL, NULL); witness_ai_set_solid_hook(NULL); witness_ai_set_hide(NULL); bigo_cars_solid(NULL, NULL); bigo_campus_solid(NULL, NULL);
     phys_set_vehicle_bump_fn(NULL);
     race_client_street_audio(NULL, 0);
     local_state.players[0].in_vehicle = 0; local_state.players[0].vehicle_type = VEH_NONE;
@@ -5299,7 +5306,7 @@ static int lobby_start_bigo_city(unsigned seed, int story) {
     g_bigo_active = 1;
     phys_set_vehicle_bump_fn(bigo_bump_hook);     /* the cars ride over what they knocked down */
     bigo_sea_begin(&g_bigo, &g_bigo_city); phys_set_water_hook(bigo_sea_body); phys_set_boat_hook(bigo_sea_boat);
-    bigo_cars_solid(&g_bigo, &local_state); phys_set_solid_hooks(bigo_cars_solid_ray, bigo_cars_solid_push); witness_ai_set_solid_hook(bigo_cars_solid_ray); witness_ai_set_hide(cover_for_men()); bigo_raptors_feel(phys_solid_ray); bigo_sharks_feel(phys_solid_ray); bigo_squad_feel(phys_solid_ray); bigo_heli_feel(phys_solid_ray);      /* a parked car is a thing like any other */
+    bigo_cars_solid(&g_bigo, &local_state); bigo_campus_solid(&g_bigo.campus, &g_bigo_city); phys_set_solid_hooks(bigo_cars_solid_ray, bigo_solid_push); witness_ai_set_solid_hook(bigo_cars_solid_ray); witness_ai_set_hide(cover_for_men()); bigo_raptors_feel(phys_solid_ray); bigo_sharks_feel(phys_solid_ray); bigo_squad_feel(phys_solid_ray); bigo_heli_feel(phys_solid_ray);      /* a parked car is a thing like any other */
     witness_ai_set_floor_hook(bigo_floor_hook);   /* the director spawns on the terraced streets, not at y = 0 */
     witness_ai_set_route_hook(bigo_route_hook);   /* ...and the horde comes along them, up the ramps */
     witness_ai_set_kill_memory_ms((unsigned)bigo_director_kill_memory_ms());   /* a cleared street refills: waves */
@@ -5515,6 +5522,8 @@ static void bigo_frame_heard(unsigned now_ms, int shots_were, int packs_were) {
         if (q->map_ms != map_) { map_ = q->map_ms; if (map_ && now_ms - map_ < 400u) { audio_play_tone(880, 90, 0.16f); audio_play_tone(1320, 170, 0.14f); } }
     }
     {   static unsigned heard;           /* the guards at the office */
+        static unsigned heard2;     /* and the university's */
+        if (g_bigo.campus.on && g_bigo.campus.shot_ms != heard2) { heard2 = g_bigo.campus.shot_ms; const PlayerState *lp = &local_state.players[0]; if (heard2) audio_play_weapon(WPN_MAGNUM, g_bigo.campus.shot_x, g_bigo.campus.shot_y, g_bigo.campus.shot_z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f); }
         if ((g_bigo.office.on || bigo_counsel_away(&g_bigo)) && g_bigo.office.shot_ms != heard) { heard = g_bigo.office.shot_ms; const PlayerState *lp = &local_state.players[0]; if (heard) audio_play_weapon(WPN_MAGNUM, g_bigo.office.shot_x, g_bigo.office.shot_y, g_bigo.office.shot_z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f); }
     }
     if (g_bigo.men_shots != shots_were) {   /* The Men's guns, from where they stand */
@@ -5820,6 +5829,13 @@ static void bigo_frame(unsigned now_ms) {
             shown = g_bigo.start_ms; bigo_cars_show(&g_bigo, &local_state, &g_bigo_city, cp->x, cp->z, cp->yaw, ahead, turn, only); if (only >= 0 && paint >= 0) local_state.buggies[only].livery = paint + 2;
         }
     }
+    {   /* SHANKPIT_CAMPUS_TOUR="u,v,y,yaw[,pitch];..." (a debug view): Newell University from one place after the other, SHANKPIT_CAMPUS_TOUR_MS each (1500); u, v, y are its own (bigo_campus.h) */
+        static unsigned from = 0; static int at_was = -1; const char *want = getenv("SHANKPIT_CAMPUS_TOUR"), *each = getenv("SHANKPIT_CAMPUS_TOUR_MS"); const BigoCampus *cq = want ? bigo_campus(&g_bigo_city) : NULL;
+        if (cq && g_bigo.phase == BIGO_PHASE_PLAY) {
+            if (!from) from = now_ms; int stop = (int)((now_ms - from) / (unsigned)(each ? atoi(each) : 1500)); const char *w = want; for (int k = 0; k < stop && w; k++) { w = strchr(w, ';'); if (w) w++; } float tu, tv, ty, tyaw, tp = 0;
+            if (w && stop != at_was && sscanf(w, "%f,%f,%f,%f,%f", &tu, &tv, &ty, &tyaw, &tp) >= 4) { PlayerState *tpl = &local_state.players[0]; float x, z; at_was = stop; bigo_campus_at(cq, tu, tv, &x, &z); tpl->x = x; tpl->z = z; tpl->y = bigo_campus_y(&g_bigo_city) + ty + 0.3f; tpl->vx = tpl->vy = tpl->vz = 0; tpl->yaw = cam_yaw = norm_yaw_deg(tyaw + 90.0f * (float)cq->turn); cam_pitch = tpl->pitch = tp; }
+        }
+    }
     {   /* SHANKPIT_BIGO_KERBS=n[,far] (a debug view): the n-th thing along the kerbs to get behind, with you in the street before it. far: so far off, and two of The Men there */
         static unsigned shown = 0; PlayerState *kp = &local_state.players[0]; const char *want = getenv("SHANKPIT_BIGO_KERBS");
         if (g_bigo.phase == BIGO_PHASE_PLAY && want && shown != g_bigo.start_ms && now_ms - g_bigo.start_ms > 300u) {
@@ -5930,7 +5946,7 @@ static void bigo_frame(unsigned now_ms) {
             }
         }
     }
-    if (g_bigo.phase == BIGO_PHASE_PLAY && bigo_city_needs_refresh(&g_bigo_city, h->x, h->z))
+    if (g_bigo.phase == BIGO_PHASE_PLAY && (bigo_city_needs_refresh(&g_bigo_city, h->x, h->z) || bigo_campus_needs(&g_bigo_city, h->x, h->y, h->z)))
         bigo_city_apply(h->x, h->z, 1);
 }
 
@@ -5967,9 +5983,19 @@ static void bigo_taxi_show(const BuggyState *b, float *fwd, float *steer) {
 static void setup_lobby_2d();
 static Uint32 g_bigo_cards_ms = 0;       /* the cards on the screen, or the end of the run, came up then; 0: neither */
 static int bigo_choosing(void) { return g_bigo_active && !g_tape.on && (g_bigo.phase == BIGO_PHASE_DRAFT || g_bigo.phase == BIGO_PHASE_OFFER || g_bigo.phase == BIGO_PHASE_SHOP); }
+static int g_story_e;      /* (story_host.h) */
+/* the university's: a storey, in its lift; what they sell, at its counters; its gold */
+static int campus_key(SDL_Keycode k) {
+    unsigned now = SDL_GetTicks(); const PlayerState *lp = &local_state.players[0]; if (g_paused || g_bigo.phase != BIGO_PHASE_PLAY || !g_bigo.campus.on || lp->in_vehicle) return 0;
+    int n = k >= SDLK_1 && k <= SDLK_9 ? (int)(k - SDLK_1) : k >= SDLK_KP_1 && k <= SDLK_KP_9 ? (int)(k - SDLK_KP_1) : -1;
+    if (g_bigo.campus.riding && n >= 0) { if (bigo_campus_lift_go(&g_bigo, g_bigo.campus.riding - 1, n, now)) audio_play_taxi(1, lp->x, lp->y, lp->z, lp->x, lp->y, lp->z, 0.0f); return 1; }
+    if (k != SDLK_e) return 0;
+    int got = bigo_campus_use(&g_bigo, &local_state, now); if (got) { g_story_e = 1; audio_play_taxi(got > 0 ? 2 : 4, lp->x, lp->y, lp->z, lp->x, lp->y, lp->z, 0.0f); } return got != 0;
+}
 static int bigo_key(SDL_Keycode k) {
     if (!g_bigo_active) return 0;
     if (g_tape.on) return tape_play_key(k);
+    if (campus_key(k)) return 1;
     if (g_bigo.story.on) return story_key(k);
     unsigned now = SDL_GetTicks();
     if (bigo_choosing()) {
@@ -8018,6 +8044,7 @@ void draw_grid() {
 #include "city_icon.h"
 #include "city_water.h"
 #include "city_isles.h"
+#include "campus_draw.h"
 
 int bigo_pane_tint(int);      /* PARENA bigo_city_rules.prn */
 /* The city's boxes, put by as they come and drawn a texture at a time. (They were a matrix, a texture and a glBegin each: two and a half
@@ -8518,7 +8545,7 @@ void draw_map(const RetroLightingState *lighting) {
         const Box *b = &map_geo[shiny[k]]; int mi = g_custom_level_material_idx[shiny[k]]; if (mi < 0 || mi >= g_custom_level_material_count) continue;
         draw_material_specular_box(b->x, b->y, b->z, b->w, b->h, b->d, g_custom_level_material_specular[mi], g_custom_level_material_shininess[mi], material_mvp.m, material_light_dir, material_cam_pos);
     }
-    if (city_here()) { const float eye[3] = { rp->x, rp->y + EYE_HEIGHT, rp->z }; city_look_decor(lighting, eye); city_tall_draw(lighting, eye); city_lots_draw(lighting, eye); city_hoods_draw(lighting, eye); city_water_things(lighting, eye); city_isles_things(lighting, eye); city_props_draw(lighting, eye); city_isles_far(lighting, eye); city_icon_draw(lighting, eye); }
+    if (city_here()) { const float eye[3] = { rp->x, rp->y + EYE_HEIGHT, rp->z }; city_look_decor(lighting, eye); city_tall_draw(lighting, eye); city_lots_draw(lighting, eye); city_hoods_draw(lighting, eye); city_water_things(lighting, eye); city_isles_things(lighting, eye); city_props_draw(lighting, eye); city_isles_far(lighting, eye); city_icon_draw(lighting, eye); campus_draw(lighting, eye); }
 
     /* SHADER_GLASS boxes collected above: farthest first (simple painter's sort on centre
        distance to the camera), alpha-blended, depth-write off. GL state is the stock fixed-
@@ -23174,7 +23201,7 @@ int main(int argc, char* argv[]) {
                 }
                 local_state.players[0].in_use = input_use;
                 {   PlayerState *me = &local_state.players[0];      /* cover and climbing (cover.c): everywhere you are on your feet in a game of your own */
-                    me->in_cover = input_cover; me->cover.can = local_state.game_mode != MODE_TYLER || g_tyler_scene == TYLER_SCENE_CONSTRUCT; me->cover.thumb = COVER_THUMB; if (!g_phys_cover_hook) { phys_set_cover_hook(cover_tick); phys_set_run_hook(cover_run); } }
+                    me->in_cover = input_cover; me->cover.can = local_state.game_mode != MODE_TYLER || g_tyler_scene == TYLER_SCENE_CONSTRUCT; me->cover.thumb = COVER_THUMB; if (!g_phys_cover_hook) { phys_set_cover_hook(cover_tick); phys_set_run_hook(bigo_run_pace); } }
                 local_state.players[0].in_pheromone = input_pheromone ||
                                                       kit_pulse_take(KIT_ITEM_PHEROMONE, SDL_GetTicks());
                 /* The six VEHICLE gadgets (packages/common/kit.h -> vehicle_call.h). One pulse = one

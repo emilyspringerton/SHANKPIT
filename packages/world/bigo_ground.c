@@ -5,6 +5,7 @@
 #include "bigo_hoods.h"
 #include "bigo_offices.h"
 #include "bigo_water.h"
+#include "bigo_campus.h"
 
 #include <math.h>
 #include <string.h>
@@ -68,6 +69,7 @@ static float low_park(const BigoCity *c, int cx, int cz) {
 static Cross *settled(const BigoCity *c, int i, int j) {
     Cross *q = cross(c, i, j);
     if (!q->set_ok && ((c->coast && i >= c->coast) || (c->canal && bigo_highway(c, i)))) { q->set = (float)(c->coast ? water_quay_cu() : water_canal_quay_cu()) * 0.01f; q->level = 1; q->set_ok = 1; }      /* a quay is level */
+    if (!q->set_ok) for (int k = 0; k < 4; k++) if (bigo_campus_block(c, i - (k & 1), j - (k >> 1))) { const BigoCampus *u = bigo_campus(c); q->set = low(c, u->cx, u->cz); q->level = 2; q->set_ok = 1; break; }      /* the university lies as low as it can, whatever is next to it */
     if (!q->set_ok) {
         int p = bigo_city_district_period(), keep = 1001; float y = raw(c, i, j), r = y;
         for (int k = 0; k < 4; k++) {
@@ -92,6 +94,7 @@ float bigo_city_intersection_y(const BigoCity *c, int i, int j) {
         }
         q = cross(c, i, j);
         q->y = y > up ? y : up; q->y_ok = 1;
+        if (settled(c, i, j)->level == 2) { float set = settled(c, i, j)->set; q = cross(c, i, j); q->y = set; }
     }
     return q->y;
 }
@@ -213,7 +216,7 @@ static void frame_pad(BigoPad *p, const BigoFrame *f, float u0, float u1, float 
 }
 int bigo_block_pads(const BigoCity *c, int bx, int bz, BigoPad *out) {
     int plan = bigo_block_plan_of(c, bx, bz), n = 0;
-    if (plan == BIGO_PLAN_SEA) return 0;
+    if (plan == BIGO_PLAN_SEA || plan == BIGO_PLAN_CAMPUS) return 0;
     if (plan == BIGO_PLAN_HOUSES) {
         BigoHouse q[BIGO_HOUSES_MAX]; int k = bigo_block_houses(c, bx, bz, q);
         for (int i = 0; i < k; i++) {
@@ -293,6 +296,9 @@ const float *bigo_ground_tile(const BigoCity *c, int bx, int bz) {
     for (int side = 0; side < 2; side++) if (bigo_highway(c, bx + side)) for (int gz = 0; gz <= N; gz++) {      /* dig the highway: straight down, a cell wide */
         float down = bigo_highway_sunk(c, bx + side, bz, (float)gz * CELL);
         for (int k = 0; k * CELL <= BIGO_TRENCH; k++) t->h[gz * (N + 1) + (side ? N - k : k)] = (side ? w1[gz] : w0[gz]) - down;
+    }
+    if (bigo_campus_block(c, bx, bz)) {      /* the vault under the university, and its lake: straight down, a cell wide */
+        const BigoCampus *q = bigo_campus(c); for (int gz = 0; gz <= N; gz++) for (int gx = 0; gx <= N; gx++) t->h[gz * (N + 1) + gx] -= bigo_campus_dug(q, X + (float)gx * CELL, Z + (float)gz * CELL);
     }
     t->key = c->key; t->bx = bx; t->bz = bz; t->ok = 1;
     return t->h;

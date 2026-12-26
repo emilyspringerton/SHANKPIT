@@ -1,0 +1,75 @@
+# NEWELL UNIVERSITY
+
+Founder, 2026-12-26: "we want a science center GF alread implemented it but you can make it even better more art, more dining facilities,
+coffee shops, basically like a university campus", and of the building itself: "run wild with your imagination like john wick 3 hotel crazy
+art level of facility with working elevators and offices and a gaming lounge it should basically be like a fancy hotel but its not its a
+science facility". In its basement "theres like an ips light close to a hps light and some of the walls you can slide under".
+
+It is in STORY's city, two blocks north of your house, and in nearly every city of ARCADE (478 of 480 tried), next to where you start. One
+place, three blocks by three, turned four ways. Status: built and walked in the Linux client and in tests; not seen on a tablet, on Windows
+or on a real graphics card by whoever wrote this.
+
+## What is there
+
+| House | Storeys | What is in it |
+| --- | --- | --- |
+| THE HELIX | 9 and the vault | The big one, behind a lake with a bridge. An atrium up all of it with a DNA helix that turns; two glass lifts. LOBBY, GALLERY, LABORATORIES, LECTURES, FACULTY, GAMING LOUNGE, THE RING (an accelerator), SKY ROOM, GLASS ROOM |
+| THE LIBRARY | 3 | Reading room with a globe, stacks round a well, rare books |
+| THE REFECTORY | 2 | Long tables under a roof of beams, five counters, a bar on the gallery |
+| THE HALL OF LIFE | 2 | A forest and a wall of sea, with a shark in it; tea in the trees |
+| THE OBSERVATORY | 2 | A pendulum, the telescope |
+| THE ARTS | 2 | Pictures, and music and clay |
+| THE UNION | 2 | A food court of five counters, arcade machines, a dance floor |
+| THE KIOSK, THE ICE HOUSE | 1 | Coffee and ice cream by the lake |
+
+Twenty-two counters of eight kinds: HALF-LIFE COFFEE, STRING THEORY NOODLES, BUNSEN BURGERS, ABSOLUTE ZERO, PRIMORDIAL SOUP, THE STEEP CURVE,
+THE EVENT HORIZON and PI. **E** in front of one when somebody is behind it. In STORY it costs $4 to $12, in ARCADE nothing, and one
+of each every 25 seconds. Food gives health, tea and strong things shield, coffee and tea make you faster for 20 to 60 seconds.
+
+**Art:** 25 pictures and 14 sculptures, all of them drawn by the game's own code (`campus_art.c`, `campus_front.c`): automata, attractors,
+tilings, spectra, fields. None is copied from anything. Outside, a walk with the 118 elements set in the ground.
+
+**Lifts:** walk up and one comes. Inside, the panel: 1 to 9, or a finger on it. The gate is shut when the car is elsewhere.
+
+**The vault** is under the Helix, down the stairs. One side is lit by sodium, the other by a white panel, and there are walls that stop short of the
+floor: slide. Six stacks of gold, $750 each in STORY (ARCADE: 40 biomatter), each a wrench more, two at least. It is filled up again
+after a week. Four guards (and two in the lobby) let you walk about. Take gold, hurt one of them or fire down there, and for forty seconds they
+shoot: standing still in the middle of them costs half of what you have in twelve seconds, running and sliding less. They shoot the dead at any time.
+
+**Glass** on the storey you are on breaks when it is shot.
+
+## The people
+
+Forty at most, dealt out over 1,602 places to sit, stand or work by the hour: a lecture every hour from nine to five, lunch from a quarter to twelve, the library
+and the lounge in the evening, hardly anybody at night but the guards. They are the city's own citizens (`bigo_people`), they walk by the floor
+plans, on stairs too, and two never take one chair. They run from the dead and from shots, are bitten, and get up again. The dead come after you
+through the doors and up the stairs: under half a minute from the lawn to the third floor of the Helix.
+
+## How it is made
+
+- **Plans** are letters in `stdlib/shankpit/bigo_campus_plans.prn` (PARENA), 25 floors in cells of 4 units, one letter a cell: walls, glass, doors,
+  walls to slide under, stairs, seats, shelves, counters. `tools/campus_plans.py` in PARENA drafts them; `show <house> <storey>` prints one.
+  Boxes, picture, seats and the way for whoever walks all come out of the same letters, so they cannot disagree.
+- **Numbers and names:** `bigo_campus_rules.prn`, `bigo_campus_folk_rules.prn`; `scripts/gen_bigo_campus_rules.sh`.
+- `packages/world/bigo_campus.{h,c}`: where it lies, its boxes. An engine level has 2,048 at most, so only the storey you are on has furniture and
+  breaking glass; the ones over and under it have walls, every one below you a floor, stairs and its outer walls. It is built again when you
+  change storeys. `bigo_campus_nav.c`: 44,828 nodes, a field of distances to one of them, `bigo_campus_route`.
+- `packages/simulation/bigo_campus_life.{h,c}`: people, lifts, counters, gold; `campus` in `BigoRun`.
+- `apps/lobby/src/campus_{art,mesh,front}.c`, `campus_draw.h`: 130,000 to 330,000 triangles in vertex buffers where there are any
+  (`SHANKPIT_CAMPUS_ARRAYS=1` does without), the storey you are on and the ones beside it. **GEOMETRY: SIMPLE** draws only yours.
+  `bigo_campus_draw.c`: the lift's panel, the counters.
+- **The way of the dead:** the route hook of `witness_ai.h` may answer 2: "the whole line to there is clear for a body". Then they walk it as it is
+  and do not feel for walls, which is what stopped them at door posts and at the foot of stairs.
+- Runs recorded before this play in their city as it was (the tape's head says `campus 1` since).
+
+## Checks
+
+`make test-bigo-campus` (418,451: every place to stand can be reached, level ground, room for the boxes in 480 cities, 39 ways walked with the real
+physics) and `make test-bigo-campus-life` (the hours, 40 lift rides, every counter, the gold, and that the dead find you in six places).
+To look at it: `SHANKPIT_CAMPUS_TOUR="u,v,y,yaw[,pitch];..."` puts you in one place after another (`SHANKPIT_CAMPUS_TOUR_MS` each),
+`SHANKPIT_CAMPUS_STATS=1` says what it drew.
+
+## Not there
+
+The people at the university are not on a run's tape: in a recording you see the place, and people of its own in it. Nobody plays the machines with
+you. Nothing is taught that you can learn.

@@ -314,7 +314,9 @@ void bigo_story_start(BigoRun *r, ServerState *s, const BigoCity *city, const ch
             else if (!strcmp(key, "fares")) t->fares = i;
             else if (!strcmp(key, "deaths")) t->deaths = i;
             else if (!strcmp(key, "hunted")) t->hunted = i > 5 ? 5 : i;
-            else if (!strcmp(key, "did")) t->did = i & 63;
+            else if (!strcmp(key, "did")) t->did = i & 127;
+            else if (!strcmp(key, "gold")) t->gold = (unsigned)i & 63u;
+            else if (!strcmp(key, "goldday")) t->gold_day = i;
             else if (!strcmp(key, "dug")) { if (r->isles.dug_n < BIGO_DUG_MAX) r->isles.dug[r->isles.dug_n++] = v; }
             else if (!strcmp(key, "job")) t->job.next = i < job_count() ? i : job_count();
             else if (!strcmp(key, "jobday")) t->job.day = i > 99999 ? 0 : i;
@@ -336,8 +338,8 @@ void bigo_story_start(BigoRun *r, ServerState *s, const BigoCity *city, const ch
 
 int bigo_story_save(const BigoRun *r, const ServerState *s, char *out, int n) {
     const BigoStory *t = &r->story;
-    int w = snprintf(out, (size_t)n, "story 1\nmoney %d\nowns %u\nday %d\nminute %d\nfares %d\ndeaths %d\nhunted %d\nlegend %d\ndid %d\ncar %d\npaint %d\njob %d\njobday %d\n", t->money, t->owns, t->day,
-                     day_night_clock_minute_of_day(&s->story_clock), t->fares, t->deaths, t->hunted, r->legend, t->did, t->own_kind, t->own_livery, t->job.next, t->job.day);
+    int w = snprintf(out, (size_t)n, "story 1\nmoney %d\nowns %u\nday %d\nminute %d\nfares %d\ndeaths %d\nhunted %d\nlegend %d\ndid %d\ngold %u\ngoldday %d\ncar %d\npaint %d\njob %d\njobday %d\n", t->money, t->owns, t->day,
+                     day_night_clock_minute_of_day(&s->story_clock), t->fares, t->deaths, t->hunted, r->legend, t->did, t->gold, t->gold_day, t->own_kind, t->own_livery, t->job.next, t->job.day);
     for (int k = 0; k < r->isles.dug_n && k < BIGO_DUG_MAX && w > 0 && w < n; k++) w += snprintf(out + w, (size_t)(n - w), "dug %u\n", r->isles.dug[k]);
     if (t->job.next == BIGO_COUNSEL_JOB && t->counsel.stage >= BIGO_GUNN_WANTS && w > 0 && w < n) w += snprintf(out + w, (size_t)(n - w), "gunn %d\n", t->counsel.stage);
     if (r->raptors.loose && w > 0 && w < n) w += snprintf(out + w, (size_t)(n - w), "raptors %d\n", r->raptors.packs + 1);

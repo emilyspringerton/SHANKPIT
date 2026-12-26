@@ -252,7 +252,9 @@ typedef int (*WitnessFloorFn)(float x, float z, float *y);
 void witness_ai_set_floor_hook(WitnessFloorFn fn);
 /* Route hook (optional, same level): a chasing zombie at (fx, fz) bound for (tx, tz) asks the host where to head next;
  * 1 + (*wx, *wz) for a waypoint, 0 to go straight. BIG_O's city answers with the next crossing along its streets (every
- * street is flat or one ramp, so the street grid is always a way up a terrace). Unset: straight at the target, as ever. */
+ * street is flat or one ramp, so the street grid is always a way up a terrace). Unset: straight at the target, as ever.
+ * 2: a waypoint again, and the whole line to it is known to be clear for a body (indoors: doors, stairs, between tables): it
+ * is walked as it is, without feeling for walls on the way. */
 typedef int (*WitnessRouteFn)(float fx, float fy, float fz, float tx, float tz, float *wx, float *wz);
 void witness_ai_set_route_hook(WitnessRouteFn fn);
 /* Foe hook (optional): is there something that is not in a player slot this zombie would rather fight than what it is after?

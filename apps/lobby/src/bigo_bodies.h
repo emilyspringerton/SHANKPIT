@@ -23,7 +23,8 @@ enum { BIGO_BODY_MEN = 0,                 /* dark suit, white shirt, hat and gla
        BIGO_BODY_COUNT };
 
 #define BIGO_BODY_FOLK (MAX_CLIENTS + 32 + 10 + 1)  /* from here on: people at work (bigo_office.h) */
-#define BIGO_BODY_IDS (BIGO_BODY_FOLK + 40)         /* the players, your own horde (bigo_run.h's clones), who waits for a taxi (its fares), who waits for you (STORY), and them */
+#define BIGO_BODY_CAMPUS (BIGO_BODY_FOLK + 40)      /* and at the university (bigo_campus_life.h) */
+#define BIGO_BODY_IDS (BIGO_BODY_CAMPUS + 40)         /* the players, your own horde (bigo_run.h's clones), who waits for a taxi (its fares), who waits for you (STORY), and them */
 enum { BIGO_HOLDS_NOTHING = 0, BIGO_HOLDS_CUP, BIGO_HOLDS_PAPERS, BIGO_HOLDS_PISTOL, BIGO_HOLDS_CASE };
 typedef struct {
     int id;                    /* whose legs these are (0..BIGO_BODY_IDS-1): the walk is kept per body */

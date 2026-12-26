@@ -1,4 +1,5 @@
 /* bigo_traffic.c -- see bigo_traffic.h. PARENA stdlib/shankpit/story_rules.prn -> story_rules.c */
+#include "../world/bigo_campus.h"
 #include "bigo_run.h"
 #include "../world/bigo_ground.h"
 #include "witness_ai.h"
@@ -29,7 +30,7 @@ static void street_at(const BigoCity *c, const BigoDriver *d, float x, float z, 
     *right = (x - X) * -(float)d->hz + (z - Z) * (float)d->hx;
 }
 /* does anybody drive down that street from crossing (i, j)? Not down an alley */
-static int drives(const BigoCity *c, int i, int j, int hx, int hz) { (void)hz; return bigo_street_tier(c, hx ? 0 : 1, hx ? j : i) > 0; }
+static int drives(const BigoCity *c, int i, int j, int hx, int hz) { if (bigo_campus_mall(c, hx ? 0 : 1, hx < 0 ? i - 1 : i, hz < 0 ? j - 1 : j)) return 0; return bigo_street_tier(c, hx ? 0 : 1, hx ? j : i) > 0; }
 /* how far right of the middle they keep: it goes with how wide the street is */
 static float keeps(const BigoCity *c, const BigoDriver *d) { float half = bigo_street_half(c, d->hx ? 0 : 1, d->hx ? d->j : d->i), r = (float)traffic_lane_cu() * 0.01f * half / 14.0f; return r > 9.0f ? 9.0f : r; }
 static int free_slot(const ServerState *s) { for (int i = MAX_CLIENTS - 1; i > 0; i--) if (!s->players[i].active) return i; return 0; }
@@ -110,6 +111,10 @@ static void drive(BigoRun *r, ServerState *s, const BigoCity *c, int k, int ms, 
     if (!d->turn && along > P * 0.4f) {      /* which way at the next one. Nobody turns off a bridge, or onto the highway */
         int want = traffic_turn((int)(roll(q) % 100u)), onto = d->hx && bigo_highway(c, ni), side = (bigo_highway(c, ni) && !d->hz) || bigo_street_tier(c, d->hx ? 1 : 0, d->hx ? ni : nj) == 0;
         d->turn = onto || side ? 1 : want + 1;
+        if (bigo_campus(c)) {      /* the university's walks are nobody's road: whichever way there is (1 on, 2 right, 3 left) */
+            int go[4]; for (int t = 1; t <= 3; t++) { int hx = t == 1 ? d->hx : t == 2 ? -d->hz : d->hz, hz = t == 1 ? d->hz : t == 2 ? d->hx : -d->hx; go[t] = drives(c, ni, nj, hx, hz) && !(hz && t > 1 && bigo_highway(c, ni)); }
+            if (!go[d->turn]) d->turn = go[1] ? 1 : go[2] ? 2 : go[3] ? 3 : 1;
+        }
     }
     float leave = d->turn == 2 ? P - half + 3.0f : d->turn == 3 ? P - 4.0f : P;
     if (d->turn && along >= leave) {

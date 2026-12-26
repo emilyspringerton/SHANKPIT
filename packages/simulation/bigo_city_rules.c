@@ -196,7 +196,11 @@ int bigo_hill_keep_pm(int district __attribute__((unused))) {
     if ((district == 11)) {
     return 300;
     } else {
+    if ((district == 14)) {
+    return 0;
+    } else {
     return 1000;
+    }
     }
     }
     }
@@ -493,7 +497,7 @@ int bigo_prop_lamp_gap(void) {
 }
 
 int bigo_prop_poles(int district __attribute__((unused))) {
-    return ((district == 0) ? 0 : ((district == 3) ? 0 : ((district == 4) ? 0 : 1)));
+    return ((district == 0) ? 0 : ((district == 3) ? 0 : ((district == 4) ? 0 : ((district == 14) ? 0 : 1))));
 }
 
 int bigo_prop_poles_street(void) {
@@ -1418,7 +1422,11 @@ int bigo_kind_keep_pm(int kind __attribute__((unused)), int district __attribute
     if ((district == 8)) {
     return 800;
     } else {
+    if ((district == 14)) {
+    return 0;
+    } else {
     return 1000;
+    }
     }
     }
     }

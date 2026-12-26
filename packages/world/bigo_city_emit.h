@@ -18,7 +18,7 @@ typedef struct { LevelBox b; float reach; } CityDetail;
 typedef struct {
     BigoCity *c;
     CustomLevelData *lvl;
-    int mat_concrete, mat_brick, mat_glass, mat_metal, mat_wood, mat_plaster, mat_light, mat_bark, mat_boards, mat_shingle, mat_pump, mat_stucco, mat_rowbrick, mat_rowplain, mat_tower, mat_deck, mat_pane, mat_planks;
+    int mat_concrete, mat_brick, mat_glass, mat_metal, mat_wood, mat_plaster, mat_light, mat_bark, mat_boards, mat_shingle, mat_pump, mat_stucco, mat_rowbrick, mat_rowplain, mat_tower, mat_deck, mat_pane, mat_planks, mat_campus;
     Founder *founders;
     int founder_count;
     CityDetail *details;
@@ -38,6 +38,7 @@ void bigo_emit_hood(Emit *e, int bx, int bz, int near_);      /* bigo_hoods.c: o
 void bigo_emit_office(Emit *e, int bx, int bz, int near_);    /* bigo_offices.c */
 void bigo_emit_shore(Emit *e, int bx, int bz);                /* bigo_water.c */
 void bigo_emit_canal(Emit *e, int i, int j);
+void bigo_emit_campus(Emit *e, int bx, int bz);               /* bigo_campus.c: what of the university has its middle in that block */
 void bigo_emit_isles(Emit *e, int bx, int bz);                /* bigo_isles.c: the island whose middle is in that block */
 #include "bigo_lots.h"
 /* bigo_lots.c's own tools. A box in a frame: its middle at (u, v), its foot y over the ground; reach > 0: a detail, that far */

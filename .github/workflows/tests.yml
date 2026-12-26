@@ -153,6 +153,10 @@ jobs:
           # them, where every line anybody walks is checked against the real boxes in every kind of city
           make test-bigo-people
           make test-bigo-office
+          # NEWELL UNIVERSITY: 25 floors where every place can be reached, on level ground, with room for its boxes in every kind of city, walked with
+          # the real physics; its hours, its lifts, its counters, the vault, and that the dead find you there (ASan+UBSan)
+          make test-bigo-campus
+          make test-bigo-campus-life
           # the sea at the edge of the city and the canals through it: the shore, piers, bridges and steps against the real boxes, one
           # wave for the eyes, the hull and the feet, swimming, a boat, the dead and a car in it (ASan+UBSan)
           make check-bigo-water-rules

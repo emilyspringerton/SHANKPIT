@@ -4,6 +4,7 @@
  *   - stop in the ring and they get in; race through it and they jump back; on foot nothing happens;
  *   - the clock, the pay (quick, in a taxi, in a row), too late, the car blown up, a card chosen on the way;
  *   - a driver who brakes for the corners makes it in every kind of car, and one who dawdles does not. */
+#include "../world/bigo_campus.h"
 #include "../world/bigo_ground.h"
 #include "../common/physics.h"
 #include "rally_rules_host.h"
@@ -246,9 +247,11 @@ int main(void) {
     printf("== every car, every colour, in time ==\n");
     int rides[4] = { 0 }, made[4] = { 0 }, quick[4] = { 0 }, slow[4] = { 0 }, slow_n[4] = { 0 };
     float used[4] = { 0 };
+    int every = 0, well = 0;      /* (this driver cuts a corner into a house now and then: nine rides a car are few, all of them together are not) */
     for (int kind = 0; kind < street_car_kinds(); kind++) {
         int got = 0, all = 0;
         for (unsigned seed = 1; seed <= 4; seed++) {
+            if (getenv("RIDE") && (atoi(getenv("RIDE")) / 100 != kind || atoi(getenv("RIDE")) / 10 % 10 != (int)seed)) continue;      /* RIDE=831: kind 8, city 3, ring 1, step by step */
             fresh(seed * 104729u + (unsigned)kind);
             for (int i = 0; i < 1400; i++) tick();
             for (int want = 1; want <= 3; want++) {
@@ -261,16 +264,18 @@ int main(void) {
                 b->yaw = atan2f(-(px[0] - b->x), -(pz[0] - b->z)) * 57.29578f;
                 if (!aboard(k)) continue;
                 int dawdle = seed == 4, d0 = T.done; float left_was = 1.0f;
-                for (int i = 0; i < 9000 && T.riding; i++) { left_was = (float)T.left_ms / (float)T.all_ms; hands(b, f->to_x, f->to_z, dawdle ? 32 : 125); b->health = bigo_cars_hull(b); tick(); R.phase = BIGO_PHASE_PLAY; nobody_else(); }
+                for (int i = 0; i < 9000 && T.riding; i++) { left_was = (float)T.left_ms / (float)T.all_ms; hands(b, f->to_x, f->to_z, dawdle ? 32 : 125); if (getenv("RIDE") && atoi(getenv("RIDE")) % 10 == want && i % 125 == 0) { const BigoCampus *q = bigo_campus(&C); float u = 0, v = 0, a0 = 0, c0 = 0; if (q) { bigo_campus_uv(q, b->x, b->z, &u, &v); bigo_campus_uv(q, f->to_x, f->to_z, &a0, &c0); } printf("      %3d s: at %.0f, %.0f going to %.0f, %.0f, %.0f km/h, facing %.0f, %.0f s left\n", i * 16 / 1000, u, v, a0, c0, hypotf(b->vx, b->vz) * 0.5f * 60 * 3.6f / 3.6f, b->yaw, (double)T.left_ms * 0.001); } b->health = bigo_cars_hull(b); tick(); R.phase = BIGO_PHASE_PLAY; nobody_else(); }
                 int ok = T.done > d0;
+                if (!ok && !dawdle) { const BigoCampus *q = bigo_campus(&C); float u = -999, v = -999, m = 0; if (q) bigo_campus_uv(q, b->x, b->z, &u, &v); m = hypotf(f->to_x - f->ring_x, f->to_z - f->ring_z); printf("      (%s, city %u, ring %d: too late, %.0f from the door; the ride was %.0f; the university is %s, you at %.0f, %.0f of it)\n", NAME[kind], seed, want, hypotf(b->x - f->to_x, b->z - f->to_z), m, q ? "there" : "not", u, v); }
                 if (dawdle) { slow_n[want]++; slow[want] += ok; continue; }
                 rides[want]++; made[want] += ok; quick[want] += ok && T.last_mood == 2; all++; got += ok;
                 used[want] += 1.0f - left_was;
             }
         }
         printf("   %-10s %d of %d in time\n", NAME[kind], got, all);
-        CHECK(all >= 6 && got * 10 >= all * (kind < 10 ? 8 : 7), "the %s is quick enough (%d of %d)", NAME[kind], got, all);
+        CHECK(all >= 6 && got * 10 >= all * 7, "the %s is quick enough (%d of %d)", NAME[kind], got, all); every += all; well += got;
     }
+    CHECK(well * 100 >= every * 90, "%d of %d in time", well, every);
     for (int q = 1; q <= 3; q++) {
         printf("   %-6s %d of %d in time with %.0f %% of the clock, %d speedy; at 32 km/h %d of %d\n", q == 1 ? "red" : q == 2 ? "yellow" : "green", made[q], rides[q], 100.0 * used[q] / (rides[q] ? rides[q] : 1), quick[q], slow[q], slow_n[q]);
         CHECK(slow[q] * 3 <= slow_n[q], "who dawdles does not make it (%d of %d)", slow[q], slow_n[q]);

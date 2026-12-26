@@ -13,6 +13,7 @@
  *
  * Founder 2026-12-23: "can we add a few new cars?" -- a street has a car of some kind in it, by the seed and the neighbourhood: the rally car, a
  * hatchback, a taxi, a pickup, a van, a muscle car, and since 2026-12-25 the long ones (car_box: how big each is, and its trailer). What each is like is PARENA street_car_rules.prn. */
+#include "../world/bigo_campus.h"
 #include "bigo_run.h"
 #include "witness_ai.h"
 #include "../world/bigo_lots.h"
@@ -706,6 +707,7 @@ static void park_streets(BigoCars *c, ServerState *s, const BigoCity *city, unsi
                 float x = (float)i * P + (axis ? side : a), z = (float)j * P + (axis ? a : side), y;
                 bigo_street_bend_to(city, &x, &z);
                 if (axis && city->canal && bigo_highway(city, i)) continue;
+                if (bigo_campus_mall(city, axis, i, j)) continue;
                 if (axis && bigo_highway(city, i)) { x = (float)i * P + (hh & 0x100u ? 8.6f : -8.6f); z = (float)j * P + P * 0.5f; }      /* left on the highway's hard shoulder */
                 float dx = x - h->x, dz = z - h->z, d2 = dx * dx + dz * dz;
                 if (d2 > 260.0f * 260.0f || (c->opened && d2 < 90.0f * 90.0f)) continue;   /* none pops up beside you */

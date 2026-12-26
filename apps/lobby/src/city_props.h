@@ -273,7 +273,7 @@ static void city_props_draw(const RetroLightingState *lighting, const float *cam
     prop_begin(&L, cam);
     float night = city_night(&L);
     for (int i = 1; i < map_count && i <= g_custom_level_authored; i++) {
-        if (g_custom_level_hidden[i] || !city_look_is_bark(i)) continue;
+        if (g_custom_level_hidden[i] || !city_look_is_bark(i) || g_custom_level_material_name[g_custom_level_material_idx[i]][0] != 'b') continue;
         const Box *b = &map_geo[i]; float dx = b->x - cam[0], dz = b->z - cam[2]; if (!prop_seen(b->x, b->y + 8.0f, b->z, 20.0f)) continue;
         city_tree(b, geometry_far(sqrtf(dx * dx + dz * dz)));
     }

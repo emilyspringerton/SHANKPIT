@@ -156,7 +156,7 @@ int main(void) {
                 for (int g = 0; g < BIGO_GROUND_N * (BIGO_GROUND_N + 1); g++) { float d = fabsf(h[g] - h[g + BIGO_GROUND_N + 1]); if (d > wall) wall = d; }
             }
         }
-        int none = 0; for (int k = 0; k < BIGO_PLANS; k++) none += !plans[k] && k != BIGO_PLAN_SEA;
+        int none = 0; for (int k = 0; k < BIGO_PLANS; k++) none += !plans[k] && k != BIGO_PLAN_SEA && k != BIGO_PLAN_CAMPUS;
         CHECK(pads > 5000 && !none && off == 0, "%d levelled places (%d kinds of block missing), %d corners of them off", pads, none, off);
         CHECK(jumps == 0, "%d steps at the seams", jumps);
         CHECK(wall < 17.0f, "the ground jumps %.1f in one cell somewhere", wall);

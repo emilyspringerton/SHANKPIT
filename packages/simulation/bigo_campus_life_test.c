@@ -1,0 +1,141 @@
+/* bigo_campus_life_test.c -- `make test-bigo-campus-life`: NEWELL UNIVERSITY with people in it (bigo_campus_life.h), headless, in the real level.
+ *
+ *   - who is there by the hour, everywhere you might stand: seats fill at lunch, halls on the hour, hardly anybody at night; nobody in a wall, nobody
+ *     on somebody else's chair, nobody stuck on their way;
+ *   - a lift comes when you stand at its gate, takes you to every storey and lets you off; nobody falls into its shaft;
+ *   - a counter serves you, once, for money in STORY; the gold is worth something, and They mind;
+ *   - the dead find you on any floor, up the stairs, and whoever they bite gets up. */
+#include "../common/physics.h"
+#include "rally_rules_host.h"
+#include "local_game.h"
+#include "bigo_run.h"
+#include "../world/bigo_ground.h"
+#include "witness_ai.h"
+#include "day_night_clock.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+int g_shankpit_is_server = 0, g_story_cutscene_done = 0, g_story_outro_requested = 0;
+int story_city(void); int bigo_director_kill_memory_ms(void); int campus_shop_price(int); int campus_shops(void);
+static int g_fail, g_checks;
+#define CHECK(c, ...) do { g_checks++; if (!(c)) { g_fail++; if (g_fail < 50) { printf("FAIL %s:%d  ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } } while (0)
+static CustomLevelData L; static BigoCity C; static BigoRun R; static unsigned t = 1000; static float G; static const BigoCampus *Q;
+#define ME (&local_state.players[0])
+#define P(i) (&local_state.players[i])
+#define O R.campus
+static int map_cb(const void **b) { *b = map_geo; return map_count; }
+static int floor_cb(float x, float z, float *y) { return bigo_city_street_y(&C, x, z, y); }
+static int route_cb(float fx, float fy, float fz, float tx, float tz, float *wx, float *wz) { int you = fabsf(ME->x - tx) + fabsf(ME->z - tz) < 12.0f; return bigo_city_route(&C, fx, fy, fz, tx, you ? ME->y : 1e9f, tz, wx, wz); }
+static void damage_hook(ServerState *s, int slot, int amount, unsigned now_ms) { (void)now_ms; PlayerState *p = &s->players[slot]; p->health -= amount; if (p->health <= 0) { p->health = 0; p->state = STATE_DEAD; } }
+static void load(void) {
+    static float f[12][LEVEL_BOXES_MAX]; static int mi[LEVEL_BOXES_MAX]; static unsigned char rp[LEVEL_BOXES_MAX];
+    for (int i = 0; i < L.count; i++) { const LevelBox *b = &L.boxes[i]; const float v[12] = { b->x, b->y, b->z, b->w, b->h, b->d, b->r, b->g, b->b, b->rot_x, b->rot_y, b->rot_z }; for (int k = 0; k < 12; k++) f[k][i] = v[k]; mi[i] = b->material_idx; rp[i] = (unsigned char)b->ramp; }
+    phys_set_custom_level(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], mi, L.count, L.ground_plane_enabled, L.ground_plane_squares); phys_set_custom_level_orient(f[9], f[10], f[11], rp, L.count);
+    phys_set_custom_level_terrain(L.ground, L.ground_w, L.ground_h, L.ground_cell, L.ground_x, L.ground_z); phys_set_scene(SCENE_CUSTOM_LEVEL);
+}
+static void push(PlayerState *p, float was_y) { bigo_cars_solid_push(p, was_y); bigo_campus_solid_push(p, was_y); }
+static void rebuild(void) { if (bigo_city_needs_refresh(&C, ME->x, ME->z) || bigo_campus_needs(&C, ME->x, ME->y, ME->z)) { C.fy = ME->y; bigo_city_build_at(&C, &L, ME->x, ME->z); load(); } }
+static void begin(int story, unsigned seed, int kind) {
+    t += 200000u; srand(5); local_init_match(1, MODE_ZOMBIES); bigo_city_init_kind(&C, story ? (unsigned)story_city() : seed, story ? BIGO_KIND_CLASSIC : kind); BigoStory home; memset(&home, 0, sizeof home); if (story) bigo_story_home(&C, &home);
+    bigo_city_build_at(&C, &L, home.home_x, home.home_z); load(); g_level_no_auto_traffic = 1; for (int i = 0; i < MAX_BUGGIES; i++) local_state.buggies[i].active = 0;
+    local_state.scene_id = ME->scene_id = SCENE_CUSTOM_LEVEL; ME->in_vehicle = 0; ME->vehicle_type = VEH_NONE; local_state.story_phase = STORY_PHASE_PLAYING; phys_respawn(ME, t); witness_ai_reset(5, t);
+    witness_ai_set_map_hook(map_cb); witness_ai_set_floor_hook(floor_cb); witness_ai_set_route_hook(route_cb); witness_ai_set_kill_memory_ms((unsigned)bigo_director_kill_memory_ms());
+    bigo_run_start(&R, C.seed, t, 0, damage_hook); if (story) bigo_story_start(&R, &local_state, &C, NULL, t); else { bigo_run_choose(&R, 0, t); } bigo_cars_solid(&R, &local_state); bigo_campus_solid(&R.campus, &C); phys_set_solid_hooks(bigo_cars_solid_ray, push);
+    ME->health = ME->shield = 100; ME->state = STATE_ALIVE; Q = bigo_campus(&C); G = bigo_campus_y(&C);
+}
+static void stand(float u, float v, float y, float yaw) { bigo_campus_at(Q, u, v, &ME->x, &ME->z); ME->y = G + y + 0.2f; ME->vx = ME->vy = ME->vz = 0; ME->yaw = yaw + 90.0f * (float)Q->turn; ME->state = STATE_ALIVE; ME->health = 100; rebuild(); }
+static void clock_to(int minute) { int at = day_night_clock_minute_of_day(&local_state.story_clock); day_night_clock_tick(&local_state.story_clock, (minute - at + 1440) % 1440); }
+static void nobody(void) { for (int i = 1; i < MAX_CLIENTS; i++) if (P(i)->active) witness_ai_despawn_body(&local_state, i); }
+static void people_only(int ms) { t += (unsigned)ms; bigo_campus_life_tick(&R, &local_state, &C, t, (float)ms * 0.001f); }
+static int g_alone;      /* nobody comes, nobody dies: this is about a lift */
+static void play(float fwd, float yaw) { t += 16; if (g_alone) { if (t % 160 < 16) nobody(); ME->health = 100; ME->state = STATE_ALIVE; R.phase = BIGO_PHASE_PLAY; } local_update(fwd, 0, yaw, 0, 0, WPN_MAGNUM, 0, 0, 0, 0, 0, 0, NULL, t); rebuild(); bigo_run_tick(&R, &local_state, &C, t); }
+
+static void hours(void) {
+    printf("== who is there ==\n"); const CampusPlace *all; int n = bigo_campus_places(&all), by[CAMPUS_KINDS] = { 0 }; for (int k = 0; k < n; k++) by[all[k].kind]++; printf("   %d places:", n); for (int k = 0; k < CAMPUS_KINDS; k++) printf(" %d", by[k]); printf("\n"); CHECK(n > 900 && n < CAMPUS_PLACES_MAX, "%d places", n); for (int k = 0; k < CAMPUS_KINDS; k++) CHECK(by[k] > 0, "no place of kind %d", k);
+    static const struct { const char *what; float u, v, y; } AT[9] = { { "the lawn", 300, 350, 0 }, { "a walk", 208, 330, 0 }, { "the lobby", 300, 150, 0 }, { "the lounge", 260, 128, 70 }, { "the lecture floor", 336, 122, 42 }, { "the library", 140, 310, 0 }, { "the refectory", 480, 306, 0 }, { "the union", 500, 480, 0 }, { "the vault", 270, 128, -14 } };
+    static const int WHEN[5] = { 190, 575, 625, 760, 1150 }; int count[9][5] = { { 0 } }, twice = 0, wall = 0, stuck = 0, out = 0; double worst = 0;
+    for (int a = 0; a < 9; a++) for (int w = 0; w < 5; w++) {
+        nobody(); memset(&O, 0, sizeof O); clock_to(WHEN[w]); stand(AT[a].u, AT[a].v, AT[a].y, 30); int most = 0; float lu[CAMPUS_FOLK], lv[CAMPUS_FOLK]; int still[CAMPUS_FOLK] = { 0 }; memset(lu, 0, sizeof lu); memset(lv, 0, sizeof lv);
+        for (int f = 0; f < 60 * 30; f++) {
+            if (f % 30 == 0) day_night_clock_tick(&local_state.story_clock, 1); clock_t c0 = clock(); people_only(33); double ms = (double)(clock() - c0) * 1000.0 / CLOCKS_PER_SEC; if (ms > worst) worst = ms; if (f == 60) count[a][w] = O.here; if (O.here > most) most = O.here; if (f % 15) continue;
+            for (int k = 0; k < CAMPUS_FOLK; k++) {
+                const CampusFolk *q = &O.folk[k]; if (q->state == CAMPUS_GONE) continue; for (int j = k + 1; j < CAMPUS_FOLK; j++) if (O.folk[j].state == CAMPUS_STAYS && q->state == CAMPUS_STAYS && O.folk[j].place == q->place) twice++;
+                if (q->u < 0 || q->v < 0 || q->u > CAMPUS_SIZE || q->v > CAMPUS_SIZE || q->y < -15 || q->y > 126) out++;
+                if (q->state == CAMPUS_WALKS) { int s, i, j, h = bigo_campus_in(q->u, q->v, q->y, &s, &i, &j); if (h >= 0 && strchr("#=%~X", bigo_campus_cell(h, s, i, j)) && bigo_campus_node(q->u, q->v, q->y) < 0) wall++; if (hypotf(q->u - lu[k], q->v - lv[k]) < 0.4f) { if (++still[k] > 24) { stuck++; still[k] = 0; } } else still[k] = 0; } else still[k] = 0;
+                lu[k] = q->u; lv[k] = q->v;
+            }
+        }
+    }
+    printf("   %-18s", ""); for (int w = 0; w < 5; w++) printf(" %02d:%02d", WHEN[w] / 60, WHEN[w] % 60); printf("\n"); for (int a = 0; a < 9; a++) { printf("   %-18s", AT[a].what); for (int w = 0; w < 5; w++) printf(" %5d", count[a][w]); printf("\n"); }
+    CHECK(!twice, "two on one chair, %d times", twice); CHECK(!wall, "in a wall %d times", wall); CHECK(!stuck, "stuck %d times", stuck); CHECK(!out, "out of it all %d times", out);
+    CHECK(count[6][3] > 25, "nobody has lunch"); CHECK(count[4][2] > 14, "nobody goes to lectures"); CHECK(count[3][4] > 25, "nobody plays in the evening"); for (int a = 0; a < 8; a++) CHECK(count[a][0] < 20 && count[a][3] > 7, "%s: %d at night, %d at noon", AT[a].what, count[a][0], count[a][3]); CHECK(count[8][0] >= 4 && count[8][3] >= 4, "the vault is not watched (%d)", count[8][0]);
+    printf("   the longest frame of it took %.1f ms\n", worst); CHECK(worst < 60, "too long");
+}
+static void walk_at(float u, float v, int ticks) { for (int k = 0; k < ticks; k++) { float a, b; bigo_campus_uv(Q, ME->x, ME->z, &a, &b); if (hypotf(u - a, v - b) < 0.8f) return; float x, z; bigo_campus_at(Q, u, v, &x, &z); play(1.0f, atan2f(-(x - ME->x), -(z - ME->z)) * 57.29578f); } }
+static void lifts(void) {
+    printf("== the lifts ==\n"); int rode = 0, fell = 0; g_alone = 1;
+    for (int k = 0; k < CAMPUS_LIFTS; k++) {
+        float u, v; int gate; bigo_campus_lift_at(k, &u, &v, &gate); nobody(); clock_to(600); stand(u + 14.0f * (float)gate, v, 0, 0); play(0, 0);
+        for (int s = 1; s <= 10; s++) {
+            int to = s < 9 ? s : s == 9 ? 0 : 4; walk_at(u + 9.0f * (float)gate, v, 300); int wait = 0; float a, b; while (wait++ < 1500 && !(O.lift[k].at >= 0 && O.lift[k].open > 0.9f && fabsf(O.lift[k].y - (ME->y - G)) < 1.0f)) play(0, 0);
+            walk_at(u, v, 300); bigo_campus_uv(Q, ME->x, ME->z, &a, &b); CHECK(O.riding == k + 1, "lift %d: not in it (at %.1f, %.1f, %.1f; it is at %.1f, %d open %.1f)", k, a - u, b - v, ME->y - G, O.lift[k].y, O.lift[k].at, O.lift[k].open); if (O.riding != k + 1) { g_alone = 0; return; }
+            CHECK(bigo_campus_lift_go(&R, k, to, t), "it does not go to %d", to); int ride = 0; while (ride++ < 1500 && O.lift[k].at != to) { play(0, 0); if (getenv("RIDE") && ride % 20 == 0) printf("   %d: you %.2f, it %.2f v %.1f at %d open %.2f\n", ride, ME->y - G, O.lift[k].y, O.lift[k].v, O.lift[k].at, O.lift[k].open); if (ME->y - G < O.lift[k].y - 1.5f || ME->y - G > O.lift[k].y + 1.5f) fell++; } for (int e = 0; e < 60; e++) play(0, 0);
+            CHECK(fabsf(ME->y - G - 14.0f * (float)to) < 0.4f, "lift %d to %d: you are at %.1f", k, to, ME->y - G); rode++; walk_at(u + 9.0f * (float)gate, v, 300); bigo_campus_uv(Q, ME->x, ME->z, &a, &b); CHECK((a - u) * (float)gate > 7.0f && fabsf(ME->y - G - 14.0f * (float)to) < 0.6f, "you cannot get out at %d (%.1f, %.1f)", to, a - u, ME->y - G);
+        }
+        /* it is somewhere else: its gate holds */
+        O.lift[k].y = 0; O.lift[k].at = O.lift[k].to = 0; stand(u + 16.0f * (float)gate, v, 56, 0); for (int e = 0; e < 40; e++) { O.lift[k].to = O.lift[k].at = 0; O.lift[k].y = 0; float x, z; bigo_campus_at(Q, u, v, &x, &z); play(1, atan2f(-(x - ME->x), -(z - ME->z)) * 57.29578f); } float a, b; bigo_campus_uv(Q, ME->x, ME->z, &a, &b); CHECK((a - u) * (float)gate > 5.0f && ME->y - G > 55.0f, "you walked into the shaft (%.1f, %.1f)", a - u, ME->y - G);
+    }
+    CHECK(!fell, "you and the lift came apart %d times", fell); printf("   %d rides, every storey, both of them\n", rode); g_alone = 0;
+}
+static void counters(void) {
+    printf("== counters and gold ==\n"); const CampusPlace *all; int n = bigo_campus_places(&all), served[10] = { 0 }; nobody(); clock_to(750);
+    for (int k = 0; k < n; k++) if (all[k].kind == CAMPUS_AT_COUNTER && campus_shop_price(all[k].digit) > 0) {
+        float a = all[k].yaw * 0.0174533f; stand(all[k].u + 9.0f * sinf(a), all[k].v + 9.0f * cosf(a), all[k].y, 0); memset(O.folk, 0, sizeof O.folk); O.look_ms = 0; O.alarm_ms = 0; for (int f = 0; f < 30; f++) people_only(33);
+        CHECK(O.shop == all[k].digit || O.shop > 0, "house %d storey %d: nothing to buy before the counter of %d", all[k].h, all[k].s, all[k].digit); if (!O.shop) continue; int what = O.shop; CHECK(bigo_campus_open_now(&R), "house %d storey %d: nobody serves %d", all[k].h, all[k].s, what);
+        R.story.money = 0; ME->health = 20; CHECK(!R.story.on || (bigo_campus_use(&R, &local_state, t) == -1 && ME->health == 20), "it is for nothing"); R.story.money = 50; int got = bigo_campus_use(&R, &local_state, t); CHECK(got == 1 && R.story.money == 50 - campus_shop_price(what), "%d cost %d", what, 50 - R.story.money); served[what]++;
+    }
+    for (int k = 1; k <= campus_shops(); k++) if (campus_shop_price(k) > 0) CHECK(served[k], "nobody ever got %d", k);
+    int had = R.story.money, stars = R.story.heat; O.gold_bits = 0; R.story.gold = 0; for (int k = 0; k < bigo_campus_golds(); k++) { float u, v; bigo_campus_gold_at(k, &u, &v); stand(u, v + 3.0f, -14, 0); people_only(33); CHECK(O.gold_at == k + 1, "you do not see stack %d", k); CHECK(bigo_campus_use(&R, &local_state, t) == 1, "you cannot take it"); people_only(33); CHECK(O.gold_at != k + 1, "it is still there"); }
+    CHECK(R.story.money > had + 3000 && R.story.heat > stars, "the gold: $%d, heat %d", R.story.money - had, R.story.heat); printf("   every counter served; the gold: $%d, and they want you (%d)\n", R.story.money - had, R.story.heat);
+}
+static void guards(void) {
+    /* the guards: they leave you alone, until you help yourself */
+    nobody(); memset(&O, 0, sizeof O); R.story.gold = 0; clock_to(1200); stand(300, 126, -14, 0); for (int f = 0; f < 60 * 8; f++) { if (f % 10 == 0) nobody(); play(0, 0); } int hp = ME->health + ME->shield; CHECK(hp == 200 && O.shots == 0, "%d left, %d shots, and you have done nothing", hp, O.shots);
+    { float u, v, x, z; bigo_campus_gold_at(1, &u, &v); bigo_campus_at(Q, u, v + 3.0f, &x, &z); ME->x = x; ME->z = z; play(0, 0); CHECK(bigo_campus_use(&R, &local_state, t) == 1, "no gold here"); int least = 200, f = 0; for (; f < 60 * 12; f++) { if (getenv("GUARDS") && f % 60 == 0) printf("   on %d here %d alarm %d clock %d at %.0f state %d\n", O.on, O.here, (int)(O.alarm_ms - t), O.minute, ME->y - G, ME->state); if (getenv("GUARDS") && f % 60 == 0) for (int m = 0; m < CAMPUS_FOLK; m++) if (O.folk[m].state && O.folk[m].job == CAMPUS_GUARD) { float a, b; bigo_campus_uv(Q, ME->x, ME->z, &a, &b); printf("   %d: %d at %.0f %.0f %.0f foe %d next %d; you %.0f %.0f %.0f, cross %d looks %d\n", f, O.folk[m].state, O.folk[m].u, O.folk[m].v, O.folk[m].y, O.folk[m].foe, (int)(O.folk[m].next_ms - t), a, b, ME->y - G, (int)(O.cross_ms - t), bigo_campus_looks(O.folk[m].u, O.folk[m].v, a, b, O.folk[m].y)); } if (f % 10 == 0) nobody(); play(0, 0); if (ME->health + ME->shield < least) least = ME->health + ME->shield; if (ME->state == STATE_DEAD) break; }
+      printf("   the vault: %d shots, %d of them hits, in %.0f s; %d of 200 left\n", O.shots, O.hits, (double)f * 0.016, least); CHECK(O.shots > 8 && least < 180 && least > 0, "they watch you take it (%d shots, %d left)", O.shots, least); }
+    { float x, z; int z0; ME->health = ME->shield = 100; ME->state = STATE_ALIVE; nobody(); memset(&O, 0, sizeof O); clock_to(1200); stand(290, 152, 0, 0); play(0, 0); int gone = 0; for (int e = 0; e < 4; e++) { bigo_campus_at(Q, 318, 164, &x, &z); z0 = witness_ai_spawn_zombie(&local_state, x, G + 1.0f, z, t); int f = 0; for (; f < 60 * 10 && z0 > 0 && P(z0)->active && P(z0)->state != STATE_DEAD; f++) { ME->health = 100; play(0, 0); } gone += f < 60 * 10; nobody(); }
+      printf("   the lobby's guards: %d of 4 of the dead put down, with %d shots\n", gone, O.shots); CHECK(gone >= 1 && O.shots > 8, "nobody guards the lobby (%d)", gone); }
+}
+#define HUNT 1
+static void hunted(void) {
+    printf("== they find you ==\n"); static const struct { const char *what; float u, v, y, fu, fv; } AT[6] = { { "the lobby", 300, 160, 0, 208, 300 }, { "the third floor", 336, 122, 42, 312, 210 }, { "the refectory's gallery", 560, 330, 14, 430, 330 }, { "the library's stacks", 130, 350, 14, 208, 416 }, { "the vault", 380, 150, -14, 312, 210 }, { "behind the counter of the union", 580, 482, 0, 420, 480 } };
+    for (int a = 0; a < 6; a++) {
+        if (getenv("ONLY") && atoi(getenv("ONLY")) != a) continue;
+        nobody(); memset(&O, 0, sizeof O); clock_to(1200); stand(AT[a].u, AT[a].v, AT[a].y, 0); float x, z; bigo_campus_at(Q, AT[a].fu, AT[a].fv, &x, &z); int zs[HUNT] = { 0 }, alive = 0; for (int k = 0; k < HUNT; k++) { zs[k] = witness_ai_spawn_zombie(&local_state, x + 5.0f * (float)k, G + 1.0f, z, t); alive += zs[k] > 0; }
+        CHECK(alive == HUNT, "only %d of them", alive); float best = 1e9f, lx[HUNT], lz[HUNT]; int k = 0, when = 0, lost = 0; R.story.stars = 0; for (int i = 0; i < HUNT; i++) { lx[i] = P(zs[i])->x; lz[i] = P(zs[i])->z; }
+        for (; k < 60 * 80 && !when; k++) { if (getenv("TRACE") && atoi(getenv("TRACE")) == a && k % (getenv("EVERY") ? atoi(getenv("EVERY")) : 30) == 0) for (int i = 0; i < HUNT; i++) { const PlayerState *w = P(zs[i]); float u, v, wx = 0, wz = 0, wu, wv; bigo_campus_uv(Q, w->x, w->z, &u, &v); int r = bigo_city_route(&C, w->x, w->y, w->z, ME->x, ME->y, ME->z, &wx, &wz); bigo_campus_uv(Q, wx, wz, &wu, &wv); if (getenv("NEAR")) for (int m = 0; m < CAMPUS_FOLK; m++) { const CampusFolk *f = &O.folk[m]; if (f->state != CAMPUS_GONE && hypotf(f->u - u, f->v - v) < 14 && fabsf(f->y - (w->y - G)) < 7) printf("        %d: state %d job %d at %.1f %.1f %.1f\n", m, f->state, f->job, f->u, f->v, f->y); }
+                printf("   %5d #%d at %.1f %.1f %.1f yaw %.0f fwd %.2f str %.2f v %.2f %.2f route %d to %.1f %.1f\n", k, i, u, v, w->y - G, w->yaw, w->in_fwd, w->in_strafe, w->vx, w->vz, r, wu, wv); } ME->health = 100; ME->shield = 100; ME->state = STATE_ALIVE; for (int m = 0; m < CAMPUS_FOLK; m++) O.folk[m].state = CAMPUS_GONE; O.look_ms = t;      /* (nobody else to eat, and no guards) */
+            witness_ai_alert_horde(&local_state, 0, 500.0f, t + 2000, t); play(0, 0); bigo_campus_at(Q, AT[a].u, AT[a].v, &ME->x, &ME->z);
+            /* this one and no others: hungry ones bite each other. If the director sends it home it sets out again */
+            for (int i = 0; i < HUNT; i++) { PlayerState *w = P(zs[i]); if (w->active && w->state != STATE_DEAD && hypotf(w->x - lx[i], w->z - lz[i]) < 9.0f) { lx[i] = w->x; lz[i] = w->z; continue; } lost++; zs[i] = witness_ai_spawn_zombie(&local_state, x + 5.0f * (float)i, G + 1.0f, z, t); if (zs[i] <= 0) zs[i] = 0; lx[i] = x + 5.0f * (float)i; lz[i] = z; }
+            if (k % 10 == 0) for (int i = 1; i < MAX_CLIENTS; i++) if (P(i)->active && i != zs[0]) witness_ai_despawn_body(&local_state, i);
+            for (int i = 0; i < HUNT; i++) if (zs[i] > 0 && P(zs[i])->active && P(zs[i])->state != STATE_DEAD) { float d = hypotf(P(zs[i])->x - ME->x, P(zs[i])->z - ME->z) + 3.0f * fabsf(P(zs[i])->y - ME->y); if (d < best) best = d; if (d < 7.0f && !when) when = k; } }
+        CHECK(when, "%s: the nearest of them got to %.0f", AT[a].what, best); printf("   %-32s %s after %.0f s (%d set out again)\n", AT[a].what, when ? "found" : "NOT FOUND", (double)k * 0.016, lost);
+        if (!when) for (int i = 0; i < HUNT; i++) { float u, v; bigo_campus_uv(Q, P(zs[i])->x, P(zs[i])->z, &u, &v); float wx = 0, wz = 0, wu, wv; const PlayerState *w = P(zs[i]); int r = bigo_city_route(&C, w->x, w->y, w->z, ME->x, ME->y, ME->z, &wx, &wz); bigo_campus_uv(Q, wx, wz, &wu, &wv); printf("      it is at %.1f, %.1f, %.1f, going %d to %.1f, %.1f, facing %.0f, %.2f forward, %.2f %.2f fast; you are at %.1f\n", u, v, w->y - G, r, wu, wv, w->yaw, w->in_fwd, w->vx, w->vz, ME->y - G); }
+    }
+    guards();
+    /* and whoever they bite */
+    nobody(); memset(&O, 0, sizeof O); clock_to(750); stand(480, 306, 0, 0); for (int f = 0; f < 60; f++) people_only(33); int were = O.here; float x, z; bigo_campus_at(Q, 500, 300, &x, &z); for (int k = 0; k < 6; k++) { int i = witness_ai_spawn_zombie(&local_state, x, G + 1.0f, z + 3.0f * (float)k, t); (void)i; }
+    int ran = 0; for (int f = 0; f < 60 * 25; f++) { ME->health = 100; ME->state = STATE_ALIVE; play(0, 0); for (int k = 0; k < CAMPUS_FOLK; k++) ran += O.folk[k].state == CAMPUS_RUNS; }
+    CHECK(were > 20 && ran > 200, "%d of them sat there and did not mind (%d)", were, ran); printf("   the refectory at noon: %d there, %d bitten, %d got up again\n", were, O.killed, O.turned);
+}
+int main(void) {
+    setvbuf(stdout, NULL, _IONBF, 0); begin(1, 0, 0); CHECK(Q != NULL, "STORY has no university"); if (!Q) return 1;
+    if (getenv("STOPS")) { const CampusPlace *all; int n = bigo_campus_places(&all); for (int k = 0; k < n; k++) if (all[k].kind == CAMPUS_AT_COUNTER) { float a = all[k].yaw * 0.0174533f; printf("STOP %d %d %d %.0f,%.0f,%.0f,%.0f\n", all[k].h, all[k].s, all[k].digit, all[k].u + 21.0f * sinf(a), all[k].v + 21.0f * cosf(a), all[k].y, all[k].yaw); } return 0; }
+    if (getenv("TRACE") && !getenv("HUNTS")) { hunted(); return 0; } if (getenv("GOLD")) { counters(); return 0; } if (getenv("ARCADE")) goto arcade; if (getenv("GUARDS")) { guards(); return 0; } if (getenv("HUNTS")) { for (int k = atoi(getenv("HUNTS")); k > 0; k--) hunted(); return 0; } if (getenv("SIDE")) { float from[4][3] = { { 296, 148, 0 }, { 296, 156, 0 }, { 296, 136, 0 }, { 320, 140, 0 } }; g_alone = 1; for (int k = 0; k < 4; k++) { stand(from[k][0], from[k][1], 0, 0); float x, z, a, b; bigo_campus_at(Q, 308, from[k][1], &x, &z); for (int e = 0; e < 90; e++) { play(1, atan2f(-(x - ME->x), -(z - ME->z)) * 57.29578f); if (e % 15 == 0) { bigo_campus_uv(Q, ME->x, ME->z, &a, &b); printf("   from %.0f %.0f: at %.1f %.1f %.1f\n", from[k][0], from[k][1], a, b, ME->y - G); } } } return 0; }
+    if (!getenv("RIDE")) hours(); lifts(); counters(); hunted();
+    arcade: printf("== ARCADE ==\n"); for (unsigned s = 1; s < 30; s++) { begin(0, s * 7919u, 4); if (Q && Q->turn) break; } CHECK(Q != NULL, "no city with one"); if (Q) { printf("   it lies turned %d\n", Q->turn); lifts(); }
+    printf("bigo_campus_life_test: %d checks, %d failed\n", g_checks, g_fail); return g_fail != 0;
+}

@@ -46,7 +46,8 @@ extern "C" {
 
 enum { BIGO_DISTRICT_DOWNTOWN = 0, BIGO_DISTRICT_LOFTS, BIGO_DISTRICT_MARKET, BIGO_DISTRICT_CIVIC, BIGO_DISTRICT_PARK,
        BIGO_DISTRICT_INDUSTRIAL, BIGO_DISTRICT_SUBURBS, BIGO_DISTRICT_RANCHES, BIGO_DISTRICT_ROWHOUSES, BIGO_DISTRICT_TRAILERS,
-       BIGO_DISTRICT_APARTMENTS, BIGO_DISTRICT_STRIP, BIGO_DISTRICT_GREEN, BIGO_DISTRICT_HARBOR /* the shore, and the sea after it: bigo_water.h */, BIGO_DISTRICTS };
+       BIGO_DISTRICT_APARTMENTS, BIGO_DISTRICT_STRIP, BIGO_DISTRICT_GREEN, BIGO_DISTRICT_HARBOR /* the shore, and the sea after it: bigo_water.h */,
+       BIGO_DISTRICT_CAMPUS /* Newell University: bigo_campus.h */, BIGO_DISTRICTS };
 
 enum { BIGO_PICKUP_CRATE = 0, BIGO_PICKUP_SHRINE = 1, BIGO_PICKUP_SHIELD = 2, BIGO_PICKUP_LAUNCHER = 3 };   /* 2 and 3 on roofs */
 
@@ -82,6 +83,7 @@ typedef struct {
 enum { BIGO_KIND_CLASSIC = 0 /* as it was until 2026-12-24: STORY's, and the old tapes' */, BIGO_KIND_PORT, BIGO_KIND_SUNBELT, BIGO_KIND_HILLS, BIGO_KIND_TOWERS, BIGO_KIND_MILLS, BIGO_KIND_GARDENS, BIGO_KIND_NEON, BIGO_KIND_LONG, BIGO_KINDS };
 #define BIGO_KIND_NO_ISLES 0x200 /* with a kind: the sea without islands, as it was for an hour of 2026-12-25 */
 #define BIGO_KIND_BARE 0x400     /* with a kind: nothing along the kerbs to hide behind, as it was until the evening of 2026-12-25 (and with either of the other two) */
+#define BIGO_KIND_NO_CAMPUS 0x800 /* with a kind: without Newell University, as it was until 2026-12-26 (and with any of the other three) */
 #define BIGO_KIND_DRY 0x100      /* with a kind: as it was before there was water (2026-12-25): the runs recorded until then, and APOCALYPSE */
 
 typedef struct {
@@ -92,8 +94,10 @@ typedef struct {
     int canal;                          /* its highways are canals */
     int no_low;                         /* nothing waist-high along the kerbs */
     int isles;                          /* there are islands in its sea (bigo_isles.h) */
+    int campus;                         /* it has a university, where there is room for one (bigo_campus.h) */
     int cbx, cbz;                       /* the centre block of the last build */
     float fx, fz;                       /* where the last build was seen from */
+    float fy;                           /* and how high up: the host says so before it builds; only the campus asks, for its storeys */
     int built;
     int pinned;                         /* a fixed map: the window stays where it is, only the detail follows */
     unsigned open[BIGO_CITY_OPEN_MAX];  /* the founder's buildings that are walk-in right now */
@@ -102,6 +106,7 @@ typedef struct {
     /* the last build's summary */
     int boxes, prefab_buildings, shell_buildings, ramps, landmarks;
     int bare, wanted;                   /* the boxes that have to be there, and the details that would like to be */
+    int over;                           /* how many of the first there was no room for */
     int district_count[BIGO_DISTRICTS];
     BigoPickup pickups[BIGO_CITY_MAX_PICKUPS];
     int pickup_count;

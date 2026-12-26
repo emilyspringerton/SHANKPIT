@@ -14,6 +14,7 @@
  *   SWORD=1 (it plays with the katana: closes in, lets go near the beat, guards the side it reads), BLADES=pct (how many of The Men carry one; -1 nobody), HORDE=1 (it raises its horde whenever its biomatter pays for four),
  *   GIVE=n (start holding card n and take no other: compare one card with none, GIVE=-1),
  *   SKILL=0|1|2 (one skill only), TAPE=dir (every run on tape, as the client records yours: bigo_tape.h), CSV=1 (a line per run), CARDS=1 (how runs with each card went), FIRST=seed */
+#include "../world/bigo_campus.h"
 #include "../common/physics.h"
 #include "rally_rules_host.h"
 int street_car_pm(int kind, int what);   /* PARENA */
@@ -58,7 +59,7 @@ static void load(void) {
 }
 static int floor_hook(float x, float z, float *y) { return bigo_city_stand_y(&C, x, z, y); }
 static int route_hook(float fx, float fy, float fz, float tx, float tz, float *wx, float *wz) {
-    const PlayerState *h = &local_state.players[0]; int you = fabsf(h->x - tx) + fabsf(h->z - tz) < 1.0f;
+    const PlayerState *h = &local_state.players[0]; int you = fabsf(h->x - tx) + fabsf(h->z - tz) < 12.0f;
     return bigo_city_route(&C, fx, fy, fz, tx, you ? h->y : 1e9f, tz, wx, wz);
 }
 static int bump_hook(float x, float y, float z) { return bigo_cars_bump(&local_state, x, y, z); }
@@ -269,7 +270,7 @@ static void play(unsigned seed, const Skill *k, int max_s, int pick, Out *o) {
         hp = now;
         if (R.music_going && o->night_s <= 0) o->night_s = (float)played / 1000.0f;
         if (R.music_going && R.music_chase) o->drums_s += 0.016f;
-        if (bigo_city_needs_refresh(&C, h->x, h->z)) { bigo_city_build_at(&C, &L, h->x, h->z); load(); bigo_tape_built(h->x, h->z, 1); }
+        if (bigo_city_needs_refresh(&C, h->x, h->z) || bigo_campus_needs(&C, h->x, h->y, h->z)) { C.fy = h->y; bigo_city_build_at(&C, &L, h->x, h->z); load(); bigo_tape_built(h->x, h->z, 1); }
         hand.cam_yaw = b.yaw; hand.cam_pitch = b.pitch; hand.buttons = tape_buttons(p.jump, 0, p.shoot, p.reload, 0, rise >= 4, 0, 0, 0);
         bigo_tape_world(&local_state, &R, &C, &hand);
         hand.take = hand.ult = 0;

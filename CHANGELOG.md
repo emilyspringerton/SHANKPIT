@@ -1,5 +1,17 @@
 ## 2026-12-26
 
+- feat(bigo): **NEWELL UNIVERSITY.** Founder: "we want a science center GF alread implemented it but you can make it even better more art, more dining facilities, coffee shops, basically
+  like a university campus". Two blocks north of your house in STORY, and in nearly every city of ARCADE. README, "STORY"; `docs2/specs/BIGO_NEWELL_UNIVERSITY.md`.
+  - Nine houses and 25 floors you can walk: the HELIX with an atrium, a turning DNA helix, two working glass lifts (1 to 9, or tap the panel), laboratories, lecture halls, offices, a
+    gaming lounge, a gallery, a ring, a glass room; the library, the refectory, the hall of life, the observatory, the arts, the union, a kiosk, an ice house; a lake with a bridge, quads, tables out
+    of doors. Under the Helix a vault with a sodium light on one side and a white one on the other, walls to slide under, and gold. Its guards shoot the dead, and you once you have helped yourself.
+  - 22 counters with signs over them: coffee, noodles, burgers, ice cream, soup, tea, something strong, pie. Food is health, tea is shield, coffee makes you run faster for a minute.
+  - 25 pictures and 14 sculptures, all made by code. Up to 40 people by the hour: lectures, lunch, evenings in the lounge, guards at night. They run from the dead, are bitten, get up again.
+  - A seventh thing to do, HAVE LUNCH AT NEWELL UNIVERSITY; a gold ring on the map; 54 phrases in thirteen languages.
+- feat(bigo): **the dead find you indoors.** A route may say "this whole line is clear for a body" (`witness_ai.h`, 2), and then they walk it without feeling for walls. Door posts and
+  the foot of a staircase used to hold them. From the lawn to the third floor of the Helix: under half a minute. A runner no longer circles whoever stands still, four units off.
+- test(bigo): the taxi test asks 7 of 10 of each car and 9 of 10 of all of them together (its driver cuts a corner into a house now and then, and nine rides are few), and says which ride was late.
+
 - feat(bigo, STORY): **your days can be watched again.** Founder: "we need to add story mode replays runs with nice affordances very thoughtful very demure". README, "Every run is recorded".
   - Every day is a recording of its own, from waking until bed, death or the menu. RUNS has two lists now, ARCADE and STORY. A day goes by the one thing you would tell somebody about it, with its hours and their light, fares,
     money and the most wrenches; newest, wildest or longest first. Its picture is taken when a counter opens, a fare pays, a job is done, a chest opens or They have come in numbers.

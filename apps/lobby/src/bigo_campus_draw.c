@@ -1,0 +1,83 @@
+/* bigo_campus_draw.c -- the people of NEWELL UNIVERSITY (packages/simulation/bigo_campus_life.h), and the two panels it has: what a lift stops at, what a
+ * counter sells. Its rooms are campus_draw.h's. */
+#include "bigo_office_draw.h"
+#include "bigo_scientist_draw.h"
+#include "bigo_bodies.h"
+#include "bigo_client.h"
+#include "bigo_campus_draw.h"
+#include "game_hud.h"
+#include "../../../packages/ui/lang.h"
+
+#include <SDL2/SDL_opengl.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+char *campus_storey_name(int, int); char *campus_shop_name(int); char *campus_shop_dish(int); int campus_shop_price(int); int campus_shop_heal(int); int campus_shop_shield(int); int campus_shop_awake_s(int);
+
+void bigo_campus_folk_draw(const BigoRun *r, float ex, float ey, float ez, unsigned now_ms) {
+    const BigoCampusLife *o = &r->campus; const CampusPlace *all; if (!o->on) return; bigo_campus_places(&all);
+    for (int k = 0; k < CAMPUS_FOLK && k < BIGO_BODY_IDS - BIGO_BODY_CAMPUS; k++) {
+        const CampusFolk *f = &o->folk[k]; if (f->state == CAMPUS_GONE) continue;
+        float d = hypotf(f->wx - ex, f->wz - ez); if (d > 230.0f || fabsf(f->wy - ey) > 34.0f) continue;
+        const CampusPlace *p = f->state == CAMPUS_STAYS ? &all[f->place] : NULL; float up = p ? p->up : 0.0f; if (p && p->kind == CAMPUS_AT_BOARD) up = 0;
+        if (f->job == CAMPUS_SCIENTIST && !(p && p->sit) && f->state != CAMPUS_DOWN && f->state != CAMPUS_COWERS) { float pace = f->state == CAMPUS_WALKS && !f->wait_ms ? f->pace : f->state == CAMPUS_RUNS ? 30.0f : 0.0f; if (bigo_scientist_stands(k, f->wx, f->wy + up, f->wz, f->wyaw, pace, f->speaks || (p && p->kind == CAMPUS_AT_LAB && (now_ms / 4100u + (unsigned)k) % 3u == 0u), f->turn, now_ms)) continue; }
+        BigoBodyPose q; memset(&q, 0, sizeof q);
+        q.id = BIGO_BODY_CAMPUS + k; q.x = f->wx; q.y = f->wy; q.z = f->wz; q.now_ms = now_ms; q.scale = 1.0f; q.light = 1.0f; q.who = &f->look; q.turn = f->turn;
+        q.sit = p && p->sit ? 1.0f : 0.0f; q.talk = f->speaks ? 1.0f : 0.0f; q.type = p && !f->speaks && (p->kind == CAMPUS_AT_DESK || p->kind == CAMPUS_AT_GAME || p->kind == CAMPUS_AT_LAB || (p->kind == CAMPUS_AT_COUNTER && (now_ms / 3300u + (unsigned)k) % 3u)) ? 1.0f : 0.0f;
+        if (p && !q.type) { int eats = p->h == CAMPUS_REFECTORY || p->h == CAMPUS_UNION || p->h == CAMPUS_LIBRARY || p->h < 0 || (p->h == CAMPUS_HELIX && (p->s == 7 || p->s == 0)); q.holds = p->kind == CAMPUS_AT_BOOKS || (p->kind == CAMPUS_AT_TABLE && !eats) || (p->kind == CAMPUS_AT_HALL && f->who % 3u == 0u && p->h == CAMPUS_HELIX) ? BIGO_HOLDS_PAPERS : (eats && p->sit && f->who % 3u) || p->kind == CAMPUS_AT_STOOL ? BIGO_HOLDS_CUP : 0; }
+        if (f->state == CAMPUS_WALKS) q.holds = f->who % 5u == 0u ? BIGO_HOLDS_CUP : f->who % 5u < 3u ? BIGO_HOLDS_PAPERS : 0;
+        if (f->job == CAMPUS_GUARD && f->state == CAMPUS_STAYS) { q.holds = f->foe ? BIGO_HOLDS_PISTOL : 0; q.attack = f->foe && now_ms - f->shot_ms < 120u ? 1.0f : 0.0f; }
+        q.cower = f->state == CAMPUS_COWERS ? 1.0f : 0.0f; q.dead = f->state == CAMPUS_DOWN; if (q.dead) { float u = (float)(now_ms - f->since_ms) / 450.0f; q.tumble = -86.0f * (u > 1 ? 1 : u); }
+        glPushMatrix(); glTranslatef(f->wx, f->wy + up, f->wz); glRotatef(f->wyaw, 0, 1, 0); bigo_body_draw(f->job == CAMPUS_GUARD ? BIGO_BODY_MEN : BIGO_BODY_CITIZEN, &q); glPopMatrix();
+    }
+    glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT | GL_DEPTH_BUFFER_BIT); glDisable(GL_TEXTURE_2D); glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(GL_FALSE);
+    for (int k = 0; k < CAMPUS_FOLK; k++) { const CampusFolk *f = &o->folk[k]; if (!f->speaks || f->state != CAMPUS_STAYS) continue; float d = hypotf(f->wx - ex, f->wz - ez), a = d > 62.0f || fabsf(f->wy - ey) > 9.0f ? 0.0f : d > 44.0f ? (62.0f - d) / 18.0f : 1.0f; if (a > 0) bigo_office_bubble(f->wx, f->wy + (all[f->place].sit ? 7.4f : 9.0f) + all[f->place].up, f->wz, ex, ez, now_ms, a); }
+    glPopAttrib();
+}
+
+/* ---- in a lift: where it goes. A finger on a line, or its number ---- */
+static const float GOLD_[3] = { 1.0f, 0.80f, 0.30f };
+#define PX 40.0f
+#define PW 300.0f
+#define ROW 38.0f
+static float row_y(int s) { return 208.0f + ROW * (float)s; }
+static int riding(const BigoRun *r) { return r && r->campus.on && r->campus.riding && r->phase == BIGO_PHASE_PLAY; }
+int bigo_campus_panel_key(const BigoRun *r, float x, float y) {      /* what is under that point: '1' + the storey */
+    if (!riding(r) || x < PX - 10.0f || x > PX + PW + 10.0f) return 0;
+    for (int s = 0; s < bigo_campus_house(CAMPUS_HELIX)->hi; s++) if (y >= row_y(s) && y < row_y(s) + ROW) return '1' + s;
+    return 0;
+}
+void bigo_campus_draw_panel(const BigoRun *r, unsigned now_ms) {
+    if (!riding(r)) return;
+    const CampusLift *l = &r->campus.lift[r->campus.riding - 1]; int n = bigo_campus_house(CAMPUS_HELIX)->hi; char b[16]; (void)now_ms;
+    gh_panel(PX - 8.0f, row_y(0) - 10.0f, PW + 16.0f, ROW * (float)n + 52.0f); gh_text("THE HELIX", PX + 4.0f, row_y(n) + 12.0f, 2.2f, GOLD_[0], GOLD_[1], GOLD_[2]);
+    for (int s = 0; s < n; s++) {
+        int there = l->at == s, going = l->to == s && !there, held = bigo_client_key_held == '1' + s; float y = row_y(s); const char *name = campus_storey_name(CAMPUS_HELIX, s);
+        if (there || going || held) gh_rect(PX, y + 2.0f, PW, ROW - 4.0f, there ? 0.44f : 0.24f, there ? 0.34f : 0.19f, there ? 0.10f : 0.08f, 0.9f);
+        gh_rect(PX + 5.0f, y + 6.0f, 26.0f, 26.0f, GOLD_[0], GOLD_[1], GOLD_[2], 1.0f); snprintf(b, sizeof b, "%d", s + 1); gh_text_c(b, PX + 18.0f, y + 11.0f, 2.4f, 0.05f, 0.04f, 0.02f);
+        gh_text(name, PX + 42.0f, y + 12.0f, gh_fit(name, 2.0f, PW - 50.0f), 1, 1, there || going ? 0.75f : 1.0f);
+    }
+}
+/* what E gives you here, or NULL */
+const char *bigo_campus_prompt(const BigoRun *r, const ServerState *s, unsigned now_ms) {
+    static char b[96]; const BigoCampusLife *o = &r->campus; if (!o->on || s->players[0].in_vehicle || r->phase != BIGO_PHASE_PLAY) return NULL;
+    if (o->gold_at) return "TAKE THE GOLD";
+    if (!o->shop || !bigo_campus_open_now(r)) return NULL;
+    int n = o->shop, price = campus_shop_price(n); if (r->story.on) snprintf(b, sizeof b, "%s  $%d", campus_shop_dish(n), price); else if ((int)(o->served_ms[n] - now_ms) > 0) snprintf(b, sizeof b, "%s", "YOU JUST HAD ONE"); else snprintf(b, sizeof b, "%s", campus_shop_dish(n));
+    return b;
+}
+/* whose counter it is, over the prompt; and what it does for you */
+void bigo_campus_draw_counter(const BigoRun *r, float y, unsigned now_ms) {
+    const BigoCampusLife *o = &r->campus; int n = o->shop; if (!n || !bigo_campus_open_now(r)) return; char b[200] = ""; int h = campus_shop_heal(n), sh = campus_shop_shield(n), a = campus_shop_awake_s(n);
+    char w[48];      /* each in the player's language, one after another */
+    if (h) { snprintf(w, sizeof w, "+%d HEALTH", h); snprintf(b, sizeof b, "%s", tr(w)); }
+    if (sh) { snprintf(w, sizeof w, "+%d SHIELD", sh); snprintf(b + strlen(b), sizeof b - strlen(b), "%s%s", *b ? "   " : "", tr(w)); }
+    if (a) { snprintf(w, sizeof w, "FASTER FOR %d S", a); snprintf(b + strlen(b), sizeof b - strlen(b), "%s%s", *b ? "   " : "", tr(w)); }
+    int no = o->no_ms && now_ms - o->no_ms < 1800u && r->story.on; gh_text_c(campus_shop_name(n), 640.0f, y + 34.0f, 2.6f, GOLD_[0], GOLD_[1], GOLD_[2]); gh_text_c(no ? "NOT ENOUGH MONEY" : b, 640.0f, y + 12.0f, 1.6f, no ? 1.0f : 0.86f, no ? 0.36f : 0.92f, no ? 0.28f : 0.86f);
+}
+/* the university on the map: a gold ring with a dot in it, before the HELIX' doors. On the rim until you have eaten there (STORY) */
+void bigo_campus_draw_map(const BigoRun *r, const BigoCity *c) {
+    const BigoCampus *q = bigo_campus(c); if (!q) return; const CampusHouse *h = bigo_campus_house(CAMPUS_HELIX); float x, z; bigo_campus_at(q, (h->u0 + h->u1) * 0.5f, h->v1 + 8.0f, &x, &z);
+    int far_ = r->story.on && !(r->story.did & BIGO_DID_LUNCH); gh_map_dot(x, z, 5.2f, GOLD_[0], GOLD_[1], GOLD_[2], far_); gh_map_dot(x, z, 3.4f, 0.10f, 0.07f, 0.04f, far_); gh_map_dot(x, z, 1.8f, GOLD_[0], GOLD_[1], GOLD_[2], far_);
+}

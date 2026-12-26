@@ -7,6 +7,7 @@
 #include "bigo_water.h"
 #include "bigo_isles.h"
 #include "bigo_ground.h"
+#include "bigo_campus.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -82,9 +83,8 @@ static int patch_district(const BigoCity *c, int cx, int cz, unsigned again) {
     float thick = value_noise(c->seed ^ 0x2A0E5u, cx, cz, bigo_zone_period(), (float)bigo_kind_thick(c->kind, 0), (float)bigo_kind_thick(c->kind, 1));
     return bigo_kind_zoned(c->kind, thick < 0.0f ? 0 : thick > 99.0f ? 99 : (int)thick, roll100(c->seed, cx, cz, 0xD15u + again * 0x51u));
 }
-int bigo_city_district_of(const BigoCity *c, int bx, int bz) {
-    if (bigo_sea_block(c, bx)) return BIGO_DISTRICT_HARBOR;
-    int p = bigo_city_district_period(), cx = floordiv(bx, p), cz = floordiv(bz, p), d = patch_district(c, cx, cz, 0);
+int bigo_city_raw_district(const BigoCity *c, int cx, int cz) {      /* a patch's, whatever has been put there since */
+    int d = patch_district(c, cx, cz, 0);
     if (((cx + cz) & 1) == 0) return d;
     for (unsigned again = 1; again <= 4; again++) {      /* every other patch asks its neighbours first: two alike make one dull one */
         if (d != patch_district(c, cx - 1, cz, 0) && d != patch_district(c, cx + 1, cz, 0) && d != patch_district(c, cx, cz - 1, 0) && d != patch_district(c, cx, cz + 1, 0)) break;
@@ -92,9 +92,14 @@ int bigo_city_district_of(const BigoCity *c, int bx, int bz) {
     }
     return d;
 }
+int bigo_city_district_of(const BigoCity *c, int bx, int bz) {
+    if (bigo_sea_block(c, bx)) return BIGO_DISTRICT_HARBOR;
+    if (bigo_campus_block(c, bx, bz)) return BIGO_DISTRICT_CAMPUS;
+    int p = bigo_city_district_period(); return bigo_city_raw_district(c, floordiv(bx, p), floordiv(bz, p));
+}
 
 const char *bigo_city_district_name(int d) {
-    static const char *const n[BIGO_DISTRICTS] = { "DOWNTOWN", "LOFTS", "MARKET", "CIVIC", "PARK", "INDUSTRIAL", "SUBURBS", "RANCHES", "ROWHOUSES", "TRAILER PARK", "APARTMENTS", "THE STRIP", "THE GREEN", "THE HARBOR" };
+    static const char *const n[BIGO_DISTRICTS] = { "DOWNTOWN", "LOFTS", "MARKET", "CIVIC", "PARK", "INDUSTRIAL", "SUBURBS", "RANCHES", "ROWHOUSES", "TRAILER PARK", "APARTMENTS", "THE STRIP", "THE GREEN", "THE HARBOR", "NEWELL UNIVERSITY" };
     return (d >= 0 && d < BIGO_DISTRICTS) ? n[d] : "?";
 }
 
@@ -117,9 +122,10 @@ int bigo_city_kind_of(unsigned seed) { return bigo_kind_pick((int)(h32((seed ? s
 void bigo_city_init_kind(BigoCity *c, unsigned seed, int kind) {
     memset(c, 0, sizeof *c);
     c->seed = seed ? seed : 1u;
-    int dry = kind >= 0 && (kind & BIGO_KIND_DRY), bald = kind >= 0 && (kind & BIGO_KIND_NO_ISLES), bare = kind >= 0 && (kind & BIGO_KIND_BARE); if (dry || bald || bare) kind = (kind & 0xFF) == 0xFF ? -1 : kind & 0xFF;
+    int dry = kind >= 0 && (kind & BIGO_KIND_DRY), bald = kind >= 0 && (kind & BIGO_KIND_NO_ISLES), bare = kind >= 0 && (kind & BIGO_KIND_BARE), plain = kind >= 0 && (kind & BIGO_KIND_NO_CAMPUS); if (dry || bald || bare || plain) kind = (kind & 0xFF) == 0xFF ? -1 : kind & 0xFF;
     c->kind = kind >= 0 && kind < bigo_kinds() ? kind : bigo_city_kind_of(seed);
-    c->key = h32(c->seed) ^ (unsigned)c->kind * 0x9E3779B1u ^ (dry ? 0x0D21u : bald ? 0x0B1Du : bare ? 0x0BA3u : 0u);
+    c->key = h32(c->seed) ^ (unsigned)c->kind * 0x9E3779B1u ^ (dry ? 0x0D21u : bald ? 0x0B1Du : bare ? 0x0BA3u : plain ? 0x0CA4u : 0u);
+    c->campus = !(dry || bald || bare || plain);
     c->no_low = dry || bald || bare;
     if (!dry) c->coast = water_coast_at(c->kind, roll100(c->seed, 2, 3, 0xC0A5u));
     c->isles = c->coast > 0 && !bald;
@@ -144,6 +150,7 @@ int bigo_street_tier(const BigoCity *c, int axis, int line) {
     if (line == 0 && t < 2) t = 2;                        /* where a run starts: room for a car, and for what comes */
     if (axis && bigo_highway(c, line)) t = 2;             /* (the highway is as wide as it was dug) */
     if (axis && c->kind && c->coast == line && line) t = 3;       /* the promenade */
+    { const BigoCampus *q = bigo_campus(c); int p = bigo_city_district_period(), a = q ? line - (axis ? q->cx : q->cz) * p : -1; if (a > 0 && a < p) t = 2; else if (q && (a == 0 || a == p)) t = t < 2 ? 2 : t > 3 ? 3 : t; }      /* the university's walks, and what goes round it */
     kept[axis][k].key = c->key; kept[axis][k].line = line; kept[axis][k].tier = (signed char)t; kept[axis][k].ok = 1;
     return t;
 }
@@ -209,6 +216,7 @@ void bigo_city_pump_gone(BigoCity *c, int k) {
 static int box(Emit *e, float cx, float cy, float cz, float w, float h, float d, float r, float g, float b, int mat,
                int ramp, float rot_y) {
     CustomLevelData *lvl = e->lvl;
+    if (lvl->count >= BOX_CAP) e->c->over++;
     if (lvl->count >= BOX_CAP || w <= 0.01f || h <= 0.01f || d <= 0.01f) return -1;
     LevelBox *bx = &lvl->boxes[lvl->count];
     memset(bx, 0, sizeof *bx);
@@ -285,6 +293,7 @@ static int cut_off(const BigoCity *c, float fx, float fz, float tx, float tz) {
 }
 static int route(const BigoCity *c, float fx, float fy, float fz, float tx, float ty, float tz, float *wx, float *wz);
 int bigo_city_route(const BigoCity *c, float fx, float fy, float fz, float tx, float ty, float tz, float *wx, float *wz) {
+    if (c->campus) { int u = bigo_campus_route(c, fx, fy, fz, tx, ty, tz, wx, wz); if (u >= 0) return u; }      /* both of them at the university: it knows its own doors and stairs */
     if (c->canal) {
         if (bigo_highway_down(c, fx, fy, fz)) return 0;                       /* in it: they have other worries */
         if (bigo_highway_down(c, tx, ty, tz)) {                               /* nobody follows into a canal: to the edge of it, and there they stay */
@@ -600,6 +609,7 @@ static void emit_block_buildings(Emit *e, int bx, int bz) {
     int d = bigo_city_district_of(c, bx, bz);
     c->district_count[d]++;
     if (bigo_sea_block(c, bx)) { bigo_emit_shore(e, bx, bz); return; }
+    if (d == BIGO_DISTRICT_CAMPUS) { bigo_emit_campus(e, bx, bz); return; }
     float at[4]; bigo_block_rect(c, bx, bz, 0, at); Rect blk = { at[0], at[1], at[2], at[3] };
     if (bigo_block_plan_of(c, bx, bz) != BIGO_PLAN_LOTS) { bigo_emit_lots(e, bx, bz); c->shell_buildings++; return; }
     Rect lots[4]; float lot[4][5];
@@ -905,6 +915,7 @@ int bigo_city_build_at(BigoCity *c, CustomLevelData *lvl, float fx, float fz) {
     e.mat_deck = add_material(lvl, "deck", "standard", 0.10f, 18.0f, 0.34f);          /* concrete that holds: a bridge does not break */
     e.mat_bark = add_material(lvl, "bark", "standard", 0.05f, 6.0f, 0.4f);   /* a tree: this box is its trunk; the client draws the rest of it */
     e.mat_pane = add_material(lvl, "pane", "glass", 0.6f, 90.0f, 0.2f);      /* clear: you look in through it */
+    if (c->campus) e.mat_campus = add_material(lvl, "campus", "standard", 0.1f, 18.0f, 0.3f);      /* the client draws the university itself (campus_draw.h) */
     if (c->coast) e.mat_planks = add_material(lvl, "planks", "standard", 0.05f, 6.0f, 0.4f);      /* a pier: wood that nobody shoots to pieces */
 
     /* 1. the ground: a heightfield, not boxes (bigo_ground.c) */
@@ -912,7 +923,10 @@ int bigo_city_build_at(BigoCity *c, CustomLevelData *lvl, float fx, float fz) {
     lvl->ground_h = lvl->ground_w; lvl->ground_cell = (float)BIGO_GROUND_CELL;
 
     /* 2. buildings; the founder's last, with every box that is left */
-    for (int bx = cbx - R; bx <= cbx + R; bx++)
+    c->over = 0;
+    if (bigo_campus(c)) for (int ring = 0; ring <= R; ring++) {      /* nearest first: with the university open there may not be room for the last of the last ring */
+        for (int bx = cbx - ring; bx <= cbx + ring; bx++) for (int bz = cbz - ring; bz <= cbz + ring; bz++) if (abs(bx - cbx) == ring || abs(bz - cbz) == ring) { emit_block_buildings(&e, bx, bz); emit_street_things(&e, bx, bz); emit_low(&e, bx, bz); }
+    } else for (int bx = cbx - R; bx <= cbx + R; bx++)
         for (int bz = cbz - R; bz <= cbz + R; bz++) { emit_block_buildings(&e, bx, bz); emit_street_things(&e, bx, bz); emit_low(&e, bx, bz); }
     for (int i = cbx - R; i <= cbx + R + 1; i++) for (int j = cbz - R; j <= cbz + R; j++) emit_highway(&e, i, j);
     c->bare = lvl->count; c->wanted = e.detail_count;

@@ -80,8 +80,8 @@ float bigo_story_draw_track(const BigoRun *r, unsigned now_ms, float y) {
     }
     /* what there is to do, until you have done it */
     static const struct { int bit; const char *say; } todo[] = {
-        { BIGO_DID_FARE, "DRIVE A FARE: STOP IN A RING" }, { BIGO_DID_GUN, "BUY A GUN AT A PARTY STORE" }, { BIGO_DID_LOST, "LOSE THE MEN" }, { BIGO_DID_SLEPT, "SLEEP IN YOUR OWN BED" }, { BIGO_DID_SWAM, "SWIM IN THE SEA: GO EAST" }, { BIGO_DID_DUG, "DIG UP TREASURE ON AN ISLAND" } };
-    for (int k = 0; k < 6; k++) if (!(t->did & todo[k].bit)) {
+        { BIGO_DID_FARE, "DRIVE A FARE: STOP IN A RING" }, { BIGO_DID_GUN, "BUY A GUN AT A PARTY STORE" }, { BIGO_DID_LOST, "LOSE THE MEN" }, { BIGO_DID_SLEPT, "SLEEP IN YOUR OWN BED" }, { BIGO_DID_SWAM, "SWIM IN THE SEA: GO EAST" }, { BIGO_DID_DUG, "DIG UP TREASURE ON AN ISLAND" }, { BIGO_DID_LUNCH, "HAVE LUNCH AT NEWELL UNIVERSITY" } };
+    for (int k = 0; k < 7; k++) if (!(t->did & todo[k].bit)) {
         if (!n++) y = gh_track_head("THINGS TO DO", "", y);
         y = gh_track_line(todo[k].say, "", y, 0.92f, 0.92f, 0.86f);
     }
@@ -97,6 +97,10 @@ void bigo_story_draw_prompt(const BigoRun *r, const ServerState *s, unsigned now
     if (t->at == BIGO_AT_BED) { if (t->stars) snprintf(b, sizeof b, "NOT WHILE THEY ARE LOOKING FOR YOU"); else snprintf(b, sizeof b, "SLEEP UNTIL %02d:00", bigo_story_sleep_to(s)); }
     else if (t->at == BIGO_AT_JOB) snprintf(b, sizeof b, "%s", "KNOCK");
     else snprintf(b, sizeof b, "%s", t->sign == BIGO_SIGN_PARTY ? "SEE WHAT IS UNDER THE COUNTER" : "SEE WHAT THEY HAVE");
+    bigo_story_prompt(b, now_ms);
+}
+/* E, and what it does here */
+void bigo_story_prompt(const char *b, unsigned now_ms) {
     float w = gh_text_w(b, 2.2f), x = 640.0f - (w + 46.0f) * 0.5f, y = bigo_client_touch ? 246.0f : 172.0f, h = bigo_client_touch ? 48.0f : 36.0f, m = (h - 36.0f) * 0.5f;
     g_prompt.x = x - 12.0f; g_prompt.y = y; g_prompt.w = w + 70.0f; g_prompt.h = h; g_prompt.at = now_ms ? now_ms : 1u;
     if (bigo_client_key_held == 'e') gh_rect(g_prompt.x - 3.0f, y - 3.0f, g_prompt.w + 6.0f, h + 6.0f, GOLD[0], GOLD[1], GOLD[2], 1.0f);

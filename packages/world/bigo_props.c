@@ -2,6 +2,7 @@
 #include "bigo_props.h"
 #include "bigo_ground.h"
 #include "bigo_water.h"
+#include "bigo_campus.h"
 
 #include <math.h>
 #include <string.h>
@@ -18,7 +19,9 @@ static void on_side(const BigoCity *c, int bx, int bz, int side, float at, float
     *x = side == 1 ? r[2] - in : side == 3 ? r[0] + in : r[0] + at;
     *z = side == 0 ? r[1] + in : side == 2 ? r[3] - in : r[1] + at;
 }
-static int tier_by(const BigoCity *c, int bx, int bz, int side) { return bigo_street_tier(c, side & 1, side == 0 ? bz : side == 1 ? bx + 1 : side == 2 ? bz + 1 : bx); }
+static int tier_by(const BigoCity *c, int bx, int bz, int side) {      /* (0: nothing stands along it. The university sees to its own walks) */
+    if (bigo_campus_mall(c, side & 1, side == 1 ? bx + 1 : bx, side == 2 ? bz + 1 : bz)) return 0;
+    return bigo_street_tier(c, side & 1, side == 0 ? bz : side == 1 ? bx + 1 : side == 2 ? bz + 1 : bx); }
 int bigo_city_props(const BigoCity *c, int bx, int bz, BigoProp *out, int max) {
     static const float faces[4] = { 180.0f, 90.0f, 0.0f, 270.0f };        /* out over the street */
     int n = 0, d = bigo_city_district_of(c, bx, bz), poles = bigo_prop_poles(d), per = bigo_prop_poles_street(), gap = bigo_prop_lamp_gap();

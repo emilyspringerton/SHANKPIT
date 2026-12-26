@@ -172,9 +172,12 @@ void witness_ai_set_route_hook(WitnessRouteFn fn) { g_route_hook = fn; }
 int folk_sees_u(void); int folk_hears_u(void); int folk_run_pct(int); int folk_calm_ms(void); int folk_shout_u(void);
 int folk_prey_look_ms(void); int folk_prey_u(void); int folk_prey_pct(int); int folk_prey_ms(void); int folk_turn_ms(int); int folk_rise_ms(void);
 int folk_pair_pct(void); int folk_pair_gap_cu(void);
+static int g_way_known;                          /* the last bearing came from a host who knows the whole line to be clear (route hook: 2) */
+static unsigned int g_known_ms[MAX_CLIENTS];     /* ...and who walks one of those this tick: no feelers for them */
 static float wai_chase_bearing(const PlayerState *zp, float dx, float dz) {
-    float wx, wz;
-    if (g_route_hook && g_route_hook(zp->x, zp->y, zp->z, zp->x + dx, zp->z + dz, &wx, &wz)) { dx = wx - zp->x; dz = wz - zp->z; }
+    float wx, wz; int r = g_route_hook ? g_route_hook(zp->x, zp->y, zp->z, zp->x + dx, zp->z + dz, &wx, &wz) : 0;
+    g_way_known = r == 2;
+    if (r) { dx = wx - zp->x; dz = wz - zp->z; }
     return atan2f(dx, dz) * (180.0f / 3.14159f);
 }
 static int wai_map(const WaiBox **b) {
@@ -1945,6 +1948,7 @@ static void wai_sense(const PlayerState *p) {
  * through, it does not plan a detour -- it only routes (via the stuck detector) when clawing gets it nowhere. */
 static void wai_avoid_walls(PlayerState *p, int id, int relentless) {
     if (p->state == STATE_DEAD) return;
+    if (g_known_ms[id] && g_known_ms[id] == g_wai_now) { g_wai_rn[id] = g_wai_ri[id] = 0; g_wai_commit_until[id] = 0; g_wai_lchk[id] = 0; return; }   /* the host knows this way: walk it */
     wai_learn_mark(p->x, p->z, WAI_FREE);               /* roomba: where I stand is open floor */
     if (p->in_fwd <= 0.0f) { g_wai_lchk[id] = 0; return; }
     float intended = p->yaw;                              /* the heading the chase/flee logic wants */
@@ -2647,9 +2651,10 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
                    note for the measurement behind this split (fed raw, the net walks a zombie backwards). So
                    the heading stays the target bearing, which converges, and the net's yaw arrives as a
                    class-capped weave on top of it; its forward channel is a commitment in 0.55..1. */
-                zp->yaw = wai_chase_bearing(zp, hdx, hdz) + brain.yaw_delta_deg;
+                zp->yaw = wai_chase_bearing(zp, hdx, hdz);
+                if (!g_way_known) zp->yaw += brain.yaw_delta_deg;      /* (no weaving in a doorway) */
                 zp->in_fwd = brain.fwd * class_speed;
-                zp->in_strafe = brain.strafe;
+                zp->in_strafe = g_way_known ? 0.0f : brain.strafe;
                 /* the net may commit from AGITATED, before the mood arc would have -- "already charging" is
                    a thing the hand-tuned chase could not express, and it is what makes a lunge feel decided */
                 if (brain.attack && z->zstate.mood < ZOMBIE_MOOD_HUNTING) {
@@ -2658,6 +2663,11 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
             } else {
                 zp->yaw = wai_chase_bearing(zp, hdx, hdz);
                 zp->in_fwd = ((z->zstate.mood == ZOMBIE_MOOD_FRENZIED) ? 1.0f : 0.7f) * class_speed;
+            }
+            g_known_ms[z->player_id] = g_way_known ? now_ms : 0u;
+            if (g_way_known || (!targeting_hero && hdist < 11.0f)) {      /* a runner went round and round whoever stood still, or a doorway, four units off, and never got there: what is not the way it faces goes out of its stride */
+                float nx = sinf(zp->yaw * 0.0174533f), nz = cosf(zp->yaw * 0.0174533f), on = zp->vx * nx + zp->vz * nz, sx = zp->vx - nx * on, sz = zp->vz - nz * on;
+                zp->vx -= sx * 0.35f; zp->vz -= sz * 0.35f; if (on < 0) { zp->vx -= nx * on * 0.35f; zp->vz -= nz * on * 0.35f; }
             }
             if (g_noses_on && targeting_hero && !wai_climbs(z)) { zp->in_fwd *= (float)g_noses.pace_pct * 0.01f; zp->in_strafe *= (float)g_noses.pace_pct * 0.01f; }
             if (wai_climbs(z) && targeting_hero) { wai_climb(s, z, zp, hero_p, hdx, hdz, now_ms); continue; }

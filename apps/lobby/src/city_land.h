@@ -9,6 +9,7 @@
 #include "../../../packages/world/bigo_ground.h"
 #include "../../../packages/world/bigo_water.h"
 #include "../../../packages/world/bigo_isles.h"
+#include "../../../packages/world/bigo_campus.h"
 int isle_tint_pm(int, int, int);
 
 enum { LAND_ROAD, LAND_GUTTER, LAND_YARD, LAND_PAVE, LAND_KERB, LAND_GRASS, LAND_BANK, LAND_SAND, LAND_ROCK, LAND_LANE, LAND_PATH, LAND_TURF, LAND_SCREE, LAND_TRAIL, LAND_PAINT, LAND_YELLOW, LAND_KINDS };      /* the last seven lie on the others; from TURF on they fade into them */
@@ -110,7 +111,7 @@ static void land_paint(int bx, int bz, float ox, float oz, int fine) {
     const BigoCity *c = &g_bigo_city; const float P = (float)c->pitch;
     #define STRIPE(X0, Z0, X1, Z1, A) land_drape(LAND_PAINT, X0, Z0, X1, Z1, 0.07f, A, land_step(fine, 16.0f), ox, oz)
     for (int axis = g_land_shore; axis < 2; axis++) {      /* the streets this tile has along its two near sides: kerb lines, the middle, a crossing here and there */
-        float h = bigo_street_half(c, axis, axis ? bx : bz), h0 = bigo_street_half(c, !axis, axis ? bz : bx), h1 = bigo_street_half(c, !axis, (axis ? bz : bx) + 1); int tier = bigo_street_tier(c, axis, axis ? bx : bz);
+        float h = bigo_street_half(c, axis, axis ? bx : bz), h0 = bigo_street_half(c, !axis, axis ? bz : bx), h1 = bigo_street_half(c, !axis, (axis ? bz : bx) + 1); int tier = bigo_campus_mall(c, axis, bx, bz) ? 0 : bigo_street_tier(c, axis, axis ? bx : bz);
         if (axis && bigo_canal(c) && bigo_highway(c, bx)) continue;
         if (axis && bigo_highway(c, bx)) {        /* the highway: two lanes each way, on under the bridges */
             float a0 = bigo_highway_bridge(c, bx, bz) ? 0.0f : h0 + 1.0f, a1 = bigo_highway_bridge(c, bx, bz + 1) ? P : P - h1 - 1.0f;
@@ -259,8 +260,8 @@ static int land_isle(int bx, int bz, float ox, float oz, int fine) {
 static void land_build(LandTile *t, int bx, int bz, int fine) {
     const BigoCity *city = &g_bigo_city; const float P = (float)city->pitch, ox = (float)bx * P, oz = (float)bz * P;
     float sx[80], sz[80]; int plan = bigo_block_plan_of(city, bx, bz), d = bigo_city_district_of(city, bx, bz);
-    int yard = plan == BIGO_PLAN_HOUSES || plan == BIGO_PLAN_FLATS || plan == BIGO_PLAN_GREEN || plan == BIGO_PLAN_ROWHOUSES || plan == BIGO_PLAN_OFFICE ? LAND_GRASS : plan != BIGO_PLAN_LOTS || d == BIGO_DISTRICT_PARK ? LAND_YARD : LAND_PAVE;
-    float hx[2], wx[2], hz[2], wz[2]; int tx[2], tz[2]; for (int e = 0; e < 2; e++) { hx[e] = bigo_street_half(city, 1, bx + e); wx[e] = bigo_street_walk(city, 1, bx + e); tx[e] = bigo_street_tier(city, 1, bx + e); hz[e] = bigo_street_half(city, 0, bz + e); wz[e] = bigo_street_walk(city, 0, bz + e); tz[e] = bigo_street_tier(city, 0, bz + e); }
+    int yard = plan == BIGO_PLAN_HOUSES || plan == BIGO_PLAN_FLATS || plan == BIGO_PLAN_GREEN || plan == BIGO_PLAN_ROWHOUSES || plan == BIGO_PLAN_OFFICE || plan == BIGO_PLAN_CAMPUS ? LAND_GRASS : plan != BIGO_PLAN_LOTS || d == BIGO_DISTRICT_PARK ? LAND_YARD : LAND_PAVE;
+    float hx[2], wx[2], hz[2], wz[2]; int tx[2], tz[2]; for (int e = 0; e < 2; e++) { hx[e] = bigo_street_half(city, 1, bx + e); wx[e] = bigo_street_walk(city, 1, bx + e); tx[e] = bigo_campus_mall(city, 1, bx + e, bz) ? 0 : bigo_street_tier(city, 1, bx + e); hz[e] = bigo_street_half(city, 0, bz + e); wz[e] = bigo_street_walk(city, 0, bz + e); tz[e] = bigo_campus_mall(city, 0, bx, bz + e) ? 0 : bigo_street_tier(city, 0, bz + e); }
     float step = land_step(fine, 16.0f); int nx = land_cuts(sx, P, step, hx[0], wx[0], hx[1], wx[1]), nz = land_cuts(sz, P, step, hz[0], wz[0], hz[1], wz[1]);
     int by_x[2] = { land_alley(bx - 1, bz, bx, bz), land_alley(bx, bz, bx + 1, bz) }, by_z[2] = { land_alley(bx, bz - 1, bx, bz), land_alley(bx, bz, bx, bz + 1) };
     g_land_nv = 0; memset(g_land_ni, 0, sizeof g_land_ni); g_land_bent = 1;

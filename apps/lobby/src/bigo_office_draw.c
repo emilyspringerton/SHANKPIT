@@ -8,7 +8,7 @@
 #include <string.h>
 
 /* three dots in a bubble: they talk. What about is between them. It looks at (ex, ez) */
-static void bubble(float x, float y, float z, float ex, float ez, unsigned now_ms, float a) {
+void bigo_office_bubble(float x, float y, float z, float ex, float ez, unsigned now_ms, float a) {
     float yaw = atan2f(ex - x, ez - z) * 57.29578f, up = 0.12f * sinf((float)now_ms * 0.004f);
     glPushMatrix(); glTranslatef(x, y + up, z); glRotatef(yaw, 0, 1, 0);
     glColor4f(0.08f, 0.09f, 0.11f, 0.85f * a);
@@ -43,7 +43,7 @@ void bigo_office_draw(const BigoRun *r, float ex, float ey, float ez, unsigned n
     for (int k = 0; k < o->n; k++) {
         const BigoFolk *f = &o->folk[k]; if (!f->speaks || f->state == FOLK_GONE || f->state == FOLK_DOWN) continue;
         float d = hypotf(f->wx - ex, f->wz - ez), a = d > 95.0f ? 0.0f : d > 70.0f ? (95.0f - d) / 25.0f : 1.0f; if (a <= 0) continue;
-        int low = f->state == FOLK_DOES && f->place >= 0 && OFFICE_PLACE[f->place].sit; bubble(f->wx, f->wy + (low ? 7.4f : 9.0f), f->wz, ex, ez, now_ms, a);
+        int low = f->state == FOLK_DOES && f->place >= 0 && OFFICE_PLACE[f->place].sit; bigo_office_bubble(f->wx, f->wy + (low ? 7.4f : 9.0f), f->wz, ex, ez, now_ms, a);
     }
     glPopAttrib();
 }
