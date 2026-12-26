@@ -291,7 +291,7 @@ static void shop_sign(int shop, float b, float wide) {
 static void lift_names(void) {
     static const struct { int i, j, way; } L[2] = { { 10, 15, 1 }, { 30, 15, -1 } }; char b[64]; const CampusHouse *q = bigo_campus_house(g_h); float X = cb.x, Y = cb.y, Z = cb.z; if (g_h != CAMPUS_HELIX || g_s < 0) return;
     snprintf(b, sizeof b, "%d  %s", g_s + 1, campus_storey_name(g_h, g_s));
-    for (int k = 0; k < 2; k++) { cb_at(q->u0 + (float)L[k].i * C, Y, q->v0 + (float)L[k].j * C, (float)L[k].way * 90.0f); float w = cb_text_wide(b, 1.0f) * 0.5f + 0.6f; cb_box(CTEX_PLAIN, -w, 9.6f, 6.35f, w, 11.4f, 6.55f, RGB(0.07f, 0.06f, 0.05f), 0); cb_box(CTEX_PLAIN, -w, 9.45f, 6.30f, w, 9.6f, 6.62f, C_BRASS, 0); CB_GLOW({ cb_text(b, 0, 10.0f, 6.58f, 1.0f, RGB(1.0f, 0.82f, 0.46f), 0); }); }
+    for (int k = 0; k < 2; k++) { cb_at(q->u0 + (float)L[k].i * C, Y, q->v0 + (float)L[k].j * C, (float)L[k].way * 90.0f); float w = cb_text_wide(b, 1.0f) * 0.5f + 0.6f; cb_box(CTEX_PLAIN, -w, 9.6f, 6.35f, w, 11.4f, 6.55f, RGB(0.07f, 0.06f, 0.05f), 0); cb_box(CTEX_PLAIN, -w, 9.45f, 6.30f, w, 9.6f, 6.62f, C_BRASS, 0); CB_GLOW({ cb_text(b, 0, 10.0f, 6.58f, 1.0f, RGB(1.0f, 0.82f, 0.46f), 0); }); cb.s = -cb.s; cb.c = -cb.c; CB_GLOW({ cb_text(b, 0, 10.0f, -6.32f, 1.0f, RGB(1.0f, 0.82f, 0.46f), 0); }); }      /* (and from inside, as it goes by) */
     cb_at(X, Y, Z, 0);
 }
 static void thing(const CampusThing *t) {

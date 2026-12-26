@@ -196,7 +196,7 @@ static void arm(int body, const Build *b, const BigoBodyPose *p, float side, flo
         else if (p->holds == BIGO_HOLDS_CASE && side < 0) box(0, -1.05f, 0, 0.30f, 0.95f, 1.40f, 0.30f, 0.19f, 0.11f);
     }
     if (body == BIGO_BODY_ALPHA) for (int i = -1; i <= 1; i += 2) box((float)i * 0.15f, -0.6f, 0.05f, 0.1f, 0.6f, 0.12f, 0.85f, 0.82f, 0.74f);
-    else if (body == BIGO_BODY_MEN && side < 0) {  /* the pistol, along the arm */
+    else if (body == BIGO_BODY_MEN && side < 0 && !p->ease) {  /* the pistol, along the arm */
         box(0, -0.55f, 0.18f, 0.18f, 0.95f, 0.26f, 0.16f, 0.16f, 0.18f);
         if (p->attack > 0.05f) lit(0, -1.25f, 0.2f, 0.45f * p->attack, 0.6f * p->attack, 0.45f * p->attack, 1.0f, 0.85f, 0.4f);
     } else if (body == BIGO_BODY_SCIENTIST && side < 0) {   /* the ray: a dish on a coil of their strain */
@@ -624,10 +624,12 @@ static void body_once(int body, const Build *b, const BigoBodyPose *p, const Leg
         else if (p->holds == BIGO_HOLDS_PISTOL) ar = 88.0f + p->pitch + 12.0f * p->attack;
         if (p->cower > 0) { al += (150.0f - al) * p->cower; ar += (150.0f - ar) * p->cower; }
     }
+    if (body == BIGO_BODY_MEN && p->ease) { al = 30.0f + idle * 2.0f; ar = 33.0f + idle * 2.0f; }
     if (p->dead) { al *= 0.4f; ar *= 0.4f; }
     if (p->tumble > 0.0f && !p->dead) { al = 120.0f + 50.0f * sinf(t * 17.0f); ar = 120.0f - 50.0f * sinf(t * 17.0f); }   /* it flails */
     al += (172.0f - al) * p->lift; ar += (172.0f - ar) * p->lift;
     float el = b->elbow * (1.0f - 0.7f * p->lift), er = zombie ? el : 4.0f;
+    if (body == BIGO_BODY_MEN && p->ease) el = er = 46.0f;
     if (body == BIGO_BODY_CITIZEN) {
         float run = pace > 0.55f ? (pace - 0.55f) / 0.45f : 0.0f; el = er = 12.0f + 62.0f * run + 58.0f * p->type * (1.0f - run); if (p->cower > 0) { el += (96.0f - el) * p->cower; er = el; }
         if (p->talk > 0) { el += 46.0f * p->talk; er += (58.0f + 22.0f * sinf(t * 2.9f)) * p->talk; }

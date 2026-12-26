@@ -12,6 +12,7 @@
   - 22 counters with signs over them: coffee, noodles, burgers, ice cream, soup, tea, something strong, pie. Food is health, tea is shield, coffee makes you run faster for a minute.
   - 25 pictures (113 of them hang there) and 14 sculptures, all made by code. Stand before one and its plate says what it is called. Under the map stands the room you are in.
     Up to 40 people by the hour: lectures, lunch, evenings in the lounge, guards at night. They run from the dead, are bitten, get up again.
+  - In a lift the number keys are the panel's and do not pick a gun as well. The guards stand with their pistols put away until there is something to shoot at.
   - A seventh thing to do, HAVE LUNCH AT NEWELL UNIVERSITY; a gold ring on the map; 80 phrases in thirteen languages.
 - feat(bigo): **the dead find you indoors.** A route may say "this whole line is clear for a body" (`witness_ai.h`, 2), and then they walk it without feeling for walls. Door posts and
   the foot of a staircase used to hold them. From the lawn to the third floor of the Helix: under half a minute. A runner no longer circles whoever stands still, four units off.

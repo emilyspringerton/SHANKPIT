@@ -77,10 +77,16 @@ static int campus_eye(const float *cam, CampusEye *e) {
     for (int h = 0; h < bigo_campus_houses(); h++) { const CampusHouse *t = bigo_campus_house(h); du = e->u < t->u0 ? t->u0 - e->u : e->u > t->u1 ? e->u - t->u1 : 0; dv = e->v < t->v0 ? t->v0 - e->v : e->v > t->v1 ? e->v - t->v1 : 0; e->dist[h] = hypotf(du, dv); if (du <= 0 && dv <= 0 && e->y < CAMPUS_STOREY * (float)t->hi) e->in = h; }
     e->storey = (int)floorf((e->y - 0.4f) / CAMPUS_STOREY); return 1;
 }
+/* how far up and down the Helix' court you see its other storeys: a tablet draws three, everything else all of them */
+#ifdef __ANDROID__
+#define CAMPUS_UP 3
+#else
+#define CAMPUS_UP 9
+#endif
 /* how much of storey s of house h is wanted: 0 nothing, 1 its walls, 2 all of it */
 static int cd_wanted(const CampusEye *e, int h, int s) {
     const CampusHouse *t = bigo_campus_house(h); if (s < t->lo || s >= t->hi || e->dist[h] > CAMPUS_ROOMS) return 0;
-    if (e->in == h) { int d = abs(s - e->storey); return d == 0 ? 2 : d == 1 ? (s < 0 && e->storey == 0 ? 1 : 2) : h == CAMPUS_HELIX ? 1 : 0; }
+    if (e->in == h) { int d = abs(s - e->storey); return d == 0 ? 2 : d == 1 ? (s < 0 && e->storey == 0 ? 1 : 2) : h == CAMPUS_HELIX && d <= CAMPUS_UP ? 1 : 0; }
     if (e->in >= 0) return s == e->storey && e->dist[h] < 60.0f && s >= 0 ? 1 : 0;
     if (s < 0) return 0;
     int at = e->storey < 0 ? 0 : e->storey; return abs(s - at) <= 1 && !GEOMETRY_SIMPLE ? (e->dist[h] < 90.0f && s == at ? 2 : 1) : s == at ? 1 : 0;
@@ -120,7 +126,7 @@ static void cd_alive(const CampusEye *e, float s, unsigned now_ms) {
         float u, v; int gate; bigo_campus_lift_at(k, &u, &v, &gate); u += 6.0f * (float)gate; const CampusLift *l = &g_bigo.campus.lift[k];
         for (int st = e->storey - 1; st <= e->storey + 1; st++) { if (st < 0 || st >= bigo_campus_house(CAMPUS_HELIX)->hi) continue; float shut = l->at == st ? 1.0f - l->open : 1.0f, y = CAMPUS_STOREY * (float)st;
             for (int side = -1; side <= 1; side += 2) { float mid = v + (float)side * (4.0f - 2.0f * shut); for (int b = 0; b < 5; b++) cd_box(e, u, y + 5.0f, mid + (float)(b - 2) * 0.95f * shut, 0.22f, 9.9f, 0.16f, 0.76f, 0.62f, 0.36f, 1); for (int b = 0; b < 3; b++) cd_box(e, u, y + 0.3f + 4.7f * (float)b, mid, 0.26f, 0.30f, 4.0f * shut, 0.76f, 0.62f, 0.36f, 1); }
-            cd_box(e, u, y + 10.9f, v, 0.5f, 1.4f, 3.4f, 0.10f, 0.10f, 0.11f, 1); int lit = l->at == st; cd_box(e, u + 0.3f * (float)gate, y + 10.9f, v, 0.1f, 0.5f, 0.5f, lit ? 0.40f : 1.0f, lit ? 1.0f : 0.66f, lit ? 0.52f : 0.24f, 0); }
+            cd_box(e, u, y + 12.1f, v, 0.5f, 0.9f, 1.6f, 0.10f, 0.10f, 0.11f, 1); int lit = l->at == st; for (int o_ = -1; o_ <= 1; o_ += 2) cd_box(e, u + 0.3f * (float)o_, y + 12.1f, v, 0.1f, 0.5f, 0.5f, lit ? 0.40f : 1.0f, lit ? 1.0f : 0.66f, lit ? 0.52f : 0.24f, 0); }
     }
     if (e->dist[CAMPUS_LIFE] < 80.0f && (e->in == CAMPUS_LIFE || (e->in < 0 && e->storey <= 1))) {      /* the sea on the left: shoals, and what they keep away from */
         const CampusHouse *h = bigo_campus_house(CAMPUS_LIFE); const float cu = h->u0 + 34.0f, cv = h->v0 + 82.0f; float x, z, a = s * 0.33f, ax, az;

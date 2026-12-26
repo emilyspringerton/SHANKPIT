@@ -23105,7 +23105,7 @@ int main(int argc, char* argv[]) {
                        (defaults 1..9,0 and L/R Shift, Ctrl, Alt); abh_poll still sees plain digit scancodes. */
                     unsigned char abk[KB_NUM_SCANCODES];
                     int abn;
-                    if (bigo_choosing()) kb_host_spend_held(k);      /* the cards are up: nothing on the bar, a finger on it either */
+                    if (bigo_choosing() || (g_bigo_active && !g_tape.on && g_bigo.campus.on && g_bigo.campus.riding)) kb_host_spend_held(k);      /* the cards are up, or the panel of a lift: nothing on the bar, a finger on it either */
                     const unsigned char *bark = kb_host_unspent(k);
                     memset(abk, 0, sizeof abk);
                     for (abn = 1; abn <= 10; abn++)

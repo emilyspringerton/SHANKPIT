@@ -50,6 +50,7 @@ typedef struct {
     float grip[3], along[3];   /* its guard, and the way the blade points, in the body's own frame (feet at the origin, +z forward) */
     float drop, bend, roll;    /* the hips come down this far, over bent knees; the back bends forward and tips to its left, degrees (bend and roll: with drop, hands or fold) */
     float fold;                /* 0..1: the legs drawn up, swinging over something */
+    int ease;                  /* one of The Men on a door: his pistol is put away, his hands are one over the other before him */
     int kit;                   /* The Men in a squad: SQUAD_* (bigo_squad.h), what he carries; 0 = the pistol */
     float aim, kick;           /* that gun: 0 held low across him .. 1 at his shoulder, along pitch; 0..1 it has just gone off */
     int hands;                 /* 1 the right one goes to hand[0], 2 the left one to hand[1], in the same frame as grip */

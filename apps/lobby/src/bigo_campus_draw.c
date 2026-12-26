@@ -27,7 +27,7 @@ void bigo_campus_folk_draw(const BigoRun *r, float ex, float ey, float ez, unsig
         q.sit = p && p->sit ? 1.0f : 0.0f; q.talk = f->speaks ? 1.0f : 0.0f; q.type = p && !f->speaks && (p->kind == CAMPUS_AT_DESK || p->kind == CAMPUS_AT_GAME || p->kind == CAMPUS_AT_LAB || (p->kind == CAMPUS_AT_COUNTER && (now_ms / 3300u + (unsigned)k) % 3u)) ? 1.0f : 0.0f;
         if (p && !q.type) { int eats = p->h == CAMPUS_REFECTORY || p->h == CAMPUS_UNION || p->h == CAMPUS_LIBRARY || p->h < 0 || (p->h == CAMPUS_HELIX && (p->s == 7 || p->s == 0)); q.holds = p->kind == CAMPUS_AT_BOOKS || (p->kind == CAMPUS_AT_TABLE && !eats) || (p->kind == CAMPUS_AT_HALL && f->who % 3u == 0u && p->h == CAMPUS_HELIX) ? BIGO_HOLDS_PAPERS : (eats && p->sit && f->who % 3u) || p->kind == CAMPUS_AT_STOOL ? BIGO_HOLDS_CUP : 0; }
         if (f->state == CAMPUS_WALKS) q.holds = f->who % 5u == 0u ? BIGO_HOLDS_CUP : f->who % 5u < 3u ? BIGO_HOLDS_PAPERS : 0;
-        if (f->job == CAMPUS_GUARD && f->state == CAMPUS_STAYS) { q.holds = f->foe ? BIGO_HOLDS_PISTOL : 0; q.attack = f->foe && now_ms - f->shot_ms < 120u ? 1.0f : 0.0f; }
+        if (f->job == CAMPUS_GUARD && f->state == CAMPUS_STAYS) { q.ease = !f->foe; q.attack = f->foe && now_ms - f->shot_ms < 120u ? 1.0f : 0.0f; }
         q.cower = f->state == CAMPUS_COWERS ? 1.0f : 0.0f; q.dead = f->state == CAMPUS_DOWN; if (q.dead) { float u = (float)(now_ms - f->since_ms) / 450.0f; q.tumble = -86.0f * (u > 1 ? 1 : u); }
         glPushMatrix(); glTranslatef(f->wx, f->wy + up, f->wz); glRotatef(f->wyaw, 0, 1, 0); bigo_body_draw(f->job == CAMPUS_GUARD ? BIGO_BODY_MEN : BIGO_BODY_CITIZEN, &q); glPopMatrix();
     }

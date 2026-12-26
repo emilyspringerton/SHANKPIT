@@ -132,7 +132,7 @@ static const char *run_key_name(void) { int key = kb_host_get(KB_BOOST, 1); cons
 /* hot: somebody is after you: then what there is to hide behind is always worth a word; otherwise only till you know */
 static void cover_hud(const PlayerState *p, int hot, int touch, int held_key) {
     const CoverState *c = &p->cover; unsigned now = SDL_GetTicks(); if (p->state != STATE_ALIVE || p->in_vehicle) return;
-    int novice = c->took < 4, waited = g_cov.near_ms && now - g_cov.near_ms > (hot ? 120u : 450u);
+    int novice = c->took < 4 && !(g_bigo_active && g_bigo.campus.on && (g_bigo.campus.shop || g_bigo.campus.gold_at || g_bigo.campus.riding)) /* (there is something else to press here) */, waited = g_cov.near_ms && now - g_cov.near_ms > (hot ? 120u : 450u);
     gh_begin(); run_breath(p);
     if (!touch) {
         const float row = p->current_weapon == WPN_KNIFE || p->current_weapon == WPN_HAMMER ? 156.0f : 212.0f; CovHint h[3]; int n = 0;
