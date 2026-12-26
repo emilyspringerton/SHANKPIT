@@ -180,6 +180,7 @@ static void floors(void) {
             float bright = cb.bright; int kind = cb.kind; if (k == 4) cb.bright = 1.3f; if (k == 6) { cb.kind = 2; }
             for (int e = 0; e < 4; e++) { light_corner(i + DI[e], j + DJ[e], k == 0 ? 1.15f : 1.0f); float a = (float)(i + DI[e]) * C, b = (float)(j + DJ[e]) * C; const float g[3] = { 0.10f, 0.55f, 0.62f }; v[e] = cb_vert(a, 0.05f, b, k == 6 ? 0 : (q->u0 + a) * FLOOR[k].per, k == 6 ? 0 : (q->v0 + b) * FLOOR[k].per, k == 6 ? g : rgb, 0, 1, 0); }
             int tex = k == 6 ? CTEX_PLAIN : FLOOR[k].tex; cb_tri(tex, v[0], v[1], v[2]); cb_tri(tex, v[0], v[2], v[3]); cb.bright = bright; cb.kind = kind;
+            if (k == 0) { int part = cb.part; cb.part = CAMPUS_PART_SHINE; cb_tri(CTEX_PLAIN, v[0], v[1], v[2]); cb_tri(CTEX_PLAIN, v[0], v[2], v[3]); cb.part = part; }
         }
         if (!up && c != ' ') {      /* the ceiling */
             int dark = (g_h == 0 && (g_s == 5 || g_s == 6 || g_s < 0)) || (g_h == 4 && g_s == 0) || (g_h == 6 && g_s == 1); const float *rgb = dark ? RGB(0.20f, 0.20f, 0.24f) : g_h == 1 || g_h == 2 ? RGB(0.62f, 0.50f, 0.36f) : RGB(0.90f, 0.88f, 0.84f); int tex = g_h == 1 || g_h == 2 ? CTEX_PANEL : CTEX_PLASTER; float per = tex == CTEX_PANEL ? 1.0f / 16 : 1.0f / 20;

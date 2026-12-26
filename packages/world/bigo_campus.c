@@ -234,7 +234,8 @@ int bigo_campus_out(const CampusOut **out) {
         OUT(CAMPUS_OUT_RAPTOR, 0, 72.6, 143.4, 0, 1.6, 1.6); OUT(CAMPUS_OUT_RAPTOR, 1, 83.4, 143.4, 0, 1.6, 1.6); OUT(CAMPUS_OUT_RAPTOR, 2, 72.6, 113.6, 0, 1.6, 1.6); OUT(CAMPUS_OUT_RAPTOR, 3, 83.4, 113.6, 0, 1.6, 1.6);
         OUT(CAMPUS_OUT_SIGN, 0, 78, 147.4, 0, 20, 1);
         /* the lawn: trees round it, benches looking at the water, things to look at in its corners, tables by the two kiosks */
-        for (int k = 0; k < 7; k++) { float t = 60.0f + 6.0f * (float)k; OUT(CAMPUS_OUT_TREE, k, t, 57.6, 0, 0, 0); if (k < 5) { OUT(CAMPUS_OUT_TREE, k + 7, 57.4, 62.0f + 6.0f * (float)k, 0, 0, 0); OUT(CAMPUS_OUT_TREE, k + 14, 98.6, 62.0f + 6.0f * (float)k, 0, 0, 0); } }
+        for (int k = 0; k < 7; k++) { float t = 60.0f + 6.0f * (float)k; if (k != 3) OUT(CAMPUS_OUT_TREE, k, t, 57.6, 0, 0, 0);      /* (not in the middle of the walk) */
+            if (k < 5) { OUT(CAMPUS_OUT_TREE, k + 7, 57.4, 62.0f + 6.0f * (float)k, 0, 0, 0); OUT(CAMPUS_OUT_TREE, k + 14, 98.6, 62.0f + 6.0f * (float)k, 0, 0, 0); } }
         for (int k = 0; k < 8; k++) { float a = 0.7854f * ((float)k + 0.5f); OUT(CAMPUS_OUT_BENCH, k, 78.0f + 6.4f * sinf(a), 74.0f + 6.4f * cosf(a), a * 57.29578f + 180.0f, 1.6, 0.6); }
         OUT(CAMPUS_OUT_STATUE, 0, 65, 66, 45, 2, 2); OUT(CAMPUS_OUT_STATUE, 1, 91, 66, 315, 2, 2); OUT(CAMPUS_OUT_STATUE, 2, 65, 81, 135, 2, 2); OUT(CAMPUS_OUT_STATUE, 3, 91, 81, 225, 2, 2);
         for (int k = 0; k < 8; k++) OUT(CAMPUS_OUT_TABLE, k, (k < 4 ? 72.0f : 80.0f) + 4.0f * (float)(k & 1), 88.0f + 4.4f * (float)(k >> 1 & 1), 0, 1, 1);

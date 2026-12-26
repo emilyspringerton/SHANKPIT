@@ -5,6 +5,8 @@
   - Nine houses and 25 floors you can walk: the HELIX with an atrium, a turning DNA helix, two working glass lifts (1 to 9, or tap the panel), laboratories, lecture halls, offices, a
     gaming lounge, a gallery, a ring, a glass room; the library, the refectory, the hall of life, the observatory, the arts, the union, a kiosk, an ice house; a lake with a bridge, quads, tables out
     of doors. Under the Helix a vault with a sodium light on one side and a white one on the other, walls to slide under, and gold. Its guards shoot the dead, and you once you have helped yourself.
+  - The Helix' black marble is polished: the room, the storey over it and the turning helix stand upside down in it (a stencil beside the depth of the off-screen buffer and of the window;
+    not with GEOMETRY: SIMPLE, not on Android).
   - 22 counters with signs over them: coffee, noodles, burgers, ice cream, soup, tea, something strong, pie. Food is health, tea is shield, coffee makes you run faster for a minute.
   - 25 pictures and 14 sculptures, all made by code. Up to 40 people by the hour: lectures, lunch, evenings in the lounge, guards at night. They run from the dead, are bitten, get up again.
   - A seventh thing to do, HAVE LUNCH AT NEWELL UNIVERSITY; a gold ring on the map; 54 phrases in thirteen languages.

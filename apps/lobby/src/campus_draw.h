@@ -90,10 +90,14 @@ static void cd_place(const CampusEye *e) {      /* its own directions, from here
 }
 static int cd_see(const CampusEye *e, float u, float y, float v, float r) { float x, z; bigo_campus_at(e->q, u, v, &x, &z); return prop_seen(x, e->G + y, z, r); }
 
+static void cd_helix(const CampusEye *e, const CityLookLight *L, float night, float s) {
+    CampusMesh *m = &g_cd_move[CAMPUS_MOVE_HELIX]; const CampusHouse *h = bigo_campus_house(CAMPUS_HELIX); (void)e; if (!m->ok) campus_mesh_moving(m, CAMPUS_MOVE_HELIX); campus_mesh_light(m, L->lit, 0, night);
+    glPushMatrix(); glTranslatef(h->u0 + 80.0f, 0, h->v0 + 60.0f); glRotatef(s * 11.0f, 0, 1, 0); cd_part(m, 0, 0); glPopMatrix();
+}
 /* what turns, swings and goes up and down */
 static void cd_moving(const CampusEye *e, const CityLookLight *L, float night, float s) {
     #define MOVE(K, U, Y, V, DEG, AX, AZ) do { CampusMesh *m_ = &g_cd_move[K]; if (!m_->ok) campus_mesh_moving(m_, K); campus_mesh_light(m_, L->lit, 0, night); glPushMatrix(); glTranslatef(U, Y, V); if ((AX) != 0 || (AZ) != 0) glRotatef(DEG, AX, 0, AZ); else glRotatef(DEG, 0, 1, 0); cd_part(m_, 0, 0); glPopMatrix(); } while (0)
-    const CampusHouse *h = bigo_campus_house(CAMPUS_HELIX); if (e->dist[CAMPUS_HELIX] < CAMPUS_ROOMS) MOVE(CAMPUS_MOVE_HELIX, h->u0 + 80.0f, 0, h->v0 + 60.0f, s * 11.0f, 0, 0);
+    const CampusHouse *h = bigo_campus_house(CAMPUS_HELIX); if (e->dist[CAMPUS_HELIX] < CAMPUS_ROOMS) cd_helix(e, L, night, s);
     h = bigo_campus_house(CAMPUS_LIBRARY); if (e->dist[CAMPUS_LIBRARY] < 90.0f) MOVE(CAMPUS_MOVE_GLOBE, h->u0 + 70.0f, 5.8f, h->v0 + 78.0f, s * 9.0f, 0, 0);
     h = bigo_campus_house(CAMPUS_ARTS); if (e->dist[CAMPUS_ARTS] < 90.0f) MOVE(CAMPUS_MOVE_MOBILE, h->u0 + 74.0f, 19.0f, h->v0 + 54.0f, s * 6.0f + 9.0f * sinf(s * 0.31f), 0, 0);
     h = bigo_campus_house(CAMPUS_OBSERVATORY); if (e->dist[CAMPUS_OBSERVATORY] < 90.0f) { float a = s * 0.075f; MOVE(CAMPUS_MOVE_STARS, h->u0 + 70.0f, 4.4f, h->v0 + 42.0f, s * 1.2f, 0, 0); if (e->in == CAMPUS_OBSERVATORY || e->dist[CAMPUS_OBSERVATORY] < 60.0f) MOVE(CAMPUS_MOVE_BOB, h->u0 + 70.0f, 28.4f - 0.4f, h->v0 + 110.0f, 19.0f * sinf(s * 1.02f), cosf(a), sinf(a)); }
@@ -134,6 +138,28 @@ static void cd_tank(const CampusEye *e) {
     glVertex3f(a0, y0, b0); glVertex3f(a1, y0, b0); glVertex3f(a1, y1, b0); glVertex3f(a0, y1, b0); glVertex3f(a0, y0, b1); glVertex3f(a1, y0, b1); glVertex3f(a1, y1, b1); glVertex3f(a0, y1, b1); glVertex3f(a0, y0, b0); glVertex3f(a0, y0, b1); glVertex3f(a0, y1, b1); glVertex3f(a0, y1, b0); glVertex3f(a1, y0, b0); glVertex3f(a1, y0, b1); glVertex3f(a1, y1, b1); glVertex3f(a1, y1, b0);
     glColor4f(0.62f, 0.92f, 0.96f, 0.40f); glVertex3f(a0, 12.4f, b0); glVertex3f(a1, 12.4f, b0); glVertex3f(a1, 12.4f, b1); glVertex3f(a0, 12.4f, b1); glEnd();
 }
+/* The Helix' black marble is polished: the storey you stand on, the one over it and the helix once more, upside down under the floor, wherever that is what you see
+ * (a stencil says where) and a quarter as bright. Not with GEOMETRY: SIMPLE, not where the window has no stencil (Android), and not where glBlendColor is missing. */
+#ifndef __ANDROID__
+typedef void (APIENTRY *CdBlendColor)(GLfloat, GLfloat, GLfloat, GLfloat);
+static void cd_shine(const CampusEye *e, const CityLookLight *L, float night, float s) {
+    static int bits = -1; static CdBlendColor blend; if (bits < 0) { GLint n = 0; glGetIntegerv(GL_STENCIL_BITS, &n); bits = n; if (getenv("SHANKPIT_CAMPUS_STATS")) printf("[campus] %d bits of stencil\n", n); { void *p = SDL_GL_GetProcAddress("glBlendColor"); memcpy(&blend, &p, sizeof blend); } if (getenv("SHANKPIT_CAMPUS_NO_SHINE")) bits = 0; }
+    if (bits < 1 || !blend || GEOMETRY_SIMPLE || e->in != CAMPUS_HELIX || e->storey < 0) return;
+    CampusMesh *t = &g_cd_room[CAMPUS_HELIX][e->storey + 1], *over = e->storey < 8 ? &g_cd_room[CAMPUS_HELIX][e->storey + 2] : NULL; float y0 = CAMPUS_STOREY * (float)e->storey + 0.05f; if (!t->ok || t->at[CAMPUS_PART_SHINE][CTEX_KINDS] <= t->at[CAMPUS_PART_SHINE][0]) return;
+    glPushAttrib(GL_ALL_ATTRIB_BITS); glDisable(GL_BLEND); glEnable(GL_STENCIL_TEST); glStencilMask(0xFF); glClearStencil(0); glClear(GL_STENCIL_BUFFER_BIT);
+    glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(-0.6f, -1.2f); glColorMask(0, 0, 0, 0);
+    glStencilFunc(GL_ALWAYS, 1, 0xFF); glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE); glDepthFunc(GL_LEQUAL); glDepthMask(GL_FALSE); cd_part(t, CAMPUS_PART_SHINE, 0);      /* where it is seen */
+    glStencilFunc(GL_EQUAL, 1, 0xFF); glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP); glDepthFunc(GL_ALWAYS); glDepthMask(GL_TRUE); glDepthRange(1, 1); cd_part(t, CAMPUS_PART_SHINE, 0); glDepthRange(0, 1);      /* and nothing in it yet */
+    glPushMatrix(); glTranslatef(0, 2 * y0, 0); glScalef(1, -1, 1); const GLdouble up[4] = { 0, 1, 0, -(double)y0 - 0.03 }; glClipPlane(GL_CLIP_PLANE0, up); glEnable(GL_CLIP_PLANE0); glDisable(GL_POLYGON_OFFSET_FILL);
+    for (int pass = 0; pass < 2; pass++) {      /* what is nearest first, then its colours over the marble's */
+        if (pass) { glColorMask(1, 1, 1, 1); glDepthMask(GL_FALSE); glEnable(GL_BLEND); blend(0.25f, 0.25f, 0.27f, 0.25f); glBlendFunc(0x8001 /* GL_CONSTANT_COLOR */, GL_ONE); glDepthFunc(GL_LEQUAL); } else glDepthFunc(GL_LESS);
+        cd_part(t, CAMPUS_PART_ROOM, 0); cd_part(t, CAMPUS_PART_THINGS, 0); if (over && over->ok) cd_part(over, CAMPUS_PART_ROOM, 0); cd_helix(e, L, night, s);
+    }
+    glDisable(GL_CLIP_PLANE0); glPopMatrix();
+    glColorMask(0, 0, 0, 0); glDisable(GL_BLEND); glDepthMask(GL_TRUE); glDepthFunc(GL_ALWAYS); glEnable(GL_POLYGON_OFFSET_FILL); cd_part(t, CAMPUS_PART_SHINE, 0);      /* the floor is where it was */
+    glPopAttrib();
+}
+#endif
 static void campus_draw(const RetroLightingState *lighting, const float *cam) {
     CampusEye e; if (!city_here() || g_city_look_ready != 1 || phys_scene_id != SCENE_CUSTOM_LEVEL || !campus_eye(cam, &e)) return;
     CityLookLight L; L.l = lighting; city_look_light(&L); prop_begin(&L, cam); float night = city_night(&L), s = (float)(SDL_GetTicks() % 3600000u) * 0.001f; double t0 = cd_now(); g_cd_tris = 0;
@@ -161,7 +187,11 @@ static void campus_draw(const RetroLightingState *lighting, const float *cam) {
     static struct { short h, k, all; } show[60]; int n = 0;
     for (int h = 0; h < nh; h++) for (int st = -1; st < 10; st++) { int w = cd_wanted(&e, h, st); CampusMesh *t = &g_cd_room[h][st + 1]; if (!w || !t->ok || n >= 60) continue; const CampusHouse *q = bigo_campus_house(h); if (e.in != h && !cd_see(&e, (q->u0 + q->u1) * 0.5f, CAMPUS_STOREY * (float)st, (q->v0 + q->v1) * 0.5f, 118.0f)) continue; if (lit < 3 || t->lit[0] < 0) lit += campus_mesh_light(t, L.lit, e.q->turn, night); show[n].h = (short)h; show[n].k = (short)(st + 1); show[n++].all = (short)w; }
     glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(-0.6f, -1.2f); for (int k = 0; k < n; k++) { cd_part(&g_cd_room[show[k].h][show[k].k], CAMPUS_PART_ROOM, 0); if (show[k].all > 1) cd_part(&g_cd_room[show[k].h][show[k].k], CAMPUS_PART_THINGS, 0); } glDisable(GL_POLYGON_OFFSET_FILL);
-    cd_moving(&e, &L, night, s); glPopMatrix(); glDisableClientState(GL_TEXTURE_COORD_ARRAY); glDisableClientState(GL_COLOR_ARRAY); glDisableClientState(GL_VERTEX_ARRAY); glDisable(GL_TEXTURE_2D); cd_alive(&e, s, SDL_GetTicks());
+    cd_moving(&e, &L, night, s);
+#ifndef __ANDROID__
+    cd_shine(&e, &L, night, s);
+#endif
+    glPopMatrix(); glDisableClientState(GL_TEXTURE_COORD_ARRAY); glDisableClientState(GL_COLOR_ARRAY); glDisableClientState(GL_VERTEX_ARRAY); glDisable(GL_TEXTURE_2D); cd_alive(&e, s, SDL_GetTicks());
     glEnableClientState(GL_VERTEX_ARRAY); glEnableClientState(GL_COLOR_ARRAY); glEnableClientState(GL_TEXTURE_COORD_ARRAY); cd_place(&e);
     /* and what you see through, last: from the far end of things to the near */
     glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(GL_FALSE);

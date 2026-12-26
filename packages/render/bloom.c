@@ -182,8 +182,20 @@ static void reallocate_targets(int width, int height) {
     g_scene_tex = make_color_target(&g_scene_fbo, g_scene_w, g_scene_h);
     p_glGenRenderbuffers(1, &g_scene_depth_rb);
     p_glBindRenderbuffer(GL_RENDERBUFFER, g_scene_depth_rb);
+#ifndef __ANDROID__
+    /* with eight bits of stencil beside the depth, for the polished floors (campus_draw.h); a driver that will not have it gets the depth alone, as before */
+    p_glRenderbufferStorage(GL_RENDERBUFFER, 0x88F0 /* GL_DEPTH24_STENCIL8 */, g_scene_w, g_scene_h);
+    p_glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, g_scene_depth_rb);
+    p_glFramebufferRenderbuffer(GL_FRAMEBUFFER, 0x8D20 /* GL_STENCIL_ATTACHMENT */, GL_RENDERBUFFER, g_scene_depth_rb);
+    if (p_glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        p_glFramebufferRenderbuffer(GL_FRAMEBUFFER, 0x8D20, GL_RENDERBUFFER, 0);
+        p_glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, g_scene_w, g_scene_h);
+        p_glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, g_scene_depth_rb);
+    }
+#else
     p_glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, g_scene_w, g_scene_h);
     p_glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, g_scene_depth_rb);
+#endif
     if (p_glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         SDL_Log("bloom: scene FBO incomplete -- bloom disabled");
         g_bloom_ready = 0;

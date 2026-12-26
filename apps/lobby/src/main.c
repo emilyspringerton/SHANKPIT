@@ -5523,6 +5523,9 @@ static void bigo_frame_heard(unsigned now_ms, int shots_were, int packs_were) {
     }
     {   static unsigned heard;           /* the guards at the office */
         static unsigned heard2;     /* and the university's */
+        {   static int at_was[CAMPUS_LIFTS] = { -99, -99 }; const BigoCampusLife *cl = &g_bigo.campus;      /* a lift that has come: two notes, if you are in it or by it */
+            if (cl->on) for (int k = 0; k < CAMPUS_LIFTS; k++) { if (cl->lift[k].at != at_was[k] && cl->lift[k].at >= 0 && at_was[k] == -99) { float u, v, x, z; int gate; const BigoCampus *cq = bigo_campus(&g_bigo_city); bigo_campus_lift_at(k, &u, &v, &gate); if (cq) { bigo_campus_at(cq, u, v, &x, &z); if (hypotf(x - local_state.players[0].x, z - local_state.players[0].z) < 24.0f && fabsf(cl->lift[k].y + bigo_campus_y(&g_bigo_city) - local_state.players[0].y) < 6.0f) { audio_play_tone(988, 150, 0.10f); audio_play_tone(784, 340, 0.10f); } } } at_was[k] = cl->lift[k].at; }
+        }
         if (g_bigo.campus.on && g_bigo.campus.shot_ms != heard2) { heard2 = g_bigo.campus.shot_ms; const PlayerState *lp = &local_state.players[0]; if (heard2) audio_play_weapon(WPN_MAGNUM, g_bigo.campus.shot_x, g_bigo.campus.shot_y, g_bigo.campus.shot_z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f); }
         if ((g_bigo.office.on || bigo_counsel_away(&g_bigo)) && g_bigo.office.shot_ms != heard) { heard = g_bigo.office.shot_ms; const PlayerState *lp = &local_state.players[0]; if (heard) audio_play_weapon(WPN_MAGNUM, g_bigo.office.shot_x, g_bigo.office.shot_y, g_bigo.office.shot_z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f); }
     }
@@ -21678,6 +21681,7 @@ int main(int argc, char* argv[]) {
 #ifndef __ANDROID__
     SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
     SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 4);
+    SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);      /* for one polished floor (campus_draw.h). Where there is none, there is no mirror in it */
 #endif
     SDL_Window *win = SDL_CreateWindow("SHANKPIT", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, 720, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE
 #ifdef __ANDROID__
@@ -21699,6 +21703,7 @@ int main(int argc, char* argv[]) {
         SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 0);
         SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, 0);
         win = SDL_CreateWindow("SHANKPIT", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, 720, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE);
+        if (!win) { SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0); win = SDL_CreateWindow("SHANKPIT", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1280, 720, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE); }
         if (win) {
             fprintf(stderr, "INFO: SDL_CreateWindow: no MSAA-capable GLX visual available, retried with MSAA disabled\n");
         } else {

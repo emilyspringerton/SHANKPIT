@@ -57,7 +57,9 @@ through the doors and up the stairs: under half a minute from the lawn to the th
 - `packages/simulation/bigo_campus_life.{h,c}`: people, lifts, counters, gold; `campus` in `BigoRun`.
 - `apps/lobby/src/campus_{art,mesh,front}.c`, `campus_draw.h`: 130,000 to 330,000 triangles in vertex buffers where there are any
   (`SHANKPIT_CAMPUS_ARRAYS=1` does without), the storey you are on and the ones beside it. **GEOMETRY: SIMPLE** draws only yours.
-  `bigo_campus_draw.c`: the lift's panel, the counters.
+  `bigo_campus_draw.c`: the lift's panel, the counters. The black marble mirrors the storey you are on, the one over it and the helix (`cd_shine`): it needs
+  8 bits of stencil and `glBlendColor`, draws those meshes twice more, and is off with GEOMETRY: SIMPLE and on Android; `SHANKPIT_CAMPUS_NO_SHINE=1` turns it off.
+  People and the lifts are not in it.
 - **The way of the dead:** the route hook of `witness_ai.h` may answer 2: "the whole line to there is clear for a body". Then they walk it as it is
   and do not feel for walls, which is what stopped them at door posts and at the foot of stairs.
 - Runs recorded before this play in their city as it was (the tape's head says `campus 1` since).
