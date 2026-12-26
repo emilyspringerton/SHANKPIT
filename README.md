@@ -206,7 +206,8 @@ The same engine, city and fighting as ARCADE below, without the run: no draft, n
   beach, piers with boats, a lighthouse. It is the fifth of the THINGS TO DO. Under water The Men do not see you. See "The sea" below.
 - **Islands:** seven seconds out by boat is a pirate haven, where a smuggler sells guns by day and by night. Beyond it are more, for ever. Digging up
   treasure ($420 to $1,310, often with a gun) is the sixth thing to do. On The Men's own island being seen is two stars.
-- **Not there yet:** more missions; people behind the counters. No tapes are recorded of it. Seen in the Linux client with simulated input, not on a tablet or on Windows.
+- **Your days are kept:** RUNS on the menu has a list of STORY's own; see "Every run is recorded" below.
+- **Not there yet:** more missions; people behind the counters. Seen in the Linux client with simulated input, not on a tablet or on Windows.
 - `packages/simulation/bigo_story.{h,c}` (on ARCADE's own `bigo_run_tick`), `apps/lobby/src/bigo_story_draw.c`, `story_host.h`; every number
   in PARENA `story_rules.prn` (`scripts/gen_story_rules.sh`); `make test-bigo-story`, and
   `make test-bigo-story-play`, a player who plays the mission from the bed to the door through the whole game (`make sim-bigo-story-play` for a table).
@@ -411,6 +412,12 @@ trailer"). **RUNS** on the menu lists them (`apps/lobby/src/run_shelf.h`): a pic
 much of it you have watched; newest, best or longest first; it scrolls under a finger, the wheel or the arrow keys, and the bin asks once before it
 deletes. **V**, or **WATCH IT** on a tablet, on the screen at the end of a run plays that run.
 
+**And every day of STORY** (founder, 2026-12-26: "story mode replays runs with nice affordances very thoughtful very demure"). RUNS has two lists, ARCADE and STORY. A
+day is a recording of its own, from when you wake until you go to bed, die or leave; one that begins after seven in the evening is a night. A row says what kind of day it was in
+one thing (the job you did, THE DUCK, treasure, the whole city after you, a day at the wheel, a quiet day), which hours it had and the light of them, fares, what came in, and in the
+corner of the picture the most wrenches there were out for you. Newest, wildest or longest first. **The star** (S) keeps one, of either list: it is never cleared away to make room and has no bin.
+Watching a day never touches your saved story.
+
 **Watching one is like a video on the web** (founder, 2026-12-25; `apps/lobby/src/run_player.h`). Click or drag along the bar: over it a curve shows where
 the killing was, dots mark BIG RIG, THE DUCK and the swords, thin lines the levels. The controls go away after three seconds and come back when you move or tap.
 
@@ -423,12 +430,19 @@ the killing was, dots mark BIG RIG, THE DUCK and the swords, thin lines the leve
 | this run from its start or the one before, the next | P, N | the buttons |
 | sound, the game's own HUD, camera | M, H, C | the buttons |
 | one picture on or back | , and . while it is held | |
+| chapters: the list of them, the next, the one before | V or the name beside the time; SHIFT and the arrows | the name beside the time |
+| over a stretch where nothing happens (STORY) | SKIP THE QUIET, ENTER | SKIP THE QUIET |
+| keep it | S, the star | the star |
 | full screen, back to the list | F, ESC | the arrow, the Back key |
 
 It goes on where you left it, and at the end offers it again, the next one or the list. The cameras are the one you played with, one behind you, and
 the broadcast cameras. **The red button** (or **F2**) films through those into an mp4 beside the recording (`var/runs/`; needs ffmpeg, so not on
 a tablet; no sound). While it films, the replay moves on one video frame per picture, so a slow machine takes longer but the clip is smooth.
 The director's own choice of camera is hit and miss between buildings: **F3**, then **F4** and `[` `]`, to choose yourself.
+
+In a day of STORY the hour in the city stands beside the time and its light runs along under the bar; the curve shows how much there was to see, and the chapters are wrenches,
+losing The Men, fares, what you bought, the jobs, treasure, islands, bosses, midnight and your bed (`packages/simulation/bigo_diary.{h,c}`). Next is the day that came after. HUD,
+counters and what people say are drawn as you saw them. Not in it: your phone when you had it open, the drivers' horns and what an office does all day.
 
 - **Going back** (`packages/simulation/bigo_reel.{h,c}`): a tape is only read forwards, so a second reader runs ahead, puts the whole state by every few
   seconds and notes the bosses, the levels and every shot at a wall. To go somewhere is to take the last state before it and read on, build the city
@@ -440,7 +454,8 @@ The director's own choice of camera is hit and miss between buildings: **F3**, t
   a recording looks right as long as the city generator still builds that city.
 - **As data:** `scripts/run_tape.py var/runs/*.tape` sums them up, `--npz out.npz` writes numpy arrays, `--csv hero` one table, and `Tape(path)` goes
   through one tick by tick. `TAPE=dir make sim-bigo` has the bot write as many as you like.
-- **Kept:** runs of 3 s and more, the newest 512 MB. `SHANKPIT_RUN_TAPE=0` records nothing. On Android they are in the app's own storage, out of reach of
+- **Kept:** runs of 3 s and more and days of 20 s and more, the newest 512 MB of each, and all that have a star. While one is recorded a note of how it goes is written beside it every ten
+  seconds, so a day that ends with the app being closed still says what it was (CUT SHORT) and plays up to there. `SHANKPIT_RUN_TAPE=0` records nothing. On Android they are in the app's own storage, out of reach of
   other apps; getting them off waits for the upload to IDUNA.
 - The rules are PARENA (`run_tape_rules.prn`, `make regen-run-tape-rules`; what the controls and the list do: `run_player_rules.prn`, `make regen-run-player-rules`); `bigo_tape.c` says what the tables are and `run_tape_host.h` is the client's end.
   `make test-bigo-tape`. Recording does not change a run: the bot's runs are the same with and without it.

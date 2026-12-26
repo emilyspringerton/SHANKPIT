@@ -1,6 +1,7 @@
 /* apps/lobby/src/run_tape_host.h -- the client's end of the run tape (packages/simulation/bigo_tape.h): every BIG_O run you play is
- * recorded, RUNS on the menu lists them (run_shelf.h), and one you pick plays, with a video's controls over it (run_player.h). Included
- * once, by main.c, after BIG_O's own host.
+ * recorded, and every day of STORY (founder 2026-12-26: "we need to add story mode replays runs with nice affordances very thoughtful very
+ * demure"; a day is a tape: story_host.h ends one and begins the next). RUNS on the menu lists them (run_shelf.h), and one you pick plays,
+ * with a video's controls over it (run_player.h). Included once, by main.c, after BIG_O's own host.
  *
  * Playing a tape is BIG_O without a game in it: the city is built from the tape's seed, the simulation is not called, and once a
  * frame the tape writes local_state and g_bigo for the ordinary renderer, HUD and sounds. So whatever draws a run draws a tape,
@@ -13,14 +14,17 @@
 #include "../../../packages/simulation/bigo_reel.h"
 int rp_ahead_us(void); int rp_speeds(void); int rp_speed(int); int rp_speed_normal(void); int rp_speed_step(int, int); int rp_skip_ms(int); int rp_hide_ms(void); int rp_tap_ms(void); int rp_tap_side(int, int);
 int rp_tap(int, int, int, int); int rp_drag_ms(void); int rp_bar_ms(int, int, int); int rp_bar_px(int, int, int); int rp_resume(int, int); int rp_watched_pm(int, int); int rp_heat_bars(void);
-int rp_picture_w(void); int rp_picture_h(void); int rp_picture_first_ms(void); int rp_picture_worth(int, int, int, int);
+int rp_picture_w(void); int rp_picture_h(void); int rp_picture_first_ms(void); int rp_picture_worth(int, int, int, int); int rp_picture_day(int, int); int rp_picture_gap_ms(void);
+int rp_quiet_from_ms(void); int rp_quiet_to(int, int); int rp_quiet_shown_ms(void); int rl_night(int); int rl_wild(int, int, int); int rl_title(int, int, int, int, int, int, int, int); char *rl_title_name(int); int rl_sky(int, int);
 int rl_before(int, int, int, int, int, int, int); int rl_scroll_max(int, int, int); int rl_fling(int, int); int rl_sorts(void);
 
 /* ---- recording ---- */
 static void tape_record_start(unsigned seed, unsigned now_ms) {
     if (g_tape.on || (getenv("SHANKPIT_RUN_TAPE") && !strcmp(getenv("SHANKPIT_RUN_TAPE"), "0"))) return;
     memset(&g_tape_hands, 0, sizeof g_tape_hands);
-    if (bigo_tape_start(BIGO_TAPE_DIR, seed, g_bigo_city.kind, g_ap_n ? "autopilot" : "player", now_ms)) bigo_tape_built(0.0f, 0.0f, 0);
+    const BigoStory *t = &g_bigo.story; const char *who = g_ap_n ? "autopilot" : "player";
+    if (t->on ? bigo_tape_start_day(BIGO_TAPE_DIR, seed, g_bigo_city.kind, who, t->day, day_night_clock_minute_of_day(&local_state.story_clock), t->home_x, t->home_z, now_ms)
+              : bigo_tape_start(BIGO_TAPE_DIR, seed, g_bigo_city.kind, who, now_ms)) bigo_tape_built(t->on ? t->home_x : 0.0f, t->on ? t->home_z : 0.0f, 0);
 }
 /* after a tick: the hands, then the world */
 static void tape_record_tick(int buttons) {
@@ -119,6 +123,7 @@ static void tape_put_away(void) {                         /* where you were is k
     broadcast_set(0);                                     /* and the clip, if one is being made */
     bigo_tape_close(); bigo_reel_close();
     bigo_leave();
+    g_bigo.story.on = 0;                                  /* it was never yours to save */
     g_tape.on = 0;
     audio_hold(0); audio_mute(0); SDL_ShowCursor(SDL_ENABLE);
 }
@@ -130,20 +135,22 @@ static void tape_play_stop(void) {
     setup_lobby_2d();
     runs_open_list();
 }
-static void play_awake(void); static void play_begin(int from);
+static void play_awake(void); static void play_begin(int from); static void story_left(void); static void story_heard(void);
 /* 1 = it plays. If not, *why says so. from: where to begin, ms */
 static int tape_play_start(const BigoTapeInfo *t, int from, const char **why) {
     char path[128]; unsigned seed = 0; int speed = g_tape.speed, cam = g_tape.cam, clean = g_tape.clean, mute = g_tape.mute, kept = g_tape.last != 0;
     snprintf(path, sizeof path, "%s/%.63s", BIGO_TAPE_DIR, t->file);
-    if (!bigo_tape_open(path, &seed) || !bigo_reel_open(path, t->ms)) { bigo_tape_close(); *why = "THIS ONE CANNOT BE READ"; return 0; }
+    if (g_bigo_active && g_bigo.story.on) story_left();   /* your own is put away first */
+    if (!bigo_tape_open(path, &seed) || !bigo_reel_open(path, t->why ? t->ms : -1)) { bigo_tape_close(); *why = "THIS ONE CANNOT BE READ"; return 0; }
     memset(&g_tape, 0, sizeof g_tape);
-    g_tape.on = 1; g_tape.ms = t->ms > 0 ? t->ms : 0;
+    g_tape.on = 1; g_tape.ms = t->ms > 0 && t->why ? t->ms : 0;      /* (one that was cut off goes on a little longer than the note beside it says) */
     g_tape.speed = rp_speed_normal(); (void)speed;
     if (kept) { g_tape.cam = cam; g_tape.clean = clean; g_tape.mute = mute; }      /* the next one is watched as the last was */
     snprintf(g_tape.file, sizeof g_tape.file, "%.*s", (int)strcspn(t->file, "."), t->file);
     {   char b[160]; FILE *f; bigo_tape_beside(path, BIGO_TAPE_PICTURE, b, (int)sizeof b); f = fopen(b, "rb"); g_tape.picture = f != NULL; if (f) fclose(f); }
     app_state = STATE_GAME_LOCAL;
     if (!lobby_start_bigo_mode(seed)) { bigo_tape_close(); bigo_reel_close(); g_tape.on = 0; app_state = STATE_LOBBY; *why = "ITS CITY WOULD NOT BUILD"; return 0; }
+    if (bigo_tape_day(NULL, NULL)) bigo_story_stage(&g_bigo, &g_bigo_city);
     for (int i = 1; i < MAX_CLIENTS; i++) local_state.players[i].active = 0;
     witness_ai_puppets(1);                                /* the new world put its own people back */
     SDL_SetRelativeMouseMode(SDL_FALSE);
@@ -166,7 +173,7 @@ static void tape_play_frame(unsigned now_ms) {
     if (tape_moving()) g_tape.at += step * (double)rp_speed(g_tape.speed) * 0.001;
     g_tape.pos = (int)g_tape.at;
     GunWas guns[MAX_CLIENTS];
-    int men_were = g_bigo.men_shots, packs_were = g_bigo.packs_taken;
+    int men_were = g_bigo.men_shots, packs_were = g_bigo.packs_taken, money_was = g_bigo.story.money, was_at = g_tape.placed && g_bigo.phase == BIGO_PHASE_SHOP;
     float zoom_was = g_tape.h.zoom;
     PlayerState *p = &local_state.players[0];
     offline_guns_before(guns);
@@ -189,7 +196,7 @@ static void tape_play_frame(unsigned now_ms) {
         g_cov.fp = !p->third_person; g_cov.forced = 0; cover_view_frame(p, cam_yaw, dt > 0.1f ? 0.1f : dt); if (cover_view_on()) p->third_person = 1; if (tape_moving()) cover_heard(p, cam_yaw); else g_cov.known = 0; }
     if (!g_tape.placed) { snapshot_prev_players(); g_tape.placed = 1; return; }
     render_prev_players[0] = *p;                          /* it is where it is: nothing left to blend */
-    if (tape_moving()) { offline_guns_heard(guns); bigo_frame_heard(now_ms, men_were, packs_were); }
+    if (tape_moving()) { offline_guns_heard(guns); bigo_frame_heard(now_ms, men_were, packs_were); story_heard(); if (was_at && g_bigo.story.money < money_was) audio_play_taxi(2, p->x, p->y, p->z, p->x, p->y, p->z, 0.0f); }
     if (!more && !g_tape.over) { g_tape.over = 1; g_tape.drag = 0; play_awake(); }      /* the end: it stands still, and asks what next */
 }
 
@@ -229,14 +236,32 @@ static int run_picture_take(const char *tape) {
  * stands still, so the moment it takes is not felt), and the liveliest one stays. A run from before there were pictures gets one as you watch */
 static void run_picture_frame(const PlayerState *me) {
     static char of[160]; static int best, phase; static unsigned last;
+    static struct { int stars, fares, dug, menu, why; unsigned end_ms, due; } d;      /* STORY has no cards: something happens, and in a moment it is taken */
     char path[160];
     if (!g_bigo_active || g_world_only_pass || g_broadcast_on || (g_tape.on ? g_tape.picture || !tape_moving() || g_stream_on : !bigo_tape_rolling())) return;
     if (g_tape.on) snprintf(path, sizeof path, "%s/%s.tape", BIGO_TAPE_DIR, g_tape.file); else snprintf(path, sizeof path, "%s", bigo_tape_path());
-    if (strcmp(of, path)) { snprintf(of, sizeof of, "%s", path); best = -1; phase = BIGO_PHASE_DRAFT; last = 0; }
+    if (strcmp(of, path)) { snprintf(of, sizeof of, "%s", path); best = -1; phase = BIGO_PHASE_DRAFT; last = 0; memset(&d, 0, sizeof d); d.fares = g_bigo.story.fares; d.dug = g_bigo.isles.dug_n; d.end_ms = g_bigo.story.job.end_ms; d.due = SDL_GetTicks() + 2500u; }
     unsigned now = SDL_GetTicks(); int was = phase, came = g_bigo.phase != phase; phase = g_bigo.phase;
+    if (g_bigo.story.on && !g_tape.on) {
+        const BigoStory *t = &g_bigo.story; const BigoJob *j = &t->job; int why = -1; unsigned in = 0;
+        if (t->stars > d.stars && t->stars >= 3) why = 6, in = 5000u;      /* They are here by then */
+        if (g_paused && !d.menu) why = 2;
+        if (came && phase == BIGO_PHASE_SHOP) why = 1;
+        if (came && phase == BIGO_PHASE_DEAD) why = 7, in = 700u;
+        if (t->fares > d.fares) why = 3;
+        if (j->end_ms != d.end_ms && (j->end == BIGO_JOB_PAID || j->end == BIGO_JOB_SLEPT)) why = 4;
+        if (g_bigo.isles.dug_n > d.dug) why = 5, in = 900u;
+        d.stars = t->stars; d.menu = g_paused; d.fares = t->fares; d.end_ms = j->end_ms; d.dug = g_bigo.isles.dug_n;
+        if (why >= 0 && (!d.due || rp_picture_day(why, t->stars) > rp_picture_day(d.why, t->stars))) { d.why = why; d.due = now + in; }
+        if (!d.due || now < d.due) return;
+        d.due = 0u; int more = rp_picture_day(d.why, t->stars), worth = more + run_picture_worth(me);
+        if (more < 0 || worth <= best || (last && d.why < 4 && now - last < (unsigned)rp_picture_gap_ms())) return;
+        last = now; if (run_picture_take(path)) { best = worth; run_picture_forget(strrchr(path, '/') + 1); }
+        return;
+    }
     if (!((came && (phase == BIGO_PHASE_OFFER || (phase == BIGO_PHASE_PLAY && was == BIGO_PHASE_DRAFT))) || (g_tape.on && phase == BIGO_PHASE_PLAY && now - last > (unsigned)rp_picture_first_ms()))) return;
     last = now;
-    int worth = run_picture_worth(me);
+    int worth = run_picture_worth(me) + (g_bigo.story.on && g_bigo.story.stars >= 3 ? rp_picture_day(6, g_bigo.story.stars) : 0);
     if (worth <= best + (came || best < 0 ? 0 : 50)) return;
     if (run_picture_take(path)) { best = worth; run_picture_forget(strrchr(path, '/') + 1); }
 }

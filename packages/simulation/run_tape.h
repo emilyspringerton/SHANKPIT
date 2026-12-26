@@ -39,7 +39,7 @@ extern "C" {
 
 /* PARENA: run_tape_rules.c */
 int tape_version(void); int tape_zero_ms(void); int tape_world_ms(void); int tape_flush_ms(void); int tape_tail_ms(void);
-int tape_worth_ms(void); int tape_keep_mb(void); int tape_scale(int kind);
+int tape_worth_ms(int story); int tape_keep_mb(int story); int tape_note_ms(void); int tape_scale(int kind);
 int tape_zig(int v); int tape_unzig(int u); int tape_byte_count(int u); int tape_byte(int u, int i); int tape_gather(int sofar, int byte, int i);
 int tape_between(int now, int was, int next); int tape_blend(int a, int b, int at); int tape_turn(int a, int b, int at, int scale);
 int tape_jumped(int d, int scale);

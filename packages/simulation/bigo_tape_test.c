@@ -6,9 +6,13 @@
  *   - a tape that was cut off plays up to the cut; one with bytes spoiled, or a field unknown or missing, is safe to play;
  *   - the shelf lists them, newest first, with what became of each;
  *   - it goes anywhere (bigo_reel.c): from any moment to any other, the world is the one that playing up to it gives, to the byte;
- *   - what a click, a tap and the list do (PARENA run_player_rules). */
+ *   - what a click, a tap and the list do (PARENA run_player_rules);
+ *   - a day of STORY: what the screen shows of it comes back, its bar says what happened, its quiet can be passed over, its last line says
+ *     how it was (or the note beside it, if nobody got to write one), and one that is kept stays. */
 int rp_keep_ms(int); int rp_speeds(void); int rp_speed(int); int rp_speed_normal(void); int rp_speed_step(int, int); int rp_tap(int, int, int, int); int rp_tap_side(int, int); int rp_bar_ms(int, int, int); int rp_bar_px(int, int, int);
 int rp_resume(int, int); int rp_watched_pm(int, int); int rp_heat_bars(void); int rp_picture_worth(int, int, int, int); int rl_before(int, int, int, int, int, int, int); int rl_scroll_max(int, int, int); int rl_fling(int, int);
+int rp_mark_rank(int, int); int rp_busy(int, int, int, int, int, int); int rp_quiet_to(int, int); int rp_picture_day(int, int); int rl_night(int); int rl_wild(int, int, int); int rl_title(int, int, int, int, int, int, int, int); char *rl_title_name(int); int rl_sky(int, int);
+int story_good_price(int); int tape_note_ms(void); int tape_worth_ms(int);
 #include "bigo_reel.h"
 #include "witness_ai.h"
 #include "shield_packs.h"
@@ -104,6 +108,38 @@ static const char *play(Shot *last) {
     }
     last->r = R;
     return bigo_tape_stop(&R, BIGO_TAPE_LEFT);
+}
+/* a day of STORY, by hand: ninety seconds, from ten at night until bed. cut: the power goes at the end */
+#define DAY_S 90
+static BigoRun day_at[DAY_S]; static int day_min[DAY_S], day_touched;
+static void live_a_day(void) {
+    static ServerState S0; static BigoRun R0; PlayerState *h = &S.players[0]; BigoStory *q = &R.story;
+    memset(&S, 0, sizeof S); memset(&H, 0, sizeof H); witness_ai_reset(3u, t); shield_packs_reset();
+    S.game_mode = MODE_ZOMBIES; h->active = 1; h->state = STATE_ALIVE; h->health = 200; h->on_ground = 1; h->current_weapon = WPN_MAGNUM;
+    day_night_clock_init(&S.story_clock, 7u, 8);
+    bigo_city_init_kind(&C, 0x4858u, BIGO_KIND_CLASSIC);
+    bigo_run_start(&R, 0x4858u, t, 0, NULL); bigo_story_start(&R, &S, &C, NULL, t); q->day = 3; q->money = 1000; q->money_ms = 0; R.phase = BIGO_PHASE_PLAY; R.hp_men = 0;
+    day_night_clock_tick(&S.story_clock, (1320 - day_night_clock_minute_of_day(&S.story_clock) + 1440) % 1440); q->min_was = 1320;      /* ten at night */
+    CHECK(bigo_tape_start_day(DIR_, 0x4858u, 0, "test", 3, day_night_clock_minute_of_day(&S.story_clock), q->home_x, q->home_z, t), "a day begins"); bigo_tape_built(q->home_x, q->home_z, 0);
+    for (int k = 0; k < DAY_S * 1000 / 16; k++) {
+        const int ms = k * 16, was = ms - 16; t += 16u; bigo_tape_tick(t); R.now_ms = t;
+        #define AT_(T) (was < (T) && ms >= (T))
+        #define PAYS(N) do { q->money += (N); q->money_plus = (N); q->money_ms = t; } while (0)
+        h->x = q->home_x + 2.0f * (float)ms * 0.001f; h->z = q->home_z + wob(0, 0.7f, 4.0f); h->yaw = wob(1, 0.3f, 100.0f);
+        if (k % 62 == 0) day_night_clock_tick(&S.story_clock, 2);                                                                   /* 22:00 to 01:00 */
+        if (AT_(4000)) { q->stars = 1; q->star_ms = t; } if (AT_(9000)) { q->stars = 3; q->star_ms = t; R.kills += 6; } if (AT_(14000)) q->blind = 1; if (AT_(18000)) { q->stars = q->blind = 0; q->star_ms = t; q->did |= BIGO_DID_LOST; }
+        if (AT_(24000)) { q->fares++; PAYS(85); }
+        /* half a minute of nothing at all */
+        if (AT_(52000)) { R.phase = BIGO_PHASE_SHOP; q->open = 1; q->at = BIGO_AT_SHOP; q->sign = BIGO_SIGN_PARTY; q->shelf[0] = BIGO_GOOD_GUN + WPN_SHOTGUN; q->shelf[1] = BIGO_GOOD_ARMOUR; q->shelf[2] = -1; }
+        if (AT_(54000)) { q->owns |= 1u << WPN_SHOTGUN; PAYS(-story_good_price(BIGO_GOOD_GUN + WPN_SHOTGUN)); } if (AT_(55000)) { R.phase = BIGO_PHASE_PLAY; q->open = 0; q->at = q->sign = 0; }
+        if (AT_(63000)) { q->job.on = 1; q->job.next = 0; q->job.state = 1; q->job.say = 0; q->job.say_n = 4; q->job.say_ms = t; } if (AT_(66000)) q->job.say_n = 0;
+        if (AT_(70000)) { q->job.on = 0; q->job.next = 1; q->job.end = BIGO_JOB_PAID; q->job.end_job = 0; q->job.end_pay = 600; q->job.end_ms = t; PAYS(600); }
+        if (AT_(76000)) { q->counsel.open = 1; q->counsel.stage = BIGO_GUNN_RIDES; q->counsel.shown = 1; q->counsel.him.look.coat[1] = 200; q->counsel.him.look.job = 3; } if (ms >= 76000 && ms < 80000) { q->counsel.him.wx = h->x + 3.0f; q->counsel.him.yaw = h->yaw; } if (AT_(80000)) { q->counsel.shown = 0; q->counsel.open = 0; }
+        if (AT_(83000)) R.isles.dug[R.isles.dug_n++] = 77u;
+        { int m = day_night_clock_minute_of_day(&S.story_clock); q->day += m < q->min_was; q->min_was = m; }
+        S0 = S; R0 = R; bigo_tape_world(&S, &R, &C, &H); day_touched += memcmp(&S, &S0, sizeof S) || memcmp(&R, &R0, sizeof R);
+        if (ms / 1000 < DAY_S && ms % 1000 < 16) { day_at[ms / 1000] = R; day_min[ms / 1000] = day_night_clock_minute_of_day(&S.story_clock); }
+    }
 }
 static float turn_gap(float a, float b) { float d = fmodf(fabsf(a - b), 360.0f); return d > 180.0f ? 360.0f - d : d; }
 /* plays all of a file from a clock that has nothing to do with the recorder's; how many frames it lasted */
@@ -291,6 +327,68 @@ int main(void) {
         CHECK(bigo_tape_start(DIR_, 5u, 0, "test", t), "another");
         for (int k = 0; k < 100; k++) { t += 16; bigo_tape_tick(t); bigo_tape_world(&S, &R, &C, &H); }
         CHECK(bigo_tape_stop(&R, BIGO_TAPE_LEFT) == NULL && bigo_tape_list(DIR_, l, 64) == n - 2, "a run nobody played is not kept");
+    }
+
+    printf("== a day of STORY ==\n");
+    {
+        BigoTapeInfo l[64]; char p[200], note[200], keep[200]; unsigned seed; const char *f; t = 700000u; int before = bigo_tape_list(DIR_, l, 64); float x, z;
+        live_a_day(); CHECK(day_touched == 0, "looking changes nothing (%d)", day_touched);
+        snprintf(p, sizeof p, "%s", bigo_tape_path()); bigo_tape_beside(p, BIGO_TAPE_NOTE, note, (int)sizeof note); bigo_tape_beside(p, BIGO_TAPE_KEEP, keep, (int)sizeof keep);
+        CHECK(strstr(p, "_day3.tape") != NULL, "its name says so: %s", p);
+        { FILE *q = fopen(note, "rb"); CHECK(q != NULL, "while it rolls there is a note of how it goes"); if (q) fclose(q); }
+        f = bigo_tape_stop(&R, BIGO_TAPE_SLEPT); CHECK(f && !strcmp(f, p), "it is kept"); { FILE *q = fopen(note, "rb"); CHECK(q == NULL, "and the note is gone with the last line written"); if (q) fclose(q); }
+        CHECK(bigo_tape_list(DIR_, l, 64) == before + 1 && l[0].day == 3 && l[0].minute == 1320 && l[0].to_day == 4 && abs(l[0].to_minute - 60) <= 3, "day 3, 22:00, to day 4, 01:00 (%d %d, %d %d)", l[0].day, l[0].minute, l[0].to_day, l[0].to_minute);
+        CHECK(l[0].earned == 685 && l[0].stars == 3 && l[0].fares == 1 && l[0].job == 1 && l[0].dug == 1 && l[0].bought == 1 + BIGO_GOOD_GUN + WPN_SHOTGUN && l[0].kills == 6 && l[0].why == BIGO_TAPE_SLEPT && !l[0].kept, "what became of it ($%d, %d wrenches, %d fares, job %d, dug %d, bought %d)", l[0].earned, l[0].stars, l[0].fares, l[0].job, l[0].dug, l[0].bought);
+        /* it comes back */
+        memset(&V, 0, sizeof V); memset(&U, 0, sizeof U); memset(&K, 0, sizeof K); bigo_city_init_kind(&G, 0x4858u, BIGO_KIND_CLASSIC);
+        CHECK(bigo_tape_open(p, &seed) && seed == 0x4858u && (bigo_tape_kind() & 255) == BIGO_KIND_CLASSIC && bigo_tape_day(&x, &z) == 3 && fabsf(x - R.story.home_x) < 0.06f && fabsf(z - R.story.home_z) < 0.06f, "it opens: day %d, at home %.1f %.1f", bigo_tape_day(&x, &z), x, z);
+        bigo_story_stage(&U, &G); CHECK(U.story.home_x == R.story.home_x && U.story.job.placed && U.story.counsel.placed == 1 && !U.story.on, "the city says where everything is");
+        const unsigned now = 9000000u; int wrong = 0;
+        for (int i = 1; i < DAY_S; i++) {
+            const BigoStory *a = &day_at[i].story, *b = &U.story; int at = i * 1000 + 80; for (int m = at - 984; m <= at; m += 16) bigo_tape_play(m, now + (unsigned)m, &V, &U, &G, &K, &STAGE);
+            const int same = b->on == 1 && b->day == a->day && b->money == a->money && b->money_plus == a->money_plus && b->owns == a->owns && b->stars == a->stars && b->blind == a->blind && b->at == a->at && b->sign == a->sign && b->open == a->open && b->shelf[0] == a->shelf[0]
+                && b->did == a->did && b->fares == a->fares && b->job.on == a->job.on && b->job.next == a->job.next && b->job.state == a->job.state && b->job.say_n == a->job.say_n && b->job.end == a->job.end && b->job.end_pay == a->job.end_pay && U.phase == day_at[i].phase
+                && b->counsel.stage == a->counsel.stage && b->counsel.shown == a->counsel.shown && b->counsel.him.look.coat[1] == a->counsel.him.look.coat[1] && b->counsel.him.look.job == a->counsel.him.look.job && fabsf(b->counsel.him.wx - a->counsel.him.wx) < 0.4f
+                && b->home_x == a->home_x && U.hx == V.players[0].x && U.hz == V.players[0].z && abs(day_night_clock_minute_of_day(&V.story_clock) - day_min[i]) <= 2;
+            if (!same && !wrong++) printf("   on %d phase %d %d at %d %d sign %d %d open %d %d shelf %d %d next %d %d say %d %d end %d %d min_was\n", b->on, U.phase, day_at[i].phase, b->at, a->at, b->sign, a->sign, b->open, a->open, b->shelf[0], a->shelf[0], b->job.next, a->job.next, b->job.say_n, a->job.say_n, b->job.end, a->job.end), printf("   at %d s: day %d %d, $%d %d, stars %d %d, stage %d %d, him %.2f %.2f, minute %d %d\n", i, b->day, a->day, b->money, a->money, b->stars, a->stars, b->counsel.stage, a->counsel.stage, b->counsel.him.wx, a->counsel.him.wx, day_night_clock_minute_of_day(&V.story_clock), day_min[i]);
+            if (a->job.end_ms) CHECK(abs((int)(b->job.end_ms - now) - 70000) < 60, "its times are on my clock (%d)", (int)(b->job.end_ms - now));
+        }
+        CHECK(wrong == 0, "what the screen shows of it is what it was, all day (%d of %d seconds were not)", wrong, DAY_S);
+        bigo_tape_close();
+        /* what its bar says */
+        CHECK(bigo_reel_open(p, l[0].ms), "the reader that runs ahead"); CHECK(bigo_reel_quiet(30000, NULL) == 0, "does not say what it has not read"); while (bigo_reel_step()) { }
+        const BigoReel *r = bigo_reel(); static const int want[] = { BIGO_MARK_STARS, 1, BIGO_MARK_STARS, 3, BIGO_MARK_LOST, 0, BIGO_MARK_FARE, 85, BIGO_MARK_BOUGHT, BIGO_GOOD_GUN + WPN_SHOTGUN, BIGO_MARK_MIDNIGHT, 4, BIGO_MARK_JOB, 0, BIGO_MARK_JOB_END, BIGO_JOB_PAID, BIGO_MARK_GUNN, BIGO_GUNN_RIDES, BIGO_MARK_DUG, 0, BIGO_MARK_BED, 0 };
+        CHECK(r->story && r->marks == (int)(sizeof want / sizeof *want) / 2, "eleven things happened (%d)", r->marks);
+        for (int i = 0; i < r->marks && i < (int)(sizeof want / sizeof *want) / 2; i++) CHECK(r->mark[i].kind == want[i * 2] && r->mark[i].arg == want[i * 2 + 1] && (!i || r->mark[i].ms > r->mark[i - 1].ms), "mark %d is %d, %d (%d, %d at %d)", i, want[i * 2], want[i * 2 + 1], r->mark[i].kind, r->mark[i].arg, r->mark[i].ms);
+        CHECK(bigo_reel_hour(0) == 1322 && abs(bigo_reel_hour(45000) - (1322 + 90)) <= 4 && bigo_reel_hour(80000) < 60, "and what time it was (%d, %d, %d)", bigo_reel_hour(0), bigo_reel_hour(45000), bigo_reel_hour(80000));
+        int since = 0, to = bigo_reel_quiet(30000, &since); CHECK(to >= 51000 && to <= 52300 && since >= 4000 && since <= 6300, "half a minute of nothing: since %d, until %d", since, to);
+        CHECK(bigo_reel_quiet(10000, NULL) == 0 && bigo_reel_quiet(53000, NULL) == 0, "but not with Them after you, nor at a counter");
+        CHECK(bigo_reel_heat((int)(9.4f / (float)DAY_S * (float)rp_heat_bars())) > 500 && bigo_reel_heat((int)(15.0f / (float)DAY_S * (float)rp_heat_bars())) > 100 && bigo_reel_heat((int)(40.0f / (float)DAY_S * (float)rp_heat_bars())) == 0, "the curve stands where They were and lies where nothing was");
+        bigo_reel_close();
+        /* to keep one */
+        CHECK(bigo_tape_keep(DIR_, l[0].file, 1) && bigo_tape_list(DIR_, l, 64) == before + 1 && l[0].kept && !bigo_tape_keep(DIR_, "nothing.tape", 1) && !bigo_tape_keep(DIR_, "../x.tape", 1), "it can be marked to stay");
+        CHECK(bigo_tape_keep(DIR_, l[0].file, 0) && bigo_tape_list(DIR_, l, 64) == before + 1 && !l[0].kept, "and not to"); bigo_tape_keep(DIR_, l[0].file, 1);
+        CHECK(bigo_tape_remove(DIR_, l[0].file) && fopen(keep, "rb") == NULL && bigo_tape_list(DIR_, l, 64) == before, "thrown away, and all that was beside it");
+        /* the app is closed in the middle of a day: no last line, but the note */
+        t += 100000u; live_a_day(); snprintf(p, sizeof p, "%s", bigo_tape_path()); bigo_tape_beside(p, BIGO_TAPE_NOTE, note, (int)sizeof note);
+        { static char all[1 << 20]; char q[200]; FILE *a = fopen(p, "rb"), *b; size_t n = a ? fread(all, 1, sizeof all, a) : 0; if (a) fclose(a); snprintf(q, sizeof q, "%s/21000101_000000_00004858_day3.tape", DIR_); b = fopen(q, "wb"); if (b) { fwrite(all, 1, n, b); fclose(b); }
+          a = fopen(note, "rb"); n = a ? fread(all, 1, sizeof all, a) : 0; if (a) fclose(a); bigo_tape_beside(q, BIGO_TAPE_NOTE, note, (int)sizeof note); b = fopen(note, "wb"); if (b) { fwrite(all, 1, n, b); fclose(b); } }
+        bigo_tape_stop(&R, BIGO_TAPE_LEFT); bigo_tape_list(DIR_, l, 64);
+        CHECK(!strncmp(l[0].file, "2100", 4) && l[0].why == 0 && l[0].ms >= DAY_S * 1000 - tape_note_ms() - 100 && l[0].ms <= DAY_S * 1000 && l[0].stars == 3 && l[0].earned == 685 && l[0].to_day == 4, "cut off, and still it says how it was (%d ms, why %d, $%d)", l[0].ms, l[0].why, l[0].earned);
+        snprintf(p, sizeof p, "%s/%s", DIR_, l[0].file); CHECK(bigo_reel_open(p, -1), "and it can be looked through"); while (bigo_reel_step()) { } CHECK(bigo_reel()->marks >= 9 && bigo_reel()->len >= l[0].ms - 100, "to where it ends (%d marks, %d ms)", bigo_reel()->marks, bigo_reel()->len); bigo_reel_close();
+        bigo_tape_remove(DIR_, l[0].file); bigo_tape_remove(DIR_, l[1].file);
+        t += 100000u; memset(&R, 0, sizeof R); bigo_run_start(&R, 5u, t, 0, NULL); R.story.on = 1; R.phase = BIGO_PHASE_PLAY; bigo_tape_start_day(DIR_, 5u, 0, "test", 1, 480, 0, 0, t);
+        for (int k = 0; k < 600; k++) { t += 16; bigo_tape_tick(t); bigo_tape_world(&S, &R, &C, &H); }
+        CHECK(tape_worth_ms(1) > tape_worth_ms(0) && bigo_tape_stop(&R, BIGO_TAPE_LEFT) == NULL && bigo_tape_list(DIR_, l, 64) == before, "ten seconds out of the door are no day");
+        /* PARENA */
+        CHECK(rp_mark_rank(BIGO_MARK_STARS, 5) > rp_mark_rank(BIGO_MARK_STARS, 2) && rp_mark_rank(BIGO_MARK_END, 0) > rp_mark_rank(BIGO_MARK_JOB_END, 0) && rp_mark_rank(BIGO_MARK_JOB_END, 0) > rp_mark_rank(BIGO_MARK_FARE, 0), "the better mark");
+        CHECK(rp_busy(0, 0, 0, 0, 0, 0) == 0 && rp_busy(0, 5, 0, 0, 0, 0) > rp_busy(0, 5, 1, 0, 0, 0) && rp_busy(9, 5, 0, 1, 1, 1) == 1000, "how much there is to see");
+        CHECK(rp_quiet_to(10000, 60000) == 57500 && rp_quiet_to(10000, 20000) == -1, "a way over the quiet, to a moment before");
+        CHECK(rp_picture_day(6, 2) < 0 && rp_picture_day(6, 5) > rp_picture_day(4, 0) && rp_picture_day(5, 0) > rp_picture_day(0, 0), "its picture");
+        CHECK(rl_night(22) && rl_night(2) && !rl_night(8) && rl_wild(5, 0, 0) > rl_wild(4, 900, 90000) && rl_wild(2, 10, 0) > rl_wild(2, 9, 90000), "a night; the wildest");
+        for (int j = 0; j < 2; j++) for (int d = 0; d < 3; d++) for (int g = 0; g < 2; g++) for (int st = 0; st < 6; st++) for (int fa = 0; fa < 5; fa++) { int w = rl_title(j, d, g, st, g, st * 12, fa, d == 1); CHECK(w == 1 ? j == 1 : rl_title_name(w)[0] != 0, "a day has a name (%d)", w); }
+        CHECK(rl_title(0, 0, 0, 0, 0, 0, 0, 0) == 0 && !strcmp(rl_title_name(0), "A QUIET DAY"), "a quiet one too");
+        for (int m = 0; m < 1440; m++) for (int c = 0; c < 3; c++) CHECK(rl_sky(m, c) >= 0 && rl_sky(m, c) <= 255 && abs(rl_sky(m, c) - rl_sky((m + 1) % 1440, c)) <= 4, "the light goes over into the next minute's (%d)", m);
     }
     printf("\n%d checks, %d failures\n", g_checks, g_fail);
     return g_fail ? 1 : 0;

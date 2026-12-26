@@ -52,6 +52,7 @@ typedef struct {
     BigoJob job;                                       /* the mission there is (bigo_job.h) */
     BigoCounsel counsel;                               /* the second one's man (bigo_counsel.h) */
     unsigned next_look_ms;
+    int min_was;                                       /* the minute of the day at the last look: past midnight it is another day */
     int citizens_was, men_was, wrecked_was, blown_was, crates_was, shrines_was, fares_was, rig_was, duck_was;
 } BigoStory;
 

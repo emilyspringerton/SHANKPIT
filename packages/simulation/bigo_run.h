@@ -424,6 +424,8 @@ int  bigo_story_use(BigoRun *r, ServerState *s, unsigned now_ms);               
 int  bigo_story_buy(BigoRun *r, ServerState *s, int k, unsigned now_ms);                           /* the k'th thing on the shelf; 1 if you have it now */
 void bigo_story_leave_shop(BigoRun *r, unsigned now_ms);
 void bigo_story_home(const BigoCity *city, BigoStory *t);                                          /* finds the house: home_* */
+void bigo_story_stage(BigoRun *r, const BigoCity *city);                                           /* all that STORY has from its city (the house, the door, GUNN's office and the noodle shop), for whoever plays a tape of it */
+void bigo_job_stage(BigoStory *t, const BigoCity *city); void bigo_counsel_stage(BigoCounsel *g, const BigoCity *city);
 void bigo_story_wake(BigoRun *r, ServerState *s, int died, unsigned now_ms);                       /* in your bed, at eight; the city must be there */
 int  bigo_story_save(const BigoRun *r, const ServerState *s, char *out, int n);                    /* bytes written, 0 if it did not fit */
 int  bigo_story_price(int good);

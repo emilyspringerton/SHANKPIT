@@ -10,6 +10,8 @@ int  bigo_story_prompt_at(float x, float y, unsigned now_ms);      /* that promp
 void bigo_story_draw_prompt(const BigoRun *r, const ServerState *s, unsigned now_ms);
 void bigo_story_draw_map(const BigoRun *r, const ServerState *s, const BigoCity *c, unsigned now_ms);           /* between gh_map_begin and gh_map_end */
 void bigo_story_draw_shop(const BigoRun *r, const ServerState *s, unsigned now_ms);
+void bigo_story_wrench(float x, float y, float s, float r, float g, float b, float a);      /* what The Men carry; s: half its length */
+const char *bigo_story_good_name(int good);                                              /* BIGO_GOOD_* */
 void bigo_story_draw_dead(const BigoRun *r, unsigned now_ms);
 int  bigo_story_choice_at(const BigoRun *r, float x, float y);                            /* the counter's: '1'..'3', 27 the way out, 0 none */
 #endif

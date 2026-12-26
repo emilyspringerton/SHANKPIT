@@ -26,7 +26,7 @@ static const char *dollars(int v, char *out, size_t n) {
 }
 
 /* what The Men carry: a spanner, leaning. s: half its length */
-static void wrench(float x, float y, float s, float r, float g, float b, float a) {
+void bigo_story_wrench(float x, float y, float s, float r, float g, float b, float a) {
     float c = 0.7071f, w = s * 0.17f;
     #define P(U, V) glVertex2f(x + ((U) - (V)) * c, y + ((U) + (V)) * c)      /* u along the handle, v across it */
     glColor4f(r, g, b, a);
@@ -49,10 +49,10 @@ void bigo_story_draw_top(const BigoRun *r, const ServerState *s, unsigned now_ms
     for (int k = 0; k < 5; k++) {
         float x = 640.0f + (float)(k - 2) * 38.0f, y = 646.0f;
         int on = k < t->stars;
-        wrench(x + 1.5f, y - 1.5f, 15.0f, 0, 0, 0, 0.8f);
-        if (!on) wrench(x, y, 15.0f, 0.26f, 0.26f, 0.30f, 0.85f);
-        else if ((t->blind || fresh) && blink) wrench(x, y, 15.0f, 0.95f, 0.95f, 0.98f, 1.0f);          /* they are looking, not seeing: it is about to cool */
-        else wrench(x, y, 15.0f, GOLD[0], GOLD[1], GOLD[2], 1.0f);
+        bigo_story_wrench(x + 1.5f, y - 1.5f, 15.0f, 0, 0, 0, 0.8f);
+        if (!on) bigo_story_wrench(x, y, 15.0f, 0.26f, 0.26f, 0.30f, 0.85f);
+        else if ((t->blind || fresh) && blink) bigo_story_wrench(x, y, 15.0f, 0.95f, 0.95f, 0.98f, 1.0f);          /* they are looking, not seeing: it is about to cool */
+        else bigo_story_wrench(x, y, 15.0f, GOLD[0], GOLD[1], GOLD[2], 1.0f);
     }
     if (t->stars > 0) {      /* what They know, which is what to do about it */
         const char *say = t->blind ? "THEY ARE LOOKING FOR YOU: KEEP OUT OF SIGHT" : "THEY SEE YOU"; float w = gh_text_w(say, 1.8f);
@@ -152,7 +152,7 @@ void bigo_story_draw_map(const BigoRun *r, const ServerState *s, const BigoCity 
 #define OUT_H 64.0f
 static int shelf_n(const BigoStory *t) { int n = 0; while (n < BIGO_SHELF && t->shelf[n] >= 0) n++; return n; }
 static float card_x(const BigoStory *t, int k) { int n = shelf_n(t); return 640.0f + ((float)k - (float)(n - 1) * 0.5f) * 372.0f; }
-static const char *good_name(int g) {
+const char *bigo_story_good_name(int g) {
     static const char *const gun[MAX_WEAPONS] = { "KNIFE", "MAGNUM", "RIFLE", "SHOTGUN", "SNIPER RIFLE", "KATANA", "ROCKET LAUNCHER", "BOW", "HAMMER", "SPRAY CAN" };
     return g == BIGO_GOOD_FOOD ? "SOMETHING TO EAT" : g == BIGO_GOOD_ARMOUR ? "ARMOUR" : g == BIGO_GOOD_REPAIR ? "FIX YOUR CAR" : g == BIGO_GOOD_PAINT ? "NEW PAINT" : g >= BIGO_GOOD_GUN && g < BIGO_GOOD_GUN + MAX_WEAPONS ? gun[g - BIGO_GOOD_GUN] : "";
 }
@@ -193,7 +193,7 @@ void bigo_story_draw_shop(const BigoRun *r, const ServerState *s, unsigned now_m
         box(cx - CARD_W * 0.5f, CARD_Y, CARD_W, CARD_H, can ? GOLD[0] : 0.35f, can ? GOLD[1] : 0.33f, can ? GOLD[2] : 0.36f, 0.9f, held);
         snprintf(b, sizeof b, "%d", k + 1);
         gh_text_c(b, cx, top - 40.0f, 3.0f, GOLD[0], GOLD[1], GOLD[2]);
-        gh_text_c(good_name(g), cx, top - 94.0f, gh_fit(good_name(g), 2.8f, CARD_W - 20.0f), 1, 1, 1);
+        gh_text_c(bigo_story_good_name(g), cx, top - 94.0f, gh_fit(bigo_story_good_name(g), 2.8f, CARD_W - 20.0f), 1, 1, 1);
         gh_text_c(good_say(g), cx, top - 138.0f, gh_fit(good_say(g), 1.7f, CARD_W - 20.0f), 0.82f, 0.86f, 0.92f);
         const float *c = can ? CASH : BAD;
         gh_text_c(dollars(price, d, sizeof d), cx, CARD_Y + 28.0f, 3.6f, c[0], c[1], c[2]);

@@ -1,6 +1,8 @@
 /* bigo_tape.c -- see bigo_tape.h. What a BIG_O run is, as tables. To record one more thing: a line here, and nothing else (the
  * file names its own fields, so old tapes still play). */
 #include "bigo_tape.h"
+#include "bigo_diary.h"
+#include "day_night_clock.h"
 #include "shield_packs.h"
 #include "witness_ai.h"
 #include "../reflux/reflux_runtime.h"
@@ -36,6 +38,7 @@
 #define SH1(m)    F_(S1, 1, m, TAPE_F32, TAPE_SHARE, TAPE_LERP, 0)
 #define ANG1(m)   F_(S1, 1, m, TAPE_F32, TAPE_ANGLE, TAPE_TURN, 0)
 
+int job_count(void);
 typedef BigoTapeHands Hands;
 #define S PlayerState
 #define S1 Hands
@@ -208,8 +211,22 @@ static const TapeField RUN[] = {
     { "toast", offsetof(S, toast), 0, TAPE_U8, 0, 0, 80 },
 };
 #undef S
+/* what STORY adds to a run. Where the house, the door and the noodle shop are is not here: the city has them (bigo_story_stage) */
+#define S BigoStory
+#define HIM(NAME, m, T, C) { NAME, (unsigned)offsetof(S, counsel.him.look.m), 0, T, 0, 0, C }
+static const TapeField STORY[] = {
+    I(on), I(day), I(money), I(money_plus), MS(money_ms), I(owns), I(heat), I(stars), MS(star_ms), I(blind), PUT(last_x), PUT(last_z),
+    I(at), I(sign), I(open), I(what), INTS(shelf, BIGO_SHELF), I(no_ms_good), MS(no_ms), I(car), I(fares), I(deaths), I(did),
+    I(job.next), I(job.on), I(job.state), I(job.say), I(job.say_n), MS(job.say_ms), MS(job.ask_ms), MS(job.flash_ms), MS(job.open_ms), MS(job.end_ms), I(job.end), I(job.end_job), I(job.end_pay),
+    I(job.who), PUT(job.way_x), PUT(job.way_z), I(job.way_side),
+    I(counsel.open), I(counsel.stage), I(counsel.shown), I(counsel.had), MS(counsel.shell_ms), MS(counsel.paid_ms), MS(counsel.shot_ms),
+    AT(counsel.him.wx), AT(counsel.him.wy), AT(counsel.him.wz), ANG(counsel.him.yaw), I(counsel.him.foe),
+    HIM("him_look", sex_bias, TAPE_I32, 8), HIM("him_coat", coat, TAPE_U8, 3), HIM("him_pants", pants, TAPE_U8, 3), HIM("him_accent", accent, TAPE_U8, 3), HIM("him_dress", tone, TAPE_I32, 8),
+};
+#undef HIM
+#undef S
 #define N(a) (int)(sizeof a / sizeof *a)
-enum { T_HERO, T_BODY, T_CAR, T_SHOT, T_RUN, T_ALLY, T_BUG, T_RIVAL, T_STRAND, T_LUMP, T_THROW, T_TOSS, T_FX, T_PACK, T_SCENT, T_SKY, T_RIG, T_DUCK, T_EGG, T_SPIT, T_TAXI, T_FARE, T_ISLE, T_HOUND, T_RAPTOR, T_SQUAD, T_NADE, T_HELI, T_BOLT, T_SHARK, T_ALL };
+enum { T_HERO, T_BODY, T_CAR, T_SHOT, T_RUN, T_ALLY, T_BUG, T_RIVAL, T_STRAND, T_LUMP, T_THROW, T_TOSS, T_FX, T_PACK, T_SCENT, T_SKY, T_RIG, T_DUCK, T_EGG, T_SPIT, T_TAXI, T_FARE, T_ISLE, T_HOUND, T_RAPTOR, T_SQUAD, T_NADE, T_HELI, T_BOLT, T_SHARK, T_STORY, T_ALL };
 static const TapeTable TABLES[T_ALL] = {
     { "hero", 1, 1, HERO, N(HERO), NULL },             { "body", MAX_CLIENTS, 0, BODY, N(BODY), "active" },
     { "car", MAX_BUGGIES, 0, CAR, N(CAR), "active" },  { "shot", MAX_PROJECTILES, 0, SHOT, N(SHOT), "active" },
@@ -227,7 +244,7 @@ static const TapeTable TABLES[T_ALL] = {
     { "raptor", BIGO_RAPTORS_MAX, 0, RAPTOR, N(RAPTOR), "state" },
     { "squad", SQUAD_MAX, 0, SQUAD, N(SQUAD), "slot" }, { "nade", SQUAD_NADES, 0, NADE, N(NADE), "on" },
     { "heli", 1, 0, HELI, N(HELI), "state" }, { "bolt", HELI_BOLTS, 0, BOLT, N(BOLT), "on" },
-    { "shark", BIGO_SHARKS_MAX, 0, SHARK, N(SHARK), "state" },
+    { "shark", BIGO_SHARKS_MAX, 0, SHARK, N(SHARK), "state" }, { "story", 1, 0, STORY, N(STORY), "on" },
 };
 enum { E_BUILT, E_HIT, E_BLAST, E_BOOM, E_TOOK, E_REFLUX, E_ALL };
 #define P TAPE_PLACE
@@ -246,7 +263,7 @@ static const TapeEvent EVENTS[E_ALL] = {
 #undef D
 
 /* ---- recording ------------------------------------------------------------------------------------------------------------- */
-static struct { TapeOut out; int on, due, taken, reflux; char path[128]; unsigned seed, dead_ms, now_ms; int played_ms; } R;
+static struct { TapeOut out; int on, due, taken, reflux; char path[128]; unsigned seed, dead_ms, now_ms, note_ms; int played_ms, story, minute; BigoDiary day; } R;
 
 int bigo_tape_rolling(void) { return R.on; }
 
@@ -262,48 +279,72 @@ int bigo_tape_remove(const char *dir, const char *file) {
     if (n < 6 || strcmp(file + n - 5, ".tape") || strchr(file, '/') || strchr(file, '\\')) return 0;      /* a tape of this shelf, and nothing else */
     snprintf(p, sizeof p, "%s/%s", dir, file);
     if ((R.on && !strcmp(p, R.path)) || remove(p)) return 0;
-    bigo_tape_beside(p, BIGO_TAPE_PICTURE, b, (int)sizeof b); remove(b);
+    bigo_tape_beside(p, BIGO_TAPE_PICTURE, b, (int)sizeof b); remove(b); bigo_tape_beside(p, BIGO_TAPE_KEEP, b, (int)sizeof b); remove(b); bigo_tape_beside(p, BIGO_TAPE_NOTE, b, (int)sizeof b); remove(b);
     return 1;
 }
-/* past PARENA's tape-keep-mb the oldest go: a tape is named for when it began, so the names are in order */
-static void make_room(const char *dir) {
+static int kept(const char *tape) { char b[320]; struct stat st; bigo_tape_beside(tape, BIGO_TAPE_KEEP, b, (int)sizeof b); return !stat(b, &st); }
+int bigo_tape_keep(const char *dir, const char *file, int on) {
+    char p[320], b[320]; size_t n = strlen(file); struct stat st; FILE *f;
+    if (n < 6 || strcmp(file + n - 5, ".tape") || strchr(file, '/') || strchr(file, '\\')) return 0;
+    snprintf(p, sizeof p, "%s/%s", dir, file); if (stat(p, &st)) return 0;
+    bigo_tape_beside(p, BIGO_TAPE_KEEP, b, (int)sizeof b);
+    if (!on) { remove(b); return !kept(p); }
+    if ((f = fopen(b, "wb")) == NULL) return 0;
+    return !fclose(f);
+}
+/* a day of STORY says so in its name, so that nobody has to open it to know */
+#define DAY_MARK "_day"
+/* past PARENA's tape-keep-mb the oldest go, of STORY's days or of ARCADE's runs: a tape is named for when it began, so the names are in order */
+static void make_room(const char *dir, int story) {
     enum { MANY = 4000 };
     static char name[MANY][48]; static long size[MANY]; int n = 0; double all = 0;
     DIR *d = opendir(dir); struct dirent *e; char p[320];
     if (!d) return;
     while ((e = readdir(d)) != NULL && n < MANY) {
         size_t len = strlen(e->d_name); struct stat st;
-        if (len < 6 || len >= sizeof name[0] || strcmp(e->d_name + len - 5, ".tape")) continue;
+        if (len < 6 || len >= sizeof name[0] || strcmp(e->d_name + len - 5, ".tape") || (strstr(e->d_name, DAY_MARK) != NULL) != story) continue;
         snprintf(p, sizeof p, "%s/%s", dir, e->d_name);
-        if (stat(p, &st)) continue;
+        if (stat(p, &st) || kept(p)) continue;
         int i = n++;
         for (; i > 0 && strcmp(name[i - 1], e->d_name) > 0; i--) { memcpy(name[i], name[i - 1], sizeof name[0]); size[i] = size[i - 1]; }
         snprintf(name[i], sizeof name[0], "%.47s", e->d_name); size[i] = (long)st.st_size; all += (double)st.st_size;
     }
     closedir(d);
-    for (int i = 0; i < n && all > (double)tape_keep_mb() * 1048576.0; i++) {
-        snprintf(p, sizeof p, "%s/%.47s", dir, name[i]);
-        if (!remove(p)) printf("[TAPE] past %d MB: the oldest run goes, %s\n", tape_keep_mb(), name[i]);
-        char b[320]; bigo_tape_beside(p, BIGO_TAPE_PICTURE, b, (int)sizeof b); remove(b);
+    for (int i = 0; i < n && all > (double)tape_keep_mb(story) * 1048576.0; i++) {
+        if (bigo_tape_remove(dir, name[i])) printf("[TAPE] past %d MB: the oldest %s goes, %s\n", tape_keep_mb(story), story ? "day" : "run", name[i]);
         all -= (double)size[i];
     }
 }
 
-int bigo_tape_start(const char *dir, unsigned seed, int kind, const char *who, unsigned now_ms) {
-    char head[256]; time_t t = time(NULL); struct tm *lt = localtime(&t);
+static int start(const char *dir, unsigned seed, int kind, const char *who, int day, int minute, float x, float z, unsigned now_ms) {
+    char head[320], story[96] = ""; time_t t = time(NULL); struct tm *lt = localtime(&t);
     if (R.on) bigo_tape_stop(NULL, BIGO_TAPE_LEFT);
     memset(&R, 0, sizeof R); last_kept[0] = 0;
     if (!strncmp(dir, "var/", 4)) make_dir("var");
     make_dir(dir);
-    make_room(dir);
-    char when[32] = "0";
+    make_room(dir, day > 0);
+    char when[32] = "0", mark[24] = "";
+    if (day > 0) { snprintf(mark, sizeof mark, DAY_MARK "%d", day % 100000); snprintf(story, sizeof story, "day %d\nminute %d\nhome %.1f %.1f\n", day, minute, x, z); }
     if (lt) strftime(when, sizeof when, "%Y%m%d_%H%M%S", lt);
-    snprintf(R.path, sizeof R.path, "%.64s/%s_%08x.tape", dir, when, seed);
-    snprintf(head, sizeof head, "game BIG_O\nseed %08x\nkind %d\nsea %u\nisles 1\nkerbs 1\nbegan %lld\nwho %.32s\ntick_ms 16\n", seed, kind, now_ms % 3600000u, (long long)t, who);      /* sea: where in their hour the waves are */
+    snprintf(R.path, sizeof R.path, "%.64s/%s_%08x%s.tape", dir, when, seed, mark);
+    snprintf(head, sizeof head, "game BIG_O\nseed %08x\nkind %d\nsea %u\nisles 1\nkerbs 1\nbegan %lld\nwho %.32s\ntick_ms 16\n%s", seed, kind, now_ms % 3600000u, (long long)t, who, story);      /* sea: where in their hour the waves are */
     if (!tape_out_open(&R.out, R.path, TABLES, T_ALL, EVENTS, E_ALL, head, now_ms)) { printf("[TAPE] cannot write %s: this run is not recorded\n", R.path); return 0; }
-    R.on = 1; R.seed = seed; R.now_ms = now_ms; R.reflux = reflux_host_total_dispatched();
+    R.on = 1; R.seed = seed; R.now_ms = now_ms; R.reflux = reflux_host_total_dispatched(); R.story = day > 0; R.minute = minute; R.note_ms = now_ms;
     reflux_host_dispatch(tape_act_started(), (int)seed, 0, 0);
     return 1;
+}
+int bigo_tape_start(const char *dir, unsigned seed, int kind, const char *who, unsigned now_ms) { return start(dir, seed, kind, who, 0, 0, 0, 0, now_ms); }
+int bigo_tape_start_day(const char *dir, unsigned seed, int kind, const char *who, int day, int minute, float x, float z, unsigned now_ms) { return start(dir, seed, kind, who, day > 0 ? day : 1, minute, x, z, now_ms); }
+/* the last line, as it is now */
+static int last_line(char *s, int size, const BigoRun *r, int why) {
+    int ms = R.out.clock - R.out.start, n = snprintf(s, (size_t)size, "ms %d kills %d level %d score %d why %d", ms, r ? r->kills : 0, r ? r->level + 1 : 0, r ? r->score : 0, why); const BigoDiary *d = &R.day;
+    if (R.story && n > 0 && n < size) n += snprintf(s + n, (size_t)(size - n), " day %d minute %d earned %d stars %d fares %d job %d down %d dug %d isle %d bought %d", d->day, R.minute, d->earned, d->most, d->paid, d->done, d->down, d->digs, d->isles, d->bought);
+    return ms;
+}
+static void note(const BigoRun *r) {
+    char s[240], b[160]; FILE *f; bigo_tape_beside(R.path, BIGO_TAPE_NOTE, b, (int)sizeof b);
+    last_line(s, (int)sizeof s, r, 0);
+    if ((f = fopen(b, "wb")) != NULL) { fprintf(f, "%s\n", s); fclose(f); }
 }
 void bigo_tape_tick(unsigned now_ms) {
     if (!R.on) return;
@@ -322,7 +363,7 @@ void bigo_tape_world(const ServerState *s, const BigoRun *r, const BigoCity *c, 
 #define ROW(t, slot, a, b) do { const void *const base_[TAPE_BASES] = { a, b, NULL }; tape_out_row(o, t, slot, base_); } while (0)
     ROW(T_HERO, 0, &s->players[0], h);
     if (r->phase == BIGO_PHASE_PLAY) R.played_ms = (int)(R.now_ms - r->start_ms);
-    for (; c && R.taken < c->taken_count; R.taken++) { const float a[] = { (float)(c->taken[R.taken] >> 16), (float)(c->taken[R.taken] & 65535u) }; event(E_TOOK, a); }
+    for (int n = 0; c && R.taken < c->taken_count && n < 60; R.taken++, n++) { const float a[] = { (float)(c->taken[R.taken] >> 16), (float)(c->taken[R.taken] & 65535u) }; event(E_TOOK, a); }
     {   /* the mods' own log goes by: it holds 256 */
         int all = reflux_host_total_dispatched(), old = reflux_host_oldest_abs();
         if (R.reflux < old) R.reflux = old;
@@ -367,20 +408,23 @@ void bigo_tape_world(const ServerState *s, const BigoRun *r, const BigoCity *c, 
     for (int i = 0; i < SQUAD_NADES; i++) ROW(T_NADE, i, &r->squad.nade[i], NULL);
     ROW(T_HELI, 0, &r->heli, NULL);
     for (int i = 0; i < HELI_BOLTS; i++) ROW(T_BOLT, i, &r->heli.bolt[i], NULL);
+    ROW(T_STORY, 0, &r->story, NULL);
 #undef ROW
+    bigo_diary_look(&R.day, r, NULL, 0); R.minute = day_night_clock_minute_of_day(&s->story_clock);
+    if (R.now_ms - R.note_ms >= (unsigned)tape_note_ms()) { R.note_ms = R.now_ms; note(r); }
     if (r->phase != BIGO_PHASE_DEAD) R.dead_ms = 0; else if (!R.dead_ms) R.dead_ms = R.now_ms;
     if (o->failed) { bigo_tape_stop(r, BIGO_TAPE_DISK); return; }
     if (R.dead_ms && tape_over((int)(R.now_ms - R.dead_ms))) bigo_tape_stop(r, BIGO_TAPE_DIED);
 }
 const char *bigo_tape_stop(const BigoRun *r, int why) {
     char *const path = last_kept;
-    char end[160];
+    char end[240], b[160];
     if (!R.on) return NULL;
     R.on = 0; path[0] = 0;
-    int ms = R.out.clock - R.out.start;
-    snprintf(end, sizeof end, "ms %d kills %d level %d score %d why %d", ms, r ? r->kills : 0, r ? r->level + 1 : 0, r ? r->score : 0, why);
+    int ms = last_line(end, (int)sizeof end, r, why);
     long bytes = tape_out_close(&R.out, end);
-    if (R.played_ms < tape_worth_ms()) { char b[160]; remove(R.path); bigo_tape_beside(R.path, BIGO_TAPE_PICTURE, b, (int)sizeof b); remove(b); return NULL; }
+    bigo_tape_beside(R.path, BIGO_TAPE_NOTE, b, (int)sizeof b); if (bytes >= 0) remove(b);
+    if (R.played_ms < tape_worth_ms(R.story)) { remove(R.path); remove(b); bigo_tape_beside(R.path, BIGO_TAPE_PICTURE, b, (int)sizeof b); remove(b); return NULL; }
     snprintf(path, sizeof last_kept, "%s", R.path);
     if (bytes < 0) printf("[TAPE] the disk is full: %s stops short\n", path);
     else printf("[TAPE] saved %s: %d s, %ld KB\n", path, ms / 1000, bytes / 1024);
@@ -404,6 +448,13 @@ int bigo_tape_open(const char *path, unsigned *seed) {
 }
 int bigo_tape_kind(void) { const char *k = g_open ? tape_in_head(&Q, "kind") : NULL, *w; int kind = k && *k ? atoi(k) : 0; w = g_open ? tape_in_head(&Q, "sea") : NULL; if (!w || !*w) return kind | BIGO_KIND_DRY; w = tape_in_head(&Q, "isles"); if (!w || !*w) return kind | BIGO_KIND_NO_ISLES; w = tape_in_head(&Q, "kerbs"); return kind | (w && *w ? 0 : BIGO_KIND_BARE); }      /* (one that does not say is from before there were kinds, or before there was water) */
 unsigned bigo_tape_sea_ms(int at_ms) { const char *w = g_open ? tape_in_head(&Q, "sea") : NULL; return ((w && *w ? (unsigned)strtoul(w, NULL, 10) : 0u) + (unsigned)(at_ms > 0 ? at_ms : 0)) % 3600000u; }
+int bigo_tape_day(float *x, float *z) {
+    int day = g_open ? atoi(tape_in_head(&Q, "day")) : 0;
+    if (day > 0 && (!x || !z || sscanf(tape_in_head(&Q, "home"), "%f %f", x, z) == 2)) return day;
+    if (x) *x = 0.0f;
+    if (z) *z = 0.0f;
+    return day;
+}
 void bigo_tape_close(void) { if (!g_open) return; g_open = 0; tape_in_close(&Q); witness_ai_puppets(0); }
 
 void bigo_tape_took(BigoCity *c, const TapeHappened *h) {
@@ -419,10 +470,16 @@ int bigo_tape_read_open(TapeIn *in, const char *path) {
     tape_in_close(in); return 0;
 }
 int bigo_tape_read_run(TapeIn *in, BigoRun *r) {
-    void *const run[TAPE_BASES] = { r, NULL, NULL }, *const rig[TAPE_BASES] = { &r->rig, NULL, NULL }, *const duck[TAPE_BASES] = { &r->duck, NULL, NULL };
+    void *const run[TAPE_BASES] = { r, NULL, NULL }, *const rig[TAPE_BASES] = { &r->rig, NULL, NULL }, *const duck[TAPE_BASES] = { &r->duck, NULL, NULL }, *const story[TAPE_BASES] = { &r->story, NULL, NULL }, *const isle[TAPE_BASES] = { &r->isles, NULL, NULL }, *const taxi[TAPE_BASES] = { &r->taxi, NULL, NULL };
     int ok = tape_in_row(in, T_RUN, 0, run, 0u);
     tape_in_row(in, T_RIG, 0, rig, 0u); tape_in_row(in, T_DUCK, 0, duck, 0u);
+    tape_in_row(in, T_STORY, 0, story, 0u); tape_in_row(in, T_ISLE, 0, isle, 0u); tape_in_row(in, T_TAXI, 0, taxi, 0u);
     return ok;
+}
+int bigo_tape_read_hero(TapeIn *in, PlayerState *p, int *minute) {
+    DayNightClock sky; memset(&sky, 0, sizeof sky); void *const hero[TAPE_BASES] = { p, NULL, NULL }, *const clock[TAPE_BASES] = { &sky, NULL, NULL };
+    tape_in_row(in, T_SKY, 0, clock, 0u); if (minute) *minute = ((day_night_clock_minute_of_day(&sky) % 1440) + 1440) % 1440;
+    return tape_in_row(in, T_HERO, 0, hero, 0u);
 }
 int bigo_tape_read_told(TapeIn *in, TapeHappened *h) {
     if (!tape_in_happened(in, h)) return BIGO_TOLD_NOTHING;
@@ -446,12 +503,12 @@ int bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoC
         }
     }
 #define ROW(t, slot, a, b) do { void *const base_[TAPE_BASES] = { a, b, NULL }; tape_in_row(&Q, t, slot, base_, zero); } while (0)
-    ROW(T_HERO, 0, &s->players[0], h);
+    ROW(T_HERO, 0, &s->players[0], h); r->hx = s->players[0].x; r->hz = s->players[0].z;      /* (how far it is to anything is told from there) */
     ROW(T_RUN, 0, r, NULL);
     r->toast[sizeof r->toast - 1] = 0;
     if ((int)(now_ms - r->start_ms) < 0) r->start_ms = now_ms;   /* it began within this very sample */
     /* these index arrays */
-    if (r->phase < 0 || r->phase > BIGO_PHASE_DEAD) r->phase = BIGO_PHASE_PLAY;
+    if (r->phase < 0 || r->phase > BIGO_PHASE_SHOP) r->phase = BIGO_PHASE_PLAY;
     if (r->ult < -1 || r->ult >= BIGO_ULT_COUNT) r->ult = -1;
     for (int i = 0; i < BIGO_OFFERS; i++) if (r->choices[i] < -1 || r->choices[i] >= BIGO_CARD_COUNT + BIGO_PART_COUNT) r->choices[i] = -1;
     if (r->choice_count < 0 || r->choice_count > BIGO_OFFERS) r->choice_count = 0;
@@ -557,6 +614,18 @@ int bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoC
     if (r->heli.act < 0 || r->heli.act > HELI_MISSILES) r->heli.act = HELI_FLIES;
     if (r->heli.level < 1 || r->heli.level > 5) r->heli.level = 4;
     for (int i = 0; i < HELI_BOLTS; i++) { HeliBolt *b = &r->heli.bolt[i]; ROW(T_BOLT, i, b, NULL); if (b->on && (int)(b->t1 - b->t0) <= 0) b->on = 0; }
+    {   BigoStory *q = &r->story; BigoJob *j = &q->job; BigoCounsel *g = &q->counsel; ROW(T_STORY, 0, q, NULL);
+        if (q->stars < 0 || q->stars > 5) q->stars = 0;
+        if (q->at < 0 || q->at > BIGO_AT_JOB) q->at = BIGO_AT_NOWHERE;
+        for (int i = 0; i < BIGO_SHELF; i++) if (q->shelf[i] < -1 || q->shelf[i] >= BIGO_GOOD_GUN + MAX_WEAPONS || (!q->on && q->shelf[i] == 0)) q->shelf[i] = -1;
+        if (q->no_ms_good < 0 || q->no_ms_good >= BIGO_SHELF) q->no_ms_good = 0;
+        if (q->car < 0 || q->car > MAX_BUGGIES) q->car = 0;
+        if (r->phase == BIGO_PHASE_SHOP && !q->on) r->phase = BIGO_PHASE_PLAY;
+        if (j->next < 0 || j->next > job_count()) j->next = job_count();
+        if (j->say < 0) j->say = j->say_n = 0;
+        if (j->end_job < 0 || j->end_job >= job_count() || j->end < 0 || j->end > BIGO_JOB_SLEPT) j->end = j->end_job = 0;
+        if (g->stage < 0 || g->stage >= BIGO_GUNN_STAGES) g->stage = BIGO_GUNN_WAITS;
+        if (g->him.foe < 0 || g->him.foe >= MAX_CLIENTS) g->him.foe = 0; }
 #undef ROW
     return !tape_in_over(&Q);
 }
@@ -576,15 +645,25 @@ int bigo_tape_list(const char *dir, BigoTapeInfo *out, int max) {
         if (stat(p, &st) || (f = fopen(p, "rb")) == NULL) continue;
         t.bytes = (long)st.st_size;
         int ok = fgets(line, sizeof line, f) && !strncmp(line, "SHANKPIT RUN TAPE ", 18);
-        for (int i = 0; ok && i < 12 && fgets(line, sizeof line, f) && strncmp(line, "table ", 6); i++) {
+        for (int i = 0; ok && i < 24 && fgets(line, sizeof line, f) && strncmp(line, "table ", 6); i++) {
+            if (!strncmp(line, "day ", 4)) t.day = t.to_day = atoi(line + 4);
+            if (!strncmp(line, "minute ", 7)) t.minute = t.to_minute = atoi(line + 7);
             if (!strncmp(line, "seed ", 5)) t.seed = (unsigned)strtoul(line + 5, NULL, 16);
             if (!strncmp(line, "kind ", 5)) t.kind = atoi(line + 5);
             if (!strncmp(line, "began ", 6)) t.began = strtoll(line + 6, NULL, 10);
         }
         fclose(f);
         if (!ok) continue;
-        t.ms = -1;
-        if (tape_end_line(p, line, sizeof line)) { t.ms = tape_word(line, "ms", -1); t.kills = tape_word(line, "kills", 0); t.level = tape_word(line, "level", 0); t.score = tape_word(line, "score", 0); t.why = tape_word(line, "why", 0); }
+        t.ms = -1; t.kept = kept(p);
+        int there = tape_end_line(p, line, sizeof line);
+        if (!there) { char b[320]; bigo_tape_beside(p, BIGO_TAPE_NOTE, b, (int)sizeof b); if ((f = fopen(b, "rb")) != NULL) { there = fgets(line, sizeof line, f) != NULL && strchr(line, '\n') != NULL; fclose(f); } }
+        if (there) {
+            t.ms = tape_word(line, "ms", -1); t.kills = tape_word(line, "kills", 0); t.level = tape_word(line, "level", 0); t.score = tape_word(line, "score", 0); t.why = tape_word(line, "why", 0);
+            if (t.day > 0) {
+                t.to_day = tape_word(line, "day", t.day); t.to_minute = tape_word(line, "minute", t.minute); t.earned = tape_word(line, "earned", 0); t.stars = tape_word(line, "stars", 0); t.fares = tape_word(line, "fares", 0);
+                t.job = tape_word(line, "job", 0); t.down = tape_word(line, "down", 0); t.dug = tape_word(line, "dug", 0); t.isle = tape_word(line, "isle", 0); t.bought = tape_word(line, "bought", 0);
+            }
+        }
         if (n < max) out[n++] = t;
         else { int old = 0; for (int i = 1; i < n; i++) if (strcmp(out[i].file, out[old].file) < 0) old = i; if (strcmp(t.file, out[old].file) > 0) out[old] = t; }
     }

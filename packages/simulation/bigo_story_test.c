@@ -116,6 +116,8 @@ int main(void) {
     CHECK(bigo_story_use(&R, &S, t) && day_night_clock_minute_of_day(&S.story_clock) == 1200 && T.day == 1, "it takes you to the evening");
     T.next_look_ms = 0; tick();
     CHECK(bigo_story_use(&R, &S, t) && day_night_clock_minute_of_day(&S.story_clock) == 480 && T.day == 2, "and to the morning of day %d", T.day);
+    hour(23); tick(); { int d_ = T.day; day_night_clock_tick(&S.story_clock, 120); tick(); CHECK(T.day == d_ + 1, "up past midnight it is another day (%d)", T.day); stand(T.home_x, T.home_y, T.home_z); live(2);
+      CHECK(T.at == BIGO_AT_BED && bigo_story_use(&R, &S, t) && T.day == d_ + 1 && day_night_clock_minute_of_day(&S.story_clock) == 480, "and only one: day %d, minute %d", T.day, day_night_clock_minute_of_day(&S.story_clock)); T.day = 2; }
 
     printf("== who is in the street ==\n");
     stand(0.0f, bigo_city_ground_y(&C, 0, 0) + 0.2f, 0.0f);

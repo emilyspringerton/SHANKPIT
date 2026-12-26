@@ -111,6 +111,7 @@ static void way(BigoJob *b, const BigoCity *c, const PlayerState *h) {
     int k = d[1] < d[0]; b->way_x = x[k]; b->way_z = z[k]; b->way_side = k + 1;
 }
 
+void bigo_job_stage(BigoStory *t, const BigoCity *city) { if (!t->job.placed) place(t, city); }
 void bigo_job_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms) {
     BigoStory *t = &r->story; BigoJob *b = &t->job; const PlayerState *h = &s->players[0];
     if (!city || !city->built) return;

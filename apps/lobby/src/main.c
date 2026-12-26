@@ -5271,7 +5271,7 @@ static int lobby_start_bigo_city(unsigned seed, int story) {
     if (!story && !g_tape.on) { g_kinds_had[2] = g_kinds_had[1]; g_kinds_had[1] = g_kinds_had[0]; g_kinds_had[0] = g_bigo_city.kind; }
     g_bigo_refreshes = 0; g_bigo_refresh_ms = g_bigo_refresh_worst_ms = 0.0;
     BigoStory home; memset(&home, 0, sizeof home);
-    if (story) bigo_story_home(&g_bigo_city, &home);
+    if (story) bigo_story_home(&g_bigo_city, &home); else if (g_tape.on) bigo_tape_day(&home.home_x, &home.home_z);      /* (a day of STORY on tape begins where it did) */
     if (!bigo_city_apply(home.home_x, home.home_z, 0)) { SDL_Log("BIG_O: city build failed"); return 0; }
     g_level_no_auto_traffic = 1;   /* the city's streets are the horde's */
     if (g_bigo_city.kind) local_state.story_clock.start_minute = bigo_kind_hour(g_bigo_city.kind, (int)((seed >> 3) % 100u)) * 60;      /* the hour that suits it */
@@ -5303,7 +5303,7 @@ static int lobby_start_bigo_city(unsigned seed, int story) {
     witness_ai_set_floor_hook(bigo_floor_hook);   /* the director spawns on the terraced streets, not at y = 0 */
     witness_ai_set_route_hook(bigo_route_hook);   /* ...and the horde comes along them, up the ramps */
     witness_ai_set_kill_memory_ms((unsigned)bigo_director_kill_memory_ms());   /* a cleared street refills: waves */
-    if (!story) tape_record_start(seed, SDL_GetTicks());
+    tape_record_start(seed, SDL_GetTicks());
     SDL_Log("BIG_O: %s started, seed %08x", story ? "story" : "run", seed);
     return 1;
 }

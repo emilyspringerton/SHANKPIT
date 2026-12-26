@@ -1,5 +1,17 @@
 ## 2026-12-26
 
+- feat(bigo, STORY): **your days can be watched again.** Founder: "we need to add story mode replays runs with nice affordances very thoughtful very demure". README, "Every run is recorded".
+  - Every day is a recording of its own, from waking until bed, death or the menu. RUNS has two lists now, ARCADE and STORY. A day goes by the one thing you would tell somebody about it, with its hours and their light, fares,
+    money and the most wrenches; newest, wildest or longest first. Its picture is taken when a counter opens, a fare pays, a job is done, a chest opens or They have come in numbers.
+  - The player: the hour in the city beside the time, its light under the bar; chapters (V, or a press on the name beside the time; SHIFT and the arrows), which runs of ARCADE have too; SKIP THE QUIET where nothing happens for a
+    quarter of a minute or more; the next one is the day that came after. HUD, counters, talk and marks are drawn as they were.
+  - A star keeps a recording: it does not count towards the 512 MB, never goes to make room, and has no bin until the star is off.
+  - A recording the app was closed on still says what it was: a note of it is written beside it every ten seconds.
+  - Watching never writes the saved story. `packages/simulation/bigo_diary.{h,c}`, a table `story` on the tape, `make test-bigo-tape` lives a whole day and asks for it back; 30 phrases in thirteen languages.
+- fix(bigo, STORY): **being up past midnight counts as a day.** Only sleeping across it did: whoever went to bed at two woke up on the day before.
+- fix(bigo, STORY): the zombies that citizens and guards shot were counted as yours.
+- fix(replays): how far it is to a job, a fare or a place was measured from where the run began, not from where you were.
+
 - fix(bigo): **The Men's car got stuck when you were off the road.** With you in a yard or a car park its last leg went straight at you through the block, ended at a house corner, and went to and fro there until they gave up, up to 51 s
   after the call and nowhere near you. It drives to the kerb nearest to you now and they walk in from there (seen in the client: eight to ten seconds more). A car that has not got any nearer for 6.5 s lets them out where it is. Twenty calls from four places:
   19 s on the whole, 31 at the most. This is also what had turned `make test-bigo-ride` red in CI.

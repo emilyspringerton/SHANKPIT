@@ -2,7 +2,7 @@
 #include "bigo_reel.h"
 #include <stdlib.h>
 #include <string.h>
-int rp_keep_ms(int); int rp_look_ms(void); int rp_harm_u(void); int rp_harm_most(void); int rp_mark_gap_ms(int); int rp_mark_rank(int); int rp_mark_level(int); int rp_heat_bars(void); int rp_heat_pm(int, int, int, int);
+int rp_keep_ms(int); int rp_look_ms(void); int rp_harm_u(void); int rp_harm_most(void); int rp_mark_gap_ms(int); int rp_mark_rank(int, int); int rp_mark_level(int); int rp_heat_bars(void); int rp_heat_pm(int, int, int, int);
 
 typedef struct { int ms, blast; float a[7]; } Harm;
 typedef struct { int ms; float x, z; } Place;
@@ -12,7 +12,7 @@ static struct {
     TapeIn in; int open; BigoReel r;
     TapeKeep keep[KEEPS]; int keeps, keep_at;
     Harm *harm; int harms, harm_cap; Place *place; int places, place_cap; Took *took; int tooks, took_cap;
-    int seen, kills, level, rig, scrap, duck, beaten, sword, dead;
+    BigoDiary day; int slept, second;
 } G;
 
 /* one more at the end of a list that grows */
@@ -26,41 +26,49 @@ const BigoReel *bigo_reel(void) { return &G.r; }
 void bigo_reel_close(void) {
     if (G.open) tape_in_close(&G.in);
     for (int i = 0; i < G.keeps; i++) tape_keep_drop(&G.keep[i]);
-    free(G.harm); free(G.place); free(G.took); free(G.r.kills);
+    free(G.harm); free(G.place); free(G.took); free(G.r.kills); free(G.r.hour);
     memset(&G, 0, sizeof G);
 }
 int bigo_reel_open(const char *path, int len_ms) {
     bigo_reel_close();
     if (!bigo_tape_read_open(&G.in, path)) return 0;
-    G.open = 1; G.r.len = len_ms > 0 ? len_ms : 0;
+    G.open = 1; G.r.len = len_ms > 0 ? len_ms : 0; G.r.story = atoi(tape_in_head(&G.in, "day")) > 0;
+    { char end[256]; G.slept = tape_end_line(path, end, (int)sizeof end) && tape_word(end, "why", 0) == BIGO_TAPE_SLEPT; }
     if (tape_in_keep(&G.in, &G.keep[0])) G.keeps = 1;            /* the very beginning */
     G.keep_at = rp_keep_ms(G.r.len);
     return 1;
 }
 static void mark(int ms, int kind, int arg) {
     BigoReel *r = &G.r; BigoMark m = { ms, kind, arg };
-    if (r->marks && ms - r->mark[r->marks - 1].ms < rp_mark_gap_ms(r->len) && kind != BIGO_MARK_END) {      /* two in one place: the better one */
-        if (rp_mark_rank(kind) > rp_mark_rank(r->mark[r->marks - 1].kind)) r->mark[r->marks - 1] = m;
+    if (r->marks && ms - r->mark[r->marks - 1].ms < rp_mark_gap_ms(r->len) && kind != BIGO_MARK_END && kind != BIGO_MARK_BED) {      /* two in one place: the better one */
+        if (rp_mark_rank(kind, arg) > rp_mark_rank(r->mark[r->marks - 1].kind, r->mark[r->marks - 1].arg)) r->mark[r->marks - 1] = m;
         return;
     }
     if (r->marks < BIGO_MARKS_MAX) r->mark[r->marks++] = m;
 }
 static void look(int ms) {
-    static BigoRun x; BigoReel *r = &G.r;
+    static BigoRun x; static PlayerState you; BigoReel *r = &G.r; BigoMark news[BIGO_DIARY_NEWS]; int minute = 0, much, s = ms / 1000;
     if (!bigo_tape_read_run(&G.in, &x)) return;
-    int rig = bigo_rig_fighting(&x.rig), duck = bigo_duck_fighting(&x.duck);
-    if (!G.seen) { G.seen = 1; G.kills = x.kills; G.level = x.level; G.scrap = x.rig.killed; G.beaten = x.duck.killed; G.sword = x.legend; }
-    if (x.level > G.level) { if (rp_mark_level(x.level + 1)) mark(ms, BIGO_MARK_LEVEL, x.level + 1); G.level = x.level; }
-    if (rig && !G.rig) mark(ms, BIGO_MARK_RIG, 0);
-    if (x.rig.killed > G.scrap) mark(ms, BIGO_MARK_RIG_DOWN, 0);
-    if (duck && !G.duck) mark(ms, BIGO_MARK_DUCK, 0);
-    if (x.duck.killed > G.beaten) mark(ms, BIGO_MARK_DUCK_DOWN, 0);
-    if (x.legend && x.legend != G.sword) mark(ms, BIGO_MARK_SWORD, x.legend);
-    if (x.phase == BIGO_PHASE_DEAD && !G.dead) { mark(ms, BIGO_MARK_END, 0); G.dead = 1; }
-    G.rig = rig; G.duck = duck; G.scrap = x.rig.killed; G.beaten = x.duck.killed; G.sword = x.legend;
-    int s = ms / 1000, d = x.kills - G.kills; G.kills = x.kills;
+    x.now_ms = (unsigned)G.in.clock;                             /* (its times are read as the tape's own) */
+    if (r->story) { bigo_tape_read_hero(&G.in, &you, &minute); much = bigo_diary_busy(&G.day, &x, &you); } else much = G.day.seen && x.kills > G.day.kills ? x.kills - G.day.kills : 0;
+    int n = bigo_diary_look(&G.day, &x, news, BIGO_DIARY_NEWS); G.day.hp = you.health; if (r->story && n && much < 200) much = 200;      /* what is worth telling is worth seeing */
+    for (int i = 0; i < n; i++) if (news[i].kind != BIGO_MARK_LEVEL || rp_mark_level(news[i].arg)) mark(ms, news[i].kind, news[i].arg);
     while (r->secs <= s) { unsigned short *p = (unsigned short *)more(r->kills, r->secs, &r->cap, sizeof *p); if (!p) return; r->kills = p; p[r->secs++] = 0; }
-    if (d > 0) r->kills[s] = (unsigned short)(r->kills[s] + d > 65535 ? 65535 : r->kills[s] + d);
+    much = r->story ? (much > r->kills[s] ? much : r->kills[s]) : r->kills[s] + much;
+    r->kills[s] = (unsigned short)(much > 65535 ? 65535 : much);
+    while (r->story && r->hours <= s) { short *p = (short *)more(r->hour, r->hours, &r->hour_cap, sizeof *p); if (!p) return; r->hour = p; p[r->hours++] = (short)minute; }
+}
+int bigo_reel_hour(int ms) { const BigoReel *r = &G.r; int s = ms / 1000; return !r->story || ms < 0 || !r->hours ? -1 : r->hour[s < r->hours ? s : r->hours - 1]; }
+int bigo_reel_quiet(int ms, int *since) {
+    const BigoReel *r = &G.r; int s = ms / 1000, a = s, b = s;
+    if (!r->story || ms < 0 || s >= r->secs || r->kills[s]) return 0;
+    while (a > 0 && !r->kills[a - 1]) a--;
+    while (b < r->secs && !r->kills[b]) b++;
+    if (b >= r->secs && !r->done) return 0;
+    if (since) *since = ms - a * 1000;
+    b = b >= r->secs ? r->len : b * 1000;
+    for (int i = 0; i < r->marks; i++) if (r->mark[i].ms > ms && r->mark[i].ms < b) { b = r->mark[i].ms; break; }      /* what is marked is worth seeing */
+    return b;
 }
 static int bar_kills(int bar) {
     const BigoReel *r = &G.r; int bars = rp_heat_bars(), len = r->len ? r->len : r->read_ms, k = 0;
@@ -86,7 +94,7 @@ int bigo_reel_step(void) {
         }
         look(ms);
         r->read_ms = ms;
-        if (tape_in_over(&G.in)) { r->done = 1; if (!r->len || r->len < ms - 2 * rp_look_ms()) r->len = G.in.hands ? G.in.hands_at[(G.in.hands - 1) % TAPE_HANDS] - G.in.start : 0; break; }
+        if (tape_in_over(&G.in)) { r->done = 1; if (!r->len || r->len < ms - 2 * rp_look_ms()) r->len = G.in.hands ? G.in.hands_at[(G.in.hands - 1) % TAPE_HANDS] - G.in.start : 0; if (G.slept) mark(r->len > 800 ? r->len - 800 : r->len, BIGO_MARK_BED, 0); break; }
         if (G.in.tb - G.in.start >= G.keep_at && G.keeps < KEEPS && tape_in_keep(&G.in, &G.keep[G.keeps])) { G.keep_at = G.keep[G.keeps].clock - G.in.start + rp_keep_ms(r->len ? r->len : r->read_ms * 2); G.keeps++; }
     }
     busiest();

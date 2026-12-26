@@ -10,8 +10,9 @@ int tape_zero_ms();
 int tape_world_ms();
 int tape_flush_ms();
 int tape_tail_ms();
-int tape_worth_ms();
-int tape_keep_mb();
+int tape_worth_ms(int);
+int tape_keep_mb(int);
+int tape_note_ms();
 int tape_scale(int);
 int tape_top_bit(int);
 int tape_zig(int);
@@ -49,12 +50,24 @@ int tape_tail_ms(void) {
     return 4000;
 }
 
-int tape_worth_ms(void) {
+int tape_worth_ms(int story __attribute__((unused))) {
+    if ((story == 1)) {
+    return 20000;
+    } else {
     return 3000;
+    }
 }
 
-int tape_keep_mb(void) {
+int tape_keep_mb(int story __attribute__((unused))) {
+    if ((story == 1)) {
     return 512;
+    } else {
+    return 512;
+    }
+}
+
+int tape_note_ms(void) {
+    return 10000;
 }
 
 int tape_scale(int kind __attribute__((unused))) {

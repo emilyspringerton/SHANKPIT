@@ -1400,7 +1400,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
                     ZombieProfile prof;
                     memset(&prof, 0, sizeof prof);
                     witness_ai_zombie_profile(i, &prof);
-                    if (!r->cars.not_yours[i]) { r->kills++; pay(r, bigo_xp_per_kill(prof.cls), bigo_flow_per_kill(prof.cls)); r->xp += bigo_strain_xp(r->strain_of[i]); }
+                    if (!r->cars.not_yours[i]) { r->kills += !r->story.on || !witness_ai_killed_by_ai(i); /* (a day of STORY is told by what you did, not by what the street did) */ pay(r, bigo_xp_per_kill(prof.cls), bigo_flow_per_kill(prof.cls)); r->xp += bigo_strain_xp(r->strain_of[i]); }
                     if (!witness_ai_killed_by_ai(i)) maybe_launcher(r, r->strain_of[i] == BIGO_STRAIN_TITAN ? 5 : 1, zp->x, zp->y, zp->z, i, now_ms);
                     float zy = bigo_throw_ground(r, i, zp->y);   /* shot out of the air: what it leaves lies on the ground */
                     bigo_run_lump(r, s, 1, r->strain_of[i], zp->x, zy, zp->z, now_ms);

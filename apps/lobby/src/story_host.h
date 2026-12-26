@@ -16,6 +16,7 @@ static int story_saved(char *out, int n) {
     return m > 0;
 }
 static void story_keep(void) {
+    if (g_tape.on) return;                 /* a day that is only being watched: what is on disk is yours, and has nothing to do with it */
     char b[2560]; FILE *f; int n = g_bigo_active && g_bigo.story.on ? bigo_story_save(&g_bigo, &local_state, b, (int)sizeof b) : 0;
     if (n <= 0) return;
     g_story_kept = 1;
@@ -55,6 +56,20 @@ static void story_begin(unsigned now_ms) {
     SDL_Log("STORY: day %d, $%d, home at %.0f %.0f %.0f, %s", g_bigo.story.day, g_bigo.story.money, g_bigo.story.home_x, g_bigo.story.home_y, g_bigo.story.home_z, had ? "going on" : "a new one");
 }
 
+/* ---- your days are kept (run_tape_host.h): each is a tape of its own, from when you wake until you sleep, die or leave ---- */
+static unsigned g_story_tell_ms;           /* when to say so, 0 not */
+static void story_day_begins(int kept, unsigned now_ms) {      /* kept: the one before it is in RUNS now */
+    static int told; tape_record_start((unsigned)story_city(), now_ms);
+    if (kept && !told) { told = 1; g_story_tell_ms = now_ms + 5200u; }      /* once is enough */
+}
+/* somebody speaks: a tone to each. In a day that is watched as well: which line it is, and not when it began, is what counts */
+static void story_heard(void) {
+    static const int hz[5] = { 587, 330, 196, 98, 147 }, ms[5] = { 70, 60, 260, 190, 110 };
+    static int said = -1; const BigoJob *j = &g_bigo.story.job; int now = j->say_n > 0 ? j->say : -1;
+    if (now >= 0 && now != said) { int who = job_who(now) % 5; audio_play_tone(hz[who], ms[who], who == 3 ? 0.30f : 0.16f); }
+    said = now;
+}
+
 /* once a frame, after the run's own */
 static void story_frame(unsigned now_ms) {
     static unsigned keep_ms; static int hour_was = -1, money_was;
@@ -68,14 +83,10 @@ static void story_frame(unsigned now_ms) {
         bigo_story_wake(&g_bigo, &local_state, 1, now_ms);
         cam_yaw = norm_yaw_deg(hero->yaw); cam_pitch = 0.0f; death_cam_blend = 0.0f;
         story_keep();
+        bigo_tape_stop(&g_bigo, BIGO_TAPE_DIED); story_day_begins(bigo_tape_last() != NULL, now_ms);
     }
-    {   /* somebody speaks: a tone to each */
-        static unsigned said_ms; static int said = -1; const BigoJob *j = &t->job;
-        if (j->say_n > 0 && (said != j->say || said_ms != j->say_ms)) {
-            static const int hz[5] = { 587, 330, 196, 98, 147 }, ms[5] = { 70, 60, 260, 190, 110 };
-            int who = job_who(j->say) % 5; said = j->say; said_ms = j->say_ms; audio_play_tone(hz[who], ms[who], who == 3 ? 0.30f : 0.16f);
-        }
-    }
+    if (g_story_tell_ms && now_ms >= g_story_tell_ms) { g_story_tell_ms = 0; bigo_run_toast(&g_bigo, now_ms, "THAT DAY IS KEPT: WATCH IT IN RUNS"); }
+    story_heard();
     {   /* GUNN's business: what you carry for him is in CARGO, and what he writes is in MESSAGES (bigo_counsel.h) */
         static unsigned paid, got; const BigoCounsel *g = &t->counsel; int item = BP_KEY_BLACK_SHELL;
         phone_key_items(&g_story_phone, &item, bigo_counsel_cargo(&g_bigo));
@@ -112,7 +123,11 @@ static int story_key(SDL_Keycode k) {
     }
     if (k == SDLK_e && !g_paused && bigo_treasure_use(&g_bigo, &local_state, now)) { g_story_e = 1; return 1; }
     if (k == SDLK_e && g_bigo.story.at != BIGO_AT_NOWHERE && !lp->in_vehicle && !g_paused) {
-        g_story_e = 1; if (bigo_story_use(&g_bigo, &local_state, now) && g_bigo.phase != BIGO_PHASE_SHOP) story_keep(); return 1; }
+        const int bed = g_bigo.story.at == BIGO_AT_BED && !g_bigo.story.stars && g_bigo.phase == BIGO_PHASE_PLAY; int kept = 0;
+        if (bed) kept = bigo_tape_stop(&g_bigo, BIGO_TAPE_SLEPT) != NULL;      /* the day ends as you lie down; the next begins as you get up */
+        g_story_e = 1; if (bigo_story_use(&g_bigo, &local_state, now) && g_bigo.phase != BIGO_PHASE_SHOP) story_keep();
+        if (bed) story_day_begins(kept, now);
+        return 1; }
     if (k == SDLK_q) {         /* there is no ultimate here; there may be a case */
         int had = g_bigo.story.job.on;
         if (!g_paused && bigo_job_check(&g_bigo, &local_state, now) && had && !g_bigo.story.job.on) { audio_play_taxi(4, lp->x, lp->y, lp->z, lp->x, lp->y, lp->z, 0.0f); story_keep(); }

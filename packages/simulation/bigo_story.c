@@ -90,6 +90,7 @@ void bigo_story_home(const BigoCity *city, BigoStory *t) {
     }
     t->home_u0 = h.u - h.w * 0.5f; t->home_u1 = h.u + h.w * 0.5f; t->home_v0 = h.v; t->home_v1 = h.v + h.d;
 }
+void bigo_story_stage(BigoRun *r, const BigoCity *city) { bigo_story_home(city, &r->story); bigo_job_stage(&r->story, city); bigo_counsel_stage(&r->story.counsel, city); }
 static int inside_shop(const BigoShop *q, float x, float z) {
     float u, v; in_frame(&q->at, x, z, &u, &v);
     return fabsf(u - q->u) < q->w * 0.5f - 1.0f && v > q->v + 0.6f && v < q->v + q->d - 1.0f;
@@ -133,7 +134,7 @@ int bigo_story_use(BigoRun *r, ServerState *s, unsigned now_ms) {
     if (t->stars > 0) { bigo_run_toast(r, now_ms, "NOT WHILE THEY ARE LOOKING FOR YOU"); return 1; }
     int min = day_night_clock_minute_of_day(&s->story_clock), to = story_sleep_to(min / 60) * 60, gone = (to - min + 1440) % 1440;
     t->day += min + gone >= 1440;
-    day_night_clock_tick(&s->story_clock, gone);
+    day_night_clock_tick(&s->story_clock, gone); t->min_was = to;
     s->players[0].health = r->max_hp; quiet_street(r, s); park_yours(r, s);
     bigo_run_toast(r, now_ms, "GAME SAVED"); t->did |= BIGO_DID_SLEPT; bigo_counsel_slept(r, s, now_ms);
     t->at = BIGO_AT_NOWHERE; t->next_look_ms = now_ms + 1500u;
@@ -238,6 +239,7 @@ static void look(BigoRun *r, const ServerState *s, const BigoCity *city, unsigne
 void bigo_story_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms, float dt) {
     BigoStory *t = &r->story; PlayerState *h = &s->players[0];
     if (!t->on) return;
+    {   int min = day_night_clock_minute_of_day(&s->story_clock); t->day += min < t->min_was; t->min_was = min; }      /* you were up past midnight */
     t->secs = story_secs(t->day);
     witness_ai_set_zombie_target(story_zombies(phase_of(s), t->day)); noses(t, phase_of(s));
     heat_tick(r, s, now_ms, dt);
@@ -291,7 +293,7 @@ void bigo_story_wake(BigoRun *r, ServerState *s, int died, unsigned now_ms) {
     r->hero_hp_last = -1; r->phase = BIGO_PHASE_PLAY; r->last_tick_ms = 0; r->men_due = 0; r->men_squads = 0;
     r->frost_until_ms = r->rot_until_ms = 0; r->borrowed_until_ms = 0;
     quiet_street(r, s); bigo_raptors_clear(r, s); r->raptors.next_ms = 0; bigo_sharks_clear(r, s); r->sharks.next_ms = 0; bigo_heli_clear(r, s); park_yours(r, s);
-    t->next_look_ms = 0; t->open = 0;
+    t->next_look_ms = 0; t->open = 0; t->min_was = day_night_clock_minute_of_day(&s->story_clock);
 }
 
 void bigo_story_start(BigoRun *r, ServerState *s, const BigoCity *city, const char *saved, unsigned now_ms) {

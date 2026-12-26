@@ -20,6 +20,8 @@ extern "C" {
 
 #define BIGO_TAPE_DIR "var/runs"
 #define BIGO_TAPE_PICTURE ".ppm"      /* beside a tape, by the same name: what it looked like (run_shelf.h) */
+#define BIGO_TAPE_KEEP    ".keep"     /* it is there: this one never goes to make room */
+#define BIGO_TAPE_NOTE    ".now"      /* while it rolls: what its last line would say. It stays only where nobody got to write one */
 
 /* what only the host knows about the player */
 typedef struct {
@@ -32,8 +34,11 @@ typedef struct {
 } BigoTapeHands;
 
 /* ---- recording: one at a time ---- */
-enum { BIGO_TAPE_DIED = 1, BIGO_TAPE_LEFT, BIGO_TAPE_DISK };                      /* why it ended */
+enum { BIGO_TAPE_DIED = 1, BIGO_TAPE_LEFT, BIGO_TAPE_DISK, BIGO_TAPE_SLEPT /* STORY: in your own bed */ };      /* why it ended */
 int  bigo_tape_start(const char *dir, unsigned seed, int kind, const char *who, unsigned now_ms);   /* the city: its seed and its kind. who: "player", "bot". 1 if it rolls */
+/* A day of STORY: from when you wake until you sleep, die or leave. day and minute: which, and the hour it begins; (x, z): where the city is
+ * built as it does. The tape is an ordinary one with those in its head, and a table `story` */
+int  bigo_tape_start_day(const char *dir, unsigned seed, int kind, const char *who, int day, int minute, float x, float z, unsigned now_ms);
 int  bigo_tape_rolling(void);
 void bigo_tape_tick(unsigned now_ms);                                              /* before the tick: what happens now is in it */
 void bigo_tape_world(const ServerState *s, const BigoRun *r, const BigoCity *c, const BigoTapeHands *h);   /* after it */
@@ -56,13 +61,15 @@ typedef struct {
 int  bigo_tape_open(const char *path, unsigned *seed);
 int  bigo_tape_kind(void);                                      /* which kind of city the one that is open was played in, for bigo_city_init_kind */
 unsigned bigo_tape_sea_ms(int at_ms);                           /* the waves' clock at_ms into it */
+int  bigo_tape_day(float *x, float *z);                         /* the day of STORY that is open, and around where its city is built first; 0: a run of ARCADE */
 /* the world as it was at_ms into the tape, on a clock that says now_ms. Only forward. 1 = still going, 0 = that was the end */
 int  bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoCity *c, BigoTapeHands *h, const BigoTapeStage *stage);
 void bigo_tape_close(void);
 int  bigo_tape_goto(int at_ms, const TapeKeep *from);           /* bigo_reel.h finds the keep. NULL: from where it is, only forward. 1 = there; bigo_tape_play next */
 /* what the tables are, for another reader of the same file */
 int  bigo_tape_read_open(TapeIn *in, const char *path);
-int  bigo_tape_read_run(TapeIn *in, BigoRun *r);                /* the run, BIG RIG and THE DUCK as they were at its clock */
+int  bigo_tape_read_run(TapeIn *in, BigoRun *r);                /* the run, STORY, the isles, BIG RIG and THE DUCK as they were at its clock */
+int  bigo_tape_read_hero(TapeIn *in, PlayerState *p, int *minute);      /* you; and the hour in the city, in minutes */
 enum { BIGO_TOLD_NOTHING = 0, BIGO_TOLD_BUILT, BIGO_TOLD_HIT, BIGO_TOLD_BLAST, BIGO_TOLD_TOOK, BIGO_TOLD_OTHER };
 int  bigo_tape_read_told(TapeIn *in, TapeHappened *h);          /* the next thing that happened up to its clock: BIGO_TOLD_*, nothing more */
 void bigo_tape_took(BigoCity *c, const TapeHappened *h);        /* a crate, a shrine or a pump is gone */
@@ -73,10 +80,15 @@ typedef struct {
     long long began;                   /* unix seconds */
     unsigned seed; int kind;
     long bytes;
-    int ms, kills, level, score, why;  /* ms -1: it was cut off, and nobody wrote the rest down */
+    int ms, kills, level, score, why;  /* ms -1: it was cut off, and nobody wrote the rest down. why 0: it was cut off; what is here is from the note beside it */
+    int kept;                          /* it stays */
+    /* a day of STORY; day 0: a run of ARCADE */
+    int day, minute, to_day, to_minute;                       /* when it began, by the city's clock, and when it was over */
+    int earned, stars, fares, job, down, dug, isle, bought;   /* as in BigoDiary: earned, most, paid, done, down, digs, isles, bought */
 } BigoTapeInfo;
 int  bigo_tape_list(const char *dir, BigoTapeInfo *out, int max);                  /* the newest first; how many */
-int  bigo_tape_remove(const char *dir, const char *file);                          /* it, and its picture. 1 = gone */
+int  bigo_tape_remove(const char *dir, const char *file);                          /* it, and what is beside it. 1 = gone */
+int  bigo_tape_keep(const char *dir, const char *file, int on);                    /* it stays, whatever happens to the others; or no longer. 1 = done */
 void bigo_tape_beside(const char *path, const char *ext, char *out, int size);     /* the same name with another end */
 
 #ifdef __cplusplus

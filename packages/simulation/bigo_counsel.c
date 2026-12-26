@@ -50,6 +50,7 @@ static void place(BigoCounsel *g, const BigoCity *c) {
     float u, v; stool(&g->shop, &u, &v); bigo_frame_at(&g->shop.at, u, v, &g->seat[0], &g->seat[2]); g->seat[1] = g->shop.at.oy + 0.1f;
     g->placed = 1;
 }
+void bigo_counsel_stage(BigoCounsel *g, const BigoCity *city) { if (!g->placed) place(g, city); }
 static int in_shop(const BigoCounsel *g, float x, float z) {
     float ox, oz, ux, uz, vx, vz; const BigoFrame *f = &g->shop.at;
     bigo_frame_at(f, 0, 0, &ox, &oz); bigo_frame_at(f, 1, 0, &ux, &uz); bigo_frame_at(f, 0, 1, &vx, &vz);

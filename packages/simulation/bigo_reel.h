@@ -7,16 +7,16 @@
 #ifndef SHANKPIT_BIGO_REEL_H
 #define SHANKPIT_BIGO_REEL_H
 #include "bigo_tape.h"
+#include "bigo_diary.h"
 
-enum { BIGO_MARK_LEVEL = 1, BIGO_MARK_RIG, BIGO_MARK_RIG_DOWN, BIGO_MARK_DUCK, BIGO_MARK_DUCK_DOWN, BIGO_MARK_SWORD, BIGO_MARK_END };
-typedef struct { int ms, kind, arg; } BigoMark;                 /* arg: the level, or the sword */
 #define BIGO_MARKS_MAX 96
 typedef struct {
     int len;                                                    /* how long it is, ms: 0 until all of a tape that was cut short has been read */
     int read_ms, done;                                          /* it has been read up to here; all of it */
     BigoMark mark[BIGO_MARKS_MAX]; int marks;
-    unsigned short *kills; int secs, cap;                       /* in each second */
+    unsigned short *kills; int secs, cap;                       /* in each second: the dead; on a day of STORY how much there was to see (rp-busy) */
     int most;                                                   /* rp-heat-bars of them: the busiest */
+    int story; short *hour; int hours, hour_cap;                /* a day of STORY: the minute of the city's day, in each second */
 } BigoReel;
 
 int  bigo_reel_open(const char *path, int len_ms);              /* len_ms: what the shelf says, -1 not known */
@@ -25,6 +25,10 @@ int  bigo_reel_step(void);                                      /* reads a secon
 const BigoReel *bigo_reel(void);
 int  bigo_reel_heat(int bar);                                   /* 0..1000, of rp-heat-bars along the whole */
 int  bigo_reel_mark_at(int ms);                                 /* the mark this moment comes after, -1 none */
+int  bigo_reel_hour(int ms);                                    /* a day of STORY: the minute of the city's day then, -1 not known */
+/* a day of STORY: nothing at all happens round this moment. since: for how long it has not; the next thing is at the answer (or the end is);
+ * 0: something does happen, or it has not been read far enough to say */
+int  bigo_reel_quiet(int ms, int *since);
 /* The tape that plays goes there. c: what has been taken by then is taken. (x, z): around where the city stood. Reads ahead first if it
  * has to. 1 = there: build the city, then bigo_reel_harm */
 int  bigo_reel_goto(int at_ms, BigoCity *c, float *x, float *z);

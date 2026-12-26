@@ -25,18 +25,34 @@ int rp_bar_px(int, int, int);
 int rp_resume(int, int);
 int rp_watched_pm(int, int);
 int rp_mark_gap_ms(int);
-int rp_mark_rank(int);
+int rp_mark_rank(int, int);
 int rp_mark_level(int);
 int rp_heat_bars();
 int rp_heat_pm(int, int, int, int);
+int rp_busy(int, int, int, int, int, int);
+int rp_quiet_from_ms();
+int rp_quiet_to(int, int);
+int rp_quiet_shown_ms();
 int rp_picture_w();
 int rp_picture_h();
 int rp_picture_first_ms();
 int rp_picture_worth(int, int, int, int);
+int rp_picture_day(int, int);
+int rp_picture_gap_ms();
 int rl_sorts();
 int rl_before(int, int, int, int, int, int, int);
 int rl_scroll_max(int, int, int);
 int rl_fling(int, int);
+int rl_night(int);
+int rl_wild(int, int, int);
+int rl_title(int, int, int, int, int, int, int, int);
+char * rl_title_name(int);
+int rl_between(int, int, int, int, int);
+int rl_sky_night(int);
+int rl_sky_dawn(int);
+int rl_sky_day(int);
+int rl_sky_dusk(int);
+int rl_sky(int, int);
 
 int rp_keep_ms(int len __attribute__((unused))) {
     if (((len / 120) > 5000)) {
@@ -167,7 +183,7 @@ int rp_mark_gap_ms(int len __attribute__((unused))) {
     }
 }
 
-int rp_mark_rank(int kind __attribute__((unused))) {
+int rp_mark_rank(int kind __attribute__((unused)), int arg __attribute__((unused))) {
     if ((kind == 1)) {
     return 1;
     } else {
@@ -189,7 +205,51 @@ int rp_mark_rank(int kind __attribute__((unused))) {
     if ((kind == 7)) {
     return 9;
     } else {
+    if ((kind == 8)) {
+    return (2 + arg);
+    } else {
+    if ((kind == 9)) {
+    return 2;
+    } else {
+    if ((kind == 10)) {
+    return 3;
+    } else {
+    if ((kind == 11)) {
+    return 3;
+    } else {
+    if ((kind == 12)) {
+    return 5;
+    } else {
+    if ((kind == 13)) {
+    return 8;
+    } else {
+    if ((kind == 14)) {
+    return 6;
+    } else {
+    if ((kind == 15)) {
+    return 8;
+    } else {
+    if ((kind == 16)) {
+    return 4;
+    } else {
+    if ((kind == 17)) {
+    return 2;
+    } else {
+    if ((kind == 18)) {
+    return 9;
+    } else {
     return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -224,6 +284,31 @@ int rp_heat_pm(int here __attribute__((unused)), int before __attribute__((unuse
     }
 }
 
+int rp_busy(int kills __attribute__((unused)), int stars __attribute__((unused)), int blind __attribute__((unused)), int boss __attribute__((unused)), int hands __attribute__((unused)), int doing __attribute__((unused))) {
+    int n __attribute__((unused)) = (((120 * ((kills > 5) ? 5 : kills)) + (stars * ((blind == 1) ? 60 : 110))) + ((400 * boss) + ((160 * hands) + (70 * doing))));
+    if ((n > 1000)) {
+    return 1000;
+    } else {
+    return n;
+    }
+}
+
+int rp_quiet_from_ms(void) {
+    return 3000;
+}
+
+int rp_quiet_to(int now __attribute__((unused)), int next __attribute__((unused))) {
+    if (((next - now) >= 15000)) {
+    return (next - 2500);
+    } else {
+    return -1;
+    }
+}
+
+int rp_quiet_shown_ms(void) {
+    return 7000;
+}
+
 int rp_picture_w(void) {
     return 256;
 }
@@ -238,6 +323,50 @@ int rp_picture_first_ms(void) {
 
 int rp_picture_worth(int bodies __attribute__((unused)), int near __attribute__((unused)), int boss __attribute__((unused)), int dead __attribute__((unused))) {
     return ((((10 * ((bodies > 24) ? 24 : bodies)) + (14 * ((near > 8) ? 8 : near))) + (260 * boss)) - (200 * dead));
+}
+
+int rp_picture_day(int why __attribute__((unused)), int stars __attribute__((unused))) {
+    if ((why == 0)) {
+    return 0;
+    } else {
+    if ((why == 1)) {
+    return 60;
+    } else {
+    if ((why == 2)) {
+    return 110;
+    } else {
+    if ((why == 3)) {
+    return 160;
+    } else {
+    if ((why == 4)) {
+    return 520;
+    } else {
+    if ((why == 5)) {
+    return 560;
+    } else {
+    if ((why == 6)) {
+    if ((stars < 3)) {
+    return -1;
+    } else {
+    return (130 * stars);
+    }
+    } else {
+    if ((why == 7)) {
+    return 40;
+    } else {
+    return -1;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int rp_picture_gap_ms(void) {
+    return 15000;
 }
 
 int rl_sorts(void) {
@@ -264,5 +393,137 @@ int rl_fling(int v __attribute__((unused)), int dt __attribute__((unused))) {
     } else {
     return n;
     }
+}
+
+int rl_night(int hour __attribute__((unused))) {
+    if (((hour >= 19) || (hour < 5))) {
+    return 1;
+    } else {
+    return 0;
+    }
+}
+
+int rl_wild(int stars __attribute__((unused)), int kills __attribute__((unused)), int earned __attribute__((unused))) {
+    return ((1000000 * stars) + ((1000 * ((kills > 999) ? 999 : kills)) + (((earned / 100) > 999) ? 999 : (earned / 100))));
+}
+
+int rl_title(int job __attribute__((unused)), int down __attribute__((unused)), int dug __attribute__((unused)), int stars __attribute__((unused)), int isle __attribute__((unused)), int kills __attribute__((unused)), int fares __attribute__((unused)), int bought __attribute__((unused))) {
+    return ((job == 1) ? 1 : ((down == 1) ? 2 : ((dug > 0) ? 3 : ((down == 2) ? 4 : ((stars >= 4) ? 5 : ((isle == 1) ? 6 : ((kills >= 40) ? 7 : ((fares >= 3) ? 8 : ((stars >= 1) ? 9 : ((bought == 1) ? 10 : ((fares >= 1) ? 8 : 0)))))))))));
+}
+
+char * rl_title_name(int t __attribute__((unused))) {
+    if ((t == 0)) {
+    return "A QUIET DAY";
+    } else {
+    if ((t == 2)) {
+    return "THE DUCK IS SATISFIED";
+    } else {
+    if ((t == 3)) {
+    return "TREASURE";
+    } else {
+    if ((t == 4)) {
+    return "BIG RIG IS SCRAP";
+    } else {
+    if ((t == 5)) {
+    return "THE WHOLE CITY WAS AFTER YOU";
+    } else {
+    if ((t == 6)) {
+    return "A DAY BY THE SEA";
+    } else {
+    if ((t == 7)) {
+    return "THE DEAD KEPT YOU BUSY";
+    } else {
+    if ((t == 8)) {
+    return "A DAY AT THE WHEEL";
+    } else {
+    if ((t == 9)) {
+    return "TROUBLE WITH THE MEN";
+    } else {
+    if ((t == 10)) {
+    return "A LITTLE SHOPPING";
+    } else {
+    return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int rl_between(int m __attribute__((unused)), int from __attribute__((unused)), int to __attribute__((unused)), int a __attribute__((unused)), int b __attribute__((unused))) {
+    return (a + (((b - a) * (m - from)) / (to - from)));
+}
+
+int rl_sky_night(int c __attribute__((unused))) {
+    if ((c == 0)) {
+    return 44;
+    } else {
+    if ((c == 1)) {
+    return 52;
+    } else {
+    if ((c == 2)) {
+    return 112;
+    } else {
+    return 0;
+    }
+    }
+    }
+}
+
+int rl_sky_dawn(int c __attribute__((unused))) {
+    if ((c == 0)) {
+    return 240;
+    } else {
+    if ((c == 1)) {
+    return 150;
+    } else {
+    if ((c == 2)) {
+    return 112;
+    } else {
+    return 0;
+    }
+    }
+    }
+}
+
+int rl_sky_day(int c __attribute__((unused))) {
+    if ((c == 0)) {
+    return 140;
+    } else {
+    if ((c == 1)) {
+    return 194;
+    } else {
+    if ((c == 2)) {
+    return 238;
+    } else {
+    return 0;
+    }
+    }
+    }
+}
+
+int rl_sky_dusk(int c __attribute__((unused))) {
+    if ((c == 0)) {
+    return 236;
+    } else {
+    if ((c == 1)) {
+    return 112;
+    } else {
+    if ((c == 2)) {
+    return 84;
+    } else {
+    return 0;
+    }
+    }
+    }
+}
+
+int rl_sky(int minute __attribute__((unused)), int c __attribute__((unused))) {
+    return ((minute < 300) ? rl_sky_night(c) : ((minute < 390) ? rl_between(minute, 300, 390, rl_sky_night(c), rl_sky_dawn(c)) : ((minute < 510) ? rl_between(minute, 390, 510, rl_sky_dawn(c), rl_sky_day(c)) : ((minute < 1020) ? rl_sky_day(c) : ((minute < 1140) ? rl_between(minute, 1020, 1140, rl_sky_day(c), rl_sky_dusk(c)) : ((minute < 1260) ? rl_between(minute, 1140, 1260, rl_sky_dusk(c), rl_sky_night(c)) : rl_sky_night(c)))))));
 }
 

@@ -25,6 +25,7 @@ char * words_page_15(int, int);
 char * words_page_16(int, int);
 char * words_page_17(int, int);
 char * words_page_18(int, int);
+char * words_page_19(int, int);
 int words_count();
 char * words_get(int, int);
 
@@ -2588,8 +2589,132 @@ char * words_page_18(int i __attribute__((unused)), int l __attribute__((unused)
     }
 }
 
+char * words_page_19(int i __attribute__((unused)), int l __attribute__((unused))) {
+    if ((i == 608)) {
+    return say_in(l, "NIGHT %d", "NOCHE %d", "NUIT %d", "NACHT %d", "NOITE %d", "第 %d 夜", "第 %d 夜", "%d 日目の夜", "%d일째 밤", "คืนที่ %d", "ĐÊM %d", "MALAM %d", "रात %d");
+    } else {
+    if ((i == 609)) {
+    return say_in(l, "A QUIET DAY", "UN DÍA TRANQUILO", "UNE JOURNÉE TRANQUILLE", "EIN RUHIGER TAG", "UM DIA TRANQUILO", "平静的一天", "平靜的一天", "静かな一日", "조용한 하루", "วันอันเงียบสงบ", "MỘT NGÀY YÊN Ả", "HARI YANG TENANG", "एक शांत दिन");
+    } else {
+    if ((i == 610)) {
+    return say_in(l, "THE WHOLE CITY WAS AFTER YOU", "TODA LA CIUDAD TE PERSEGUÍA", "TOUTE LA VILLE ÉTAIT APRÈS TOI", "DIE GANZE STADT WAR HINTER DIR HER", "A CIDADE INTEIRA ATRÁS DE VOCÊ", "全城都在追你", "全城都在追你", "街じゅうに追われた日", "온 도시가 당신을 쫓은 날", "ทั้งเมืองตามล่าคุณ", "CẢ THÀNH PHỐ ĐUỔI THEO BẠN", "SELURUH KOTA MENGEJARMU", "पूरा शहर आपके पीछे था");
+    } else {
+    if ((i == 611)) {
+    return say_in(l, "A DAY BY THE SEA", "UN DÍA JUNTO AL MAR", "UNE JOURNÉE À LA MER", "EIN TAG AM MEER", "UM DIA À BEIRA-MAR", "海边的一天", "海邊的一天", "海辺の一日", "바닷가의 하루", "หนึ่งวันริมทะเล", "MỘT NGÀY BÊN BIỂN", "SEHARI DI TEPI LAUT", "समुद्र किनारे एक दिन");
+    } else {
+    if ((i == 612)) {
+    return say_in(l, "THE DEAD KEPT YOU BUSY", "LOS MUERTOS TE DIERON TRABAJO", "LES MORTS T'ONT OCCUPÉ", "DIE TOTEN HIELTEN DICH AUF TRAB", "OS MORTOS TE DERAM TRABALHO", "死人让你忙了一天", "死人讓你忙了一天", "死者たちの相手で大忙し", "죽은 자들 때문에 바빴던 날", "คนตายทำให้คุณไม่ว่างเลย", "LŨ XÁC SỐNG LÀM BẠN BẬN RỘN", "MAYAT HIDUP MEMBUATMU SIBUK", "मुर्दों ने आपको व्यस्त रखा");
+    } else {
+    if ((i == 613)) {
+    return say_in(l, "A DAY AT THE WHEEL", "UN DÍA AL VOLANTE", "UNE JOURNÉE AU VOLANT", "EIN TAG AM STEUER", "UM DIA AO VOLANTE", "开了一天车", "開了一天車", "ハンドルを握った一日", "운전대를 잡은 하루", "หนึ่งวันหลังพวงมาลัย", "MỘT NGÀY SAU TAY LÁI", "SEHARI DI BALIK KEMUDI", "गाड़ी चलाते बीता दिन");
+    } else {
+    if ((i == 614)) {
+    return say_in(l, "TROUBLE WITH THE MEN", "PROBLEMAS CON LOS HOMBRES", "DES ENNUIS AVEC LES HOMMES", "ÄRGER MIT DEN MÄNNERN", "PROBLEMAS COM OS HOMENS", "惹上了那些人", "惹上了那些人", "あの男たちともめた日", "그 남자들과의 말썽", "มีเรื่องกับคนพวกนั้น", "RẮC RỐI VỚI BỌN CHÚNG", "MASALAH DENGAN ORANG-ORANG ITU", "उन आदमियों से झमेला");
+    } else {
+    if ((i == 615)) {
+    return say_in(l, "A LITTLE SHOPPING", "UNAS COMPRAS", "QUELQUES EMPLETTES", "EIN KLEINER EINKAUF", "UMAS COMPRINHAS", "买了点东西", "買了點東西", "ちょっとした買い物", "가벼운 쇼핑", "ซื้อของนิดหน่อย", "MUA SẮM MỘT CHÚT", "BELANJA SEDIKIT", "थोड़ी ख़रीदारी");
+    } else {
+    if ((i == 616)) {
+    return say_in(l, "1 FARE", "1 PASAJERO", "1 CLIENT", "1 FAHRGAST", "1 PASSAGEIRO", "载客 1 次", "載客 1 次", "客 1 人", "손님 1명", "ผู้โดยสาร 1 คน", "1 KHÁCH", "1 PENUMPANG", "1 सवारी");
+    } else {
+    if ((i == 617)) {
+    return say_in(l, "%d FARES", "%d PASAJEROS", "%d CLIENTS", "%d FAHRGÄSTE", "%d PASSAGEIROS", "载客 %d 次", "載客 %d 次", "客 %d 人", "손님 %d명", "ผู้โดยสาร %d คน", "%d KHÁCH", "%d PENUMPANG", "%d सवारियाँ");
+    } else {
+    if ((i == 618)) {
+    return say_in(l, "A FARE", "UN PASAJERO", "UN CLIENT", "EIN FAHRGAST", "UM PASSAGEIRO", "一位乘客", "一位乘客", "客", "손님", "ผู้โดยสาร", "MỘT KHÁCH", "PENUMPANG", "एक सवारी");
+    } else {
+    if ((i == 619)) {
+    return say_in(l, "EARNED", "GANADO", "GAGNÉ", "VERDIENT", "GANHO", "收入", "收入", "稼ぎ", "수입", "รายได้", "KIẾM ĐƯỢC", "PENDAPATAN", "कमाई");
+    } else {
+    if ((i == 620)) {
+    return say_in(l, "WILDEST", "MÁS LOCOS", "PLUS FOUS", "WILDESTE", "MAIS LOUCOS", "最疯狂", "最瘋狂", "激しい順", "격렬한순", "ดุเดือดสุด", "DỮ DỘI NHẤT", "PALING LIAR", "सबसे तूफ़ानी");
+    } else {
+    if ((i == 621)) {
+    return say_in(l, "NOTHING YET. EVERY DAY OF STORY IS KEPT HERE.", "NADA AÚN. AQUÍ SE GUARDA CADA DÍA DE LA HISTORIA.", "RIEN ENCORE. CHAQUE JOUR DE L'HISTOIRE EST GARDÉ ICI.", "NOCH NICHTS. JEDER TAG DER GESCHICHTE WIRD HIER GESPEICHERT.", "NADA AINDA. CADA DIA DA HISTÓRIA FICA GUARDADO AQUI.", "还没有。剧情里的每一天都会保存在这里。", "還沒有。劇情裡的每一天都會保存在這裡。", "まだありません。ストーリーの一日一日がここに残ります。", "아직 없습니다. 스토리의 하루하루가 여기에 남습니다.", "ยังไม่มี ทุกวันในเนื้อเรื่องจะถูกเก็บไว้ที่นี่", "CHƯA CÓ GÌ. MỖI NGÀY TRONG CỐT TRUYỆN ĐƯỢC GIỮ Ở ĐÂY.", "BELUM ADA. SETIAP HARI DALAM CERITA DISIMPAN DI SINI.", "अभी कुछ नहीं। कहानी का हर दिन यहाँ रखा जाता है।");
+    } else {
+    if ((i == 622)) {
+    return say_in(l, "KEPT: IT IS NEVER CLEARED AWAY", "GUARDADO: NUNCA SE BORRARÁ SOLO", "GARDÉ : JAMAIS EFFACÉ POUR FAIRE DE LA PLACE", "BEHALTEN: WIRD NIE WEGGERÄUMT", "GUARDADO: NUNCA SERÁ APAGADO SOZINHO", "已收藏：不会被自动清除", "已收藏：不會被自動清除", "保存しました：自動では消えません", "보관됨: 자동으로 지워지지 않습니다", "เก็บไว้แล้ว: จะไม่ถูกลบเอง", "ĐÃ GIỮ: KHÔNG BAO GIỜ TỰ BỊ XÓA", "DISIMPAN: TIDAK AKAN TERHAPUS SENDIRI", "रख लिया: यह अपने आप कभी नहीं हटेगा");
+    } else {
+    if ((i == 623)) {
+    return say_in(l, "KEEP THIS ONE", "GUARDAR ESTE", "GARDER CELUI-CI", "DIESEN BEHALTEN", "GUARDAR ESTE", "收藏这个", "收藏這個", "これを残す", "이것 보관하기", "เก็บอันนี้ไว้", "GIỮ CÁI NÀY", "SIMPAN YANG INI", "इसे रखें");
+    } else {
+    if ((i == 624)) {
+    return say_in(l, "%d KEPT", "%d GUARDADOS", "%d GARDÉS", "%d BEHALTEN", "%d GUARDADOS", "收藏 %d", "收藏 %d", "保存 %d", "보관 %d", "เก็บไว้ %d", "ĐÃ GIỮ %d", "%d DISIMPAN", "%d रखे गए");
+    } else {
+    if ((i == 625)) {
+    return say_in(l, "THAT DAY IS KEPT: WATCH IT IN RUNS", "ESE DÍA QUEDA GUARDADO: MÍRALO EN PARTIDAS", "CETTE JOURNÉE EST GARDÉE : REVOIS-LA DANS PARTIES", "DIESER TAG IST GESPEICHERT: SIEH IHN DIR UNTER RUNS AN", "ESSE DIA FICOU GUARDADO: VEJA EM PARTIDAS", "这一天已保存：可在战绩中观看", "這一天已保存：可在戰績中觀看", "その一日は残っています：記録で見られます", "그날이 저장되었습니다: 기록에서 볼 수 있습니다", "วันนั้นถูกเก็บไว้แล้ว: ดูได้ในประวัติ", "NGÀY ĐÓ ĐÃ ĐƯỢC GIỮ: XEM TRONG CÁC LƯỢT", "HARI ITU TERSIMPAN: TONTON DI RIWAYAT", "वह दिन रखा गया है: पिछले खेल में देखें");
+    } else {
+    if ((i == 626)) {
+    return say_in(l, "SKIP THE QUIET", "SALTAR LA CALMA", "PASSER LE CALME", "RUHE ÜBERSPRINGEN", "PULAR A CALMARIA", "跳过平静", "跳過平靜", "静かな所を飛ばす", "조용한 부분 건너뛰기", "ข้ามช่วงเงียบ", "BỎ QUA ĐOẠN YÊN Ả", "LEWATI BAGIAN SEPI", "शांत हिस्सा छोड़ें");
+    } else {
+    if ((i == 627)) {
+    return say_in(l, "CHAPTERS", "CAPÍTULOS", "CHAPITRES", "KAPITEL", "CAPÍTULOS", "章节", "章節", "チャプター", "챕터", "ตอน", "CÁC ĐOẠN", "BAB", "अध्याय");
+    } else {
+    if ((i == 628)) {
+    return say_in(l, "1 WRENCH", "1 LLAVE INGLESA", "1 CLÉ À MOLETTE", "1 SCHRAUBENSCHLÜSSEL", "1 CHAVE INGLESA", "1 把扳手", "1 把扳手", "レンチ 1 本", "렌치 1개", "ประแจ 1 อัน", "1 CỜ LÊ", "1 KUNCI INGGRIS", "1 पाना");
+    } else {
+    if ((i == 629)) {
+    return say_in(l, "%d WRENCHES", "%d LLAVES INGLESAS", "%d CLÉS À MOLETTE", "%d SCHRAUBENSCHLÜSSEL", "%d CHAVES INGLESAS", "%d 把扳手", "%d 把扳手", "レンチ %d 本", "렌치 %d개", "ประแจ %d อัน", "%d CỜ LÊ", "%d KUNCI INGGRIS", "%d पाने");
+    } else {
+    if ((i == 630)) {
+    return say_in(l, "BOUGHT", "COMPRADO", "ACHETÉ", "GEKAUFT", "COMPRADO", "买了", "買了", "購入", "구입", "ซื้อ", "ĐÃ MUA", "DIBELI", "ख़रीदा");
+    } else {
+    if ((i == 631)) {
+    return say_in(l, "DELIVERED", "ENTREGADO", "LIVRÉ", "ABGELIEFERT", "ENTREGUE", "已送达", "已送達", "届けた", "배달 완료", "ส่งแล้ว", "ĐÃ GIAO", "TERKIRIM", "पहुँचा दिया");
+    } else {
+    if ((i == 632)) {
+    return say_in(l, "NOODLES", "FIDEOS", "NOUILLES", "NUDELN", "MACARRÃO", "面条", "麵條", "麺", "국수", "ก๋วยเตี๋ยว", "MÌ", "MI", "नूडल्स");
+    } else {
+    if ((i == 633)) {
+    return say_in(l, "GOOD NIGHT", "BUENAS NOCHES", "BONNE NUIT", "GUTE NACHT", "BOA NOITE", "晚安", "晚安", "おやすみ", "잘 자요", "ราตรีสวัสดิ์", "CHÚC NGỦ NGON", "SELAMAT TIDUR", "शुभ रात्रि");
+    } else {
+    if ((i == 634)) {
+    return say_in(l, "ALL DAYS", "TODOS LOS DÍAS", "TOUS LES JOURS", "ALLE TAGE", "TODOS OS DIAS", "所有日子", "所有日子", "すべての日", "모든 날", "ทุกวัน", "TẤT CẢ CÁC NGÀY", "SEMUA HARI", "सभी दिन");
+    } else {
+    if ((i == 635)) {
+    return say_in(l, "WHAT CAME NEXT", "LO QUE VINO DESPUÉS", "CE QUI A SUIVI", "WAS DANACH KAM", "O QUE VEIO DEPOIS", "接下来", "接下來", "その続き", "그다음 이야기", "สิ่งที่เกิดขึ้นต่อมา", "CHUYỆN TIẾP THEO", "YANG TERJADI BERIKUTNYA", "आगे क्या हुआ");
+    } else {
+    if ((i == 636)) {
+    return say_in(l, "FROM THE START, OR WHAT CAME BEFORE", "DESDE EL PRINCIPIO, O LO ANTERIOR", "DU DÉBUT, OU CE QUI PRÉCÈDE", "VON VORN, ODER WAS DAVOR WAR", "DO COMEÇO, OU O QUE VEIO ANTES", "从头播放，或前一天", "從頭播放，或前一天", "最初から、またはその前", "처음부터, 또는 그 이전", "จากต้น หรือสิ่งที่เกิดก่อนหน้า", "TỪ ĐẦU, HOẶC CHUYỆN TRƯỚC ĐÓ", "DARI AWAL, ATAU YANG SEBELUMNYA", "शुरू से, या उससे पहले का");
+    } else {
+    if ((i == 637)) {
+    return say_in(l, "A QUIET NIGHT", "UNA NOCHE TRANQUILA", "UNE NUIT TRANQUILLE", "EINE RUHIGE NACHT", "UMA NOITE TRANQUILA", "平静的一夜", "平靜的一夜", "静かな夜", "조용한 밤", "คืนอันเงียบสงบ", "MỘT ĐÊM YÊN Ả", "MALAM YANG TENANG", "एक शांत रात");
+    } else {
+    return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
 int words_count(void) {
-    return 608;
+    return 638;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {
@@ -2651,7 +2776,11 @@ char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {
     if ((__case0 == 18)) {
     return words_page_18(i, l);
     } else {
+    if ((__case0 == 19)) {
+    return words_page_19(i, l);
+    } else {
     return "";
+    }
     }
     }
     }
