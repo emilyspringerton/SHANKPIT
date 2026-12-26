@@ -74,20 +74,27 @@ static void hours(void) {
     printf("   the longest frame of it took %.1f ms\n", worst); CHECK(worst < 60, "too long");
 }
 static void walk_at(float u, float v, int ticks) { for (int k = 0; k < ticks; k++) { float a, b; bigo_campus_uv(Q, ME->x, ME->z, &a, &b); if (hypotf(u - a, v - b) < 0.8f) return; float x, z; bigo_campus_at(Q, u, v, &x, &z); play(1.0f, atan2f(-(x - ME->x), -(z - ME->z)) * 57.29578f); } }
+int campus_lift(int, int); char *campus_house_name(int);
 static void lifts(void) {
     printf("== the lifts ==\n"); int rode = 0, fell = 0; g_alone = 1;
     for (int k = 0; k < CAMPUS_LIFTS; k++) {
-        float u, v; int gate; bigo_campus_lift_at(k, &u, &v, &gate); nobody(); clock_to(600); stand(u + 14.0f * (float)gate, v, 0, 0); play(0, 0);
-        for (int s = 1; s <= 10; s++) {
-            int to = s < 9 ? s : s == 9 ? 0 : 4; walk_at(u + 9.0f * (float)gate, v, 300); int wait = 0; float a, b; while (wait++ < 1500 && !(O.lift[k].at >= 0 && O.lift[k].open > 0.9f && fabsf(O.lift[k].y - (ME->y - G)) < 1.0f)) play(0, 0);
+        float u, v; int gate, hi = bigo_campus_house(bigo_campus_lift_house(k))->hi; if (getenv("ARCADE") && k > 1) break; bigo_campus_lift_at(k, &u, &v, &gate); nobody(); clock_to(600); stand(u + 10.0f * (float)gate, v, 0, 0); for (int e = 0; e < 90; e++) play(0, 0);
+        for (int s = 1; s <= hi + 1; s++) {
+            int to = s < hi ? s : s == hi ? 0 : hi / 2; walk_at(u + 9.0f * (float)gate, v, 300); int wait = 0; float a, b; while (wait++ < 1500 && !(O.lift[k].at >= 0 && O.lift[k].open > 0.9f && fabsf(O.lift[k].y - (ME->y - G)) < 1.0f)) { if (O.lift[k].at >= 0) O.lift[k].to = (int)((ME->y - G + 1.0f) / 14.0f); play(0, 0); }      /* (another of its bank may have come: this one, please) */
+           
             walk_at(u, v, 300); bigo_campus_uv(Q, ME->x, ME->z, &a, &b); CHECK(O.riding == k + 1, "lift %d: not in it (at %.1f, %.1f, %.1f; it is at %.1f, %d open %.1f)", k, a - u, b - v, ME->y - G, O.lift[k].y, O.lift[k].at, O.lift[k].open); if (O.riding != k + 1) { g_alone = 0; return; }
             CHECK(bigo_campus_lift_go(&R, k, to, t), "it does not go to %d", to); int ride = 0; while (ride++ < 1500 && O.lift[k].at != to) { play(0, 0); if (getenv("RIDE") && ride % 20 == 0) printf("   %d: you %.2f, it %.2f v %.1f at %d open %.2f\n", ride, ME->y - G, O.lift[k].y, O.lift[k].v, O.lift[k].at, O.lift[k].open); if (ME->y - G < O.lift[k].y - 1.5f || ME->y - G > O.lift[k].y + 1.5f) fell++; } for (int e = 0; e < 60; e++) play(0, 0);
             CHECK(fabsf(ME->y - G - 14.0f * (float)to) < 0.4f, "lift %d to %d: you are at %.1f", k, to, ME->y - G); rode++; walk_at(u + 9.0f * (float)gate, v, 300); bigo_campus_uv(Q, ME->x, ME->z, &a, &b); CHECK((a - u) * (float)gate > 7.0f && fabsf(ME->y - G - 14.0f * (float)to) < 0.6f, "you cannot get out at %d (%.1f, %.1f)", to, a - u, ME->y - G);
         }
         /* it is somewhere else: its gate holds */
-        O.lift[k].y = 0; O.lift[k].at = O.lift[k].to = 0; stand(u + 16.0f * (float)gate, v, 56, 0); for (int e = 0; e < 40; e++) { O.lift[k].to = O.lift[k].at = 0; O.lift[k].y = 0; float x, z; bigo_campus_at(Q, u, v, &x, &z); play(1, atan2f(-(x - ME->x), -(z - ME->z)) * 57.29578f); } float a, b; bigo_campus_uv(Q, ME->x, ME->z, &a, &b); CHECK((a - u) * (float)gate > 5.0f && ME->y - G > 55.0f, "you walked into the shaft (%.1f, %.1f)", a - u, ME->y - G);
+        int st = hi - 1; float sy = 14.0f * (float)st; stand(u + 10.0f * (float)gate, v, sy, 0); for (int e = 0; e < 60; e++) { for (int m = 0; m < CAMPUS_LIFTS; m++) { O.lift[m].to = O.lift[m].at = 0; O.lift[m].y = 0; } float x, z; bigo_campus_at(Q, u, v + (e / 20 - 1) * 3.8f, &x, &z); play(1, atan2f(-(x - ME->x), -(z - ME->z)) * 57.29578f); } float a, b; bigo_campus_uv(Q, ME->x, ME->z, &a, &b); CHECK((a - u) * (float)gate > 5.0f && ME->y - G > sy - 1.0f, "lift %d: you walked into the shaft (%.1f, %.1f)", k, a - u, ME->y - G);
     }
-    CHECK(!fell, "you and the lift came apart %d times", fell); printf("   %d rides, every storey, both of them\n", rode); g_alone = 0;
+    /* a bank: stand at its gates and one comes, wherever they are, and not all of them */
+    for (int k = 0; k < CAMPUS_LIFTS; k++) { float u, v, a, b; int gate, h = bigo_campus_lift_house(k), bank = campus_lift(k, 4), n = 0, here = 0, f = 0; if (k && campus_lift(k - 1, 4) == bank) continue;
+        bigo_campus_lift_at(k, &u, &v, &gate); for (int m = 0; m < CAMPUS_LIFTS; m++) { O.lift[m].at = O.lift[m].to = 0; O.lift[m].y = 0; n += campus_lift(m, 4) == bank; } float sy = 14.0f * (float)(bigo_campus_house(h)->hi - 1); stand(u + 11.0f * (float)gate, v, sy, 0); (void)a; (void)b;
+        for (; f < 60 * 25 && !here; f++) { play(0, 0); for (int m = 0; m < CAMPUS_LIFTS; m++) here += campus_lift(m, 4) == bank && O.lift[m].at == bigo_campus_house(h)->hi - 1 && O.lift[m].open > 0.9f; }
+        printf("   %s: a bank of %d, one is there after %.0f s\n", campus_house_name(h), n, (double)f * 0.016); CHECK(here >= 1, "%s: nothing comes", campus_house_name(h)); }
+    CHECK(!fell, "you and the lift came apart %d times", fell); printf("   %d rides, every storey, all of them\n", rode); g_alone = 0;
 }
 static void counters(void) {
     printf("== counters and gold ==\n"); const CampusPlace *all; int n = bigo_campus_places(&all), served[10] = { 0 }; nobody(); clock_to(750);
@@ -134,7 +141,7 @@ static void hunted(void) {
 int main(void) {
     setvbuf(stdout, NULL, _IONBF, 0); begin(1, 0, 0); CHECK(Q != NULL, "STORY has no university"); if (!Q) return 1;
     if (getenv("STOPS")) { const CampusPlace *all; int n = bigo_campus_places(&all); for (int k = 0; k < n; k++) if (all[k].kind == CAMPUS_AT_COUNTER) { float a = all[k].yaw * 0.0174533f; printf("STOP %d %d %d %.0f,%.0f,%.0f,%.0f\n", all[k].h, all[k].s, all[k].digit, all[k].u + 21.0f * sinf(a), all[k].v + 21.0f * cosf(a), all[k].y, all[k].yaw); } return 0; }
-    if (getenv("TRACE") && !getenv("HUNTS")) { hunted(); return 0; } if (getenv("GOLD")) { counters(); return 0; } if (getenv("ARCADE")) goto arcade; if (getenv("GUARDS")) { guards(); return 0; } if (getenv("HUNTS")) { for (int k = atoi(getenv("HUNTS")); k > 0; k--) hunted(); return 0; } if (getenv("SIDE")) { float from[4][3] = { { 296, 148, 0 }, { 296, 156, 0 }, { 296, 136, 0 }, { 320, 140, 0 } }; g_alone = 1; for (int k = 0; k < 4; k++) { stand(from[k][0], from[k][1], 0, 0); float x, z, a, b; bigo_campus_at(Q, 308, from[k][1], &x, &z); for (int e = 0; e < 90; e++) { play(1, atan2f(-(x - ME->x), -(z - ME->z)) * 57.29578f); if (e % 15 == 0) { bigo_campus_uv(Q, ME->x, ME->z, &a, &b); printf("   from %.0f %.0f: at %.1f %.1f %.1f\n", from[k][0], from[k][1], a, b, ME->y - G); } } } return 0; }
+    if (getenv("TRACE") && !getenv("HUNTS")) { hunted(); return 0; } if (getenv("GOLD")) { counters(); return 0; } if (getenv("ARCADE")) goto arcade; if (getenv("LIFTS")) { lifts(); return 0; } if (getenv("GUARDS")) { guards(); return 0; } if (getenv("HUNTS")) { for (int k = atoi(getenv("HUNTS")); k > 0; k--) hunted(); return 0; } if (getenv("SIDE")) { float from[4][3] = { { 296, 148, 0 }, { 296, 156, 0 }, { 296, 136, 0 }, { 320, 140, 0 } }; g_alone = 1; for (int k = 0; k < 4; k++) { stand(from[k][0], from[k][1], 0, 0); float x, z, a, b; bigo_campus_at(Q, 308, from[k][1], &x, &z); for (int e = 0; e < 90; e++) { play(1, atan2f(-(x - ME->x), -(z - ME->z)) * 57.29578f); if (e % 15 == 0) { bigo_campus_uv(Q, ME->x, ME->z, &a, &b); printf("   from %.0f %.0f: at %.1f %.1f %.1f\n", from[k][0], from[k][1], a, b, ME->y - G); } } } return 0; }
     if (!getenv("RIDE")) hours(); lifts(); counters(); hunted();
     arcade: printf("== ARCADE ==\n"); for (unsigned s = 1; s < 30; s++) { begin(0, s * 7919u, 4); if (Q && Q->turn) break; } CHECK(Q != NULL, "no city with one"); if (Q) { printf("   it lies turned %d\n", Q->turn); lifts(); }
     printf("bigo_campus_life_test: %d checks, %d failed\n", g_checks, g_fail); return g_fail != 0;

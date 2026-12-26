@@ -13,7 +13,7 @@ or on a real graphics card by whoever wrote this.
 
 | House | Storeys | What is in it |
 | --- | --- | --- |
-| THE HELIX | 9 and the vault | The big one, behind a lake with a bridge. An atrium up all of it with a DNA helix that turns; two glass lifts. LOBBY, GALLERY, LABORATORIES, LECTURES, FACULTY, GAMING LOUNGE, THE RING (an accelerator), SKY ROOM, GLASS ROOM |
+| THE HELIX | 9 and the vault | The big one, behind a lake with a bridge. An atrium up all of it with a DNA helix that turns; two banks of four glass lifts. LOBBY, GALLERY, LABORATORIES, LECTURES, FACULTY, GAMING LOUNGE, THE RING (an accelerator), SKY ROOM, GLASS ROOM |
 | THE LIBRARY | 3 | Reading room with a globe, stacks round a well, rare books |
 | THE REFECTORY | 2 | Long tables under a roof of beams, five counters, a bar on the gallery |
 | THE HALL OF LIFE | 2 | A forest and a wall of sea, with a shark in it; tea in the trees |
@@ -30,7 +30,9 @@ of each every 25 seconds. Food gives health, tea and strong things shield, coffe
 tilings, spectra, fields. None is copied from anything. 113 hang there; stand before one
 and the plate says what it is called (HOW A RIVER THINKS; BLACK SQUARE, TIRED). Outside, a walk with the 118 elements set in the ground.
 
-**Lifts:** walk up and one comes. Inside, the panel: 1 to 9, or a finger on it. The gate is shut when the car is elsewhere.
+**Lifts:** twenty, in banks. Two rows of four face each other over the Helix' court; the library, the refectory, the hall of life, the observatory, the arts and the union
+have a pair each. Walk up to a bank and the nearest free one comes. Inside, the panel: a number, or a finger on it. The gate is shut when the car is elsewhere, and now
+and then one goes somewhere by itself. Where they are: `PAIRS` and `bank_of` in PARENA's `tools/campus_plans.py`, which draws the shafts and writes `campus-lift`.
 
 **The vault** is under the Helix, down the stairs. One side is lit by sodium, the other by a white panel, and there are walls that stop short of the
 floor: slide. Six stacks of gold, $750 each in STORY (ARCADE: 40 biomatter), each a wrench more, two at least. It is filled up again
@@ -69,7 +71,7 @@ through the doors and up the stairs: under half a minute from the lawn to the th
 ## Checks
 
 `make test-bigo-campus` (418,451: every place to stand can be reached, level ground, room for the boxes in 480 cities, 39 ways walked with the real
-physics) and `make test-bigo-campus-life` (the hours, 40 lift rides, every counter, the gold, and that the dead find you in six places).
+physics) and `make test-bigo-campus-life` (the hours, every lift to every storey, every counter, the gold, and that the dead find you in six places).
 To look at it: `SHANKPIT_CAMPUS_TOUR="u,v,y,yaw[,pitch];..."` puts you in one place after another (`SHANKPIT_CAMPUS_TOUR_MS` each),
 `SHANKPIT_CAMPUS_STATS=1` says what it drew.
 

@@ -312,7 +312,7 @@ static void outer_walls(const Put *p, const CampusHouse *t, int s, const CampusW
 static void emit_storey(const Put *p, int h, int s, int vs, int in) {      /* in: you are inside. The storeys over and under yours have their walls, yours has all that is in it */
     const CampusHouse *t = &g_house[h]; static CampusWall w[CAMPUS_WALLS_MAX]; static CampusThing th[CAMPUS_THINGS_MAX]; static CampusRect r[200]; const float C = CAMPUS_CELL, U = t->u0, V = t->v0, H = CAMPUS_STOREY - CAMPUS_SLAB, Y = CAMPUS_STOREY * (float)s;
     int solid = p->e->mat_campus, clear = p->e->mat_pane, full = abs(s - vs) <= in, panes = s == vs, n;
-    if (s > t->lo && (s <= vs || s - vs <= 1)) {      /* every floor there is under you: whoever comes after you comes up over them */
+    if (s > t->lo && (s <= vs || (in && s - vs <= 1))) {      /* every floor there is under you: whoever comes after you comes up over them */
         n = bigo_campus_floor(h, s, r, 200); for (int k = 0; k < n; k++) put(p, U + (float)r[k].i * C, V + (float)r[k].j * C, U + (float)(r[k].i + r[k].w) * C, V + (float)(r[k].j + r[k].d) * C, Y - CAMPUS_SLAB, Y, solid); }
     for (int j = 0; j < t->d; j++) for (int i = 0; i < t->w; i++) {      /* its stairs, whole flights */
         char c = bigo_campus_cell(h, s, i, j); if (!stair(c) || bigo_campus_cell(h, s, i - 1, j) == c || bigo_campus_cell(h, s, i, j - 1) == c) continue;

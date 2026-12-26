@@ -32,6 +32,7 @@ char * campus_picture_name(int);
 int campus_lift_ms();
 int campus_lift_door_ms();
 int campus_lift_near_cu();
+int campus_lift_idle_ms(int);
 
 int campus_cells(void) {
     return 156;
@@ -1027,5 +1028,9 @@ int campus_lift_door_ms(void) {
 
 int campus_lift_near_cu(void) {
     return 1100;
+}
+
+int campus_lift_idle_ms(int roll __attribute__((unused))) {
+    return (1600 + (roll * 34));
 }
 

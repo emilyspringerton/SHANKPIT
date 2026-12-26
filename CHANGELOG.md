@@ -1,5 +1,10 @@
 ## 2026-12-26
 
+- feat(bigo): **banks of lifts** at NEWELL UNIVERSITY. Founder: "Can we add more elevators? I want like banks of elevators." Twenty for two: in the Helix two rows of four, face to face
+  over the court, on all nine storeys, and a pair in each of the six other houses with a stair. Stand at the gates of a bank and the nearest free one comes; now and then one goes by itself.
+  The panel has the storeys of the house you are in, one board over each bank says which storey this is. They are drawn into the floor plans (`campus-lift` in PARENA), so the shafts and the
+  lifts cannot disagree. A tablet draws only the cars near your storey. `make test-bigo-campus-life` rides every lift to every storey.
+
 - feat(bigo): **NEWELL UNIVERSITY.** Founder: "we want a science center GF alread implemented it but you can make it even better more art, more dining facilities, coffee shops, basically
   like a university campus". Two blocks north of your house in STORY, and in nearly every city of ARCADE. README, "STORY"; `docs2/specs/BIGO_NEWELL_UNIVERSITY.md`.
   - Nine houses and 25 floors you can walk: the HELIX with an atrium, a turning DNA helix, two working glass lifts (1 to 9, or tap the panel), laboratories, lecture halls, offices, a

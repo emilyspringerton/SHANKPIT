@@ -419,6 +419,7 @@ int  bigo_campus_foe(const BigoRun *r, const PlayerState *zombie, float reach, f
 int  bigo_campus_use(BigoRun *r, ServerState *s, unsigned now_ms);                                   /* E: 1 you got something, -1 you did not, 0 there is nothing here */
 int  bigo_campus_open_now(const BigoRun *r);                                                          /* somebody stands behind the counter you are at */
 int  bigo_campus_lift_go(BigoRun *r, int lift, int storey, unsigned now_ms);
+int  bigo_campus_lift_house(int lift);
 void bigo_campus_lift_at(int lift, float *u, float *v, int *gate);                                    /* its middle; which side its gate is on, +1 or -1 along u */
 void bigo_campus_solid(const BigoCampusLife *o, const BigoCity *c);                                  /* whose lifts bigo_campus_solid_push is about; NULL: nobody's */
 void bigo_campus_solid_push(PlayerState *p, float was_y);                                             /* for physics.h phys_set_solid_hooks, after the cars' */

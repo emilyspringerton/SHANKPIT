@@ -2,7 +2,7 @@
 /* campus_mesh.c -- see campus_mesh.h: laying triangles, and a storey of a house from its plan of letters. */
 #include "campus_build.h"
 
-int campus_floor_kind(int, int); int campus_wall_pm(int, int, int); int campus_lamp_pm(int, int, int); int campus_rail_pm(void); int campus_gap_pm(void); char *campus_storey_name(int, int); char *campus_shop_name(int); int campus_shops(void);
+int campus_floor_kind(int, int); int campus_wall_pm(int, int, int); int campus_lamp_pm(int, int, int); int campus_rail_pm(void); int campus_gap_pm(void); char *campus_storey_name(int, int); char *campus_house_name(int); char *campus_shop_name(int); int campus_shops(void);
 
 CampusVert cb_v[CB_V]; CampusMore cb_m[CB_V]; unsigned short *cb_i[CAMPUS_PARTS][CTEX_KINDS]; int cb_n, cb_ni[CAMPUS_PARTS][CTEX_KINDS]; struct Cb cb;
 
@@ -288,10 +288,18 @@ static void shop_sign(int shop, float b, float wide) {
     CB_GLOW({ cb_text(w, 0, y0 + 0.55f, b + 0.19f, size, ink, 0); }); cb.s = -S; cb.c = -Co; CB_GLOW({ cb_text(w, 0, y0 + 0.55f, -b + 0.19f, size, ink, 0); }); cb.s = S; cb.c = Co; cb.x = X; cb.z = Z;
 }
 /* over each gate of the two lifts: which storey this is */
-static void lift_names(void) {
-    static const struct { int i, j, way; } L[2] = { { 10, 15, 1 }, { 30, 15, -1 } }; char b[64]; const CampusHouse *q = bigo_campus_house(g_h); float X = cb.x, Y = cb.y, Z = cb.z; if (g_h != CAMPUS_HELIX || g_s < 0) return;
-    snprintf(b, sizeof b, "%d  %s", g_s + 1, campus_storey_name(g_h, g_s));
-    for (int k = 0; k < 2; k++) { cb_at(q->u0 + (float)L[k].i * C, Y, q->v0 + (float)L[k].j * C, (float)L[k].way * 90.0f); float w = cb_text_wide(b, 1.0f) * 0.5f + 0.6f; cb_box(CTEX_PLAIN, -w, 9.6f, 6.35f, w, 11.4f, 6.55f, RGB(0.07f, 0.06f, 0.05f), 0); cb_box(CTEX_PLAIN, -w, 9.45f, 6.30f, w, 9.6f, 6.62f, C_BRASS, 0); CB_GLOW({ cb_text(b, 0, 10.0f, 6.58f, 1.0f, RGB(1.0f, 0.82f, 0.46f), 0); }); cb.s = -cb.s; cb.c = -cb.c; CB_GLOW({ cb_text(b, 0, 10.0f, -6.32f, 1.0f, RGB(1.0f, 0.82f, 0.46f), 0); }); }      /* (and from inside, as it goes by) */
+int campus_lift(int, int); int campus_lifts(void);
+static void lift_names(void) {      /* one board to a bank, over the middle of it, as long as the bank */
+    char b[64]; const CampusHouse *q = bigo_campus_house(g_h); float X = cb.x, Y = cb.y, Z = cb.z; const char *name = campus_storey_name(g_h, g_s); if (g_s < 0) return;
+    snprintf(b, sizeof b, "%d  %s", g_s + 1, name && *name ? name : campus_house_name(g_h));
+    for (int k = 0; k < campus_lifts(); k++) {
+        if (campus_lift(k, 0) != g_h || (k && campus_lift(k - 1, 4) == campus_lift(k, 4))) continue; int n = 1; while (k + n < campus_lifts() && campus_lift(k + n, 4) == campus_lift(k, 4)) n++;
+        cb_at(q->u0 + (float)campus_lift(k, 1) * C, Y, q->v0 + ((float)campus_lift(k, 2) + (float)(n - 1)) * C, (float)campus_lift(k, 3) * 90.0f);
+        float half = 4.0f * (float)n, size = 1.1f, l = cb_text_wide(b, size); if (l > 2 * half - 1.2f) { size *= (2 * half - 1.2f) / l; }
+        cb_box(CTEX_PLAIN, -half, 9.6f, 6.35f, half, 11.4f, 6.55f, RGB(0.07f, 0.06f, 0.05f), 0); cb_box(CTEX_PLAIN, -half, 9.45f, 6.30f, half, 9.6f, 6.62f, C_BRASS, 0); cb_box(CTEX_PLAIN, -half, 11.4f, 6.30f, half, 11.52f, 6.62f, C_BRASS, 0);
+        for (int e = 0; e <= n; e++) cb_box(CTEX_PLAIN, -half + 8.0f * (float)e - 0.22f, 0, 5.80f, -half + 8.0f * (float)e + 0.22f, 9.5f, 6.40f, C_BRASS, 0);      /* a post between each two */
+        CB_GLOW({ cb_text(b, 0, 10.5f - size * 0.5f, 6.58f, size, RGB(1.0f, 0.82f, 0.46f), 0); }); cb.s = -cb.s; cb.c = -cb.c; CB_GLOW({ cb_text(b, 0, 10.5f - size * 0.5f, -6.32f, size, RGB(1.0f, 0.82f, 0.46f), 0); });      /* (and from inside, as it goes by) */
+    }
     cb_at(X, Y, Z, 0);
 }
 static void thing(const CampusThing *t) {

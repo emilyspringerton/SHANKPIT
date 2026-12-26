@@ -5523,7 +5523,7 @@ static void bigo_frame_heard(unsigned now_ms, int shots_were, int packs_were) {
     }
     {   static unsigned heard;           /* the guards at the office */
         static unsigned heard2;     /* and the university's */
-        {   static int at_was[CAMPUS_LIFTS] = { -99, -99 }; const BigoCampusLife *cl = &g_bigo.campus;      /* a lift that has come: two notes, if you are in it or by it */
+        {   static int at_was[CAMPUS_LIFTS]; const BigoCampusLife *cl = &g_bigo.campus;      /* a lift that has come: two notes, if you are in it or by it */
             if (cl->on) for (int k = 0; k < CAMPUS_LIFTS; k++) { if (cl->lift[k].at != at_was[k] && cl->lift[k].at >= 0 && at_was[k] == -99) { float u, v, x, z; int gate; const BigoCampus *cq = bigo_campus(&g_bigo_city); bigo_campus_lift_at(k, &u, &v, &gate); if (cq) { bigo_campus_at(cq, u, v, &x, &z); if (hypotf(x - local_state.players[0].x, z - local_state.players[0].z) < 24.0f && fabsf(cl->lift[k].y + bigo_campus_y(&g_bigo_city) - local_state.players[0].y) < 6.0f) { audio_play_tone(988, 150, 0.10f); audio_play_tone(784, 340, 0.10f); } } } at_was[k] = cl->lift[k].at; }
         }
         if (g_bigo.campus.on && g_bigo.campus.shot_ms != heard2) { heard2 = g_bigo.campus.shot_ms; const PlayerState *lp = &local_state.players[0]; if (heard2) audio_play_weapon(WPN_MAGNUM, g_bigo.campus.shot_x, g_bigo.campus.shot_y, g_bigo.campus.shot_z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f); }

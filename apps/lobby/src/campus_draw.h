@@ -108,9 +108,10 @@ static void cd_moving(const CampusEye *e, const CityLookLight *L, float night, f
     h = bigo_campus_house(CAMPUS_ARTS); if (e->dist[CAMPUS_ARTS] < 90.0f) MOVE(CAMPUS_MOVE_MOBILE, h->u0 + 74.0f, 19.0f, h->v0 + 54.0f, s * 6.0f + 9.0f * sinf(s * 0.31f), 0, 0);
     h = bigo_campus_house(CAMPUS_OBSERVATORY); if (e->dist[CAMPUS_OBSERVATORY] < 90.0f) { float a = s * 0.075f; MOVE(CAMPUS_MOVE_STARS, h->u0 + 70.0f, 4.4f, h->v0 + 42.0f, s * 1.2f, 0, 0); if (e->in == CAMPUS_OBSERVATORY || e->dist[CAMPUS_OBSERVATORY] < 60.0f) MOVE(CAMPUS_MOVE_BOB, h->u0 + 70.0f, 28.4f - 0.4f, h->v0 + 110.0f, 19.0f * sinf(s * 1.02f), cosf(a), sinf(a)); }
     h = bigo_campus_house(CAMPUS_HELIX);
+    /* the lifts: the Helix' eight as far as its court is seen, another house's when you are in it */
+    for (int k = 0; k < CAMPUS_LIFTS; k++) { int lh = bigo_campus_lift_house(k), gate; float lu, lv, ly = g_bigo.campus.lift[k].y; if (lh == e->in ? fabsf(ly - CAMPUS_STOREY * (float)e->storey) > CAMPUS_STOREY * ((float)CAMPUS_UP + 0.5f) : lh != CAMPUS_HELIX || e->dist[lh] > 90.0f) continue; bigo_campus_lift_at(k, &lu, &lv, &gate); MOVE(CAMPUS_MOVE_CAR, lu, ly, lv, gate < 0 ? 180.0f : 0.0f, 0, 0); }
     if (e->dist[CAMPUS_HELIX] < 90.0f) {
-        const BigoCampusLife *o = &g_bigo.campus; float u, v; int gate;
-        for (int k = 0; k < CAMPUS_LIFTS; k++) { bigo_campus_lift_at(k, &u, &v, &gate); MOVE(CAMPUS_MOVE_CAR, u, o->lift[k].y, v, 0, 0, 0); }
+        const BigoCampusLife *o = &g_bigo.campus; float u, v;
         if (e->in == CAMPUS_HELIX && e->storey <= 0) for (int k = 0; k < bigo_campus_golds(); k++) if (!(o->gold_bits >> k & 1u)) { bigo_campus_gold_at(k, &u, &v); MOVE(CAMPUS_MOVE_GOLD, u, -CAMPUS_STOREY, v, 0, 0, 0); }
     }
     #undef MOVE
@@ -122,9 +123,10 @@ static void cd_alive(const CampusEye *e, float s, unsigned now_ms) {
     if (e->in < 0 && hypotf(e->u - 312.0f, e->v - 296.0f) < 260.0f) for (int k = 0; k < 96; k++) {      /* the fountain: sixteen jets in, one up */
         float p = fmodf(s * 0.9f + (float)(k / 16) / 6.0f + (float)(k % 16) * 0.013f, 1.0f), a = 0.3927f * (float)(k % 16), r = 12.0f - 8.5f * p, y = 2.4f + 22.0f * p - 19.0f * p * p; cd_box(e, 312.0f + r * cosf(a), y, 296.0f + r * sinf(a), 0.34f, 0.62f, 0.34f, 0.78f, 0.90f, 0.96f, 0);
     }
-    if (e->in == CAMPUS_HELIX && e->storey >= 0) for (int k = 0; k < CAMPUS_LIFTS; k++) {
+    if (e->in >= 0 && e->storey >= 0) for (int k = 0; k < CAMPUS_LIFTS; k++) {
+        if (bigo_campus_lift_house(k) != e->in) continue;
         float u, v; int gate; bigo_campus_lift_at(k, &u, &v, &gate); u += 6.0f * (float)gate; const CampusLift *l = &g_bigo.campus.lift[k];
-        for (int st = e->storey - 1; st <= e->storey + 1; st++) { if (st < 0 || st >= bigo_campus_house(CAMPUS_HELIX)->hi) continue; float shut = l->at == st ? 1.0f - l->open : 1.0f, y = CAMPUS_STOREY * (float)st;
+        for (int st = e->storey - 1; st <= e->storey + 1; st++) { if (st < 0 || st >= bigo_campus_house(e->in)->hi) continue; float shut = l->at == st ? 1.0f - l->open : 1.0f, y = CAMPUS_STOREY * (float)st;
             for (int side = -1; side <= 1; side += 2) { float mid = v + (float)side * (4.0f - 2.0f * shut); for (int b = 0; b < 5; b++) cd_box(e, u, y + 5.0f, mid + (float)(b - 2) * 0.95f * shut, 0.22f, 9.9f, 0.16f, 0.76f, 0.62f, 0.36f, 1); for (int b = 0; b < 3; b++) cd_box(e, u, y + 0.3f + 4.7f * (float)b, mid, 0.26f, 0.30f, 4.0f * shut, 0.76f, 0.62f, 0.36f, 1); }
             cd_box(e, u, y + 12.1f, v, 0.5f, 0.9f, 1.6f, 0.10f, 0.10f, 0.11f, 1); int lit = l->at == st; for (int o_ = -1; o_ <= 1; o_ += 2) cd_box(e, u + 0.3f * (float)o_, y + 12.1f, v, 0.1f, 0.5f, 0.5f, lit ? 0.40f : 1.0f, lit ? 1.0f : 0.66f, lit ? 0.52f : 0.24f, 0); }
     }

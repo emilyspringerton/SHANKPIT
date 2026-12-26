@@ -34,6 +34,8 @@ char * campus_row(int, int, int);
 int campus_houses();
 int campus_house(int, int);
 char * campus_house_name(int);
+int campus_lifts();
+int campus_lift(int, int);
 
 char * cp_0_b(int j __attribute__((unused))) {
     if ((j == 0)) {
@@ -199,16 +201,16 @@ char * cp_0_0(int j __attribute__((unused))) {
     return "#.............H..........H.............#";
     } else {
     if ((j == 10)) {
-    return "=p.....................................=";
+    return "=p......%%%%................%%%%.......=";
     } else {
     if ((j == 11)) {
-    return "=......................................=";
+    return "=.......%LLX................XLL%.......=";
     } else {
     if ((j == 12)) {
-    return "#.*.x..*....*...*oooooo*...*....*....*p#";
+    return "#.*.x..*%LLX*...*oooooo*...*XLL%*....*p#";
     } else {
     if ((j == 13)) {
-    return "=.......%%%%.....oooooo.....%%%%.......=";
+    return "=.......%LLX.....oooooo.....XLL%.......=";
     } else {
     if ((j == 14)) {
     return "=.......%LLX.....oooooo.....XLL%.......=";
@@ -217,16 +219,16 @@ char * cp_0_0(int j __attribute__((unused))) {
     return "#.......%LLX.....oooooo.....XLL%...x...#";
     } else {
     if ((j == 16)) {
-    return "=.......%%%%.....oooooo.....%%%%.......=";
+    return "=.......%LLX.....oooooo.....XLL%.......=";
     } else {
     if ((j == 17)) {
-    return "=.*....*....*....oooooo*...*....*....*.=";
+    return "=.*....*%LLX*....oooooo*...*XLL%*....*.=";
     } else {
     if ((j == 18)) {
-    return "#.....a..........*...............a.....#";
+    return "#.....a.%LLX.....*..........XLL%.a.....#";
     } else {
     if ((j == 19)) {
-    return "=......................................=";
+    return "=.......%%%%................%%%%.......=";
     } else {
     if ((j == 20)) {
     return "=.............H..........H.............=";
@@ -331,16 +333,16 @@ char * cp_0_1(int j __attribute__((unused))) {
     return "#..*...*...*...............*...*...*...#";
     } else {
     if ((j == 10)) {
-    return "=.vv#.........oooooooooooo.............=";
+    return "=.vv#...%%%%..oooooooooooo..%%%%.......=";
     } else {
     if ((j == 11)) {
-    return "=.vv#.........oooooooooooo.............=";
+    return "=.vv#...%LLX..oooooooooooo..XLL%.......=";
     } else {
     if ((j == 12)) {
-    return "#.vv#.........oooooooooooo.............#";
+    return "#.vv#...%LLX..oooooooooooo..XLL%.......#";
     } else {
     if ((j == 13)) {
-    return "=.vv#..*%%%%*.oooooooooooo.*%%%%*..*...=";
+    return "=.vv#..*%LLX*.oooooooooooo.*XLL%*..*...=";
     } else {
     if ((j == 14)) {
     return "=.vv#...%LLX..oooooooooooo..XLL%.......=";
@@ -349,16 +351,16 @@ char * cp_0_1(int j __attribute__((unused))) {
     return "#.vv#...%LLX..oooooooooooo..XLL%.......#";
     } else {
     if ((j == 16)) {
-    return "=.vv#...%%%%..oooooooooooo..%%%%.......=";
+    return "=.vv#...%LLX..oooooooooooo..XLL%.......=";
     } else {
     if ((j == 17)) {
-    return "=.vv#.........oooooooooooo.............=";
+    return "=.vv#...%LLX..oooooooooooo..XLL%.......=";
     } else {
     if ((j == 18)) {
-    return "#..*...*...*..oooooooooooo.*...*...*...#";
+    return "#..*...*%LLX*.oooooooooooo.*XLL%*..*...#";
     } else {
     if ((j == 19)) {
-    return "=.............oooooooooooo.............=";
+    return "=.......%%%%..oooooooooooo..%%%%.......=";
     } else {
     if ((j == 20)) {
     return "=......................................=";
@@ -463,16 +465,16 @@ char * cp_0_2(int j __attribute__((unused))) {
     return "#......................................#";
     } else {
     if ((j == 10)) {
-    return "=.oo#.........oooooooooooo.........#vv.=";
+    return "=.oo#...%%%%..oooooooooooo..%%%%...#vv.=";
     } else {
     if ((j == 11)) {
-    return "=.oo#...*....*oooooooooooo..*....*.#vv*=";
+    return "=.oo#..*%LLX.*oooooooooooo.*XLL%.*.#vv*=";
     } else {
     if ((j == 12)) {
-    return "#.oo#.p.......oooooooooooo.......p.#vv.#";
+    return "#.oo#.p.%LLX..oooooooooooo..XLL%.p.#vv.#";
     } else {
     if ((j == 13)) {
-    return "=.oo#...%%%%..oooooooooooo..%%%%...#vv.=";
+    return "=.oo#...%LLX..oooooooooooo..XLL%...#vv.=";
     } else {
     if ((j == 14)) {
     return "=.oo#...%LLX..oooooooooooo..XLL%...#vv.=";
@@ -481,19 +483,19 @@ char * cp_0_2(int j __attribute__((unused))) {
     return "#.oo#..*%LLX.*oooooooooooo.*XLL%.*.#vv*#";
     } else {
     if ((j == 16)) {
-    return "=.oo#...%%%%..oooooooooooo..%%%%...#vv.=";
+    return "=.oo#...%LLX..oooooooooooo..XLL%...#vv.=";
     } else {
     if ((j == 17)) {
-    return "=.oo#.........oooooooooooo.........#vv.=";
+    return "=.oo#...%LLX..oooooooooooo..XLL%...#vv.=";
     } else {
     if ((j == 18)) {
-    return "#.............oooooooooooo.............#";
+    return "#.......%LLX..oooooooooooo..XLL%.......#";
     } else {
     if ((j == 19)) {
-    return "=..*....*....*oooooooooooo..*....*....*=";
+    return "=..*....%%%%.*oooooooooooo..%%%%.*....*=";
     } else {
     if ((j == 20)) {
-    return "=............p....*....*..p............=";
+    return "=.......*....p....*....*..p.*..........=";
     } else {
     if ((j == 21)) {
     return "#......................................#";
@@ -595,16 +597,16 @@ char * cp_0_3(int j __attribute__((unused))) {
     return "#......................................#";
     } else {
     if ((j == 10)) {
-    return "=.vv#.........oooooooooooo.........#oo.=";
+    return "=.vv#...%%%%..oooooooooooo..%%%%...#oo.=";
     } else {
     if ((j == 11)) {
-    return "=.vv#...*....*oooooooooooo..*....*.#oo*=";
+    return "=.vv#..*%LLX.*oooooooooooo.*XLL%.*.#oo*=";
     } else {
     if ((j == 12)) {
-    return "#.vv#.........oooooooooooo.........#oo.#";
+    return "#.vv#...%LLX..oooooooooooo..XLL%...#oo.#";
     } else {
     if ((j == 13)) {
-    return "=.vv#...%%%%..oooooooooooo..%%%%...#oo.=";
+    return "=.vv#...%LLX..oooooooooooo..XLL%...#oo.=";
     } else {
     if ((j == 14)) {
     return "=.vv#...%LLX..oooooooooooo..XLL%...#oo.=";
@@ -613,19 +615,19 @@ char * cp_0_3(int j __attribute__((unused))) {
     return "#.vv#..*%LLX.*oooooooooooo.*XLL%.*.#oo*#";
     } else {
     if ((j == 16)) {
-    return "=.vv#...%%%%..oooooooooooo..%%%%...#oo.=";
+    return "=.vv#...%LLX..oooooooooooo..XLL%...#oo.=";
     } else {
     if ((j == 17)) {
-    return "=.vv#.........oooooooooooo.........#oo.=";
+    return "=.vv#...%LLX..oooooooooooo..XLL%...#oo.=";
     } else {
     if ((j == 18)) {
-    return "#.............oooooooooooo.............#";
+    return "#.......%LLX..oooooooooooo..XLL%.......#";
     } else {
     if ((j == 19)) {
-    return "=..*....*....*oooooooooooo..*....*....*=";
+    return "=..*....%%%%.*oooooooooooo..%%%%.*....*=";
     } else {
     if ((j == 20)) {
-    return "=.................*....*...............=";
+    return "=.......*.........*....*....*..........=";
     } else {
     if ((j == 21)) {
     return "########################DD%%%%%DD%%%%%%#";
@@ -727,16 +729,16 @@ char * cp_0_4(int j __attribute__((unused))) {
     return "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#";
     } else {
     if ((j == 10)) {
-    return "=,oo#,,,,,,,,,oooooooooooo,,,,,,,,,#vv,=";
+    return "=,oo#,,,%%%%,,oooooooooooo,,%%%%,,,#vv,=";
     } else {
     if ((j == 11)) {
-    return "=,oo#,p,,,,,,,oooooooooooo,,,,,,,p,#vv,=";
+    return "=,oo#,p,%LLX,,oooooooooooo,,XLL%,p,#vv,=";
     } else {
     if ((j == 12)) {
-    return "#,oo#,,,*,,,,*oooooooooooo,,*,,,,*,#vv*#";
+    return "#,oo#,,*%LLX,*oooooooooooo,*XLL%,*,#vv*#";
     } else {
     if ((j == 13)) {
-    return "=,oo#,,,%%%%,,oooooooooooo,,%%%%,,,#vv,=";
+    return "=,oo#,,,%LLX,,oooooooooooo,,XLL%,,,#vv,=";
     } else {
     if ((j == 14)) {
     return "=,oo#,,,%LLX,,oooooooooooo,,XLL%,,,#vv,=";
@@ -745,16 +747,16 @@ char * cp_0_4(int j __attribute__((unused))) {
     return "#,oo#,,,%LLX,,oooooooooooo,,XLL%,,,#vv,#";
     } else {
     if ((j == 16)) {
-    return "=,oo#,,,%%%%,*oooooooooooo,,%%%%,*,#vv*=";
+    return "=,oo#,,*%LLX,*oooooooooooo,*XLL%,*,#vv*=";
     } else {
     if ((j == 17)) {
-    return "=,oo#,,,*,,,,,oooooooooooo,,*,,,,,,#vv,=";
+    return "=,oo#,,,%LLX,,oooooooooooo,,XLL%,,,#vv,=";
     } else {
     if ((j == 18)) {
-    return "#,,,,,,,,,,,,,oooooooooooo,,,,,,,,,,,,,#";
+    return "#,,,,,,,%LLX,,oooooooooooo,,XLL%,,,,,,,#";
     } else {
     if ((j == 19)) {
-    return "=,,,sts,,,,,,,oooooooooooo,,,,,,,sts,,,=";
+    return "=,,,sts,%%%%,,oooooooooooo,,%%%%,sts,,,=";
     } else {
     if ((j == 20)) {
     return "=,,*,,,,*,,,,*,,,,*,,,,*,,,,*,,,,*,,,,*=";
@@ -859,16 +861,16 @@ char * cp_0_5(int j __attribute__((unused))) {
     return "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#";
     } else {
     if ((j == 10)) {
-    return "=,vv#,,,,,,,,,oooooooooooo,,,,,,,,,#oo,=";
+    return "=,vv#,,,%%%%,,oooooooooooo,,%%%%,,,#oo,=";
     } else {
     if ((j == 11)) {
-    return "=,vv#h,,,,,,,,oooooooooooo,,,,,,,h,#oo,=";
+    return "=,vv#h,,%LLX,,oooooooooooo,,XLL%,h,#oo,=";
     } else {
     if ((j == 12)) {
-    return "#,vv#,,,*,,,,*oooooooooooo,,*,,,,*,#oo*#";
+    return "#,vv#,,*%LLX,*oooooooooooo,*XLL%,*,#oo*#";
     } else {
     if ((j == 13)) {
-    return "=,vv#,,,%%%%,,oooooooooooo,,%%%%,,,#oo,=";
+    return "=,vv#,,,%LLX,,oooooooooooo,,XLL%,,,#oo,=";
     } else {
     if ((j == 14)) {
     return "=,vv#,,,%LLX,,oooooooooooo,,XLL%,,,#oo,=";
@@ -877,16 +879,16 @@ char * cp_0_5(int j __attribute__((unused))) {
     return "#,vv#,,,%LLX,,oooooooooooo,,XLL%,,,#oo,#";
     } else {
     if ((j == 16)) {
-    return "=,vv#,,,%%%%,*oooooooooooo,,%%%%,*,#oo*=";
+    return "=,vv#,,*%LLX,*oooooooooooo,*XLL%,*,#oo*=";
     } else {
     if ((j == 17)) {
-    return "=,vv#,,,*,,,,,oooooooooooo,,*,,,,,,#oo,=";
+    return "=,vv#,,,%LLX,,oooooooooooo,,XLL%,,,#oo,=";
     } else {
     if ((j == 18)) {
-    return "#,,,,,,,,,,,,,oooooooooooo,,,,,,,,,,,,,#";
+    return "#,,,,,,,%LLX,,oooooooooooo,,XLL%,,,,,,,#";
     } else {
     if ((j == 19)) {
-    return "=m,,,,,,,,,,,,oooooooooooo,,,,,,,,,,,,m=";
+    return "=m,,,,,,%%%%,,oooooooooooo,,%%%%,,,,,,m=";
     } else {
     if ((j == 20)) {
     return "=,,*,,,,*,,,,*,,,,*,,,,*,,,,*,,,,*,,,,*=";
@@ -991,16 +993,16 @@ char * cp_0_6(int j __attribute__((unused))) {
     return "#``````````````````````````````````````#";
     } else {
     if ((j == 10)) {
-    return "=`oo#`````````oooooooooooo`````````#vv`=";
+    return "=`oo#```%%%%``oooooooooooo``%%%%```#vv`=";
     } else {
     if ((j == 11)) {
-    return "=`oo#`````````oooooooooooo`````````#vv`=";
+    return "=`oo#```%LLX``oooooooooooo``XLL%```#vv`=";
     } else {
     if ((j == 12)) {
-    return "#`oo#*```*```*oooooooooooo```*````*#vv`#";
+    return "#`oo#*``%LLX`*oooooooooooo``XLL%``*#vv`#";
     } else {
     if ((j == 13)) {
-    return "=`oo#```%%%%``oooooooooooo``%%%%```#vv`=";
+    return "=`oo#```%LLX``oooooooooooo``XLL%```#vv`=";
     } else {
     if ((j == 14)) {
     return "=`oo#```%LLX``oooooooooooo``XLL%```#vv`=";
@@ -1009,16 +1011,16 @@ char * cp_0_6(int j __attribute__((unused))) {
     return "#`oo#```%LLX``oooooooooooo``XLL%```#vv`#";
     } else {
     if ((j == 16)) {
-    return "=`oo#*``%%%%`*oooooooooooo``%%%%``*#vv`=";
+    return "=`oo#*``%LLX`*oooooooooooo``XLL%``*#vv`=";
     } else {
     if ((j == 17)) {
-    return "=`oo#````*````oooooooooooo```*`````#vv`=";
+    return "=`oo#```%LLX``oooooooooooo``XLL%```#vv`=";
     } else {
     if ((j == 18)) {
-    return "#`````````````oooooooooooo`````````````#";
+    return "#```````%LLX``oooooooooooo``XLL%```````#";
     } else {
     if ((j == 19)) {
-    return "=`````````````oooooooooooo`````````````=";
+    return "=```````%%%%``oooooooooooo``%%%%```````=";
     } else {
     if ((j == 20)) {
     return "=```*````*````*````*````*````*````*````=";
@@ -1123,16 +1125,16 @@ char * cp_0_7(int j __attribute__((unused))) {
     return "#:::*::::*::::*::::*::::*::::*::::*::::#";
     } else {
     if ((j == 10)) {
-    return "=:vv#:::::::::oooooooooooo:::::::::#oo:=";
+    return "=:vv#:::%%%%::oooooooooooo::%%%%:::#oo:=";
     } else {
     if ((j == 11)) {
-    return "=:vv#:::::::::oooooooooooo:::::::::#oo:=";
+    return "=:vv#:::%LLX::oooooooooooo::XLL%:::#oo:=";
     } else {
     if ((j == 12)) {
-    return "#:vv#a:::*:::*oooooooooooo:::*::::a#oo:#";
+    return "#:vv#a::%LLX:*oooooooooooo::XLL%::a#oo:#";
     } else {
     if ((j == 13)) {
-    return "=:vv#:::%%%%::oooooooooooo::%%%%::*#oo:=";
+    return "=:vv#:::%LLX::oooooooooooo::XLL%::*#oo:=";
     } else {
     if ((j == 14)) {
     return "=:vv#:::%LLX::oooooooooooo::XLL%:::#oo:=";
@@ -1141,16 +1143,16 @@ char * cp_0_7(int j __attribute__((unused))) {
     return "#:vv#*::%LLX:*oooooooooooo::XLL%::*#oo:#";
     } else {
     if ((j == 16)) {
-    return "=:vv#:::%%%%::oooooooooooo::%%%%:::#oo:=";
+    return "=:vv#:::%LLX::oooooooooooo::XLL%:::#oo:=";
     } else {
     if ((j == 17)) {
-    return "=:vv#:::::::::oooooooooooo:::::::::#oo:=";
+    return "=:vv#:::%LLX::oooooooooooo::XLL%:::#oo:=";
     } else {
     if ((j == 18)) {
-    return "#:::*::::*:::*oooooooooooo:::*::::*::::#";
+    return "#:::*:::%LLX:*oooooooooooo::XLL%::*::::#";
     } else {
     if ((j == 19)) {
-    return "=:::::::::::::oooooooooooo:::::::::::::=";
+    return "=:::::::%%%%::oooooooooooo::%%%%:::::::=";
     } else {
     if ((j == 20)) {
     return "=p::::::::::::::::::::::::::::::::::::p=";
@@ -1252,19 +1254,19 @@ char * cp_0_8(int j __attribute__((unused))) {
     return "=...*....*....%%%%%DD%%%%%...*....*....=";
     } else {
     if ((j == 9)) {
-    return "=.............*....*....*.....jj.......=";
+    return "=.............*....*....*........jj....=";
     } else {
     if ((j == 10)) {
-    return "=.oo#.j.......oooooooooooo.............=";
+    return "=.oo#.j.%%%%..oooooooooooo..%%%%.......=";
     } else {
     if ((j == 11)) {
-    return "=.oo#.j.......oooooooooooo.......j.....=";
+    return "=.oo#.j.%LLX..oooooooooooo..XLL%.j.....=";
     } else {
     if ((j == 12)) {
-    return "#.oo#....*....oooooooooooo...*...j.....#";
+    return "#.oo#...%LLX..oooooooooooo..XLL%.j.....#";
     } else {
     if ((j == 13)) {
-    return "=.oo#*..%%%%.*oooooooooooo..%%%%..*.j..=";
+    return "=.oo#*..%LLX.*oooooooooooo..XLL%..*.j..=";
     } else {
     if ((j == 14)) {
     return "=.oo#...%LLX..oooooooooooo..XLL%....j..=";
@@ -1273,16 +1275,16 @@ char * cp_0_8(int j __attribute__((unused))) {
     return "=.oo#...%LLX..oooooooooooo..XLL%.j.....=";
     } else {
     if ((j == 16)) {
-    return "=.oo#.j.%%%%..oooooooooooo..%%%%.j.....=";
+    return "=.oo#.j.%LLX..oooooooooooo..XLL%.j.....=";
     } else {
     if ((j == 17)) {
-    return "=.oo#.j.......oooooooooooo.............=";
+    return "=.oo#.j.%LLX..oooooooooooo..XLL%.......=";
     } else {
     if ((j == 18)) {
-    return "#...*....*...*oooooooooooo...*....*....#";
+    return "#...*...%LLX.*oooooooooooo..XLL%..*....#";
     } else {
     if ((j == 19)) {
-    return "=.............oooooooooooo....jj...jj..=";
+    return "=.......%%%%..oooooooooooo..%%%%.jj.jj.=";
     } else {
     if ((j == 20)) {
     return "=......................................=";
@@ -1453,22 +1455,22 @@ char * cp_1_0(int j __attribute__((unused))) {
     return "=:bbbbbb:.::TTTTT:::::::^^#::::::=";
     } else {
     if ((j == 32)) {
-    return "=::::::::.::ccccc:::::::^^#:m:m::=";
+    return "=:::::%%%%::ccccc:::::::^^#:m:m::=";
     } else {
     if ((j == 33)) {
-    return "#:::*::::*::::*::::*:::*^^#::*:::#";
+    return "#:::*:%LLX::::*::::*:::*^^#::*:::#";
     } else {
     if ((j == 34)) {
-    return "=::::::::.::ccccc:::::::^^#:d:d::=";
+    return "=:::::%LLX::ccccc:::::::^^#:d:d::=";
     } else {
     if ((j == 35)) {
-    return "=:bbbbbb:.::TTTTT:::::::::#:c:c::=";
+    return "=:bbbb%LLX::TTTTT:::::::::#:c:c::=";
     } else {
     if ((j == 36)) {
-    return "#::::::::.::ccccc:::::::::#::::::#";
+    return "#:::::%LLX::ccccc:::::::::#::::::#";
     } else {
     if ((j == 37)) {
-    return "=:::*::::*:H::*::::*::::H*#:bbb::=";
+    return "=:::*:%%%%:H::*::::*::::H*#:bbb::=";
     } else {
     if ((j == 38)) {
     return "=::::::::.::::::::::::::::#::*:::=";
@@ -1617,22 +1619,22 @@ char * cp_1_1(int j __attribute__((unused))) {
     return "=:bbbbbb:::ooooooooooo::oo::bbbb:=";
     } else {
     if ((j == 32)) {
-    return "=::::::::::ooooooooooo::oo:::::::=";
+    return "=:::::%%%%:ooooooooooo::oo:::::::=";
     } else {
     if ((j == 33)) {
-    return "#:*::::::**:::*:::**:::*oo*::*:::#";
+    return "#:*:::%LLX*:::*:::**:::*oo*::*:::#";
     } else {
     if ((j == 34)) {
-    return "=::::::::::::ss:t:ss::::oo:::::::=";
+    return "=:::::%LLX:::ss:t:ss::::oo:::::::=";
     } else {
     if ((j == 35)) {
-    return "=:bbbbbb::::::::::::::::::::bbbb:=";
+    return "=:bbbb%LLX::::::::::::::::::bbbb:=";
     } else {
     if ((j == 36)) {
-    return "#:::::::::::bbbbbbbbb::::::::::::#";
+    return "#:::::%LLX::bbbbbbbbb::::::::::::#";
     } else {
     if ((j == 37)) {
-    return "=:*:::::::*:::::::*:::::::*::::::=";
+    return "=:*:::%%%%*:::::::*:::::::*::::::=";
     } else {
     if ((j == 38)) {
     return "=::::::::*::::*::::*::::*::::*:::=";
@@ -1781,22 +1783,22 @@ char * cp_1_2(int j __attribute__((unused))) {
     return "=:bbbbbb:::ooooooooooo::::::bbbb:=";
     } else {
     if ((j == 32)) {
-    return "=::::::::::ooooooooooo:::::::::::=";
+    return "=:::::%%%%:ooooooooooo:::::::::::=";
     } else {
     if ((j == 33)) {
-    return "#:*::::::**:::*:::**::::*:*::*:::#";
+    return "#:*:::%LLX*:::*:::**::::*:*::*:::#";
     } else {
     if ((j == 34)) {
-    return "=::::::::::::ss:t:ss:::::::::::::=";
+    return "=:::::%LLX:::ss:t:ss:::::::::::::=";
     } else {
     if ((j == 35)) {
-    return "=:bbbbbb::::::::::::::::::::bbbb:=";
+    return "=:bbbb%LLX::::::::::::::::::bbbb:=";
     } else {
     if ((j == 36)) {
-    return "#:::::::::::bbbbbbbbb::::::::::::#";
+    return "#:::::%LLX::bbbbbbbbb::::::::::::#";
     } else {
     if ((j == 37)) {
-    return "=:*:::::::*:::::::*:::::::*::::::=";
+    return "=:*:::%%%%*:::::::*:::::::*::::::=";
     } else {
     if ((j == 38)) {
     return "=::::::::*::::*::::*::::*::::*:::=";
@@ -1894,22 +1896,22 @@ char * cp_2_0(int j __attribute__((unused))) {
     return "=:eTe::eTe::eTe::eTe::P#``````*````=";
     } else {
     if ((j == 15)) {
-    return "#:eTe::eTe::eTe::eTe:::#```````````#";
+    return "#:eTe::eTe::eTe::eTe:::#``%%%%`````#";
     } else {
     if ((j == 16)) {
-    return "=:eTe::eTe::eTe::eTe:::#```````````=";
+    return "=:eTe::eTe::eTe::eTe:::#``XLL%`````=";
     } else {
     if ((j == 17)) {
-    return "=::::::::::::::::::::::#```KKKKKKK`=";
+    return "=::::::::::::::::::::::#``XLL%KKKK`=";
     } else {
     if ((j == 18)) {
-    return "D::::*::::*::::*::::*:P#`*````*````#";
+    return "D::::*::::*::::*::::*:P#`*XLL%*````#";
     } else {
     if ((j == 19)) {
-    return "D::::::::::::::::::::::D`````9``9``=";
+    return "D::::::::::::::::::::::D``XLL%``9``=";
     } else {
     if ((j == 20)) {
-    return "D::::::::::::::::::::::D```````````=";
+    return "D::::::::::::::::::::::D``%%%%`````=";
     } else {
     if ((j == 21)) {
     return "D::::::::::::::::::::::D``kkkkkkkk`#";
@@ -2058,22 +2060,22 @@ char * cp_2_1(int j __attribute__((unused))) {
     return "=ooooooooooooooooooooo:::ctc:ctc:::=";
     } else {
     if ((j == 15)) {
-    return "#ooooooooooooooooooooo::*::::*::::*#";
+    return "#ooooooooooooooooooooo::*:%%%%::::*#";
     } else {
     if ((j == 16)) {
-    return "=ooooooooooooooooooooo:::::::::::::=";
+    return "=ooooooooooooooooooooo::::XLL%:::::=";
     } else {
     if ((j == 17)) {
-    return "=ooooooooooooooooooooo:::ctc:ctc:::=";
+    return "=ooooooooooooooooooooo:::cXLL%tc:::=";
     } else {
     if ((j == 18)) {
-    return "#ooooooooooooooooooooo:::::::::::::#";
+    return "#ooooooooooooooooooooo::::XLL%:::::#";
     } else {
     if ((j == 19)) {
-    return "=ooooooooooooooooooooo::*::::*::::*=";
+    return "=ooooooooooooooooooooo::*:XLL%::::*=";
     } else {
     if ((j == 20)) {
-    return "=ooooooooooooooooooooo::y::::::::::=";
+    return "=ooooooooooooooooooooo::y:%%%%:::::=";
     } else {
     if ((j == 21)) {
     return "#ooooooooooooooooooooo:::::::::::::#";
@@ -2258,22 +2260,22 @@ char * cp_3_0(int j __attribute__((unused))) {
     return "=....................gggggg...gggggg.=";
     } else {
     if ((j == 27)) {
-    return "=....................................=";
+    return "=............%%%%....................=";
     } else {
     if ((j == 28)) {
-    return "=..ee*.ee*.ee.*....*..ee*.ct.tc..kk*.=";
+    return "=..ee*.ee*.ee%LLX..*..ee*.ct.tc..kk*.=";
     } else {
     if ((j == 29)) {
-    return "=............................*.......=";
+    return "=............%LLX............*.......=";
     } else {
     if ((j == 30)) {
-    return "#....................gggggg...gggggg.#";
+    return "#............%LLX....gggggg...gggggg.#";
     } else {
     if ((j == 31)) {
-    return "=.x..x..x............gggggg...gggggg.=";
+    return "=.x..x..x....%LLX....gggggg...gggggg.=";
     } else {
     if ((j == 32)) {
-    return "=...*....*....*....*.gggggg..*gggggg.=";
+    return "=...*....*...%%%%..*.gggggg..*gggggg.=";
     } else {
     if ((j == 33)) {
     return "=.......................*.........*..=";
@@ -2406,22 +2408,22 @@ char * cp_3_1(int j __attribute__((unused))) {
     return "=.ooooooooooooo.....ooooooooooooooooo=";
     } else {
     if ((j == 27)) {
-    return "=...................ooooooooooooooooo=";
+    return "=............%%%%...ooooooooooooooooo=";
     } else {
     if ((j == 28)) {
-    return "=...*....*....*....*ooooooooooooooooo=";
+    return "=...*....*...%LLX..*ooooooooooooooooo=";
     } else {
     if ((j == 29)) {
-    return "=..a...x...a........ooooooooooooooooo=";
+    return "=..a...x...a.%LLX...ooooooooooooooooo=";
     } else {
     if ((j == 30)) {
-    return "#...................ooooooooooooooooo#";
+    return "#............%LLX...ooooooooooooooooo#";
     } else {
     if ((j == 31)) {
-    return "=...................ooooooooooooooooo=";
+    return "=............%LLX...ooooooooooooooooo=";
     } else {
     if ((j == 32)) {
-    return "=..ee*.ee*.ee.*....*ooooooooooooooooo=";
+    return "=..ee*.ee*.ee%%%%..*ooooooooooooooooo=";
     } else {
     if ((j == 33)) {
     return "=...................ooooooooooooooooo=";
@@ -2506,22 +2508,22 @@ char * cp_4_0(int j __attribute__((unused))) {
     return "=................Y.................=";
     } else {
     if ((j == 11)) {
-    return "=.............A......A.............=";
+    return "=%%%%.........A......A.............=";
     } else {
     if ((j == 12)) {
-    return "#.........A.A.A......A.A.A.........#";
+    return "#%LLX.....A.A.A......A.A.A.........#";
     } else {
     if ((j == 13)) {
-    return "=..............A....A..............=";
+    return "=%LLX..........A....A..............=";
     } else {
     if ((j == 14)) {
-    return "=....*....A*.A..A*.A..A*.A...*.....=";
+    return "=%LLX*....A*.A..A*.A..A*.A...*.....=";
     } else {
     if ((j == 15)) {
-    return "#..........A...A....A...A..........#";
+    return "#%LLX......A...A....A...A..........#";
     } else {
     if ((j == 16)) {
-    return "=...........AA..A..A..AA...........=";
+    return "=%%%%.......AA..A..A..AA...........=";
     } else {
     if ((j == 17)) {
     return "=.............A......A.............=";
@@ -2654,22 +2656,22 @@ char * cp_4_1(int j __attribute__((unused))) {
     return "=....*.....*.....*.....*.....*.....=";
     } else {
     if ((j == 11)) {
-    return "=................E.................=";
+    return "=%%%%............E.................=";
     } else {
     if ((j == 12)) {
-    return "#..................................#";
+    return "#%LLX..............................#";
     } else {
     if ((j == 13)) {
-    return "=..................................=";
+    return "=%LLX..............................=";
     } else {
     if ((j == 14)) {
-    return "=..................................=";
+    return "=%LLX..............................=";
     } else {
     if ((j == 15)) {
-    return "#..................................#";
+    return "#%LLX..............................#";
     } else {
     if ((j == 16)) {
-    return "=....*.....*.....*.....*.....*.....=";
+    return "=%%%%*.....*.....*.....*.....*.....=";
     } else {
     if ((j == 17)) {
     return "=.......CCC..............CCC.......=";
@@ -2811,22 +2813,22 @@ char * cp_5_0(int j __attribute__((unused))) {
     return "=:::ee::ee::#:::..Y..:::D::::::::::D";
     } else {
     if ((j == 14)) {
-    return "=::::::::::P#P::.....:::D::::::::::D";
+    return "=%%%%::::::P#P::.....:::D::::::::::D";
     } else {
     if ((j == 15)) {
-    return "#::*:::*:::*#::*...*.::*D::*:::*:::D";
+    return "#%LLX::*:::*#::*...*.::*D::*:::*:::D";
     } else {
     if ((j == 16)) {
-    return "#:::::::::::#:::.....:::#::::::::p:#";
+    return "#%LLX:::::::#:::.....:::#::::::::p:#";
     } else {
     if ((j == 17)) {
-    return "=::::::::::P#P:::::::::P#::::::#^^:=";
+    return "=%LLX::::::P#P:::::::::P#::::::#^^:=";
     } else {
     if ((j == 18)) {
-    return "=:::::::::::#:::::::::::#P:::::#^^:=";
+    return "=%LLX:::::::#:::::::::::#P:::::#^^:=";
     } else {
     if ((j == 19)) {
-    return "#::*:::*:::*D::*:::*:::*#:ss*:*#^^:#";
+    return "#%%%%::*:::*D::*:::*:::*#:ss*:*#^^:#";
     } else {
     if ((j == 20)) {
     return "#P::::::::::D::::::::::P#:t::::#^^:#";
@@ -2927,22 +2929,22 @@ char * cp_5_1(int j __attribute__((unused))) {
     return "#:::::::::::D::ooooooo::D::::::::::#";
     } else {
     if ((j == 14)) {
-    return "#:::::::::::D::ooooooo::D:::::::::P#";
+    return "#%%%%:::::::D::ooooooo::D:::::::::P#";
     } else {
     if ((j == 15)) {
-    return "#::*:::*:::*#:*ooooooo:*#::*:::*:::#";
+    return "#%LLX::*:::*#:*ooooooo:*#::*:::*:::#";
     } else {
     if ((j == 16)) {
-    return "=::::::::::P#::ooooooo::#::::::::::=";
+    return "=%LLX::::::P#::ooooooo::#::::::::::=";
     } else {
     if ((j == 17)) {
-    return "=:::::::::::#P:ooooooo:P#::::::#oo:=";
+    return "=%LLX:::::::#P:ooooooo:P#::::::#oo:=";
     } else {
     if ((j == 18)) {
-    return "#:::::::::::#::ooooooo::#::::::#oo:#";
+    return "#%LLX:::::::#::ooooooo::#::::::#oo:#";
     } else {
     if ((j == 19)) {
-    return "#::*:::*::*P#::*:::*:::*#::*::*#oo:#";
+    return "#%%%%::*::*P#::*:::*:::*#::*::*#oo:#";
     } else {
     if ((j == 20)) {
     return "#::l:a:l:a:l#P:::::::::P#::::::#oo:#";
@@ -3028,22 +3030,22 @@ char * cp_6_0(int j __attribute__((unused))) {
     return "#:ctc::ctc::::TTTT:::::::#```::3::3::#";
     } else {
     if ((j == 9)) {
-    return "=:::*::::*::::cccc:*::::*#```kkkkkkkk=";
+    return "=:::*::::*%%%%cccc:*::::*#```kkkkkkkk=";
     } else {
     if ((j == 10)) {
-    return "=:::::::::::::*:::::::::P#```*````*``=";
+    return "=:::::::::%LLX*:::::::::P#```*````*``=";
     } else {
     if ((j == 11)) {
-    return "=:ss::ss:::::::::::::::::#```````````=";
+    return "=:ss::ss::%LLX:::::::::::#```````````=";
     } else {
     if ((j == 12)) {
-    return "#::::::::::::::::::::::::#```````````#";
+    return "#:::::::::%LLX:::::::::::#```````````#";
     } else {
     if ((j == 13)) {
-    return "D::::::::::::::::::::::::D```````ff``=";
+    return "D:::::::::%LLX:::::::::::D```````ff``=";
     } else {
     if ((j == 14)) {
-    return "D:::*::::*::::*::::*::::*D```*````*``=";
+    return "D:::*::::*%%%%*::::*::::*D```*````*``=";
     } else {
     if ((j == 15)) {
     return "D::::::::::::::::::::::::D```````````=";
@@ -3152,22 +3154,22 @@ char * cp_6_1(int j __attribute__((unused))) {
     return "#,,,,,,,,,,,,,,,,,,,,,,,,,,#,,,,,,,,,#";
     } else {
     if ((j == 9)) {
-    return "=,,,*,,,,*,,,,*,,,,*,,,,*,,#,*,,,,*,,=";
+    return "=,,,*,,,,*%%%%*,,,,*,,,,*,,#,*,,,,*,,=";
     } else {
     if ((j == 10)) {
-    return "=,,h,,h,,h,,,,,,,,,,,,,,,,,#,,,,,,,,,=";
+    return "=,,h,,h,,h%LLX,,,,,,,,,,,,,#,,,,,,,,,=";
     } else {
     if ((j == 11)) {
-    return "=,,,,,,,,,,,,,,,,,,,,,,,,,,#,,,,,,,,,=";
+    return "=,,,,,,,,,%LLX,,,,,,,,,,,,,#,,,,,,,,,=";
     } else {
     if ((j == 12)) {
-    return "#,,,,,,,,,,,,;;;;;;;;;;;;,,#,,,,,,,,,#";
+    return "#,,,,,,,,,%LLX;;;;;;;;;;;,,#,,,,,,,,,#";
     } else {
     if ((j == 13)) {
-    return "=,,h,,h,,h,,,;;;;;;;;;;;;,,#,,,,,,,,,=";
+    return "=,,h,,h,,h%LLX;;;;;;;;;;;,,#,,,,,,,,,=";
     } else {
     if ((j == 14)) {
-    return "=,,,*,,,,*,,,;*;;;;*;;;;*,,##########=";
+    return "=,,,*,,,,*%%%%*;;;;*;;;;*,,##########=";
     } else {
     if ((j == 15)) {
     return "=,,,,,,,,,,,,;;;;;;;;;;;;,,#,*,,,,*,,=";
@@ -3749,6 +3751,494 @@ char * campus_house_name(int h __attribute__((unused))) {
     return "THE ICE HOUSE";
     } else {
     return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int campus_lifts(void) {
+    return 20;
+}
+
+int campus_lift(int k __attribute__((unused)), int what __attribute__((unused))) {
+    if ((k == 0)) {
+    if ((what == 0)) {
+    return 0;
+    } else {
+    if ((what == 1)) {
+    return 10;
+    } else {
+    if ((what == 2)) {
+    return 12;
+    } else {
+    if ((what == 3)) {
+    return 1;
+    } else {
+    if ((what == 4)) {
+    return 0;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((k == 1)) {
+    if ((what == 0)) {
+    return 0;
+    } else {
+    if ((what == 1)) {
+    return 10;
+    } else {
+    if ((what == 2)) {
+    return 14;
+    } else {
+    if ((what == 3)) {
+    return 1;
+    } else {
+    if ((what == 4)) {
+    return 0;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((k == 2)) {
+    if ((what == 0)) {
+    return 0;
+    } else {
+    if ((what == 1)) {
+    return 10;
+    } else {
+    if ((what == 2)) {
+    return 16;
+    } else {
+    if ((what == 3)) {
+    return 1;
+    } else {
+    if ((what == 4)) {
+    return 0;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((k == 3)) {
+    if ((what == 0)) {
+    return 0;
+    } else {
+    if ((what == 1)) {
+    return 10;
+    } else {
+    if ((what == 2)) {
+    return 18;
+    } else {
+    if ((what == 3)) {
+    return 1;
+    } else {
+    if ((what == 4)) {
+    return 0;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((k == 4)) {
+    if ((what == 0)) {
+    return 0;
+    } else {
+    if ((what == 1)) {
+    return 30;
+    } else {
+    if ((what == 2)) {
+    return 12;
+    } else {
+    if ((what == 3)) {
+    return (0 - 1);
+    } else {
+    if ((what == 4)) {
+    return 1;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((k == 5)) {
+    if ((what == 0)) {
+    return 0;
+    } else {
+    if ((what == 1)) {
+    return 30;
+    } else {
+    if ((what == 2)) {
+    return 14;
+    } else {
+    if ((what == 3)) {
+    return (0 - 1);
+    } else {
+    if ((what == 4)) {
+    return 1;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((k == 6)) {
+    if ((what == 0)) {
+    return 0;
+    } else {
+    if ((what == 1)) {
+    return 30;
+    } else {
+    if ((what == 2)) {
+    return 16;
+    } else {
+    if ((what == 3)) {
+    return (0 - 1);
+    } else {
+    if ((what == 4)) {
+    return 1;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((k == 7)) {
+    if ((what == 0)) {
+    return 0;
+    } else {
+    if ((what == 1)) {
+    return 30;
+    } else {
+    if ((what == 2)) {
+    return 18;
+    } else {
+    if ((what == 3)) {
+    return (0 - 1);
+    } else {
+    if ((what == 4)) {
+    return 1;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((k == 8)) {
+    if ((what == 0)) {
+    return 1;
+    } else {
+    if ((what == 1)) {
+    return 8;
+    } else {
+    if ((what == 2)) {
+    return 34;
+    } else {
+    if ((what == 3)) {
+    return 1;
+    } else {
+    if ((what == 4)) {
+    return 2;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((k == 9)) {
+    if ((what == 0)) {
+    return 1;
+    } else {
+    if ((what == 1)) {
+    return 8;
+    } else {
+    if ((what == 2)) {
+    return 36;
+    } else {
+    if ((what == 3)) {
+    return 1;
+    } else {
+    if ((what == 4)) {
+    return 2;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((k == 10)) {
+    if ((what == 0)) {
+    return 2;
+    } else {
+    if ((what == 1)) {
+    return 28;
+    } else {
+    if ((what == 2)) {
+    return 17;
+    } else {
+    if ((what == 3)) {
+    return (0 - 1);
+    } else {
+    if ((what == 4)) {
+    return 3;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((k == 11)) {
+    if ((what == 0)) {
+    return 2;
+    } else {
+    if ((what == 1)) {
+    return 28;
+    } else {
+    if ((what == 2)) {
+    return 19;
+    } else {
+    if ((what == 3)) {
+    return (0 - 1);
+    } else {
+    if ((what == 4)) {
+    return 3;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((k == 12)) {
+    if ((what == 0)) {
+    return 3;
+    } else {
+    if ((what == 1)) {
+    return 15;
+    } else {
+    if ((what == 2)) {
+    return 29;
+    } else {
+    if ((what == 3)) {
+    return 1;
+    } else {
+    if ((what == 4)) {
+    return 4;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((k == 13)) {
+    if ((what == 0)) {
+    return 3;
+    } else {
+    if ((what == 1)) {
+    return 15;
+    } else {
+    if ((what == 2)) {
+    return 31;
+    } else {
+    if ((what == 3)) {
+    return 1;
+    } else {
+    if ((what == 4)) {
+    return 4;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((k == 14)) {
+    if ((what == 0)) {
+    return 4;
+    } else {
+    if ((what == 1)) {
+    return 3;
+    } else {
+    if ((what == 2)) {
+    return 13;
+    } else {
+    if ((what == 3)) {
+    return 1;
+    } else {
+    if ((what == 4)) {
+    return 5;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((k == 15)) {
+    if ((what == 0)) {
+    return 4;
+    } else {
+    if ((what == 1)) {
+    return 3;
+    } else {
+    if ((what == 2)) {
+    return 15;
+    } else {
+    if ((what == 3)) {
+    return 1;
+    } else {
+    if ((what == 4)) {
+    return 5;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((k == 16)) {
+    if ((what == 0)) {
+    return 5;
+    } else {
+    if ((what == 1)) {
+    return 3;
+    } else {
+    if ((what == 2)) {
+    return 16;
+    } else {
+    if ((what == 3)) {
+    return 1;
+    } else {
+    if ((what == 4)) {
+    return 6;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((k == 17)) {
+    if ((what == 0)) {
+    return 5;
+    } else {
+    if ((what == 1)) {
+    return 3;
+    } else {
+    if ((what == 2)) {
+    return 18;
+    } else {
+    if ((what == 3)) {
+    return 1;
+    } else {
+    if ((what == 4)) {
+    return 6;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((k == 18)) {
+    if ((what == 0)) {
+    return 6;
+    } else {
+    if ((what == 1)) {
+    return 12;
+    } else {
+    if ((what == 2)) {
+    return 11;
+    } else {
+    if ((what == 3)) {
+    return 1;
+    } else {
+    if ((what == 4)) {
+    return 7;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    if ((k == 19)) {
+    if ((what == 0)) {
+    return 6;
+    } else {
+    if ((what == 1)) {
+    return 12;
+    } else {
+    if ((what == 2)) {
+    return 13;
+    } else {
+    if ((what == 3)) {
+    return 1;
+    } else {
+    if ((what == 4)) {
+    return 7;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }

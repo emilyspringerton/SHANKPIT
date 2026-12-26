@@ -8,7 +8,7 @@
 #include <string.h>
 
 int campus_busy_pct(int, int, int, int); int campus_stay_min(int, int); int campus_walk_cu(int); int campus_run_cu(int); int campus_outside(int); int campus_again_pct(void); int campus_fear_u(void); int campus_bang_u(void); int campus_alarm_ms(void);
-int campus_folk_hp(void); int campus_bite(void); int campus_bite_ms(void); int campus_turn_ms(int); int campus_dead_ms(void); int campus_word_ms(void); int campus_served_ms(void); int campus_awake_pct(void); int campus_gold_dollars(void); int campus_gold_heat(void); int campus_gold_xp(void); int campus_gold_days(void); int campus_guard_u(void); int campus_guard_ms(int); int campus_guard_pct(int, int, int); int campus_guard_dmg(void); int campus_guard_hits(void); int campus_cross_ms(void);
+int campus_folk_hp(void); int campus_bite(void); int campus_bite_ms(void); int campus_turn_ms(int); int campus_dead_ms(void); int campus_word_ms(void); int campus_served_ms(void); int campus_awake_pct(void); int campus_gold_dollars(void); int campus_gold_heat(void); int campus_gold_xp(void); int campus_lift(int, int); int campus_lifts(void); int campus_lift_idle_ms(int); int campus_gold_days(void); int campus_guard_u(void); int campus_guard_ms(int); int campus_guard_pct(int, int, int); int campus_guard_dmg(void); int campus_guard_hits(void); int campus_cross_ms(void);
 int campus_shop_price(int); int campus_shop_heal(int); int campus_shop_shield(int); int campus_shop_awake_s(int); int campus_lift_ms(void); int campus_lift_door_ms(void); int campus_lift_near_cu(void);
 
 static unsigned mix(unsigned a, unsigned k) { a ^= k * 0x9E3779B1u; a ^= a >> 15; a *= 0x2c1b3c6du; a ^= a >> 12; a *= 0x297a2d39u; return a ^ a >> 15; }
@@ -237,27 +237,37 @@ static void guard(BigoRun *r, ServerState *s, const BigoCampus *q, float G, Camp
 }
 
 /* ---- lifts --------------------------------------------------------------------------------------------------------------------------------------------------------- */
-/* the two of them stand either side of the court: their middles in the tower's cells, and which side their gate is on */
-static const struct { float i, j; int gate; } SHAFT[CAMPUS_LIFTS] = { { 10.0f, 15.0f, 1 }, { 30.0f, 15.0f, -1 } };
+/* in banks: two rows of four either side of the Helix' court, two in every other house with a stair. Where: PARENA bigo_campus_plans, campus-lift, out of the same
+ * drawings as the shafts */
+typedef struct { int h, gate, bank; float u, v; } Shaft;
+static const Shaft *shaft_of(int k) {
+    static Shaft t[CAMPUS_LIFTS]; static int made;
+    if (!made) { made = 1; for (int m = 0; m < CAMPUS_LIFTS; m++) { const CampusHouse *h = bigo_campus_house(campus_lift(m, 0)); t[m] = (Shaft){ campus_lift(m, 0), campus_lift(m, 3), campus_lift(m, 4), h->u0 + (float)campus_lift(m, 1) * CAMPUS_CELL, h->v0 + (float)campus_lift(m, 2) * CAMPUS_CELL }; } }
+    return &t[k];
+}
 #define LIFT_HALF 3.9f
 static const BigoCampusLife *g_lift_life; static const BigoCity *g_lift_city;
 void bigo_campus_solid(const BigoCampusLife *o, const BigoCity *c) { g_lift_life = o; g_lift_city = c; }
-static void shaft(int k, float *u, float *v) { const CampusHouse *h = bigo_campus_house(CAMPUS_HELIX); *u = h->u0 + SHAFT[k].i * CAMPUS_CELL; *v = h->v0 + SHAFT[k].j * CAMPUS_CELL; }
-void bigo_campus_lift_at(int k, float *u, float *v, int *gate) { shaft(k, u, v); if (gate) *gate = SHAFT[k].gate; }
+static void shaft(int k, float *u, float *v) { *u = shaft_of(k)->u; *v = shaft_of(k)->v; }
+void bigo_campus_lift_at(int k, float *u, float *v, int *gate) { shaft(k, u, v); if (gate) *gate = shaft_of(k)->gate; }
+int bigo_campus_lift_house(int k) { return shaft_of(k)->h; }
+/* the one of its bank that (v) is before, or in: they stand wall to wall, eight units apart */
+static int nearest(int k, float v) { for (int m = 0; m < CAMPUS_LIFTS; m++) if (m != k && shaft_of(m)->bank == shaft_of(k)->bank && fabsf(v - shaft_of(m)->v) < fabsf(v - shaft_of(k)->v)) return 0; return 1; }
 static int in_shaft(int k, float u, float v, float more) { float a, b; shaft(k, &a, &b); return fabsf(u - a) < LIFT_HALF + more && fabsf(v - b) < LIFT_HALF + more; }
 void bigo_campus_solid_push(PlayerState *p, float was_y) {      /* after the walls have had their say: a lift's floor carries you, and its gate is shut where it is not */
     const BigoCampusLife *o = g_lift_life; const BigoCity *c = g_lift_city; const BigoCampus *q = o && o->on && c && c->built ? bigo_campus(c) : NULL; (void)was_y; if (!q) return;
-    float u, v, G = bigo_campus_y(c); bigo_campus_uv(q, p->x, p->z, &u, &v); const CampusHouse *h = bigo_campus_house(CAMPUS_HELIX); if (u < h->u0 || u > h->u1 || v < h->v0 || v > h->v1 || p->y > G + CAMPUS_STOREY * (float)h->hi) return;
+    float u, v, G = bigo_campus_y(c); bigo_campus_uv(q, p->x, p->z, &u, &v); int in = bigo_campus_in(u, v, 0, NULL, NULL, NULL); if (in < 0 || p->y > G + CAMPUS_STOREY * (float)bigo_campus_house(in)->hi) return;
     for (int k = 0; k < CAMPUS_LIFTS; k++) {
+        if (shaft_of(k)->h != in || !nearest(k, v)) continue;
         const CampusLift *l = &o->lift[k]; float a, b, floor_ = G + l->y, y = p->y - G; shaft(k, &a, &b);
-        float gu = a + (float)SHAFT[k].gate * 6.0f, side = (u - gu) * (float)SHAFT[k].gate; int s = (int)floorf((y + 1.5f) / CAMPUS_STOREY), open = l->at == s && l->open > 0.6f && fabsf(y - CAMPUS_STOREY * (float)s) < 2.5f;
+        float gu = a + (float)shaft_of(k)->gate * 6.0f, side = (u - gu) * (float)shaft_of(k)->gate; int s = (int)floorf((y + 1.5f) / CAMPUS_STOREY), open = l->at == s && l->open > 0.6f && fabsf(y - CAMPUS_STOREY * (float)s) < 2.5f;
         if (fabsf(v - b) < 4.9f && fabsf(side) < 1.5f && !open && y > -1.0f) {      /* the gate */
-            float to = side >= 0 ? 1.5f : -1.5f, x, z; if (l->at == s && l->open <= 0.6f && fabsf(side) < 1.5f && u != u) to = side; bigo_campus_at(q, gu + to * (float)SHAFT[k].gate, v, &x, &z); p->x = x; p->z = z; u = gu + to * (float)SHAFT[k].gate;
-            float ax, az, bx, bz; bigo_campus_at(q, 0, 0, &ax, &az); bigo_campus_at(q, 1, 0, &bx, &bz); float along = p->vx * (bx - ax) + p->vz * (bz - az); if (along * to * (float)SHAFT[k].gate < 0) { p->vx -= along * (bx - ax); p->vz -= along * (bz - az); }
+            float to = side >= 0 ? 1.5f : -1.5f, x, z; if (l->at == s && l->open <= 0.6f && fabsf(side) < 1.5f && u != u) to = side; bigo_campus_at(q, gu + to * (float)shaft_of(k)->gate, v, &x, &z); p->x = x; p->z = z; u = gu + to * (float)shaft_of(k)->gate;
+            float ax, az, bx, bz; bigo_campus_at(q, 0, 0, &ax, &az); bigo_campus_at(q, 1, 0, &bx, &bz); float along = p->vx * (bx - ax) + p->vz * (bz - az); if (along * to * (float)shaft_of(k)->gate < 0) { p->vx -= along * (bx - ax); p->vz -= along * (bz - az); }
         }
         if (!in_shaft(k, u, v, 2.0f)) continue;
         if (y > l->y - 2.0f && y < l->y + 9.0f) {      /* its own walls: the hole in the floors is no wider than it is. Out by the gate, when that is open */
-            float g = (float)SHAFT[k].gate, du = (u - a) * g, dv = v - b, most = l->open > 0.6f && l->at >= 0 ? 9.0f : 2.95f, hu = du < -2.95f ? -2.95f : du > most ? most : du, hv = dv < -2.95f ? -2.95f : dv > 2.95f ? 2.95f : dv;
+            float g = (float)shaft_of(k)->gate, du = (u - a) * g, dv = v - b, most = l->open > 0.6f && l->at >= 0 ? 9.0f : 2.95f, hu = du < -2.95f ? -2.95f : du > most ? most : du, hv = dv < -2.95f ? -2.95f : dv > 2.95f ? 2.95f : dv;
             if (hu != du || hv != dv) { float x, z; u = a + hu * g; v = b + hv; bigo_campus_at(q, u, v, &x, &z); p->x = x; p->z = z; }
         }
         if (!in_shaft(k, u, v, 0.4f)) continue;
@@ -266,15 +276,28 @@ void bigo_campus_solid_push(PlayerState *p, float was_y) {      /* after the wal
     }
 }
 int bigo_campus_lift_go(BigoRun *r, int k, int storey, unsigned now) {
-    if (k < 0 || k >= CAMPUS_LIFTS || storey < 0 || storey >= bigo_campus_house(CAMPUS_HELIX)->hi) return 0;
+    if (k < 0 || k >= CAMPUS_LIFTS || storey < 0 || storey >= bigo_campus_house(shaft_of(k)->h)->hi) return 0;
     CampusLift *l = &r->campus.lift[k]; if (l->at == storey) { l->left_ms = now; return 0; } l->to = storey; r->campus.rides++; return 1;
 }
 static void lifts(BigoRun *r, const PlayerState *p, const You *y, unsigned now, float dt) {
     BigoCampusLife *o = &r->campus; float near_ = (float)campus_lift_near_cu() * 0.01f, top = CAMPUS_STOREY * 1000.0f / (float)campus_lift_ms() * 1.7f, door = dt * 1000.0f / (float)campus_lift_door_ms(); o->riding = 0;
+    for (int k = 0; k < CAMPUS_LIFTS; k++) if (p->state != STATE_DEAD && y->h == shaft_of(k)->h && in_shaft(k, y->u, y->v, 0.0f) && nearest(k, y->v) && fabsf(y->y - o->lift[k].y) < 4.0f) o->riding = k + 1;
+    /* you are at the gates of a bank: the nearest free one of it comes, unless one is there or on its way */
+    int calls = -1, idle = 0;
+    if (!o->riding && y->h >= 0 && y->s >= 0) for (int k = 0; k < CAMPUS_LIFTS; k++) { const Shaft *q = shaft_of(k); float gu = q->u + (float)q->gate * 6.0f; if (q->h == y->h && (y->u - gu) * (float)q->gate > -1.0f && hypotf(y->u - gu, y->v - q->v) < near_) calls = q->bank; }
+    if (calls >= 0) {
+        int best = -1, comes = 0; float bd = 1e9f;
+        for (int k = 0; k < CAMPUS_LIFTS; k++) if (shaft_of(k)->bank == calls) { const CampusLift *l = &o->lift[k]; if (l->to == y->s) comes = 1; float d = fabsf(l->y - y->y) + 0.1f * fabsf(shaft_of(k)->v - y->v); if (l->at >= 0 && l->to == l->at && d < bd) { bd = d; best = k; } }
+        if (!comes && best >= 0) o->lift[best].to = y->s;
+    }
+    /* and now and then one goes by itself. Never yours, and never the last that stands open where you wait */
+    if (y->h >= 0 && !until(o->idle_ms, now)) {
+        o->idle_ms = now + (unsigned)campus_lift_idle_ms((int)(next_(o) % 100u)); int k = (int)(next_(o) % CAMPUS_LIFTS); const Shaft *q = shaft_of(k); CampusLift *l = &o->lift[k];
+        for (int m = 0; m < CAMPUS_LIFTS; m++) idle += shaft_of(m)->bank == q->bank && o->lift[m].to == l->at && o->lift[m].at == l->at;
+        int near_it = hypotf(y->u - q->u, y->v - q->v) < 13.0f && fabsf(y->y - l->y) < 8.0f; if (q->h == y->h && o->riding != k + 1 && l->at >= 0 && l->to == l->at && !near_it && (l->at != y->s || calls != q->bank || idle > 1)) l->to = (int)(next_(o) % (unsigned)bigo_campus_house(q->h)->hi);
+    }
     for (int k = 0; k < CAMPUS_LIFTS; k++) {
-        CampusLift *l = &o->lift[k]; float a, b; shaft(k, &a, &b); int in = p->state != STATE_DEAD && in_shaft(k, y->u, y->v, 0.0f) && fabsf(y->y - l->y) < 4.0f; if (in) o->riding = k + 1;
-        float gu = a + (float)SHAFT[k].gate * 6.0f, out = (y->u - gu) * (float)SHAFT[k].gate; int waits = y->h == CAMPUS_HELIX && out > -1.0f && hypotf(y->u - gu, y->v - b) < near_ && y->s >= 0, s = y->s;
-        if (waits && !in && l->at >= 0 && l->at != s && !o->riding) { l->to = s; }                        /* you are at the gate: it comes */
+        CampusLift *l = &o->lift[k];
         float want_ = CAMPUS_STOREY * (float)l->to;
         if (l->at >= 0 && l->to != l->at) { l->open -= door; if (l->open <= 0) { l->open = 0; l->at = -99; } l->v = 0; }
         else if (l->at < 0) {                                                                             /* on its way: gently off, gently in */

@@ -208,10 +208,10 @@ The same engine, city and fighting as ARCADE below, without the run: no draft, n
   treasure ($420 to $1,310, often with a gun) is the sixth thing to do. On The Men's own island being seen is two stars.
 - **NEWELL UNIVERSITY** (2026-12-26), two blocks north of your house, a gold ring on the map: a science facility that is run like a grand hotel, with
   a campus round it. Founder: "make it even better more art, more dining facilities, coffee shops, basically like a university campus". Nine houses,
-  25 floors, all of them open: the HELIX (nine storeys round an atrium with a turning DNA helix, glass lifts that work, laboratories, offices, a gaming
+  25 floors, all of them open: the HELIX (nine storeys round an atrium with a turning DNA helix, two banks of four glass lifts, laboratories, offices, a gaming
   lounge, a gallery, a room of glass), a library, a refectory, a hall with a forest and a sea in it, an observatory, a house for the arts, a student
   union. 22 counters where you can eat and drink (**E**), 25 pictures and 14 sculptures the game draws itself, students who go to lectures and to lunch by the
-  clock and run from the dead, and something under the Helix that is guarded. In a lift: **1** to **9**, or tap the panel. Lunch there is the seventh of the
+  clock and run from the dead, and something under the Helix that is guarded. Two lifts in every other house with a stair: twenty in all. In one: **1** to **9**, or tap the panel. Lunch there is the seventh of the
   THINGS TO DO. ARCADE's cities have one too. `docs2/specs/BIGO_NEWELL_UNIVERSITY.md`; `make test-bigo-campus`, `make test-bigo-campus-life`.
   Seen in the Linux client only: not on a tablet, on Windows or on a real graphics card.
 - **Your days are kept:** RUNS on the menu has a list of STORY's own; see "Every run is recorded" below.

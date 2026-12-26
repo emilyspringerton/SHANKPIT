@@ -41,19 +41,22 @@ static const float GOLD_[3] = { 1.0f, 0.80f, 0.30f };
 #define PX 40.0f
 #define PW 300.0f
 #define ROW 38.0f
-static float row_y(int s) { return 208.0f + ROW * (float)s; }
+static float row_0 = 208.0f;      /* a short panel hangs over the hero's card, not behind it */
+static float row_y(int s) { return row_0 + ROW * (float)s; }
 static int riding(const BigoRun *r) { return r && r->campus.on && r->campus.riding && r->phase == BIGO_PHASE_PLAY; }
+static int ridden(const BigoRun *r) { return bigo_campus_lift_house(r->campus.riding - 1); }      /* the house of the lift you are in */
 int bigo_campus_panel_key(const BigoRun *r, float x, float y) {      /* what is under that point: '1' + the storey */
     if (!riding(r) || x < PX - 10.0f || x > PX + PW + 10.0f) return 0;
-    for (int s = 0; s < bigo_campus_house(CAMPUS_HELIX)->hi; s++) if (y >= row_y(s) && y < row_y(s) + ROW) return '1' + s;
+    row_0 = bigo_campus_house(ridden(r))->hi <= 5 ? 372.0f : 208.0f;
+    for (int s = 0; s < bigo_campus_house(ridden(r))->hi; s++) if (y >= row_y(s) && y < row_y(s) + ROW) return '1' + s;
     return 0;
 }
 void bigo_campus_draw_panel(const BigoRun *r, unsigned now_ms) {
     if (!riding(r)) return;
-    const CampusLift *l = &r->campus.lift[r->campus.riding - 1]; int n = bigo_campus_house(CAMPUS_HELIX)->hi; char b[16]; (void)now_ms;
-    gh_panel(PX - 8.0f, row_y(0) - 10.0f, PW + 16.0f, ROW * (float)n + 52.0f); gh_text("THE HELIX", PX + 4.0f, row_y(n) + 12.0f, 2.2f, GOLD_[0], GOLD_[1], GOLD_[2]);
+    const CampusLift *l = &r->campus.lift[r->campus.riding - 1]; int at = ridden(r), n = bigo_campus_house(at)->hi; char b[16]; (void)now_ms; row_0 = n <= 5 ? 372.0f : 208.0f;
+    gh_panel(PX - 8.0f, row_y(0) - 10.0f, PW + 16.0f, ROW * (float)n + 52.0f); gh_text(campus_house_name(at), PX + 4.0f, row_y(n) + 12.0f, 2.2f, GOLD_[0], GOLD_[1], GOLD_[2]);
     for (int s = 0; s < n; s++) {
-        int there = l->at == s, going = l->to == s && !there, held = bigo_client_key_held == '1' + s; float y = row_y(s); const char *name = campus_storey_name(CAMPUS_HELIX, s);
+        int there = l->at == s, going = l->to == s && !there, held = bigo_client_key_held == '1' + s; float y = row_y(s); const char *name = campus_storey_name(at, s);
         if (there || going || held) gh_rect(PX, y + 2.0f, PW, ROW - 4.0f, there ? 0.44f : 0.24f, there ? 0.34f : 0.19f, there ? 0.10f : 0.08f, 0.9f);
         gh_rect(PX + 5.0f, y + 6.0f, 26.0f, 26.0f, GOLD_[0], GOLD_[1], GOLD_[2], 1.0f); snprintf(b, sizeof b, "%d", s + 1); gh_text_c(b, PX + 18.0f, y + 11.0f, 2.4f, 0.05f, 0.04f, 0.02f);
         gh_text(name, PX + 42.0f, y + 12.0f, gh_fit(name, 2.0f, PW - 50.0f), 1, 1, there || going ? 0.75f : 1.0f);
