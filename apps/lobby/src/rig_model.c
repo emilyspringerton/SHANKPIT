@@ -57,6 +57,10 @@ void rig_turn(RigPose *p, int bone, float yaw, float pitch) {
     if (bone < 0) return;
     float a = yaw * 0.00872665f, b = -pitch * 0.00872665f, y[4] = { 0, sinf(a), 0, cosf(a) }, x[4] = { sinf(b), 0, 0, cosf(b) }, e[4]; times(y, x, e); times(e, p->q + bone * 4, p->q + bone * 4); unit(p->q + bone * 4);
 }
+void rig_tilt(RigPose *p, int bone, float deg) {
+    if (bone < 0) return;
+    float a = -deg * 0.00872665f, z[4] = { 0, 0, sinf(a), cosf(a) }; times(z, p->q + bone * 4, p->q + bone * 4); unit(p->q + bone * 4);
+}
 void rig_sample(const RigModel *m, int clip, float deg, RigPose *p) {
     const RigClip *c = &m->clip[clip < 0 || clip >= m->clips ? 0 : clip]; float v[256], at = (deg < 0 ? deg + 360.0f : deg) / 360.0f * (float)(c->c.duration_ticks - 1); uint32_t k = at > 0 ? (uint32_t)at : 0, last = c->c.duration_ticks - 1;
     if (k > last) k = last;
@@ -93,10 +97,11 @@ void rig_draw(const RigModel *m, const RigPose *p, const RigInk *ink) {
     float skin[RIG_BONES_MAX][16]; int n = (int)m->skin.index_count;
     gpose_compute_skin_matrices(&m->skel, p->q, p->t, skin);
     gpose_skin_mesh(&m->skin, (const float (*)[16])skin, flat);
-    float a = ink->yaw * 0.0174533f, sun[3] = { 0.32f, 0.88f, 0.34f }, lx = sun[0] * cosf(a) - sun[2] * sinf(a), lz = sun[0] * sinf(a) + sun[2] * cosf(a);
+    float a = ink->yaw * 0.0174533f, sun[3] = { 0.32f, 0.88f, 0.34f }, lx = sun[0] * cosf(a) - sun[2] * sinf(a), lz = sun[0] * sinf(a) + sun[2] * cosf(a), ly = sun[1];
+    if (ink->lies != 0) { float b = ink->lies * 0.0174533f, y = ly * cosf(b) + lz * sinf(b); lz = lz * cosf(b) - ly * sinf(b); ly = y; }
     for (int i = 0; i < n; i++) {
         const float *q = flat + i * 6; int c_ = m->of[i]; const float *c0 = ink->paint[c_] ? ink->paint[c_] : m->ink[c_];
-        float up = q[3] * lx + q[4] * sun[1] + q[5] * lz, k = (0.70f + 0.34f * (up > 0 ? up : up * 0.55f)) * 1.12f * ink->dim; if (c_ == ink->glow) k = 1.25f;
+        float up = q[3] * lx + q[4] * ly + q[5] * lz, k = (0.70f + 0.34f * (up > 0 ? up : up * 0.55f)) * 1.12f * ink->dim; if (c_ == ink->glow) k = 1.25f;
         memcpy(xyz + i * 3, q, 12); for (int c = 0; c < 3; c++) { float v = c0[c] * k; v += (1.0f - v) * ink->hurt; rgb[i * 4 + c] = (unsigned char)(v > 1 ? 255 : v < 0 ? 0 : v * 255.0f); } rgb[i * 4 + 3] = 255;
     }
     glEnableClientState(GL_VERTEX_ARRAY);

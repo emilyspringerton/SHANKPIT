@@ -63,6 +63,9 @@ void bigo_rivals_set_policy(int seat, BigoRivalPolicy fn, void *user);   /* NULL
 
 /* one scientist into an empty seat, now, with their first zombies (tests, a debug view). strain 0 = by the rule. Their slot or -1 */
 int  bigo_rival_spawn_at(BigoRun *r, ServerState *s, int seat, int strain, float x, float y, float z, unsigned now_ms);
+/* one who lives at (x, z) and stays there, alone: the rock in THE CRATER. In STORY too. He is gone when you are far away. His slot or -1; anybody like that about? */
+int  bigo_rival_settle(BigoRun *r, ServerState *s, float x, float y, float z, int hp, unsigned now_ms);
+int  bigo_rivals_settled(const BigoRun *r);
 int  bigo_rival_seat_of(const BigoRun *r, int slot);   /* the seat of this body, -1 */
 const char *bigo_rival_name(const BigoRival *v);
 

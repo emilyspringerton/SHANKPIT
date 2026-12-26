@@ -298,14 +298,14 @@ void bigo_run_fx(BigoRun *r, int kind, float x0, float y0, float z0, float x1, f
     fx(r, kind, x0, y0, z0, x1, y1, z1, radius, now_ms, ms);
 }
 
-/* the ones whose fall the run counts through `alive`: 1 zombie, 2 bug, 5 enemy scientist, 6 BIG RIG, 7 THE DUCK and 8 a robot dog or a raptor (who count their own), 9 their helicopter (and it: nobody on foot can do anything about that one), 0 none of them */
+/* the ones whose fall the run counts through `alive`: 1 zombie, 2 bug, 5 enemy scientist, 6 BIG RIG, 7 THE DUCK and 8 a robot dog, a raptor or a tigershark (who count their own), 9 their helicopter (and it: nobody on foot can do anything about that one), 0 none of them */
 static int enemy_kind(const ServerState *s, int i) {
     if (i <= 0 || i >= MAX_CLIENTS) return 0;
     const PlayerState *p = &s->players[i];
     if (!p->active || p->state == STATE_DEAD || p->health <= 0) return 0;
     int role = witness_ai_role_for_player(i);
     if (role == WITNESS_AI_ROLE_HELI) return 9;
-    return role == WITNESS_AI_ROLE_ZOMBIE ? 1 : role == WITNESS_AI_ROLE_GIANT_BUG ? 2 : role == WITNESS_AI_ROLE_SCIENTIST ? 5 : role == WITNESS_AI_ROLE_RIG ? 6 : role == WITNESS_AI_ROLE_DUCK ? 7 : role == WITNESS_AI_ROLE_HOUND || role == WITNESS_AI_ROLE_RAPTOR ? 8 : 0;
+    return role == WITNESS_AI_ROLE_ZOMBIE ? 1 : role == WITNESS_AI_ROLE_GIANT_BUG ? 2 : role == WITNESS_AI_ROLE_SCIENTIST ? 5 : role == WITNESS_AI_ROLE_RIG ? 6 : role == WITNESS_AI_ROLE_DUCK ? 7 : role == WITNESS_AI_ROLE_HOUND || role == WITNESS_AI_ROLE_RAPTOR || role == WITNESS_AI_ROLE_SHARK ? 8 : 0;
 }
 int bigo_run_target_kind(const ServerState *s, int i) {
     int k = enemy_kind(s, i);
@@ -1348,7 +1348,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
     clones_tick(r, s, city, now_ms, dt, beat);
     bigo_horde_tick(r, s, now_ms);
     bigo_throw_tick(r, s, city, now_ms, dt, beat);
-    if (GOT(RIVALS)) bigo_rivals_tick(r, s, city, now_ms);
+    if (GOT(RIVALS) || bigo_rivals_settled(r)) bigo_rivals_tick(r, s, city, now_ms);
     bugs_tick(r, s, city, now_ms, dt);
     bigo_pumps_tick(r, s, city, now_ms);
     bigo_cars_tick(r, s, city, now_ms);
@@ -1361,6 +1361,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
     bigo_duck_tick(r, s, city, now_ms, dt);
     bigo_hounds_tick(r, s, city, now_ms, dt);
     bigo_raptors_tick(r, s, city, now_ms, dt);
+    bigo_sharks_tick(r, s, city, now_ms, dt);
 
     /* kills: every enemy that went down since last frame, whoever dropped it. A zombie that vanished was
        eaten by a bug, or recycled by the director far behind you: no credit. (The recycled ones used to count; from a

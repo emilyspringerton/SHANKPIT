@@ -51,6 +51,7 @@ void audio_play_squad(int kind, float gain, float sx, float sy, float sz, float 
 /* The Men's helicopter: 0 a blade going round, 1 a missile is meant for you, 2 the alarm in it as it falls */
 void audio_play_heli(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
 /* a raptor: 0 the call, 1 an answer, 2 a snarl, 3 hurt, 4 the leap, 5 the teeth, 6 a foot, 7 the end of it */
+void audio_play_shark(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);      /* a tigershark: 0 its voice, 1 hurt, 2 its jaws, 3 claws, 4 a foot, 5 the kick comes down, 6 the end of it, 7 it goes under */
 void audio_play_raptor(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
 void audio_play_cover(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
 void audio_play_hound(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);

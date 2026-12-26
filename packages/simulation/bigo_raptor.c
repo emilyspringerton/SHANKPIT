@@ -2,12 +2,13 @@
 #include "bigo_run.h"
 #include "witness_ai.h"
 #include "../world/bigo_water.h"
+#include "bigo_feel.h"
 
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 
-static BigoFeelFn g_feel = NULL;
+BIGO_FEEL(g_feel)
 void bigo_raptors_feel(BigoFeelFn fn) { g_feel = fn; }
 
 /* PARENA, generated into bigo_raptor_rules.c */
@@ -19,37 +20,14 @@ int raptor_break_u(void); int raptor_lone_flees(int alive, int size); int raptor
 int raptor_leap_min_u(void); int raptor_leap_max_u(void); int raptor_leap_ms(int); int raptor_leap_bite(int); int raptor_bite(int); int raptor_bite_cu(void); int raptor_tears(int); int raptor_grip_ms(void); int raptor_grip_pct(void);
 int raptor_other_bite(void); int raptor_part_pct(int); int raptor_reel_at(void); int raptor_wait_ms(void); int raptor_reel_ms(void); int raptor_cold_pct(void); int raptor_dead_ms(void); int raptor_call_gap_ms(void); int raptor_clip_ms(int);
 
-#define RAD 0.0174533f
 #define WIDE 1.25f         /* half of it across, for walls */
 #define TALL 4.0f
 #define CHEST 1.9f         /* how high it feels for what is ahead */
-
-static float cu(int v) { return (float)v * 0.01f; }
-static float len2(float x, float z) { return sqrtf(x * x + z * z); }
-static float wrap(float a) { while (a > 180.0f) a -= 360.0f; while (a < -180.0f) a += 360.0f; return a; }
-static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
-static int until(unsigned t, unsigned now) { return (int)(t - now); }
-static unsigned h32(unsigned v) { v ^= v >> 16; v *= 0x7feb352du; v ^= v >> 15; v *= 0x846ca68bu; return v ^ (v >> 16); }
-static float bearing(float dx, float dz) { return atan2f(dx, dz) / RAD; }
 
 float bigo_raptor_scale(void) { return cu(raptor_scale_cu()); }
 int bigo_raptors_alive(const BigoRaptors *h) { int n = 0; for (int k = 0; k < BIGO_RAPTORS_MAX; k++) n += h->one[k].state == BIGO_RAPTOR_LIVE; return n; }
 BigoRaptor *bigo_raptor_of(BigoRaptors *h, int slot) { for (int k = 0; k < BIGO_RAPTORS_MAX; k++) if (slot > 0 && h->one[k].state == BIGO_RAPTOR_LIVE && h->one[k].slot == slot) return &h->one[k]; return NULL; }
 
-/* ---- the world, by feel --------------------------------------------------------------------------------------------------------------------- */
-static int ray(float x, float y, float z, float dx, float dy, float dz, float far_, float *at, float n[3]) {
-    const float o[3] = { x, y, z }, d[3] = { dx * far_, dy * far_, dz * far_ }; float t, q[3];
-    if (!g_feel || !g_feel(o, d, &t, n ? n : q)) return 0;
-    if (at) *at = t * far_;
-    return 1;
-}
-/* what is under it: a street, a car, a roof */
-static float floor_at(const BigoCity *c, float x, float y, float z) {
-    float at, g = c && c->built ? bigo_city_ground_y(c, x, z) : 0.0f, up = y + 2.6f > g + 2.6f || !c || !c->built ? y + 2.6f : g + 2.6f;
-    if (ray(x, up, z, 0, -1, 0, 70.0f, &at, NULL)) { float f = up - at; return c && c->built && f < g ? g : f; }
-    return g;
-}
-static int wet_at(const BigoCity *c, float x, float z) { return c && c->built && !bigo_sea_dry(c, x, z); }
 /* that way, so far: 0 free, 1 something it goes over, 2 a wall, 3 the sea. at: how far; n: its face */
 static int ahead(const BigoCity *c, const BigoRaptor *d, float deg, float m, float *at, float n[3]) {
     float dx = sinf(deg * RAD), dz = cosf(deg * RAD), q[3], up;
@@ -61,17 +39,6 @@ static int ahead(const BigoCity *c, const BigoRaptor *d, float deg, float m, flo
 }
 
 /* ---- its shape, for a shot -------------------------------------------------------------------------------------------------------------------- */
-static int bar(const float *a, const float *b, float r, const float *o, const float *d, float *at) {
-    float u[3], w[3], uu = 0, ud = 0, uw = 0, dw = 0;
-    for (int i = 0; i < 3; i++) { u[i] = b[i] - a[i]; w[i] = o[i] - a[i]; uu += u[i] * u[i]; ud += u[i] * d[i]; uw += u[i] * w[i]; dw += d[i] * w[i]; }
-    float den = uu - ud * ud, s = den > 1e-6f ? (uw - ud * dw) / den : 0.5f, t, m = 0;
-    s = clampf(s, 0, 1); t = s * ud - dw; if (t < 0) return 0;
-    for (int i = 0; i < 3; i++) { float e = w[i] + d[i] * t - u[i] * s; m += e * e; }
-    if (m > r * r) return 0;
-    t -= sqrtf(r * r - m); if (t < 0) t = 0;
-    if (t >= *at) return 0;
-    *at = t; return 1;
-}
 /* f ahead of its hips, u over its feet, s to its left; as it is pitched */
 static void on(const BigoRaptor *d, float f, float u, float s, float p[3]) {
     float a = d->yaw * RAD, b = d->pitch * RAD, hip = 0.55f * bigo_raptor_scale(), h = u - hip, x = f * cosf(b) - h * sinf(b), y = f * sinf(b) + h * cosf(b);
@@ -116,18 +83,6 @@ static int put_down(BigoRun *r, ServerState *s, const BigoCity *city, float x, f
     PlayerState *p = &s->players[slot]; p->health = p->health_max = d->hp = d->max_hp = d->last_hp = raptor_hp(n); p->shield = 0;
     put_slot(d, s);
     return 1;
-}
-/* a place in the street about so far from you that way, out of your sight if there is one */
-static int corner(const ServerState *s, const BigoCity *city, unsigned roll, float deg, float m, float *x, float *z) {
-    const PlayerState *h = &s->players[0]; float y;
-    for (int t = 0; t < 40; t++) {
-        float a = (deg + (float)(h32(roll + (unsigned)t * 31u) % 1000u) * 0.001f * (float)(20 + t * 8) * (t & 1 ? 1.0f : -1.0f)) * RAD, q = m * (t < 24 ? 1.0f : 0.62f), px = h->x + sinf(a) * q, pz = h->z + cosf(a) * q;
-        if (!city || !city->built) { *x = px; *z = pz; return 1; }
-        if (!bigo_city_stand_y(city, px, pz, &y) || !bigo_city_stand_y(city, px + 4, pz, &y) || !bigo_city_stand_y(city, px - 4, pz, &y) || !bigo_city_stand_y(city, px, pz + 4, &y) || !bigo_city_stand_y(city, px, pz - 4, &y)) continue;
-        if (fabsf(y - h->y) > 45.0f || !bigo_sea_dry(city, px, pz)) continue;
-        *x = px; *z = pz; return 1;
-    }
-    return 0;
 }
 static void go(BigoRaptor *d, ServerState *s) { if (d->slot) witness_ai_despawn_body(s, d->slot); d->slot = 0; d->state = BIGO_RAPTOR_NONE; }
 static void phase(BigoRaptors *h, int to, unsigned now) { h->phase = to; h->phase_ms = now; }

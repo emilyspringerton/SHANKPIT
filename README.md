@@ -628,6 +628,11 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   (`docs2/specs/BIGO_BLACK_DUCK.md`, which spoils it): the day after THE BLACK CASE somebody at PLANK LEGAL wants a word, and then noodles, and you are driving. What
   he wants after that the game does not explain. What you carry is in CARGO on your phone (P, or its icon on a tablet). `make test-bigo-counsel`.
 
+  **Tigersharks (2026-12-26)**, the founder's model (`docs2/specs/BIGO_TIGERSHARK.md`): a shark on two legs that the enemy scientists made. Every second scientist
+  has one at his heels: a bite, claws, and a jump kick with a ring where it comes down; shoot the gills when it goes round you, side on; kill him first and nobody
+  holds it. Another lives in the sea of OLD PORT and of STORY's city: a fin round you, then nothing, then it has you. In THE CRATER, in STORY too, a scientist sits
+  on the rock and two go round him. In ARCADE the bot of `make sim-bigo` meets them; no person has yet. `make test-bigo-shark`.
+
   **Raptors (2026-12-25)**, founder: "add velociraptor enemies that start spawning after you defeat duck / they should be coordinated high speed pack hunters"
   (`docs2/specs/BIGO_RAPTORS.md`): one of THE DUCK's eggs was not a dragon's. A pack comes up all round you, one of them shows itself in front, and the ones you
   are not looking at go for you together, at 67 units a second to your 42. Over cars and barriers without slowing down, up the wall if you are on a roof; kill one

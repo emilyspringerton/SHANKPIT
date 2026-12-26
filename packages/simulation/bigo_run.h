@@ -42,6 +42,7 @@
 #include "bigo_duck.h"
 #include "bigo_hound.h"
 #include "bigo_raptor.h"
+#include "bigo_shark.h"
 #include "bigo_squad.h"
 #include "bigo_heli.h"
 #include "bigo_taxi.h"
@@ -193,6 +194,7 @@ typedef struct {
     float x, y, z, move_x, move_z; int moving; /* where they are; where they are walking */
     unsigned next_ms;                          /* an empty seat: when the next may come */
     int raised, harvested, rays, rejected;     /* what they did (tests, the simulator) */
+    int home; float home_x, home_z;            /* 1: this one has settled there (bigo_rival_settle), and does not come after you */
 } BigoRival;
 
 /* what the city makes of you, on the HUD */
@@ -304,6 +306,7 @@ typedef struct {
     BigoPumps pumps;
     BigoRig rig; unsigned rig_hit_ms;          /* the boss of the nearest parking lot (bigo_rig.h); when he last hurt you */
     BigoDuck duck; unsigned duck_hit_ms;       /* the raid boss (bigo_duck.h); when he or his last hurt you */
+    BigoSharks sharks; unsigned shark_hit_ms;     /* the scientists' tigersharks (bigo_shark.h); when one last had you */
     BigoRaptors raptors; unsigned raptor_hit_ms;  /* what hatched when THE DUCK was down (bigo_raptor.h); when one last had its teeth in you */
     BigoHounds hounds; unsigned hound_hit_ms;  /* The Men's robot dogs (bigo_hound.h); when one last had its teeth in you */
     BigoTaxi taxi;                             /* fares (bigo_taxi.h) */
@@ -354,6 +357,11 @@ int  bigo_heli_debug(BigoRun *r, ServerState *s, const BigoCity *city, float x, 
 void bigo_raptors_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt);
 float bigo_raptor_grip(const BigoRun *r, unsigned now_ms);
 void bigo_raptors_clear(BigoRun *r, ServerState *s);
+/* the tigersharks (bigo_shark.c): by bigo_run_tick; the city without them; one of them, here: sea 1 in the water, seat: 1 + whose it is, 0 nobody's. Its slot, or 0 */
+void bigo_sharks_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt);
+void bigo_sharks_clear(BigoRun *r, ServerState *s);
+void bigo_sharks_keeper_fell(BigoRun *r, int yours, unsigned now_ms);      /* the scientist of THE CRATER is dead */
+int  bigo_shark_put(BigoRun *r, ServerState *s, const BigoCity *city, float x, float z, float yaw, int sea, int seat, unsigned now_ms);
 int  bigo_raptor_debug(BigoRun *r, ServerState *s, const BigoCity *city, float x, float z, float yaw, unsigned now_ms);
 /* the dogs (bigo_hound.c): by bigo_run_tick; how much of your stride one leaves you; the street without them; one of them, here (a debug view) */
 void bigo_hounds_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt);

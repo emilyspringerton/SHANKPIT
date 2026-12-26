@@ -249,6 +249,23 @@ int bigo_rival_spawn_at(BigoRun *r, ServerState *s, int seat, int strain, float 
     return slot;
 }
 
+int bigo_rival_settle(BigoRun *r, ServerState *s, float x, float y, float z, int hp, unsigned now_ms) {
+    int seat = BIGO_RIVALS_MAX - 1; while (seat >= 0 && r->rivals[seat].slot) seat--;
+    int slot = seat < 0 ? -1 : bigo_rival_spawn_at(r, s, seat, 0, x, y, z, now_ms); if (slot <= 0) return -1;
+    BigoRival *v = &r->rivals[seat]; r->rivals_came--; v->home = 1; v->home_x = x; v->home_z = z; v->max_hp = hp; s->players[slot].health = s->players[slot].health_max = hp;
+    for (int i = 1; i < MAX_CLIENTS; i++) if (i != slot && witness_ai_zombie_owner(i) == OWNER(seat)) { r->alive[i] = 0; witness_ai_despawn_body(s, i); }
+    return slot;
+}
+int bigo_rivals_settled(const BigoRun *r) { for (int k = 0; k < BIGO_RIVALS_MAX; k++) if (r->rivals[k].slot && r->rivals[k].home) return 1; return 0; }
+/* what he does there: he stands on it, looks at you, and has his ray */
+static int stays(const BigoRival *me, const BigoRivalView *v, BigoRivalAction out[BIGO_RIVAL_ACTS]) {
+    int n = 0; float dx = v->x - me->home_x, dz = v->z - me->home_z;
+    out[n++] = (BigoRivalAction){ BIGO_ACT_SAY, v->foe == 0 && v->foe_m < 110.0f ? BIGO_PLAN_HUNT : BIGO_PLAN_ROAM, 0, 0 };
+    if (dx * dx + dz * dz > 25.0f) out[n++] = (BigoRivalAction){ BIGO_ACT_MOVE, 0, me->home_x, me->home_z };
+    if (v->can_ray && v->sees_foe && v->foe >= 0 && v->foe_m <= (float)rival_ray_m()) out[n++] = (BigoRivalAction){ BIGO_ACT_RAY, v->foe, 0, 0 };
+    return n;
+}
+
 /* a street `dist` metres from the hero; 0 = none found */
 static int street_out(const BigoRun *r, const ServerState *s, BigoCity *city, float dist, unsigned salt, float *x, float *y, float *z) {
     const PlayerState *h = &s->players[0];
@@ -273,6 +290,7 @@ void bigo_rival_fell(BigoRun *r, ServerState *s, int slot, int yours, unsigned n
     BigoRival *v = &r->rivals[seat];
     const PlayerState *p = &s->players[slot];
     v->dead_ms = now_ms ? now_ms : 1u;
+    if (v->home) bigo_sharks_keeper_fell(r, yours, now_ms);
     int n = rival_dna_drop(v->dna);
     for (int k = 0; k < n; k++) {   /* what they had harvested, round where they fell */
         float a = (float)k * 2.399f, rr = 1.5f + (float)k * 0.5f;
@@ -298,7 +316,7 @@ static void walk(BigoRival *v, PlayerState *p, const ServerState *s) {
 }
 
 void bigo_rivals_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) {
-    int secs = (int)((now_ms - r->start_ms) / 1000u), want = rival_seats(secs), sitting = 0;
+    int secs = (int)((now_ms - r->start_ms) / 1000u), want = r->story.on ? 0 : rival_seats(secs), sitting = 0;
     const PlayerState *h = &s->players[0];
     for (int k = 0; k < BIGO_RIVALS_MAX; k++) {
         BigoRival *v = &r->rivals[k];
@@ -314,7 +332,8 @@ void bigo_rivals_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_m
             }
             continue;
         }
-        sitting++;
+        sitting += !v->home;
+        if (v->home && d2_of(p->x, p->z, h->x, h->z) > (float)(rival_lost_m() * rival_lost_m())) { r->alive[v->slot] = 0; witness_ai_despawn_body(s, v->slot); memset(v, 0, sizeof *v); continue; }      /* he is at home, and you are not there */
         if (d2_of(p->x, p->z, h->x, h->z) > (float)(rival_lost_m() * rival_lost_m())) {   /* you drove off: they turn up nearer, all of them */
             float x, y, z;
             if (street_out(r, s, city, (float)rival_spawn_m() * 1.3f, now_ms ^ (unsigned)v->slot, &x, &y, &z)) {
@@ -331,7 +350,7 @@ void bigo_rivals_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_m
             v->next_think_ms = now_ms + (unsigned)rival_think_ms();
             if (bigo_rival_observe(r, s, k, now_ms, &o)) {
                 v->horde = o.horde; v->cap = o.cap;
-                int n = (g_seat[k].fn ? g_seat[k].fn : bigo_rival_brain)(&o, act, g_seat[k].user);
+                int n = v->home ? stays(v, &o, act) : (g_seat[k].fn ? g_seat[k].fn : bigo_rival_brain)(&o, act, g_seat[k].user);
                 for (int i = 0; i < n && i < BIGO_RIVAL_ACTS; i++) if (bigo_rival_act(r, s, k, &act[i], now_ms) != BIGO_ACT_OK) v->rejected++;
             }
         }

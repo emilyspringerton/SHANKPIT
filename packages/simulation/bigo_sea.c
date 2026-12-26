@@ -36,6 +36,7 @@ static const ShankpitWater *how(void) {
 static void splash(BigoRun *r, float x, float z, float size) {
     BigoSea *q = &r->sea; BigoSplash *p = &q->splash[q->splashes++ % BIGO_SPLASHES]; p->ms = r->now_ms; p->x = x; p->z = z; p->size = size;
 }
+void bigo_sea_splash(void *run, float x, float z, float size) { splash((BigoRun *)run, x, z, size); }
 int bigo_sea_dry(const BigoCity *c, float x, float z) { return !c || !c->built || !(c->coast || c->canal) || !bigo_water_at(c, x, z, NULL) || bigo_city_ground_y(c, x, z) > -1.2f; }
 float bigo_sea_y(const BigoSea *q, const BigoCity *c, float x, float z) { return q->on ? bigo_water_y(c, x, z, q->sec) : -1e9f; }
 
@@ -139,7 +140,7 @@ static void bodies(BigoRun *r, ServerState *s, const BigoCity *c, unsigned now) 
     BigoSea *q = &r->sea; float deep = (float)water_dead_cu() * 0.01f;
     for (int i = 1; i < MAX_CLIENTS; i++) {
         PlayerState *p = &s->players[i]; if (!p->active) { q->dry[i] = 0; q->wet_ms[i] = 0; continue; }
-        if (p->in_vehicle) continue;
+        if (p->in_vehicle || witness_ai_role_for_player(i) == WITNESS_AI_ROLE_SHARK) continue;      /* (it lives there) */
         float d = depth(c, p->x, p->y, p->z);
         if (d < deep) { q->wet_ms[i] = 0; if (p->on_ground) { q->dry[i] = 1; q->dry_x[i] = p->x; q->dry_z[i] = p->z; } continue; }
         if (p->state == STATE_DEAD) continue;
@@ -191,5 +192,5 @@ void bigo_sea_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsigned now) 
     cars(r, s, c, now); bodies(r, s, c, now);
     float top = bigo_water_y(c, h->x, h->z, q->sec); q->under = h->y + EYES < top - 0.05f && !h->in_vehicle;
     if (h->swims == SHANKPIT_SWIMS) { if (q->was != SHANKPIT_SWIMS) q->in_ms = now; q->swum += sqrtf(h->vx * h->vx + h->vz * h->vz); if (r->story.on && q->swum > 40.0f) r->story.did |= BIGO_DID_SWAM; }
-    q->was = h->swims;
+    q->was = q->swims = h->swims;
 }

@@ -23,7 +23,7 @@ typedef struct {
 } RigModel;
 typedef struct { float q[RIG_BONES_MAX * 4], t[RIG_BONES_MAX * 3]; } RigPose;
 typedef struct {
-    float yaw;                              /* degrees it is turned by, for the light */
+    float yaw, lies;                        /* degrees it is turned by, and tipped forward by, for the light */
     float hurt, dim;                        /* how far to white; how bright, 1 = as it is */
     int glow;                               /* an ink that needs no light, -1 none */
     const float *paint[RIG_INKS_MAX];       /* another colour for an ink, NULL = its own */
@@ -38,6 +38,7 @@ void rig_sample(const RigModel *m, int clip, float deg, RigPose *out);
 void rig_mix(const RigModel *m, RigPose *a, const RigPose *b, float k);                  /* a, k of the way to b */
 void rig_over(const RigModel *m, RigPose *a, const RigPose *b, int bone, float k);       /* the same, from `bone` outwards only */
 void rig_turn(RigPose *p, int bone, float yaw, float pitch);                            /* further, after what the clip does: yaw to its left, pitch up */
+void rig_tilt(RigPose *p, int bone, float deg);                                          /* over to its left */
 void rig_wider(RigPose *p, int bone, float k);                                          /* the same swing, k times as far */
 void rig_ink_plain(RigInk *k);
 /* at the origin, feet on y = 0, facing +z, in metres: the caller has moved, turned and scaled. State: rig_begin .. rig_end round any number of them */

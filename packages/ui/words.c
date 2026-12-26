@@ -2529,7 +2529,39 @@ char * words_page_18(int i __attribute__((unused)), int l __attribute__((unused)
     if ((i == 599)) {
     return say_in(l, "THE HELICOPTER", "EL HELICÓPTERO", "L'HÉLICOPTÈRE", "DER HUBSCHRAUBER", "O HELICÓPTERO", "直升机", "直升機", "ヘリコプター", "헬리콥터", "เฮลิคอปเตอร์", "TRỰC THĂNG", "HELIKOPTER", "हेलिकॉप्टर");
     } else {
+    if ((i == 600)) {
+    return say_in(l, "TIGERSHARK", "TIBURÓN TIGRE", "REQUIN-TIGRE", "TIGERHAI", "TUBARÃO-TIGRE", "虎鲨", "虎鯊", "イタチザメ", "뱀상어", "ฉลามเสือ", "CÁ MẬP HỔ", "HIU MACAN", "टाइगर शार्क");
+    } else {
+    if ((i == 601)) {
+    return say_in(l, "HE BROUGHT A SHARK", "HA TRAÍDO UN TIBURÓN", "IL A AMENÉ UN REQUIN", "ER HAT EINEN HAI MITGEBRACHT", "ELE TROUXE UM TUBARÃO", "他带来了一条鲨鱼", "他帶來了一條鯊魚", "サメを連れてきた", "상어를 데려왔다", "เขาพาฉลามมาด้วย", "HẮN MANG THEO MỘT CON CÁ MẬP", "DIA MEMBAWA SEEKOR HIU", "वह एक शार्क लाया है");
+    } else {
+    if ((i == 602)) {
+    return say_in(l, "ITS GILLS ARE SOFT", "SUS BRANQUIAS SON BLANDAS", "SES BRANCHIES SONT FRAGILES", "SEINE KIEMEN SIND WEICH", "SUAS GUELRAS SÃO MOLES", "它的鳃很软", "牠的鰓很軟", "エラが弱点だ", "아가미가 약점이다", "เหงือกของมันอ่อน", "MANG CỦA NÓ MỀM", "INSANGNYA LUNAK", "उसके गलफड़े नरम हैं");
+    } else {
+    if ((i == 603)) {
+    return say_in(l, "NOBODY HOLDS THE SHARK NOW", "YA NADIE SUJETA AL TIBURÓN", "PLUS PERSONNE NE RETIENT LE REQUIN", "NIEMAND HÄLT DEN HAI MEHR", "NINGUÉM MAIS SEGURA O TUBARÃO", "现在没人管得住鲨鱼了", "現在沒人管得住鯊魚了", "もう誰もサメを止められない", "이제 아무도 상어를 막지 못한다", "ไม่มีใครคุมฉลามได้แล้ว", "KHÔNG AI GIỮ CON CÁ MẬP NỮA", "TAK ADA LAGI YANG MENAHAN HIU ITU", "अब शार्क को कोई नहीं रोकता");
+    } else {
+    if ((i == 604)) {
+    return say_in(l, "SOMETHING IS IN THE WATER", "HAY ALGO EN EL AGUA", "IL Y A QUELQUE CHOSE DANS L'EAU", "DA IST ETWAS IM WASSER", "HÁ ALGO NA ÁGUA", "水里有东西", "水裡有東西", "水の中に何かいる", "물속에 무언가 있다", "มีบางอย่างอยู่ในน้ำ", "CÓ GÌ ĐÓ DƯỚI NƯỚC", "ADA SESUATU DI DALAM AIR", "पानी में कुछ है");
+    } else {
+    if ((i == 605)) {
+    return say_in(l, "THE SHARK IS DEAD", "EL TIBURÓN HA MUERTO", "LE REQUIN EST MORT", "DER HAI IST TOT", "O TUBARÃO MORREU", "鲨鱼死了", "鯊魚死了", "サメは死んだ", "상어가 죽었다", "ฉลามตายแล้ว", "CON CÁ MẬP ĐÃ CHẾT", "HIU ITU MATI", "शार्क मर गई");
+    } else {
+    if ((i == 606)) {
+    return say_in(l, "TAKEN BY THE SHARK", "TE LLEVÓ EL TIBURÓN", "EMPORTÉ PAR LE REQUIN", "VOM HAI GEHOLT", "LEVADO PELO TUBARÃO", "被鲨鱼拖走了", "被鯊魚拖走了", "サメにやられた", "상어에게 당했다", "ถูกฉลามเอาตัวไป", "BỊ CÁ MẬP LÔI ĐI", "DISERET HIU", "शार्क ले गई");
+    } else {
+    if ((i == 607)) {
+    return say_in(l, "THIS IS WHERE THEY ARE MADE", "AQUÍ ES DONDE LOS HACEN", "C'EST ICI QU'ON LES FABRIQUE", "HIER WERDEN SIE GEMACHT", "É AQUI QUE ELES SÃO FEITOS", "它们就是在这里造出来的", "牠們就是在這裡造出來的", "ここで造られている", "놈들이 만들어지는 곳이다", "ที่นี่คือที่ที่พวกมันถูกสร้าง", "ĐÂY LÀ NƠI CHÚNG ĐƯỢC TẠO RA", "DI SINILAH MEREKA DIBUAT", "वे यहीं बनाए जाते हैं");
+    } else {
     return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -2557,7 +2589,7 @@ char * words_page_18(int i __attribute__((unused)), int l __attribute__((unused)
 }
 
 int words_count(void) {
-    return 600;
+    return 608;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {

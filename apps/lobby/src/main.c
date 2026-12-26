@@ -103,6 +103,7 @@ static int hud_own(void);   /* PLAY or APOCALYPSE_CITY is on and draws its own H
 #include "../../../packages/simulation/bigo_rivals.h"
 #include "bigo_music.h"
 #include "../../../packages/simulation/bigo_tape.h"   /* every BIG_O run is recorded, and can be watched again */
+#include "bigo_shark_draw.h"
 #include "bigo_scientist_draw.h"
 #include "bigo_client.h"
 #include "bigo_duck_draw.h"
@@ -5093,13 +5094,19 @@ static int bigo_body_ray(const PlayerState *t, float ox, float oy, float oz, flo
     if (!g_bigo_active || l < 0.001f) return 0;
     BigoHound *dog = bigo_hound_of(&g_bigo.hounds, (int)(t - local_state.players));
     BigoRaptor *claws = dog ? NULL : bigo_raptor_of(&g_bigo.raptors, (int)(t - local_state.players));
+    BigoShark *shark = dog || claws ? NULL : bigo_shark_of(&g_bigo.sharks, (int)(t - local_state.players));
     int air = g_bigo.heli.slot && t == &local_state.players[g_bigo.heli.slot];
-    if (!dog && !claws && !air && t != &local_state.players[g_bigo.rig.slot]) return 0;
+    if (!dog && !claws && !shark && !air && t != &local_state.players[g_bigo.rig.slot]) return 0;
     dx /= l; dy /= l; dz /= l;                          /* a spread shot's direction is a little long */
     if (air) {
         int part = bigo_heli_ray(&g_bigo.heli, ox, oy, oz, dx, dy, dz, 420.0f, &at);
         if (!part || trace_map(ox, oy, oz, ox + dx * at, oy + dy * at, oz + dz * at, &hx, &hy, &hz, &nx, &ny, &nz)) return 0;
         *dist = at; return part == 2 ? 2 : 1;
+    }
+    if (shark) {      /* its gills, its back, and what is between */
+        int part = bigo_shark_ray(shark, ox, oy, oz, dx, dy, dz, 420.0f, &at);
+        if (!part || trace_map(ox, oy, oz, ox + dx * at, oy + dy * at, oz + dz * at, &hx, &hy, &hz, &nx, &ny, &nz)) return 0;
+        *dist = at; shark->hit_part = part; return part == 3 ? 2 : 1;
     }
     if (claws) {
         int part = bigo_raptor_ray(claws, ox, oy, oz, dx, dy, dz, 420.0f, &at);
@@ -5292,7 +5299,7 @@ static int lobby_start_bigo_city(unsigned seed, int story) {
     g_bigo_active = 1;
     phys_set_vehicle_bump_fn(bigo_bump_hook);     /* the cars ride over what they knocked down */
     bigo_sea_begin(&g_bigo, &g_bigo_city); phys_set_water_hook(bigo_sea_body); phys_set_boat_hook(bigo_sea_boat);
-    bigo_cars_solid(&g_bigo, &local_state); phys_set_solid_hooks(bigo_cars_solid_ray, bigo_cars_solid_push); witness_ai_set_solid_hook(bigo_cars_solid_ray); witness_ai_set_hide(cover_for_men()); bigo_raptors_feel(phys_solid_ray); bigo_squad_feel(phys_solid_ray); bigo_heli_feel(phys_solid_ray);      /* a parked car is a thing like any other */
+    bigo_cars_solid(&g_bigo, &local_state); phys_set_solid_hooks(bigo_cars_solid_ray, bigo_cars_solid_push); witness_ai_set_solid_hook(bigo_cars_solid_ray); witness_ai_set_hide(cover_for_men()); bigo_raptors_feel(phys_solid_ray); bigo_sharks_feel(phys_solid_ray); bigo_squad_feel(phys_solid_ray); bigo_heli_feel(phys_solid_ray);      /* a parked car is a thing like any other */
     witness_ai_set_floor_hook(bigo_floor_hook);   /* the director spawns on the terraced streets, not at y = 0 */
     witness_ai_set_route_hook(bigo_route_hook);   /* ...and the horde comes along them, up the ramps */
     witness_ai_set_kill_memory_ms((unsigned)bigo_director_kill_memory_ms());   /* a cleared street refills: waves */
@@ -5428,6 +5435,26 @@ static void bigo_frame_heard(unsigned now_ms, int shots_were, int packs_were) {
         if (g->state == HELI_FALLS && state != HELI_FALLS && state) audio_play_heli(2, 1.0f, g->x, g->y, g->z, lp->x, lp->y, lp->z, ly);
         if (g->rounds != rounds && (g->rounds & 1)) audio_play_weapon(WPN_AR, lp->x + (g->x - lp->x) * 0.6f, lp->y + (g->y - lp->y) * 0.6f, lp->z + (g->z - lp->z) * 0.6f, lp->x, lp->y, lp->z, ly);
         left = g->launched; state = g->state; rounds = g->rounds;
+    }
+    {   /* tigersharks: its voice, hurt, its jaws, claws, feet, the kick coming down, the end of one; in the water, going under */
+        static int was[BIGO_SHARKS_MAX][8]; static unsigned foot_ms; const PlayerState *lp = &local_state.players[0];
+        for (int k = 0; k < BIGO_SHARKS_MAX; k++) {
+            const BigoShark *d = &g_bigo.sharks.one[k]; const int now[8] = { d->roars, d->hurts, d->bites + d->rams, d->claws, d->steps, d->slams, d->state, d->dives };
+            #define FANG(what, gain) audio_play_shark(what, gain, d->x, d->y + 4.0f, d->z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f)
+            if (d->state) {
+                float dx = d->x - lp->x, dz = d->z - lp->z, m = dx * dx + dz * dz;
+                if (now[0] == was[k][0] + 1) FANG(0, 1.0f);
+                if (now[1] == was[k][1] + 1 && now[1] % 4 == 1) FANG(1, 0.8f);
+                if (now[2] == was[k][2] + 1) FANG(2, 1.0f);
+                if (now[3] == was[k][3] + 1) FANG(3, 0.9f);
+                if (now[4] > was[k][4] && now[4] < was[k][4] + 5 && m < 70.0f * 70.0f && now_ms - foot_ms > 60u) { foot_ms = now_ms; FANG(4, 0.35f + 0.5f * (d->v > 60.0f ? 1.0f : d->v / 60.0f)); }
+                if (now[5] == was[k][5] + 1) FANG(5, 1.0f);
+                if (now[6] == BIGO_SHARK_DEAD && was[k][6] == BIGO_SHARK_LIVE) FANG(6, 1.0f);
+                if (now[7] == was[k][7] + 1) FANG(7, 1.0f);
+            }
+            #undef FANG
+            memcpy(was[k], now, sizeof now);
+        }
     }
     {   /* raptors: the call and the answer, a snarl, claws on the street, the leap, the teeth, and the end of one */
         static int was[BIGO_RAPTORS_MAX][7]; static unsigned foot_ms, answer_ms; static int answer;
@@ -5655,6 +5682,30 @@ static void bigo_frame(unsigned now_ms) {
                     float o[3] = { me->x, me->y + 4.0f, me->z }, q[3] = { -sinf(me->yaw * 0.0174533f) * 60.0f, 0, -cosf(me->yaw * 0.0174533f) * 60.0f }, t = 1, nn[3]; if (!phys_solid_ray(o, q, &t, nn)) continue;
                     d->x = o[0] + q[0] * t + nn[0] * 2.3f; d->z = o[2] + q[2] * t + nn[2] * 2.3f; d->y = bigo_city_ground_y(&g_bigo_city, d->x, d->z) + fmodf(s * 7.0f, 14.0f); d->yaw = atan2f(-nn[0], -nn[2]) * 57.29578f; d->clip = d->was_clip = RAPTOR_CLIP_CLIMB; d->phase = fmodf(s * 1.4f, 1.0f) * 360.0f; d->move = RAPTOR_CLIMBS; d->pitch = d->lean = 0;
                 }
+            }
+        }
+    }
+    /* SHANKPIT_BIGO_SHARK (a debug view, you do not die, nobody else about): 1 one that is nobody's, at you; 2 one stands there and goes through its clips; 3 one is hung in the air before you
+       and swims; 4 a scientist with his, up the street; 5 the sea's: you are put into deep water, if this city has any; 6 it kicks, and kicks. When it is dead, another. _LOOK=1: you look at it */
+    {
+        const char *es = getenv("SHANKPIT_BIGO_SHARK"), *el = getenv("SHANKPIT_BIGO_SHARK_LOOK");
+        if (es && g_bigo.phase == BIGO_PHASE_PLAY && !g_tape.on) {
+            PlayerState *me = &local_state.players[0]; BigoSharks *h = &g_bigo.sharks; int w = atoi(es), any = 0; unsigned now = SDL_GetTicks(); static unsigned next = 0; static int sunk = 0; float s = (float)(now % 100000u) * 0.001f, fx = -sinf(me->yaw * 0.0174533f), fz = -cosf(me->yaw * 0.0174533f);
+            me->health = 100; if (w != 5) me->shield = 100; bigo_hounds_keep_in(1); g_bigo.next_men_ms = now + 60000u; g_bigo.xp = 0;
+            for (int i = 1; i < MAX_CLIENTS; i++) { int role = witness_ai_role_for_player(i); if (local_state.players[i].active && role != WITNESS_AI_ROLE_SHARK && role != WITNESS_AI_ROLE_SCIENTIST && role != WITNESS_AI_ROLE_NONE) witness_ai_despawn_body(&local_state, i); }
+            for (int k = 0; k < BIGO_SHARKS_MAX; k++) any |= h->one[k].state;
+            if (w == 5 && !sunk) { sunk = 1; int coast = bigo_coast(&g_bigo_city); if (coast != BIGO_NO_COAST) { for (int i = 0; i < 500 && bigo_city_ground_y(&g_bigo_city, me->x, me->z) > -18.0f; i++) me->x += 6.0f; me->y = -1.5f; me->vx = me->vy = me->vz = 0; } }
+            if (!any && now > next && w != 5) {
+                next = now + 2500u;
+                if (w == 4) { float x = me->x + fx * 60.0f, z = me->z + fz * 60.0f; if (!g_bigo.rivals[0].slot) { bigo_rivals_set_policy(0, bigo_castshow_still, NULL); bigo_rival_spawn_at(&g_bigo, &local_state, 0, 3, x, bigo_city_ground_y(&g_bigo_city, x, z), z, now); } bigo_shark_put(&g_bigo, &local_state, &g_bigo_city, me->x + fx * 52.0f, me->z + fz * 52.0f, me->yaw, 0, 1, now); }
+                else bigo_shark_put(&g_bigo, &local_state, &g_bigo_city, me->x + fx * (w == 1 || w == 6 ? 40.0f : 15.0f), me->z + fz * (w == 1 || w == 6 ? 40.0f : 15.0f), me->yaw, 0, 0, now);
+            }
+            for (int k = 0; k < BIGO_SHARKS_MAX; k++) if (h->one[k].state == BIGO_SHARK_LIVE) {
+                BigoShark *d = &h->one[k];
+                if (w == 2) { int c = (int)(s / 2.0f) % SHARK_CLIPS; d->act = SHARK_HEEL; d->move = SHARK_FEET; d->clip = d->was_clip = c; d->mix = 1.0f; d->phase = fmodf(s, 2.0f) * 178.0f; d->v = 0; d->look = d->nod = 0; d->x = me->x + fx * 15.0f; d->z = me->z + fz * 15.0f; d->yaw = me->yaw + 40.0f; d->y = bigo_city_ground_y(&g_bigo_city, d->x, d->z); }
+                if (w == 3) { d->act = SHARK_CIRCLES; d->move = SHARK_SWIMS; d->prone = 1.0f; d->clip = d->was_clip = 0; d->mix = 1.0f; d->phase = fmodf(s, 4.0f) * 89.0f; d->v = 40; d->lean = 0; d->pitch = 0; d->under = 0; d->x = me->x + fx * 17.0f; d->z = me->z + fz * 17.0f; d->yaw = me->yaw + 90.0f + s * 30.0f; d->y = me->y - 0.5f; }
+                if (w == 6 && d->move == SHARK_FEET && d->act != SHARK_HEEL && hypotf(d->x - me->x, d->z - me->z) < 22.0f) { d->x = me->x + fx * 34.0f; d->z = me->z + fz * 34.0f; d->y = bigo_city_ground_y(&g_bigo_city, d->x, d->z); d->yaw = me->yaw; d->v = 0; d->act = SHARK_CHARGE; d->kick_ms = now; }
+                if (el && w != 2 && w != 3) { cam_yaw = me->yaw = atan2f(-(d->x - me->x), -(d->z - me->z)) * 57.29578f; cam_pitch = me->pitch = atan2f(d->y + (d->move == SHARK_SWIMS ? 4.0f : 5.0f) - me->y - 2.6f, hypotf(d->x - me->x, d->z - me->z)) * 57.29578f; }
             }
         }
     }
@@ -12085,6 +12136,7 @@ void draw_player_3rd(PlayerState *p) {
     if (g_bigo_active && witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_HOUND) return; /* a robot dog: bigo_hound_draw.c */
     if (g_bigo_active && witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_RAPTOR) return; /* bigo_raptor_draw.c */
     if (g_bigo_active && witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_HELI) return; /* bigo_heli_draw.c */
+    if (g_bigo_active && witness_ai_role_for_player(p->id) == WITNESS_AI_ROLE_SHARK) return; /* bigo_shark_draw.c */
     if (g_bigo_active && p->id > 0 && p->id < MAX_CLIENTS && g_bigo.duck.whelp[p->id]) {     /* and what hatched */
         int dead = p->state == STATE_DEAD, mode = dead ? 0 : outline_mode_for(p, WITNESS_AI_ROLE_ZOMBIE);
         float em = env_outline_emissive_scale(), rim[4] = { em, (mode == 2 ? 0.12f : 0.62f) * em, 0.06f * em, mode ? 1.0f : 0.0f };
@@ -18923,7 +18975,7 @@ void draw_scene(PlayerState *render_p) {
     draw_shield_packs(render_p, now_ms);
     draw_shield_bubbles(render_p, now_ms);
     shard_step_and_draw(now_ms);
-    if (city_here()) { city_water_draw(&world_lighting, g_bigo.now_ms); city_water_beams(&world_lighting); city_isles_glow(&world_lighting); }      /* what stands in the water is drawn: now the water over it */
+    if (city_here()) { city_water_draw(&world_lighting, g_bigo.now_ms); bigo_sharks_draw_wake(&g_bigo, &g_bigo_city); city_water_beams(&world_lighting); city_isles_glow(&world_lighting); }      /* what stands in the water is drawn: now the water over it */
     /* Ground fog LAST in the world pass: it is the nearest thing to the camera and it must be faded
      * by the distance fog still being on, not after it has been switched off. */
     if (weather_fog) draw_ground_fog(render_p, &g_env, now_ms);

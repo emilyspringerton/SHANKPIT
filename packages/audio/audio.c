@@ -22,7 +22,7 @@
 #define NUM_CHANNELS   2        /* stereo */
 #define BUFFER_FRAMES  512
 
-#define MAX_SOUNDS     93       /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
+#define MAX_SOUNDS     101      /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
 #define MAX_MIX        16       /* simultaneous effect voices */
 #define MAX_CLIP_VOICES 4       /* spoken clips (TYLER VO) have their own pool, never stolen by effects */
 #define NUM_VOICES     (MAX_MIX + MAX_CLIP_VOICES)
@@ -963,6 +963,15 @@ void audio_init(void) {
         c = synth_kick(96.0f, 42.0f, 0.10f, 0.80f); d = synth_swish(0.11f, 0.30f); g_snd[90] = synth_layer(&c, &d); free(c.buf); free(d.buf);
         c = synth_tone(1180.0f, 0.26f, 0.22f, 7.0f); d = synth_tone(1570.0f, 0.26f, 0.18f, 9.0f); g_snd[91] = synth_layer(&c, &d); free(c.buf); free(d.buf);
         c = synth_whistle(1.6f, 0.30f); d = synth_servo(1.8f, 520.0f, 90.0f, 0.55f, 0.0f, 300.0f, 0.60f); g_snd[92] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        /* a tigershark: its voice, hurt, jaws, claws, a foot, the kick coming down, the end of one, and something under the water */
+        c = synth_screech(0.85f, 74.0f, 118.0f, 58.0f, 0.30f, 23.0f, 0.92f, 0.70f, 0.80f); d = synth_kick(82.0f, 38.0f, 0.50f, 0.50f); g_snd[93] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        g_snd[94] = synth_screech(0.30f, 260.0f, 330.0f, 120.0f, 0.18f, 40.0f, 0.80f, 0.60f, 0.62f);
+        c = synth_kick(260.0f, 70.0f, 0.09f, 0.95f); d = synth_tone(1450.0f, 0.05f, 0.30f, 70.0f); g_snd[95] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_swish(0.26f, 0.60f); d = synth_noise(0.10f, 0.34f, 34.0f); g_snd[96] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_kick(110.0f, 46.0f, 0.11f, 0.80f); d = synth_noise(0.05f, 0.16f, 50.0f); g_snd[97] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_kick(120.0f, 30.0f, 0.42f, 1.05f); d = synth_noise(0.40f, 0.60f, 10.0f); g_snd[98] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        g_snd[99] = synth_screech(1.30f, 210.0f, 240.0f, 48.0f, 0.10f, 26.0f, 0.85f, 0.65f, 0.72f);
+        c = synth_kick(58.0f, 34.0f, 0.60f, 0.80f); d = synth_water(0.70f, 0.30f, 0.12f, 5, 1); g_snd[100] = synth_layer(&c, &d); free(c.buf); free(d.buf);
     }
 
     {
@@ -1140,6 +1149,13 @@ void audio_play_raptor(int kind, float gain, float sx, float sy, float sz, float
     float lgain, rgain, k = kind < 2 ? 0.55f : 1.0f;   /* a call is for the others, and they are a long way off */
     spatial_gains(lx + (sx - lx) * k, ly + (sy - ly) * k, lz + (sz - lz) * k, lx, ly, lz, lyaw, &lgain, &rgain);
     play_sound(71 + kind, lgain * gain, rgain * gain);
+}
+
+void audio_play_shark(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {
+    if (!g_dev || !g_mutex || kind < 0 || kind > 7) return;
+    float lgain, rgain, k = kind == 0 || kind == 7 ? 0.6f : 1.0f;
+    spatial_gains(lx + (sx - lx) * k, ly + (sy - ly) * k, lz + (sz - lz) * k, lx, ly, lz, lyaw, &lgain, &rgain);
+    play_sound(93 + kind, lgain * gain, rgain * gain);
 }
 
 void audio_play_radio(int what, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {

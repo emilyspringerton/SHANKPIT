@@ -9,6 +9,7 @@
 #include "bigo_duck_draw.h"
 #include "bigo_hound_draw.h"
 #include "bigo_raptor_draw.h"
+#include "bigo_shark_draw.h"
 #include "bigo_squad_draw.h"
 #include "bigo_heli_draw.h"
 #include "bigo_taxi_draw.h"
@@ -447,6 +448,7 @@ void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float
     bigo_duck_draw(r, hx, hy, hz, now_ms);
     bigo_hounds_draw(r, now_ms);
     bigo_raptors_draw(r, now_ms);
+    bigo_sharks_draw(r, now_ms); bigo_sharks_draw_ground(r, now_ms);
     if (g_draw_state) bigo_squad_draw(r, g_draw_state, c, now_ms);
     bigo_heli_draw(&r->heli, now_ms); { int ph = g_draw_state ? (int)day_night_clock_phase(&g_draw_state->story_clock) : 1; bigo_heli_draw_air(&r->heli, c, ph == 3 ? 1.0f : ph == 1 ? 0.0f : 0.45f, now_ms); }
     /* the pack's shots and the ultimates */
@@ -920,6 +922,20 @@ static void draw_raptor_marks(const BigoRun *r, const PlayerState *h) {
         glDisable(GL_TEXTURE_2D); glEnable(GL_BLEND); glColor4f(1.0f, 0.62f - 0.50f * k_, 0.12f, 0.40f + 0.5f * k_); glBegin(GL_TRIANGLES); glVertex2f(x + ux * 20, y + uy * 20); glVertex2f(x + uy * w, y - ux * w); glVertex2f(x - uy * w, y + ux * w); glEnd();
     }
 }
+/* how much of a tigershark there is, while it is at you: a small bar; and in the water, which side of you it is */
+static void draw_shark_marks(const BigoRun *r, const PlayerState *h, unsigned now_ms) {
+    int row = 0, in = r->sea.swims == 2 || h->in_vehicle, titled = now_ms - r->start_ms < 4200u || (r->isles.at && now_ms - r->isles.at_ms < 3900u);      /* (a name stands there then) */
+    for (int k = 0; k < BIGO_SHARKS_MAX; k++) {
+        const BigoShark *d = &r->sharks.one[k]; if (d->state != BIGO_SHARK_LIVE) continue;
+        float dx = d->x - h->x, dz = d->z - h->z, m = sqrtf(dx * dx + dz * dz), a = atan2f(dx, dz) * 57.29578f - h->yaw - 180.0f; while (a > 180) a -= 360; while (a < -180) a += 360;
+        int at = d->act == SHARK_CHARGE || d->act == SHARK_PROWL || (d->act >= SHARK_COMES && in); if (!at || m > 130.0f) continue;
+        float f = d->max_hp > 0 ? (float)d->hp / (float)d->max_hp : 0, y = 612.0f - 26.0f * (float)row++, hit = d->hurt_ms && now_ms - d->hurt_ms < 90u ? 0.35f : 0.0f;
+        if (!titled) { rect2d(470, y, 340, 9, 0.0f, 0.0f, 0.0f, 0.72f); rect2d(472, y + 2, 336.0f * (f < 0 ? 0 : f), 5, 0.40f + hit, 0.66f + hit, 0.74f + hit, 0.96f); text2d_c("TIGERSHARK", 640, y + 12, 1.3f, 0.80f, 0.92f, 0.96f); }
+        if (fabsf(a) < 38.0f || m > 80.0f) continue;
+        float t = -a * 0.0174533f, x = 640 + sinf(t) * 214.0f, yy = 360 + cosf(t) * 214.0f, ux = sinf(t), uy = cosf(t), k_ = 1.0f - m / 80.0f, w = 17.0f + 12.0f * k_;
+        glDisable(GL_TEXTURE_2D); glEnable(GL_BLEND); glColor4f(0.35f + 0.65f * k_, 0.80f - 0.62f * k_, 0.92f - 0.80f * k_, 0.45f + 0.5f * k_); glBegin(GL_TRIANGLES); glVertex2f(x + ux * 24, yy + uy * 24); glVertex2f(x + uy * w, yy - ux * w); glVertex2f(x - uy * w, yy + ux * w); glEnd();
+    }
+}
 /* something of theirs lies near you, or is on its way: which side, whether you look that way or not, and how long it still has */
 int squad_nade_u(void); int squad_nade_fuse_ms(void); int squad_say_ms(void); int squad_hear_u(void); int squad_aim_ms(void);
 static void mark_round(const PlayerState *h, float x, float z, float *sx, float *sy, float *ux, float *uy, float rad) {
@@ -1109,6 +1125,10 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
             int hot = d->act == RAPTOR_CHARGE || d->act == RAPTOR_BAIT, heard = d->call_ms && now_ms - d->call_ms < 1400u, hurt = d->hurt_ms && now_ms - d->hurt_ms < 900u; if (!hot && !heard && !hurt) continue;
             gh_map_dot(d->x, d->z, 4.6f, 0.06f, 0.10f, 0.04f, 1); gh_map_dot(d->x, d->z, 3.0f, d->act == RAPTOR_CHARGE ? 1.0f : 0.62f, d->act == RAPTOR_CHARGE ? 0.35f : 0.95f, 0.12f, 1);
         }
+        for (int k = 0; k < BIGO_SHARKS_MAX; k++) {      /* a tigershark; the sea's only while its fin shows */
+            const BigoShark *d = &r->sharks.one[k]; if (d->state != BIGO_SHARK_LIVE || (d->move == SHARK_SWIMS && d->under > 2.6f)) continue;
+            gh_map_dot(d->x, d->z, 5.4f, 0.03f, 0.06f, 0.08f, 1); gh_map_dot(d->x, d->z, 3.6f, d->act == SHARK_HEEL ? 0.45f : 1.0f, d->act == SHARK_HEEL ? 0.78f : 0.30f, d->act == SHARK_HEEL ? 0.90f : 0.22f, 1);
+        }
         if (bigo_heli_up(&r->heli)) { float w = 5.0f + 1.6f * ((now_ms / 260u) & 1u); gh_map_dot(r->heli.x, r->heli.z, w + 1.8f, 0.02f, 0.02f, 0.03f, 1); gh_map_dot(r->heli.x, r->heli.z, w, 1.0f, 0.45f, 0.15f, 1); }
         if (bigo_duck_fighting(&r->duck)) { gh_map_dot(r->duck.x, r->duck.z, 7.0f, 0.10f, 0.10f, 0.14f, 1); gh_map_dot(r->duck.x, r->duck.z, 4.6f, 0.97f, 0.96f, 0.92f, 1); }
         if (r->duck.blade) { float cr, cg, cb; bigo_blade_rgb(r->duck.blade, &cr, &cg, &cb); gh_map_dot(r->duck.chair_x, r->duck.chair_z, 5.0f, cr, cg, cb, 1); }
@@ -1188,12 +1208,12 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
     }
     if (r->hounds.grip_ms && (int)(r->hounds.grip_ms - now_ms) > 0) text2d_c("IT HAS YOU BY THE LEG", 640, 430, 2.4f, 1.0f, 0.32f, 0.26f);
     if (r->raptors.grip_ms && (int)(r->raptors.grip_ms - now_ms) > 0) text2d_c("IT IS ON YOU", 640, 430, 2.4f, 1.0f, 0.32f, 0.26f);
-    if (r->phase == BIGO_PHASE_PLAY) { draw_raptor_marks(r, hero); draw_squad_marks(r, hero, now_ms); draw_aim_marks(r, s, hero, now_ms); }
+    if (r->phase == BIGO_PHASE_PLAY) { draw_raptor_marks(r, hero); draw_shark_marks(r, hero, now_ms); draw_squad_marks(r, hero, now_ms); draw_aim_marks(r, s, hero, now_ms); }
     if (now_ms < r->will_until_ms) text2d_c("UNBREAKABLE", 640, 470, 2.0f, 1.0f, 0.95f, 0.6f);
     if (r->phase == BIGO_PHASE_DEAD && story) bigo_story_draw_dead(r, now_ms);
     else if (r->phase == BIGO_PHASE_DEAD) {
         rect2d(0, 0, 1280, 720, 0.12f, 0.0f, 0.0f, 0.6f);
-        text2d_c(r->heli_hit_ms && r->end_ms - r->heli_hit_ms < 700u ? "SHOT FROM THE AIR" : r->raptor_hit_ms && r->end_ms - r->raptor_hit_ms < 700u ? "THE PACK GOT YOU" : r->hound_hit_ms && r->end_ms - r->hound_hit_ms < 700u ? "RUN DOWN BY THEIR DOGS" : r->duck_hit_ms && r->end_ms - r->duck_hit_ms < 1200u ? "THE DUCK TAKES THE DAY" : r->rig_hit_ms && r->end_ms - r->rig_hit_ms < 1200u ? "FLATTENED BY BIG RIG" : r->hp_men ? "SILENCED BY THE MEN" : "THE CITY TOOK YOU", 640, 520, 4.5f, 1.0f, 0.35f, 0.3f);
+        text2d_c(r->heli_hit_ms && r->end_ms - r->heli_hit_ms < 700u ? "SHOT FROM THE AIR" : r->shark_hit_ms && r->end_ms - r->shark_hit_ms < 700u ? "TAKEN BY THE SHARK" : r->raptor_hit_ms && r->end_ms - r->raptor_hit_ms < 700u ? "THE PACK GOT YOU" : r->hound_hit_ms && r->end_ms - r->hound_hit_ms < 700u ? "RUN DOWN BY THEIR DOGS" : r->duck_hit_ms && r->end_ms - r->duck_hit_ms < 1200u ? "THE DUCK TAKES THE DAY" : r->rig_hit_ms && r->end_ms - r->rig_hit_ms < 1200u ? "FLATTENED BY BIG RIG" : r->hp_men ? "SILENCED BY THE MEN" : "THE CITY TOOK YOU", 640, 520, 4.5f, 1.0f, 0.35f, 0.3f);
         snprintf(buf, sizeof buf, "%02u:%02u   %d KILLS   LEVEL %d", t_ms / 60000u, (t_ms / 1000u) % 60u, r->kills, r->level + 1);
         text2d_c(buf, 640, 440, 2.4f, 1.0f, 1.0f, 1.0f);
         snprintf(buf, sizeof buf, "SCORE %d", r->score);

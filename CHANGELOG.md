@@ -1,5 +1,12 @@
 ## 2026-12-26
 
+- feat(bigo): **tigersharks.** The founder's second model of the night (`tigershark_rigged.glb`): a shark on two legs, wrapped hands, claws, a tail. The enemy scientists made them. `docs2/specs/BIGO_TIGERSHARK.md`.
+  - ARCADE: the second scientist of a run brings one, and every other one after him. It stands between you and him; near either of them it comes for you, a bite that carries it fifteen units, two claws, a jump kick with
+    a ring on the ground where it will come down, over the roof if a house stands between you. Backing away from the bite does not help, one step aside does. It is a little faster than your sprint until it is out of breath. After each attack it goes round you, side on: **the gills count three times**, its back half. Kill him first and nobody holds it.
+  - In the sea of OLD PORT and of STORY's city: a fin, round you and nearer; it goes under; then it has you. It rams a slow boat, cannot catch a fast one, and follows you up the beach.
+  - **THE CRATER**, the island with the sea in it, STORY too: a scientist has settled on the rock in the middle, and two of them swim round it. $1800 for him in STORY.
+  - No clip of the model swims; it does, in `bigo_shark_draw.c`. Eight sounds, eight new phrases in thirteen languages, runs on tape keep them. `make test-bigo-shark`, in CI.
+- fix(bigo): **nobody knew that you were swimming.** `BigoSea.swims` was read by the raptors, the dogs and The Men's cars and set by nobody but their tests. The raptors run up and down the edge now when you are in the water, as they were meant to.
 - feat(bigo): **the enemy scientists have the founder's scientist for a body** (`scientist_rigged.glb`, taken in by GOLDENBAND: 22 bones, twelve colours, seventeen clips, in
   `assets/goldenband/scientist/`). Block figures until now. He walks and runs with his coat flying, looks round when nothing is on, keeps his eyes on whoever it is about while his legs go elsewhere, holds his
   left hand out at you before the ray and lets it go from there, throws both arms up when he raises somebody, and falls. Goggles and gloves have the colour of his strain. `SHANKPIT_BIGO_CASTSHOW=3` shows one going through all of it.

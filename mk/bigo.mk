@@ -19,7 +19,9 @@ check-cover-rules:
 HOUND_SRC := packages/simulation/bigo_hound.c packages/simulation/bigo_hound_rules.c packages/goldenband/gquad.c packages/goldenband/gquad_rules.c packages/goldenband/gpol.c packages/goldenband/grobot.c
 # What hatched when THE DUCK was down (bigo_raptor.c, PARENA bigo_raptor_rules); its look is GOLDENBAND's (bigo_raptor_draw.c)
 RAPTOR_SRC := packages/simulation/bigo_raptor.c packages/simulation/bigo_raptor_rules.c
-BIGO_RUN_SRC += $(RAPTOR_SRC) $(HOUND_SRC) packages/goldenband/gband.c $(if $(findstring packages/goldenband/grb.c,$(BIGO_RUN_SRC)),,packages/goldenband/grb.c)
+# The scientists' tigersharks (bigo_shark.c, PARENA bigo_shark_rules); their look is GOLDENBAND's too (bigo_shark_draw.c)
+SHARK_SRC := packages/simulation/bigo_shark.c packages/simulation/bigo_shark_rules.c
+BIGO_RUN_SRC += $(RAPTOR_SRC) $(SHARK_SRC) $(HOUND_SRC) packages/goldenband/gband.c $(if $(findstring packages/goldenband/grb.c,$(BIGO_RUN_SRC)),,packages/goldenband/grb.c)
 BIGO_TAPE_SRC := packages/simulation/run_tape.c packages/simulation/bigo_tape.c packages/simulation/bigo_reel.c packages/simulation/run_tape_rules.c packages/simulation/run_player_rules.c
 BIGO_CITY_SRC := packages/world/bigo_isles.c packages/simulation/bigo_isle_rules.c packages/world/bigo_city.c packages/world/bigo_props.c packages/world/bigo_lots.c packages/world/bigo_hoods.c packages/world/bigo_offices.c packages/world/bigo_water.c packages/world/bigo_ground.c packages/simulation/bigo_city_rules.c packages/simulation/bigo_water_rules.c packages/simulation/ocean.c packages/world/terrain.c
 
@@ -303,6 +305,18 @@ regen-bigo-raptor-rules:
 check-bigo-raptor-rules:
 	scripts/gen_bigo_raptor_rules.sh /tmp/bigo_raptor_rules.regen.c
 	cmp /tmp/bigo_raptor_rules.regen.c packages/simulation/bigo_raptor_rules.c
+
+# The tigersharks (bigo_shark.c, PARENA bigo_shark_rules): whose they are, how one fights on its feet, in the sea and up the beach.
+.PHONY: test-bigo-shark regen-bigo-shark-rules check-bigo-shark-rules
+test-bigo-shark: | $(BIN_DIR)
+	$(CC) -O2 -g -fsanitize=address,undefined -fno-sanitize=alignment -w $(INCLUDES) packages/simulation/bigo_shark_test.c $(filter-out apps/server/src/main.c,$(SERVER_SRC)) \
+	  $(filter-out $(SERVER_SRC),$(BIGO_RUN_SRC) $(BIGO_CITY_SRC) $(GROOVE_RULES)) -o $(BIN_DIR)/bigo_shark_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_shark_test
+regen-bigo-shark-rules:
+	scripts/gen_bigo_shark_rules.sh
+check-bigo-shark-rules:
+	scripts/gen_bigo_shark_rules.sh /tmp/bigo_shark_rules.regen.c
+	cmp /tmp/bigo_shark_rules.regen.c packages/simulation/bigo_shark_rules.c
 
 # The Men as a squad (bigo_squad.c, PARENA bigo_squad_rules): who may fire, who goes round, what they throw, and that you can win (docs2/specs/BIGO_SQUADS.md)
 .PHONY: test-bigo-squad regen-bigo-squad-rules check-bigo-squad-rules

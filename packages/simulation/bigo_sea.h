@@ -34,6 +34,8 @@ typedef struct {
 void bigo_sea_begin(void *run, const BigoCity *city);
 int  bigo_sea_body(PlayerState *p);
 void bigo_sea_boat(BuggyState *b, float throttle, float steer);
+/* something big meets it at (x, z): spray, and a noise. size about 1 */
+void bigo_sea_splash(void *run, float x, float z, float size);
 /* a shot: where it goes into the water, if it does, it throws some up */
 void bigo_sea_shot(float ox, float oy, float oz, float dx, float dy, float dz, float reach);
 /* could one of yours stand at (x, z)? (0: it would be up to its neck, or over) */

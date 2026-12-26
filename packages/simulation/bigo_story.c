@@ -290,7 +290,7 @@ void bigo_story_wake(BigoRun *r, ServerState *s, int died, unsigned now_ms) {
     h->x = t->home_x; h->y = t->home_y; h->z = t->home_z; h->yaw = t->home_yaw;
     r->hero_hp_last = -1; r->phase = BIGO_PHASE_PLAY; r->last_tick_ms = 0; r->men_due = 0; r->men_squads = 0;
     r->frost_until_ms = r->rot_until_ms = 0; r->borrowed_until_ms = 0;
-    quiet_street(r, s); bigo_raptors_clear(r, s); r->raptors.next_ms = 0; bigo_heli_clear(r, s); park_yours(r, s);
+    quiet_street(r, s); bigo_raptors_clear(r, s); r->raptors.next_ms = 0; bigo_sharks_clear(r, s); r->sharks.next_ms = 0; bigo_heli_clear(r, s); park_yours(r, s);
     t->next_look_ms = 0; t->open = 0;
 }
 
