@@ -117,8 +117,17 @@ static void walks(void) {
         if (which) { for (unsigned s = 1; s < 40; s++) { bigo_city_init_kind(&C, s * 104729u, which == 1 ? 1 : 3); if (bigo_campus(&C) && bigo_campus(&C)->turn == which) break; } } else bigo_city_init_kind(&C, 18520u, 0);
         const BigoCampus *q = bigo_campus(&C); if (!q) { CHECK(0, "no city to walk in"); continue; } g_y = bigo_campus_y(&C); PlayerState p; memset(&p, 0, sizeof p); p.active = 1; p.scene_id = SCENE_CUSTOM_LEVEL; p.health = 100;
         bigo_campus_at(q, 312, 606, &p.x, &p.z); p.y = g_y + 0.5f; build(p.x, p.y, p.z);
-        static const signed char to[13][4] = { { 0, 0, 19, 30 }, { 0, 8, 19, 23 }, { 0, -1, 14, 21 }, { 1, 2, 24, 20 }, { 2, 1, 23, 12 }, { 3, 1, 17, 25 }, { 3, 0, 28, 10 }, { 4, 1, 5, 14 }, { 5, 1, 14, 24 }, { 6, 1, 26, 25 }, { 7, 0, 3, 4 }, { 8, 0, 3, 4 }, { 6, 0, 27, 14 } };
-        for (int k = 0; k < 13; k++) { int n = bigo_campus_node_of(to[k][0], to[k][1], to[k][2], to[k][3]); CHECK(n >= 0, "nobody stands at stop %d", k); if (n < 0) continue; want++; int ok = walk(&p, n, 60000, &flips); got += ok; CHECK(ok, "city %d: they never got to %s, storey %d (%d, %d)", which, bigo_campus_house(to[k][0])->name, to[k][1], to[k][2], to[k][3]); if (!ok) { bigo_campus_node_at(n, &p.x, &p.z, &p.y); float u = p.x, v = p.z; bigo_campus_at(q, u, v, &p.x, &p.z); p.y += g_y + 0.3f; p.vy = 0; build(p.x, p.y, p.z); } }
+        static const signed char to[14][4] = { { 3, 0, 8, 20 }, { 0, 0, 19, 30 }, { 0, 8, 19, 23 }, { 0, -1, 14, 21 }, { 1, 2, 24, 20 }, { 2, 1, 23, 12 }, { 3, 1, 17, 25 }, { 3, 0, 28, 10 }, { 4, 1, 5, 14 }, { 5, 1, 14, 24 }, { 6, 1, 26, 25 }, { 7, 0, 3, 4 }, { 8, 0, 3, 4 }, { 6, 0, 27, 14 } };
+        for (int k = 0; k < 14; k++) { int n = bigo_campus_node_of(to[k][0], to[k][1], to[k][2], to[k][3]); CHECK(n >= 0, "nobody stands at stop %d", k); if (n < 0) continue; want++; int ok = walk(&p, n, 60000, &flips); got += ok; CHECK(ok, "city %d: they never got to %s, storey %d (%d, %d)", which, bigo_campus_house(to[k][0])->name, to[k][1], to[k][2], to[k][3]); if (!ok) { bigo_campus_node_at(n, &p.x, &p.z, &p.y); float u = p.x, v = p.z; bigo_campus_at(q, u, v, &p.x, &p.z); p.y += g_y + 0.3f; p.vy = 0; build(p.x, p.y, p.z); } }
+    }
+    {   /* the aquariums hold: whoever jumps at one over the rail, from any side and at any height somebody can get to, stays out of it */
+        bigo_city_init_kind(&C, 18520u, 0); const BigoCampus *q = bigo_campus(&C); g_y = bigo_campus_y(&C); const CampusTank *t; int nt = bigo_campus_tanks(&t), in = 0, tries = 0; CHECK(nt == 4, "%d aquariums", nt);
+        for (int k = 0; k < nt; k++, t++) for (float up = t->y0 + 0.5f; up < t->y1 - 1.0f; up += CAMPUS_STOREY * 0.62f) for (int side = 0; side < 4; side++) {
+            float mu = (t->u0 + t->u1) * 0.5f, mv = (t->v0 + t->v1) * 0.5f, du = side == 0 ? 1 : side == 1 ? -1 : 0, dv = side == 2 ? 1 : side == 3 ? -1 : 0, u = mu - du * ((t->u1 - t->u0) * 0.5f + 1.6f), v = mv - dv * ((t->v1 - t->v0) * 0.5f + 1.6f), a, b; if (t->gap && du != 0 && up < CAMPUS_ARCH) continue;      /* (that is the way through) */
+            PlayerState p; memset(&p, 0, sizeof p); p.active = 1; p.scene_id = SCENE_CUSTOM_LEVEL; p.health = 100; bigo_campus_at(q, u, v, &p.x, &p.z); bigo_campus_at(q, u + du, v + dv, &a, &b); float vx = a - p.x, vz = b - p.z; p.y = g_y + up; build(p.x, p.y, p.z); tries++;
+            for (int i = 0; i < 40; i++) { p.vx = vx * 0.6f; p.vz = vz * 0.6f; p.vy = 0; p.x += p.vx; p.z += p.vz; resolve_collision(&p); bigo_campus_uv(q, p.x, p.z, &u, &v); if (fabsf(u - mu) < (t->u1 - t->u0) * 0.5f - 2.0f && fabsf(v - mv) < (t->v1 - t->v0) * 0.5f - 2.0f) { in++; CHECK(0, "aquarium %d: you get in from side %d at %.1f", k, side, up); break; } }
+        }
+        printf("   %d jumps at %d aquariums, %d got in\n", tries, nt, in); CHECK(tries > 40, "only %d jumps", tries);
     }
     printf("   %d of %d ways walked, the level built again %d times\n", got, want, flips);
 }

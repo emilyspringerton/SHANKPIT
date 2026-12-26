@@ -368,7 +368,7 @@ static void thing(const CampusThing *t) {
 }
 static void lamps(void) {
     const CampusHouse *q = bigo_campus_house(g_h); float col[3]; for (int e = 0; e < 3; e++) col[e] = 0.35f + 0.65f * (float)campus_lamp_pm(g_h, g_s, e) * 0.001f; float y = cb.y;
-    for (int j = 0; j < q->d; j++) for (int i = 0; i < q->w; i++) if (bigo_campus_cell(g_h, g_s, i, j) == '*') {
+    for (int j = 0; j < q->d; j++) for (int i = 0; i < q->w; i++) if (bigo_campus_cell(g_h, g_s, i, j) == '*' && !(bigo_campus_cell(g_h, g_s, i, j - 2) == 'Q' && bigo_campus_cell(g_h, g_s, i, j + 2) == 'Q') /* (nothing hangs in the tunnel under the sea: its light is the water's) */) {
         int open = bigo_campus_cell(g_h, g_s + 1, i, j) == 'o'; light_at(i, j); cb_at(q->u0 + ((float)i + 0.5f) * C, y, q->v0 + ((float)j + 0.5f) * C, 0);
         if (g_h == 2 && open && i % 5 != 0) continue;
         if (g_h == 0 && g_s < 0) { int cold = i > 21; const float *c = cold ? RGB(0.72f, 0.84f, 1.0f) : RGB(1.0f, 0.62f, 0.22f); cb_box(CTEX_PLAIN, -1.5f, TOP - 0.7f, -0.7f, 1.5f, TOP - 0.3f, 0.7f, C_DARK, 0); CB_GLOW({ cb_box(CTEX_PLAIN, -1.3f, TOP - 0.78f, -0.5f, 1.3f, TOP - 0.7f, 0.5f, c, 0); }); continue; }      /* one side of the vault is sodium, the other is not */

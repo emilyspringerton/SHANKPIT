@@ -200,6 +200,52 @@ static void ground_things(void) {
     }
 }
 
+/* ---- the aquariums: what holds the water, and what grows on its floor. The water, the glass and whoever swims in it: campus_sea.h ------------------------------------------- */
+static void weed(float x, float y, float z, float tall, unsigned h, const float rgb[3]) {      /* a ribbon that has stood in a current for a long time */
+    float p[18]; int n = 6; for (int k = 0; k < n; k++) { float t = (float)k / (float)(n - 1); p[k * 3] = x + 1.1f * sinf(t * 4.2f + cb_deal(h, 1) * 6.0f) * t; p[k * 3 + 1] = y + tall * t; p[k * 3 + 2] = z + 0.9f * cosf(t * 3.6f + cb_deal(h, 2) * 6.0f) * t; }
+    cb_tube(p, n, 0, 0.13f, 3, rgb, NULL); for (int k = 1; k < 11; k++) { float t = (float)k / 11.0f; int a = (int)(t * (float)(n - 1)); float f = t * (float)(n - 1) - (float)a; cb_leaf(p[a * 3] + (p[a * 3 + 3] - p[a * 3]) * f, y + tall * t, p[a * 3 + 2] + (p[a * 3 + 5] - p[a * 3 + 2]) * f, 1.7f, 0.9f, 0.42f, (float)(k * 137), rgb); }
+}
+static void reef(float x, float y, float z, float s, unsigned h) {
+    static const float K[7][3] = { { 0.98f, 0.36f, 0.34f }, { 1.0f, 0.66f, 0.22f }, { 0.94f, 0.42f, 0.78f }, { 0.56f, 0.40f, 0.94f }, { 0.98f, 0.90f, 0.60f }, { 0.26f, 0.80f, 0.68f }, { 0.96f, 0.52f, 0.42f } }; const float *c = K[h % 7u], *d = K[(h >> 4) % 7u];
+    cb_ball(x, y + 0.4f * s, z, 2.0f * s, 0.62f, 9, RGB(0.42f, 0.38f, 0.40f)); y += 1.2f * s;
+    switch ((h >> 8) % 4u) {
+    case 0: for (int k = 0; k < 9; k++) { float a = 0.698f * (float)k, r = 0.5f + 0.9f * cb_deal(h, k), t = 1.6f + 2.4f * cb_deal(h, k + 9); cb_rod(x, y, z, x + r * s * cosf(a), y + t * s * 0.6f, z + r * s * sinf(a), 0.20f * s, 5, c); cb_rod(x + r * s * cosf(a), y + t * s * 0.6f, z + r * s * sinf(a), x + 1.5f * r * s * cosf(a + 0.5f), y + t * s, z + 1.5f * r * s * sinf(a + 0.5f), 0.15f * s, 5, c); } break;      /* antlers */
+    case 1: cb_ball(x, y + 0.7f * s, z, 1.6f * s, 0.8f, 11, c); cb_ball(x + 1.7f * s, y, z + 0.6f * s, 0.9f * s, 0.8f, 9, d); break;      /* a brain */
+    case 2: for (int k = 0; k < 3; k++) cb_cyl(CTEX_PLAIN, x + 0.5f * s * (float)(k - 1), z + 0.4f * s * (float)(k & 1), y + 0.9f * s * (float)k, y + (0.9f * (float)k + 0.35f) * s, 0.5f * s, (2.3f - 0.4f * (float)k) * s, 12, k & 1 ? d : c, 2); break;      /* tables */
+    default: for (int k = 0; k < 7; k++) { float a = 0.9f * (float)k, r = (0.4f + 0.12f * (float)k) * s, t = (1.4f + 2.2f * cb_deal(h, k)) * s; cb_cyl(CTEX_PLAIN, x + r * cosf(a), z + r * sinf(a), y - 0.4f, y + t, 0.26f * s, 0.42f * s, 7, k & 1 ? d : c, 0); cb_cyl(CTEX_PLAIN, x + r * cosf(a), z + r * sinf(a), y + t - 0.1f, y + t, 0.30f * s, 0.30f * s, 7, C_DARK, 2); } break;      /* pipes */
+    }
+}
+static void aquarium(int which) {      /* about its middle, y from its foot */
+    const CampusTank *t; if (which >= bigo_campus_tanks(&t)) return; t += which; float a = (t->u1 - t->u0) * 0.5f, b = (t->v1 - t->v0) * 0.5f, tall = t->y1 - t->y0; const float *steel = RGB(0.16f, 0.20f, 0.23f); unsigned h = 0x5EAu + 977u * (unsigned)which;
+    if (t->round) {
+        cb_cyl(CTEX_PLAIN, 0, 0, 0, 1.6f, a, a, 40, steel, 2); cb_cyl(CTEX_PLAIN, 0, 0, 1.6f, 1.9f, a + 0.1f, a + 0.1f, 40, C_BRASS, 2);
+        for (int k = 1; k * 14 < (int)tall; k++) { float y = 14.0f * (float)k; cb_cyl(CTEX_PLAIN, 0, 0, y - 1.0f, y, a, a, 40, C_BRASS, 0); cb_cyl(CTEX_PLAIN, 0, 0, y - 1.0f, y, a - 0.25f, a - 0.25f, 40, steel, 0); }
+        for (int k = 0; k < 8; k++) { float g = 0.7854f * ((float)k + 0.5f); cb_rod(a * cosf(g), 1.8f, a * sinf(g), a * cosf(g), tall, a * sinf(g), 0.13f, 5, C_BRASS); }
+        for (int e = 0; e < 40; e++) { float g = 0.15708f * (float)e, q = 0.15708f * (float)(e + 1); cb_rod(a * cosf(g), tall, a * sinf(g), a * cosf(q), tall, a * sinf(q), 0.42f, 6, C_BRASS); }
+        cb.lamp[0] = 0.55f; cb.lamp[1] = 0.95f; cb.lamp[2] = 1.1f; cb_cyl(CTEX_PLAIN, 0, 0, 1.9f, 2.0f, a - 0.4f, a - 0.4f, 32, RGB(0.82f, 0.76f, 0.58f), 2);
+        for (int k = 0; k < 14; k++) { float g = 0.4488f * (float)k, r = 9.0f + 3.6f * cb_deal(h, k); if (k % 3 == 2) weed(r * cosf(g), 2.0f, r * sinf(g), 12.0f + 22.0f * cb_deal(h, k + 30), h + (unsigned)k, k & 1 ? RGB(0.20f, 0.52f, 0.26f) : RGB(0.50f, 0.50f, 0.18f)); else reef(r * cosf(g), 2.0f, r * sinf(g), 0.8f + 0.5f * cb_deal(h, k + 60), cb_hash(k, which, 3, 1)); }
+        return;
+    }
+    const float post = 0.4f, foot = 1.4f; int parts = t->gap ? 2 : 1;
+    for (int e = 0; e < 4; e++) { float x = e & 1 ? a : -a, z = e & 2 ? b : -b; cb_box(CTEX_PLAIN, x - post, 0, z - post, x + post, tall, z + post, steel, 0); }
+    for (int e = -1; e <= 1; e += 2) {      /* rims: at the top, and where a floor meets it */
+        for (int k = 0; k < (tall > 20 ? 2 : 1); k++) { float y = k ? 14.0f : tall; cb_box(CTEX_PLAIN, -a, y - 0.7f, (float)e * b - 0.35f, a, y, (float)e * b + 0.35f, C_BRASS, 0); cb_box(CTEX_PLAIN, (float)e * a - 0.35f, y - 0.7f, -b, (float)e * a + 0.35f, y, b, C_BRASS, 0); }
+        int n = (int)(a / 6.0f); for (int k = 1; k < n; k++) { float x = -a + 2 * a * (float)k / (float)n; cb_box(CTEX_PLAIN, x - 0.12f, foot, (float)e * b - 0.2f, x + 0.12f, tall, (float)e * b + 0.2f, steel, 0); }
+    }
+    float m = (t->v0 + t->v1) * 0.5f, g0 = t->g0 - m, g1 = t->g1 - m;
+    for (int part = 0; part < parts; part++) {
+        float z0 = parts == 1 || !part ? -b : g1, z1 = parts == 1 || part ? b : g0; cb.lamp[0] = 1.05f; cb.lamp[1] = 0.95f; cb.lamp[2] = 0.82f;
+        cb_box(CTEX_PLAIN, -a, 0, z0, a, foot, z1, steel, 0); cb_box(CTEX_PLAIN, -a - 0.12f, foot - 0.2f, z0 - 0.12f, a + 0.12f, foot, z1 + 0.12f, C_BRASS, 0);
+        if (t->live == 2) { cb.lamp[0] = 0.30f; cb.lamp[1] = 0.16f; cb.lamp[2] = 0.60f; cb_box(CTEX_PLAIN, -a + 0.3f, foot, z0 + 0.3f, a - 0.3f, foot + 0.1f, z1 - 0.3f, C_WHITE, 0); continue; }
+        cb.lamp[0] = 0.55f; cb.lamp[1] = 0.95f; cb.lamp[2] = 1.1f; cb_box(CTEX_PLAIN, -a + 0.3f, foot, z0 + 0.3f, a - 0.3f, foot + 0.15f, z1 - 0.3f, RGB(0.84f, 0.78f, 0.60f), 0);
+        int n = (int)((z1 - z0) * a / 26.0f) + 4; for (int k = 0; k < n; k++) { float x = -a + 2.6f + (2 * a - 5.2f) * ((float)k + 0.5f) / (float)n, z = z0 + 2.6f + (z1 - z0 - 5.2f) * cb_deal(h + (unsigned)part, k * 3); if (k % 4 == 3) weed(x, foot, z, tall > 20 ? 9.0f + 10.0f * cb_deal(h, k) : 5.0f + 4.0f * cb_deal(h, k), h + (unsigned)k * 31u, k & 4 ? RGB(0.20f, 0.52f, 0.26f) : RGB(0.52f, 0.50f, 0.18f)); else reef(x, foot, z, 0.75f + 0.75f * cb_deal(h, k + 50), cb_hash(k, which, part, 1)); }
+    }
+    if (t->gap) for (int k = 0; k <= 5; k++) {      /* the ribs of the tunnel */
+        float x = -a + 0.3f + (2 * a - 0.6f) * (float)k / 5.0f, p[3 * 15], r = (g1 - g0) * 0.5f, c = (g0 + g1) * 0.5f; p[0] = p[42] = x; p[1] = p[43] = 0; p[2] = c - r; p[44] = c + r; for (int e = 0; e < 13; e++) { float q = 3.14159f * (float)e / 12.0f; p[3 + e * 3] = x; p[4 + e * 3] = 4.0f + (CAMPUS_ARCH - 4.0f) * sinf(q); p[5 + e * 3] = c - r * cosf(q); }
+        cb.lamp[0] = 0.75f; cb.lamp[1] = 1.0f; cb.lamp[2] = 1.05f; cb_tube(p, 15, 0, 0.26f, 6, C_BRASS, NULL); if (k < 5) for (int e = -1; e <= 1; e += 2) { CB_GLOW({ cb_box(CTEX_PLAIN, x + 0.6f, 0.2f, c + (float)e * (r - 0.25f) - 0.1f, x + (2 * a - 0.6f) / 5.0f - 0.6f, 0.45f, c + (float)e * (r - 0.25f) + 0.1f, RGB(0.35f, 0.85f, 1.0f), 0); }); }
+    }
+}
+
 /* ---- what moves: each about its own middle ---------------------------------------------------------------------------------------------------------------------------- */
 int campus_mesh_moving(CampusMesh *t, int which) {
     cb_begin(); cb.kind = 0; cb.part = CAMPUS_PART_ROOM; cb.lamp[0] = 1.05f; cb.lamp[1] = 0.95f; cb.lamp[2] = 0.82f; cb.day = 0.25f; static float p[3 * 220];
@@ -221,7 +267,7 @@ int campus_mesh_moving(CampusMesh *t, int which) {
     case CAMPUS_MOVE_STARS: {      /* the machine that throws the stars, and them */
         cb_ball(0, 0, 0, 1.5f, 1, 14, C_DARK); cb_ball(0, 2.6f, 0, 1.0f, 1, 12, C_DARK); cb_rod(0, 0, 0, 0, 2.6f, 0, 0.5f, 8, C_STEEL); CB_GLOW({ for (int k = 0; k < 70; k++) { float y = 1 - 2 * ((float)k + 0.5f) / 70.0f, r = sqrtf(1 - y * y), a = 2.39996f * (float)k; cb_ball(1.5f * r * cosf(a), 1.5f * y, 1.5f * r * sinf(a), 0.08f, 1, 4, RGB(1, 1, 0.9f)); } for (int k = 0; k < 420; k++) { float a = 6.2832f * cb_deal(3u, k), up = 0.14f + 1.35f * cb_deal(5u, k), R = 40.0f, s = 0.07f + 0.17f * cb_deal(7u, k) * cb_deal(8u, k), x = R * cosf(up) * cosf(a), y = R * sinf(up), z = R * cosf(up) * sinf(a); if (y > 7.6f) { float f = 7.6f / y; x *= f; y *= f; z *= f; } const float *c = k % 7 == 0 ? RGB(1.0f, 0.80f, 0.60f) : k % 5 == 0 ? RGB(0.70f, 0.82f, 1.0f) : RGB(1, 1, 1); cb_box(CTEX_PLAIN, x - s, y - s, z - s, x + s, y + s, z + s, c, 0); } }); } break;
     case CAMPUS_MOVE_GOLD: cb.lamp[0] = 1.3f; cb.lamp[1] = 1.2f; cb.lamp[2] = 1.0f; cb_box(CTEX_PLAIN, -1.7f, 0, -1.6f, 1.7f, 0.25f, 1.6f, RGB(0.30f, 0.20f, 0.13f), 0); for (int k = 0; k < 4; k++) for (int e = 0; e < 5 - k; e++) for (int f = 0; f < 3; f++) { float x = -1.55f + 0.62f * (float)e + 0.31f * (float)k, z = -1.4f + 0.95f * (float)f, g = 0.86f + 0.14f * cb_deal((unsigned)(k * 9 + e * 3 + f), 1); cb_box(CTEX_PLAIN, x, 0.25f + 0.42f * (float)k, z, x + 0.54f, 0.25f + 0.42f * (float)k + 0.38f, z + 0.84f, RGB(1.0f * g, 0.80f * g, 0.32f * g), 0); } break;
-    default: break;
+    default: if (which >= CAMPUS_MOVE_TANK) aquarium(which - CAMPUS_MOVE_TANK); break;
     }
     return cb_end(t);
 }

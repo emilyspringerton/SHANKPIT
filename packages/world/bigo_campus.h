@@ -69,6 +69,11 @@ int   bigo_campus_floor(int h, int s, CampusRect *out, int max);
 int   bigo_campus_rails(int h, int s, CampusWall *out, int max);
 /* how high a thing is that you bump into, how far in from its cells it keeps; 0 you do not */
 float bigo_campus_thing_box(char what, float *inset, float *foot);
+/* the aquariums: u0 .. v1 on the campus, from y0 up to y1; round: a drum as wide as that; gap: a way leads through it along u, from g0 to g1, under a glass arch CAMPUS_ARCH high */
+#define CAMPUS_ARCH 9.4f
+#define CAMPUS_TANKS 4
+typedef struct { int h, round, gap, live; float u0, v0, u1, v1, y0, y1, g0, g1; } CampusTank;
+int   bigo_campus_tanks(const CampusTank **out);
 int   bigo_campus_is_floor(char c);                   /* can one stand on it */
 int   bigo_campus_picture(int h, int s, int i, int j);       /* which of the pictures hangs there (campus-picture-name) */
 int   bigo_campus_blocks(int h, int s, int i, int j);  /* nobody walks through that cell */

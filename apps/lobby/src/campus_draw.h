@@ -100,6 +100,7 @@ static void cd_helix(const CampusEye *e, const CityLookLight *L, float night, fl
     CampusMesh *m = &g_cd_move[CAMPUS_MOVE_HELIX]; const CampusHouse *h = bigo_campus_house(CAMPUS_HELIX); (void)e; if (!m->ok) campus_mesh_moving(m, CAMPUS_MOVE_HELIX); campus_mesh_light(m, L->lit, 0, night);
     glPushMatrix(); glTranslatef(h->u0 + 80.0f, 0, h->v0 + 60.0f); glRotatef(s * 11.0f, 0, 1, 0); cd_part(m, 0, 0); glPopMatrix();
 }
+static int campus_sea_seen(const CampusEye *e, const CampusTank *t);
 /* what turns, swings and goes up and down */
 static void cd_moving(const CampusEye *e, const CityLookLight *L, float night, float s) {
     #define MOVE(K, U, Y, V, DEG, AX, AZ) do { CampusMesh *m_ = &g_cd_move[K]; if (!m_->ok) campus_mesh_moving(m_, K); campus_mesh_light(m_, L->lit, 0, night); glPushMatrix(); glTranslatef(U, Y, V); if ((AX) != 0 || (AZ) != 0) glRotatef(DEG, AX, 0, AZ); else glRotatef(DEG, 0, 1, 0); cd_part(m_, 0, 0); glPopMatrix(); } while (0)
@@ -114,10 +115,12 @@ static void cd_moving(const CampusEye *e, const CityLookLight *L, float night, f
         const BigoCampusLife *o = &g_bigo.campus; float u, v;
         if (e->in == CAMPUS_HELIX && e->storey <= 0) for (int k = 0; k < bigo_campus_golds(); k++) if (!(o->gold_bits >> k & 1u)) { bigo_campus_gold_at(k, &u, &v); MOVE(CAMPUS_MOVE_GOLD, u, -CAMPUS_STOREY, v, 0, 0, 0); }
     }
+    const CampusTank *t; int nt = bigo_campus_tanks(&t); for (int k = 0; k < nt; k++, t++) if (campus_sea_seen(e, t)) MOVE(CAMPUS_MOVE_TANK + k, (t->u0 + t->u1) * 0.5f, t->y0, (t->v0 + t->v1) * 0.5f, 0, 0, 0);
     #undef MOVE
 }
 /* a box in its own directions, among the city's props */
 static void cd_box(const CampusEye *e, float u, float y, float v, float w, float h, float d, float r, float g, float b, int lit) { float x, z; bigo_campus_at(e->q, u, v, &x, &z); if (e->q->turn & 1) { float t = w; w = d; d = t; } prop_box(x, e->G + y, z, w, h, d, 0, 1, r, g, b, lit); }
+#include "campus_sea.h"
 /* water that jumps, gates that slide, fish. In the city's own places, after the meshes */
 static void cd_alive(const CampusEye *e, float s, unsigned now_ms) {
     if (e->in < 0 && hypotf(e->u - 312.0f, e->v - 296.0f) < 260.0f) for (int k = 0; k < 96; k++) {      /* the fountain: sixteen jets in, one up */
@@ -130,21 +133,8 @@ static void cd_alive(const CampusEye *e, float s, unsigned now_ms) {
             for (int side = -1; side <= 1; side += 2) { float mid = v + (float)side * (4.0f - 2.0f * shut); for (int b = 0; b < 5; b++) cd_box(e, u, y + 5.0f, mid + (float)(b - 2) * 0.95f * shut, 0.22f, 9.9f, 0.16f, 0.76f, 0.62f, 0.36f, 1); for (int b = 0; b < 3; b++) cd_box(e, u, y + 0.3f + 4.7f * (float)b, mid, 0.26f, 0.30f, 4.0f * shut, 0.76f, 0.62f, 0.36f, 1); }
             cd_box(e, u, y + 12.1f, v, 0.5f, 0.9f, 1.6f, 0.10f, 0.10f, 0.11f, 1); int lit = l->at == st; for (int o_ = -1; o_ <= 1; o_ += 2) cd_box(e, u + 0.3f * (float)o_, y + 12.1f, v, 0.1f, 0.5f, 0.5f, lit ? 0.40f : 1.0f, lit ? 1.0f : 0.66f, lit ? 0.52f : 0.24f, 0); }
     }
-    if (e->dist[CAMPUS_LIFE] < 80.0f && (e->in == CAMPUS_LIFE || (e->in < 0 && e->storey <= 1))) {      /* the sea on the left: shoals, and what they keep away from */
-        const CampusHouse *h = bigo_campus_house(CAMPUS_LIFE); const float cu = h->u0 + 34.0f, cv = h->v0 + 82.0f; float x, z, a = s * 0.33f, ax, az;
-        for (int k = 0; k < 90; k++) { int shoal = k % 3; float t = s * (0.5f + 0.13f * (float)shoal) + (float)shoal * 2.1f - (float)(k / 3) * 0.055f, r = 11.0f + 3.6f * sinf(t * 1.7f + (float)shoal) + 1.6f * sinf((float)k * 2.4f), u = cu + r * cosf(t) * 1.2f, v = cv + r * sinf(t) * 1.2f, y = 4.2f + 2.3f * (float)shoal + 1.0f * sinf((float)k * 1.9f + s); static const float K[3][3] = { { 0.98f, 0.62f, 0.16f }, { 0.55f, 0.82f, 0.98f }, { 0.95f, 0.90f, 0.55f } };
-            bigo_campus_at(e->q, u, v, &x, &z); bigo_campus_at(e->q, u - sinf(t), v + cosf(t), &ax, &az); float dx = ax - x, dz = az - z, w = 0.25f * sinf(s * 14.0f + (float)k); const float *c = K[shoal]; float n0[3] = { x + dx * 0.75f, e->G + y, z + dz * 0.75f }, up[3] = { x, e->G + y + 0.34f, z }, dn[3] = { x, e->G + y - 0.34f, z }, tl[3] = { x - dx * 0.55f, e->G + y, z - dz * 0.55f }, t1[3] = { x - dx * 1.0f + dz * w, e->G + y + 0.34f, z - dz * 1.0f - dx * w }, t2[3] = { t1[0], e->G + y - 0.34f, t1[2] }; prop_tri(n0, up, dn, c, c, c); prop_tri(up, tl, dn, c, c, c); prop_tri(tl, t1, t2, c, c, c); }
-        float u = cu + 13.0f * cosf(a), v = cv + 13.0f * sinf(a); bigo_campus_at(e->q, u, v, &x, &z); bigo_campus_at(e->q, u - sinf(a), v + cosf(a), &ax, &az); bigo_shark_swims(x, e->G + 7.4f + 1.2f * sinf(s * 0.4f), z, atan2f(ax - x, az - z) * 57.29578f, 12.0f, 5.0f, now_ms);
-        for (int k = 0; k < 26; k++) { float p = fmodf(s * 0.22f + prop_deal(0xB0Bu, k), 1.0f); cd_box(e, cu + (prop_deal(0xB1Bu, k % 5) - 0.5f) * 34.0f + 0.4f * sinf(s * 3 + (float)k), 1.4f + 11.4f * p, cv + (prop_deal(0xB2Bu, k % 5) - 0.5f) * 34.0f, 0.16f, 0.16f, 0.16f, 0.85f, 0.97f, 1.0f, 0); }
-    }
+    campus_sea_alive(e, s, now_ms);
     prop_flush(1.5f);
-}
-/* the water of the tank and its panes, after what swims in it */
-static void cd_tank(const CampusEye *e) {
-    if (e->dist[CAMPUS_LIFE] > 90.0f) return; const CampusHouse *h = bigo_campus_house(CAMPUS_LIFE); const float a0 = h->u0 + 12.0f, a1 = h->u0 + 56.0f, b0 = h->v0 + 60.0f, b1 = h->v0 + 104.0f, y0 = 1.1f, y1 = 13.0f;
-    glDisable(GL_TEXTURE_2D); glBegin(GL_QUADS); glColor4f(0.10f, 0.48f, 0.62f, 0.34f);
-    glVertex3f(a0, y0, b0); glVertex3f(a1, y0, b0); glVertex3f(a1, y1, b0); glVertex3f(a0, y1, b0); glVertex3f(a0, y0, b1); glVertex3f(a1, y0, b1); glVertex3f(a1, y1, b1); glVertex3f(a0, y1, b1); glVertex3f(a0, y0, b0); glVertex3f(a0, y0, b1); glVertex3f(a0, y1, b1); glVertex3f(a0, y1, b0); glVertex3f(a1, y0, b0); glVertex3f(a1, y0, b1); glVertex3f(a1, y1, b1); glVertex3f(a1, y1, b0);
-    glColor4f(0.62f, 0.92f, 0.96f, 0.40f); glVertex3f(a0, 12.4f, b0); glVertex3f(a1, 12.4f, b0); glVertex3f(a1, 12.4f, b1); glVertex3f(a0, 12.4f, b1); glEnd();
 }
 /* The Helix' black marble is polished: the storey you stand on, the one over it and the helix once more, upside down under the floor, wherever that is what you see
  * (a stencil says where) and a quarter as bright. Not with GEOMETRY: SIMPLE, not where the window has no stencil (Android), and not where glBlendColor is missing. */
@@ -206,7 +196,7 @@ static void campus_draw(const RetroLightingState *lighting, const float *cam) {
     if (g_cd_ground[0].ok) cd_part(&g_cd_ground[0], 0, 1); if (g_cd_ground[1].ok) cd_part(&g_cd_ground[1], 0, 1);
     for (int h = 0; h < nh; h++) { const CampusHouse *t = bigo_campus_house(h); if (g_cd_front[h].ok && cd_see(&e, (t->u0 + t->u1) * 0.5f, CAMPUS_STOREY * (float)t->hi * 0.5f, (t->v0 + t->v1) * 0.5f, 170.0f)) cd_part(&g_cd_front[h], 0, 1); }
     for (int k = 0; k < n; k++) { cd_part(&g_cd_room[show[k].h][show[k].k], CAMPUS_PART_THINGS, 1); cd_part(&g_cd_room[show[k].h][show[k].k], CAMPUS_PART_ROOM, 1); }
-    cd_tank(&e); glPopMatrix(); glDisableClientState(GL_TEXTURE_COORD_ARRAY); glDisableClientState(GL_COLOR_ARRAY); glDisableClientState(GL_VERTEX_ARRAY); glBindTexture(GL_TEXTURE_2D, 0); glPopAttrib();
+    campus_sea_water(&e, s); glPopMatrix(); glDisableClientState(GL_TEXTURE_COORD_ARRAY); glDisableClientState(GL_COLOR_ARRAY); glDisableClientState(GL_VERTEX_ARRAY); glBindTexture(GL_TEXTURE_2D, 0); glPopAttrib();
     { static int say = -1; static unsigned at; if (say < 0) say = getenv("SHANKPIT_CAMPUS_STATS") != NULL; if (say && SDL_GetTicks() - at > 1000u) { at = SDL_GetTicks(); printf("[campus] %d triangles, %d storeys, %.1f ms, at %.0f %.0f %.0f in %d storey %d\n", g_cd_tris, n, cd_now() - t0, e.u, e.v, e.y, e.in, e.storey); } }
     #undef TIME
 }

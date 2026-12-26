@@ -1,5 +1,8 @@
 ## 2026-12-26
 
+- feat(bigo): **giant aquariums** at NEWELL UNIVERSITY. Founder: "Can we add giant aquariums". Four: a drum round the DNA helix, ten storeys high, from the vault to the glass room; a sea two
+  storeys high in the hall of life, with a whale shark, sharks, rays and turtles, and a glass tunnel you walk through; jellyfish behind the lounge's dance floor; a reef in the food court.
+  Drawn into the floor plans (`campus-tank` in PARENA); `campus_sea.h` draws the water and who lives in it.
 - feat(bigo): **banks of lifts** at NEWELL UNIVERSITY. Founder: "Can we add more elevators? I want like banks of elevators." Twenty for two: in the Helix two rows of four, face to face
   over the court, on all nine storeys, and a pair in each of the six other houses with a stair. Stand at the gates of a bank and the nearest free one comes; now and then one goes by itself.
   The panel has the storeys of the house you are in, one board over each bank says which storey this is. They are drawn into the floor plans (`campus-lift` in PARENA), so the shafts and the

@@ -17,7 +17,7 @@ int  campus_mesh_storey(CampusMesh *t, int h, int s);
 int  campus_mesh_front(CampusMesh *t, int h);
 int  campus_mesh_grounds(CampusMesh *t, int which);      /* 0: what lies on the ground, and the lake; 1: what stands on it */
 enum { CAMPUS_GROUNDS = 2 };
-enum { CAMPUS_MOVE_HELIX = 0, CAMPUS_MOVE_GLOBE, CAMPUS_MOVE_MOBILE, CAMPUS_MOVE_CAR, CAMPUS_MOVE_BOB, CAMPUS_MOVE_STARS, CAMPUS_MOVE_GOLD, CAMPUS_MOVES };
+enum { CAMPUS_MOVE_HELIX = 0, CAMPUS_MOVE_GLOBE, CAMPUS_MOVE_MOBILE, CAMPUS_MOVE_CAR, CAMPUS_MOVE_BOB, CAMPUS_MOVE_STARS, CAMPUS_MOVE_GOLD, CAMPUS_MOVE_TANK /* and the other aquariums: it stands still, but goes through more than one storey */, CAMPUS_MOVES = CAMPUS_MOVE_TANK + 4 };
 int  campus_mesh_moving(CampusMesh *t, int which);         /* about its own middle */
 void campus_mesh_free(CampusMesh *t);
 /* lit: the light on a face looking up, +z, -z, -x, +x (in the city's directions); turn: the campus'; night: 0 day .. 1 night. 1: something changed */

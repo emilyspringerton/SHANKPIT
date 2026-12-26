@@ -8,7 +8,7 @@
 #include <string.h>
 
 int campus_story_patch(int); int campus_patch(int, int); int campus_patches(void); int campus_rail_pm(void); int campus_gap_pm(void); int campus_lake(int); int campus_lake_deep_pm(void); int campus_vault_deep(void);
-char *campus_row(int, int, int); int campus_houses(void); int campus_house(int, int); char *campus_house_name(int);
+char *campus_row(int, int, int); int campus_houses(void); int campus_house(int, int); char *campus_house_name(int); int campus_tanks(void); int campus_tank(int, int);
 int bigo_city_district_period(void); int bigo_city_raw_district(const BigoCity *c, int cx, int cz);
 
 /* ---- where it lies ---------------------------------------------------------------------------------------------------------------------------- */
@@ -91,6 +91,16 @@ int bigo_campus_in(float u, float v, float y, int *s, int *i, int *j) {
     return h;
 }
 
+int bigo_campus_tanks(const CampusTank **out) {
+    static CampusTank t[CAMPUS_TANKS]; static int n;
+    if (!n) for (int k = 0; k < campus_tanks() && k < CAMPUS_TANKS; k++) {
+        CampusTank *q = &t[n++]; const CampusHouse *h = bigo_campus_house(campus_tank(k, 0)); q->h = campus_tank(k, 0); q->round = campus_tank(k, 7); q->live = campus_tank(k, 10); q->gap = campus_tank(k, 9) > 0;
+        q->u0 = h->u0 + (float)campus_tank(k, 1) * CAMPUS_CELL; q->v0 = h->v0 + (float)campus_tank(k, 2) * CAMPUS_CELL; q->u1 = q->u0 + (float)campus_tank(k, 3) * CAMPUS_CELL; q->v1 = q->v0 + (float)campus_tank(k, 4) * CAMPUS_CELL;
+        q->y0 = (float)campus_tank(k, 5); q->y1 = (float)campus_tank(k, 6); q->g0 = h->v0 + (float)campus_tank(k, 8) * CAMPUS_CELL; q->g1 = h->v0 + (float)campus_tank(k, 9) * CAMPUS_CELL;
+    }
+    *out = t; return n;
+}
+
 /* ---- walls ------------------------------------------------------------------------------------------------------------------------------------------- */
 static int wallish(char c) { return c == '#' || c == '=' || c == '%' || c == 'D' || c == '~' || c == 'X'; }
 static int stair(char c) { return c == '^' || c == 'v' || c == '<' || c == '>'; }
@@ -149,13 +159,13 @@ int bigo_campus_picture(int h, int s, int i, int j) { return (i * 7 + j * 13 + s
 int bigo_campus_is_floor(char c) { return c != ' ' && c != 'o' && c != 'L' && !wallish(c); }
 int bigo_campus_blocks(int h, int s, int i, int j) {
     char c = bigo_campus_cell(h, s, i, j); if (c == 'D') return 0;
-    return wallish(c) || c == ' ' || c == 'o' || c == 'L' || (c != 'S' && bigo_campus_thing_box(c, NULL, NULL) > 0.0f) || (h == CAMPUS_REFECTORY && c == '^' ? 0 : 0);
+    return wallish(c) || c == ' ' || c == 'o' || c == 'L' || c == 'Q' || (c != 'S' && bigo_campus_thing_box(c, NULL, NULL) > 0.0f) || (h == CAMPUS_REFECTORY && c == '^' ? 0 : 0);
 }
 int bigo_campus_things(int h, int s, CampusThing *out, int max) {
     const CampusHouse *q = bigo_campus_house(h); int n = 0; static unsigned char used[CAMPUS_W][CAMPUS_W]; memset(used, 0, sizeof used);
     for (int j = 0; j < q->d; j++) for (int i = 0; i < q->w; i++) {
         char c = bigo_campus_cell(h, s, i, j);
-        if (used[j][i] || wallish(c) || stair(c) || strchr(" .,:;`*oL", c)) continue;
+        if (used[j][i] || wallish(c) || stair(c) || strchr(" .,:;`*oLQ", c)) continue;
         int w = 1, d = 1;
         if (strchr("kbTesqSAKCMIgGWdnj", c)) {      /* one long one */
             while (i + w < q->w && !used[j][i + w] && bigo_campus_cell(h, s, i + w, j) == c && !(c == 'M' && w == 3) && !(c == 'C' && w == 5) && !(c == 'n' && w == 1)) w++;
@@ -166,7 +176,7 @@ int bigo_campus_things(int h, int s, CampusThing *out, int max) {
         CampusThing *t = &out[n++]; t->what = c; t->i = (unsigned char)i; t->j = (unsigned char)j; t->w = (unsigned char)w; t->d = (unsigned char)d; int f = -1, mi = i + w / 2, mj = j + d / 2;
         switch (c) {
         case 'c': case 'u': f = near_one(h, s, i, j, "TtdkqUhy", 1); if (f < 0) f = near_one(h, s, i, j, "S", 6); break;
-        case 'e': f = near_one(h, s, mi, mj, "T", 1); if (f < 0) f = near_one(h, s, mi, mj, "aIPYx", 4); break;
+        case 'e': f = near_one(h, s, mi, mj, "T", 1); if (f < 0) f = near_one(h, s, mi, mj, "QaIPYx", 4); break;
         case 's': f = near_one(h, s, i, j, "t", 2); if (f < 0) f = near_one(h, s, i + w - 1, j, "t", 2); break;
         case 'd': f = near_one(h, s, i, j, "c", 1); if (f < 0) f = near_one(h, s, i + w - 1, j, "c", 1); break;
         case 'k': case 'K': for (int r = 1; r <= 3 && f < 0; r++) for (int e = 0; e < 4 && f < 0; e++) for (int a = 0; a < (e & 1 ? d : w) && f < 0; a++) {      /* where who serves stands */
@@ -361,6 +371,13 @@ static void emit_house(const Put *p, int h, float fu, float fv, float fy) {
     int vs = storey_of(t, fy), in = du <= 0 && dv <= 0;
     for (int s = t->lo; s < t->hi; s++) emit_storey(p, h, s, vs, in);
     put(p, t->u0, t->v0, t->u1, t->v1, top - CAMPUS_SLAB, top, solid);
+    const CampusTank *q; int nt = bigo_campus_tanks(&q);      /* the aquariums, whole: a drum is three boxes, one with a way through it is what stands beside the way and what is over it */
+    for (int k = 0; k < nt && in; k++, q++) {
+        if (q->h != h) continue; float u = (q->u0 + q->u1) * 0.5f, v = (q->v0 + q->v1) * 0.5f, r = (q->u1 - q->u0) * 0.5f - 0.4f;
+        if (q->round) { put(p, u - r, v - r * 0.42f, u + r, v + r * 0.42f, q->y0, q->y1, solid); put(p, u - r * 0.42f, v - r, u + r * 0.42f, v + r, q->y0, q->y1, solid); put(p, u - r * 0.72f, v - r * 0.72f, u + r * 0.72f, v + r * 0.72f, q->y0, q->y1, solid); }
+        else if (q->gap) { put(p, q->u0, q->v0, q->u1, q->g0, q->y0, q->y1, solid); put(p, q->u0, q->g1, q->u1, q->v1, q->y0, q->y1, solid); put(p, q->u0, q->g0, q->u1, q->g1, q->y0 + CAMPUS_ARCH - 0.6f, q->y1, solid); }
+        else put(p, q->u0 + 0.2f, q->v0 + 0.2f, q->u1 - 0.2f, q->v1 - 0.2f, q->y0, q->y1, solid);
+    }
     for (int part = 0; part < 2; part++) {      /* the outer walls of the storeys you are not near: four of them, in one piece */
         int a = part ? (vs + in + 1 > 1 ? vs + in + 1 : 1) : 1, b = part ? t->hi : vs - in; if (b <= a) continue;
         float y0 = CAMPUS_STOREY * (float)a, y1 = CAMPUS_STOREY * (float)b - CAMPUS_SLAB, m = C * 0.5f, T = CAMPUS_WALL * 0.5f;
