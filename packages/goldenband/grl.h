@@ -72,6 +72,8 @@ typedef struct {
     double nominal_mass[GROBOT_MAX_JOINTS];
     uint32_t tick;
     double prev_action[GROBOT_MAX_JOINTS];
+    const float *loads;              // kg in its hand at each tick of the clip (NULL: nothing), see grl_env_loads
+    double load;                     // and now
     // Per-episode accumulators (means over ticks after grl_env_rollout).
     double term[6];                  // pose, vel, ee, energy, smooth, limit
     double ret;                      // mean total reward
@@ -79,19 +81,31 @@ typedef struct {
     double peak_speed, peak_torque;  // over the episode, any joint
 } GrlEnv;
 
-// Binds a robot + clip + profile. channel_names are the clip's manifest channels. Returns 1 on
-// success (at least one robot joint is animated by the clip).
-int grl_env_init(GrlEnv *e, const GRobot *robot, const GBClip *clip, char channel_names[][64], int num_channels,
-                 const GrlRewardProfile *prof, int harmonics);
-
-// Reference joint state at a (clamped) tick, from the clip. qd by central difference.
-void grl_reference(const GrlEnv *e, int tick, double *q, double *qd);
-
 // Linear policy: a = clamp(W * obs, -1, 1). W is act_dim x obs_dim, row-major.
 typedef struct {
     int obs_dim, act_dim;
     double w[GROBOT_MAX_JOINTS * GRL_MAX_OBS];
 } GrlPolicy;
+
+// Binds a robot + clip + profile. channel_names are the clip's manifest channels. Returns 1 on
+// success (at least one robot joint is animated by the clip).
+int grl_env_init(GrlEnv *e, const GRobot *robot, const GBClip *clip, char channel_names[][64], int num_channels,
+                 const GrlRewardProfile *prof, int harmonics);
+
+// What it carries: kg at the tool center point, one number a tick, kept by the caller. Part of what it is paid for: changes the reward id.
+void grl_env_loads(GrlEnv *e, const float *kg);
+// Reads those out of a clip's .events (`gbtool robot bake-reach`: `tick name value` lines). How many changes there were; -1 no such file.
+int grl_load_events(const char *path, float *kg, int ticks);
+
+// The same episode in two pieces, for whoever plays it instead of grading it (garm.h): put the robot at the clip's first tick, and one tick of servos and
+// physics, from tick `from` to tick `to` (the same one: it waits there). lean (may be NULL): rad added to where each joint is wanted. action, qref, qdref:
+// room for act_dim numbers each; filled in.
+void grl_env_start(GrlEnv *e, uint64_t dr_seed);
+void grl_env_step(GrlEnv *e, const GrlPolicy *pol, int from, int to, const double *lean, double *action, double *qref, double *qdref);
+
+// Reference joint state at a (clamped) tick, from the clip. qd by central difference.
+void grl_reference(const GrlEnv *e, int tick, double *q, double *qd);
+
 
 // Runs one full episode (clip length) with the policy (NULL = zero residual, i.e. the bare servo
 // baseline). dr_seed selects the domain-randomization sample (0 = nominal physics). If

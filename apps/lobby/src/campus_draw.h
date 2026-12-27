@@ -121,6 +121,7 @@ static void cd_moving(const CampusEye *e, const CityLookLight *L, float night, f
 /* a box in its own directions, among the city's props */
 static void cd_box(const CampusEye *e, float u, float y, float v, float w, float h, float d, float r, float g, float b, int lit) { float x, z; bigo_campus_at(e->q, u, v, &x, &z); if (e->q->turn & 1) { float t = w; w = d; d = t; } prop_box(x, e->G + y, z, w, h, d, 0, 1, r, g, b, lit); }
 #include "campus_sea.h"
+#include "barista_draw.h"
 /* water that jumps, gates that slide, fish. In the city's own places, after the meshes */
 static void cd_alive(const CampusEye *e, float s, unsigned now_ms) {
     if (e->in < 0 && hypotf(e->u - 312.0f, e->v - 296.0f) < 260.0f) for (int k = 0; k < 96; k++) {      /* the fountain: sixteen jets in, one up */
@@ -185,7 +186,7 @@ static void campus_draw(const RetroLightingState *lighting, const float *cam) {
     static struct { short h, k, all; } show[60]; int n = 0;
     for (int h = 0; h < nh; h++) for (int st = -1; st < 10; st++) { int w = cd_wanted(&e, h, st); CampusMesh *t = &g_cd_room[h][st + 1]; if (!w || !t->ok || n >= 60) continue; const CampusHouse *q = bigo_campus_house(h); if (e.in != h && !cd_see(&e, (q->u0 + q->u1) * 0.5f, CAMPUS_STOREY * (float)st, (q->v0 + q->v1) * 0.5f, 118.0f)) continue; if (lit < 3 || t->lit[0] < 0) lit += campus_mesh_light(t, L.lit, e.q->turn, night); show[n].h = (short)h; show[n].k = (short)(st + 1); show[n++].all = (short)w; }
     glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(-0.6f, -1.2f); for (int k = 0; k < n; k++) { cd_part(&g_cd_room[show[k].h][show[k].k], CAMPUS_PART_ROOM, 0); if (show[k].all > 1) cd_part(&g_cd_room[show[k].h][show[k].k], CAMPUS_PART_THINGS, 0); } glDisable(GL_POLYGON_OFFSET_FILL);
-    cd_moving(&e, &L, night, s);
+    cd_moving(&e, &L, night, s); barista_solid(&e);
 #ifndef __ANDROID__
     cd_shine(&e, &L, night, s);
 #endif
@@ -196,7 +197,7 @@ static void campus_draw(const RetroLightingState *lighting, const float *cam) {
     if (g_cd_ground[0].ok) cd_part(&g_cd_ground[0], 0, 1); if (g_cd_ground[1].ok) cd_part(&g_cd_ground[1], 0, 1);
     for (int h = 0; h < nh; h++) { const CampusHouse *t = bigo_campus_house(h); if (g_cd_front[h].ok && cd_see(&e, (t->u0 + t->u1) * 0.5f, CAMPUS_STOREY * (float)t->hi * 0.5f, (t->v0 + t->v1) * 0.5f, 170.0f)) cd_part(&g_cd_front[h], 0, 1); }
     for (int k = 0; k < n; k++) { cd_part(&g_cd_room[show[k].h][show[k].k], CAMPUS_PART_THINGS, 1); cd_part(&g_cd_room[show[k].h][show[k].k], CAMPUS_PART_ROOM, 1); }
-    campus_sea_water(&e, s); glPopMatrix(); glDisableClientState(GL_TEXTURE_COORD_ARRAY); glDisableClientState(GL_COLOR_ARRAY); glDisableClientState(GL_VERTEX_ARRAY); glBindTexture(GL_TEXTURE_2D, 0); glPopAttrib();
+    campus_sea_water(&e, s); barista_soft(&e, s); glPopMatrix(); glDisableClientState(GL_TEXTURE_COORD_ARRAY); glDisableClientState(GL_COLOR_ARRAY); glDisableClientState(GL_VERTEX_ARRAY); glBindTexture(GL_TEXTURE_2D, 0); glPopAttrib();
     { static int say = -1; static unsigned at; if (say < 0) say = getenv("SHANKPIT_CAMPUS_STATS") != NULL; if (say && SDL_GetTicks() - at > 1000u) { at = SDL_GetTicks(); printf("[campus] %d triangles, %d storeys, %.1f ms, at %.0f %.0f %.0f in %d storey %d\n", g_cd_tris, n, cd_now() - t0, e.u, e.v, e.y, e.in, e.storey); } }
     #undef TIME
 }

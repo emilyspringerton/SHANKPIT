@@ -167,6 +167,32 @@ int grl_env_init(GrlEnv *e, const GRobot *robot, const GBClip *clip, char names[
     return 1;
 }
 
+void grl_env_loads(GrlEnv *e, const float *kg) {
+    sha256_ctx ctx;
+    e->loads = kg;
+    sha256_init(&ctx);
+    sha256_update(&ctx, e->reward_id, 32);
+    sha256_update(&ctx, (const uint8_t *)kg, sizeof *kg * e->clip->duration_ticks);
+    sha256_final(&ctx, e->reward_id);
+}
+
+int grl_load_events(const char *path, float *kg, int ticks) {
+    FILE *f = fopen(path, "r");
+    char line[128], name[64];
+    double v, now = 0.0;
+    int t, last = 0, n = 0;
+    if (!f) return -1;
+    while (fgets(line, sizeof line, f)) {
+        if (sscanf(line, "%d %63s %lf", &t, name, &v) != 3 || strcmp(name, "load")) continue;
+        for (; last < t && last < ticks; last++) kg[last] = (float)now;
+        now = v;
+        n++;
+    }
+    fclose(f);
+    for (; last < ticks; last++) kg[last] = (float)now;
+    return n;
+}
+
 void grl_reference(const GrlEnv *e, int tick, double *q, double *qd) {
     int T = (int)e->clip->duration_ticks;
     int t0 = tick < 0 ? 0 : (tick >= T ? T - 1 : tick);
@@ -212,10 +238,9 @@ static void policy_act(const GrlPolicy *pol, const double *obs, int obs_dim, int
     }
 }
 
-double grl_env_rollout(GrlEnv *e, const GrlPolicy *pol, uint64_t dr_seed, float *out_angles) {
+void grl_env_start(GrlEnv *e, uint64_t dr_seed) {
     const GRobot *r = e->robot;
-    int n = e->act_dim, T = (int)e->clip->duration_ticks;
-    double dt = 1.0 / e->clip->tick_rate;
+    int n = e->act_dim;
     double q0[GROBOT_MAX_JOINTS], qd0[GROBOT_MAX_JOINTS];
     grl_reference(e, 0, q0, qd0);
 
@@ -242,29 +267,52 @@ double grl_env_rollout(GrlEnv *e, const GrlPolicy *pol, uint64_t dr_seed, float 
         }
     }
     grobot_set_state(&e->world, r, &e->inst, q0, qd0);
+    memset(e->prev_action, 0, sizeof e->prev_action);
+}
+
+void grl_env_step(GrlEnv *e, const GrlPolicy *pol, int from, int to, const double *lean, double *action, double *qref, double *qdref) {
+    int n = e->act_dim;
+    double obs[GRL_MAX_OBS];
+    e->tick = (uint32_t)from;
+    grl_reference(e, from, qref, NULL);
+    if (lean) for (int j = 0; j < n; j++) qref[j] += lean[j];
+    build_obs(e, qref, obs);
+    policy_act(pol, obs, e->obs_dim, n, action);
+    grl_reference(e, to, qref, qdref);
+    for (int j = 0; j < n; j++) {
+        GrbJoint *gj = &e->world.joints[e->inst.joint[j]];
+        if (lean) qref[j] += lean[j];
+        if (from == to) qdref[j] = 0.0; // it waits
+        gj->target_angle = qref[j] + e->prof.action_scale * action[j];
+        gj->target_velocity = qdref[j];
+    }
+    if (e->load > 0.0 && e->robot->tcp_joint >= 0) { // what is in its hand hangs there
+        double at[3];
+        const double w[3] = {0, 0, -9.81 * e->load};
+        grobot_tcp(&e->world, e->robot, &e->inst, at);
+        grb_body_add_force_at(&e->world.bodies[e->inst.body[e->robot->tcp_joint]], w, at);
+    }
+    grb_world_step(&e->world, 1.0 / e->clip->tick_rate);
+}
+
+double grl_env_rollout(GrlEnv *e, const GrlPolicy *pol, uint64_t dr_seed, float *out_angles) {
+    const GRobot *r = e->robot;
+    int n = e->act_dim, T = (int)e->clip->duration_ticks;
+    grl_env_start(e, dr_seed);
 
     memset(e->term, 0, sizeof e->term);
-    memset(e->prev_action, 0, sizeof e->prev_action);
     e->ret = 0.0;
     e->saturated_ticks = 0;
     e->peak_speed = e->peak_torque = 0.0;
+    double a[GROBOT_MAX_JOINTS], qref[GROBOT_MAX_JOINTS], qdref[GROBOT_MAX_JOINTS];
+    grl_reference(e, 0, qref, NULL);
     if (out_angles)
-        for (int j = 0; j < n; j++) out_angles[j] = (float)q0[j];
+        for (int j = 0; j < n; j++) out_angles[j] = (float)qref[j];
 
-    double obs[GRL_MAX_OBS], a[GROBOT_MAX_JOINTS], qref[GROBOT_MAX_JOINTS], qdref[GROBOT_MAX_JOINTS];
     int steps = T - 1;
     for (int t = 0; t < steps; t++) {
-        e->tick = (uint32_t)t;
-        grl_reference(e, t, qref, NULL);
-        build_obs(e, qref, obs);
-        policy_act(pol, obs, e->obs_dim, n, a);
-        grl_reference(e, t + 1, qref, qdref);
-        for (int j = 0; j < n; j++) {
-            GrbJoint *gj = &e->world.joints[e->inst.joint[j]];
-            gj->target_angle = qref[j] + e->prof.action_scale * a[j];
-            gj->target_velocity = qdref[j];
-        }
-        grb_world_step(&e->world, dt);
+        e->load = e->loads ? e->loads[t] : 0.0;
+        grl_env_step(e, pol, t, t + 1, NULL, a, qref, qdref);
 
         double pose = 0, vel = 0, energy = 0, smooth = 0, sat = 0;
         for (int j = 0; j < n; j++) {

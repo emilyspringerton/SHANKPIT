@@ -13,7 +13,7 @@
 #include <stdio.h>
 #include <string.h>
 
-char *campus_storey_name(int, int); char *campus_shop_name(int); char *campus_shop_dish(int); char *campus_picture_name(int); char *campus_house_name(int); int campus_shop_price(int); int campus_shop_heal(int); int campus_shop_shield(int); int campus_shop_awake_s(int);
+char *campus_storey_name(int, int); char *campus_shop_name(int); char *campus_shop_dish(int); char *campus_picture_name(int); char *campus_house_name(int); int campus_shop_price(int); int campus_shop_heal(int); int campus_shop_shield(int); int campus_shop_awake_s(int); int barista_awake_s(void); char *barista_word(int, int);
 
 void bigo_campus_folk_draw(const BigoRun *r, float ex, float ey, float ez, unsigned now_ms) {
     const BigoCampusLife *o = &r->campus; const CampusPlace *all; if (!o->on) return; bigo_campus_places(&all);
@@ -66,18 +66,26 @@ void bigo_campus_draw_panel(const BigoRun *r, unsigned now_ms) {
 const char *bigo_campus_prompt(const BigoRun *r, const ServerState *s, unsigned now_ms) {
     static char b[96]; const BigoCampusLife *o = &r->campus; if (!o->on || s->players[0].in_vehicle || r->phase != BIGO_PHASE_PLAY) return NULL;
     if (o->gold_at) return "TAKE THE GOLD";
+    if (r->barista.at) { if (r->barista.ordered && r->barista.cup != BARISTA_CUP_OUT) return NULL; if (r->story.on) snprintf(b, sizeof b, "%s  $%d", campus_shop_dish(1), campus_shop_price(1)); else snprintf(b, sizeof b, "%s", campus_shop_dish(1)); return b; }
     if (!o->shop || !bigo_campus_open_now(r)) return NULL;
     int n = o->shop, price = campus_shop_price(n); if (r->story.on) snprintf(b, sizeof b, "%s  $%d", campus_shop_dish(n), price); else if ((int)(o->served_ms[n] - now_ms) > 0) snprintf(b, sizeof b, "%s", "YOU JUST HAD ONE"); else snprintf(b, sizeof b, "%s", campus_shop_dish(n));
     return b;
 }
 /* whose counter it is, over the prompt; and what it does for you */
 void bigo_campus_draw_counter(const BigoRun *r, float y, unsigned now_ms) {
-    const BigoCampusLife *o = &r->campus; int n = o->shop; if (!n || !bigo_campus_open_now(r)) return; char b[200] = ""; int h = campus_shop_heal(n), sh = campus_shop_shield(n), a = campus_shop_awake_s(n);
+    const BigoCampusLife *o = &r->campus; int six = r->barista.at, n = six ? 1 : o->shop; if (!six && (!n || !bigo_campus_open_now(r))) return; char b[200] = ""; int h = campus_shop_heal(n), sh = campus_shop_shield(n), a = six ? barista_awake_s() : campus_shop_awake_s(n);
     char w[48];      /* each in the player's language, one after another */
     if (h) { snprintf(w, sizeof w, "+%d HEALTH", h); snprintf(b, sizeof b, "%s", tr(w)); }
     if (sh) { snprintf(w, sizeof w, "+%d SHIELD", sh); snprintf(b + strlen(b), sizeof b - strlen(b), "%s%s", *b ? "   " : "", tr(w)); }
     if (a) { snprintf(w, sizeof w, "FASTER FOR %d S", a); snprintf(b + strlen(b), sizeof b - strlen(b), "%s%s", *b ? "   " : "", tr(w)); }
     int no = o->no_ms && now_ms - o->no_ms < 1800u && r->story.on; gh_text_c(campus_shop_name(n), 640.0f, y + 34.0f, 2.6f, GOLD_[0], GOLD_[1], GOLD_[2]); gh_text_c(no ? "NOT ENOUGH MONEY" : b, 640.0f, y + 12.0f, 1.6f, no ? 1.0f : 0.86f, no ? 0.36f : 0.92f, no ? 0.28f : 0.86f);
+}
+/* you have asked the robot for one: what it is doing about it, and how far it is */
+void bigo_barista_draw_line(const BigoRun *r, float y) {
+    const BigoBarista *b = &r->barista; if (!b->at || !b->ordered || b->cup == BARISTA_CUP_OUT) return;
+    int mine = b->clip == BARISTA_BREW && b->busy; float part = mine ? (float)b->tick / (float)bigo_barista_brew_ticks() : 0.0f; if (part > 1) part = 1;
+    gh_text_c(barista_word(mine ? b->step : 0, b->waits), 640.0f, y + 16.0f, 1.9f, b->waits ? 1.0f : GOLD_[0], b->waits ? 0.42f : GOLD_[1], b->waits ? 0.32f : GOLD_[2]);
+    gh_rect(520.0f, y, 240.0f, 6.0f, 0.05f, 0.04f, 0.03f, 0.75f); gh_rect(521.0f, y + 1.0f, 238.0f * part, 4.0f, 0.35f, 0.92f, 0.84f, 0.95f);
 }
 /* the university on the map: a gold ring with a dot in it, before the HELIX' doors. On the rim until you have eaten there (STORY) */
 void bigo_campus_draw_map(const BigoRun *r, const BigoCity *c) {

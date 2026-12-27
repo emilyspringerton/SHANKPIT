@@ -1,0 +1,31 @@
+{
+  "gband_version": 1,
+  "skeleton_hash": "9e598b6c31de458972557abda4f022e4359d021e9a4f60ce0e702a7aa2ea073a",
+  "content_hash": "851c5d5e68d1794ad3acd907eedaf9100b7da9c1687e72ddb42cc0c417f22820",
+  "tick_rate": 64,
+  "duration_ticks": 363,
+  "channels": [
+    "shoulder_pan_joint.angle",
+    "shoulder_lift_joint.angle",
+    "elbow_joint.angle",
+    "wrist_1_joint.angle",
+    "wrist_2_joint.angle",
+    "wrist_3_joint.angle"
+  ],
+  "authorship": {
+    "kind": "human",
+    "who": "gbtool robot bake-reach: authored places in space, solved for UR5e"
+  },
+  "intent_tags": [
+    "barista",
+    "idle"
+  ],
+  "loop_points": {
+    "start_tick": 0,
+    "end_tick": 363
+  },
+  "safety": {
+    "max_joint_velocity": 1.0616726288316158,
+    "max_joint_torque": 23.079795656763956
+  }
+}

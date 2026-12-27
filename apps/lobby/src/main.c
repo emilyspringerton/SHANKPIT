@@ -5059,6 +5059,7 @@ static void bigo_on_hitscan(int scene_id, float ox, float oy, float oz, float dx
         int pump = bigo_pumps_ray(&g_bigo_city, ox, oy, oz, dx, dy, dz, range + 0.6f, &at);
         if (pump >= 0) { bigo_pumps_shoot(&g_bigo, &g_bigo_city, pump, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; return; }
     }
+    if (k < 0 && !egg && bigo_barista_shot(&g_bigo, &g_bigo_city, ox, oy, oz, dx, dy, dz, range, phys_shot_damage(weapon), NULL, SDL_GetTicks())) { local_state.players[0].hit_feedback = 6; return; }      /* the robot barista: it gives, and stands still for a moment */
     if (k < 0 && !egg) {                 /* somebody at the office */
         int who = bigo_office_ray(&g_bigo, ox, oy, oz, dx, dy, dz, range, &at);
         if (who) { bigo_office_hurt(&g_bigo, &local_state, who - 1, phys_shot_damage(weapon), 1, SDL_GetTicks()); local_state.players[0].hit_feedback = 10; }
@@ -5083,7 +5084,7 @@ static void bigo_on_blast(int scene_id, float x, float y, float z, float radius,
         bigo_pumps_heat(&g_bigo, x, y, z, radius * 1.25f, 1);
         bigo_duck_splash(&g_bigo, x, y, z, radius, damage, SDL_GetTicks());
         bigo_office_blast(&g_bigo, &local_state, x, y, z, radius, damage, SDL_GetTicks());
-        bigo_campus_blast(&g_bigo, &local_state, &g_bigo_city, x, y, z, radius, damage, SDL_GetTicks());
+        bigo_campus_blast(&g_bigo, &local_state, &g_bigo_city, x, y, z, radius, damage, SDL_GetTicks()); bigo_barista_blast(&g_bigo, &g_bigo_city, x, y, z, radius, damage, SDL_GetTicks());
         int bird = bigo_heli_splash(&g_bigo.heli, x, y, z, radius, damage);
         if (bird > 0 && g_bigo.heli.slot) { bigo_run_hit(&g_bigo, &local_state, g_bigo.heli.slot, bird, SDL_GetTicks()); local_state.players[0].hit_feedback = 20; }
         int rig = bigo_rig_splash(&g_bigo.rig, x, y, z, radius, damage);
@@ -5420,6 +5421,15 @@ static void bigo_frame_heard(unsigned now_ms, int shots_were, int packs_were) {
             #undef DOG
             memcpy(was[k], now, sizeof now);
         }
+    }
+    {   /* the robot barista: the grinder, the pump, the steam, china, the filter going home, its servos, and the little it says */
+        const BigoBarista *b = &g_bigo.barista; static int was[8]; static unsigned whirr_ms; const PlayerState *lp = &local_state.players[0]; const BigoCampus *cq = b->on && g_bigo.campus.on ? bigo_campus(&g_bigo_city) : NULL; const int now[8] = { b->grind, b->shot, b->steam, b->clinks, b->clunks, b->chirps, b->hits, b->pour };
+        if (cq) { float u, v, y, x, z; bigo_barista_spot(b->hand.o, &u, &v, &y); bigo_campus_at(cq, u, v, &x, &z); y += bigo_campus_y(&g_bigo_city);
+            #define BAR(what, gain) audio_play_barista(what, gain, x, y, z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f)
+            if (now[0] && !was[0]) BAR(0, 0.8f); if (now[1] && !was[1]) BAR(1, 0.7f); if (now[2] && !was[2]) BAR(2, 0.8f); if (now[3] == was[3] + 1) BAR(3, 0.9f); if (now[4] == was[4] + 1) BAR(4, 0.9f); if (now[5] == was[5] + 1) BAR(5, 0.8f); if (now[6] > was[6]) BAR(7, 0.9f); if (now[7] && !was[7]) BAR(8, 0.7f);
+            if (b->speed > 0.55f && now_ms - whirr_ms > 420u) { whirr_ms = now_ms; BAR(6, b->speed > 1.6f ? 0.45f : 0.16f + 0.18f * b->speed); }
+            #undef BAR
+        } memcpy(was, now, sizeof was);
     }
     {   /* The Men in a squad: the radio, a pin, a grenade on the street, a round on the shield and the end of it, the red light finding you */
         static unsigned said[SQUAD_MAX], thrown[SQUAD_NADES], lit_ms[SQUAD_MAX]; static int bounce[SQUAD_NADES], clangs, broke; const BigoSquad *q = &g_bigo.squad; const PlayerState *lp = &local_state.players[0]; const float ly = cam_yaw * 0.0174533f;
@@ -5993,7 +6003,7 @@ static int campus_key(SDL_Keycode k) {
     int n = k >= SDLK_1 && k <= SDLK_9 ? (int)(k - SDLK_1) : k >= SDLK_KP_1 && k <= SDLK_KP_9 ? (int)(k - SDLK_KP_1) : -1;
     if (g_bigo.campus.riding && n >= 0) { if (bigo_campus_lift_go(&g_bigo, g_bigo.campus.riding - 1, n, now)) audio_play_taxi(1, lp->x, lp->y, lp->z, lp->x, lp->y, lp->z, 0.0f); return 1; }
     if (k != SDLK_e) return 0;
-    int got = bigo_campus_use(&g_bigo, &local_state, now); if (got) { g_story_e = 1; audio_play_taxi(got > 0 ? 2 : 4, lp->x, lp->y, lp->z, lp->x, lp->y, lp->z, 0.0f); } return got != 0;
+    int got = bigo_campus_use(&g_bigo, &local_state, now); if (got) { g_story_e = 1; if (got != 2) audio_play_taxi(got > 0 ? 2 : 4, lp->x, lp->y, lp->z, lp->x, lp->y, lp->z, 0.0f); } return got != 0;
 }
 static int bigo_key(SDL_Keycode k) {
     if (!g_bigo_active) return 0;
@@ -12102,6 +12112,8 @@ void draw_weapon_p(PlayerState *p) {
 
     float speed = sqrtf(p->vx*p->vx + p->vz*p->vz);
     float bob = sinf(SDL_GetTicks() * 0.015f) * speed * tune.idle_scale;
+    static float put_away = 0.0f; static Uint32 put_ms = 0;      /* one does not hold a gun in the barista's face: down it goes at the robot's bar, and up again at the first shot */
+    { float want = g_bigo_active && g_bigo.barista.at && p->is_shooting <= 0 && p->reload_timer <= 0 && p->recoil_anim < 0.05f && current_fov >= 50.0f ? 1.0f : 0.0f, k = (float)(now_ms - put_ms) * (want > put_away ? 0.0035f : 0.012f); if (k > 1.0f) k = 1.0f; put_away += (want - put_away) * k; put_ms = now_ms; }
     float ads_blend = (current_fov < 50.0f) ? 0.22f : 0.0f;
     if (flag_carrying_vm) ads_blend = 0.0f;
     glDepthRange(0.0, 0.12);   /* in front of the wall you are standing against, and still in depth with itself */
@@ -12130,6 +12142,7 @@ void draw_weapon_p(PlayerState *p) {
         g.roll = p->recoil_anim * tune.recoil_roll + knife_anim_roll + slash_swing * 40.0f;
         g.flash = p->is_shooting > 0 ? 1.0f : p->recoil_anim * 0.55f;
         if (p->current_weapon == WPN_BOW) bow_view_pose(p, &g);
+        g.push[1] -= 1.05f * put_away; g.push[2] += 0.10f * put_away; g.tip -= 26.0f * put_away;
         if (g_cov.run > 0.0f) { float r = g_cov.run, st = sinf(g_cov.stride); g.push[0] -= 0.13f * r - 0.05f * r * st; g.push[1] -= 0.15f * r - 0.05f * r * fabsf(st); g.tip -= 9.0f * r; g.roll += 30.0f * r + 4.0f * r * st; }      /* flat out: down and across */
         ink_gun_viewmodel(p->current_weapon, &g);
     }

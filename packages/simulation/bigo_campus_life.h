@@ -26,7 +26,7 @@ typedef struct {
     float wx, wy, wz, wyaw;                             /* the city's: where to draw them */
     float way[CAMPUS_WAY][3]; int n, at; float pace;
     unsigned until_ms, since_ms, bite_ms, down_ms, wait_ms, shot_ms, next_ms; int foe;      /* a guard: when he fired last, when he may again; whom he has in his sights: 0 nobody, -1 you, else the slot of one of the dead */
-    int hp, speaks, late;
+    int hp, speaks, late, fetch, cup; unsigned fetch_ms;      /* fetch: 1 + the seat they left to get a coffee from the robot; cup: they have it */
 } CampusFolk;
 typedef struct { float y, v, open; int to, at; unsigned left_ms; } CampusLift;      /* at: the storey it stands at, -99 on its way; open: its doors, 0..1 */
 typedef struct {

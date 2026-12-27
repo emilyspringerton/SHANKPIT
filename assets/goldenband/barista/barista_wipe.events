@@ -1,0 +1,5 @@
+0 open 60
+83 open 22
+99 take_cloth 1
+457 leave_cloth 1
+457 open 60

@@ -49,6 +49,7 @@
 #include "bigo_story.h"
 #include "bigo_office.h"
 #include "bigo_campus_life.h"
+#include "bigo_barista.h"
 #include "bigo_sea.h"
 #include "bigo_treasure.h"
 
@@ -315,6 +316,7 @@ typedef struct {
     int legend;                                /* the katana you were owed: BIGO_BLADE_*, 0 the plain one */
     BigoOfficeLife office;                     /* the people of the office you are near (bigo_office.h) */
     BigoCampusLife campus;                     /* and of the university (bigo_campus_life.h) */
+    BigoBarista barista;                       /* and who makes the coffee there (bigo_barista.h) */
     BigoSea sea;                               /* the water, if this city has any (bigo_sea.h) */
     BigoIsles isles;                           /* the island you are on, and what is buried (bigo_treasure.h) */
     BigoStory story;                           /* STORY (bigo_story.h); .on is 0 in ARCADE */
@@ -414,6 +416,11 @@ void bigo_campus_life_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsign
 int  bigo_campus_ray(const BigoRun *r, float ox, float oy, float oz, float dx, float dy, float dz, float range, float *at);
 void bigo_campus_hurt(BigoRun *r, ServerState *s, int k, int amount, int yours, unsigned now_ms);
 void bigo_campus_bang(BigoRun *r, const BigoCity *c, float x, float y, float z, unsigned now_ms);
+/* its robot barista (bigo_barista.h). u, v, y: you, on the campus; guest: somebody else would like a coffee */
+void bigo_barista_tick(BigoBarista *b, float u, float v, float y, int house, int storey, int alive, int guest, unsigned now_ms, float dt);
+int  bigo_barista_use(BigoRun *r, ServerState *s, unsigned now_ms);                      /* E before it: 1 the coffee is yours, 2 it is ordered, -1 you cannot pay, 0 nothing */
+int  bigo_barista_shot(BigoRun *r, const BigoCity *c, float ox, float oy, float oz, float dx, float dy, float dz, float range, int damage, float hit[3], unsigned now_ms);      /* 1: it met the arm, there */
+void bigo_barista_blast(BigoRun *r, const BigoCity *c, float x, float y, float z, float radius, int damage, unsigned now_ms);
 void bigo_campus_blast(BigoRun *r, ServerState *s, const BigoCity *c, float x, float y, float z, float radius, int damage, unsigned now_ms);
 int  bigo_campus_foe(const BigoRun *r, const PlayerState *zombie, float reach, float *x, float *z);
 int  bigo_campus_use(BigoRun *r, ServerState *s, unsigned now_ms);                                   /* E: 1 you got something, -1 you did not, 0 there is nothing here */

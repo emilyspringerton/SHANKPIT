@@ -3034,7 +3034,31 @@ char * words_page_22(int i __attribute__((unused)), int l __attribute__((unused)
     if ((i == 718)) {
     return say_in(l, "TWO ROADS, ONE PLACE", "DOS CAMINOS, UN LUGAR", "DEUX ROUTES, UN LIEU", "ZWEI WEGE, EIN ORT", "DOIS CAMINHOS, UM LUGAR", "两条路，一个地方", "兩條路，一個地方", "ふたつの道、ひとつの場所", "두 길, 한 곳", "ถนนสองสาย ที่เดียวกัน", "HAI CON ĐƯỜNG, MỘT NƠI", "DUA JALAN, SATU TEMPAT", "दो राहें, एक जगह");
     } else {
+    if ((i == 719)) {
+    return say_in(l, "IT GRINDS YOUR COFFEE", "MUELE TU CAFÉ", "IL MOUD VOTRE CAFÉ", "ER MAHLT DEINEN KAFFEE", "ELE MÓI O SEU CAFÉ", "它在磨你的咖啡", "它在磨你的咖啡", "あなたの豆を挽いています", "당신의 원두를 갈고 있습니다", "มันกำลังบดกาแฟของคุณ", "NÓ ĐANG XAY CÀ PHÊ CHO BẠN", "IA MENGGILING KOPIMU", "वह आपकी कॉफ़ी पीस रहा है");
+    } else {
+    if ((i == 720)) {
+    return say_in(l, "IT PULLS THE SHOT", "SACA EL ESPRESSO", "IL TIRE L'ESPRESSO", "ER ZIEHT DEN ESPRESSO", "ELE TIRA O ESPRESSO", "它在萃取浓缩咖啡", "它在萃取濃縮咖啡", "エスプレッソを淹れています", "에스프레소를 내리고 있습니다", "มันกำลังชงเอสเปรสโซ", "NÓ ĐANG PHA ESPRESSO", "IA MENYEDUH ESPRESSO", "वह एस्प्रेसो बना रहा है");
+    } else {
+    if ((i == 721)) {
+    return say_in(l, "IT STEAMS THE MILK", "CALIENTA LA LECHE AL VAPOR", "IL CHAUFFE LE LAIT À LA VAPEUR", "ER SCHÄUMT DIE MILCH AUF", "ELE VAPORIZA O LEITE", "它在打奶泡", "它在打奶泡", "ミルクを泡立てています", "우유를 데우고 있습니다", "มันกำลังสตีมนม", "NÓ ĐANG ĐÁNH SỮA", "IA MENGUKUS SUSU", "वह दूध को भाप दे रहा है");
+    } else {
+    if ((i == 722)) {
+    return say_in(l, "IT POURS THE MILK", "VIERTE LA LECHE", "IL VERSE LE LAIT", "ER GIESST DIE MILCH EIN", "ELE DESPEJA O LEITE", "它在倒牛奶", "它在倒牛奶", "ミルクを注いでいます", "우유를 붓고 있습니다", "มันกำลังเทนม", "NÓ ĐANG RÓT SỮA", "IA MENUANG SUSU", "वह दूध डाल रहा है");
+    } else {
+    if ((i == 723)) {
+    return say_in(l, "YOURS IS NEXT", "EL TUYO ES EL SIGUIENTE", "LE VÔTRE EST LE PROCHAIN", "DEINER IST DER NÄCHSTE", "O SEU É O PRÓXIMO", "下一杯是你的", "下一杯是你的", "次はあなたの番です", "다음은 당신 차례입니다", "แก้วต่อไปเป็นของคุณ", "CỐC TIẾP THEO LÀ CỦA BẠN", "BERIKUTNYA MILIKMU", "अगली आपकी है");
+    } else {
+    if ((i == 724)) {
+    return say_in(l, "IT WAITS UNTIL YOU ARE OUT OF ITS WAY", "ESPERA A QUE TE APARTES", "IL ATTEND QUE VOUS VOUS ÉCARTIEZ", "ER WARTET, BIS DU IHM AUS DEM WEG GEHST", "ELE ESPERA QUE VOCÊ SAIA DO CAMINHO", "它在等你让开", "它在等你讓開", "あなたが離れるまで待っています", "당신이 비켜날 때까지 기다립니다", "มันรอจนกว่าคุณจะหลีกทาง", "NÓ ĐỢI BẠN TRÁNH ĐƯỜNG", "IA MENUNGGU KAMU MENYINGKIR", "वह आपके हटने का इंतज़ार कर रहा है");
+    } else {
     return "";
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -3053,7 +3077,7 @@ char * words_page_22(int i __attribute__((unused)), int l __attribute__((unused)
 }
 
 int words_count(void) {
-    return 719;
+    return 725;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {

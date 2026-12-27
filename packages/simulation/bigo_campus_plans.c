@@ -176,16 +176,16 @@ char * cp_0_0(int j __attribute__((unused))) {
     return "#############==#==#==#==#==#############";
     } else {
     if ((j == 1)) {
-    return "#bbbbbbbbb..#p....P.......p#CCCC...#ooo#";
+    return "#BBBBBbbbb..#p....P.......p#CCCC...#ooo#";
     } else {
     if ((j == 2)) {
-    return "#.*1...*1...#*..c*.c..c*...#*...*..#ooo#";
+    return "#BBJ*..*1...#*..c*.c..c*...#*...*..#ooo#";
     } else {
     if ((j == 3)) {
-    return "#kkkkkkkkk..#.kkkkkkkkkkkk.#d.d....#ooo#";
+    return "#BBBBBkkkk..#.kkkkkkkkkkkk.#d.d....#ooo#";
     } else {
     if ((j == 4)) {
-    return "#uuuuuuuuu..D..............Dc.c....#ooo#";
+    return "#....uuuuu..D..............Dc.c....#ooo#";
     } else {
     if ((j == 5)) {
     return "#...........D..............D.......#ooo#";

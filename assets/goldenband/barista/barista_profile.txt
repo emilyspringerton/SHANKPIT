@@ -1,0 +1,14 @@
+# What an arm behind a bar is paid for (tools/gbtrain): the cup has to be where the list says it is.
+servo_hz = 18          # a stiff position loop; what it cannot do is beat the maker's torque limits
+servo_zeta = 1
+action_scale = 0.06    # the policy may ask for so much more than the clip, rad
+w_pose = 0.3
+w_vel = 0.05
+w_ee = 0.65
+k_pose = 6000
+k_vel = 2
+k_ee = 40000           # 5 mm -> exp(-1)
+w_energy = 0.01
+w_smooth = 0.05
+w_limit = 0.3
+dr_mass_jitter = 0.12

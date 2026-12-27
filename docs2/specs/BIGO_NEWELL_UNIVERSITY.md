@@ -26,6 +26,17 @@ Twenty-two counters of eight kinds: HALF-LIFE COFFEE, STRING THEORY NOODLES, BUN
 THE EVENT HORIZON and PI. **E** in front of one when somebody is behind it. In STORY it costs $4 to $12, in ARCADE nothing, and one
 of each every 25 seconds. Food gives health, tea and strong things shield, coffee and tea make you faster for 20 to 60 seconds.
 
+**The robot barista** (founder: "I want to add ... a robot barista", "behind Half Life Coffee at the university"). A six-axis arm called SIX, bolted down in a bar of its own at the west end of HALF-LIFE
+COFFEE in the lobby (plans: `J` the arm, `B` the bar round it; the human's counter goes on beside it). Take one step into its end of the bar and it greets you and starts on a coffee; **E** orders it, a
+line says what it is busy with, and some 27 seconds after you came in the cup slides across. **E** again takes it: $4 in STORY, nothing in ARCADE, awake for 90 seconds. It never closes. When nobody
+is there it looks about or wipes the counter; whoever sits in the lobby gets up for a cup now and then. Its bar is low (1.9 units) because your eyes are 2.59 over your feet.
+
+- **How it moves** is GOLDEN BAND's `garm.c` (README there, "An arm that works in a game"): a UR5e and its gripper by their makers' numbers, six servos at 64 ticks a second, four moves written as places
+  in space, a policy trained for each. `assets/goldenband/barista` is a copy of GOLDEN BAND's `assets/robots/barista`; `SHANKPIT_BARISTA=<dir>` tries another.
+- **What it does next, where things stand, what that is worth:** PARENA `bigo_barista_rules.prn`. The places are in the moves too; the test holds one against the other (6 mm apart at most).
+- **People:** it stands still while you are within 11 cm of its body, and 1.3 seconds more; so it does after a blow. Three rounds of a magnum move its hand 7 cm; it cannot be broken.
+- **Not there:** nothing it holds can be dropped or spilled; the dead leave it alone; it is not in the marble's reflection; one of them, in the Helix only.
+
 **Art:** 25 pictures and 14 sculptures, all of them drawn by the game's own code (`campus_art.c`, `campus_front.c`): automata, attractors,
 tilings, spectra, fields. None is copied from anything. 113 hang there; stand before one
 and the plate says what it is called (HOW A RIVER THINKS; BLACK SQUARE, TIRED). Outside, a walk with the 118 elements set in the ground.
@@ -65,6 +76,7 @@ through the doors and up the stairs: under half a minute from the lawn to the th
 - `packages/world/bigo_campus.{h,c}`: where it lies, its boxes. An engine level has 2,048 at most, so only the storey you are on has furniture and
   breaking glass; the ones over and under it have walls, every one below you a floor, stairs and its outer walls. It is built again when you
   change storeys. `bigo_campus_nav.c`: 44,828 nodes, a field of distances to one of them, `bigo_campus_route`.
+- `packages/simulation/bigo_barista.{h,c}`, `apps/lobby/src/barista_mesh.c`, `barista_draw.h`: the robot; `barista` in `BigoRun`.
 - `packages/simulation/bigo_campus_life.{h,c}`: people, lifts, counters, gold; `campus` in `BigoRun`.
 - `apps/lobby/src/campus_{art,mesh,front}.c`, `campus_draw.h`: 130,000 to 330,000 triangles in vertex buffers where there are any
   (`SHANKPIT_CAMPUS_ARRAYS=1` does without), the storey you are on and the ones beside it. **GEOMETRY: SIMPLE** draws only yours.
@@ -78,7 +90,7 @@ through the doors and up the stairs: under half a minute from the lawn to the th
 ## Checks
 
 `make test-bigo-campus` (418,451: every place to stand can be reached, level ground, room for the boxes in 480 cities, 39 ways walked with the real
-physics) and `make test-bigo-campus-life` (the hours, every lift to every storey, every counter, the gold, and that the dead find you in six places).
+physics) and `make test-bigo-campus-life` (the hours, every lift to every storey, every counter, the gold, the robot barista, and that the dead find you in six places).
 To look at it: `SHANKPIT_CAMPUS_TOUR="u,v,y,yaw[,pitch];..."` puts you in one place after another (`SHANKPIT_CAMPUS_TOUR_MS` each),
 `SHANKPIT_CAMPUS_STATS=1` says what it drew.
 

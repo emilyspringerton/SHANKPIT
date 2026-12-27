@@ -22,7 +22,7 @@
 #define NUM_CHANNELS   2        /* stereo */
 #define BUFFER_FRAMES  512
 
-#define MAX_SOUNDS     101      /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
+#define MAX_SOUNDS     110      /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
 #define MAX_MIX        16       /* simultaneous effect voices */
 #define MAX_CLIP_VOICES 4       /* spoken clips (TYLER VO) have their own pool, never stolen by effects */
 #define NUM_VOICES     (MAX_MIX + MAX_CLIP_VOICES)
@@ -972,6 +972,16 @@ void audio_init(void) {
         c = synth_kick(120.0f, 30.0f, 0.42f, 1.05f); d = synth_noise(0.40f, 0.60f, 10.0f); g_snd[98] = synth_layer(&c, &d); free(c.buf); free(d.buf);
         g_snd[99] = synth_screech(1.30f, 210.0f, 240.0f, 48.0f, 0.10f, 26.0f, 0.85f, 0.65f, 0.72f);
         c = synth_kick(58.0f, 34.0f, 0.60f, 0.80f); d = synth_water(0.70f, 0.30f, 0.12f, 5, 1); g_snd[100] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        /* the robot barista: beans going through a grinder, the pump under a shot, steam, a cup set down, the filter locked, a chirp, servos, a round on enamel, milk */
+        c = synth_servo(1.15f, 210.0f, 236.0f, 0.95f, 0.5f, 900.0f, 0.34f); d = synth_noise(1.15f, 0.30f, 0.6f); g_snd[101] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_servo(3.6f, 96.0f, 104.0f, 0.70f, 0.0f, 260.0f, 0.24f); d = synth_water(3.6f, 0.16f, 0.35f, 26, 0); g_snd[102] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_noise(1.6f, 0.34f, 0.5f); d = synth_screech(1.6f, 1900.0f, 2500.0f, 1500.0f, 0.4f, 90.0f, 0.1f, 0.95f, 0.10f); g_snd[103] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_tone(2850.0f, 0.16f, 0.22f, 34.0f); d = synth_tone(4270.0f, 0.10f, 0.12f, 46.0f); g_snd[104] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_kick(310.0f, 120.0f, 0.07f, 0.55f); d = synth_tone(980.0f, 0.12f, 0.20f, 40.0f); g_snd[105] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_screech(0.17f, 740.0f, 1180.0f, 1480.0f, 0.5f, 0.0f, 0.0f, 0.05f, 0.24f); d = synth_tone(1480.0f, 0.24f, 0.14f, 14.0f); g_snd[106] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        g_snd[107] = synth_servo(0.46f, 260.0f, 410.0f, 0.60f, 0.0f, 700.0f, 0.22f);
+        c = synth_tone(1650.0f, 0.18f, 0.36f, 26.0f); d = synth_noise(0.05f, 0.50f, 60.0f); g_snd[108] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        g_snd[109] = synth_water(1.5f, 0.22f, 0.20f, 16, 0);
     }
 
     {
@@ -1135,6 +1145,13 @@ void audio_play_hound(int kind, float gain, float sx, float sy, float sz, float 
     float lgain, rgain;
     spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
     play_sound(59 + kind, lgain * gain, rgain * gain);
+}
+
+void audio_play_barista(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {
+    if (!g_dev || !g_mutex || kind < 0 || kind > 8) return;
+    float lgain, rgain;
+    spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
+    play_sound(101 + kind, lgain * gain, rgain * gain);
 }
 
 void audio_play_cover(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {

@@ -146,7 +146,7 @@ static int open_way(int h, int s, const CampusThing *t) {      /* away from a wa
     return best;
 }
 float bigo_campus_thing_box(char c, float *inset, float *foot) {
-    static const struct { char c; float h, in; } B[] = { { 'k', 3.7f, 0.4f }, { 'b', 10.0f, 0.5f }, { 'T', 2.7f, 0.6f }, { 'e', 1.6f, 1.0f }, { 's', 1.9f, 0.3f }, { 'q', 3.2f, 0.3f }, { 'S', 1.0f, 0.0f }, { 'A', 1.8f, 0.7f }, { 'K', 3.6f, 0.2f },
+    static const struct { char c; float h, in; } B[] = { { 'k', 3.7f, 0.4f }, { 'B', 1.9f, 0.0f }, { 'J', 1.1f, 0.9f }, { 'b', 10.0f, 0.5f }, { 'T', 2.7f, 0.6f }, { 'e', 1.6f, 1.0f }, { 's', 1.9f, 0.3f }, { 'q', 3.2f, 0.3f }, { 'S', 1.0f, 0.0f }, { 'A', 1.8f, 0.7f }, { 'K', 3.6f, 0.2f },
         { 'C', 9.0f, 0.6f }, { 'M', 8.0f, 0.4f }, { 'I', 13.0f, 0.0f }, { 'g', 1.3f, 0.2f }, { 'R', 9.0f, 0.5f }, { 'a', 7.0f, 0.8f }, { 'x', 4.6f, 0.7f }, { 'm', 7.0f, 0.5f }, { 'n', 3.6f, 0.7f }, { 'h', 3.0f, 0.1f }, { 't', 2.6f, 1.1f },
         { 'U', 2.8f, 1.1f }, { 'd', 2.9f, 0.5f }, { 'y', 3.9f, -0.6f }, { 'j', 9.6f, 0.3f }, { 'p', 3.0f, 1.2f }, { 'V', 11.0f, 0.3f }, { 'F', 2.4f, -5.0f }, { 'H', 13.0f, 0.8f }, { 'E', 11.0f, -3.0f } };
     if (foot) *foot = 0.0f;
@@ -167,9 +167,9 @@ int bigo_campus_things(int h, int s, CampusThing *out, int max) {
         char c = bigo_campus_cell(h, s, i, j);
         if (used[j][i] || wallish(c) || stair(c) || strchr(" .,:;`*oLQ", c)) continue;
         int w = 1, d = 1;
-        if (strchr("kbTesqSAKCMIgGWdnj", c)) {      /* one long one */
+        if (strchr("kbTesqSAKCMIgGWdnjB", c)) {      /* one long one */
             while (i + w < q->w && !used[j][i + w] && bigo_campus_cell(h, s, i + w, j) == c && !(c == 'M' && w == 3) && !(c == 'C' && w == 5) && !(c == 'n' && w == 1)) w++;
-            for (int go = 1; go && j + d < q->d; ) { for (int k = 0; k < w; k++) go &= !used[j + d][i + k] && bigo_campus_cell(h, s, i + k, j + d) == c; if (go) d++; }
+            for (int go = c != 'B'; go && j + d < q->d; ) { for (int k = 0; k < w; k++) go &= !used[j + d][i + k] && bigo_campus_cell(h, s, i + k, j + d) == c; if (go) d++; }
         }
         for (int b = 0; b < d; b++) for (int a = 0; a < w; a++) used[j + b][i + a] = 1;
         if (n >= max) continue;

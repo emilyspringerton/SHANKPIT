@@ -8,5 +8,6 @@ void bigo_campus_draw_plate(const BigoRun *r, const ServerState *s, const BigoCi
 const char *bigo_campus_room(const BigoRun *r, const ServerState *s, const BigoCity *c);
 void bigo_campus_draw_panel(const BigoRun *r, unsigned now_ms);
 const char *bigo_campus_prompt(const BigoRun *r, const ServerState *s, unsigned now_ms);
+void bigo_barista_draw_line(const BigoRun *r, float y);
 void bigo_campus_draw_counter(const BigoRun *r, float y, unsigned now_ms);
 #endif

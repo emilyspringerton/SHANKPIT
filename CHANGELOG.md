@@ -1,5 +1,10 @@
 ## 2026-12-26
 
+- feat(bigo): **a robot barista** behind HALF-LIFE COFFEE in the Helix' lobby. Founder: "I want to add ... a robot barista", "behind Half Life Coffee at the university". A six-axis arm called SIX:
+  portafilter out, grind, lock, cup, shot, steam, pour, and it slides the cup across. It greets you, starts before you have asked, never closes, and its coffee keeps you awake for 90 seconds
+  (anybody else's: 60). The people in the lobby get up and fetch theirs too. GOLDEN BAND runs it (`garm.c`): a UR5e's masses, motors and limits, moves solved from places in space, a trained policy
+  for each. It stands still while somebody is in its way, and a shot pushes it. `bigo_barista.c`, PARENA `bigo_barista_rules.prn`, `barista_mesh.c`, `barista_draw.h`; `make test-bigo-campus-life`.
+- feat(bigo): at its bar your gun goes down, and comes up again at the first shot.
 - feat(bigo): **giant aquariums** at NEWELL UNIVERSITY. Founder: "Can we add giant aquariums". Four: a drum round the DNA helix, ten storeys high, from the vault to the glass room; a sea two
   storeys high in the hall of life, with a whale shark, sharks, rays and turtles, and a glass tunnel you walk through; jellyfish behind the lounge's dance floor; a reef in the food court.
   Drawn into the floor plans (`campus-tank` in PARENA); `campus_sea.h` draws the water and who lives in it.
