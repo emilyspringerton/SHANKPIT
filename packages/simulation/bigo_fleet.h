@@ -75,6 +75,7 @@ float bigo_fleet_off(const FleetKind *k, const FleetAt *f, float x, float z, flo
 /* ---- you ---- (physics.h's hooks, by way of bigo_cars.c's) */
 int  bigo_fleet_solid_ray(const float o[3], const float d[3], float *t, float n[3]);
 void bigo_fleet_push(PlayerState *p, float was_y);
+int  bigo_fleet_view_ray(const float o[3], const float d[3], float *t);                       /* for a camera: every hull but the one you are at the wheel of */
 int  bigo_fleet_ray(const BuggyState *b, const float o[3], const float d[3], float *t);      /* the same, one of them */
 int  bigo_fleet_deck_of(const struct BigoRun *r, int slot);                    /* the slot of the vessel somebody stands on, or -1 */
 /* where you get in: a car's middle, a vessel's wheel */

@@ -239,6 +239,11 @@ int bigo_fleet_solid_ray(const float o[3], const float d[3], float *t, float n[3
     for (int i = 0; i < MAX_BUGGIES; i++) if (there(&g_s->buggies[i])) hit |= ray(&g_s->buggies[i], o, d, t, n);
     return hit;
 }
+int bigo_fleet_view_ray(const float o[3], const float d[3], float *t) {
+    int hit = 0; if (!g_run || !g_s) return 0; const int own = bigo_cars_driven(g_s);
+    for (int i = 0; i < MAX_BUGGIES; i++) if (i != own && there(&g_s->buggies[i])) hit |= ray(&g_s->buggies[i], o, d, t, NULL);
+    return hit;
+}
 
 /* ---- in and out of it --------------------------------------------------------------------------------------------------------------------------------- */
 void bigo_fleet_door(const BuggyState *b, float o[3]) {
@@ -316,7 +321,7 @@ float bigo_fleet_slick(int boat, float sec) {
     float R = (float)fleet_slick_u(boat), all = (float)fleet_slick_ms() * 0.001f; if (R <= 0 || sec < 0.8f || sec > all) return 0;
     float t = sec / 17.0f, k = t < 1 ? t * (2.0f - t) : 1.0f; if (sec > all - 9.0f) k *= (all - sec) / 9.0f; return R * k;
 }
-static void wrecks(BigoRun *r, ServerState *s, unsigned now) {
+static void wrecks(BigoRun *r, ServerState *s, const BigoCity *c, unsigned now) {
     BigoFleet *q = &r->sea.fleet; PlayerState *h = &s->players[0]; int burnt = 0;
     for (int k = 0; k < MAX_BUGGIES; k++) {
         BuggyState *b = &s->buggies[k]; if (!b->active || !b->boat) { q->blown[k] = 0; continue; }
@@ -336,7 +341,7 @@ static void wrecks(BigoRun *r, ServerState *s, unsigned now) {
             burnt = 1;
             for (int i = 0; i < MAX_CLIENTS; i++) {
                 PlayerState *p = &s->players[i]; if (!p->active || p->state == STATE_DEAD || p->y > 2.4f || p->y < -3.4f - (i ? 90.0f : 0.0f)) continue;
-                float dx = p->x - b->x, dz = p->z - b->z, on = fabsf(dx * f.fx + dz * f.fz) - K->hl * 0.8f, by = dx * f.rx + dz * f.rz; on = on > 0 ? on : 0; if (on * on + by * by > R * R || !bigo_water_at(bigo_sea_city(NULL), p->x, p->z, NULL)) continue;
+                float dx = p->x - b->x, dz = p->z - b->z, on = fabsf(dx * f.fx + dz * f.fz) - K->hl * 0.8f, by = dx * f.rx + dz * f.rz; on = on > 0 ? on : 0; if (on * on + by * by > R * R || !bigo_water_at(c, p->x, p->z, NULL)) continue;
                 if (i == 0) { if (now >= r->will_until_ms) witness_ai_hurt_hero(s, fleet_slick_damage(), dx, dz, now); } else if (r->cars.yours[k]) bigo_run_hit(r, s, i, fleet_slick_damage() * 3, now); else p->health -= fleet_slick_damage() * 3;
             }
         }
@@ -369,6 +374,6 @@ void bigo_fleet_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsigned now
         if (q->way[k]) { q->way[k] = 0; if (r->story.on) { bigo_story_wanted(r, b->x, b->y, b->z, fleet_theft_stars(), now); bigo_run_toast(r, now, "THAT WAS SOMEBODY'S SHIP"); } }
     }
     if (c->coast > 0 && now >= q->next_look_ms) { q->next_look_ms = now + 250u; lookout(r, s, c, now); }
-    alongside(r, s); wrecks(r, s, now);
+    alongside(r, s); wrecks(r, s, c, now);
     if (q->ride[0].slot) q->boarded = 1;
 }

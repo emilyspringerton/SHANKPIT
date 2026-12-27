@@ -216,6 +216,16 @@ static void the_men(void) {
     }
     CHECK(most >= 1 && !dry && near_ > 300 && shots > 0, "%d at once, %d looks, %d on dry land or in a car, near you %d times (%.0f at the nearest), %d shots", most, seen, dry, near_, closest, shots); printf("   %d at once, %.0f from you at the nearest, %d shots in 83 s\n", most, closest, shots); g_alone = 1;
 }
+/* the camera: never inside a ship that lies behind you, never under the deck you stand on, and your own does not count */
+static void the_eye(void) {
+    printf("== where a camera may stand ==\n"); float x = X0() + 330.0f; begin(x, 30, 0, 0); BuggyState *b = put(BIGO_BOAT_TANKER, x, 0, 180.0f), *j; const FleetKind *K = bigo_fleet_kind(b->boat); const float side = bigo_fleet_beam(K, 0);
+    for (int s = -1; s <= 1; s += 2) {
+        const float o[3] = { x + (float)s * (side + 6.0f), 3.2f, 0 }, in[3] = { -(float)s * 24.0f, 6.0f, 0 }, off[3] = { (float)s * 24.0f, 6.0f, 0 }; float t = 1.0f, u = 1.0f;
+        CHECK(bigo_fleet_view_ray(o, in, &t) && fabsf(t * 24.0f - 6.0f) < 1.5f, "side %d: her side stops it, %.1f on", s, t * 24.0f); CHECK(!bigo_fleet_view_ray(o, off, &u) && u == 1.0f, "nothing on the other side");
+    }
+    stand(b, 6.0f, K->deck + 0.3f, 3.0f); for (int k = 0; k < 40; k++) tick(0, 0, 0, 0, 0, 0); { const float o[3] = { ME->x, ME->y + 1.0f, ME->z }, d[3] = { 0, -9.0f, 9.0f }; float t = 1.0f; CHECK(bigo_fleet_view_ray(o, d, &t) && t < 0.35f, "the deck stops it (%.2f)", t); }
+    ME->x = b->x; j = b; float o[3]; bigo_fleet_door(b, o); ME->x = o[0]; ME->y = o[1]; ME->z = o[2]; CHECK(buggy_try_enter(ME, j), "at her wheel"); { const float e[3] = { b->x, b->y + 3.2f, b->z }, d[3] = { 0, 60.0f, -140.0f }; float t = 1.0f; CHECK(!bigo_fleet_view_ray(e, d, &t) && t == 1.0f, "your own does not count"); }
+}
 /* a run on tape: which vessel it was, where, and which ship of the roads */
 static void a_tape(void) {
     printf("== and on tape ==\n"); static ServerState V; static BigoRun U; static BigoCity G; static BigoTapeHands H, K; static struct { int boat; unsigned home; float x, z; } was[60][MAX_BUGGIES]; float x = X0() + 330.0f; BigoShip q[12]; begin(x, 0, 0, 270); int n = bigo_ships(&C, (double)((t + 16) % 3600000u) * 0.001, 0, 1400.0f, q, 12), w = -1; for (int i = 0; i < n; i++) if (q[i].sails) w = i; if (w < 0) return;
@@ -230,6 +240,6 @@ int main(int argc, char **argv) {
     rally_rules_install(); const char *only = argc > 1 ? argv[1] : "";
     #define DO(N) do { if (!*only || !strcmp(only, #N)) N(); } while (0)
     DO(the_table); DO(the_roads);
-    bigo_city_init_kind(&C, 7919u, BIGO_KIND_PORT | BIGO_KIND_NO_ISLES); DO(at_sea); DO(the_wind); DO(aboard); DO(decks); DO(under_way); DO(bumps); DO(the_end); DO(the_men); DO(a_tape);
+    bigo_city_init_kind(&C, 7919u, BIGO_KIND_PORT | BIGO_KIND_NO_ISLES); DO(at_sea); DO(the_wind); DO(aboard); DO(decks); DO(under_way); DO(bumps); DO(the_end); DO(the_men); DO(the_eye); DO(a_tape);
     printf("%d checks, %d failures\n", g_checks, g_fail); return g_fail != 0;
 }

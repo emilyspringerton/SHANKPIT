@@ -9,6 +9,8 @@
   - A tanker takes about nine rockets, goes up sixteen times, burns with its oil on the water, and settles on the bottom. Dive under the fire.
   - STORY: taking a ship that somebody was sailing is two wrenches. TAKE THE WHEEL OF A SHIP is the eighth thing to do.
   - `bigo_fleet.{h,c}`, PARENA `bigo_fleet_rules.prn`, `fleet_mesh.{h,c}`, `fleet_draw.h`; `make test-bigo-fleet`. Horns, a bell. A run's tape knows them all. `docs2/specs/BIGO_FLEET.md`.
+- fix(bigo): the camera does not go into a ship's hull that lies behind you, nor under the deck you stand on (`bigo_fleet_view_ray`).
+- fix(bigo): a burning wreck asks the city it is given where the water is (`make test-vehicle-slots` has none: it fell over in CI).
 - fix(lang): the Chinese letters had filled their texture; it is twice as high.
 - fix(bigo): no wheels or car parts fly off a boat that is shot; a hull of more than 300 is not cut down to 300.
 - feat(bigo): **a robot barista** behind HALF-LIFE COFFEE in the Helix' lobby. Founder: "I want to add ... a robot barista", "behind Half Life Coffee at the university". A six-axis arm called SIX:

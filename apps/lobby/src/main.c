@@ -5249,7 +5249,7 @@ static void bigo_leave(void) {
     g_vehicle_blast_hook = NULL; g_phys_body_ray_hook = NULL;
     g_sword_world.hurt = NULL; g_sword_world.generator = NULL; g_sword_world.floor_ = NULL;
     witness_ai_set_city_orders(NULL);
-    bigo_sea_begin(NULL, NULL); phys_set_water_hook(NULL); phys_set_boat_hook(NULL); phys_set_vessel_hooks(NULL, NULL, NULL, NULL); g_bigo.sea.on = 0;
+    bigo_sea_begin(NULL, NULL); phys_set_water_hook(NULL); phys_set_boat_hook(NULL); phys_set_vessel_hooks(NULL, NULL, NULL, NULL); g_tp_hull_ray = NULL; g_bigo.sea.on = 0;
     phys_set_solid_hooks(NULL, NULL); witness_ai_set_solid_hook(NULL); witness_ai_set_hide(NULL); bigo_cars_solid(NULL, NULL); bigo_campus_solid(NULL, NULL);
     phys_set_vehicle_bump_fn(NULL);
     race_client_street_audio(NULL, 0);
@@ -5307,7 +5307,7 @@ static int lobby_start_bigo_city(unsigned seed, int story) {
     g_sword_world.hurt = &g_bigo.blade_hurt; g_sword_world.generator = bigo_generator_level; g_sword_world.floor_ = bigo_floor_slot;
     g_bigo_active = 1;
     phys_set_vehicle_bump_fn(bigo_bump_hook);     /* the cars ride over what they knocked down */
-    bigo_sea_begin(&g_bigo, &g_bigo_city); phys_set_water_hook(bigo_sea_body); phys_set_boat_hook(bigo_sea_boat); phys_set_vessel_hooks(bigo_fleet_door, bigo_fleet_seat, bigo_fleet_step_out, bigo_fleet_hull);
+    bigo_sea_begin(&g_bigo, &g_bigo_city); phys_set_water_hook(bigo_sea_body); phys_set_boat_hook(bigo_sea_boat); phys_set_vessel_hooks(bigo_fleet_door, bigo_fleet_seat, bigo_fleet_step_out, bigo_fleet_hull); g_tp_hull_ray = bigo_fleet_view_ray;
     bigo_cars_solid(&g_bigo, &local_state); bigo_campus_solid(&g_bigo.campus, &g_bigo_city); phys_set_solid_hooks(bigo_cars_solid_ray, bigo_solid_push); witness_ai_set_solid_hook(bigo_cars_solid_ray); witness_ai_set_hide(cover_for_men()); bigo_raptors_feel(phys_solid_ray); bigo_sharks_feel(phys_solid_ray); bigo_squad_feel(phys_solid_ray); bigo_heli_feel(phys_solid_ray);      /* a parked car is a thing like any other */
     witness_ai_set_floor_hook(bigo_floor_hook);   /* the director spawns on the terraced streets, not at y = 0 */
     witness_ai_set_route_hook(bigo_route_hook);   /* ...and the horde comes along them, up the ramps */
@@ -18575,6 +18575,8 @@ void draw_scene(PlayerState *render_p) {
                 for (int i = 0; i < 3; i++) { all += (race_eye[i] - from[i]) * (race_eye[i] - from[i]); got += (hit[i] - from[i]) * (hit[i] - from[i]); }
                 k = (sqrtf(got) - 0.8f) / sqrtf(all); if (k < 0.12f) k = 0.12f;
             }
+            { const float d[3] = { race_eye[0] - from[0], race_eye[1] - from[1], race_eye[2] - from[2] };      /* nor in another ship */
+              if (bigo_fleet_view_ray(from, d, &k)) { k -= 0.8f / sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]); if (k < 0.12f) k = 0.12f; } }
             out = k < out ? k : out + (k - out) * 0.06f;
             for (int i = 0; i < 3; i++) race_eye[i] = from[i] + (race_eye[i] - from[i]) * out;
         }

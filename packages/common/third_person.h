@@ -20,6 +20,11 @@
 #define TP_CAM_MARGIN 0.35f   /* keep the camera this far in front of a wall */
 #define TP_AIM_RANGE  600.0f
 
+/* what a camera must not stand in that is not the map: a ship's hull (bigo_fleet_view_ray). Shortens t, which goes in as how far
+ * along d it is clear so far. NULL: there is nothing like it */
+typedef int (*TpHullRay)(const float o[3], const float d[3], float *t);
+static TpHullRay g_tp_hull_ray = 0;
+
 /* Pulls (dx,dy,dz) -- the desired camera offset from the pivot -- in so the camera stops
  * TP_CAM_MARGIN short of the first wall between pivot and camera. Returns the scale applied
  * (1.0 = unobstructed). The camera never moves closer than 15% of the arm. */
@@ -27,9 +32,15 @@ static inline float tp_camera_offset_clipped(float px, float py, float pz,
                                              float *dx, float *dy, float *dz) {
     float len = sqrtf((*dx) * (*dx) + (*dy) * (*dy) + (*dz) * (*dz));
     if (len < 0.0001f) return 1.0f;
-    float hx, hy, hz, nx, ny, nz;
-    if (!trace_map(px, py, pz, px + *dx, py + *dy, pz + *dz, &hx, &hy, &hz, &nx, &ny, &nz)) return 1.0f;
-    float hit = sqrtf((hx - px) * (hx - px) + (hy - py) * (hy - py) + (hz - pz) * (hz - pz));
+    float hx, hy, hz, nx, ny, nz, hit = len;
+    int wall = trace_map(px, py, pz, px + *dx, py + *dy, pz + *dz, &hx, &hy, &hz, &nx, &ny, &nz);
+    if (wall) hit = sqrtf((hx - px) * (hx - px) + (hy - py) * (hy - py) + (hz - pz) * (hz - pz));
+    if (g_tp_hull_ray) {
+        const float o[3] = { px, py, pz }, d[3] = { *dx, *dy, *dz };
+        float t = hit / len;
+        if (g_tp_hull_ray(o, d, &t)) { wall = 1; hit = t * len; }
+    }
+    if (!wall) return 1.0f;
     float scale = (hit - TP_CAM_MARGIN) / len;
     if (scale < 0.15f) scale = 0.15f;
     if (scale > 1.0f) scale = 1.0f;
