@@ -767,7 +767,7 @@ static void draw_cards(const BigoRun *r, const ServerState *s, unsigned now_ms) 
 int bigo_client_unread;                      /* messages on the phone */
 const char *bigo_client_shield_note = "";     /* main.c says: the shield's own clock, the scent canister's */
 unsigned bigo_client_scent_ms = 0;
-int traffic_take_kmh(void);
+int traffic_take_kmh(void); int fleet_point(int); int fleet_sail_pm(int);
 void bigo_client_car_hud(const BigoRun *r, const ServerState *s, unsigned now_ms) {
     if (!r || r->phase != BIGO_PHASE_PLAY) return;
     const PlayerState *h = &s->players[0];
@@ -777,22 +777,26 @@ void bigo_client_car_hud(const BigoRun *r, const ServerState *s, unsigned now_ms
     if (k >= 0) {
         const BuggyState *b = &s->buggies[k];
         float hull = (float)b->health / (float)bigo_cars_hull(b);
-        snprintf(buf, sizeof buf, "%d KM/H", bigo_cars_kmh(b));
+        snprintf(buf, sizeof buf, b->boat ? "%d KN" : "%d KM/H", b->boat ? (bigo_cars_kmh(b) * 54 + 50) / 100 : bigo_cars_kmh(b));
         text2d_c(buf, 640, 196, 3.2f, 1.0f, 1.0f, 1.0f);   /* over the buttons */
         rect2d(538, 158, 204, 12, 0.0f, 0.0f, 0.0f, 0.6f);
         rect2d(540, 160, 200.0f * (hull < 0.0f ? 0.0f : hull > 1.0f ? 1.0f : hull), 8, hull < 0.35f ? 1.0f : 0.4f, hull < 0.35f ? 0.3f : 0.9f, 0.3f, 0.95f);
+        if (b->boat == BIGO_BOAT_SCHOONER && bigo_sea_city(NULL)) {      /* what the wind does for her: green where it is best */
+            static const char *const SAY[4] = { "IN THE TEETH OF THE WIND", "CLOSE TO THE WIND", "WIND ON THE BEAM", "WIND BEHIND HER" }; int off = (int)fabsf(bigo_wind_off(b->yaw, bigo_wind(bigo_sea_city(NULL), r->sea.sec))), p = fleet_point(off); float g = (float)fleet_sail_pm(off) * 0.001f;
+            text2d_c(SAY[p], 640, 232, 1.5f, 1.0f - 0.55f * g, 0.45f + 0.5f * g, 0.35f + 0.2f * g);
+        }
         text2d_c(hull <= 0.25f && ((now_ms / 250u) & 1u) ? "GET OUT  F   SHE IS GOING TO BLOW" : b->boat ? "F  OUT" : "F  OUT   SPACE  HANDBRAKE", 640, 150, 1.4f, 0.85f, 0.85f, 0.9f);
     } else if (!h->in_vehicle) {
         int near_ = 0; float bd = 14.0f * 14.0f;
         for (int i = 0; i < MAX_BUGGIES; i++) {
             const BuggyState *b = &s->buggies[i];
             if (!b->active || !(b->susp || b->boat) || b->health <= 0) continue;
-            float dx = b->x - h->x, dy = b->y - h->y, dz = b->z - h->z, d2 = dx * dx + dy * dy + dz * dz;
+            float at[3]; bigo_fleet_door(b, at); float dx = at[0] - h->x, dy = at[1] - h->y, dz = at[2] - h->z, d2 = dx * dx + dy * dy + dz * dz;      /* (a ship: its wheel) */
             if (d2 >= bd) continue;
             if (b->occupant_player_id >= 0 && (!r->story.on || !r->story.traffic.d[i].man || bigo_cars_kmh(b) > traffic_take_kmh())) { if (!r->story.on) { near_ = 1; bd = d2; } continue; }
-            near_ = b->occupant_player_id >= 0 ? 2 : 1; bd = d2;
+            near_ = b->occupant_player_id >= 0 ? 2 : bigo_boat_decked(b->boat) ? 3 : 1; bd = d2;
         }
-        if (near_) text2d_c(near_ == 2 ? "F  TAKE THE CAR" : "F  DRIVE", 640, 260, 2.4f, 1.0f, 1.0f, 1.0f);
+        if (near_) text2d_c(near_ == 2 ? "F  TAKE THE CAR" : near_ == 3 ? "F  TAKE THE WHEEL" : "F  DRIVE", 640, 260, 2.4f, 1.0f, 1.0f, 1.0f);
     }
     end2d();
 }

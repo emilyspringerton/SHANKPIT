@@ -1,5 +1,16 @@
 ## 2026-12-26
 
+- feat(bigo): **eight more vessels**: jet ski, speedboat, trawler, tugboat, schooner, patrol boat, oil tanker, container ship. Founder: "Add more vessels. Jet ski, schooner whatever u think oil tankers
+  etc". F takes the wheel of any of them. At every other pier one with a deck lies across from the small ones; off the coast ships lie at anchor and others pass, each with a name on her bows.
+  - You walk about on the big ones while they sail: a landing stage and a gangway at the waterline, rails, stairs, a bridge to stand on, containers to climb. A deck carries whoever is on it.
+  - The schooner sails by the wind: 27 units a second in the teeth of it, 79 with it on the beam, and it lays her over.
+  - F out of a small boat beside a pier, a jetty, a gangway or a low deck puts you on it and not in the water.
+  - The Men have patrol boats: where they would send cars they come by sea, circle, and fire from the bow.
+  - A tanker takes about nine rockets, goes up sixteen times, burns with its oil on the water, and settles on the bottom. Dive under the fire.
+  - STORY: taking a ship that somebody was sailing is two wrenches. TAKE THE WHEEL OF A SHIP is the eighth thing to do.
+  - `bigo_fleet.{h,c}`, PARENA `bigo_fleet_rules.prn`, `fleet_mesh.{h,c}`, `fleet_draw.h`; `make test-bigo-fleet`. Horns, a bell. A run's tape knows them all. `docs2/specs/BIGO_FLEET.md`.
+- fix(lang): the Chinese letters had filled their texture; it is twice as high.
+- fix(bigo): no wheels or car parts fly off a boat that is shot; a hull of more than 300 is not cut down to 300.
 - feat(bigo): **a robot barista** behind HALF-LIFE COFFEE in the Helix' lobby. Founder: "I want to add ... a robot barista", "behind Half Life Coffee at the university". A six-axis arm called SIX:
   portafilter out, grind, lock, cup, shot, steam, pour, and it slides the cup across. It greets you, starts before you have asked, never closes, and its coffee keeps you awake for 90 seconds
   (anybody else's: 60). The people in the lobby get up and fetch theirs too. GOLDEN BAND runs it (`garm.c`): a UR5e's masses, motors and limits, moves solved from places in space, a trained policy

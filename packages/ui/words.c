@@ -29,6 +29,7 @@ char * words_page_19(int, int);
 char * words_page_20(int, int);
 char * words_page_21(int, int);
 char * words_page_22(int, int);
+char * words_page_23(int, int);
 int words_count();
 char * words_get(int, int);
 
@@ -3052,7 +3053,51 @@ char * words_page_22(int i __attribute__((unused)), int l __attribute__((unused)
     if ((i == 724)) {
     return say_in(l, "IT WAITS UNTIL YOU ARE OUT OF ITS WAY", "ESPERA A QUE TE APARTES", "IL ATTEND QUE VOUS VOUS ÉCARTIEZ", "ER WARTET, BIS DU IHM AUS DEM WEG GEHST", "ELE ESPERA QUE VOCÊ SAIA DO CAMINHO", "它在等你让开", "它在等你讓開", "あなたが離れるまで待っています", "당신이 비켜날 때까지 기다립니다", "มันรอจนกว่าคุณจะหลีกทาง", "NÓ ĐỢI BẠN TRÁNH ĐƯỜNG", "IA MENUNGGU KAMU MENYINGKIR", "वह आपके हटने का इंतज़ार कर रहा है");
     } else {
+    if ((i == 725)) {
+    return say_in(l, "SKIFF", "ESQUIFE", "BARQUE", "SKIFF", "ESQUIFE", "小艇", "小艇", "小型ボート", "소형 보트", "เรือเล็ก", "XUỒNG MÁY", "PERAHU MOTOR", "छोटी नाव");
+    } else {
+    if ((i == 726)) {
+    return say_in(l, "JET SKI", "MOTO DE AGUA", "JET-SKI", "JETSKI", "JET SKI", "水上摩托", "水上摩托車", "ジェットスキー", "제트스키", "เจ็ตสกี", "MÔ TÔ NƯỚC", "JET SKI", "जेट स्की");
+    } else {
+    if ((i == 727)) {
+    return say_in(l, "SPEEDBOAT", "LANCHA RÁPIDA", "HORS-BORD", "SCHNELLBOOT", "LANCHA RÁPIDA", "快艇", "快艇", "スピードボート", "스피드보트", "เรือเร็ว", "XUỒNG CAO TỐC", "PERAHU CEPAT", "स्पीडबोट");
+    } else {
+    if ((i == 728)) {
+    return say_in(l, "TRAWLER", "PESQUERO", "CHALUTIER", "FISCHKUTTER", "TRAINEIRA", "拖网渔船", "拖網漁船", "トロール船", "트롤 어선", "เรือลากอวน", "TÀU KÉO LƯỚI", "KAPAL PUKAT", "मछली पकड़ने का जहाज़");
+    } else {
+    if ((i == 729)) {
+    return say_in(l, "TUGBOAT", "REMOLCADOR", "REMORQUEUR", "SCHLEPPER", "REBOCADOR", "拖船", "拖船", "タグボート", "예인선", "เรือลากจูง", "TÀU KÉO", "KAPAL TUNDA", "टगबोट");
+    } else {
+    if ((i == 730)) {
+    return say_in(l, "SCHOONER", "GOLETA", "GOÉLETTE", "SCHONER", "ESCUNA", "纵帆船", "縱帆船", "スクーナー", "스쿠너", "เรือใบสคูนเนอร์", "THUYỀN BUỒM HAI CỘT", "KAPAL SEKUNAR", "पाल वाला जहाज़");
+    } else {
+    if ((i == 731)) {
+    return say_in(l, "PATROL BOAT", "PATRULLERA", "PATROUILLEUR", "PATROUILLENBOOT", "LANCHA DE PATRULHA", "巡逻艇", "巡邏艇", "巡視艇", "순찰정", "เรือตรวจการณ์", "TÀU TUẦN TRA", "KAPAL PATROLI", "गश्ती नाव");
+    } else {
+    if ((i == 732)) {
+    return say_in(l, "OIL TANKER", "PETROLERO", "PÉTROLIER", "ÖLTANKER", "PETROLEIRO", "油轮", "油輪", "石油タンカー", "유조선", "เรือบรรทุกน้ำมัน", "TÀU CHỞ DẦU", "KAPAL TANKER MINYAK", "तेल का टैंकर");
+    } else {
+    if ((i == 733)) {
+    return say_in(l, "CONTAINER SHIP", "PORTACONTENEDORES", "PORTE-CONTENEURS", "CONTAINERSCHIFF", "PORTA-CONTÊINERES", "集装箱船", "貨櫃船", "コンテナ船", "컨테이너선", "เรือคอนเทนเนอร์", "TÀU CONTAINER", "KAPAL PETI KEMAS", "कंटेनर जहाज़");
+    } else {
+    if ((i == 734)) {
+    return say_in(l, "F  TAKE THE WHEEL", "F  TOMAR EL TIMÓN", "F  PRENDRE LA BARRE", "F  ANS STEUER", "F  ASSUMIR O LEME", "F  掌舵", "F  掌舵", "F  舵を取る", "F  키 잡기", "F  จับพวงมาลัยเรือ", "F  CẦM LÁI", "F  PEGANG KEMUDI", "F  पतवार संभालो");
+    } else {
+    if ((i == 735)) {
+    return say_in(l, "SHE WILL NOT GO THERE", "NO CABE POR AHÍ", "ELLE NE PASSE PAS LÀ", "DA KOMMT SIE NICHT HIN", "ELA NÃO PASSA ALI", "船去不了那里", "船去不了那裡", "船はそこへ行けない", "배가 갈 수 없는 곳이다", "เรือไปตรงนั้นไม่ได้", "TÀU KHÔNG VÀO ĐƯỢC ĐÓ", "KAPAL TIDAK BISA KE SANA", "जहाज़ वहाँ नहीं जा सकता");
+    } else {
     return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -3076,8 +3121,44 @@ char * words_page_22(int i __attribute__((unused)), int l __attribute__((unused)
     }
 }
 
+char * words_page_23(int i __attribute__((unused)), int l __attribute__((unused))) {
+    if ((i == 736)) {
+    return say_in(l, "SHE IS GOING DOWN", "SE HUNDE", "ELLE COULE", "SIE SINKT", "ESTÁ AFUNDANDO", "船要沉了", "船要沉了", "船が沈む", "배가 가라앉는다", "เรือกำลังจม", "TÀU ĐANG CHÌM", "KAPAL TENGGELAM", "जहाज़ डूब रहा है");
+    } else {
+    if ((i == 737)) {
+    return say_in(l, "THAT WAS SOMEBODY'S SHIP", "ESE BARCO TENÍA DUEÑO", "CE NAVIRE ÉTAIT À QUELQU'UN", "DAS SCHIFF GEHÖRTE JEMANDEM", "AQUELE NAVIO TINHA DONO", "那是别人的船", "那是別人的船", "あれは誰かの船だった", "남의 배였다", "นั่นเรือของคนอื่น", "ĐÓ LÀ TÀU CỦA NGƯỜI TA", "ITU KAPAL MILIK ORANG", "वह किसी और का जहाज़ था");
+    } else {
+    if ((i == 738)) {
+    return say_in(l, "THE MEN HAVE BOATS", "LOS HOMBRES TIENEN LANCHAS", "LES HOMMES ONT DES BATEAUX", "DIE MÄNNER HABEN BOOTE", "OS HOMENS TÊM LANCHAS", "那些人有船", "那些人有船", "連中は船を持っている", "그자들에게 배가 있다", "พวกมันมีเรือ", "BỌN CHÚNG CÓ TÀU", "ORANG-ORANG ITU PUNYA KAPAL", "उन आदमियों के पास नावें हैं");
+    } else {
+    if ((i == 739)) {
+    return say_in(l, "IN THE TEETH OF THE WIND", "CON EL VIENTO EN CONTRA", "FACE AU VENT", "GEGEN DEN WIND", "CONTRA O VENTO", "正顶着风", "正頂著風", "向かい風", "맞바람", "ทวนลม", "NGƯỢC GIÓ", "MELAWAN ANGIN", "सामने से हवा");
+    } else {
+    if ((i == 740)) {
+    return say_in(l, "CLOSE TO THE WIND", "CIÑENDO AL VIENTO", "AU PRÈS", "HART AM WIND", "ORÇANDO", "逆风斜行", "逆風斜行", "斜め前からの風", "비스듬한 맞바람", "แล่นเฉียงลม", "CHẾCH NGƯỢC GIÓ", "MENYERONG ANGIN", "तिरछी हवा");
+    } else {
+    if ((i == 741)) {
+    return say_in(l, "WIND ON THE BEAM", "VIENTO DE TRAVÉS", "VENT DE TRAVERS", "WIND VON DER SEITE", "VENTO DE TRAVÉS", "侧风：最快", "側風：最快", "横風：最速", "옆바람: 가장 빠르다", "ลมข้าง: เร็วที่สุด", "GIÓ NGANG: NHANH NHẤT", "ANGIN SAMPING: TERCEPAT", "बगल से हवा: सबसे तेज़");
+    } else {
+    if ((i == 742)) {
+    return say_in(l, "WIND BEHIND HER", "VIENTO EN POPA", "VENT ARRIÈRE", "WIND VON HINTEN", "VENTO EM POPA", "顺风", "順風", "追い風", "뒷바람", "ลมส่งท้าย", "GIÓ XUÔI", "ANGIN BURITAN", "पीछे से हवा");
+    } else {
+    if ((i == 743)) {
+    return say_in(l, "TAKE THE WHEEL OF A SHIP", "TOMA EL TIMÓN DE UN BARCO", "PRENDS LA BARRE D'UN NAVIRE", "STEUERE EIN SCHIFF", "ASSUMA O LEME DE UM NAVIO", "驾驶一艘大船", "駕駛一艘大船", "船の舵を取れ", "배의 키를 잡아라", "จับพวงมาลัยเรือใหญ่", "CẦM LÁI MỘT CON TÀU", "KEMUDIKAN SEBUAH KAPAL", "किसी जहाज़ की पतवार संभालो");
+    } else {
+    return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
 int words_count(void) {
-    return 725;
+    return 744;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {
@@ -3151,7 +3232,11 @@ char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {
     if ((__case0 == 22)) {
     return words_page_22(i, l);
     } else {
+    if ((__case0 == 23)) {
+    return words_page_23(i, l);
+    } else {
     return "";
+    }
     }
     }
     }

@@ -72,14 +72,14 @@ static const TapeField BODY[] = {
 };
 #undef S1
 #undef S
-typedef struct { int mine, foe; unsigned wreck_ms; } CarMore;
+typedef struct { int mine, foe; unsigned wreck_ms; int home; } CarMore;
 #define S BuggyState
 #define S1 CarMore
 static const TapeField CAR[] = {
     AT(x), AT(y), AT(z), ANG(yaw), ANG(pitch), ANG(roll), SH(rpm), SH(steer_wheel),
     SH(vx), SH(vy), SH(vz), SH(steer), SH(throttle), SH(slip), I(gear), I(health),
     I(active), I(id), I(scene_id), I(occupant_player_id), I(grounded), I(rally), I(livery), I(susp), I(braking), I(wheelspin), I(surface), I(stalled), I(shift_ticks), I(origin), I(street), I(boat), ANG(tow_yaw), ANG(tow_pitch),
-    I1(mine), I1(foe), { "wreck_ms", offsetof(S1, wreck_ms), 1, TAPE_MS, 0, 0, 0 },
+    I1(mine), I1(foe), I1(home) /* (which ship of the roads it is) */, { "wreck_ms", offsetof(S1, wreck_ms), 1, TAPE_MS, 0, 0, 0 },
 };
 #undef S1
 #undef S
@@ -381,7 +381,7 @@ void bigo_tape_world(const ServerState *s, const BigoRun *r, const BigoCity *c, 
         if (s->players[i].active) { witness_ai_look(i, &m.is); m.down_ms = r->z_down_ms[i]; m.frost_ms = r->z_frost_ms[i]; m.rot_ms = r->z_rot_ms[i]; m.kit = r->squad.look[i]; }
         ROW(T_BODY, i, &s->players[i], &m);
     }
-    for (int i = 0; i < MAX_BUGGIES; i++) { CarMore m = { r->cars.mine[i], r->cars.foe[i], r->cars.wreck_ms[i] }; ROW(T_CAR, i, &s->buggies[i], &m); }
+    for (int i = 0; i < MAX_BUGGIES; i++) { CarMore m = { r->cars.mine[i], r->cars.foe[i], r->cars.wreck_ms[i], (int)r->cars.home[i] }; ROW(T_CAR, i, &s->buggies[i], &m); }
     for (int i = 0; i < MAX_PROJECTILES; i++) ROW(T_SHOT, i, &s->projectiles[i], NULL);
     for (int i = 0; i < BIGO_CLONES_MAX; i++) ROW(T_ALLY, i, &r->clones[i], NULL);
     for (int i = 0; i < BIGO_BUGS_MAX; i++) ROW(T_BUG, i, &r->bugs[i], NULL);
@@ -534,7 +534,7 @@ int bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoC
     for (int i = 0; i < MAX_BUGGIES; i++) {
         CarMore m; memset(&m, 0, sizeof m);
         ROW(T_CAR, i, &s->buggies[i], &m);
-        r->cars.mine[i] = (unsigned char)m.mine; r->cars.foe[i] = m.foe > 0 && m.foe < MAX_CLIENTS ? m.foe : 0; r->cars.wreck_ms[i] = m.wreck_ms;
+        r->cars.mine[i] = (unsigned char)m.mine; r->cars.foe[i] = m.foe > 0 && m.foe < MAX_CLIENTS ? m.foe : 0; r->cars.wreck_ms[i] = m.wreck_ms; r->cars.home[i] = (unsigned)m.home;
         if (!s->buggies[i].active) s->buggies[i].occupant_player_id = -1;
     }
     for (int i = 0; i < MAX_PROJECTILES; i++) { ROW(T_SHOT, i, &s->projectiles[i], NULL); if (s->projectiles[i].weapon < 0 || s->projectiles[i].weapon >= MAX_WEAPONS) s->projectiles[i].weapon = 0; }

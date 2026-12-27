@@ -13,7 +13,8 @@ int water_unit_mm(void); int water_sea_state(int);
 int water_wade_cu(void); int water_swim_cu(void); int water_stand_cu(void); int water_float_cu(void); int water_wade_pm(int); int water_swim_mu(void); int water_swim_gain_mu(void); int water_rise_mu(void); int water_dive_mu(void);
 int water_look_dive_deg(void); int water_leap_mu(void); int water_buoy_pm(void); int water_damp_pm(void); int water_coast_pm(void);
 int water_dead_cu(void); int water_drown_ms(void); int water_flood_cu(void); int water_flood_ms(void); int water_sunk_ms(void);
-int water_boat_reach_u(void); int water_boat_top_mu(void); int water_boat_gain_mu(void); int water_boat_back_pm(void); int water_boat_coast_pm(void); int water_boat_grip_pm(void); int water_boat_beach_pm(void); int water_boat_turn(int); int water_boat_screw_pm(void); int water_boat_lean_pm(void); int water_boat_hull(void);
+int water_boat_reach_u(void); int water_boat_beach_pm(void);
+int fleet_drive(int, int); int fleet_float(int, int); int fleet_sail_pm(int); int fleet_heel_cdeg(int); int fleet_sink_ms(int);
 
 #define TICK 0.016f
 #define KEEL 2.0f                        /* a BuggyState's y is this far over what it stands on: for a boat, over its keel */
@@ -22,6 +23,7 @@ int water_boat_reach_u(void); int water_boat_top_mu(void); int water_boat_gain_m
 
 static BigoRun *g_run; static const BigoCity *g_city;
 void bigo_sea_begin(void *run, const BigoCity *city) { g_run = (BigoRun *)run; g_city = city; }
+const BigoCity *bigo_sea_city(const BigoCity **out) { if (out) *out = g_city; return g_city; }
 
 static float mu(int v) { return (float)v * 0.001f; }
 static const ShankpitWater *how(void) {
@@ -66,57 +68,88 @@ static float bed(int scene, float x, float z) {      /* metres. (Its walls are n
     float U = 1000.0f / (float)water_unit_mm(), g = g_city ? bigo_city_ground_y(g_city, x * U, z * U) / U : -100.0f; (void)scene;
     return g > 0.45f ? 0.45f : g;
 }
-static int shut(float x, float z, float yaw) {       /* would its hull be in a wall, or up on the land? */
-    static const float at[7][2] = { { 1.7f, 4.4f }, { -1.7f, 4.4f }, { 0, 5.2f }, { 1.9f, 0 }, { -1.9f, 0 }, { 1.8f, -4.4f }, { -1.8f, -4.4f } };
-    float a = -yaw * 0.0174533f, fx = sinf(a), fz = -cosf(a), rx = cosf(a), rz = sinf(a);
-    for (int k = 0; k < 7; k++) if (bigo_water_shut(g_city, x + rx * at[k][0] + fx * at[k][1], z + rz * at[k][0] + fz * at[k][1])) return 1;
-    return 0;
+/* its hull on the waves: vessel.h's, by its own numbers (the skiff's are vessel_rules.prn's) */
+static const VesselArchetype *hull_of(int boat) {
+    static VesselArchetype all[BIGO_BOATS]; const VesselArchetype *S = vessel_archetype(VESSEL_ARCH_SKIFF); if (boat <= BIGO_BOAT_SKIFF || boat >= BIGO_BOATS || !fleet_float(boat, 0)) return S;
+    VesselArchetype *A = &all[boat]; if (A->mass_kg > 0) return A;
+    *A = *S; float H = mu(fleet_float(boat, 1)), D = mu(fleet_float(boat, 2)); const FleetKind *K = bigo_fleet_kind(boat); float M = (float)water_unit_mm() * 0.001f;
+    A->hull_h = H; A->beam_m = K->hw * 2.0f * M; A->len_m = K->hl * 2.0f * M; A->mass_kg = (float)fleet_float(boat, 0); A->inertia = A->mass_kg * (A->len_m * A->len_m + A->beam_m * A->beam_m) / 12.0f; A->max_speed_mps = 80.0f;
+    A->planing_scale = mu(fleet_float(boat, 5)); A->max_pitch_deg = (float)fleet_float(boat, 6) * 0.01f; A->max_roll_deg = (float)fleet_float(boat, 7) * 0.01f; A->probe_count = 4;
+    float area = A->mass_kg * H / (VESSEL_WATER_KG_M3 * VESSEL_HULL_BUOYANCY * D * D) * 0.25f;      /* so that it floats at its marks */
+    for (int i = 0; i < 4; i++) { A->probe[i].fwd = mu(fleet_float(boat, 3)) * (i < 2 ? 1.0f : -1.0f); A->probe[i].right = mu(fleet_float(boat, 4)) * (i % 2 ? -1.0f : 1.0f); A->probe[i].area_m2 = area; }
+    return A;
+}
+static void sail_set(const BuggyState *b, double sec, float *pull, float *heel) {      /* what the wind makes of a sail, and how far it lays her over (degrees, + = to the right) */
+    float off = bigo_wind_off(b->yaw, bigo_wind(g_city, sec)), a = fabsf(off); *pull = mu(fleet_sail_pm((int)a)); *heel = (float)fleet_heel_cdeg((int)a) * 0.01f * (off > 0 ? 1.0f : -1.0f);
 }
 void bigo_sea_boat(BuggyState *b, float throttle, float steer) {
     int k = b->id; if (!g_run || !g_city || k < 0 || k >= MAX_BUGGIES) return;
     BigoSea *q = &g_run->sea; VesselState *v = &q->hull[k]; const float M = (float)water_unit_mm() * 0.001f, S = M / TICK;      /* a unit in metres; a unit a tick in metres a second */
-    const VesselArchetype *A = vessel_archetype(VESSEL_ARCH_SKIFF); int where = 0; bigo_water_at(g_city, b->x, b->z, &where);
+    const int boat = b->boat > 0 && b->boat < BIGO_BOATS ? b->boat : BIGO_BOAT_SKIFF; const FleetKind *K = bigo_fleet_kind(boat); const VesselArchetype *A = hull_of(boat); int where = 0; bigo_water_at(g_city, b->x, b->z, &where);
+    const float sunk = boat == BIGO_BOAT_SKIFF ? 0.0f : mu(fleet_float(boat, 2)) / M;      /* (a skiff's y is its keel's, any other's its waterline's) */
+    if (q->fleet.way[k] && b->occupant_player_id != 0 && b->health > 0) { bigo_fleet_sail(g_run, g_city, b); q->afloat[k] = 0; return; }
     vessel_set_ground(bed);
     if (!q->afloat[k]) {
-        memset(v, 0, sizeof *v); v->active = 1; v->helm_player_id = -1; v->pos[0] = b->x * M; v->pos[1] = (b->y - KEEL) * M + A->hull_h * 0.5f; v->pos[2] = b->z * M;
+        memset(v, 0, sizeof *v); v->active = 1; v->helm_player_id = -1; v->pos[0] = b->x * M; v->pos[1] = (b->y - KEEL - sunk) * M + A->hull_h * 0.5f; v->pos[2] = b->z * M;
         vessel_q_from_ypr(b->yaw + 180.0f, 0, 0, v->q); v->yaw_deg = b->yaw + 180.0f; q->afloat[k] = 1; q->was_x[k] = b->x; q->was_z[k] = b->z;
     }
-    if (b->health <= 0) { b->vx *= 0.96f; b->vz *= 0.96f; b->x += b->vx; b->z += b->vz; b->y -= 0.035f; if (b->y < bigo_city_ground_y(g_city, b->x, b->z) + 1.0f) b->y = bigo_city_ground_y(g_city, b->x, b->z) + 1.0f; b->pitch += (24.0f - b->pitch) * 0.01f; b->roll += (18.0f - b->roll) * 0.01f; return; }
+    if (b->health <= 0) {
+        float g = bigo_city_ground_y(g_city, b->x, b->z); b->vx *= 0.96f; b->vz *= 0.96f; b->x += b->vx; b->z += b->vz;
+        if (K->decked) {      /* stern first, slowly; one of the big ones comes to rest on the bottom with its house and its bow out of the water */
+            float t = g_run->cars.wreck_ms[k] ? (float)(g_run->now_ms - g_run->cars.wreck_ms[k]) / (float)fleet_sink_ms(boat) : 0.0f, low; t = t > 1 ? 1 : t; t = t * t * (3 - 2 * t); low = K->big ? g + K->deep + 3.0f : g + 1.0f;
+            b->y = KEEL + (low < 0 ? low : 0) * t; b->pitch = (K->big ? 3.4f : 17.0f) * t; b->roll = (K->big ? 5.0f : 24.0f) * t * (k & 1 ? 1.0f : -1.0f); return;
+        }
+        b->y -= 0.035f; if (b->y < g + 1.0f) b->y = g + 1.0f; b->pitch += (24.0f - b->pitch) * 0.01f; b->roll += (18.0f - b->roll) * 0.01f; return;
+    }
     /* what stopped it since (a pier: local_game.h's boxes; somebody in the way) is in b */
     v->pos[0] += (b->x - q->was_x[k]) * M; v->pos[2] += (b->z - q->was_z[k]) * M;
     /* over the water: the engine, the keel, the rudder */
     int manned = b->occupant_player_id >= 0; if (!manned) { throttle = 0; steer = 0; }
-    float a = -b->yaw * 0.0174533f, fx = sinf(a), fz = -cosf(a), rx = cosf(a), rz = sinf(a), on = b->vx * fx + b->vz * fz, off = b->vx * rx + b->vz * rz, top = mu(water_boat_top_mu()), at = on / top;
+    float pull = 1.0f, heel = 0.0f; if (boat == BIGO_BOAT_SCHOONER) { sail_set(b, q->sec, &pull, &heel); int up = manned && throttle > -0.02f; b->throttle += ((up ? 1.0f : 0.0f) - b->throttle) * (up ? 0.012f : 0.02f); pull = 0.34f + (pull - 0.34f) * b->throttle; heel *= b->throttle; }
+    float a = -b->yaw * 0.0174533f, fx = sinf(a), fz = -cosf(a), rx = cosf(a), rz = sinf(a), on = b->vx * fx + b->vz * fz, off = b->vx * rx + b->vz * rz, top = mu(fleet_drive(boat, 0)) * pull, gain = mu(fleet_drive(boat, 1)), at = on / top;
     throttle = shankpit_clampf(throttle, -1.0f, 1.0f); steer = shankpit_clampf(steer, -1.0f, 1.0f);
-    if (throttle > 0.02f) on += mu(water_boat_gain_mu()) * throttle * (at > 0 ? 1.0f - at * at : 1.6f);
-    else if (throttle < -0.02f) { float back = -top * mu(water_boat_back_pm()); if (on > back) on += mu(water_boat_gain_mu()) * throttle * (on > 0 ? 1.8f : 0.7f); }
-    else on *= (float)water_boat_coast_pm() * 0.0001f;
-    off *= mu(water_boat_grip_pm());
-    if ((v->flags & VESSEL_FLAG_GROUNDED) || (on > 0 && where == BIGO_WATER_SEA && bigo_city_ground_y(g_city, b->x + fx * 4.4f, b->z + fz * 4.4f) > -1.1f)) { on *= mu(water_boat_beach_pm()); off *= 0.8f; }
-    b->steer_wheel += (steer - b->steer_wheel) * 0.14f;
-    int way = (int)(fabsf(at) * 1000.0f), push = (int)(fabsf(throttle) * (float)water_boat_screw_pm()); if (way < push) way = push;                /* (its screw turns with the wheel: with the engine on it comes round even where a pier holds it) */
-    float turn = b->steer_wheel * (float)water_boat_turn(way) * (on < -0.02f || (on < 0.02f && throttle < 0) ? -1.0f : 1.0f);                        /* degrees a second, + = to the right */
+    if (throttle > 0.02f) on += gain * throttle * (at > 0 ? 1.0f - at * at : 1.6f);
+    else if (throttle < -0.02f) { float back = -top * mu(fleet_drive(boat, 2)); if (on > back) on += gain * throttle * (on > 0 ? 1.8f : 0.7f); }
+    else on *= (float)fleet_drive(boat, 3) * 0.0001f;
+    off *= mu(fleet_drive(boat, 4));
+    if ((v->flags & VESSEL_FLAG_GROUNDED) || (on > 0 && where == BIGO_WATER_SEA && bigo_city_ground_y(g_city, b->x + fx * (K->hl * 0.88f), b->z + fz * (K->hl * 0.88f)) > (K->decked ? -K->deep - 0.6f : -1.1f))) { on *= mu(water_boat_beach_pm()); off *= 0.8f; }
+    b->steer_wheel += (steer - b->steer_wheel) * (K->big ? 0.03f : 0.14f);
+    int way = (int)(fabsf(at) * 1000.0f), push = (int)(fabsf(throttle) * (float)fleet_drive(boat, 8)); if (way < push) way = push; if (way > 1000) way = 1000;                /* (its screw turns with the wheel: with the engine on it comes round even where a pier holds it) */
+    float slow = (float)fleet_drive(boat, 5) * 0.1f, fast = (float)fleet_drive(boat, 6) * 0.1f, comes = way < 300 ? slow * (float)way / 300.0f : slow + (fast - slow) * (float)(way - 300) / 700.0f;
+    float turn = b->steer_wheel * comes * (on < -0.02f || (on < 0.02f && throttle < 0) ? -1.0f : 1.0f);                        /* degrees a second, + = to the right */
     b->vx = fx * on + rx * off; b->vz = fz * on + rz * off;
     /* on the waves: vessel.h's */
-    VesselState old = *v; float lean = mu(water_boat_lean_pm());
+    VesselState old = *v; float lean = mu(fleet_drive(boat, 7)), yaw;
     v->sea = (unsigned char)water_sea_state(where); v->helm_player_id = manned ? 0 : -1; v->throttle_cmd = v->rudder_cmd = v->throttle = v->rudder = 0;
     v->vel[0] = b->vx * S; v->vel[2] = b->vz * S; v->flags &= (unsigned char)~(VESSEL_FLAG_ANCHORED | VESSEL_FLAG_CAPSIZED); v->capsize_ticks = 0;
-    v->angvel[1] = -turn * 0.0174533f / (1.0f - A->ang_damp * TICK); v->angvel[2] += turn * 0.0174533f * lean * TICK * 6.0f; if (throttle > 0) v->angvel[0] -= throttle * (1.0f - fabsf(at) * 0.7f) * 0.022f;
-    v->helm_player_id = 0;                                                                                                               /* (or it would drop its anchor) */
-    vessel_tick_one(v, A, TICK, q->sec);
-    float nx = b->x + b->vx, nz = b->z + b->vz, yaw = v->yaw_deg - 180.0f;
-    if (shut(nx, nz, yaw)) {
-        if (!shut(b->x, nz, yaw)) { nx = b->x; b->vx *= -0.25f; b->vz *= 0.97f; }                                                          /* along the wall */
-        else if (!shut(nx, b->z, yaw)) { nz = b->z; b->vz *= -0.25f; b->vx *= 0.97f; }
-        else { nx = b->x; nz = b->z; b->vx *= -0.3f; b->vz *= -0.3f; if (!shut(nx, nz, b->yaw)) { yaw = b->yaw; memcpy(v->q, old.q, sizeof v->q); v->yaw_deg = old.yaw_deg; } }
-        if (v->pos[1] > old.pos[1] + 0.2f) { v->pos[1] = old.pos[1]; v->vel[1] = 0; }
+    if (K->big) { yaw = b->yaw - turn * TICK; v->yaw_deg = yaw + 180.0f; }
+    else {
+        v->angvel[1] = -turn * 0.0174533f / (1.0f - A->ang_damp * TICK); v->angvel[2] += turn * 0.0174533f * lean * TICK * 6.0f; if (throttle > 0 && !K->decked) v->angvel[0] -= throttle * (1.0f - fabsf(at) * 0.7f) * 0.022f;
+        if (boat == BIGO_BOAT_SCHOONER) v->angvel[2] += (heel - b->roll) * 0.0174533f * TICK * 3.0f;
+        v->helm_player_id = 0;                                                                                                               /* (or it would drop its anchor) */
+        vessel_tick_one(v, A, TICK, q->sec); yaw = v->yaw_deg - 180.0f;
+        if (boat != BIGO_BOAT_SKIFF) { float up = mu(fleet_float(boat, 8)), wet = bigo_wave_y(where, b->x, b->z, q->sec) * M - (v->pos[1] - A->hull_h * 0.5f); if (wet > 0) v->vel[1] *= 0.94f; if (v->vel[1] > up) v->vel[1] = up; }      /* (faster than any wave was meant for, it would be thrown out of the world) */
     }
-    if (!manned && !(v->flags & VESSEL_FLAG_GROUNDED)) { b->vx *= 0.97f; b->vz *= 0.97f; }
+    float nx = b->x + b->vx, nz = b->z + b->vz;
+    #define SHUT(X, Z, W) bigo_fleet_shut(g_city, K, X, Z, W)
+    if ((fabsf(b->vx) + fabsf(b->vz) > 0.0005f || fabsf(turn) > 0.01f || !K->decked) && SHUT(nx, nz, yaw)) {
+        if (K->decked && fabsf(on) > 0.05f && g_run->now_ms - q->fleet.toast_aground_ms > 6000u && b->occupant_player_id == 0) { q->fleet.toast_aground_ms = g_run->now_ms; bigo_run_toast(g_run, g_run->now_ms, "SHE WILL NOT GO THERE"); }
+        if (!SHUT(b->x, nz, yaw)) { nx = b->x; b->vx *= -0.25f; b->vz *= 0.97f; }                                                          /* along the wall */
+        else if (!SHUT(nx, b->z, yaw)) { nz = b->z; b->vz *= -0.25f; b->vx *= 0.97f; }
+        else { nx = b->x; nz = b->z; b->vx *= -0.3f; b->vz *= -0.3f; if (!SHUT(nx, nz, b->yaw)) { yaw = b->yaw; if (!K->big) { memcpy(v->q, old.q, sizeof v->q); v->yaw_deg = old.yaw_deg; } } }
+        if (!K->big && v->pos[1] > old.pos[1] + 0.2f) { v->pos[1] = old.pos[1]; v->vel[1] = 0; }
+    }
+    #undef SHUT
+    if (!manned && !(v->flags & VESSEL_FLAG_GROUNDED) && !K->big) { b->vx *= 0.97f; b->vz *= 0.97f; }
     v->pos[0] = nx * M; v->pos[2] = nz * M; v->vel[0] = b->vx * S; v->vel[2] = b->vz * S;
-    float slam = v->vel[1] - old.vel[1]; if (slam > 1.1f && fabsf(on) > top * 0.35f && g_run->now_ms - q->splash[(q->splashes + BIGO_SPLASHES - 1) % BIGO_SPLASHES].ms > 260u) splash(g_run, nx + fx * 3.0f, nz + fz * 3.0f, 0.5f);
-    b->x = nx; b->z = nz; b->y = (v->pos[1] - A->hull_h * 0.5f) / M + KEEL; b->vy = v->vel[1] / S; b->yaw = yaw < 0 ? yaw + 360.0f : yaw >= 360.0f ? yaw - 360.0f : yaw; b->pitch = v->pitch_deg; b->roll = v->roll_deg;
+    b->x = nx; b->z = nz; b->yaw = yaw < 0 ? yaw + 360.0f : yaw >= 360.0f ? yaw - 360.0f : yaw;
+    if (K->big) { b->y = KEEL; b->vy = 0; b->pitch = 0; b->roll = 0; v->pos[1] = 0; }
+    else {
+        float slam = v->vel[1] - old.vel[1]; if (slam > 1.1f && fabsf(on) > top * 0.35f && g_run->now_ms - q->splash[(q->splashes + BIGO_SPLASHES - 1) % BIGO_SPLASHES].ms > 260u) splash(g_run, nx + fx * K->hl * 0.6f, nz + fz * K->hl * 0.6f, 0.5f);
+        b->y = (v->pos[1] - A->hull_h * 0.5f) / M + KEEL + sunk; b->vy = v->vel[1] / S; b->pitch = v->pitch_deg; b->roll = v->roll_deg;
+    }
     q->was_x[k] = b->x; q->was_z[k] = b->z;
-    b->grounded = 1; b->rpm += (900.0f + (fabsf(throttle) * 0.45f + fabsf(at) * 0.55f) * 4600.0f - b->rpm) * 0.08f; b->gear = 1; b->braking = 0;
+    b->grounded = 1; b->rpm += (900.0f + (fabsf(throttle) * 0.45f + fabsf(at > 1 ? 1 : at) * 0.55f) * 4600.0f - b->rpm) * (K->big ? 0.02f : 0.08f); b->gear = 1; b->braking = 0;
 }
 static void moor(BigoRun *r, ServerState *s, const BigoCity *c, unsigned now) {
     BigoSea *q = &r->sea; const PlayerState *h = &s->players[0]; int hx = bigo_city_block_of(c, h->x), hz = bigo_city_block_of(c, h->z); float reach = (float)water_boat_reach_u();
@@ -127,8 +160,8 @@ static void moor(BigoRun *r, ServerState *s, const BigoCity *c, unsigned now) {
             for (int b = 0; b < MAX_BUGGIES && !there; b++) there = s->buggies[b].active && s->buggies[b].boat && r->cars.home[b] == m[i].key;
             for (int b = 0; b < BIGO_CARS_SPENT && !there; b++) there = r->cars.spent[b] == m[i].key && now < r->cars.spent_until_ms[b];
             if (there) continue;
-            int slot = bigo_cars_put(r, s, m[i].key, 0, 2 + (int)(m[i].key * 2654435761u >> 24) % 7, m[i].x, 0.0f, m[i].z, m[i].yaw); if (slot < 0) return;
-            BuggyState *b = &s->buggies[slot]; b->rally = 0; b->susp = 0; b->boat = 1; b->health = water_boat_hull(); b->y = KEEL - 0.5f; q->afloat[slot] = 0; q->boats_put++;
+            int slot = bigo_cars_put(r, s, m[i].key, 0, m[i].kind == BIGO_BOAT_PATROL ? 1 : 2 + (int)(m[i].key * 2654435761u >> 24) % 7, m[i].x, 0.0f, m[i].z, m[i].yaw); if (slot < 0) return;
+            BuggyState *b = &s->buggies[slot]; b->rally = 0; b->susp = 0; b->boat = m[i].kind; b->health = bigo_fleet_hull(b->boat); b->y = m[i].kind == BIGO_BOAT_SKIFF ? KEEL - 0.5f : KEEL; q->afloat[slot] = 0; q->fleet.way[slot] = q->fleet.mine[slot] = 0; q->boats_put++;
         }
     }
 }
@@ -189,6 +222,7 @@ void bigo_sea_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsigned now) 
     q->on = c && c->built && (c->coast || c->canal); q->sec = (double)(now % 3600000u) * 0.001;
     if (!q->on) return;
     if (now >= q->next_moor_ms) { q->next_moor_ms = now + 700u; moor(r, s, c, now); }
+    bigo_fleet_tick(r, s, c, now);
     cars(r, s, c, now); bodies(r, s, c, now);
     float top = bigo_water_y(c, h->x, h->z, q->sec); q->under = h->y + EYES < top - 0.05f && !h->in_vehicle;
     if (h->swims == SHANKPIT_SWIMS) { if (q->was != SHANKPIT_SWIMS) q->in_ms = now; q->swum += sqrtf(h->vx * h->vx + h->vz * h->vz); if (r->story.on && q->swum > 40.0f) r->story.did |= BIGO_DID_SWAM; }

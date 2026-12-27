@@ -314,7 +314,7 @@ void bigo_story_start(BigoRun *r, ServerState *s, const BigoCity *city, const ch
             else if (!strcmp(key, "fares")) t->fares = i;
             else if (!strcmp(key, "deaths")) t->deaths = i;
             else if (!strcmp(key, "hunted")) t->hunted = i > 5 ? 5 : i;
-            else if (!strcmp(key, "did")) t->did = i & 127;
+            else if (!strcmp(key, "did")) t->did = i & 255;
             else if (!strcmp(key, "gold")) t->gold = (unsigned)i & 63u;
             else if (!strcmp(key, "goldday")) t->gold_day = i;
             else if (!strcmp(key, "dug")) { if (r->isles.dug_n < BIGO_DUG_MAX) r->isles.dug[r->isles.dug_n++] = v; }

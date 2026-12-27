@@ -11,7 +11,7 @@
 #ifndef SHANKPIT_INK_MODEL_H
 #define SHANKPIT_INK_MODEL_H
 
-enum { INK_SHEET_BODY = 0, INK_SHEET_GUN, INK_SHEET_CITY, INK_SHEET_RIG, INK_SHEETS };
+enum { INK_SHEET_BODY = 0, INK_SHEET_GUN, INK_SHEET_CITY, INK_SHEET_RIG, INK_SHEET_SEA, INK_SHEETS };
 
 /* the body sheet, 8 x 4 */
 enum { INK_FLAT = 0, INK_PLAIN, INK_SKIN, INK_CHEST, INK_ABS, INK_BACK, INK_FACE, INK_HEAD,
@@ -27,6 +27,9 @@ enum { INK_WINDOW = 0, INK_BOARDED, INK_ROLLER, INK_DOOR, INK_POSTER_O, INK_POST
 /* the truck sheet, 4 x 4 (bigo_rig_draw.c): paint that has been out in the weather for years, and what is under it */
 enum { INK_PAINT = 0, INK_DOOR_PANEL, INK_RADIATOR, INK_TREAD, INK_HUB, INK_FRAME, INK_HAZARD, INK_SCREEN, INK_RAM, INK_CHROME, INK_LOUVRE, INK_GREASE,
        INK_BODYWORK, INK_GLASS, INK_ALLOY, INK_LAMP, INK_RIG_CELLS };   /* the last four: the cars in the streets (street_car_draw.c), looked after better than he is */
+
+/* the ships' sheet, 4 x 4 (fleet_mesh.c): what they are plated, planked, painted and loaded with */
+enum { SEA_PLATE = 0, SEA_RED, SEA_DECK, SEA_PLANK, SEA_STRAKE, SEA_BOX, SEA_BOXEND, SEA_SAIL, SEA_GLASS, SEA_WALL, SEA_PORTS, SEA_GEL, SEA_VENT, SEA_NET, SEA_HAZARD, SEA_PLAIN, INK_SEA_CELLS };
 
 typedef struct { unsigned char side, front, back, cap; } InkCells;
 

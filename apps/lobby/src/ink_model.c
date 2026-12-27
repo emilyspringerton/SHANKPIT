@@ -395,7 +395,54 @@ static void paint_rig(Pad *p, int cell) {
 }
 
 /* ---- the sheets ---- */
-static const struct { int across, up, cells; } SHEET[INK_SHEETS] = { { 8, 4, INK_BODY_CELLS }, { 4, 2, INK_GUN_CELLS }, { 4, 4, INK_CITY_CELLS }, { 4, 4, INK_RIG_CELLS } };
+/* what ships are made of. u runs along them, v up */
+static void drips(Pad *p, int n, float from, float r, float g, float b) {      /* rust and salt, down from a seam or a hole in it */
+    for (int i = 0; i < n; i++) { float x = h2(i, 81, p->seed), l = 0.10f + 0.34f * h2(i, 82, p->seed), w = 0.007f + 0.016f * h2(i, 83, p->seed), y = from - 0.03f * h2(i, 84, p->seed); pad_stain(p, x, y - l * 0.5f, w, l * 0.6f, r, g, b, 0.30f + 0.45f * h2(i, 85, p->seed)); }
+}
+static void paint_sea(Pad *p, int cell) {
+    pad_fill(p, 0.80f, 0.10f, 0.035f);
+    switch (cell) {
+    case SEA_PLATE:                                  /* welded plates: a seam along and one down, dished a little between their frames */
+        EACH(p) { AT(p); float f = u * 4.0f, d = f - floorf(f), k = 1.0f + 0.055f * sinf(d * 6.2832f) + 0.03f * sinf(v * 6.2832f); mul(q, k, k, k); float e = fminf(fabsf(v - 0.5f), fminf(v, 1.0f - v)); k = 0.62f + 0.38f * sm(0.002f, 0.010f, e); if (u < 0.008f || u > 0.992f) k *= 0.70f; mul(q, k, k, k); }
+        drips(p, 7, 0.98f, 0.86f, 0.62f, 0.44f); drips(p, 4, 0.49f, 0.84f, 0.60f, 0.44f); pad_scratches(p, 7, 0.16f, 1.12f); return;
+    case SEA_RED:                                    /* under the waterline: scuffed, a beard of weed where the sea keeps it wet */
+        EACH(p) { AT(p); float k = 0.90f + 0.22f * noise(u * 7.0f, v * 5.0f, p->seed + 3); mul(q, k, k * (1.0f + 0.10f * (1 - v)), k); float w = 0.18f + 0.13f * noise(u * 14.0f, 1.0f, p->seed + 5) + 0.05f * h2(x / 3, 9, p->seed); if (v < w) { float g = 0.55f + 0.3f * (v / w); mul(q, g * 0.72f, g * 1.35f, g * 0.9f); } if (fabsf(v - 0.62f) < 0.006f) mul(q, 0.75f, 0.75f, 0.75f); }
+        drips(p, 5, 0.96f, 0.80f, 0.70f, 0.60f); return;
+    case SEA_DECK:                                   /* paint with sand in it, walked through to the primer in places */
+        EACH(p) { AT(p); float k = 0.94f + 0.12f * h2(x, y, p->seed + 6), w = noise(u * 3.0f, v * 3.0f, p->seed + 7); mul(q, k, k, k); if (w > 0.62f) { float g = sm(0.62f, 0.80f, w) * 0.5f; mul(q, 1.0f + 0.20f * g, 1.0f - 0.10f * g, 1.0f - 0.26f * g); } float e = fminf(fminf(u, 1.0f - u), fminf(v, 1.0f - v)); if (e < 0.010f) mul(q, 0.74f, 0.74f, 0.74f); }
+        for (int i = 0; i < 5; i++) pad_stain(p, h2(i, 1, p->seed), h2(i, 2, p->seed), 0.05f + 0.06f * h2(i, 3, p->seed), 0.05f, 0.78f, 0.62f, 0.50f, 0.5f); pad_scratches(p, 12, 0.10f, 0.82f); return;
+    case SEA_PLANK:                                  /* narrow boards, pitch between them, bleached unevenly */
+        EACH(p) { AT(p); float a = u * 9.0f, i = floorf(a), f = a - i, k = 0.86f + 0.26f * h2((int)i, 3, p->seed) + 0.10f * (noise(i * 3.0f, v * 16.0f, p->seed + 4) - 0.5f) + 0.06f * (noise(u * 90.0f, v * 7.0f, p->seed + 5) - 0.5f); mul(q, k, k, k * 0.98f); if (f < 0.09f || f > 0.93f) mul(q, 0.36f, 0.33f, 0.32f); float b = v + h2((int)i, 5, p->seed), e = b - floorf(b); if (e < 0.008f) mul(q, 0.40f, 0.38f, 0.36f); else if (e < 0.030f && fabsf(f - 0.3f) < 0.05f) mul(q, 0.5f, 0.5f, 0.5f); }
+        return;
+    case SEA_STRAKE:                                 /* a painted wooden side: boards along it, their edges in shadow */
+        EACH(p) { AT(p); float a = v * 5.0f, i = floorf(a), f = a - i, k = 0.95f + 0.08f * h2((int)i, 7, p->seed) + 0.10f * (f - 0.5f); mul(q, k, k, k); if (f < 0.07f) mul(q, 0.62f, 0.62f, 0.62f); float b = u * 1.0f + 0.37f * i, e = b - floorf(b); if (e < 0.006f) mul(q, 0.66f, 0.66f, 0.66f); float g = noise(u * 30.0f, v * 4.0f, p->seed + 8); if (g > 0.80f) mul(q, 0.86f, 0.80f, 0.74f); }
+        drips(p, 4, 0.99f, 0.78f, 0.70f, 0.62f); return;
+    case SEA_BOX:                                    /* corrugated, in its frame, dented, its number painted over */
+        EACH(p) { AT(p); float a = u * 17.0f, f = a - floorf(a), k = f < 0.36f ? 1.10f : f < 0.50f ? 0.70f : f < 0.86f ? 0.90f : 1.22f; if (u > 0.025f && u < 0.975f && v > 0.05f && v < 0.95f) mul(q, k, k, k); else { float e = fminf(fminf(u, 1.0f - u) * 1.0f, fminf(v, 1.0f - v)); k = e < 0.008f ? 0.45f : 1.0f; mul(q, k, k, k); } }
+        pad_shade(p, 0.20f + 0.6f * h2(1, 1, p->seed), 0.4f, 0.10f, 0.18f, 0.80f); pad_rect(p, 0.72f, 0.72f, 0.93f, 0.83f, 0.86f, 0.86f, 0.84f); drips(p, 8, 0.94f, 0.72f, 0.50f, 0.36f); pad_scratches(p, 8, 0.12f, 1.3f); return;
+    case SEA_BOXEND:                                 /* its doors: four bars, eight brackets */
+        EACH(p) { AT(p); float e = fminf(fminf(u, 1.0f - u), fminf(v, 1.0f - v)); if (e < 0.05f) mul(q, 0.86f, 0.86f, 0.86f); if (e < 0.012f || fabsf(u - 0.5f) < 0.008f || fabsf(e - 0.05f) < 0.005f) mul(q, 0.40f, 0.40f, 0.40f); for (int i = 0; i < 4; i++) { float c = (i < 2 ? 0.17f + 0.20f * (float)i : 0.63f + 0.20f * (float)(i - 2)), d = fabsf(u - c); if (d < 0.013f) mul(q, 1.28f, 1.28f, 1.28f); else if (d < 0.022f) mul(q, 0.5f, 0.5f, 0.5f); if (d < 0.034f && (fabsf(v - 0.14f) < 0.02f || fabsf(v - 0.42f) < 0.02f || fabsf(v - 0.86f) < 0.02f)) mul(q, 0.7f, 0.7f, 0.7f); } }
+        drips(p, 5, 0.90f, 0.72f, 0.50f, 0.36f); return;
+    case SEA_SAIL:                                   /* cloths sewn together, the seams double, three rows of reef points, sun through it */
+        EACH(p) { AT(p); float a = v * 7.0f + 0.22f * u, f = a - floorf(a), k = 1.02f + 0.10f * noise(u * 2.0f, v * 3.0f, p->seed + 3); mul(q, k, k, k * 0.98f); if (f < 0.030f || (f > 0.055f && f < 0.075f)) mul(q, 0.84f, 0.83f, 0.80f); if (v < 0.42f && fabsf(f - 0.5f) < 0.05f) { float b = u * 9.0f, g = b - floorf(b); if (g < 0.10f) mul(q, 0.55f, 0.52f, 0.48f); } if (u < 0.012f || u > 0.988f || v < 0.012f) mul(q, 0.68f, 0.66f, 0.62f); }
+        pad_stain(p, 0.3f, 0.2f, 0.12f, 0.08f, 0.90f, 0.84f, 0.74f, 0.6f); return;
+    case SEA_GLASS: EACH(p) { AT(p); float a = u + v * 0.6f, k = 0.55f + 0.50f * v + (a > 0.72f && a < 0.86f ? 0.38f : a > 0.92f && a < 0.96f ? 0.22f : 0.0f), e = fminf(fminf(u, 1.0f - u), fminf(v, 1.0f - v)); if (e < 0.05f) k = 0.30f; mul(q, k, k, k); } return;
+    case SEA_WALL:                                   /* a deckhouse: big sheets, a seam, a bracket's rust */
+        EACH(p) { AT(p); float e = fminf(u, 1.0f - u), k = 1.0f + 0.05f * (noise(u * 4.0f, v * 3.0f, p->seed + 4) - 0.5f); mul(q, k, k, k); if (e < 0.007f || v < 0.010f) mul(q, 0.72f, 0.72f, 0.72f); else if (v > 0.955f) mul(q, 1.07f, 1.07f, 1.07f); else if (v > 0.945f) mul(q, 0.70f, 0.70f, 0.70f); }
+        drips(p, 4, 0.94f, 0.88f, 0.70f, 0.54f); return;
+    case SEA_PORTS:                                  /* the same with two windows in it */
+        EACH(p) { AT(p); float e = fminf(u, 1.0f - u); if (e < 0.007f || v < 0.010f) mul(q, 0.72f, 0.72f, 0.72f); else if (v > 0.955f) mul(q, 1.07f, 1.07f, 1.07f); else if (v > 0.945f) mul(q, 0.70f, 0.70f, 0.70f);
+            for (int i = 0; i < 2; i++) { float dx = fabsf(u - 0.27f - 0.46f * (float)i) - 0.075f, dy = fabsf(v - 0.56f) - 0.12f, d = dx > 0 && dy > 0 ? sqrtf(dx * dx + dy * dy) : fmaxf(dx, dy); if (d < 0.012f) { float a = (u - 0.27f - 0.46f * (float)i) + (v - 0.56f) * 0.5f, k = 0.18f + (a > 0.0f && a < 0.045f ? 0.24f : 0.0f) + 0.10f * (v - 0.44f); mul(q, k * 0.85f, k, k * 1.12f); } else if (d < 0.030f) mul(q, 0.70f, 0.70f, 0.70f); else if (d < 0.042f) mul(q, 1.14f, 1.14f, 1.14f); } }
+        drips(p, 3, 0.42f, 0.86f, 0.66f, 0.50f); return;
+    case SEA_GEL: EACH(p) { AT(p); float k = 1.0f + 0.10f * (v - 0.5f) + (v > 0.70f && v < 0.76f ? 0.16f : 0.0f); mul(q, k, k, k); float e = fminf(fminf(u, 1.0f - u), fminf(v, 1.0f - v)); if (e < 0.006f) mul(q, 0.80f, 0.80f, 0.80f); } pad_scratches(p, 3, 0.10f, 0.92f); return;
+    case SEA_VENT: EACH(p) { AT(p); float e = fminf(fminf(u, 1.0f - u), fminf(v, 1.0f - v)); if (e < 0.02f) { mul(q, 0.5f, 0.5f, 0.5f); continue; } if (e < 0.09f) continue; float a = v * 9.0f, f = a - floorf(a); if (f < 0.45f) mul(q, 0.26f, 0.27f, 0.30f); else if (f < 0.60f) mul(q, 1.2f, 1.2f, 1.2f); } drips(p, 4, 0.9f, 0.76f, 0.54f, 0.40f); return;
+    case SEA_NET: EACH(p) { AT(p); float a = (u + v) * 13.0f + 0.4f * noise(u * 6.0f, v * 6.0f, p->seed), b = (u - v) * 13.0f + 0.4f * noise(u * 6.0f, v * 6.0f, p->seed + 1), f = fabsf(a - floorf(a) - 0.5f), g = fabsf(b - floorf(b) - 0.5f), k = f > 0.36f || g > 0.36f ? 1.15f : 0.42f; mul(q, k, k, k); } return;
+    case SEA_HAZARD: EACH(p) { AT(p); float a = (u + v * 0.8f) * 4.0f, f = a - floorf(a); if (f < 0.5f) mul(q, 0.16f, 0.16f, 0.18f); } pad_scratches(p, 10, 0.12f, 1.3f); return;
+    default: EACH(p) { AT(p); float e = fminf(fminf(u, 1.0f - u), fminf(v, 1.0f - v)); if (e < 0.012f) mul(q, 0.80f, 0.80f, 0.80f); } return;
+    }
+}
+
+static const struct { int across, up, cells; } SHEET[INK_SHEETS] = { { 8, 4, INK_BODY_CELLS }, { 4, 2, INK_GUN_CELLS }, { 4, 4, INK_CITY_CELLS }, { 4, 4, INK_RIG_CELLS }, { 4, 4, INK_SEA_CELLS } };
 static ProcTexture g_sheet[INK_SHEETS];
 static int g_ready, g_on = -1, g_hull, g_flip, g_square;
 static float g_light = 1.0f, g_fat;
@@ -408,7 +455,7 @@ void ink_init(void) {
         ProcTexture *t = &g_sheet[s];
         if (!proc_tex_create(t, 1024, n * up)) return;
         memset(t->pixels, 0, (size_t)t->width * (size_t)t->height * 4u);
-        for (int c = 0; c < cells; c++) { Pad p = { t, (c % across) * n, (c / across) * n, n, 0x1d3 + c * 131 + s * 7919 }; if (s == INK_SHEET_BODY) paint_body(&p, c); else if (s == INK_SHEET_GUN) paint_gun(&p, c); else if (s == INK_SHEET_RIG) paint_rig(&p, c); else paint_city(&p, c); }
+        for (int c = 0; c < cells; c++) { Pad p = { t, (c % across) * n, (c / across) * n, n, 0x1d3 + c * 131 + s * 7919 }; if (s == INK_SHEET_BODY) paint_body(&p, c); else if (s == INK_SHEET_GUN) paint_gun(&p, c); else if (s == INK_SHEET_RIG) paint_rig(&p, c); else if (s == INK_SHEET_SEA) paint_sea(&p, c); else paint_city(&p, c); }
         proc_tex_upload(t);
         free(t->pixels); t->pixels = NULL;
     }

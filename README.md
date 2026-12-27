@@ -204,6 +204,8 @@ The same engine, city and fighting as ARCADE below, without the run: no draft, n
   behind it is a shell, there are no stairs, and what they do is not on a run's tape.
 - **The sea:** the city ends at the water, some 2,500 units (a minute's run) east of home, or a drive down any street that way: a promenade, a
   beach, piers with boats, a lighthouse. It is the fifth of the THINGS TO DO. Under water The Men do not see you. See "The sea" below.
+- **Vessels:** nine kinds, F for the wheel of any: skiff, jet ski, speedboat, trawler, tugboat, a schooner that sails by the wind, The Men's patrol boat, a container ship and an oil tanker 330
+  units long. Two small ones and often a bigger one lie at a pier; ships lie at anchor off the coast and pass behind them. Come alongside, F at the gangway, walk up to the bridge. The eighth thing to do.
 - **Islands:** seven seconds out by boat is a pirate haven, where a smuggler sells guns by day and by night. Beyond it are more, for ever. Digging up
   treasure ($420 to $1,310, often with a gun) is the sixth thing to do. On The Men's own island being seen is two stars.
 - **NEWELL UNIVERSITY** (2026-12-26), two blocks north of your house, a gold ring on the map: a science facility that is run like a grand hotel, with
@@ -632,6 +634,9 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   Where the water is: `packages/world/bigo_water.{h,c}`; what it does: `packages/simulation/bigo_sea.{h,c}` and `shankpit_water_step` in
   `shared_movement.h`; how it looks: `apps/lobby/src/city_water.h`; numbers: PARENA `bigo_water_rules.prn`. `make test-bigo-water` walks the shore, swims,
   sails, drowns zombies and compares the drawn wave with the one that lifts the hull, bit for bit. `SHANKPIT_BIGO_KIND=1` is OLD PORT.
+  **Vessels (2026-12-26)**, founder: "Add more vessels. Jet ski, schooner whatever u think oil tankers etc" (`docs2/specs/BIGO_FLEET.md`, `make test-bigo-fleet`): every hull floats and steers by its own
+  numbers; decks carry you while they sail; hulls shove each other by weight; at two wrenches and more The Men come in patrol boats with a gun in the bow; a tanker goes up in sixteen places, burns on the
+  water and settles on the bottom. Checked headless and by pictures on Linux; not tried on a real tablet.
   **Islands (2026-12-25)**, founder: "ok do islands" (`docs2/specs/BIGO_ISLANDS.md`): out past the buoys, for ever, one to most cells of 416 m: a
   sandbank, a haven of pirates, a wood full of the dead, a wreck you can go into, a rock with a lighthouse, an outpost of The Men, a crater a boat gets
   into. Each has its own shape, name, jetty and boats, and something buried under a red X: stand on it and press E. The crew that buried it gets up.
@@ -669,7 +674,7 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   inference in PARENA `stdlib/goldenband`). So a hit staggers them, a shot leg limps because its servos have lost torque, and a dog on its back
   works itself up again. `packages/simulation/bigo_hound.{h,c}` (their will), `apps/lobby/src/bigo_hound_draw.c` (their look), PARENA
   `bigo_hound_rules.prn`, `assets/goldenband/robot_dog/` (body, clips, policies). `make test-bigo-hounds`; `SHANKPIT_BIGO_HOUNDS=3` puts three round you.
-  Limits: no breath, so you can stay down for good; nobody but you uses a boat; the weather does not change the waves; the first minutes at
+  Limits: no breath, so you can stay down for good; nobody is seen aboard the ships that pass; the weather does not change the waves; the first minutes at
   the coast were seen in the Linux client with simulated keys and simulated touch, not on a tablet or on Windows. Runs recorded before this play back
   in their city as it was, without the sea.
 - **Houses and shops (2026-12-24)**, after a painting by the founder (`packages/world/bigo_lots.{h,c}` puts the boxes,

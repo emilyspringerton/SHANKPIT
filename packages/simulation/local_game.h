@@ -619,14 +619,15 @@ static inline void buggy_spawn_defaults(BuggyState *b, int id, int scene_id, flo
 }
 
 static inline BuggyState *buggy_find_nearby(int scene_id, float x, float y, float z, float radius) {
-    float rr = radius * radius;
+    float rr = radius * radius; BuggyState *best = NULL;
     for (int i = 0; i < MAX_BUGGIES; i++) {
         BuggyState *b = &local_state.buggies[i];
         if (!b->active || b->scene_id != scene_id) continue;
-        float dx = b->x - x, dy = b->y - y, dz = b->z - z;
-        if ((dx*dx + dy*dy + dz*dz) <= rr) return b;
+        float at[3] = { b->x, b->y, b->z }; if (b->boat && g_phys_boat_door) g_phys_boat_door(b, at);      /* (a ship: its wheel) */
+        float dx = at[0] - x, dy = at[1] - y, dz = at[2] - z, d2 = dx*dx + dy*dy + dz*dz;
+        if (d2 <= rr) { if (!b->boat) return b; best = b; rr = d2; }
     }
-    return NULL;
+    return best;
 }
 
 static inline int buggy_try_enter(PlayerState *p, BuggyState *b) {
@@ -645,8 +646,9 @@ static inline int buggy_try_exit(PlayerState *p, BuggyState *b) {
     if (!p || !b || b->occupant_player_id != p->id) return 0;
     float r = -b->yaw * 0.0174532925f;
     float right_x = cosf(r), right_z = sinf(r);
+    int out = b->boat && g_phys_boat_out && g_phys_boat_out(p, b);      /* its deck, a pier it lies at */
     float offsets[3][2] = { { right_x * 3.2f, right_z * 3.2f }, { -right_x * 3.2f, -right_z * 3.2f }, { 0.0f, -3.2f } };
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 3 && !out; i++) {
         float px = b->x + offsets[i][0];
         float pz = b->z + offsets[i][1];
         float py = terrain_sample_height(&g_scene_terrain, px, pz);
@@ -920,10 +922,10 @@ static inline void buggy_tick_all(unsigned int now_ms) {
             unsigned int fresh = 0;
             /* The parts add up to 300. A street car of another hull (a van's 440, a big rig's 1150) keeps its own, and they follow it
                in proportion: until 2026-12-25 every one of them was cut down to 300 the first time it was looked at. */
-            int full = (int)(street_size(b, STREET_HULL, 3.0f) * 100.0f + 0.5f), whole = full > 0 && b->street > 0 ? (b->health * 300 + full - 1) / full : b->health;
+            int full = b->boat && g_phys_boat_hull ? g_phys_boat_hull(b->boat) : (int)(street_size(b, STREET_HULL, 3.0f) * 100.0f + 0.5f), odd = b->street > 0 || (b->boat && g_phys_boat_hull), whole = full > 0 && odd ? (b->health * 300 + full - 1) / full : b->health;
             int kept = vehicle_salvage_sync(sv, whole, &fresh);
-            if (full <= 0 || b->street <= 0) b->health = kept; else if (kept != whole) b->health = kept * full / 300;
-            if (fresh && !adopted)
+            if (full <= 0 || !odd) b->health = kept; else if (kept != whole) b->health = kept * full / 300;
+            if (fresh && !adopted && !b->boat)      /* (no wheel flies off a boat) */
                 for (int c = 0; c < SALVAGE_MAX_COMPONENTS; c++) {
                     if (!(fresh & (1u << c))) continue;
                     buggy_shard_throw(b, sv, c);
@@ -941,6 +943,7 @@ static inline void buggy_tick_all(unsigned int now_ms) {
         if (b->occupant_player_id >= 0 && b->occupant_player_id < MAX_CLIENTS) {
             PlayerState *occ = &local_state.players[b->occupant_player_id];
             occ->x = b->x; occ->y = b->y; occ->z = b->z;
+            if (b->boat > 1 && g_phys_boat_seat) { float at[3]; g_phys_boat_seat(b, at); occ->x = at[0]; occ->y = at[1]; occ->z = at[2]; }
             occ->vx = occ->vy = occ->vz = 0.0f;
             occ->on_ground = b->grounded;
         }

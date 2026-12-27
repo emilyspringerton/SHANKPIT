@@ -513,7 +513,7 @@ static void crater(BigoRun *r, ServerState *s, const BigoCity *city, unsigned no
 void bigo_sharks_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now, float dt) {
     BigoSharks *h = &r->sharks; PlayerState *me = &s->players[0]; Prey q; memset(&q, 0, sizeof q); if (dt > 0.1f) dt = 0.1f;
     q.x = me->x; q.y = me->y; q.z = me->z; q.look = me->yaw + 180.0f; q.there = me->state != STATE_DEAD && me->health > 0; q.wet = r->sea.on && r->sea.swims == SHANKPIT_SWIMS && !me->in_vehicle;
-    if (me->in_vehicle) for (int k = 0; k < MAX_BUGGIES; k++) if (s->buggies[k].active && s->buggies[k].boat && s->buggies[k].occupant_player_id == 0) q.boat = k + 1;
+    if (me->in_vehicle) for (int k = 0; k < MAX_BUGGIES; k++) if (s->buggies[k].active && s->buggies[k].boat && s->buggies[k].occupant_player_id == 0) { if (bigo_boat_decked(s->buggies[k].boat)) q.there = 0; else q.boat = k + 1; }      /* (it leaves a ship alone) */
     q.blood = me->health * 100 < shark_blood_pct() * (r->max_hp > 0 ? r->max_hp : 100);
     if (r->rivals_came || r->sea.on) { crater(r, s, city, now); come(r, s, city, &q, dt, now); }
     for (int k = 0; k < BIGO_SHARKS_MAX; k++) {

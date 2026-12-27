@@ -53,7 +53,7 @@ int bigo_canal_steps(const BigoCity *c, int i, int j, BigoSteps *out);
 int bigo_water_shut(const BigoCity *c, float x, float z);
 
 /* where boats lie. key: never 0 */
-typedef struct { unsigned key; float x, z, yaw; int where; } BigoMooring;
+typedef struct { unsigned key; float x, z, yaw; int where, kind /* bigo_fleet_rules.prn's */; } BigoMooring;
 #define BIGO_MOORINGS_MAX 6
 int bigo_moorings(const BigoCity *c, int bx, int bz, BigoMooring *out, int max);
 

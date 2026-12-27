@@ -173,7 +173,7 @@ int bigo_traffic_take(BigoRun *r, ServerState *s, float reach, unsigned now_ms) 
     const PlayerState *h = &s->players[0]; int best = -1; float bd = reach * reach;
     if (!r->story.on || h->in_vehicle) return -1;
     for (int k = 0; k < MAX_BUGGIES; k++) {
-        const BuggyState *b = &s->buggies[k]; float dx = b->x - h->x, dy = b->y - h->y, dz = b->z - h->z, d2 = dx * dx + dy * dy + dz * dz;
+        const BuggyState *b = &s->buggies[k]; float at[3]; bigo_fleet_door(b, at); float dx = at[0] - h->x, dy = at[1] - h->y, dz = at[2] - h->z, d2 = dx * dx + dy * dy + dz * dz;      /* (a ship: its wheel) */
         if (!b->active || !r->cars.mine[k] || b->health <= 0 || d2 > bd) continue;
         if (b->occupant_player_id >= 0 && (!r->story.traffic.d[k].man || bigo_cars_kmh(b) > traffic_take_kmh())) continue;
         best = k; bd = d2;

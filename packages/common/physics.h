@@ -2095,6 +2095,11 @@ static inline void phys_set_water_hook(PhysWaterHook fn) { g_phys_water_hook = f
 typedef void (*PhysBoatHook)(BuggyState *b, float throttle, float steer);
 static PhysBoatHook g_phys_boat_hook = NULL;
 static inline void phys_set_boat_hook(PhysBoatHook fn) { g_phys_boat_hook = fn; }
+/* a vessel is bigger than a car (BIG_O, bigo_fleet.h): where its wheel is (you get in there), where whoever has the wheel is, where you are when
+ * you let go of it (0: as out of a car), and what its hull stands */
+typedef void (*PhysBoatSpotHook)(const BuggyState *b, float o[3]); typedef int (*PhysBoatOutHook)(PlayerState *p, const BuggyState *b); typedef int (*PhysBoatHullHook)(int boat);
+static PhysBoatSpotHook g_phys_boat_door = NULL, g_phys_boat_seat = NULL; static PhysBoatOutHook g_phys_boat_out = NULL; static PhysBoatHullHook g_phys_boat_hull = NULL;
+static inline void phys_set_vessel_hooks(PhysBoatSpotHook door, PhysBoatSpotHook seat, PhysBoatOutHook out, PhysBoatHullHook hull) { g_phys_boat_door = door; g_phys_boat_seat = seat; g_phys_boat_out = out; g_phys_boat_hull = hull; }
 /* where the world ends, downwards: 0, but for a level whose own ground is lower than that somewhere */
 static inline float phys_floor_y(void) { return phys_scene_id == SCENE_CUSTOM_LEVEL && g_custom_level_terrain_on ? g_custom_level_terrain_low : 0.0f; }
 static inline void phys_custom_level_terrain_restore(void) {

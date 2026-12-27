@@ -1,7 +1,7 @@
 # BIG_O -- the arcade roguelike (2026-12-21): the procedural city (packages/world/bigo_city.c) and the run with its
 # backpack that fires when you do (packages/simulation/bigo_run.c). Sources are on LOBBY_SRC in the Makefile.
 COVER_SRC := packages/simulation/cover.c packages/simulation/cover_rules.c
-BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_campus_life.c packages/simulation/bigo_campus_folk_rules.c packages/simulation/bigo_barista.c packages/simulation/bigo_barista_rules.c packages/goldenband/garm.c packages/goldenband/grl.c packages/simulation/bigo_squad.c packages/simulation/bigo_squad_rules.c packages/simulation/bigo_heli.c packages/simulation/bigo_heli_rules.c packages/simulation/bigo_rig.c packages/simulation/bigo_rig_rules.c packages/simulation/bigo_duck.c packages/simulation/bigo_duck_rules.c packages/simulation/bigo_taxi.c packages/simulation/bigo_office.c packages/simulation/bigo_sea.c packages/simulation/bigo_treasure.c packages/simulation/taxi_rules.c packages/simulation/bigo_story.c packages/simulation/story_rules.c packages/simulation/bigo_job.c packages/simulation/bigo_counsel.c packages/simulation/bigo_traffic.c packages/simulation/story_jobs.c packages/simulation/sword_rules.c packages/simulation/sword_legend_rules.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_pumps.c packages/simulation/street_car_rules.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
+BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_campus_life.c packages/simulation/bigo_campus_folk_rules.c packages/simulation/bigo_barista.c packages/simulation/bigo_barista_rules.c packages/goldenband/garm.c packages/goldenband/grl.c packages/simulation/bigo_squad.c packages/simulation/bigo_squad_rules.c packages/simulation/bigo_heli.c packages/simulation/bigo_heli_rules.c packages/simulation/bigo_rig.c packages/simulation/bigo_rig_rules.c packages/simulation/bigo_duck.c packages/simulation/bigo_duck_rules.c packages/simulation/bigo_taxi.c packages/simulation/bigo_office.c packages/simulation/bigo_sea.c packages/simulation/bigo_fleet.c packages/simulation/bigo_treasure.c packages/simulation/taxi_rules.c packages/simulation/bigo_story.c packages/simulation/story_rules.c packages/simulation/bigo_job.c packages/simulation/bigo_counsel.c packages/simulation/bigo_traffic.c packages/simulation/story_jobs.c packages/simulation/sword_rules.c packages/simulation/sword_legend_rules.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_pumps.c packages/simulation/street_car_rules.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
 # Taking cover, shooting from behind it, climbing (cover.c, PARENA cover_rules): a yard of walls, a thousand runs of random keys, a parked car, The Men
 # shooting at somebody behind one. docs2/specs/COVER_AND_CLIMBING.md. Seconds.
 .PHONY: test-cover regen-cover-rules check-cover-rules
@@ -23,7 +23,7 @@ RAPTOR_SRC := packages/simulation/bigo_raptor.c packages/simulation/bigo_raptor_
 SHARK_SRC := packages/simulation/bigo_shark.c packages/simulation/bigo_shark_rules.c
 BIGO_RUN_SRC += $(RAPTOR_SRC) $(SHARK_SRC) $(HOUND_SRC) packages/goldenband/gband.c $(if $(findstring packages/goldenband/grb.c,$(BIGO_RUN_SRC)),,packages/goldenband/grb.c)
 BIGO_TAPE_SRC := packages/simulation/run_tape.c packages/simulation/bigo_tape.c packages/simulation/bigo_diary.c packages/simulation/bigo_reel.c packages/simulation/run_tape_rules.c packages/simulation/run_player_rules.c
-BIGO_CITY_SRC := packages/world/bigo_campus.c packages/world/bigo_campus_nav.c packages/simulation/bigo_campus_rules.c packages/simulation/bigo_campus_plans.c packages/world/bigo_isles.c packages/simulation/bigo_isle_rules.c packages/world/bigo_city.c packages/world/bigo_props.c packages/world/bigo_lots.c packages/world/bigo_hoods.c packages/world/bigo_offices.c packages/world/bigo_water.c packages/world/bigo_ground.c packages/simulation/bigo_city_rules.c packages/simulation/bigo_water_rules.c packages/simulation/ocean.c packages/world/terrain.c
+BIGO_CITY_SRC := packages/world/bigo_campus.c packages/world/bigo_campus_nav.c packages/simulation/bigo_campus_rules.c packages/simulation/bigo_campus_plans.c packages/world/bigo_isles.c packages/simulation/bigo_isle_rules.c packages/world/bigo_city.c packages/world/bigo_props.c packages/world/bigo_lots.c packages/world/bigo_hoods.c packages/world/bigo_offices.c packages/world/bigo_water.c packages/world/bigo_ground.c packages/simulation/bigo_city_rules.c packages/simulation/bigo_water_rules.c packages/simulation/bigo_fleet_rules.c packages/simulation/ocean.c packages/world/terrain.c
 
 .PHONY: test-bigo-city test-bigo-rivals test-bigo-horde test-bigo-throw test-bigo-run test-bigo-men test-bigo-cars test-bigo regen-bigo-rules bake-bigo-prefabs
 
@@ -267,6 +267,20 @@ regen-bigo-water-rules:
 check-bigo-water-rules:
 	scripts/gen_bigo_water_rules.sh /tmp/bigo_water_rules.regen.c
 	cmp /tmp/bigo_water_rules.regen.c packages/simulation/bigo_water_rules.c
+
+# What floats on it (bigo_fleet.c, PARENA bigo_fleet_rules): every vessel at its marks, driven, run into things; ships at anchor and under way, boarded,
+# walked over from the gangway to the wheel, taken, sunk; The Men's boats; a tape of it. docs2/specs/BIGO_FLEET.md
+.PHONY: test-bigo-fleet regen-bigo-fleet-rules check-bigo-fleet-rules
+FLEET_SRC = packages/simulation/bigo_fleet_test.c $(filter-out packages/simulation/bigo_story_play_test.c,$(STORY_PLAY_SRC)) $(filter-out $(SERVER_SRC) $(BIGO_RUN_SRC),$(BIGO_TAPE_SRC))
+test-bigo-fleet: | $(BIN_DIR)
+	mkdir -p $(BIN_DIR)/tape_test
+	$(CC) -O1 -g -fsanitize=address,undefined -fno-sanitize=alignment -ffp-contract=off -w $(INCLUDES) $(FLEET_SRC) -o $(BIN_DIR)/bigo_fleet_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_fleet_test > $(BIN_DIR)/bigo_fleet_test.out; s=$$?; grep -v '^\[' $(BIN_DIR)/bigo_fleet_test.out; exit $$s
+regen-bigo-fleet-rules:
+	scripts/gen_bigo_fleet_rules.sh
+check-bigo-fleet-rules:
+	scripts/gen_bigo_fleet_rules.sh /tmp/bigo_fleet_rules.regen.c
+	cmp /tmp/bigo_fleet_rules.regen.c packages/simulation/bigo_fleet_rules.c
 
 # The islands in BIG_O's sea (bigo_isles.c, bigo_treasure.c, PARENA bigo_isle_rules): hundreds of them against the real ground and boxes; landing,
 # digging, the crew, the smuggler, The Men's outpost. docs2/specs/BIGO_ISLANDS.md. `./bin/bigo_isle_test say` lists STORY's.

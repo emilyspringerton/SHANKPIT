@@ -57,7 +57,7 @@ static void begin(int story, float x, float y, float z, float yaw) {
     witness_ai_set_kill_memory_ms((unsigned)bigo_director_kill_memory_ms());
     bigo_run_start(&R, C.seed, t, 0, damage_hook);
     if (story) { bigo_story_start(&R, &local_state, &C, NULL, t); at(x, z); } else bigo_run_choose(&R, 0, t);
-    bigo_sea_begin(&R, &C); phys_set_water_hook(bigo_sea_body); phys_set_boat_hook(bigo_sea_boat);
+    bigo_sea_begin(&R, &C); phys_set_water_hook(bigo_sea_body); phys_set_boat_hook(bigo_sea_boat); phys_set_vessel_hooks(bigo_fleet_door, bigo_fleet_seat, bigo_fleet_step_out, bigo_fleet_hull);
     ME->x = x; ME->y = y; ME->z = z; ME->yaw = yaw; ME->vx = ME->vy = ME->vz = 0; ME->health = 100; ME->shield = 100; ME->state = STATE_ALIVE;
 }
 static int g_offers;
@@ -204,8 +204,8 @@ static void your_horde(void) {
 /* out to one in a boat, along the coast of it, and home */
 static void a_crossing(void) {
     printf("== a crossing ==\n"); bigo_city_init_kind(&C, 7919u, BIGO_KIND_PORT); BigoPier p; int bz = 0; while (!bigo_pier(&C, bz, &p)) bz++;
-    begin(0, p.sx1 + 9.0f, p.y + 0.3f, p.z, 270.0f); for (int k = 0; k < 90; k++) tick(0, 0, 270, 0, 0); int slot = -1; for (int k = 0; k < MAX_BUGGIES; k++) if (local_state.buggies[k].active && local_state.buggies[k].boat) slot = k; CHECK(slot >= 0, "no boat at the pier"); if (slot < 0) return;
-    BuggyState *b = &local_state.buggies[slot]; buggy_try_enter(ME, b); const BigoIsle *w = bigo_isle(&C, 0, 0); BigoIsle q = *w; int ticks = 0; float d = 1e9f;
+    begin(0, p.sx1 + 9.0f, p.y + 0.3f, p.z, 270.0f); for (int k = 0; k < 90; k++) tick(0, 0, 270, 0, 0); int slot = -1; for (int k = 0; k < MAX_BUGGIES; k++) if (local_state.buggies[k].active && local_state.buggies[k].boat && !bigo_boat_decked(local_state.buggies[k].boat)) slot = k; CHECK(slot >= 0, "no boat at the pier"); if (slot < 0) return;
+    BuggyState *b = &local_state.buggies[slot]; b->boat = BIGO_BOAT_SKIFF; b->health = bigo_cars_hull(b); b->y = 1.5f; R.sea.afloat[slot] = 0; buggy_try_enter(ME, b); const BigoIsle *w = bigo_isle(&C, 0, 0); BigoIsle q = *w; int ticks = 0; float d = 1e9f;
     for (; ticks < 6000; ticks++) {      /* round nothing: straight for the end of its jetty, the bow kept on it */
         float tx = q.jx0 - 6.0f, tz = q.jz + (float)q.jway * 14.0f, dx = tx - b->x, dz = tz - b->z; d = sqrtf(dx * dx + dz * dz); if (d < 9.0f) break; float want = atan2f(-dx, -dz) * 57.29578f, off = want - b->yaw; while (off > 180) off -= 360; while (off < -180) off += 360;
         if (ticks % 40 == 0) at(b->x, b->z); tick(d < 60.0f ? 0.35f : 1.0f, off > 4 ? -1.0f : off < -4 ? 1.0f : 0, b->yaw, 0, 0);

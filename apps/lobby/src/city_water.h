@@ -133,11 +133,13 @@ static void water_far(const float cam[3], const float top[3], const float sky[3]
 /* ---- spray, wakes --------------------------------------------------------------------------------------------------------------------------------- */
 #define WAKE_N 26
 static struct { float x[WAKE_N], z[WAKE_N], dx[WAKE_N], dz[WAKE_N], v[WAKE_N]; double at[WAKE_N]; int n; } g_wake[MAX_BUGGIES];
+static void fleet_foam(const float top[3]); static void fleet_smoke(const float cam[3], const float top[3]);
 static void water_wakes(const float top[3]) {
     double now = g_bigo.sea.sec;
     for (int k = 0; k < MAX_BUGGIES; k++) {
-        const BuggyState *b = &local_state.buggies[k]; if (!b->active || !b->boat) { g_wake[k].n = 0; continue; }
-        float a = -b->yaw * 0.0174533f, fx = sinf(a), fz = -cosf(a), sx = b->x - fx * 3.2f, sz = b->z - fz * 3.2f, v = hypotf(b->vx, b->vz); int n = g_wake[k].n, last = n ? n - 1 : 0;
+        const BuggyState *b = &local_state.buggies[k]; if (!b->active || !b->boat || bigo_boat_decked(b->boat)) { g_wake[k].n = 0; continue; }      /* (a ship's: fleet_draw.h) */
+        const float aft = b->boat == BIGO_BOAT_SKIFF ? 3.2f : bigo_fleet_kind(b->boat)->hl * 0.92f, wide = bigo_fleet_kind(b->boat)->hw / 1.95f;
+        float a = -b->yaw * 0.0174533f, fx = sinf(a), fz = -cosf(a), sx = b->x - fx * aft, sz = b->z - fz * aft, v = hypotf(b->vx, b->vz); int n = g_wake[k].n, last = n ? n - 1 : 0;
         if (n && (fabs(now - g_wake[k].at[last]) > 9.0 || now < g_wake[k].at[last])) n = g_wake[k].n = 0;
         if (v > 0.12f && (!n || hypotf(sx - g_wake[k].x[last], sz - g_wake[k].z[last]) > 5.0f)) {
             if (n == WAKE_N) { memmove(g_wake[k].x, g_wake[k].x + 1, sizeof(float) * (WAKE_N - 1)); memmove(g_wake[k].z, g_wake[k].z + 1, sizeof(float) * (WAKE_N - 1)); memmove(g_wake[k].dx, g_wake[k].dx + 1, sizeof(float) * (WAKE_N - 1)); memmove(g_wake[k].dz, g_wake[k].dz + 1, sizeof(float) * (WAKE_N - 1)); memmove(g_wake[k].v, g_wake[k].v + 1, sizeof(float) * (WAKE_N - 1)); memmove(g_wake[k].at, g_wake[k].at + 1, sizeof(double) * (WAKE_N - 1)); n--; }
@@ -148,7 +150,7 @@ static void water_wakes(const float top[3]) {
             glBegin(GL_TRIANGLE_STRIP);
             for (int i = 0; i <= n; i++) {
                 float x = i < n ? g_wake[k].x[i] : sx, z = i < n ? g_wake[k].z[i] : sz, dx = i < n ? g_wake[k].dx[i] : cosf(a), dz = i < n ? g_wake[k].dz[i] : sinf(a), sp = i < n ? g_wake[k].v[i] : v, age = i < n ? (float)(now - g_wake[k].at[i]) : 0.0f, al = (1.0f - age / 2.6f) * (sp > 0.9f ? 1 : sp / 0.9f); if (al < 0) al = 0;
-                float out = side ? 1.5f + age * 6.0f * (0.4f + sp) : 0.0f, half = side ? 0.5f + age * 0.9f : 1.5f + age * 0.6f, c0 = (float)side * out - half, c1 = (float)side * out + half;
+                float out = side ? 1.5f * wide + age * 6.0f * (0.4f + sp) : 0.0f, half = side ? 0.5f + age * 0.9f : 1.5f * wide + age * 0.6f, c0 = (float)side * out - half, c1 = (float)side * out + half;
                 glColor4f(0.90f * top[0] + 0.06f, 0.95f * top[1] + 0.06f, 0.96f * top[2] + 0.06f, al * (side ? 0.62f : 0.44f));
                 glTexCoord2f((x + dx * c0) / 11.0f, (z + dz * c0) / 11.0f); glVertex3f(x + dx * c0, bigo_wave_y(w, x + dx * c0, z + dz * c0, now) + 0.14f, z + dz * c0);
                 glTexCoord2f((x + dx * c1) / 11.0f, (z + dz * c1) / 11.0f); glVertex3f(x + dx * c1, bigo_wave_y(w, x + dx * c1, z + dz * c1, now) + 0.14f, z + dz * c1);
@@ -195,7 +197,7 @@ static void city_water_draw(const RetroLightingState *lighting, unsigned now_ms)
         water_draw_tile(t, cam, top, sky, sun, to, glint, under);
     }
     glDisableClientState(GL_TEXTURE_COORD_ARRAY); glDisableClientState(GL_COLOR_ARRAY); glDisableClientState(GL_VERTEX_ARRAY);
-    glEnable(GL_TEXTURE_2D); glDepthMask(GL_FALSE); water_wakes(top); glDisable(GL_TEXTURE_2D); water_spray(cam, top, now_ms);
+    glEnable(GL_TEXTURE_2D); glDepthMask(GL_FALSE); water_wakes(top); fleet_foam(top); glDisable(GL_TEXTURE_2D); fleet_smoke(cam, top); water_spray(cam, top, now_ms);
     if (under) {
         glMatrixMode(GL_PROJECTION); glPushMatrix(); glLoadIdentity(); glMatrixMode(GL_MODELVIEW); glPushMatrix(); glLoadIdentity(); glDisable(GL_DEPTH_TEST); glDisable(GL_FOG);      /* all of it through the water */
         glColor4f(g_water_murk[0], g_water_murk[1], g_water_murk[2], (float)water_murk_alpha_pm() * 0.001f); glBegin(GL_QUADS); glVertex3f(-1, -1, 0); glVertex3f(1, -1, 0); glVertex3f(1, 1, 0); glVertex3f(-1, 1, 0); glEnd();
@@ -288,11 +290,13 @@ static void water_life(const float *cam) {
         }
     }
 }
+#include "fleet_draw.h"
 static BigoPier g_pier[9]; static int g_pier_n; static unsigned g_pier_key; static int g_pier_bz = 1 << 30;
 static void city_water_things(const RetroLightingState *lighting, const float *cam) {
     if (!city_water_here() || g_city_look_ready != 1) return;
     CityLookLight L; L.l = lighting; city_look_light(&L); prop_begin(&L, cam); float night = city_night(&L);
-    for (int k = 0; k < MAX_BUGGIES; k++) { const BuggyState *b = &local_state.buggies[k]; if (!b->active || !b->boat || b->scene_id != phys_scene_id) continue; float d = hypotf(b->x - cam[0], b->z - cam[2]); if (d < 500.0f && prop_seen(b->x, b->y, b->z, 8.0f)) water_boat(b, d); }
+    for (int k = 0; k < MAX_BUGGIES; k++) { const BuggyState *b = &local_state.buggies[k]; if (!b->active || b->boat != BIGO_BOAT_SKIFF || b->scene_id != phys_scene_id) continue; float d = hypotf(b->x - cam[0], b->z - cam[2]); if (d < 500.0f && prop_seen(b->x, b->y, b->z, 8.0f)) water_boat(b, d); }
+    fleet_draw(cam, night);
     if (g_bigo_city.coast) {
         water_life(cam);
         if (g_pier_key != g_bigo_city.key || g_pier_bz != g_bigo_city.cbz) { g_pier_key = g_bigo_city.key; g_pier_bz = g_bigo_city.cbz; g_pier_n = 0; for (int bz = g_pier_bz - 4; bz <= g_pier_bz + 4; bz++) if (bigo_pier(&g_bigo_city, bz, &g_pier[g_pier_n])) g_pier_n++; }

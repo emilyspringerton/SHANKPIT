@@ -11,7 +11,7 @@
 int water_unit_mm(void); int water_sea_state(int); int water_shore_cu(int); int water_shore_len_u(void); int water_bed_cu(void); int water_shore_wander_cu(void); int water_steps_pct(void);
 int water_pier_len_u(void); int water_pier_wide_u(void); int water_pier_deck_cu(void); int water_pier_every(void); int water_lighthouse_every(void); int water_hut_pct(void); int water_boats(int);
 int water_canal_quay_cu(void); int water_canal_deep_cu(void); int water_sunk_crates(int); int water_sunk_shrine_pct(void);
-int bigo_plinth(void);
+int bigo_plinth(void); int fleet_berth(int, int, int, int); int fleet_isle_berth(int, int, int); int fleet_far_berth(int, int); int fleet_size(int, int);
 
 static int mod(int a, int b) { int m = a % b; return m < 0 ? m + b : m; }
 static int div_(int a, int b) { return (a - mod(a, b)) / b; }
@@ -91,19 +91,24 @@ int bigo_moorings(const BigoCity *c, int bx, int bz, BigoMooring *out, int max) 
     #define KEY(K) (0xB0000000u | ((unsigned)(bx + 512) & 1023u) << 16 | ((unsigned)(bz + 512) & 1023u) << 6 | (unsigned)(K))
     if (c->coast > 0 && bx == c->coast) {
         BigoPier p; if (!bigo_pier(c, bz, &p)) return 0;
-        for (int k = 0; k < water_boats(BIGO_WATER_SEA) && n < max; k++) { BigoMooring *m = &out[n]; m->key = KEY(k); m->where = BIGO_WATER_SEA; m->x = p.sx1 + 9.0f + 16.0f * (float)k; m->z = p.z + (float)p.way * (p.wide * 0.5f + 4.6f); m->yaw = 270.0f; n++; }      /* noses out to sea */
+        float at = p.sx1 + 4.0f; for (int k = 0; k < water_boats(BIGO_WATER_SEA) && n < max; k++) { BigoMooring *m = &out[n]; float hl; m->key = KEY(k); m->where = BIGO_WATER_SEA; m->kind = fleet_berth(0, k, (int)((p.h >> (3 + 7 * k)) % 100u), bz == 0 || bz == 1); hl = (float)fleet_size(m->kind, 0) * 0.01f; m->x = at + hl; at += 2.0f * hl + 2.5f; m->z = p.z + (float)p.way * (p.wide * 0.5f + 4.6f); m->yaw = 270.0f; n++; }      /* noses out to sea */
+        int big = fleet_far_berth((int)((p.h >> 4) % 100u), bz == 0 || bz == 1);      /* and across from them, where it is deep, one that is more than a boat */
+        if (big && n < max) { BigoMooring *m = &out[n]; m->key = KEY(4); m->where = BIGO_WATER_SEA; m->kind = big; m->x = p.x1 - 22.0f; m->z = p.z - (float)p.way * (p.wide * 0.5f + (float)fleet_size(big, 1) * 0.01f + 0.7f); m->yaw = 270.0f; n++; }
     } else if (c->isles && bx > c->coast) {      /* at a jetty, noses out toward the city */
         int a, b; float P = (float)c->pitch; bigo_isle_cell(c, ((float)bx + 0.5f) * P, ((float)bz + 0.5f) * P, &a, &b); 
         for (int e = 0; e < 2; e++) {      /* (its jetty may reach into the cell before) */
         const BigoIsle *q = bigo_isle(c, a + e, b); if (!q) continue;
         for (int k = 0; k < isle_boats(q->kind) && n < max; k++) {
-            float x = q->jx0 + 8.0f + 14.0f * (float)k, z = q->jz + (float)q->jway * (q->jwide * 0.5f + 4.6f); if ((int)floorf(x / P) != bx || (int)floorf(z / P) != bz) continue;
-            BigoMooring *m = &out[n]; m->key = KEY(16 + e * 8 + k); m->where = BIGO_WATER_SEA; m->x = x; m->z = z; m->yaw = 90.0f; n++;
+            int kind = fleet_isle_berth(q->kind, k, (int)((q->h >> (2 + 5 * k)) % 100u)); float hl = (float)fleet_size(kind, 0) * 0.01f, x = q->jx0 + 3.0f + hl, z = q->jz + (float)(k & 1 ? -q->jway : q->jway) * (q->jwide * 0.5f + 4.6f), yaw = 90.0f;      /* one on either side of it, where it is deep */
+            if (fleet_size(kind, 6)) { x = q->jx0 - (float)fleet_size(kind, 1) * 0.01f - 1.2f; z = q->jz; yaw = q->h & 64u ? 0.0f : 180.0f; }      /* (one that is more than a boat lies across the end of it) */
+            if ((int)floorf(x / P) != bx || (int)floorf(z / P) != bz) continue;
+            BigoMooring *m = &out[n]; m->key = KEY(16 + e * 8 + k); m->where = BIGO_WATER_SEA; m->x = x; m->z = z; m->yaw = yaw; m->kind = kind;
+            n++;
         }
         }
     } else if (c->canal) for (int k = 0; k < 1; k++) {      /* the canal at this block's west side */
         BigoSteps s; if (!bigo_canal_steps(c, bx, bz, &s)) continue;
-        for (int q = 0; q < water_boats(BIGO_WATER_CANAL) && n < max; q++) { BigoMooring *m = &out[n]; m->key = KEY(8 + q); m->where = BIGO_WATER_CANAL; m->x = (s.x0 + s.x1) * 0.5f - (float)s.side * 4.9f; m->z = s.z0 + (s.z1 - s.z0) * 0.55f + 12.0f * (float)q; m->yaw = city_hash(c->seed, bx, bz, 0xB0A7u) & 1u ? 0.0f : 180.0f; n++; }
+        for (int q = 0; q < water_boats(BIGO_WATER_CANAL) && n < max; q++) { BigoMooring *m = &out[n]; m->key = KEY(8 + q); m->where = BIGO_WATER_CANAL; m->x = (s.x0 + s.x1) * 0.5f - (float)s.side * 4.9f; m->z = s.z0 + (s.z1 - s.z0) * 0.55f + 12.0f * (float)q; m->yaw = city_hash(c->seed, bx, bz, 0xB0A7u) & 1u ? 0.0f : 180.0f; m->kind = fleet_berth(1, q, (int)((city_hash(c->seed, bx, bz, 0xB0A7u) >> 5) % 100u), 0); n++; }
     }
     #undef KEY
     return n;

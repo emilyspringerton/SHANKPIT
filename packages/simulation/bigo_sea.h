@@ -6,11 +6,13 @@
  *   YOU       wade, swim, dive, and leap out on to a pier.
  *   THE DEAD  and The Men do not swim: they stop where it gets deep. Whoever is thrown in drowns.
  *   A CAR     floods, puts you out, and stays down there.
+ * How the other vessels differ from the first one, the skiff, is bigo_fleet.h's.
  * Everything here uses one clock, r->now_ms, so the surface you see is the one you float on. Numbers: PARENA bigo_water_rules.prn. */
 #ifndef SHANKPIT_BIGO_SEA_H
 #define SHANKPIT_BIGO_SEA_H
 #include "../common/protocol.h"
 #include "../world/bigo_water.h"
+#include "bigo_fleet.h"
 
 #define BIGO_SPLASHES 12
 typedef struct { unsigned ms; float x, z, size; } BigoSplash;      /* something met the surface: for the ears and the spray */
@@ -28,12 +30,14 @@ typedef struct {
     float duck_x, duck_z; int duck;            /* where THE DUCK last stood dry */
     int drowned, flooded, boats_put;
     BigoSplash splash[BIGO_SPLASHES]; int splashes;
+    BigoFleet fleet;                           /* what sails on it (bigo_fleet.h) */
 } BigoSea;
 
 /* the hooks (physics.h phys_set_water_hook, phys_set_boat_hook), for the run that bigo_sea_begin named. NULL = nobody's */
 void bigo_sea_begin(void *run, const BigoCity *city);
 int  bigo_sea_body(PlayerState *p);
 void bigo_sea_boat(BuggyState *b, float throttle, float steer);
+const BigoCity *bigo_sea_city(const BigoCity **out);      /* that run's city */
 /* something big meets it at (x, z): spray, and a noise. size about 1 */
 void bigo_sea_splash(void *run, float x, float z, float size);
 /* a shot: where it goes into the water, if it does, it throws some up */

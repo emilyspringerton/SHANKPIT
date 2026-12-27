@@ -153,8 +153,12 @@ int race_client_chase_cam(const BuggyState *b, unsigned int now_ms, float eye[3]
 }
 /* the same camera on a street car (BIG_O): no race, no track ground */
 int street_car_size(int kind, int what); int street_car_top_cu(int kind);   /* PARENA street_car_rules.prn */
+int fleet_cam(int kind, int what); int fleet_voice_pm(int kind); int fleet_voice_pct(int kind);
 int race_client_street_cam(const BuggyState *b, int kmh, unsigned int now_ms, float eye[3], float aim[3], float *cam_yaw_out) {
     if (!chase_cam(b, kmh, 0, now_ms, eye, aim, cam_yaw_out)) return 0;
+    if (b->boat > 1) {      /* a vessel: as far back and as high as it takes to see over it (PARENA fleet-cam) */
+        float r = -*cam_yaw_out * (3.14159265f / 180.0f), back = (float)fleet_cam(b->boat, 0), ahead = (float)fleet_cam(b->boat, 2); eye[0] -= sinf(r) * back; eye[2] += cosf(r) * back; eye[1] += (float)fleet_cam(b->boat, 1); aim[0] += sinf(r) * ahead; aim[2] -= cosf(r) * ahead; aim[1] += (float)fleet_cam(b->boat, 3); return 1;
+    }
     if (b->street > 5) {      /* a long or a tall one: further back, and over its roof */
         float r = -*cam_yaw_out * (3.14159265f / 180.0f), back = (float)(street_car_size(b->street, 0) - 430) * 0.013f, up = (float)(street_car_top_cu(b->street) - 390) * 0.009f;
         if (street_car_size(b->street, 3) > 0) { back += 12.0f; up += 7.0f; }
@@ -228,8 +232,8 @@ void race_client_street_audio(const BuggyState *b, int kmh) {
     if (!b) { if (live) { audio_set_engine(0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 600, 0); live = 0; } return; }
     live = 1;
     int thr = (int)(g_last_throttle * 1000.0f), rpm = (int)b->rpm;
-    audio_set_engine(0, (int)((long long)rally_audio_fire_hz_milli(rpm) * street_car_voice_pm(b->street) / 1000), rally_audio_engine_gain_pm(1, 0, thr) * 0.001f,
-                     rally_audio_bright_pm(thr, rpm) * 0.001f, 0.0f, rally_audio_skid_gain_pm((int)(b->slip * 255.0f), kmh) * 0.001f,
+    audio_set_engine(0, (int)((long long)rally_audio_fire_hz_milli(rpm) * (b->boat ? fleet_voice_pm(b->boat) : street_car_voice_pm(b->street)) / 1000), rally_audio_engine_gain_pm(1, 0, thr) * 0.001f * (b->boat ? (float)fleet_voice_pct(b->boat) * 0.01f : 1.0f),
+                     rally_audio_bright_pm(thr, rpm) * 0.001f, 0.0f, (b->boat ? 0.0f : rally_audio_skid_gain_pm((int)(b->slip * 255.0f), kmh) * 0.001f),
                      rally_audio_skid_hz(b->surface), rally_audio_limiter(rpm));
 }
 

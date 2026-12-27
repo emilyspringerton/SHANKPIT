@@ -51,7 +51,7 @@ Each has an outline and hills of its own, a name on a board (KETTLE LANDING, HAN
 
 ## Not there
 
-- Nobody but you uses a boat; The Men do not come after you by sea.
+- (The Men come after you by sea since 2026-12-26: `BIGO_FLEET.md`.)
 - The pirates stand and walk about, as people do in the street. They do not sit at the fire or serve at the counter.
 - OLD PORT and STORY only: no other kind of city has a sea.
 - Your horde comes over with you without a boat (it is put beside you, as it is when you outrun it in a car).

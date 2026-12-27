@@ -5239,6 +5239,7 @@ static const BuggyState *bigo_street_car_of(const PlayerState *p) {
     for (int k = 0; k < MAX_BUGGIES; k++) if (local_state.buggies[k].active && local_state.buggies[k].occupant_player_id == p->id) return &local_state.buggies[k];
     return NULL;
 }
+int fleet_crouch(int); int fleet_drive(int, int);
 static void bigo_leave(void) {
     bigo_tape_stop(&g_bigo, BIGO_TAPE_LEFT);
     local_state.players[0].health_max = 0;
@@ -5248,7 +5249,7 @@ static void bigo_leave(void) {
     g_vehicle_blast_hook = NULL; g_phys_body_ray_hook = NULL;
     g_sword_world.hurt = NULL; g_sword_world.generator = NULL; g_sword_world.floor_ = NULL;
     witness_ai_set_city_orders(NULL);
-    bigo_sea_begin(NULL, NULL); phys_set_water_hook(NULL); phys_set_boat_hook(NULL); g_bigo.sea.on = 0;
+    bigo_sea_begin(NULL, NULL); phys_set_water_hook(NULL); phys_set_boat_hook(NULL); phys_set_vessel_hooks(NULL, NULL, NULL, NULL); g_bigo.sea.on = 0;
     phys_set_solid_hooks(NULL, NULL); witness_ai_set_solid_hook(NULL); witness_ai_set_hide(NULL); bigo_cars_solid(NULL, NULL); bigo_campus_solid(NULL, NULL);
     phys_set_vehicle_bump_fn(NULL);
     race_client_street_audio(NULL, 0);
@@ -5306,7 +5307,7 @@ static int lobby_start_bigo_city(unsigned seed, int story) {
     g_sword_world.hurt = &g_bigo.blade_hurt; g_sword_world.generator = bigo_generator_level; g_sword_world.floor_ = bigo_floor_slot;
     g_bigo_active = 1;
     phys_set_vehicle_bump_fn(bigo_bump_hook);     /* the cars ride over what they knocked down */
-    bigo_sea_begin(&g_bigo, &g_bigo_city); phys_set_water_hook(bigo_sea_body); phys_set_boat_hook(bigo_sea_boat);
+    bigo_sea_begin(&g_bigo, &g_bigo_city); phys_set_water_hook(bigo_sea_body); phys_set_boat_hook(bigo_sea_boat); phys_set_vessel_hooks(bigo_fleet_door, bigo_fleet_seat, bigo_fleet_step_out, bigo_fleet_hull);
     bigo_cars_solid(&g_bigo, &local_state); bigo_campus_solid(&g_bigo.campus, &g_bigo_city); phys_set_solid_hooks(bigo_cars_solid_ray, bigo_solid_push); witness_ai_set_solid_hook(bigo_cars_solid_ray); witness_ai_set_hide(cover_for_men()); bigo_raptors_feel(phys_solid_ray); bigo_sharks_feel(phys_solid_ray); bigo_squad_feel(phys_solid_ray); bigo_heli_feel(phys_solid_ray);      /* a parked car is a thing like any other */
     witness_ai_set_floor_hook(bigo_floor_hook);   /* the director spawns on the terraced streets, not at y = 0 */
     witness_ai_set_route_hook(bigo_route_hook);   /* ...and the horde comes along them, up the ramps */
@@ -5523,6 +5524,20 @@ static void bigo_frame_heard(unsigned now_ms, int shots_were, int packs_were) {
             if (g_bigo_city.coast && now_ms - wash > 4300u + (now_ms * 2654435761u >> 21)) { float edge = (float)(g_bigo_city.coast * g_bigo_city.pitch) + 78.0f, off = lp->x - edge; wash = now_ms; if (off > -170.0f && off < 260.0f && !q->under) WET(3, off < -26.0f ? edge : lp->x + 24.0f, lp->z + ((now_ms >> 4) & 1u ? 14.0f : -14.0f)); }
             #undef WET
         }
+    }
+    {   /* ships: they sound off now and then, and at whoever is under their bows; the one you take answers; one that is lost groans */
+        static int taken; static unsigned next_[24], groan; const BigoSea *q = &g_bigo.sea; const PlayerState *lp = &local_state.players[0];
+        if (q->on && g_bigo_city.coast) {
+            #define SHIP(k, G, X, Z) do { float dx_ = (X) - lp->x, dz_ = (Z) - lp->z, l_ = sqrtf(dx_ * dx_ + dz_ * dz_) + 0.1f, n_ = l_ < 14.0f ? l_ : 14.0f; audio_play_ship(k, (G) / (1.0f + l_ / 190.0f), lp->x + dx_ / l_ * n_, lp->y, lp->z + dz_ / l_ * n_, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f); } while (0)      /* (a horn carries over water: its own law) */
+            if (q->fleet.taken > taken && q->fleet.taken - taken < 3) { int k = bigo_cars_driven(&local_state), b = k >= 0 ? local_state.buggies[k].boat : 0; if (bigo_boat_decked(b)) SHIP(b == BIGO_BOAT_SCHOONER ? 2 : bigo_fleet_kind(b)->big ? 0 : 1, 0.9f, lp->x + 1.0f, lp->z); } taken = q->fleet.taken;
+            BigoShip w[12]; int n = lp->x > (float)(g_bigo_city.coast * g_bigo_city.pitch) - 500.0f ? bigo_ships(&g_bigo_city, q->sec, lp->z, 700.0f, w, 12) : 0;
+            for (int i = 0; i < n; i++) if (w[i].sails && !bigo_fleet_gone(&q->fleet, w[i].key)) {
+                unsigned *at = &next_[w[i].key % 24u]; float ahead = (w[i].yaw == 180.0f ? 1.0f : -1.0f) * (lp->z - w[i].z) - bigo_fleet_kind(w[i].kind)->hl; int under = ahead > -10.0f && ahead < 170.0f && fabsf(lp->x - w[i].x) < 34.0f && lp->y < 12.0f, big = bigo_fleet_kind(w[i].kind)->big; if (!*at || (int)(*at - now_ms) > 90000) *at = now_ms + 9000u + (w[i].h & 0x7FFFu);
+                if ((int)(now_ms - *at) >= 0 || (under && (int)(*at - now_ms) > 7000)) { *at = now_ms + (under ? 7000u : 48000u + (w[i].h >> 4 & 0x3FFFu)); SHIP(w[i].kind == BIGO_BOAT_SCHOONER ? 2 : big ? 0 : 1, 0.8f, w[i].x, w[i].z); }
+            }
+            for (int k = 0; k < MAX_BUGGIES; k++) { const BuggyState *b = &local_state.buggies[k]; if (b->active && b->health <= 0 && bigo_boat_decked(b->boat) && g_bigo.cars.wreck_ms[k] && now_ms - g_bigo.cars.wreck_ms[k] < 50000u && now_ms - groan > 5200u) { groan = now_ms; SHIP(3, 1.0f, b->x, b->z); } }
+            #undef SHIP
+        } else taken = q->fleet.taken;
     }
     {   /* a spade in the sand, a lid, a cork */
         static unsigned dig, chest, map_; static int strokes; const BigoIsles *q = &g_bigo.isles; const PlayerState *lp = &local_state.players[0];
@@ -5847,6 +5862,17 @@ static void bigo_frame(unsigned now_ms) {
         if (cq && g_bigo.phase == BIGO_PHASE_PLAY) {
             if (!from) from = now_ms; int stop = (int)((now_ms - from) / (unsigned)(each ? atoi(each) : 1500)); const char *w = want; for (int k = 0; k < stop && w; k++) { w = strchr(w, ';'); if (w) w++; } float tu, tv, ty, tyaw, tp = 0;
             if (w && stop != at_was && sscanf(w, "%f,%f,%f,%f,%f", &tu, &tv, &ty, &tyaw, &tp) >= 4) { PlayerState *tpl = &local_state.players[0]; float x, z; at_was = stop; bigo_campus_at(cq, tu, tv, &x, &z); tpl->x = x; tpl->z = z; tpl->y = bigo_campus_y(&g_bigo_city) + ty + 0.3f; tpl->vx = tpl->vy = tpl->vz = 0; tpl->yaw = cam_yaw = norm_yaw_deg(tyaw + 90.0f * (float)cq->turn); cam_pitch = tpl->pitch = tp; }
+        }
+    }
+    {   /* SHANKPIT_SEA_TOUR="x,y,z,yaw,pitch[,kind];..." (a debug view): along the sea, SHANKPIT_CAMPUS_TOUR_MS each; x from the promenade, z from the first pier. kind: you have the wheel of one of those, there; below 0: one of them lies that far (the last number) before you */
+        static unsigned from = 0; static int at_was = -1; const char *want = getenv("SHANKPIT_SEA_TOUR"), *each = getenv("SHANKPIT_CAMPUS_TOUR_MS");
+        if (want && g_bigo_city.coast && g_bigo.phase == BIGO_PHASE_PLAY) {
+            if (!from) from = now_ms; int stop = (int)((now_ms - from) / (unsigned)(each ? atoi(each) : 1500)); const char *w = want; for (int k = 0; k < stop && w; k++) { w = strchr(w, ';'); if (w) w++; } float q[7] = { 0 }; PlayerState *me = &local_state.players[0]; BigoPier p; if (!bigo_pier(&g_bigo_city, 0, &p)) bigo_pier(&g_bigo_city, 1, &p); if (getenv("SEA_MEN")) bigo_story_wanted(&g_bigo, me->x, me->y, me->z, atoi(getenv("SEA_MEN")), now_ms);
+            if (w && sscanf(w, "%f,%f,%f,%f,%f,%f,%f", &q[0], &q[1], &q[2], &q[3], &q[4], &q[5], &q[6]) >= 5) { float x = (float)(g_bigo_city.coast * g_bigo_city.pitch) + q[0], z = p.z + q[2];
+                if (stop != at_was) { at_was = stop; if (me->in_vehicle) for (int k = 0; k < MAX_BUGGIES; k++) if (local_state.buggies[k].occupant_player_id == 0) { local_state.buggies[k].occupant_player_id = -1; local_state.buggies[k].active = 0; g_bigo.cars.mine[k] = 0; } me->in_vehicle = 0; me->vehicle_type = VEH_NONE; me->x = x; me->y = q[1]; me->z = z; me->vx = me->vy = me->vz = 0; me->yaw = cam_yaw = norm_yaw_deg(q[3]); cam_pitch = q[4];
+                    if (q[5] < 0) { float a = q[3] * 0.0174533f; int slot = bigo_cars_put(&g_bigo, &local_state, 0xE0000000u + (unsigned)stop, 0, 2 + (stop * 3) % 7, x - sinf(a) * q[6], 0, z - cosf(a) * q[6], q[3] + (float)(getenv("SEA_TURN") ? atoi(getenv("SEA_TURN")) : 60)); if (slot >= 0) { BuggyState *b = &local_state.buggies[slot]; b->rally = b->susp = 0; b->boat = (int)-q[5]; b->health = getenv("SEA_KILL") ? 0 : bigo_cars_hull(b); g_bigo.cars.yours[slot] = 1; b->y = b->boat == 1 ? 1.5f : 2.0f; g_bigo.sea.afloat[slot] = 0; b->throttle = 1.0f; } }
+                    if (q[5] > 0) { int slot = bigo_cars_put(&g_bigo, &local_state, 0xE0000000u + (unsigned)stop, 0, 2 + (stop * 3) % 7, x, 0, z, q[3]); if (slot >= 0) { BuggyState *b = &local_state.buggies[slot]; b->rally = b->susp = 0; b->boat = (int)q[5]; b->health = bigo_cars_hull(b); b->y = b->boat == 1 ? 1.5f : 2.0f; g_bigo.sea.afloat[slot] = 0; b->throttle = 1.0f; buggy_try_enter(me, b); b->vx = -sinf(q[3] * 0.0174533f) * q[6] / 62.5f; b->vz = -cosf(q[3] * 0.0174533f) * q[6] / 62.5f; if (q[6] < 0) { b->health = 0; g_bigo.cars.yours[slot] = 1; b->vx = b->vz = 0; } } } }
+                else if (q[5] <= 0) { me->x = x; me->y = q[1]; me->z = z; me->vx = me->vy = me->vz = 0; me->yaw = cam_yaw = norm_yaw_deg(q[3]); cam_pitch = q[4]; } }
         }
     }
     {   /* SHANKPIT_BIGO_KERBS=n[,far] (a debug view): the n-th thing along the kerbs to get behind, with you in the street before it. far: so far off, and two of The Men there */
@@ -19005,11 +19031,11 @@ void draw_scene(PlayerState *render_p) {
        code must not apply it to the other bodies this same loop draws. */
     g_drawing_local_third_person = 1;
     if ((render_p->in_vehicle && render_p->vehicle_type != VEH_BUGGY) || (render_p->third_person && !cover_view_hides_you()) || g_cam_override.active) draw_player_3rd(render_p);
-    if (g_bigo_active && bigo_street_car_of(render_p) && bigo_street_car_of(render_p)->boat) {      /* a boat has no roof: there you stand, at the wheel */
-        const BuggyState *b = bigo_street_car_of(render_p); PlayerState at = *render_p; float a = -b->yaw * 0.0174533f, roll = b->roll * 0.0174533f;
-        at.in_vehicle = 0; at.vehicle_type = VEH_NONE; at.third_person = 1; at.crouching = 0; at.on_ground = 1; at.vx = at.vy = at.vz = 0; at.yaw = b->yaw; at.pitch = 0; at.current_weapon = WPN_KNIFE;
-        at.x = b->x - sinf(a) * 0.55f + cosf(a) * sinf(roll) * 1.2f; at.z = b->z + cosf(a) * 0.55f + sinf(a) * sinf(roll) * 1.2f; at.y = b->y - 2.0f + 0.78f;
-        draw_player_3rd(&at);
+    if (g_bigo_active) for (int bk = 0; bk < MAX_BUGGIES; bk++) {      /* a boat has no roof: there you stand, at the wheel, or sit; and so does whoever is after you in one */
+        const BuggyState *b = &local_state.buggies[bk]; if (!b->active || !b->boat || b->occupant_player_id < 0 || b->occupant_player_id >= MAX_CLIENTS || b->scene_id != render_p->scene_id) continue;
+        const PlayerState *who = b->occupant_player_id == render_p->id ? render_p : &local_state.players[b->occupant_player_id]; if (!who->active || who->state == STATE_DEAD) continue; PlayerState at = *who; float o[3]; bigo_fleet_seat(b, o);
+        at.in_vehicle = 0; at.vehicle_type = VEH_NONE; at.third_person = 1; at.crouching = fleet_crouch(b->boat); at.on_ground = 1; at.vx = at.vy = at.vz = 0; at.yaw = b->yaw; at.pitch = 0; if (who == render_p) at.current_weapon = WPN_KNIFE; at.x = o[0]; at.y = o[1]; at.z = o[2];
+        g_drawing_local_third_person = who == render_p; draw_player_3rd(&at); g_drawing_local_third_person = 1;
     }
     g_drawing_local_third_person = 0;
     for(int i=0; i<MAX_CLIENTS; i++) {
@@ -19034,6 +19060,7 @@ void draw_scene(PlayerState *render_p) {
     if (weather_fog) sky_weather_fog_off(); /* world pass ends here -- overlays, first-person weapon and HUD stay crisp */
     run_picture_frame(render_p);             /* what the list of runs shows of this one */
     if (g_world_only_pass) return;           /* broadcast tiles / program feed: just the world */
+    {   static int clean = -1; if (clean < 0) clean = getenv("SHANKPIT_CLEAN") != NULL; if (clean) return; }      /* (a debug view: pictures without the HUD and the gun) */
     overlay_begin_frame(&g_overlay);
     overlay_collect_items(render_p, now_ms);
     overlay_render(&g_overlay, render_p);

@@ -164,7 +164,8 @@ typedef struct {
     int foe[MAX_BUGGIES];
     unsigned foe_stuck_ms[MAX_BUGGIES], foe_back_ms[MAX_BUGGIES], foe_run_ms[MAX_BUGGIES];
     unsigned next_foe_ms;
-    int foes_came, foes_wrecked;
+    int foes_came, foes_wrecked, boats_came;
+    unsigned gun_ms[MAX_BUGGIES]; unsigned char gun_n[MAX_BUGGIES];      /* the gun in the bow of one of their boats: its next round; how many are left of this burst */
     unsigned hero_hit_ms;                       /* one of them ran you down */
     /* a squad on its way (2026-12-25): what its car is doing, who sits in it beside the driver, and since when */
     unsigned char ride[MAX_BUGGIES];            /* BIGO_RIDE_* */
@@ -207,7 +208,7 @@ typedef void (*BigoDamageFn)(ServerState *s, int slot, int amount, unsigned now_
 /* a car went up here: the host draws the fireball, breaks the brick and plays it (the run did the damage) */
 typedef void (*BigoBlastFn)(float x, float y, float z, float radius, unsigned now_ms);
 
-typedef struct {
+typedef struct BigoRun {
     int phase;
     unsigned seed;
     unsigned start_ms, end_ms, now_ms;

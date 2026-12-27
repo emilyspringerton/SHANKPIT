@@ -49,6 +49,6 @@ inland cities, water you can see that is driven by `ocean.h`, and swimming. This
 ## Not there
 
 - No breath: you can stay down as long as you like.
-- Nobody but you uses a boat, and nobody swims for the look of it.
+- Nobody swims for the look of it. (Eight more vessels, ships that sail by and The Men's boats came the next day: `BIGO_FLEET.md`.)
 - Boats and water are BIG_O's, on your own machine. On the server the only sea is still Poo Poo Island's.
 - (Islands came the same day: `BIGO_ISLANDS.md`.)

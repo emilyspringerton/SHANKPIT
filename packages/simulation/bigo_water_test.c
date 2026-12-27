@@ -62,7 +62,7 @@ static void begin(float x, float y, float z, float yaw) {
     witness_ai_set_map_hook(map_cb); witness_ai_set_floor_hook(floor_cb); witness_ai_set_route_hook(route_cb);
     witness_ai_set_kill_memory_ms((unsigned)bigo_director_kill_memory_ms());
     bigo_run_start(&R, C.seed, t, 0, damage_hook); bigo_run_choose(&R, 0, t);
-    bigo_sea_begin(&R, &C); phys_set_water_hook(bigo_sea_body); phys_set_boat_hook(bigo_sea_boat);
+    bigo_sea_begin(&R, &C); phys_set_water_hook(bigo_sea_body); phys_set_boat_hook(bigo_sea_boat); phys_set_vessel_hooks(bigo_fleet_door, bigo_fleet_seat, bigo_fleet_step_out, bigo_fleet_hull);
     ME->x = x; ME->y = y; ME->z = z; ME->yaw = yaw; ME->vx = ME->vy = ME->vz = 0; ME->health = 100; ME->shield = 100; ME->state = STATE_ALIVE;
 }
 static int g_alone = 1, g_keep = -1, g_use;      /* nobody else about, but this one */
@@ -262,7 +262,8 @@ static void a_boat(void) {
     BigoPier p; int bz = 0; while (!bigo_pier(&C, bz, &p)) bz++;
     g_alone = 1; begin(p.x0 + 60.0f, p.y + 0.5f, p.z, 270.0f); for (int k = 0; k < 300; k++) tick(0, 0, 270, 0, 0, 0);
     int boats = 0; for (int k = 0; k < MAX_BUGGIES; k++) boats += local_state.buggies[k].active && local_state.buggies[k].boat;
-    BuggyState *b = boat_near(p.sx1 + 9.0f, p.z); CHECK(boats >= 2 && b, "%d boats at the pier", boats); if (!b) return;
+    BuggyState *b = boat_near(p.sx1 + 9.0f, p.z); CHECK(boats >= 3 && b, "%d boats at the pier", boats); if (!b) return;
+    for (int k = 0; k < MAX_BUGGIES; k++) if (k != b->id) { local_state.buggies[k].active = 0; R.cars.mine[k] = 0; } Q.next_moor_ms = Q.fleet.next_look_ms = R.cars.next_park_ms = t + 9000000u; b->boat = BIGO_BOAT_SKIFF; b->health = bigo_cars_hull(b); b->y = 1.5f; Q.afloat[b->id] = 0; for (int k = 0; k < 200; k++) tick(0, 0, 270, 0, 0, 0);      /* (whatever lies there: this is about the skiff. The others: bigo_fleet_test.c) */
     float bx = b->x, bzz = b->z, lo = 99, hi = -99, tilt = 0;
     for (int k = 0; k < 900; k++) { tick(0, 0, 270, 0, 0, 0); float keel = b->y - 2.0f - over(b->x, b->z); lo = fminf(lo, keel); hi = fmaxf(hi, keel); tilt = fmaxf(tilt, fmaxf(fabsf(b->pitch), fabsf(b->roll))); }
     CHECK(hypotf(b->x - bx, b->z - bzz) < 2.0f && lo > -1.9f && hi < 0.6f && tilt > 0.5f && tilt < 16.0f, "moored, it moved %.1f; its keel is %.2f to %.2f under the water, it tilts %.1f", hypotf(b->x - bx, b->z - bzz), -hi, -lo, tilt);
@@ -301,7 +302,7 @@ static void a_boat_on_the_canal(void) {
     float P = (float)C.pitch; int H = 1 << 20; for (int i = -12; i <= 12; i++) if (bigo_highway(&C, i) && abs(i) < abs(H)) H = i;
     BigoSteps s; int j = 0; while (!bigo_canal_steps(&C, H, j, &s)) j++;
     begin((float)H * P + (float)s.side * 20.0f, s.top + 0.5f, s.z0 - 3.0f, 0); for (int k = 0; k < 200; k++) tick(0, 0, 0, 0, 0, 0);
-    BuggyState *b = boat_near((float)H * P, s.z0 + 20.0f); CHECK(b != NULL, "no boat on the canal"); if (!b) return;
+    BuggyState *b = boat_near((float)H * P, s.z0 + 20.0f); CHECK(b != NULL, "no boat on the canal"); if (!b) return; b->boat = BIGO_BOAT_SKIFF; b->health = bigo_cars_hull(b); b->y = 1.5f; Q.afloat[b->id] = 0;
     float bend = 0; buggy_try_enter(ME, b); float z0 = b->z, worst = 0, high = -99; int way = b->yaw < 90.0f || b->yaw > 270.0f ? -1 : 1;
     for (int k = 0; k < 1100; k++) { BigoSteps q; bend = 0; for (int d = 0; d < 2; d++) if (bigo_canal_steps(&C, H, (int)floorf((b->z + (float)way * 90.0f * (float)d) / P), &q) && fabsf(b->z + (float)way * 45.0f - (q.z0 + q.z1) * 0.5f) < 90.0f) bend = (float)-q.side; float want = way < 0 ? 0.0f : 180.0f, off = want - b->yaw; if (off > 180) off -= 360; if (off < -180) off += 360; float side = b->x - (float)H * P - 5.5f * bend; tick(1, shankpit_clampf(-off * 0.05f + side * (way > 0 ? 0.05f : -0.05f), -1, 1), b->yaw, 0, 0, 0); if (k % 200 == 199) at(b->x, b->z); worst = fmaxf(worst, fabsf(b->x - (float)H * P)); high = fmaxf(high, b->y - 2.0f); }
     CHECK(fabsf(b->z - z0) > 900.0f && worst < 13.0f && high < 1.5f && b->health > 0, "along the canal: %.0f units under the bridges, %.1f from its middle at the most, %.1f high, hull %d", fabsf(b->z - z0), worst, high, b->health);
@@ -317,7 +318,7 @@ static void the_rest(void) {
     witness_ai_set_target_bonus(300); for (int k = 0; k < 1500; k++) { tick(0, 0, 90, 0, 0, 0); far_ = fmaxf(far_, zp->x - S); deep = fmaxf(deep, -zp->y); }
     CHECK(zp->active && zp->state != STATE_DEAD && deep < (float)water_dead_cu() * 0.01f + 0.4f, "one of the dead that wants you wades in %.1f deep, %.0f from the promenade, and stands there (state %d)", deep, far_, zp->state);
     /* thrown in */
-    zp->x = S + 190.0f; zp->y = 9.0f; zp->on_ground = 0; zp->vy = 0; int k = 0; unsigned from = 0; for (; k < 600 && zp->state != STATE_DEAD && zp->active; k++) { tick(0, 0, 90, 0, 0, 0); if (!from && Q.wet_ms[zed]) from = t; }
+    zp->x = S + 240.0f; zp->y = 9.0f;      /* (from nearer in it may walk out along the bottom in time) */ zp->on_ground = 0; zp->vy = 0; int k = 0; unsigned from = 0; for (; k < 600 && zp->state != STATE_DEAD && zp->active; k++) { tick(0, 0, 90, 0, 0, 0); if (!from && Q.wet_ms[zed]) from = t; }
     CHECK(from && zp->state == STATE_DEAD && Q.drowned >= 1 && t - from >= (unsigned)water_drown_ms() - 40u && t - from < (unsigned)water_drown_ms() + 200u, "thrown in it drowns after %u ms", t - from);
     /* a car, off the end of the promenade */
     g_keep = -1; begin(S - 30.0f, 5.0f, z, 270.0f); int slot = bigo_cars_put(&R, &local_state, 0x77u, 0, 3, S - 30.0f, 4.0f, z, 270.0f); BuggyState *b = &local_state.buggies[slot]; for (int q = 0; q < 20; q++) tick(0, 0, 270, 0, 0, 0);

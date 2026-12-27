@@ -22,7 +22,7 @@
 #define NUM_CHANNELS   2        /* stereo */
 #define BUFFER_FRAMES  512
 
-#define MAX_SOUNDS     110      /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
+#define MAX_SOUNDS     114      /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
 #define MAX_MIX        16       /* simultaneous effect voices */
 #define MAX_CLIP_VOICES 4       /* spoken clips (TYLER VO) have their own pool, never stolen by effects */
 #define NUM_VOICES     (MAX_MIX + MAX_CLIP_VOICES)
@@ -640,6 +640,16 @@ static SoundBuf synth_water(float dur, float amp, float bright, int bubbles, int
     }
     return b;
 }
+/* a ship's horn: reeds a few hertz apart under one bell, that take a moment to speak and die away over the water. lo: the lowest of them */
+static SoundBuf synth_horn(float dur, float lo, float amp) {
+    int n = (int)(SAMPLE_RATE * dur); SoundBuf b = buf_alloc(n); float ph[5] = { 0 }, f1 = 0, f2 = 0, e1 = 0, e2 = 0; static const float R[5] = { 1.0f, 1.006f, 1.26f, 1.498f, 2.004f }, A[5] = { 1.0f, 0.8f, 0.55f, 0.6f, 0.25f }; uint32_t rng = 0x40124u;
+    for (int i = 0; i < n; i++) {
+        float s = (float)i / (float)SAMPLE_RATE, hold = dur * 0.70f, env = s < 0.22f ? s / 0.22f : s < hold ? 1.0f : expf(-(s - hold) * 5.0f), x = 0, pitch = lo * (1.0f - 0.03f * expf(-s * 9.0f)); if (s > dur - 0.05f) env *= (dur - s) / 0.05f;
+        for (int k = 0; k < 5; k++) { ph[k] += pitch * R[k] / (float)SAMPLE_RATE; ph[k] -= floorf(ph[k]); x += A[k] * (2.0f * ph[k] - 1.0f); }
+        rng = rng * 1664525u + 1013904223u; x += 0.10f * (float)(int32_t)rng / 2147483648.0f; float k = 0.05f + 0.06f * env; f1 += k * (x - f1); f2 += k * (f1 - f2); e1 += 0.0006f * (f2 - e1); e2 = f2 - e1; float o = tanhf(e2 * 1.5f) * env * amp; buf_write(&b, i, o, o);
+    }
+    return b;
+}
 static SoundBuf synth_swish(float dur, float amp) {
     int n = (int)(SAMPLE_RATE * dur);
     SoundBuf b = buf_alloc(n);
@@ -982,6 +992,10 @@ void audio_init(void) {
         g_snd[107] = synth_servo(0.46f, 260.0f, 410.0f, 0.60f, 0.0f, 700.0f, 0.22f);
         c = synth_tone(1650.0f, 0.18f, 0.36f, 26.0f); d = synth_noise(0.05f, 0.50f, 60.0f); g_snd[108] = synth_layer(&c, &d); free(c.buf); free(d.buf);
         g_snd[109] = synth_water(1.5f, 0.22f, 0.20f, 16, 0);
+        /* ships: the horn of a big one, a tug's, a schooner's bell, plates that groan */
+        g_snd[110] = synth_horn(3.4f, 73.4f, 0.85f); g_snd[111] = synth_horn(1.1f, 207.0f, 0.55f);
+        c = synth_tone(1244.0f, 1.6f, 0.30f, 3.2f); d = synth_tone(2790.0f, 0.9f, 0.16f, 6.0f); g_snd[112] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        g_snd[113] = synth_screech(2.2f, 58.0f, 74.0f, 41.0f, 0.35f, 5.0f, 0.55f, 0.35f, 0.70f);
     }
 
     {
@@ -1145,6 +1159,13 @@ void audio_play_hound(int kind, float gain, float sx, float sy, float sz, float 
     float lgain, rgain;
     spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
     play_sound(59 + kind, lgain * gain, rgain * gain);
+}
+
+void audio_play_ship(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {
+    if (!g_dev || !g_mutex || kind < 0 || kind > 3) return;
+    float lgain, rgain;
+    spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
+    play_sound(110 + kind, lgain * gain, rgain * gain);
 }
 
 void audio_play_barista(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {

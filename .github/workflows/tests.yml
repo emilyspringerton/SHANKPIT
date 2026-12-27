@@ -163,6 +163,9 @@ jobs:
           make check-bigo-isle-rules
           make test-bigo-water
           make test-bigo-isles
+          # what floats on it, jet ski to oil tanker: driven, boarded, walked over while it sails, run into, taken, sunk (ASan+UBSan)
+          make check-bigo-fleet-rules
+          make test-bigo-fleet
           # The Men's robot dogs: real servos, physics and trained policies in the real game code, in five kinds of city (ASan+UBSan)
           make check-bigo-hound-rules
           make test-bigo-hounds

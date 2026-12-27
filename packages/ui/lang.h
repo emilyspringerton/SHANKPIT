@@ -30,7 +30,7 @@ unsigned    lang_next(const char **s);  /* one letter off a UTF-8 string, 0 at i
  * name is written in its own letters. Digits and Latin letters stay the 5x7 font's, 6 cells of `size` each. */
 #define LANG_SHEETS 7
 #define LANG_ATLAS_W 1024
-#define LANG_ATLAS_H 512
+#define LANG_ATLAS_H 1024      /* (the Chinese sheets filled 512 on 2026-12-26) */
 typedef struct {
     const char *text, *rows;            /* one letter with its marks, in UTF-8; its pixels, in hex */
     short text_n, adv, left, top, w, h; /* in the sheet's pixels, from the pen and the baseline, up */

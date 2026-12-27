@@ -15,8 +15,8 @@ char *glyph_page(int sheet, int page);
 #define CACHE 256
 #define LINE 128                        /* what the game writes a line into */
 #define GAPS 8
-#define LETTERS 1024                    /* to a sheet */
-#define LETTER_SLOTS 2048
+#define LETTERS 2048                    /* to a sheet */
+#define LETTER_SLOTS 4096
 #define LETTER_CPS 8                    /* the longest: four consonants and what goes with them */
 
 static int g_lang, g_gapped_n, g_sheet = -1;
