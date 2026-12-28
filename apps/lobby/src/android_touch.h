@@ -2,8 +2,8 @@
 #define SHANKPIT_ANDROID_TOUCH_H
 /* android_touch.h -- touch controls for the native Android lobby (plumbing only).
  *
- * Every decision (which control a finger is on, the stick dead zone, when a WASD key counts as held, look
- * sensitivity) is the PARENA mod PARENA/stdlib/shankpit/touch_rules.prn, generated into
+ * Every decision (where the controls are and how big, which one a finger is on, how a push of the stick is walked with, how far a drag
+ * turns you) is the PARENA mod PARENA/stdlib/shankpit/touch_rules.prn, generated into
  * packages/simulation/touch_rules.c. This file only reads SDL finger events, calls those rules, and feeds
  * the result to the lobby the way a keyboard and mouse would.
  *
@@ -20,6 +20,12 @@ Uint32 android_touch_mouse_state(int *x, int *y);
 /* BEDROCK RACERS: while racing the buttons are pedals (PARENA touch_race_role) and the stick steers analog */
 void android_touch_set_racing(int racing);
 int android_touch_steer_permille(void);   /* -1000..1000 (+ right), 0 with no thumb on the stick */
+/* The way the stick is pushed, and how hard: walk with it as with a pad's. 0, and nothing written, with no thumb on it */
+int android_touch_walk(float *fwd, float *str);
+/* How fast a drag turns (1..10, 0: as the rules have it), and swap 1: the stick on the right, the buttons on the left */
+void android_touch_settings(int look_speed, int swap);
+int android_touch_look_speed(void);
+int android_touch_swap(void);
 /* What is drawn at this pixel of the window and has a key: the slots of the action bar, an ability's icon. at() names the key ('1', 'q':
  * SDL's keycode; 0 none). A finger there holds it, as one on a keyboard would. */
 void android_touch_set_keys(int (*at)(int px, int py));

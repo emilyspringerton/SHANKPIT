@@ -10,15 +10,27 @@ int touch_region_jump(void);
 int touch_region_crouch(void);
 int touch_region_use(void);      /* 6: the F key */
 int touch_region_guard(void);    /* 7: the right mouse button */
-int touch_region_at(int x_permille, int y_permille);
+int touch_region_reload(void);   /* 8: the R key */
+/* The layout is in thumb units (about 1/160 inch); unit = pixels to one of them, permille. swap 1: for a left hand, mirrored */
+int touch_unit_permille(int short_edge_px, int dpi);                    /* dpi 0: not known */
+int touch_units_px(int units, int unit);
+int touch_button_cx(int region, int w, int unit, int swap);
+int touch_button_cy(int region, int h, int unit);
+int touch_button_r(int region, int unit);
+int touch_region_at(int x, int y, int w, int h, int unit, int swap, int stick_held);   /* pixels */
 int touch_region_turns(int region);                                     /* a drag that starts on it turns you */
-int touch_drag_turns(int region, int dx_permille, int dy_permille);     /* ...once it has gone this far from where it landed */
+int touch_drag_turns(int region, int moved_px, int unit);               /* ...once it has gone this far from where it landed */
 int touch_slot_wins(int region);                                        /* a finger on an action bar slot is the slot's */
 int touch_tap_hold_ms(void);
-int touch_stick_radius_px(int short_edge_px);
-int touch_stick_axis_permille(int offset_px, int radius_px);
+int touch_stick_rest_x(int w, int unit, int swap);
+int touch_stick_rest_y(int h, int unit);
+int touch_stick_radius_px(int unit);
+int touch_stick_pull_px(int offset_px, int len_px, int radius_px);      /* the centre comes along with a thumb that has gone too far */
+int touch_stick_permille(int offset_px, int other_px, int len_px, int radius_px);   /* one axis of the push */
 int touch_axis_key_down(int axis_permille, int positive);
-int touch_look_delta_px(int drag_px, int sens_permille);
+int touch_look_default(void);
+int touch_look_most(void);
+int touch_look_centi(int drag_px, int unit, int speed, int up_down);    /* hundredths of a pixel of mouse */
 /* the phone's Back key: touch_back_to_world() with a level (BRAWLPIT) in front, else touch_back_escape() */
 /* cards to choose from: the one a finger took (down on it, up on it, not before they had been up for a moment), 0 none */
 int touch_card_wait_ms(void);

@@ -27,10 +27,16 @@ Two builds of the same game, both in every release:
   supplies the four GLU calls gl4es leaves out. gl4es's hardware probe unbinds the EGL context, so
   `android_platform.c` re-binds it right after `initialize_gl4es()`. Shader bloom is off on Android, because gl4es owns
   the GL state.
-- **Touch = a PARENA mod.** What a finger means (control regions, stick dead zone, WASD thresholds, look sensitivity)
+- **Touch = a PARENA mod.** What a finger means (where the controls are, the stick, look speed, which finger does what)
   is `PARENA/stdlib/shankpit/touch_rules.prn` → `packages/simulation/touch_rules.c` (`scripts/gen_touch_rules.sh`,
-  `make test-touch-rules`). `apps/lobby/src/android_touch.c` is plumbing. Left 40% = move stick, right = look,
-  buttons for fire/jump/crouch. Menus use tap-as-click.
+  `make test-touch-rules`). `apps/lobby/src/android_touch.c` is plumbing (`make test-android-touch`).
+  - Left 40% of the screen = a floating move stick with real speed control; the rest = look. A second finger on the
+    stick's side looks too. Buttons: FIRE, JUMP, CROUCH, RELOAD, USE (F), GUARD. Drag from FIRE to aim while firing.
+  - Sizes are in thumb units (1/160 inch), so they are the same on a phone and a tablet. Nothing is under 48 units.
+  - SETTINGS has LOOK SPEED (1 to 10) and FIRE BUTTONS: RIGHT / LEFT (left-handed layout). Both are kept.
+  - Menus use tap-as-click. In a race FIRE is gas, JUMP brakes, CROUCH is the handbrake, USE resets the car.
+  - On a computer: `make lobby-touch`, then `SHANKPIT_TOUCH_DPI=420 bin/shank_lobby_touch`.
+  - Checked in the test harness and the desktop touch build. Not yet checked by hand on a phone.
 - **Data.** `assets/ levels/ maps/ var/{lab,maps,zombie}` ship as APK assets and are unpacked once per build to
   internal storage (`android_platform.c`), because the lobby uses plain `fopen()` on relative paths.
 

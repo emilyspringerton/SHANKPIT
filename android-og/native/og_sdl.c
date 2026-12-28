@@ -305,6 +305,16 @@ static void cur_size(int *w, int *h) {
     *h = g_app && g_app->window ? ANativeWindow_getHeight(g_app->window) : g_h;
 }
 
+/* what the phone says of its screen, as SDL's own answers it: the touch controls are laid out in inches (touch_unit_permille) */
+int SDL_GetDisplayDPI(int display, float *ddpi, float *hdpi, float *vdpi) {
+    int d = display == 0 && g_app && g_app->config ? AConfiguration_getDensity(g_app->config) : 0;
+    if (d <= 0 || d >= ACONFIGURATION_DENSITY_ANY) return -1;
+    if (ddpi) *ddpi = (float)d;
+    if (hdpi) *hdpi = (float)d;
+    if (vdpi) *vdpi = (float)d;
+    return 0;
+}
+
 /* ---- input ------------------------------------------------------------------------------------------------------ */
 #define MAXP 10
 static struct { int32_t id; float x, y; int used; } g_ptr[MAXP];

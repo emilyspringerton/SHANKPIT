@@ -1,3 +1,16 @@
+## 2026-12-28
+
+- fix(android-og): **a pass on the touch controls of SHANKPIT_OG**. Founder: "the controls are like really jacked up. Can you do a pass on the controls?"
+  - Walking no longer fires the gun. SDL reports the first finger down as the left mouse button, and the client read that as the trigger.
+  - Slow drags turn you. Moves under a pixel were rounded away, so careful aiming did nothing.
+  - Nothing stays held after a call, a notification or leaving the app. A quick tap on any button always counts.
+  - The stick has real speed control, a round dead zone, and follows the thumb. It was eight directions at full speed.
+  - Buttons are round, labelled, at least 48 dp, sized in thumb units and clear of the ammo box and action bar. New RELOAD button.
+  - You can aim while firing (drag from FIRE), and look with a second finger. A new finger no longer steals another's job.
+  - SETTINGS: LOOK SPEED 1 to 10 and FIRE BUTTONS: RIGHT / LEFT, both kept. Look speed is the same on every screen density.
+  - Races: JUMP brakes and CROUCH is the handbrake (they were the other way round), and steering is analog in street cars.
+  - Rules: `PARENA/stdlib/shankpit/touch_rules.prn`. Not yet tried on a real phone.
+
 ## 2026-12-26
 
 - feat(bigo): **eight more vessels**: jet ski, speedboat, trawler, tugboat, schooner, patrol boat, oil tanker, container ship. Founder: "Add more vessels. Jet ski, schooner whatever u think oil tankers

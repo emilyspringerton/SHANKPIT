@@ -3421,7 +3421,11 @@ static const char *CUSTOMIZE_LABELS[CUSTOMIZE_COUNT] = { "SKINS", "SPRAYS" };
 // APPS toggle opens it. Items are toggles that mutate in place and persist via save_display_config; the
 // in-game pause menu keeps its own copies of the shared ones (bullet holes, brick debris, fullscreen).
 #define LOBBY_PAGE_SETTINGS 3
-typedef enum { SETTINGS_WEATHER = 0, SETTINGS_GEOMETRY, SETTINGS_LIVE_LEVELS, SETTINGS_BULLET_HOLES, SETTINGS_BRICK_DEBRIS, SETTINGS_FULLSCREEN,
+typedef enum {
+#ifdef SHANKPIT_TOUCH
+               SETTINGS_TOUCH_LOOK, SETTINGS_TOUCH_SWAP,     /* first: a thumb looks for these */
+#endif
+               SETTINGS_WEATHER, SETTINGS_GEOMETRY, SETTINGS_LIVE_LEVELS, SETTINGS_BULLET_HOLES, SETTINGS_BRICK_DEBRIS, SETTINGS_FULLSCREEN,
                SETTINGS_STREAM_GRADE, SETTINGS_STREAM_DETAIL,
                SETTINGS_CAM_FOLLOW, SETTINGS_CAM_RECENTER, SETTINGS_CAM_TERRAIN, SETTINGS_CAM_SMOOTH, SETTINGS_CLICK_MOVE,
                SETTINGS_COUNT } SettingsAction;
@@ -7013,6 +7017,9 @@ static void save_display_config(void) {
     fprintf(f, "%d\n%d\n%d\n%d\n%d\n", g_cv.opt_follow, g_cv.opt_recenter, g_cv.opt_terrain, g_cv.opt_smooth, g_cv.opt_click_move);
     fprintf(f, "%s\n", lang_code(lang_get()));   /* line 14: the language, by its code */
     fprintf(f, "%d\n%d\n", g_opt_weather_legacy, g_opt_geometry_simple);   /* lines 15, 16 */
+#ifdef SHANKPIT_TOUCH
+    fprintf(f, "%d\n%d\n", android_touch_look_speed(), android_touch_swap());   /* lines 17, 18 */
+#endif
     fclose(f);
 }
 
@@ -7058,6 +7065,10 @@ static void load_display_config(void) {
         if (fscanf(f, "%15s", code) == 1) lang_set(lang_from_code(code));
         int legacy = 0; if (fscanf(f, "%d", &legacy) == 1) weather_set_legacy(legacy);      /* an older cfg without them: all of it */
         int simple = 0; if (fscanf(f, "%d", &simple) == 1) g_opt_geometry_simple = simple ? 1 : 0;
+#ifdef SHANKPIT_TOUCH
+        int look = 0, swap = 0;                               /* how fast a drag turns, which hand has the buttons; an older cfg: as the rules have it */
+        if (fscanf(f, "%d %d", &look, &swap) == 2) android_touch_settings(look >= 1 && look <= 10 ? look : 0, swap);
+#endif
     }
     fclose(f);
     apply_ambient_level();
@@ -7172,6 +7183,10 @@ static const char *lobby_menu_label(int idx) {
                 int w = idx - SETTINGS_CAM_FOLLOW;
                 return cam_opt_label(w, cam_label[w], sizeof cam_label[w]);
             }
+#ifdef SHANKPIT_TOUCH
+            case SETTINGS_TOUCH_LOOK: { static char l[32]; snprintf(l, sizeof l, "LOOK SPEED: %d", android_touch_look_speed()); return l; }
+            case SETTINGS_TOUCH_SWAP: return android_touch_swap() ? "FIRE BUTTONS: LEFT" : "FIRE BUTTONS: RIGHT";
+#endif
         }
         return "";
     }
@@ -7868,6 +7883,10 @@ static void lobby_start_action(int action) {
         } else if (action >= SETTINGS_CAM_FOLLOW && action <= SETTINGS_CLICK_MOVE) {
             cam_opt_cycle(action - SETTINGS_CAM_FOLLOW, 1);
         }
+#ifdef SHANKPIT_TOUCH
+        else if (action == SETTINGS_TOUCH_LOOK) { android_touch_settings(android_touch_look_speed() % 10 + 1, android_touch_swap()); save_display_config(); }
+        else if (action == SETTINGS_TOUCH_SWAP) { android_touch_settings(android_touch_look_speed(), !android_touch_swap()); save_display_config(); }
+#endif
         return;
     }
     if (lobby_page == LOBBY_PAGE_CUSTOMIZE) {
@@ -22923,6 +22942,9 @@ int main(int argc, char* argv[]) {
                 fwd /= move_len;
                 str /= move_len;
             }
+#ifdef SHANKPIT_TOUCH
+            if (level_shell_world_input()) android_touch_walk(&fwd, &str);   /* the way the thumb goes, not the nearest of eight */
+#endif
             int jump = kb_host_down(k, kb_m, kb_c, KB_JUMP) || kb_host_down(k, kb_m, kb_c, KB_THROTTLE_UP);
             int crouch = kb_host_down(k, kb_m, kb_c, KB_CROUCH) || kb_host_down(k, kb_m, kb_c, KB_THROTTLE_DOWN);
             /* The rocket car's two nozzle keys, sampled here on the same frame-keyboard this block
@@ -23096,6 +23118,9 @@ int main(int argc, char* argv[]) {
                 dp->in_drive_fwd = dp->in_drive_steer = 0.0f;
                 if (sc && !g_paused && !g_chat_open && level_shell_world_input()) {
                     race_client_drive_input(ap_keyboard_state(), g_shank_pad, &fwd, &str, &jump, &reload);
+#ifdef SHANKPIT_TOUCH
+                    { int sp = android_touch_steer_permille(); if (sp) str = (float)sp / 1000.0f; }   /* the stick is a wheel here too */
+#endif
                     bigo_taxi_show(sc, &fwd, &str);
                     dp->in_drive_fwd = fwd; dp->in_drive_steer = str;
                     shoot = 0; secondary = 0; ability = 0; crouch = 0; reload = 0;

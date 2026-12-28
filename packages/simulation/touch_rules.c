@@ -13,10 +13,20 @@ int touch_region_jump();
 int touch_region_crouch();
 int touch_region_use();
 int touch_region_guard();
+int touch_region_reload();
 int touch_abs(int);
 int touch_clamp(int, int, int);
-int touch_in_circle(int, int, int, int, int);
-int touch_region_at(int, int);
+int touch_unit_permille(int, int);
+int touch_units_px(int, int);
+int touch_button_in(int);
+int touch_button_up(int);
+int touch_button_units(int);
+int touch_button_lift(int, int);
+int touch_button_cx(int, int, int, int);
+int touch_button_cy(int, int, int);
+int touch_button_r(int, int);
+int touch_on_button(int, int, int, int, int, int, int);
+int touch_region_at(int, int, int, int, int, int, int);
 int touch_region_turns(int);
 int touch_drag_turns(int, int, int);
 int touch_slot_wins(int);
@@ -26,11 +36,16 @@ int touch_tap_hold_ms();
 int touch_back_to_world();
 int touch_back_escape();
 int touch_back_action(int);
+int touch_stick_rest_x(int, int, int);
+int touch_stick_rest_y(int, int);
 int touch_stick_radius_px(int);
-int touch_stick_axis_permille(int, int);
-int touch_stick_axis_scaled(int);
+int touch_stick_pull_px(int, int, int);
+int touch_stick_permille(int, int, int, int);
+int touch_stick_push(int);
 int touch_axis_key_down(int, int);
-int touch_look_delta_px(int, int);
+int touch_look_default();
+int touch_look_most();
+int touch_look_centi(int, int, int, int);
 int touch_race_none();
 int touch_race_gas();
 int touch_race_brake();
@@ -71,6 +86,10 @@ int touch_region_guard(void) {
     return 7;
 }
 
+int touch_region_reload(void) {
+    return 8;
+}
+
 int touch_abs(int n __attribute__((unused))) {
     if ((n < 0)) {
     return (0 - n);
@@ -91,56 +110,72 @@ int touch_clamp(int lo __attribute__((unused)), int hi __attribute__((unused)), 
     }
 }
 
-int touch_in_circle(int x __attribute__((unused)), int y __attribute__((unused)), int cx __attribute__((unused)), int cy __attribute__((unused)), int r __attribute__((unused))) {
-    return ((((x - cx) * (x - cx)) + ((y - cy) * (y - cy))) <= (r * r));
+int touch_unit_permille(int short_edge_px __attribute__((unused)), int dpi __attribute__((unused))) {
+    return touch_clamp(((short_edge_px * 1000) / 560), ((short_edge_px * 1000) / 340), ((dpi <= 0) ? ((short_edge_px * 1000) / 400) : ((dpi * 1000) / 160)));
 }
 
-int touch_region_at(int x_permille __attribute__((unused)), int y_permille __attribute__((unused))) {
-    if (touch_in_circle(x_permille, y_permille, 880, 780, 110)) {
-    return 3;
+int touch_units_px(int units __attribute__((unused)), int unit_permille __attribute__((unused))) {
+    return ((units * unit_permille) / 1000);
+}
+
+int touch_button_in(int region __attribute__((unused))) {
+    return ((region == 3) ? 70 : ((region == 4) ? 164 : ((region == 5) ? 240 : ((region == 6) ? 274 : ((region == 7) ? 200 : ((region == 8) ? 114 : 0))))));
+}
+
+int touch_button_up(int region __attribute__((unused))) {
+    return ((region == 3) ? 84 : ((region == 4) ? 76 : ((region == 5) ? 68 : ((region == 6) ? 132 : ((region == 7) ? 148 : ((region == 8) ? 160 : 0))))));
+}
+
+int touch_button_units(int region __attribute__((unused))) {
+    return ((region == 3) ? 46 : ((region == 4) ? 34 : ((region == 5) ? 28 : ((region == 6) ? 28 : ((region == 7) ? 30 : ((region == 8) ? 24 : 0))))));
+}
+
+int touch_button_lift(int h __attribute__((unused)), int upx __attribute__((unused))) {
+    int over __attribute__((unused)) = (((h * 92) / 1000) - touch_units_px(38, upx));
+    if ((over > 0)) {
+    return over;
     } else {
-    if (touch_in_circle(x_permille, y_permille, 880, 540, 90)) {
-    return 4;
+    return 0;
+    }
+}
+
+int touch_button_cx(int region __attribute__((unused)), int w __attribute__((unused)), int upx __attribute__((unused)), int swap __attribute__((unused))) {
+    if ((swap == 1)) {
+    return touch_units_px(touch_button_in(region), upx);
     } else {
-    if (touch_in_circle(x_permille, y_permille, 700, 860, 80)) {
-    return 5;
+    return (w - touch_units_px(touch_button_in(region), upx));
+    }
+}
+
+int touch_button_cy(int region __attribute__((unused)), int h __attribute__((unused)), int upx __attribute__((unused))) {
+    return (h - (touch_units_px(touch_button_up(region), upx) + touch_button_lift(h, upx)));
+}
+
+int touch_button_r(int region __attribute__((unused)), int upx __attribute__((unused))) {
+    return touch_units_px(touch_button_units(region), upx);
+}
+
+int touch_on_button(int region __attribute__((unused)), int x __attribute__((unused)), int y __attribute__((unused)), int w __attribute__((unused)), int h __attribute__((unused)), int upx __attribute__((unused)), int swap __attribute__((unused))) {
+    int dx __attribute__((unused)) = (x - touch_button_cx(region, w, upx, swap));
+    int dy __attribute__((unused)) = (y - touch_button_cy(region, h, upx));
+    int r __attribute__((unused)) = touch_units_px((touch_button_units(region) + 4), upx);
+    if (((touch_abs(dx) > r) || (touch_abs(dy) > r))) {
+    return 0;
     } else {
-    if (touch_in_circle(x_permille, y_permille, 720, 600, 75)) {
-    return 6;
-    } else {
-    if (touch_in_circle(x_permille, y_permille, 585, 745, 70)) {
-    return 7;
-    } else {
-    if ((x_permille < 400)) {
-    return 1;
-    } else {
-    return 2;
+    return (((dx * dx) + (dy * dy)) <= (r * r));
     }
-    }
-    }
-    }
-    }
-    }
+}
+
+int touch_region_at(int x __attribute__((unused)), int y __attribute__((unused)), int w __attribute__((unused)), int h __attribute__((unused)), int upx __attribute__((unused)), int swap __attribute__((unused)), int stick_held __attribute__((unused))) {
+    return (touch_on_button(3, x, y, w, h, upx, swap) ? 3 : (touch_on_button(4, x, y, w, h, upx, swap) ? 4 : (touch_on_button(5, x, y, w, h, upx, swap) ? 5 : (touch_on_button(6, x, y, w, h, upx, swap) ? 6 : (touch_on_button(7, x, y, w, h, upx, swap) ? 7 : (touch_on_button(8, x, y, w, h, upx, swap) ? 8 : ((stick_held == 1) ? 2 : ((swap == 1) ? (((x * 10) >= (w * 6)) ? 1 : 2) : (((x * 10) < (w * 4)) ? 1 : 2)))))))));
 }
 
 int touch_region_turns(int region __attribute__((unused))) {
-    return ((region == 2) ? 1 : ((region == 3) ? 1 : ((region == 7) ? 1 : 0)));
+    return ((region == 2) ? 1 : ((region == 3) ? 1 : ((region == 4) ? 1 : ((region == 5) ? 1 : ((region == 7) ? 1 : 0)))));
 }
 
-int touch_drag_turns(int region __attribute__((unused)), int dx_permille __attribute__((unused)), int dy_permille __attribute__((unused))) {
-    if ((touch_region_turns(region) == 0)) {
-    return 0;
-    } else {
-    if ((region == 2)) {
-    return 1;
-    } else {
-    if ((((dx_permille * dx_permille) + (dy_permille * dy_permille)) > 144)) {
-    return 1;
-    } else {
-    return 0;
-    }
-    }
-    }
+int touch_drag_turns(int region __attribute__((unused)), int moved_px __attribute__((unused)), int upx __attribute__((unused))) {
+    return ((touch_region_turns(region) == 0) ? 0 : ((region == 2) ? 1 : (((region == 3) || (region == 7)) ? ((moved_px > touch_units_px(6, upx)) ? 1 : 0) : ((moved_px > touch_units_px(14, upx)) ? 1 : 0))));
 }
 
 int touch_slot_wins(int region __attribute__((unused))) {
@@ -183,30 +218,51 @@ int touch_back_action(int level_in_front __attribute__((unused))) {
     }
 }
 
-int touch_stick_radius_px(int short_edge_px __attribute__((unused))) {
-    if ((((short_edge_px * 14) / 100) < 48)) {
-    return 48;
+int touch_stick_rest_x(int w __attribute__((unused)), int upx __attribute__((unused)), int swap __attribute__((unused))) {
+    if ((swap == 1)) {
+    return (w - touch_units_px(104, upx));
     } else {
-    return ((short_edge_px * 14) / 100);
+    return touch_units_px(104, upx);
     }
 }
 
-int touch_stick_axis_permille(int offset_px __attribute__((unused)), int radius_px __attribute__((unused))) {
-    if ((radius_px <= 0)) {
+int touch_stick_rest_y(int h __attribute__((unused)), int upx __attribute__((unused))) {
+    return (h - (touch_units_px(108, upx) + touch_button_lift(h, upx)));
+}
+
+int touch_stick_radius_px(int upx __attribute__((unused))) {
+    return touch_units_px(52, upx);
+}
+
+int touch_stick_pull_px(int offset_px __attribute__((unused)), int len_px __attribute__((unused)), int radius_px __attribute__((unused))) {
+    int leash __attribute__((unused)) = ((radius_px * 115) / 100);
+    if ((len_px <= leash)) {
     return 0;
     } else {
-    return touch_stick_axis_scaled(touch_clamp(-1000, 1000, ((offset_px * 1000) / radius_px)));
+    return ((offset_px * (len_px - leash)) / len_px);
     }
 }
 
-int touch_stick_axis_scaled(int raw __attribute__((unused))) {
-    if ((touch_abs(raw) < 120)) {
+int touch_stick_permille(int offset_px __attribute__((unused)), int other_px __attribute__((unused)), int len_px __attribute__((unused)), int radius_px __attribute__((unused))) {
+    if (((radius_px <= 0) || (len_px <= 0))) {
     return 0;
     } else {
-    if ((raw < 0)) {
-    return (0 - (((touch_abs(raw) - 120) * 1000) / 880));
+    if (((touch_abs(offset_px) * 5) < touch_abs(other_px))) {
+    return 0;
     } else {
-    return (((raw - 120) * 1000) / 880);
+    return touch_clamp(-1000, 1000, ((offset_px * touch_stick_push(((len_px * 1000) / radius_px))) / len_px));
+    }
+    }
+}
+
+int touch_stick_push(int far __attribute__((unused))) {
+    if ((far < 140)) {
+    return 0;
+    } else {
+    if ((far >= 900)) {
+    return 1000;
+    } else {
+    return (((far - 140) * 1000) / 760);
     }
     }
 }
@@ -227,8 +283,19 @@ int touch_axis_key_down(int axis_permille __attribute__((unused)), int positive 
     }
 }
 
-int touch_look_delta_px(int drag_px __attribute__((unused)), int sens_permille __attribute__((unused))) {
-    return touch_clamp(-400, 400, ((drag_px * sens_permille) / 1000));
+int touch_look_default(void) {
+    return 5;
+}
+
+int touch_look_most(void) {
+    return 10;
+}
+
+int touch_look_centi(int drag_px __attribute__((unused)), int upx __attribute__((unused)), int speed __attribute__((unused)), int up_down __attribute__((unused))) {
+    int d __attribute__((unused)) = touch_clamp(-2000, 2000, drag_px);
+    int k __attribute__((unused)) = (20 + (8 * touch_clamp(1, touch_look_most(), speed)));
+    int c __attribute__((unused)) = ((((d * 100000) / touch_clamp(100, 20000, upx)) * k) / 15);
+    return touch_clamp(-60000, 60000, ((up_down == 1) ? ((c * 8) / 10) : c));
 }
 
 int touch_race_none(void) {
@@ -252,7 +319,7 @@ int touch_race_reset(void) {
 }
 
 int touch_race_role(int region __attribute__((unused))) {
-    return ((region == 3) ? 1 : ((region == 5) ? 2 : ((region == 4) ? 3 : ((region == 6) ? 4 : 0))));
+    return ((region == 3) ? 1 : ((region == 4) ? 2 : ((region == 5) ? 3 : ((region == 6) ? 4 : 0))));
 }
 
 int touch_race_steer_permille(int axis_permille __attribute__((unused))) {
