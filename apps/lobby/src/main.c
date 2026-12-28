@@ -3339,6 +3339,7 @@ typedef enum {
     LOBBY_CONSTRUCT, /* SECTION 638 ARCADE-0: the CONSTRUCT hub (the arcade cabinet), a top-level tile outside SURVIVAL */
     LOBBY_PLAY,      /* BIG_O 2026-12-21: a BIG_O run. Since 2026-12-24 it is called ARCADE; the other way to play is STORY */
     LOBBY_CITY,      /* STORY: the open city (founder 2026-12-24) */
+    LOBBY_SNUG,      /* SNUGPIT: the cozy one (founder 2026-12-28) */
     LOBBY_COUNT
 } LobbyAction;
 
@@ -5244,7 +5245,9 @@ static const BuggyState *bigo_street_car_of(const PlayerState *p) {
     return NULL;
 }
 int fleet_crouch(int); int fleet_drive(int, int);
+static void cozy_left(void); static int cozy_on(void);      /* cozy_host.h */
 static void bigo_leave(void) {
+    if (cozy_on()) cozy_left();
     bigo_tape_stop(&g_bigo, BIGO_TAPE_LEFT);
     local_state.players[0].health_max = 0;
     if (g_bigo_active) shield_packs_reset();
@@ -5266,12 +5269,14 @@ static void bigo_leave(void) {
 static void bigo_floor_slot(int slot, float dx, float dz, float push, unsigned until_ms) { bigo_throw_floor(&g_bigo, slot, dx, dz, push, until_ms); }
 static int bigo_generator_level(void) { return g_bigo.part[BIGO_PART_GENERATOR]; }
 static void story_begin(unsigned now_ms); static void story_frame(unsigned now_ms); static int story_key(SDL_Keycode k); static void story_keep(void); int story_city(void);      /* story_host.h */
-/* a city, and you in it: ARCADE's run in a new one every time (seed 0), or STORY, in its own */
+static int cozy_begin(unsigned now_ms); static void cozy_frame(unsigned now_ms); static int cozy_key(SDL_Keycode k); static void cozy_left(void); static int cozy_on(void);      /* cozy_host.h */
+/* a city, and you in it: ARCADE's run in a new one every time (seed 0); or, in STORY's own, STORY (story 1) and SNUGPIT (2) */
 static Uint32 g_ap_mouse; static int g_wm_swallow;      /* (both further down) */
 int bigo_kind_hour(int, int);
 static int lobby_start_bigo_city(unsigned seed, int story) {
     if ((SDL_GetMouseState(NULL, NULL) | g_ap_mouse) & SDL_BUTTON(SDL_BUTTON_LEFT)) g_wm_swallow |= 1;      /* the click on the menu is not a shot */
     if (g_bigo_active && g_bigo.story.on) { story_keep(); bigo_traffic_clear(&g_bigo, &local_state); }
+    if (cozy_on()) cozy_left();
     bigo_tape_stop(&g_bigo, BIGO_TAPE_LEFT);   /* R before the last one had rolled to its end */
     static int g_kinds_had[3];      /* the kinds of city the last ones were: never one of them again so soon */
     if (!seed) { seed = (unsigned)time(NULL) ^ (SDL_GetTicks() * 2654435761u); for (int k = 0; k < 200; k++) { int q = bigo_city_kind_of(seed); if (q != g_kinds_had[0] && q != g_kinds_had[1] && q != g_kinds_had[2]) break; seed = seed * 1664525u + 1013904223u; } }
@@ -5284,7 +5289,8 @@ static int lobby_start_bigo_city(unsigned seed, int story) {
     if (!story && !g_tape.on) { g_kinds_had[2] = g_kinds_had[1]; g_kinds_had[1] = g_kinds_had[0]; g_kinds_had[0] = g_bigo_city.kind; }
     g_bigo_refreshes = 0; g_bigo_refresh_ms = g_bigo_refresh_worst_ms = 0.0;
     BigoStory home; memset(&home, 0, sizeof home);
-    if (story) bigo_story_home(&g_bigo_city, &home); else if (g_tape.on) bigo_tape_day(&home.home_x, &home.home_z);      /* (a day of STORY on tape begins where it did) */
+    if (story == 2) { BigoIsle q; if (!bigo_cozy_home(&g_bigo_city, &q)) return 0; home.home_x = q.x; home.home_z = q.z; }
+    else if (story) bigo_story_home(&g_bigo_city, &home); else if (g_tape.on) bigo_tape_day(&home.home_x, &home.home_z);      /* (a day of STORY on tape begins where it did) */
     if (!bigo_city_apply(home.home_x, home.home_z, 0)) { SDL_Log("BIG_O: city build failed"); return 0; }
     g_level_no_auto_traffic = 1;   /* the city's streets are the horde's */
     if (g_bigo_city.kind) local_state.story_clock.start_minute = bigo_kind_hour(g_bigo_city.kind, (int)((seed >> 3) % 100u)) * 60;      /* the hour that suits it */
@@ -5307,7 +5313,8 @@ static int lobby_start_bigo_city(unsigned seed, int story) {
     bigo_run_start(&g_bigo, seed, SDL_GetTicks(), bigo_best_load(), bigo_damage_hook);
     g_bigo.blast = bigo_blast_fx;
     g_bigo.blades = getenv("SHANKPIT_BIGO_BLADES") ? 100 : 0;
-    if (story) story_begin(SDL_GetTicks());
+    if (story == 2) { g_bigo_active = 1; if (!cozy_begin(SDL_GetTicks())) { bigo_leave(); return 0; } }
+    else if (story) story_begin(SDL_GetTicks());
     g_sword_world.hurt = &g_bigo.blade_hurt; g_sword_world.generator = bigo_generator_level; g_sword_world.floor_ = bigo_floor_slot;
     g_bigo_active = 1;
     phys_set_vehicle_bump_fn(bigo_bump_hook);     /* the cars ride over what they knocked down */
@@ -5316,12 +5323,13 @@ static int lobby_start_bigo_city(unsigned seed, int story) {
     witness_ai_set_floor_hook(bigo_floor_hook);   /* the director spawns on the terraced streets, not at y = 0 */
     witness_ai_set_route_hook(bigo_route_hook);   /* ...and the horde comes along them, up the ramps */
     witness_ai_set_kill_memory_ms((unsigned)bigo_director_kill_memory_ms());   /* a cleared street refills: waves */
-    tape_record_start(seed, SDL_GetTicks());
-    SDL_Log("BIG_O: %s started, seed %08x", story ? "story" : "run", seed);
+    if (story != 2) tape_record_start(seed, SDL_GetTicks());      /* (SNUGPIT is not a run: nothing of it is taped) */
+    SDL_Log("BIG_O: %s started, seed %08x", story == 2 ? "snugpit" : story ? "story" : "run", seed);
     return 1;
 }
 static int lobby_start_bigo_mode(unsigned seed) { return lobby_start_bigo_city(seed, 0); }
 static int lobby_start_story_city(void) { return lobby_start_bigo_city(0, 1); }
+static int lobby_start_snugpit(void) { return lobby_start_bigo_city(0, 2); }
 
 /* the beat you hear, for the swing timer, the knife and the guns */
 static int lobby_music_beat(int *beat_ms, int *at_ms) { return bigo_music_beat(SDL_GetTicks(), beat_ms, at_ms); }
@@ -5577,7 +5585,7 @@ static void bigo_frame(unsigned now_ms) {
     if (!bigo_run_paused(&g_bigo)) bigo_projectiles_meet_cars(now_ms);
     int packs_were = g_bigo.packs_taken;
     bigo_run_tick(&g_bigo, &local_state, &g_bigo_city, now_ms);
-    story_frame(now_ms);
+    story_frame(now_ms); cozy_frame(now_ms);
     bigo_frame_heard(now_ms, shots_were, packs_were);
     if (getenv("SHANKPIT_BIGO_DEBUG") && (g_bigo.cars.crashes != crashes_were || g_bigo.cars.wrecked != wrecks_were))
         SDL_Log("BIG_O: cars: %d crashes (last %d km/h), %d blown up, %d hits by you, The Men's %d came %d gone, hero hp %d",
@@ -6025,7 +6033,7 @@ static void bigo_taxi_show(const BuggyState *b, float *fwd, float *steer) {
 /* the run's keys; 1 when the key was the run's */
 static void setup_lobby_2d();
 static Uint32 g_bigo_cards_ms = 0;       /* the cards on the screen, or the end of the run, came up then; 0: neither */
-static int bigo_choosing(void) { return g_bigo_active && !g_tape.on && (g_bigo.phase == BIGO_PHASE_DRAFT || g_bigo.phase == BIGO_PHASE_OFFER || g_bigo.phase == BIGO_PHASE_SHOP); }
+static int bigo_choosing(void) { return g_bigo_active && !g_tape.on && (g_bigo.phase == BIGO_PHASE_DRAFT || g_bigo.phase == BIGO_PHASE_OFFER || g_bigo.phase == BIGO_PHASE_SHOP || g_bigo.phase == BIGO_PHASE_SNUG); }
 static int g_story_e;      /* (story_host.h) */
 /* the university's: a storey, in its lift; what they sell, at its counters; its gold */
 static int campus_key(SDL_Keycode k) {
@@ -6038,6 +6046,7 @@ static int campus_key(SDL_Keycode k) {
 static int bigo_key(SDL_Keycode k) {
     if (!g_bigo_active) return 0;
     if (g_tape.on) return tape_play_key(k);
+    if (g_bigo.cozy.on) return cozy_key(k);
     if (campus_key(k)) return 1;
     if (g_bigo.story.on) return story_key(k);
     unsigned now = SDL_GetTicks();
@@ -6062,6 +6071,7 @@ static int bigo_key(SDL_Keycode k) {
 }
 
 #include "story_host.h"  /* STORY: the open city */
+#include "cozy_host.h"   /* SNUGPIT: the island next door */
 #include "apoc_host.h"   /* APOCALYPSE_CITY: shelved, --apoc */
 static int hud_own(void) { return app_state == STATE_GAME_LOCAL && ((g_bigo_active && local_state.game_mode == MODE_ZOMBIES) || apoc_on()); }
 
@@ -7137,7 +7147,7 @@ static int lobby_menu_count() {
     if (ui_use_server && ui_state.entry_count > 0) {
         return ui_state.entry_count + 1;
     }
-    if (menu_play_only()) return story_there() ? 4 : 3;   /* STORY, ARCADE (founder 2026-12-24: "lets name the current mode ARCADE and start working on STORY"), the runs you played; and a new story, once there is an old one. APOCALYPSE_CITY is shelved (founder 2026-12-23) until BIG_O is sorted out: --apoc only */
+    if (menu_play_only()) return story_there() ? 5 : 4;   /* STORY, ARCADE (founder 2026-12-24: "lets name the current mode ARCADE and start working on STORY"), SNUGPIT (founder 2026-12-28: "COZYPIT or whatever its called"), the runs you played; and a new story, once there is an old one. APOCALYPSE_CITY is shelved (founder 2026-12-23) until BIG_O is sorted out: --apoc only */
     return GAMES_VIS_COUNT + 1;
 }
 
@@ -7190,7 +7200,7 @@ static const char *lobby_menu_label(int idx) {
         }
         return "";
     }
-    if (menu_play_only() && !ui_use_server) return idx == 0 ? tr("STORY") : idx == 1 ? tr("ARCADE") : idx == 2 ? tr("RUNS") : idx == 3 ? tr(g_story_sure ? "SURE? PRESS AGAIN" : "NEW STORY") : "";
+    if (menu_play_only() && !ui_use_server) return idx == 0 ? tr("STORY") : idx == 1 ? tr("ARCADE") : idx == 2 ? "SNUGPIT" : idx == 3 ? tr("RUNS") : idx == 4 ? tr(g_story_sure ? "SURE? PRESS AGAIN" : "NEW STORY") : "";
     if (idx == last_idx) {
         return "CUSTOMIZE";
     }
@@ -7903,15 +7913,15 @@ static void lobby_start_action(int action) {
         }
         return;
     }
-    int tiles = menu_play_only() && !ui_use_server && !lobby_modes_bypass, play_tile = tiles && (action == 0 || action == 1);
-    if (tiles && action == 2) { runs_open_list(); return; }
-    if (tiles && action == 3 && story_there()) {          /* a new story: the old one is gone, so it asks */
+    int tiles = menu_play_only() && !ui_use_server && !lobby_modes_bypass, play_tile = tiles && action >= 0 && action <= 2;
+    if (tiles && action == 3) { runs_open_list(); return; }
+    if (tiles && action == 4 && story_there()) {          /* a new story: the old one is gone, so it asks */
         if (!g_story_sure || SDL_GetTicks() - g_story_sure > 5000u) { g_story_sure = SDL_GetTicks() | 1u; return; }
         g_story_sure = 0; story_forget(); action = 0; play_tile = 1;
     }
     g_story_sure = 0;
     if (!lobby_modes_bypass && action >= lobby_menu_count() && action < lobby_menu_count() + lobby_lang_buttons()) { lobby_lang_pick(action - lobby_menu_count()); return; }
-    if (play_tile) action = action == 0 ? LOBBY_CITY : LOBBY_PLAY;
+    if (play_tile) action = action == 0 ? LOBBY_CITY : action == 1 ? LOBBY_PLAY : LOBBY_SNUG;
     else if (!lobby_modes_bypass && action == lobby_menu_count() - 1) {   /* a CLI flag passes an action, not a tile: --zombies is 1, the one-button menu's last */
         lobby_page = LOBBY_PAGE_CUSTOMIZE;
         lobby_selection = 0;
@@ -7957,6 +7967,9 @@ static void lobby_start_action(int action) {
                 break;
             case LOBBY_CITY:   /* STORY */
                 if (!lobby_start_story_city()) app_state = STATE_LOBBY;
+                break;
+            case LOBBY_SNUG:   /* SNUGPIT */
+                if (!lobby_start_snugpit()) app_state = STATE_LOBBY;
                 break;
             case LOBBY_PLAY:   /* ARCADE: a run in a new city */
                 if (!lobby_start_bigo_mode(0)) app_state = STATE_LOBBY;
@@ -15081,7 +15094,7 @@ void draw_hud(PlayerState *p) {
         int bar_ammo[10], w;
         SDL_Keymod km = SDL_GetModState();
         for (w = 0; w < 10; w++) bar_ammo[w] = (w < MAX_WEAPONS && WPN_STATS[w].ammo_max > 0) ? (int)p->ammo[w] : -1;
-        abh_draw((km & KMOD_SHIFT) != 0 && bar_has_shift(), (km & KMOD_CTRL) != 0, (km & KMOD_ALT) != 0, p->current_weapon, bar_ammo, p->reload_timer > 0);
+        if (!cozy_on()) abh_draw((km & KMOD_SHIFT) != 0 && bar_has_shift(), (km & KMOD_CTRL) != 0, (km & KMOD_ALT) != 0, p->current_weapon, bar_ammo, p->reload_timer > 0);
     }
 
     if (!hud_own() || g_overlay.mode != OVERLAY_OFF) {
@@ -19085,7 +19098,7 @@ void draw_scene(PlayerState *render_p) {
     overlay_begin_frame(&g_overlay);
     overlay_collect_items(render_p, now_ms);
     overlay_render(&g_overlay, render_p);
-    if (!render_p->third_person && render_p->state != STATE_SPECTATOR) draw_weapon_p(render_p);
+    if (!render_p->third_person && render_p->state != STATE_SPECTATOR && !cozy_on()) draw_weapon_p(render_p);
     if (g_tape.on && g_tape.clean) return;   /* a run being watched without its HUD */
     if (!race_client_active(now_ms)) draw_hud(render_p);   /* a race has its own HUD: no weapons bar, crosshair, chat */
     race_client_hud(now_ms);     /* BEDROCK RACERS: lights, laps, times, the dash, standings, results */
@@ -19093,7 +19106,7 @@ void draw_scene(PlayerState *render_p) {
     vip_cabinet_hud(now_ms);     /* PROTECT THE VIP: the prompt at the machine */
     bigo_cabinet_hud();          /* BIG_O: the prompt at its machine */
     level_shell_quiet(hud_own());
-    if (hud_own()) {   /* what the portrait and the buttons need from here */
+    if (hud_own() && !cozy_on()) {   /* what the portrait and the buttons need from here */
         static char note[24];
         int tenths = render_p->shield < shield_max() ? shield_regen_counter_tenths(render_p, now_ms) : 0;
         note[0] = 0;
@@ -19111,7 +19124,7 @@ void draw_scene(PlayerState *render_p) {
     }
     if (g_bigo_active) bigo_client_car_hud(&g_bigo, &local_state, now_ms);
     if (g_bigo_active) bigo_client_hud(&g_bigo, &g_bigo_city, &local_state, render_p, now_ms);   /* BIG_O: clock, XP, Flow, the pack, the cards */
-    if (g_bigo_active && g_bigo.phase == BIGO_PHASE_PLAY && render_p->state != STATE_DEAD) {   /* the combo there always was, where you can see it; the swing timer */
+    if (g_bigo_active && g_bigo.phase == BIGO_PHASE_PLAY && !g_bigo.cozy.on && render_p->state != STATE_DEAD) {   /* the combo there always was, where you can see it; the swing timer */
         const GrooveFighter *gf = groove_host_fighter(render_p->id);
         if (!g_tape.on) {
             gh_begin();
@@ -19259,10 +19272,10 @@ static int lobby_front_hit(float mx, float my, int n) {
     return -1;
 }
 static void lobby_front_draw(int n) {
-    static const float C[4][3] = { { 1.0f, 0.82f, 0.25f }, { 0.35f, 0.85f, 0.45f }, { 0.35f, 0.62f, 1.0f }, { 0.80f, 0.35f, 0.75f } };
+    static const float C[5][3] = { { 1.0f, 0.82f, 0.25f }, { 0.35f, 0.85f, 0.45f }, { 1.0f, 0.55f, 0.40f }, { 0.35f, 0.62f, 1.0f }, { 0.80f, 0.35f, 0.75f } };
     float x, y, w, h;
     for (int i = 0; i < n; i++) {
-        const float *c = C[i & 3];
+        const float *c = C[i % 5];
         const char *s = lobby_menu_label(i);
         lobby_front_rect(i, n, &x, &y, &w, &h);
         if (lobby_selection == i) { glColor3f(1.0f, 0.9f, 0.0f); glRectf(x - 3.0f, y - 3.0f, x + w + 3.0f, y + h + 3.0f); }
@@ -21667,6 +21680,8 @@ int main(int argc, char* argv[]) {
             cli_no_level = 1; /* T0: boot without loading BRAWLPIT at all (Shift+M still loads it) */
         } else if(strcmp(argv[i], "--story-city") == 0) {
             cli_start_bigo = 2; /* straight into STORY, the open city */
+        } else if(strcmp(argv[i], "--snugpit") == 0) {
+            cli_start_bigo = 3; /* straight into SNUGPIT, the cozy one */
         } else if(strcmp(argv[i], "--bigo") == 0) {
             cli_start_bigo = 1; /* straight into a BIG_O run (the CONSTRUCT machine's equivalent); SHANKPIT_BIGO_SEED fixes the city */
         } else if(strcmp(argv[i], "--apoc") == 0) {
@@ -21962,7 +21977,7 @@ int main(int argc, char* argv[]) {
     level_shell_init(!cli_no_level, SDL_GetTicks());
     if (cli_start_zombies) { lobby_modes_bypass = 1; lobby_start_action(LOBBY_ZOMBIES); lobby_modes_bypass = 0; }
     if (cli_start_apoc) { if (lobby_start_apoc_mode(0)) app_state = STATE_GAME_LOCAL; }
-    if (cli_start_bigo) { if (cli_start_bigo == 2 ? lobby_start_story_city() : lobby_start_bigo_mode(0)) app_state = STATE_GAME_LOCAL; }
+    if (cli_start_bigo) { if (cli_start_bigo == 3 ? lobby_start_snugpit() : cli_start_bigo == 2 ? lobby_start_story_city() : lobby_start_bigo_mode(0)) app_state = STATE_GAME_LOCAL; }
     if (cli_start_editmap) { lobby_modes_bypass = 1; lobby_start_action(LOBBY_EDITMAP); lobby_modes_bypass = 0; if (cli_edit_session[0]) es_start(strcmp(cli_edit_session, "new") ? cli_edit_session : NULL); }
     if (cli_start_lab) { lobby_modes_bypass = 1; lobby_start_action(LOBBY_LAB); lobby_modes_bypass = 0; }
     if (cli_start_construct) { lobby_modes_bypass = 1; lobby_start_action(LOBBY_CONSTRUCT); lobby_modes_bypass = 0; }
@@ -22850,7 +22865,7 @@ int main(int argc, char* argv[]) {
         if (app_state != STATE_LOBBY && !g_paused && !g_tape.on && level_shell_world_input()) SDL_SetRelativeMouseMode(lobby_cv_cursor_free() && !g_wm_btn ? SDL_FALSE : SDL_TRUE);
         if (app_state == STATE_LOBBY) {
              unsigned int now = SDL_GetTicks();
-             story_left();
+             story_left(); if (g_bigo_active && g_bigo.cozy.on) { cozy_left(); }
              if (g_story_sure && now - g_story_sure > 5000u) g_story_sure = 0;
              if (ui_use_server && (now - ui_last_poll) > 1000) {
                  if (ui_bridge_fetch_state(&ui_state)) {
@@ -23131,7 +23146,9 @@ int main(int argc, char* argv[]) {
                     if (jet) secondary = 0;
                 }
                 if (g_bigo_active && g_bigo.story.on && !sc && g_bigo.story.at != BIGO_AT_NOWHERE) ability = 0;       /* E is the bed's here, or the counter's */
-                if (g_bigo_active) {   /* E with the knife or the hammer raises your horde here (not the storm charges, not the mini tower) */
+                if (cozy_on() && !g_tape.on) {      /* SNUGPIT: hands, not weapons. (E and Q are keys of its own: cozy_host.h) */
+                    shoot = secondary = ability = reload = pheromone = 0; if (g_bigo.cozy.asleep_ms) { fwd = str = 0; jump = crouch = 0; }
+                } else if (g_bigo_active) {   /* E with the knife or the hammer raises your horde here (not the storm charges, not the mini tower) */
                     static int held = 0; if (!sc && g_bigo.isles.on_x) { if (ability && !held) bigo_treasure_use(&g_bigo, &local_state, SDL_GetTicks()); held = ability; ability = 0; }      /* on an X E digs */
                     int hammer = !sc && (dp->current_weapon == WPN_HAMMER || dp->current_weapon == WPN_KNIFE);
                     if (hammer && ability && !held) bigo_run_raise_horde(&g_bigo, &local_state, SDL_GetTicks());

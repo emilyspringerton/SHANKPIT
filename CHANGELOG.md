@@ -1,5 +1,11 @@
 ## 2026-12-28
 
+- feat(bigo): **SNUGPIT, a cozy mode, on the menu beside ARCADE** (`--snugpit`). Founder: "adding COZYPIT or whatever its called to shankpit native", "taken to the next level with like gatherable trade goods and crafting etc".
+  - The haven isle with five neighbours, a hut, a garden and six things to build. 84 goods, ten trades, 51 recipes, a counter, orders by boat, presents.
+  - From GF's `cozy` branch and GoblinFoxDragon's gathering and crafting, on ARCADE's own run, islands, boats, shops and HUD.
+  - Nothing can be lost and nobody can be hurt: no weapons, and cars and people take no harm in it. ARCADE and STORY are as they were.
+  - Saved in `var/bigo_cozy.txt`. Rules in PARENA `bigo_cozy_rules.prn`; `make test-bigo-cozy`; `docs2/specs/BIGO_COZY.md`; README section.
+  - Not yet played by hand or on a phone, English only, tested without sanitizers.
 - fix(android-og): **a pass on the touch controls of SHANKPIT_OG**. Founder: "the controls are like really jacked up. Can you do a pass on the controls?"
   - Walking no longer fires the gun. SDL reports the first finger down as the left mouse button, and the client read that as the trigger.
   - Slow drags turn you. Moves under a pixel were rounded away, so careful aiming did nothing.
