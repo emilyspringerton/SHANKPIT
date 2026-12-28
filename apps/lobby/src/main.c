@@ -5710,7 +5710,8 @@ static void bigo_frame(unsigned now_ms) {
         if (el && g_bigo.phase == BIGO_PHASE_PLAY && !g_bigo.legend && atoi(el) > 0 && atoi(el) < BIGO_BLADES) g_bigo.legend = atoi(el);
     }
     /* SHANKPIT_BIGO_RAPTORS=n (a debug view): a pack of n, and when it is gone another; nobody else but the city, and you do not die. _WATCH=1: they do not
-       hunt, one stands in front of you and goes through its clips; =2: one runs round you; =3: one goes up the wall in front of you, again and again */
+       hunt, one stands in front of you and goes through its clips; =2: one runs round you, _SPEED of its metres a second; =3: one goes up the wall in front of you, again and again;
+       =4: as 2, and every few seconds it is thrown into the air or knocked down. _LOOK=1: you look at it */
     {
         const char *er = getenv("SHANKPIT_BIGO_RAPTORS"), *ew = getenv("SHANKPIT_BIGO_RAPTORS_WATCH");
         if (er && g_bigo.phase == BIGO_PHASE_PLAY) {
@@ -5724,12 +5725,19 @@ static void bigo_frame(unsigned now_ms) {
             }
             if (w) for (int k = 0; k < BIGO_RAPTORS_MAX; k++) if (h->one[k].state == BIGO_RAPTOR_LIVE) {
                 BigoRaptor *d = &h->one[k]; float s = (float)(now % 100000u) * 0.001f;
-                if (w == 2) { float a = s * 2.2f; d->x = me->x + sinf(a) * 17.0f; d->z = me->z + cosf(a) * 17.0f; d->yaw = a * 57.29578f + 90.0f; d->v = 57.0f; d->lean = 16.0f; d->act = RAPTOR_FLANK; }
-                else { int c = (int)(s / 2.0f) % RAPTOR_CLIPS; d->clip = d->was_clip = c; d->mix = 1.0f; d->phase = fmodf(s, 2.0f) * 178.0f; d->v = 0; d->look = d->nod = 0; d->x = me->x - sinf(me->yaw * 0.0174533f) * 13.0f; d->z = me->z - cosf(me->yaw * 0.0174533f) * 13.0f; d->yaw = me->yaw + 60.0f; }
-                d->y = bigo_city_ground_y(&g_bigo_city, d->x, d->z);
-                if (w == 3) {
-                    float o[3] = { me->x, me->y + 4.0f, me->z }, q[3] = { -sinf(me->yaw * 0.0174533f) * 60.0f, 0, -cosf(me->yaw * 0.0174533f) * 60.0f }, t = 1, nn[3]; if (!phys_solid_ray(o, q, &t, nn)) continue;
-                    d->x = o[0] + q[0] * t + nn[0] * 2.3f; d->z = o[2] + q[2] * t + nn[2] * 2.3f; d->y = bigo_city_ground_y(&g_bigo_city, d->x, d->z) + fmodf(s * 7.0f, 14.0f); d->yaw = atan2f(-nn[0], -nn[2]) * 57.29578f; d->clip = d->was_clip = RAPTOR_CLIP_CLIMB; d->phase = fmodf(s * 1.4f, 1.0f) * 360.0f; d->move = RAPTOR_CLIMBS; d->pitch = d->lean = 0;
+                const char *ev = getenv("SHANKPIT_BIGO_RAPTORS_SPEED"); float want = ev ? (float)atof(ev) : 5.0f, fx = -sinf(me->yaw * 0.0174533f), fz = -cosf(me->yaw * 0.0174533f); d->drilled = 1; d->act = RAPTOR_FLANK; h->phase = RAPTORS_SET; h->phase_ms = now;
+                if (w == 2 || w == 4) {      /* round you, at so many of its own metres a second (_SPEED); 4: and every few seconds it is thrown, or hit */
+                    float dx = d->x - me->x, dz = d->z - me->z, m = hypotf(dx, dz) + 0.1f, to = atan2f(dx, dz) * 57.29578f + 90.0f + (m - 17.0f) * 3.0f, e = fmodf(to - d->yaw + 900.0f, 360.0f) - 180.0f; static unsigned next_ms; static int n_;
+                    d->drill[0] = want; d->drill[1] = 0; d->drill[2] = e * 0.055f; if (d->drill[2] > 3) d->drill[2] = 3; if (d->drill[2] < -3) d->drill[2] = -3;
+                    if (getenv("SHANKPIT_BIGO_RAPTORS_LOOK")) cam_yaw = atan2f(me->x - d->x, me->z - d->z) * 57.29578f;
+                    if (w == 4 && now > next_ms) { next_ms = now + 3200u; bigo_raptor_knock(d, n_++ & 1, now); }
+                } else {      /* 1: it stands there and goes through its clips, as they were made; 3: up the wall you look at */
+                    int c = (int)(s / 2.0f) % RAPTOR_CLIPS; d->clip = d->was_clip = c; d->mix = 1.0f; d->phase = fmodf(s, 2.0f) * 178.0f; d->look = d->nod = 0; d->x = me->x + fx * 13.0f; d->z = me->z + fz * 13.0f; d->yaw = me->yaw + 60.0f; d->y = bigo_city_ground_y(&g_bigo_city, d->x, d->z);
+                    if (w == 3) {
+                        float o[3] = { me->x, me->y + 4.0f, me->z }, q[3] = { fx * 60.0f, 0, fz * 60.0f }, t = 1, nn[3]; if (!phys_solid_ray(o, q, &t, nn)) continue;
+                        d->x = o[0] + q[0] * t + nn[0] * 2.3f; d->z = o[2] + q[2] * t + nn[2] * 2.3f; d->y = bigo_city_ground_y(&g_bigo_city, d->x, d->z) + fmodf(s * 7.0f, 14.0f); d->yaw = atan2f(-nn[0], -nn[2]) * 57.29578f; d->clip = d->was_clip = RAPTOR_CLIP_CLIMB; d->phase = fmodf(s * 1.4f, 1.0f) * 360.0f;
+                    }
+                    bigo_raptor_puppet(d);
                 }
             }
         }

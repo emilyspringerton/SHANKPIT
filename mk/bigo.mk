@@ -18,7 +18,7 @@ check-cover-rules:
 # The Men's robot dogs (bigo_hound.c, PARENA bigo_hound_rules) and what they are made of: GOLDENBAND's four-legged robot (gquad.h), servos, policies and all.
 HOUND_SRC := packages/simulation/bigo_hound.c packages/simulation/bigo_hound_rules.c packages/goldenband/gquad.c packages/goldenband/gquad_rules.c packages/goldenband/gpol.c packages/goldenband/grobot.c
 # What hatched when THE DUCK was down (bigo_raptor.c, PARENA bigo_raptor_rules); its look is GOLDENBAND's (bigo_raptor_draw.c)
-RAPTOR_SRC := packages/simulation/bigo_raptor.c packages/simulation/bigo_raptor_rules.c
+RAPTOR_SRC := packages/simulation/bigo_raptor.c packages/simulation/bigo_raptor_rules.c packages/goldenband/gbiped.c
 # The scientists' tigersharks (bigo_shark.c, PARENA bigo_shark_rules); their look is GOLDENBAND's too (bigo_shark_draw.c)
 SHARK_SRC := packages/simulation/bigo_shark.c packages/simulation/bigo_shark_rules.c
 BIGO_RUN_SRC += $(RAPTOR_SRC) $(SHARK_SRC) $(HOUND_SRC) packages/goldenband/gband.c $(if $(findstring packages/goldenband/grb.c,$(BIGO_RUN_SRC)),,packages/goldenband/grb.c)

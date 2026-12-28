@@ -51,10 +51,11 @@ cc_library(
 
 # GOLDEN BAND's four-legged robot (founder real-time 2026-12-25: "add robot dogs; use GOLDENBAND; use real servo data use RL
 # powered animations"), vendored verbatim from the GOLDENBAND repo's src/. gquad_rules.c is generated there from PARENA.
-# Consumer: packages/simulation/bigo_hound.c.
+# Consumer: packages/simulation/bigo_hound.c. And its two-legged one with a tail (gbiped.c, 2026-12-28), for bigo_raptor.c.
 cc_library(
     name = "gquad",
     srcs = [
+        "gbiped.c",
         "gpol.c",
         "gquad.c",
         "gquad_rules.c",

@@ -142,13 +142,14 @@ static const TapeField HOUND[] = {      /* a dog is its pose: what its motors ma
     AT(at.x), AT(at.y), AT(at.z), DIR(at.qx), DIR(at.qy), DIR(at.qz), DIR(at.qw), F_(S, 0, at.q, TAPE_F32, TAPE_SHARE, TAPE_LERP, 12), ANG(look), ANG(nod), SH(jaw), SH(hum), I(steps), I(step_leg),
     I(state), I(slot), I(hp), I(max_hp), I(act), I(skill), MS(bite_ms), MS(leap_ms), MS(bark_ms), MS(hurt_ms), MS(dead_ms), INTS(leg_left, 4), I(bites), I(leaps), I(barks), I(falls), I(hurts),
 };
-#undef DIR
 #undef S
 #define S BigoRaptor
-static const TapeField RAPTOR[] = {      /* and a raptor is a place, a clip and how far into it */
+static const TapeField RAPTOR[] = {      /* and a raptor the same, and a clip and how far into it: its neck, and all of it up a wall */
+    AT(at.x), AT(at.y), AT(at.z), DIR(at.qx), DIR(at.qy), DIR(at.qz), DIR(at.qw), F_(S, 0, at.q, TAPE_F32, TAPE_SHARE, TAPE_LERP, GBIPED_JOINTS), SH(limbs),
     AT(x), AT(y), AT(z), ANG(yaw), ANG(phase), ANG(pitch), ANG(lean), ANG(look), ANG(nod), SH(v), SH(mix), SH(swing), ANG(was_phase), I(clip), I(was_clip), I(steps),
     I(state), I(slot), I(hp), I(max_hp), I(act), I(move), I(bitten), MS(hurt_ms), MS(dead_ms), MS(call_ms), I(calls), I(snarls), I(hurts), I(leaps), I(bites), I(dodges), I(vaults), I(climbs),
 };
+#undef DIR
 #undef S
 #define S BigoShark
 static const TapeField SHARK[] = {      /* a tigershark: a place, a clip and how far into it; how it lies in the water; the ring */
@@ -588,6 +589,10 @@ int bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoC
         if (d->was_clip < 0 || d->was_clip >= RAPTOR_CLIPS) d->was_clip = 0;
         if (!(d->mix >= 0.0f && d->mix <= 1.0f)) d->mix = 1.0f;
         if (!(d->swing > 0.0f && d->swing < 3.0f)) d->swing = 1.0f;
+        if (!(d->limbs >= 0.0f && d->limbs <= 1.0f)) d->limbs = 1.0f;
+        float l = d->at.qx * d->at.qx + d->at.qy * d->at.qy + d->at.qz * d->at.qz + d->at.qw * d->at.qw;
+        if (!(l > 0.01f && l < 100.0f)) { d->at.qx = d->at.qy = d->at.qz = 0; d->at.qw = 1; }
+        else { l = 1.0f / sqrtf(l); d->at.qx *= l; d->at.qy *= l; d->at.qz *= l; d->at.qw *= l; }
     }
     for (int i = 0; i < BIGO_SHARKS_MAX; i++) {
         BigoShark *d = &r->sharks.one[i]; ROW(T_SHARK, i, d, NULL);

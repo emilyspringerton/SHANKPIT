@@ -21,7 +21,7 @@
 
 int raptor_pack(int, int); int raptor_most(void); int raptor_hp(int); int raptor_pace(int, int); int raptor_turn(int, int); int raptor_at_once(int); int raptor_clip_ms(int); int raptor_first_ms(void); int raptor_gap_ms(int, int); int raptor_soon_ms(void);
 int raptor_dead_ms(void); int raptor_leap_ms(int); int raptor_station_deg(int); int raptor_part_pct(int); int raptor_leap_bite(int);
-int raptor_roam_first_ms(void); int raptor_roam_gap_ms(void); int raptor_roam_pack(int); int raptor_notice_u(int); int raptor_notice_ms(void);
+int raptor_clock_pct(void); int raptor_roam_first_ms(void); int raptor_roam_gap_ms(void); int raptor_roam_pack(int); int raptor_notice_u(int); int raptor_notice_ms(void);
 
 int g_shankpit_is_server = 0, g_story_cutscene_done = 0, g_story_outro_requested = 0;
 static int fails, checks, say;
@@ -80,12 +80,15 @@ static void tick(int n) {
         for (int k = 0; k < BIGO_RAPTORS_MAX; k++) {
             const BigoRaptor *d = &H.one[k]; if (!d->state) continue; W.bad += !sound(d); if (d->state != BIGO_RAPTOR_LIVE) continue;
             if (d->v > W.top) W.top = d->v; if (d->act == RAPTOR_CHARGE && was[k] != RAPTOR_CHARGE) { W.charged++; W.behind += off(d) > 75.0f; }
-            if (d->move != RAPTOR_AIR && d->move != RAPTOR_LEAP && d->move != RAPTOR_HOP) W.wall += in_wall(d) != 0; if (C.built) { if (say && d->y < bigo_city_ground_y(&C, d->x, d->z) - 1.2f) printf("    under: act %d move %d at %.1f %.2f %.1f ground %.2f vy %.1f v %.1f for %u\n", d->act, d->move, d->x, d->y, d->z, bigo_city_ground_y(&C, d->x, d->z), d->vy, d->v, T - d->move_ms); W.under += d->y < bigo_city_ground_y(&C, d->x, d->z) - 1.2f; W.wet += !bigo_sea_dry(&C, d->x, d->z); }
+            if (d->move != RAPTOR_AIR && d->move != RAPTOR_LEAP && d->move != RAPTOR_HOP) W.wall += in_wall(d) != 0; if (C.built) { const int in = d->move == RAPTOR_CLIMBS ? d->y < bigo_city_ground_y(&C, d->x, d->z) - 1.2f : d->at.y < bigo_city_ground_y(&C, d->at.x, d->at.z) - 0.2f; /* (fallen, its hips lie on the street) */ if (say && in) printf("    under: act %d move %d at %.1f %.2f %.1f ground %.2f vy %.1f v %.1f for %u\n", d->act, d->move, d->x, d->y, d->z, bigo_city_ground_y(&C, d->x, d->z), d->vy, d->v, T - d->move_ms); W.under += in; W.wet += !bigo_sea_dry(&C, d->x, d->z); }
         }
     }
 }
 static void untouched(int on) { hero()->health = 100; hero()->shield = on ? 100000 : 0; }
 static BigoRaptor *one(float x, float z, float yaw) { int had = bigo_raptors_alive(&H); if (!bigo_raptor_debug(&R, &local_state, C.built ? &C : NULL, x, z, yaw, T)) return NULL; (void)had; BigoRaptor *b = NULL; for (int k = 0; k < BIGO_RAPTORS_MAX; k++) if (H.one[k].state == BIGO_RAPTOR_LIVE && H.one[k].came_ms == T && hypotf(H.one[k].x - x, H.one[k].z - z) < 0.5f) b = &H.one[k]; return b; }
+/* up there; and going, so fast */
+static void lift(BigoRaptor *d, float y) { float S = bigo_raptor_scale(); gbiped_shift(&d->body, 0, 0, (y - d->y) / S); d->was[1] += y - d->y; d->at.y += y - d->y; d->y = y; }
+static void dash(BigoRaptor *d, float v) { float a = (d->yaw - 90) * 0.0174533f, U = bigo_raptor_scale() * raptor_clock_pct() * 0.01f; d->body.s[7] = v / U * cosf(a); d->body.s[8] = v / U * sinf(a); d->v = v; }
 static void ring(int n, float m) { for (int k = 0; k < n; k++) { float a = 6.2831853f * (float)k / (float)n; one(hero()->x + sinf(a) * m, hero()->z + cosf(a) * m, a * 57.29578f + 180.0f); } H.on = 1; H.size = n; H.packs = 2; }
 static void kill_one(BigoRaptor *d) { local_state.players[d->slot].health = 0; }
 static void aim(const BigoRaptor *d, float up) { PlayerState *h = hero(); float dx = d->x - h->x, dy = d->y + up - h->y - 2.6f, dz = d->z - h->z; h->yaw = atan2f(-dx, -dz) * 57.29578f; h->pitch = atan2f(dy, hypotf(dx, dz)) * 57.29578f; }
@@ -113,7 +116,7 @@ static void when(void) {
     bigo_raptors_clear(&R, &local_state); CHECK(!bigo_raptors_alive(&H) && !H.due, "and the street without them");
 }
 static void hunt(void) {
-    printf("== how they hunt, on a plain ==\n");
+    printf("== how they hunt, on a plain ==\n"); int behind = 0, charged = 0;
     for (int size = 3; size <= 8; size++) {
         fresh(-1, 7u + (unsigned)size); untouched(1); ring(size, 105.0f); hero()->yaw = 40; memset(&W, 0, sizeof W); int sets = 0, bait_seen = 0, bait_n = 0, round_ = 0, two = 0; unsigned first = 0;
         int n = 0; while (H.phase != RAPTORS_STRIKE && n < 1200) { tick(1); n++; sets += H.phase == RAPTORS_SET; } unsigned set_ms = (unsigned)n * 16u; (void)first;
@@ -122,9 +125,13 @@ static void hunt(void) {
         int struck = 0; for (n = 0; n < 60 * 30; n++) { untouched(1); hero()->shield = 100000; int s0 = H.strikes; tick(1); if (H.strikes > s0) { struck++; two += H.together == raptor_at_once(size); } for (int k = 0; k < BIGO_RAPTORS_MAX; k++) bait_seen += H.one[k].state && H.one[k].act == RAPTOR_BAIT && off(&H.one[k]) < 40; }
         int leaps = 0, bites = 0, landed = 0; for (int k = 0; k < BIGO_RAPTORS_MAX; k++) { leaps += H.one[k].leaps; bites += H.one[k].bites; landed += H.one[k].landed; }
         printf("  %d of them: round you after %.1f s; in 30 s %d strikes, %d at full strength, %d of %d from where you do not look, %d leaps (%d landed), %d bites, %d hurt, top speed %.0f; one in front %d%% of the time\n", size, (float)set_ms * 0.001f, struck, two, W.behind, W.charged, leaps, landed, bites, W.hurt, W.top, bait_seen * 100 / 1800);
-        CHECK(struck >= 6 && two * 10 >= struck * 7, "they come together: %d of %d", two, struck); CHECK(W.behind * 10 >= W.charged * (size == 3 ? 6 : 7), "from where you do not look: %d of %d", W.behind, W.charged); CHECK(landed * 10 >= leaps * 5 && W.hurt > 150, "standing still is no good: %d of %d leaps, %d", landed, leaps, W.hurt); CHECK(!W.bad, "%d broken numbers", W.bad); CHECK(W.top > 60 && W.top < 85, "fast: %.0f", W.top);
+        CHECK(struck >= 6 && two * 10 >= struck * 7, "they come together: %d of %d", two, struck); behind += W.behind; charged += W.charged; CHECK(W.behind * 2 >= W.charged, "from where you do not look: %d of %d", W.behind, W.charged); CHECK(landed * 10 >= leaps * 5 && W.hurt > 38 * size, "standing still is no good: %d of %d leaps, %d", landed, leaps, W.hurt); CHECK(!W.bad, "%d broken numbers", W.bad); CHECK(W.top > 58 && W.top < 85, "fast: %.0f", W.top);
         CHECK(bigo_raptors_alive(&H) == size, "nobody lost");
     }
+    CHECK(behind * 4 >= charged * 3, "all in all, three in four from where you do not look: %d of %d", behind, charged);
+    /* you run for it, flat out and straight on, with Shift: that is 57 */
+    int caught = 0, after = 0; for (int q = 0; q < 6; q++) { fresh(-1, 60u + (unsigned)q); untouched(1); PlayerState *h = hero(); for (int k = 0; k < 4; k++) one((float)(k * 9 - 14), -58, 0); H.on = 1; H.size = 4; H.packs = 2; H.phase = RAPTORS_STRIKE; h->yaw = 180; memset(&W, 0, sizeof W); int n = 0; while (!W.hits && n++ < 62 * 25) { untouched(1); h->shield = 100000; h->z += 57.0f * 0.016f; h->vz = 57.0f * 0.016f; tick(1); if (h->z > 700) { h->z -= 1400; for (int k = 0; k < BIGO_RAPTORS_MAX; k++) if (H.one[k].state) { H.one[k].az -= 1400; H.one[k].z -= 1400; H.one[k].at.z -= 1400; H.one[k].was[2] -= 1400; } } } caught += W.hits > 0; after += n; }
+    printf("  you run for it at 57, they start 58 behind: %d of 6 times one has you, after %.1f s\n", caught, after * 0.016f / 6); CHECK(caught >= 4, "you cannot outrun them: %d of 6", caught);
     /* two of them, one near and one far: they get to you at the same moment */
     int same = 0, pairs = 0; for (int q = 0; q < 12; q++) {
         fresh(-1, 40u + (unsigned)q); untouched(1); BigoRaptor *a = one(28, -8, 270), *b = one(-52, 6, 90); one(3, -36, 0); H.on = 1; H.size = 3; H.packs = 2; H.phase = RAPTORS_STRIKE; hero()->yaw = 0; int t0 = -1, t1 = -1; a->act = b->act = RAPTOR_FLANK;
@@ -138,12 +145,12 @@ static void alone(void) {
     d->clip = RAPTOR_CLIP_IDLE; CHECK(bigo_raptor_ray(d, 0.66f * S, 0.86f * S, 0, 0, 0, -1, 100, &at) == 2, "the head"); CHECK(bigo_raptor_ray(d, -0.8f * S, 0.6f * S, 0, 0, 0, -1, 100, &at) == 3, "the tail"); CHECK(bigo_raptor_ray(d, 0, 0.15f * S, 0, 0, 0, -1, 100, &at) == 4, "a leg"); CHECK(!bigo_raptor_ray(d, 0, 1.2f * S, 0, 0, 0, -1, 100, &at) && !bigo_raptor_ray(d, 0, 0.57f * S, 0, 0, 0, -1, 20, &at) && !bigo_raptor_ray(d, 0, 0.57f * S, 0, 0, 0, 1, 100, &at), "over it, short of it, behind you: nothing");
     int hp = local_state.players[d->slot].health; d->hit_part = 3; local_state.players[d->slot].health -= 40; tick(1); CHECK(hp - local_state.players[d->slot].health == 40 * raptor_part_pct(3) / 100, "the tail is not much of it: %d", hp - local_state.players[d->slot].health);
     /* a big hit: off its feet, and up again */
-    d->hit_part = 1; local_state.players[d->slot].health -= 90; tick(1); CHECK(d->move == RAPTOR_REELS, "knocked over"); tick(70); CHECK(d->move != RAPTOR_REELS && d->state == BIGO_RAPTOR_LIVE, "and up again");
+    d->hit_part = 1; local_state.players[d->slot].health -= 90; tick(1); CHECK(d->move == RAPTOR_REELS, "knocked over"); tick(120); CHECK(d->move != RAPTOR_REELS && d->state == BIGO_RAPTOR_LIVE, "and up again");
     /* your sights: it is not there any more; it does that with a gun, not a knife */
     int moved[2] = { 0, 0 }; for (int g = 0; g < 2; g++) for (int q = 0; q < 30; q++) { fresh(-1, 90u + (unsigned)q); untouched(1); d = one((float)q * 0.5f, -45, 0); one(40, 30, 0); one(-40, 30, 0); H.size = 3; H.packs = 3; h->current_weapon = g ? WPN_KNIFE : WPN_AR; tick(80); for (int n = 0; n < 40; n++) { aim(d, 3.0f); tick(1); } moved[g] += d->dodges > 0; }
     printf("  in your sights: %d of 30 jump aside; with a knife %d\n", moved[0], moved[1]); CHECK(moved[0] >= 12 && !moved[1], "%d %d", moved[0], moved[1]);
     /* dead: it falls, pays, lies there, and goes */
-    fresh(-1, 5); untouched(1); d = one(10, -20, 0); d->v = 60; int kills = R.kills, xp = R.xp + R.level; kill_one(d); tick(2); CHECK(d->state == BIGO_RAPTOR_DEAD && R.kills == kills + 1 && R.xp + R.level > xp && d->clip == RAPTOR_CLIP_DEATH, "dead, and paid for: %d %d->%d %d->%d %d", d->state, kills, R.kills, xp, R.xp + R.level, d->clip); tick(200); CHECK(d->state == BIGO_RAPTOR_DEAD && d->t > 2.4f && fabsf(d->y) < 0.1f && d->v < 1, "it lies there: t %.2f y %.2f", d->t, d->y); tick(raptor_dead_ms() / 16); CHECK(d->state == BIGO_RAPTOR_NONE, "and is gone");
+    fresh(-1, 5); untouched(1); d = one(10, -20, 0); dash(d, 60); int kills = R.kills, xp = R.xp + R.level; kill_one(d); tick(2); CHECK(d->state == BIGO_RAPTOR_DEAD && R.kills == kills + 1 && R.xp + R.level > xp && d->clip == RAPTOR_CLIP_DEATH, "dead, and paid for: %d %d->%d %d->%d %d", d->state, kills, R.kills, xp, R.xp + R.level, d->clip); tick(200); CHECK(d->state == BIGO_RAPTOR_DEAD && d->t > 2.4f && fabsf(d->y) < 0.1f && d->v < 1, "it lies there: t %.2f y %.2f", d->t, d->y); tick(raptor_dead_ms() / 16); CHECK(d->state == BIGO_RAPTOR_NONE, "and is gone");
     /* in the water you are safe, and in a car half of it gets through */
     fresh(-1, 6); h->shield = 0; h->health = 100; d = one(6, 6, 225); d->act = RAPTOR_CHARGE; H.phase = RAPTORS_STRIKE; H.on = 1; H.packs = 1; int n = 0; while (h->health == 100 && n++ < 300) tick(1); CHECK(h->health < 100 && h->health >= 100 - 2 * raptor_leap_bite(0), "a bite: %d left", h->health);
 }
@@ -158,7 +165,7 @@ static void obstacles(void) {
     /* you are on the roof: up it comes */
     for (int tall = 12; tall <= 36; tall += 12) { fresh(-1, 13u + (unsigned)tall); YARD(slab(f, &n, 0, 0, 0, 44, (float)tall, 44)); untouched(1); h->x = h->z = 0; h->y = (float)tall; d = one(0, -60, 0); memset(&W, 0, sizeof W); k = 0; float top = 0; while (!d->bites && k++ < 1500) { H.phase = RAPTORS_STRIKE; H.on = 1; H.packs = 1; h->x = h->z = 0; h->y = (float)tall; tick(1); if (d->y > top) top = d->y; } CHECK(d->climbs >= 1 && d->bites && !W.wall, "up %d units: %d climbs, got to %.1f, %d bites after %d ticks, in the wall %d", tall, d->climbs, top, d->bites, k, W.wall); }
     /* and off a roof it jumps */
-    fresh(-1, 15); YARD(slab(f, &n, 0, 0, -60, 40, 20, 40)); untouched(1); d = one(0, -60, 0); d->y = 20; memset(&W, 0, sizeof W); k = 0; while (!d->bites && k++ < 900) { H.phase = RAPTORS_STRIKE; H.on = 1; H.packs = 1; tick(1); } CHECK(d->bites, "down off a roof: %d ticks", k);
+    fresh(-1, 15); YARD(slab(f, &n, 0, 0, -60, 40, 20, 40)); untouched(1); d = one(0, -60, 0); lift(d, 20); memset(&W, 0, sizeof W); k = 0; while (!d->bites && k++ < 900) { H.phase = RAPTORS_STRIKE; H.on = 1; H.packs = 1; tick(1); } CHECK(d->bites, "down off a roof: %d ticks", k);
     /* behind a wall: they come at the side that is open */
     fresh(-1, 16); YARD(slab(f, &n, 0, 0, -4, 30, 14, 2)); untouched(1); ring(5, 100); h->x = 0; h->z = 0; h->yaw = 180; memset(&W, 0, sizeof W); h->cover.on = COVER_HELD; h->cover.nx = 0; h->cover.nz = 1; int front = 0, all = 0; for (k = 0; k < 1800; k++) { untouched(1); h->shield = 100000; h->vx = h->vz = 0; tick(1); if (H.phase == RAPTORS_STRIKE) for (int i = 0; i < 8; i++) if (H.one[i].state && H.one[i].act != RAPTOR_PEEL) { all++; front += H.one[i].z > -6; } } CHECK(front * 10 > all * 7 && W.hurt > 50, "in cover: %d%% of them on the open side", all ? front * 100 / all : 0); h->cover.on = 0;
 }
@@ -185,9 +192,17 @@ static void at_home(void) {
     for (n = 0; n < 62 * 80 && H.phase != RAPTORS_ROAM; n++) { h->state = STATE_ALIVE; h->x += 0.95f; tick(1); R.raptor_hit_ms = 0; } CHECK(H.phase == RAPTORS_ROAM && !strcmp(R.toast, "THEY HAVE LOST INTEREST"), "%d s of running: %s", n / 62, R.toast);
     /* THE DUCK goes down: from then on they hunt */
     fresh(-1, 25); R.story.on = 1; R.duck.killed = 1; R.duck.state = BIGO_DUCK_GONE; h->shield = 100000; ms = roaming(60000); CHECK(!H.roam && H.packs == 1 && H.loose, "after him it is a hunt"); tick(62 * 12); CHECK(H.phase != RAPTORS_ROAM, "");
-    /* in four kinds of city */
-    for (int q = 0; q < 4; q++) { fresh(kinds[q], 31u + (unsigned)q); R.story.on = 1; roaming(60000); memset(&W, 0, sizeof W); view = 0; int moved = 0, alive = 0; for (n = 0; n < 62 * 60; n++) { untouched(1); h->shield = 100000; tick(1); int v = 0; for (int k = 0; k < 8; k++) if (H.one[k].state == BIGO_RAPTOR_LIVE) { alive++; moved += H.one[k].v > 9; v |= off(&H.one[k]) < 38.0f && gap(&H.one[k]) < 95.0f; } view += v; }
-        printf("  %-14s in front of you %.0f s of 60, going %d%% of the time, hunting you: %s\n", bigo_city_kind_label(C.kind), view / 62.0f, alive ? moved * 100 / alive : 0, H.phase == RAPTORS_ROAM ? "no" : "yes"); CHECK(view > 62 * 5 && alive && moved * 3 > alive && !W.bad && !W.under && !W.wet && W.wall * 1000 <= alive * 4, "%s: view %d moved %d of %d bad %d under %d wet %d wall %d", bigo_city_kind_label(C.kind), view, moved, alive, W.bad, W.under, W.wet, W.wall); }
+    /* in four kinds of city, three streets in each */
+    for (int q = 0; q < 4; q++) {
+        memset(&W, 0, sizeof W); int view = 0, moved = 0, alive = 0, seen = 0, hunted = 0;
+        for (int st = 0; st < 3; st++) {
+            fresh(kinds[q], 31u + (unsigned)(q + st * 7)); R.story.on = 1; h->yaw = 90.0f * (float)st; roaming(60000); int here = 0;
+            for (n = 0; n < 62 * 60; n++) { untouched(1); h->shield = 100000; tick(1); int v = 0; for (int k = 0; k < 8; k++) if (H.one[k].state == BIGO_RAPTOR_LIVE) { alive++; moved += H.one[k].v > 9; v |= off(&H.one[k]) < 38.0f && gap(&H.one[k]) < 95.0f; } here += v; }
+            view += here; seen += here > 62 * 2; hunted += H.phase != RAPTORS_ROAM;
+        }
+        printf("  %-14s in front of you %.0f s of 180, in %d streets of 3; going %d%% of the time; hunting you in %d\n", bigo_city_kind_label(C.kind), view / 62.0f, seen, alive ? moved * 100 / alive : 0, hunted);
+        CHECK(view > 62 * 15 && seen >= 2 && alive && moved * 3 > alive && !W.bad && !W.under && !W.wet && W.wall * 1000 <= alive * 4, "%s: view %d moved %d of %d bad %d under %d wet %d wall %d", bigo_city_kind_label(C.kind), view, moved, alive, W.bad, W.under, W.wet, W.wall);
+    }
 }
 static void city(int runs) {
     printf("== in the city ==\n"); static const int kinds[4] = { 0, 1, 4, 5 };

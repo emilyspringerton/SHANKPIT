@@ -1,0 +1,44 @@
+{
+  "gband_version": 1,
+  "skeleton_hash": "5d2fc5fd607ec77ffcbd80240949adc29f6ec094e32f54ddadcbb43e87e80117",
+  "content_hash": "8476f82b9c816dc55fc9e6707232169af0cc108390b831f9475ebdd78be4df54",
+  "tick_rate": 50,
+  "duration_ticks": 1,
+  "channels": [
+    "L_roll.angle",
+    "L_yaw.angle",
+    "L_hip.angle",
+    "L_knee.angle",
+    "L_ankle.angle",
+    "L_toe.angle",
+    "R_roll.angle",
+    "R_yaw.angle",
+    "R_hip.angle",
+    "R_knee.angle",
+    "R_ankle.angle",
+    "R_toe.angle",
+    "tail_yaw.angle",
+    "tail_pitch.angle",
+    "tail2_yaw.angle",
+    "tail2_pitch.angle",
+    "L.down",
+    "R.down",
+    "hips.height",
+    "hips.lean"
+  ],
+  "authorship": {
+    "kind": "human",
+    "who": "gbtool robot bake-rig: raptor_jump read as joint angles, hips swing x1.00, lean 0.00, even true"
+  },
+  "intent_tags": [
+    "jump"
+  ],
+  "loop_points": {
+    "start_tick": 0,
+    "end_tick": 1
+  },
+  "safety": {
+    "max_joint_velocity": null,
+    "max_joint_torque": null
+  }
+}

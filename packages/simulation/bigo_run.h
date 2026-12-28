@@ -371,6 +371,8 @@ void bigo_sharks_clear(BigoRun *r, ServerState *s);
 void bigo_sharks_keeper_fell(BigoRun *r, int yours, unsigned now_ms);      /* the scientist of THE CRATER is dead */
 int  bigo_shark_put(BigoRun *r, ServerState *s, const BigoCity *city, float x, float z, float yaw, int sea, int seat, unsigned now_ms);
 int  bigo_raptor_over(BigoRun *r, int slot, unsigned now_ms);      /* a car that is not yours is about to run it down: it goes over it */
+void bigo_raptor_puppet(BigoRaptor *d);      /* a debug view has put it at x y z yaw, and all of it is its clip */
+void bigo_raptor_knock(BigoRaptor *d, int over, unsigned now_ms);      /* into the air; over 1: off its feet */
 int  bigo_raptor_debug(BigoRun *r, ServerState *s, const BigoCity *city, float x, float z, float yaw, unsigned now_ms);
 /* the dogs (bigo_hound.c): by bigo_run_tick; how much of your stride one leaves you; the street without them; one of them, here (a debug view) */
 void bigo_hounds_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms, float dt);

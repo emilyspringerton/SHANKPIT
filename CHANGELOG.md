@@ -6,6 +6,12 @@
   - Nothing can be lost and nobody can be hurt: no weapons, and cars and people take no harm in it. ARCADE and STORY are as they were.
   - Saved in `var/bigo_cozy.txt`. Rules in PARENA `bigo_cozy_rules.prn`; `make test-bigo-cozy`; `docs2/specs/BIGO_COZY.md`; README section.
   - Not yet played by hand or on a phone, English only, tested without sanitizers.
+- feat(bigo): **the raptors run on their own legs.** Founder: "you know how we used Golden Band to animate the robot dogs? ... I want to do the same treatment, but for the velociraptors." Legs, tail and
+  trunk are no longer clips: GOLDEN BAND weighed a body out of her model (32 kg, sixteen joints), gave it the leg motors of a real two-legged robot, and two networks learned to use it in physics: going
+  (stand, sneak, walk, run, turn, leap, land) and getting up from any position. A bullet is a push where it hits, a big one knocks them over, and they get their legs under them and come on.
+  The hunt decides as before; the near one now waits with its leap for the far one. Up a wall, and for neck, arms and jaw, it is still her clips. `gbiped.{h,c}`, `assets/goldenband/robot_raptor`,
+  `docs2/specs/BIGO_RAPTORS.md`; `make test-bigo-raptors`.
+- fix(bigo): a pack that is about its own business does not stand for seconds in front of a street that is too narrow to pass you.
 - feat(bigo): **the raptors live in STORY's city from the first day**, without beating THE DUCK first. Founder: "There should be velociraptors in there, but I've never seen them." A pack of three
   trots through the streets across your view, runs down whoever is slow, and stands over him. You it leaves alone: come too near and one stops, calls and looks at you; stand still and it goes its
   way; nearer, or a shot, and it is you they hunt, until they have gone forty seconds without a bite. `docs2/specs/BIGO_RAPTORS.md`, `make test-bigo-raptors`.

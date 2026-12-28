@@ -6,6 +6,12 @@
 #include <math.h>
 
 int raptor_scale_cu();
+int raptor_clock_pct();
+int raptor_top_cu();
+int raptor_turn_pct();
+int raptor_blow_ns(int);
+int raptor_fall_us();
+int raptor_air_ms(int);
 int raptor_clip_ms(int);
 int raptor_most();
 int raptor_first_ms();
@@ -36,6 +42,7 @@ int raptor_sync_pct();
 int raptor_strike_gap_ms(int);
 int raptor_wait_ms();
 int raptor_charge_ms();
+int raptor_chase_ms();
 int raptor_peel_u();
 int raptor_peel_ms();
 int raptor_break_ms();
@@ -78,6 +85,43 @@ int raptor_bored_ms();
 
 int raptor_scale_cu(void) {
     return 560;
+}
+
+int raptor_clock_pct(void) {
+    return 195;
+}
+
+int raptor_top_cu(void) {
+    return 700;
+}
+
+int raptor_turn_pct(void) {
+    return 320;
+}
+
+int raptor_blow_ns(int damage __attribute__((unused))) {
+    int n __attribute__((unused)) = (6 + (damage / 3));
+    if ((n > 40)) {
+    return 40;
+    } else {
+    return n;
+    }
+}
+
+int raptor_fall_us(void) {
+    return 52;
+}
+
+int raptor_air_ms(int how __attribute__((unused))) {
+    if ((how == 0)) {
+    return 300;
+    } else {
+    if ((how == 1)) {
+    return 330;
+    } else {
+    return 200;
+    }
+    }
 }
 
 int raptor_clip_ms(int clip __attribute__((unused))) {
@@ -213,13 +257,17 @@ int raptor_pace(int act __attribute__((unused)), int left __attribute__((unused)
     return ((left < 3) ? 0 : ((left < 14) ? 9 : 44));
     } else {
     if ((act == 1)) {
-    return ((left < 3) ? 0 : ((left < 12) ? 14 : 46));
+    return ((left < 3) ? 0 : ((left < 12) ? 14 : ((left < 60) ? 46 : 64)));
     } else {
     if ((act == 2)) {
-    return ((left < 3) ? 12 : ((left < 9) ? 34 : 62));
+    return ((left < 3) ? 12 : ((left < 9) ? 34 : ((left < 60) ? 62 : 68)));
     } else {
     if ((act == 3)) {
+    if ((left < 30)) {
     return 67;
+    } else {
+    return 74;
+    }
     } else {
     if ((act == 4)) {
     return 63;
@@ -266,7 +314,7 @@ int raptor_turn(int speed __attribute__((unused)), int charging __attribute__((u
 }
 
 int raptor_gravity(void) {
-    return 62;
+    return 209;
 }
 
 int raptor_vault_cu(void) {
@@ -366,7 +414,7 @@ int raptor_at_once(int alive __attribute__((unused))) {
 }
 
 int raptor_sync_pct(void) {
-    return 62;
+    return 52;
 }
 
 int raptor_strike_gap_ms(int n __attribute__((unused))) {
@@ -378,11 +426,15 @@ int raptor_strike_gap_ms(int n __attribute__((unused))) {
 }
 
 int raptor_wait_ms(void) {
-    return 2000;
+    return 2600;
 }
 
 int raptor_charge_ms(void) {
     return 3600;
+}
+
+int raptor_chase_ms(void) {
+    return 12000;
 }
 
 int raptor_peel_u(void) {
