@@ -8,6 +8,9 @@
  * two, through you and out the other side, and the next are already on their way. Kill one and they break off and begin again; the last of them runs to
  * fetch more. Everything they decide is PARENA stdlib/shankpit/bigo_raptor_rules.prn.
  *
+ * IN STORY THEY LIVE HERE, before THE DUCK and all: a pack goes its own way through the streets, across yours, after whoever is slow, and leaves you alone
+ * until you come too near or hurt one (RAPTORS_ROAM).
+ *
  * ONE OF THEM is a body (a player slot, witness_ai role RAPTOR, body_scale -1) that runs on the world as it is, felt with rays: ground, roofs, cars. It
  * goes over what is lower than itself without slowing down, and up a wall when you are on top of it. Its look is a GOLDENBAND skeleton and thirteen
  * clips (assets/goldenband/raptor); this file only says which clip, and how far into it, and knows nothing about files. */
@@ -23,11 +26,11 @@ extern "C" {
 
 #define BIGO_RAPTORS_MAX 8
 enum { BIGO_RAPTOR_NONE = 0, BIGO_RAPTOR_LIVE, BIGO_RAPTOR_DEAD };
-enum { RAPTOR_STALK = 0, RAPTOR_BAIT, RAPTOR_FLANK, RAPTOR_CHARGE, RAPTOR_PEEL, RAPTOR_FLEE, RAPTOR_SHORE };        /* raptor-pace's numbers */
+enum { RAPTOR_STALK = 0, RAPTOR_BAIT, RAPTOR_FLANK, RAPTOR_CHARGE, RAPTOR_PEEL, RAPTOR_FLEE, RAPTOR_SHORE, RAPTOR_ROAM, RAPTOR_PREY };        /* raptor-pace's numbers */
 enum { RAPTOR_FEET = 0, RAPTOR_AIR /* over something, or off something */, RAPTOR_LEAP /* at you */, RAPTOR_HOP /* out of your sights */, RAPTOR_CLIMBS, RAPTOR_TEARS, RAPTOR_REELS };
 enum { RAPTOR_CLIP_IDLE = 0, RAPTOR_CLIP_WALK, RAPTOR_CLIP_RUN, RAPTOR_CLIP_HOP, RAPTOR_CLIP_JUMP, RAPTOR_CLIP_CLIMB, RAPTOR_CLIP_SNEAK, RAPTOR_CLIP_SNEAK_UP, RAPTOR_CLIP_SNAP,
        RAPTOR_CLIP_CALL, RAPTOR_CLIP_KICK, RAPTOR_CLIP_LOOK_BACK, RAPTOR_CLIP_DEATH, RAPTOR_CLIPS };                 /* raptor-clip-ms's numbers */
-enum { RAPTORS_NONE = 0, RAPTORS_GATHER, RAPTORS_SET, RAPTORS_STRIKE, RAPTORS_BREAK };
+enum { RAPTORS_NONE = 0, RAPTORS_GATHER, RAPTORS_SET, RAPTORS_STRIKE, RAPTORS_BREAK, RAPTORS_ROAM /* about the city on its own business */ };
 
 typedef struct {
     int state, slot, hp, max_hp, act, move;
@@ -39,7 +42,7 @@ typedef struct {
     int calls, snarls, hurts, leaps, bites, steps, dodges, vaults, climbs, landed;      /* what happened (sounds, tests) */
     /* its own business */
     float t;                               /* into its clip, seconds */
-    int side, station, last_hp, hit_part, bitten, tears, done, n;
+    int side, station, last_hp, hit_part, bitten, tears, done, n, wary /* it has stopped, and looks at you */, eats;
     float want, pace, vy, fx, fz, goal_x, goal_z, stuck_x, stuck_z, wall_nx, wall_nz, stride;
     unsigned look_ms, dodge_ms, bite_ms, act_ms, move_ms, stuck_ms, came_ms, snarl_ms, other_ms;
 } BigoRaptor;
@@ -51,6 +54,8 @@ typedef struct {
     unsigned next_ms, phase_ms, strike_ms, grip_ms, came_ms;
     float come_deg;                        /* the side this pack comes from */
     int killed, fell, escaped, strikes, together;      /* together: how many were on their way at once in the last strike */
+    /* STORY, THE DUCK not beaten: this pack lives here. Where its way leads, whom it is after, what is left of him, and since when you are too near */
+    int by_you, roam, roams, leaving, mark, way_n, fed; float way_x, way_z, food_x, food_z; unsigned roam_ms, way_ms, mark_ms, next_mark_ms, feed_ms, near_ms, hunt_ms, stare_ms;
 } BigoRaptors;
 
 /* how they feel the world: the nearest solid thing along o .. o + d (physics.h phys_solid_ray). NULL: they do not come */

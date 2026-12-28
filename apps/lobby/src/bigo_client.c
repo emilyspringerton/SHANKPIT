@@ -1141,7 +1141,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         for (int k = 0; k < BIGO_HOUNDS_MAX; k++) if (r->hounds.dog[k].state == BIGO_HOUND_LIVE) { const BigoHoundPose *at = &r->hounds.dog[k].at; gh_map_dot(at->x, at->z, 4.4f, 0.08f, 0.08f, 0.10f, 1); gh_map_dot(at->x, at->z, 2.8f, 1.0f, 0.16f, 0.12f, 1); }
         for (int k = 0; k < BIGO_RAPTORS_MAX; k++) {      /* the map has the one that wants to be seen, whoever is at you, and whoever has just called */
             const BigoRaptor *d = &r->raptors.one[k]; if (d->state != BIGO_RAPTOR_LIVE) continue;
-            int hot = d->act == RAPTOR_CHARGE || d->act == RAPTOR_BAIT, heard = d->call_ms && now_ms - d->call_ms < 1400u, hurt = d->hurt_ms && now_ms - d->hurt_ms < 900u; if (!hot && !heard && !hurt) continue;
+            int hot = d->act == RAPTOR_CHARGE || d->act == RAPTOR_BAIT || d->act == RAPTOR_ROAM || d->act == RAPTOR_PREY, heard = d->call_ms && now_ms - d->call_ms < 1400u, hurt = d->hurt_ms && now_ms - d->hurt_ms < 900u; if (!hot && !heard && !hurt) continue;
             gh_map_dot(d->x, d->z, 4.6f, 0.06f, 0.10f, 0.04f, 1); gh_map_dot(d->x, d->z, 3.0f, d->act == RAPTOR_CHARGE ? 1.0f : 0.62f, d->act == RAPTOR_CHARGE ? 0.35f : 0.95f, 0.12f, 1);
         }
         for (int k = 0; k < BIGO_SHARKS_MAX; k++) {      /* a tigershark; the sea's only while its fin shows */
