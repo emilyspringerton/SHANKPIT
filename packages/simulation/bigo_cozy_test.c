@@ -60,13 +60,13 @@ static void tick(float fwd, float yaw) {
     t += 16; if (!bigo_run_paused(&R)) local_update(fwd, 0, yaw, 0, 0, WPN_KNIFE, 0, 0, 0, 0, 0, 0, NULL, t);
     bigo_run_tick(&R, &local_state, &C, t);
 }
-static void wait(int ms) { for (int k = 0; k < ms; k += 16) tick(0, ME->yaw); }
+static void idle(int ms) { for (int k = 0; k < ms; k += 16) tick(0, ME->yaw); }
 static void put(float x, float y, float z, float lx, float lz) { ME->x = x; ME->y = y + 0.4f; ME->z = z; ME->vx = ME->vy = ME->vz = 0; ME->yaw = atan2f(x - lx, z - lz) * 57.29578f; ME->on_ground = 1; Z.sitting = Z.line = Z.work = 0; }
 /* before (x, z), looking at it, a little off */
 static void before(float x, float z, float off) {
     float cx = Z.home.x, cz = Z.home.z, dx = cx - x, dz = cz - z, l = sqrtf(dx * dx + dz * dz) + 0.01f, y; dx /= l; dz /= l; x += 0; y = bigo_isle_land(&C, x + dx * off, z + dz * off);
     if (bigo_isle_hall(&Z.home, x + dx * off, Z.home.pad[0].y + 1.0f, z + dz * off)) y = Z.home.pad[0].y + 0.3f; if (x > Z.home.jx0 && x < Z.home.jx1 && fabsf(z - Z.home.jz) < 6.0f) y = Z.home.jy;
-    put(x + dx * off, y, z + dz * off, x, z); wait(200);
+    put(x + dx * off, y, z + dz * off, x, z); idle(200);
 }
 static int count(int kind) { int n = 0; for (int i = 1; i < MAX_CLIENTS; i++) n += local_state.players[i].active && local_state.players[i].state != STATE_DEAD && bigo_run_target_kind(&local_state, i) == kind; return n; }
 static int row_of(int kind, int id) { SnugRow q[SNUG_ROWS_MAX]; int n = bigo_cozy_rows(&Z, q, SNUG_ROWS_MAX); for (int k = 0; k < n; k++) if (q[k].id == id && q[k].kind == kind) return k; return -1; }
@@ -103,7 +103,7 @@ static void rules(void) {
 
 /* ---- once round the island ---------------------------------------------------------------------------------------------------------------------- */
 static void once(void) {
-    float x, y, z; begin(NULL); CHECK(R.phase == BIGO_PHASE_PLAY && Z.day == 1 && Z.act == 0, "the first morning"); wait(400);
+    float x, y, z; begin(NULL); CHECK(R.phase == BIGO_PHASE_PLAY && Z.day == 1 && Z.act == 0, "the first morning"); idle(400);
     CHECK(R.isles.at && R.isles.a == 0 && R.isles.b == 0, "you did not wake up on the haven"); CHECK(Z.act == SNUG_DO_SLEEP, "you woke somewhere else than your bed (%d: %s) at %.1f %.1f %.1f", Z.act, Z.say, ME->x, ME->y, ME->z);
     CHECK(Z.trees >= 3 && Z.stones >= 3 && Z.lies >= 25, "%d trees, %d stones, %d things on the ground", Z.trees, Z.stones, Z.lies);
     bigo_cozy_use(&R, &local_state, t); CHECK(!Z.asleep_ms, "asleep in the morning");
@@ -114,40 +114,40 @@ static void once(void) {
     for (int k = 0; k < Z.lies; k++) if (Z.lie[k].kind == 0 && !Z.lie[k].gone) { before(Z.lie[k].x, Z.lie[k].z, 2.0f); int was = Z.snug; CHECK(Z.kindly == SNUG_KIND_KICK, "Q would %d", Z.kindly); bigo_cozy_kind(&R, &local_state, t); CHECK(Z.snug > was, "a kick is not snug"); break; }
     before(Z.tree[0].x, Z.tree[0].z, 2.6f); CHECK(Z.act == SNUG_DO_TREE && Z.kindly == SNUG_KIND_HUG, "at a tree: E %d (%s), Q %d", Z.act, Z.say, Z.kindly);
     { int was = Z.snug, hugs = Z.hugs; bigo_cozy_kind(&R, &local_state, t); CHECK(Z.snug > was && Z.hugs == hugs + 1, "a hug is not snug"); bigo_cozy_kind(&R, &local_state, t); CHECK(Z.hugs == hugs + 1, "it is still blushing"); }
-    { int had = bigo_cozy_total(&Z, 7) + bigo_cozy_total(&Z, 8) + bigo_cozy_total(&Z, 9) + bigo_cozy_total(&Z, 10) + bigo_cozy_total(&Z, 11) + bigo_cozy_total(&Z, 2); bigo_cozy_use(&R, &local_state, t); CHECK(Z.work == SNUG_DO_TREE, "not at it"); wait(1200); CHECK(!Z.work && bigo_cozy_total(&Z, 7) + bigo_cozy_total(&Z, 8) + bigo_cozy_total(&Z, 9) + bigo_cozy_total(&Z, 10) + bigo_cozy_total(&Z, 11) + bigo_cozy_total(&Z, 2) > had, "the tree gave nothing"); wait(64); bigo_cozy_use(&R, &local_state, t); wait(1200); CHECK(Z.tree[0].gone && Z.act != SNUG_DO_TREE, "a tree that never ends"); }
+    { int had = bigo_cozy_total(&Z, 7) + bigo_cozy_total(&Z, 8) + bigo_cozy_total(&Z, 9) + bigo_cozy_total(&Z, 10) + bigo_cozy_total(&Z, 11) + bigo_cozy_total(&Z, 2); bigo_cozy_use(&R, &local_state, t); CHECK(Z.work == SNUG_DO_TREE, "not at it"); idle(1200); CHECK(!Z.work && bigo_cozy_total(&Z, 7) + bigo_cozy_total(&Z, 8) + bigo_cozy_total(&Z, 9) + bigo_cozy_total(&Z, 10) + bigo_cozy_total(&Z, 11) + bigo_cozy_total(&Z, 2) > had, "the tree gave nothing"); idle(64); bigo_cozy_use(&R, &local_state, t); idle(1200); CHECK(Z.tree[0].gone && Z.act != SNUG_DO_TREE, "a tree that never ends"); }
     /* walk off in the middle of it */
-    before(Z.stone[0].x, Z.stone[0].z, 2.4f + Z.stone[0].size); if (Z.act == SNUG_DO_STONE) { bigo_cozy_use(&R, &local_state, t); wait(100); before(Z.home.x, Z.home.z + 5, 0); CHECK(!Z.work, "digging from afar"); } else CHECK(0, "at a stone: E %d (%s)", Z.act, Z.say);
-    before(Z.stone[0].x, Z.stone[0].z, 2.4f + Z.stone[0].size); { int s = Z.skill[SNUG_MINING]; bigo_cozy_use(&R, &local_state, t); wait(1300); CHECK(Z.skill[SNUG_MINING] > s && Z.got >= 0, "a stone teaches nothing"); }
+    before(Z.stone[0].x, Z.stone[0].z, 2.4f + Z.stone[0].size); if (Z.act == SNUG_DO_STONE) { bigo_cozy_use(&R, &local_state, t); idle(100); before(Z.home.x, Z.home.z + 5, 0); CHECK(!Z.work, "digging from afar"); } else CHECK(0, "at a stone: E %d (%s)", Z.act, Z.say);
+    before(Z.stone[0].x, Z.stone[0].z, 2.4f + Z.stone[0].size); { int s = Z.skill[SNUG_MINING]; bigo_cozy_use(&R, &local_state, t); idle(1300); CHECK(Z.skill[SNUG_MINING] > s && Z.got >= 0, "a stone teaches nothing"); }
     /* the garden: plant, water, sleep, pick */
-    bigo_cozy_bed(&Z.home, 2, &x, &y, &z); before(x, z, 2.0f); CHECK(Z.act == SNUG_DO_PLANT && Z.kindly == SNUG_KIND_CROP, "at a bed: E %d (%s), Q %d", Z.act, Z.say, Z.kindly); { int k = Z.act_k; bigo_cozy_use(&R, &local_state, t); wait(64); CHECK(Z.act == SNUG_DO_WATER && Z.act_k == k, "E %d (%s)", Z.act, Z.say); bigo_cozy_use(&R, &local_state, t); wait(900); CHECK(Z.bed[k].wet, "it is dry"); }
+    bigo_cozy_bed(&Z.home, 2, &x, &y, &z); before(x, z, 2.0f); CHECK(Z.act == SNUG_DO_PLANT && Z.kindly == SNUG_KIND_CROP, "at a bed: E %d (%s), Q %d", Z.act, Z.say, Z.kindly); { int k = Z.act_k; bigo_cozy_use(&R, &local_state, t); idle(64); CHECK(Z.act == SNUG_DO_WATER && Z.act_k == k, "E %d (%s)", Z.act, Z.say); bigo_cozy_use(&R, &local_state, t); idle(900); CHECK(Z.bed[k].wet, "it is dry"); }
     /* everybody, and everywhere there is something to press */
-    for (int i = 0; i < SNUG_FOLK; i++) { before(Z.folk[i].x, Z.folk[i].z, 3.0f); CHECK((Z.act == SNUG_DO_TALK || Z.act == SNUG_DO_GIVE) && Z.act_k == i, "at %s: E %d %d (%s)", snug_folk_name(i), Z.act, Z.act_k, Z.say); bigo_cozy_use(&R, &local_state, t); CHECK(Z.met[i] && Z.speaker == 1 + i && Z.words[0], "%s says nothing", snug_folk_name(i)); wait(32);
-        Z.have[Z.want[i]][0] += 10; wait(32); CHECK(Z.act == SNUG_DO_GIVE, "%s will not have it", snug_folk_name(i)); int h = Z.hearts[i], n = bigo_cozy_total(&Z, Z.want[i]); bigo_cozy_use(&R, &local_state, t); CHECK(Z.hearts[i] == h + 1 && Z.want_done[i], "%s is no fonder of you (%d)", snug_folk_name(i), n); wait(32); CHECK(Z.act == SNUG_DO_TALK, "twice in a day"); }
+    for (int i = 0; i < SNUG_FOLK; i++) { before(Z.folk[i].x, Z.folk[i].z, 3.0f); CHECK((Z.act == SNUG_DO_TALK || Z.act == SNUG_DO_GIVE) && Z.act_k == i, "at %s: E %d %d (%s)", snug_folk_name(i), Z.act, Z.act_k, Z.say); bigo_cozy_use(&R, &local_state, t); CHECK(Z.met[i] && Z.speaker == 1 + i && Z.words[0], "%s says nothing", snug_folk_name(i)); idle(32);
+        Z.have[Z.want[i]][0] += 10; idle(32); CHECK(Z.act == SNUG_DO_GIVE, "%s will not have it", snug_folk_name(i)); int h = Z.hearts[i], n = bigo_cozy_total(&Z, Z.want[i]); bigo_cozy_use(&R, &local_state, t); CHECK(Z.hearts[i] == h + 1 && Z.want_done[i], "%s is no fonder of you (%d)", snug_folk_name(i), n); idle(32); CHECK(Z.act == SNUG_DO_TALK, "twice in a day"); }
     static const int SPOT[5] = { SNUG_SPOT_BENCH, SNUG_SPOT_POT, SNUG_SPOT_COUNTER, SNUG_SPOT_ORDERS, SNUG_SPOT_PLANS }, DOES[5] = { SNUG_DO_BENCH, SNUG_DO_POT, SNUG_DO_COUNTER, SNUG_DO_ORDERS, SNUG_DO_PLANS }, MENU[5] = { SNUG_MENU_BENCH, SNUG_MENU_POT, SNUG_MENU_COUNTER, SNUG_MENU_ORDERS, SNUG_MENU_PLANS };
     for (int k = 0; k < 5; k++) { bigo_cozy_spot(&Z.home, SPOT[k], &x, &y, &z); before(x, z, 4.0f); CHECK(Z.act == DOES[k], "at spot %d: E %d (%s)", k, Z.act, Z.say); bigo_cozy_use(&R, &local_state, t); CHECK(R.phase == BIGO_PHASE_SNUG && Z.menu == MENU[k] && bigo_run_paused(&R), "spot %d opened nothing", k);
-        int n = 0; SnugRow q[SNUG_ROWS_MAX]; for (int p = 0; p < bigo_cozy_pages(Z.menu); p++) { int m = bigo_cozy_rows(&Z, q, SNUG_ROWS_MAX); n += m; for (int j = 0; j < m + 2; j++) bigo_cozy_move(&R, 1, 0); CHECK(Z.sel >= 0 && Z.sel < (m ? m : 1), "off the list"); bigo_cozy_move(&R, 0, 1); } CHECK(n > 0, "menu %d is empty", MENU[k]); bigo_cozy_close(&R, t); CHECK(!bigo_run_paused(&R), "it does not close"); wait(32); }
+        int n = 0; SnugRow q[SNUG_ROWS_MAX]; for (int p = 0; p < bigo_cozy_pages(Z.menu); p++) { int m = bigo_cozy_rows(&Z, q, SNUG_ROWS_MAX); n += m; for (int j = 0; j < m + 2; j++) bigo_cozy_move(&R, 1, 0); CHECK(Z.sel >= 0 && Z.sel < (m ? m : 1), "off the list"); bigo_cozy_move(&R, 0, 1); } CHECK(n > 0, "menu %d is empty", MENU[k]); bigo_cozy_close(&R, t); CHECK(!bigo_run_paused(&R), "it does not close"); idle(32); }
     /* the seat, the bag */
-    bigo_cozy_spot(&Z.home, SNUG_SPOT_SEAT, &x, &y, &z); put(x, y, z, Z.home.fx, Z.home.fz); wait(64); CHECK(Z.act == SNUG_DO_SIT, "at the fire: E %d (%s)", Z.act, Z.say); { Z.snug = 300; bigo_cozy_use(&R, &local_state, t); wait(5000); CHECK(Z.snug > 340 && Z.act == SNUG_DO_RISE, "the fire is cold (%d)", Z.snug); bigo_cozy_use(&R, &local_state, t); }
+    bigo_cozy_spot(&Z.home, SNUG_SPOT_SEAT, &x, &y, &z); put(x, y, z, Z.home.fx, Z.home.fz); idle(64); CHECK(Z.act == SNUG_DO_SIT, "at the fire: E %d (%s)", Z.act, Z.say); { Z.snug = 300; bigo_cozy_use(&R, &local_state, t); idle(5000); CHECK(Z.snug > 340 && Z.act == SNUG_DO_RISE, "the fire is cold (%d)", Z.snug); bigo_cozy_use(&R, &local_state, t); }
     bigo_cozy_bag(&R, t); CHECK(Z.menu == SNUG_MENU_BAG, "no bag"); bigo_cozy_bag(&R, t); CHECK(R.phase == BIGO_PHASE_PLAY, "the bag stays open");
     /* the X */
-    { int trinkets = bigo_cozy_total(&Z, 32), cash = Z.money; put(R.isles.x, R.isles.y, R.isles.z, R.isles.x, R.isles.z + 4); wait(200); CHECK(Z.act == SNUG_DO_DIG, "on the X: E %d (%s)", Z.act, Z.say); bigo_cozy_use(&R, &local_state, t); wait(3200); CHECK(bigo_cozy_total(&Z, 32) > trinkets && Z.money > cash && !R.isles.crew, "the X: %d trinkets, $%d, %d of a crew", bigo_cozy_total(&Z, 32), Z.money, R.isles.crew); wait(3000); CHECK(!count(1), "its crew got up"); }
+    { int trinkets = bigo_cozy_total(&Z, 32), cash = Z.money; put(R.isles.x, R.isles.y, R.isles.z, R.isles.x, R.isles.z + 4); idle(200); CHECK(Z.act == SNUG_DO_DIG, "on the X: E %d (%s)", Z.act, Z.say); bigo_cozy_use(&R, &local_state, t); idle(3200); CHECK(bigo_cozy_total(&Z, 32) > trinkets && Z.money > cash && !R.isles.crew, "the X: %d trinkets, $%d, %d of a crew", bigo_cozy_total(&Z, 32), Z.money, R.isles.crew); idle(3000); CHECK(!count(1), "its crew got up"); }
     /* fishing, off the end of the jetty */
-    { put(Z.home.jx0 + 3.0f, Z.home.jy, Z.home.jz, Z.home.jx0 - 40.0f, Z.home.jz); wait(300); CHECK(Z.act == SNUG_DO_CAST, "at the end of the jetty: E %d (%s) %.1f", Z.act, Z.say, ME->y); int fish = 0;
-      for (int tries = 0; tries < 12 && !fish; tries++) { bigo_cozy_use(&R, &local_state, t); int ms = 0; for (; ms < 20000 && Z.line != SNUG_FLOAT_BITES; ms += 16) tick(0, ME->yaw); CHECK(ms < 9000, "nothing bites"); wait(200); CHECK(Z.act == SNUG_DO_PULL, "E %d", Z.act); bigo_cozy_use(&R, &local_state, t); for (int g = 21; g <= 26; g++) fish += bigo_cozy_total(&Z, g) && Z.caught_ms; wait(32); }
+    { put(Z.home.jx0 + 3.0f, Z.home.jy, Z.home.jz, Z.home.jx0 - 40.0f, Z.home.jz); idle(300); CHECK(Z.act == SNUG_DO_CAST, "at the end of the jetty: E %d (%s) %.1f", Z.act, Z.say, ME->y); int fish = 0;
+      for (int tries = 0; tries < 12 && !fish; tries++) { bigo_cozy_use(&R, &local_state, t); int ms = 0; for (; ms < 20000 && Z.line != SNUG_FLOAT_BITES; ms += 16) tick(0, ME->yaw); CHECK(ms < 9000, "nothing bites"); idle(200); CHECK(Z.act == SNUG_DO_PULL, "E %d", Z.act); bigo_cozy_use(&R, &local_state, t); for (int g = 21; g <= 26; g++) fish += bigo_cozy_total(&Z, g) && Z.caught_ms; idle(32); }
       CHECK(fish, "twelve bites and no fish"); bigo_cozy_use(&R, &local_state, t); int ms = 0; for (; ms < 20000 && Z.line != SNUG_FLOAT_BITES; ms += 16) tick(0, ME->yaw); for (ms = 0; ms < 9000 && Z.line == SNUG_FLOAT_BITES; ms += 16) tick(0, ME->yaw); CHECK(Z.line == SNUG_FLOAT_WAITS, "the line came in by itself"); }
     /* to bed. It stays late until then */
-    day_night_clock_tick(&local_state.story_clock, (26 * 60 + 5 - day_night_clock_minute_of_day(&local_state.story_clock)) % 1440); wait(3000); CHECK(day_night_clock_minute_of_day(&local_state.story_clock) == 120, "it is %d", day_night_clock_minute_of_day(&local_state.story_clock));
+    day_night_clock_tick(&local_state.story_clock, (26 * 60 + 5 - day_night_clock_minute_of_day(&local_state.story_clock)) % 1440); idle(3000); CHECK(day_night_clock_minute_of_day(&local_state.story_clock) == 120, "it is %d", day_night_clock_minute_of_day(&local_state.story_clock));
     { float d = 0; for (int i = 0; i < SNUG_FOLK; i++) { float e = hypotf(Z.folk[i].x - Z.home.fx, Z.folk[i].z - Z.home.fz); if (e > d) d = e; } (void)d; }
-    bigo_cozy_spot(&Z.home, SNUG_SPOT_BED, &x, &y, &z); put(x, y, z, x + 1, z); wait(64); bigo_cozy_use(&R, &local_state, t); CHECK(Z.asleep_ms, "not asleep: E %d (%s)", Z.act, Z.say); wait(3000); CHECK(Z.day == 2 && !Z.asleep_ms && day_night_clock_minute_of_day(&local_state.story_clock) / 60 == 6, "day %d, %d minutes", Z.day, day_night_clock_minute_of_day(&local_state.story_clock));
+    bigo_cozy_spot(&Z.home, SNUG_SPOT_BED, &x, &y, &z); put(x, y, z, x + 1, z); idle(64); bigo_cozy_use(&R, &local_state, t); CHECK(Z.asleep_ms, "not asleep: E %d (%s)", Z.act, Z.say); idle(3000); CHECK(Z.day == 2 && !Z.asleep_ms && day_night_clock_minute_of_day(&local_state.story_clock) / 60 == 6, "day %d, %d minutes", Z.day, day_night_clock_minute_of_day(&local_state.story_clock));
     int ripe = -1; for (int k = 0; k < SNUG_BEDS; k++) if (Z.bed[k].crop && Z.bed[k].nights >= 1) ripe = k; CHECK(ripe >= 0, "nothing grew"); if (ripe >= 0) { bigo_cozy_bed(&Z.home, ripe, &x, &y, &z); before(x, z, 1.5f); int had = bigo_cozy_total(&Z, 27); CHECK(Z.act == SNUG_DO_PICK, "a ripe bed: E %d (%s)", Z.act, Z.say); bigo_cozy_use(&R, &local_state, t); CHECK(bigo_cozy_total(&Z, 27) > had, "no strawberries"); }
     /* the evening: everybody comes to the fire, out of the hall and off the jetty */
-    day_night_clock_tick(&local_state.story_clock, (19 * 60 - day_night_clock_minute_of_day(&local_state.story_clock) + 1440) % 1440); put(Z.home.x + 90, 9, Z.home.z, 0, 0); wait(45000);
+    day_night_clock_tick(&local_state.story_clock, (19 * 60 - day_night_clock_minute_of_day(&local_state.story_clock) + 1440) % 1440); put(Z.home.x + 90, 9, Z.home.z, 0, 0); idle(45000);
     for (int i = 0; i < SNUG_FOLK; i++) CHECK(hypotf(Z.folk[i].x - Z.home.fx, Z.folk[i].z - Z.home.fz) < 15.5f, "%s is still %.0f from the fire", snug_folk_name(i), hypotf(Z.folk[i].x - Z.home.fx, Z.folk[i].z - Z.home.fz));
 }
 
 /* ---- the bench ------------------------------------------------------------------------------------------------------------------------------------------ */
 static void bench(void) {
-    begin(NULL); wait(100); int total = 0, wins = 0;
+    begin(NULL); idle(100); int total = 0, wins = 0;
     for (int q = 0; q < SNUG_GOODS - SNUG_MADE; q++) {
         int trade = snug_recipe(q, 0), hard = snug_recipe(q, 1), g = SNUG_MADE + q; memset(Z.have, 0, sizeof Z.have); Z.skill[trade] = hard > 12 ? hard * 10 - 130 : 0;
         Z.menu = trade == SNUG_COOKING || trade == SNUG_APOTHECARY ? SNUG_MENU_POT : SNUG_MENU_BENCH; R.phase = BIGO_PHASE_SNUG; for (Z.page = 0; Z.page < 4; Z.page++) if ((Z.sel = row_of(0, q)) >= 0) break; CHECK(Z.sel >= 0, "%s is on no page", snug_good_name(g));
@@ -184,8 +184,8 @@ static int make(int g, int n, int deep) {      /* until there are n of it, and f
     return bigo_cozy_total(&Z, g) >= n;
 }
 static void gather_isle(int a, int b, int share) {      /* what somebody gets round to on one island: every share'th thing */
-    const BigoIsle *p = bigo_isle(&C, a, b); if (!p) return; BigoIsle q = *p; at(q.x, q.z); ME->x = q.x; ME->z = q.z; ME->y = bigo_isle_land(&C, q.x, q.z) + 0.5f; ME->on_ground = 1; Z.line = Z.work = Z.sitting = 0; wait(320); if (R.isles.a != a || R.isles.b != b || !R.isles.at) return;
-    #define DO(X, Y_, Z_, MS) do { put(X, Y_, Z_, X, (Z_) - 2.0f); ME->z += 2.0f; ME->yaw = 0; tick(0, 0); bigo_cozy_use(&R, &local_state, t); wait(MS); } while (0)
+    const BigoIsle *p = bigo_isle(&C, a, b); if (!p) return; BigoIsle q = *p; at(q.x, q.z); ME->x = q.x; ME->z = q.z; ME->y = bigo_isle_land(&C, q.x, q.z) + 0.5f; ME->on_ground = 1; Z.line = Z.work = Z.sitting = 0; idle(320); if (R.isles.a != a || R.isles.b != b || !R.isles.at) return;
+    #define DO(X, Y_, Z_, MS) do { put(X, Y_, Z_, X, (Z_) - 2.0f); ME->z += 2.0f; ME->yaw = 0; tick(0, 0); bigo_cozy_use(&R, &local_state, t); idle(MS); } while (0)
     for (int k = 0; k < Z.lies; k += share) if (!Z.lie[k].gone) DO(Z.lie[k].x, Z.lie[k].y, Z.lie[k].z, 16);
     for (int k = 0; k < Z.trees; k += share * (Z.trees > 40 ? 6 : 1)) for (int i = 0; i < 2; i++) if (!Z.tree[k].gone) DO(Z.tree[k].x, Z.tree[k].y, Z.tree[k].z, 960);
     for (int k = 0; k < Z.stones; k += share) for (int i = 0; i < 3; i++) if (!Z.stone[k].gone) DO(Z.stone[k].x, Z.stone[k].y, Z.stone[k].z, 1160);
@@ -194,13 +194,13 @@ static void gather_isle(int a, int b, int share) {      /* what somebody gets ro
 static int weeks(int days, int seed_day) {
     float x, y, z; begin(NULL); Z.dice = (unsigned)seed_day * 7919u; int built_on[SNUG_PROJECTS] = { 0 }, a = 0, b = 0;
     for (int d = 0; d < days; d++) {
-        at(Z.home.x, Z.home.z); Z.folk_there = 0; put(Z.home.fx + 8, Z.home.fy, Z.home.fz + 8, 0, 0); wait(200);
+        at(Z.home.x, Z.home.z); Z.folk_there = 0; put(Z.home.fx + 8, Z.home.fy, Z.home.fz + 8, 0, 0); idle(200);
         for (int i = 0; i < SNUG_FOLK; i++) if (!Z.met[i]) { before(Z.folk[i].x, Z.folk[i].z, 3.0f); bigo_cozy_use(&R, &local_state, t); }
-        for (int k = 0; k < SNUG_BEDS; k++) for (int step = 0; step < 3; step++) { bigo_cozy_bed(&Z.home, k, &x, &y, &z); put(x, y, z, x, z - 1); wait(32); if (Z.act_k == k && (Z.act == SNUG_DO_PICK || Z.act == SNUG_DO_PLANT || Z.act == SNUG_DO_WATER)) { if (Z.act == SNUG_DO_PLANT) Z.seed_pick = k % 3; bigo_cozy_use(&R, &local_state, t); wait(760); } }
+        for (int k = 0; k < SNUG_BEDS; k++) for (int step = 0; step < 3; step++) { bigo_cozy_bed(&Z.home, k, &x, &y, &z); put(x, y, z, x, z - 1); idle(32); if (Z.act_k == k && (Z.act == SNUG_DO_PICK || Z.act == SNUG_DO_PLANT || Z.act == SNUG_DO_WATER)) { if (Z.act == SNUG_DO_PLANT) Z.seed_pick = k % 3; bigo_cozy_use(&R, &local_state, t); idle(760); } }
         gather_isle(0, 0, 1);
         if (d > 1) { do { a = (a + 1) % 4; if (!a) b = (b + 3) % 5 - 1; } while (!bigo_isle(&C, a, b) || (!a && !b)); gather_isle(a, b, 2); }      /* a trip a day */
-        at(Z.home.x, Z.home.z); put(Z.home.jx0 + 3.0f, Z.home.jy, Z.home.jz, Z.home.jx0 - 40.0f, Z.home.jz); wait(300);
-        for (int k = 0; k < 6; k++) { bigo_cozy_use(&R, &local_state, t); for (int ms = 0; ms < 9000 && Z.line != SNUG_FLOAT_BITES; ms += 16) tick(0, ME->yaw); wait(100); bigo_cozy_use(&R, &local_state, t); wait(32); }
+        at(Z.home.x, Z.home.z); put(Z.home.jx0 + 3.0f, Z.home.jy, Z.home.jz, Z.home.jx0 - 40.0f, Z.home.jz); idle(300);
+        for (int k = 0; k < 6; k++) { bigo_cozy_use(&R, &local_state, t); for (int ms = 0; ms < 9000 && Z.line != SNUG_FLOAT_BITES; ms += 16) tick(0, ME->yaw); idle(100); bigo_cozy_use(&R, &local_state, t); idle(32); }
         /* the bench: tools, then what is wanted, then whatever teaches */
         if (!bigo_cozy_pick(&Z)) make(46, 1, 0); if (bigo_cozy_pick(&Z) == 1) make(47, 1, 0); if (!bigo_cozy_rod(&Z)) make(48, 1, 0); if (!bigo_cozy_total(&Z, 50)) make(50, 1, 0); if (!bigo_cozy_total(&Z, 51)) make(51, 1, 0);
         for (int g = SNUG_MADE; g < SNUG_GOODS; g++) if (want_n(g)) make(g, want_n(g), 0);
@@ -213,7 +213,7 @@ static int weeks(int days, int seed_day) {
         R.phase = BIGO_PHASE_SNUG; Z.menu = SNUG_MENU_COUNTER; Z.page = 0; for (int g = 0; g < SNUG_GOODS; g++) if (g >= 52 && bigo_cozy_total(&Z, g) > want_n(g)) for (Z.sel = row_of(0, g); Z.sel >= 0 && bigo_cozy_total(&Z, g) > want_n(g); Z.sel = row_of(0, g)) bigo_cozy_do(&R, &local_state, 0, t);
         bigo_cozy_close(&R, t); CHECK(Z.money >= 0 && Z.snug >= 0 && Z.snug <= 1000 && Z.used_n <= SNUG_USED_MAX, "day %d: $%d, snug %d", Z.day, Z.money, Z.snug); for (int g = 0; g < SNUG_GOODS; g++) CHECK(Z.have[g][0] >= 0 && Z.have[g][1] >= 0, "%d %s", Z.have[g][0], snug_good_name(g));
         if (g_say && (d < 3 || d % 5 == 4)) { printf("  day %2d  $%-5d built %d%s  friends %-3d made %-4d orders %-3d | ", Z.day, Z.money, Z.built, Z.raising ? "+" : " ", bigo_cozy_friends(&Z), Z.made, Z.orders_done); for (int k = 0; k < SNUG_SKILLS; k++) printf("%d ", Z.skill[k] / 10); printf("\n"); }
-        { int m = day_night_clock_minute_of_day(&local_state.story_clock); if (m >= 6 * 60 && m < 20 * 60) day_night_clock_tick(&local_state.story_clock, 20 * 60 - m); } bigo_cozy_spot(&Z.home, SNUG_SPOT_BED, &x, &y, &z); put(x, y, z, x + 1, z); wait(64); int day = Z.day; bigo_cozy_use(&R, &local_state, t); wait(2800); CHECK(Z.day == day + 1, "day %d: no sleep: E %d (%s)", day, Z.act, Z.say); if (Z.day == day) return 0;
+        { int m = day_night_clock_minute_of_day(&local_state.story_clock); if (m >= 6 * 60 && m < 20 * 60) day_night_clock_tick(&local_state.story_clock, 20 * 60 - m); } bigo_cozy_spot(&Z.home, SNUG_SPOT_BED, &x, &y, &z); put(x, y, z, x + 1, z); idle(64); int day = Z.day; bigo_cozy_use(&R, &local_state, t); idle(2800); CHECK(Z.day == day + 1, "day %d: no sleep: E %d (%s)", day, Z.act, Z.say); if (Z.day == day) return 0;
     }
     if (g_say) { printf("  asked for on day:"); for (int p = 0; p < SNUG_PROJECTS; p++) printf(" %d", built_on[p]); printf("\n"); }
     return Z.built;
@@ -223,7 +223,7 @@ static int weeks(int days, int seed_day) {
 static void kept(void) {      /* (after weeks(): there is something to keep) */
     static char a[16384], b[16384]; static BigoCozy was; int n = bigo_cozy_save(&Z, &local_state.story_clock, a, (int)sizeof a); CHECK(n > 200, "%d bytes", n); was = Z;
     begin(a); int m = bigo_cozy_save(&Z, &local_state.story_clock, b, (int)sizeof b); CHECK(n == m && !memcmp(a, b, (size_t)n), "kept and read again it is something else (%d, %d)", n, m);
-    CHECK(Z.day == was.day && Z.money == was.money && Z.built == was.built && !memcmp(Z.have, was.have, sizeof was.have) && !memcmp(Z.skill, was.skill, sizeof was.skill) && !memcmp(Z.order, was.order, sizeof was.order), "something is missing"); wait(300);
+    CHECK(Z.day == was.day && Z.money == was.money && Z.built == was.built && !memcmp(Z.have, was.have, sizeof was.have) && !memcmp(Z.skill, was.skill, sizeof was.skill) && !memcmp(Z.order, was.order, sizeof was.order), "something is missing"); idle(300);
     CHECK(bigo_cozy_save(&Z, &local_state.story_clock, b, 100) == 0, "it does not fit and says it does");
     /* a file somebody sat on */
     unsigned h = 77; for (int k = 0; k < 400; k++) { memcpy(b, a, (size_t)n + 1); for (int j = 0; j < 12; j++) { h = h * 1664525u + 1013904223u; b[8 + (h >> 8) % (unsigned)(n - 8)] = (char)(32 + (h >> 24) % 90u); } if (k % 5 == 0) b[(h >> 9) % (unsigned)n] = 0;

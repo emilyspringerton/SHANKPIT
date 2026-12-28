@@ -676,7 +676,7 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
 
   **Raptors (2026-12-25)**, founder: "add velociraptor enemies that start spawning after you defeat duck / they should be coordinated high speed pack hunters"
   (`docs2/specs/BIGO_RAPTORS.md`): one of THE DUCK's eggs was not a dragon's. A pack comes up all round you, one of them shows itself in front, and the ones you
-  are not looking at go for you together, at up to 65 units a second to your 42. Over cars and barriers without slowing down, up the wall if you are on a roof; kill one
+  are not looking at go for you together, at 60 to 70 units a second to your 42. Over cars and barriers without slowing down, up the wall if you are on a roof; kill one
   and the rest break off, let the last one run and it comes back with more. Her model, thirteen clips, through GOLDENBAND. `make test-bigo-raptors`.
   In STORY they are there from the first day (2026-12-28), about their own business until you come too near.
   **And nobody animates their legs any more** (2026-12-28), founder: "I want to do the same treatment, but for the velociraptors" (the dogs'): a body weighed out of

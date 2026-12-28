@@ -26,7 +26,7 @@ they jump over; yours they do not see coming.
 5. **Kill one and the rest break off**, for a second and a half, and begin again.
 6. **The last of a pack runs for it.** If it gets 135 units away, the next pack is nine seconds behind it. Kill it and you have your forty.
 
-**One of them.** Up to about 65 units a second at you; you run 42, and 57 with Shift. Barriers, cars and low walls it jumps without slowing down. If you are on a
+**One of them.** Up to about 70 units a second when you run from it, 60 to 65 in the thick of it; you run 42, and 57 with Shift: from sixty units behind it has you in seven seconds. Barriers, cars and low walls it jumps without slowing down. If you are on a
 roof it climbs the wall, and up there it minds the edge. Get your sights on it and about half the time it hops aside (not when you hold a blade). A hit of 70 or more
 knocks it over: it lies there, gets its legs under it and is up again in about a second. The head counts three times, the tail less than half. A leap that lands
 holds you for two thirds of a second. In the water you are safe: they run up and down the edge. Behind cover they come at the side that is open. They bite what is

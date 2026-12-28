@@ -172,6 +172,7 @@ jobs:
           # raptors, once THE DUCK is down: when they come, how a pack hunts, over walls and up houses, in four kinds of city (ASan+UBSan)
           make check-bigo-raptor-rules
           make test-bigo-raptors
+          make test-bigo-cozy
           # the scientists' tigersharks: whose they are, how one fights, in the sea, up the beach, and THE CRATER (ASan+UBSan)
           make check-bigo-shark-rules
           make test-bigo-shark
