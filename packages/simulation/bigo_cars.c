@@ -232,6 +232,22 @@ int bigo_cars_solid_ray(const float o[3], const float d[3], float *t, float n[3]
     }
     return hit;
 }
+/* somebody so wide, his feet at y, is no longer in a car that stands there: which way he was put out. A car he is over, or on, or could step up on (step), is no wall */
+int bigo_cars_out(float *px, float y, float *pz, float r, float step, float *nx, float *nz) {
+    int out = 0; if (!g_solid_run || !g_solid_s) return 0;
+    for (int k = 0; k < MAX_BUGGIES; k++) {
+        const BuggyState *b = &g_solid_s->buggies[k]; if (!b->active || (*px - b->x) * (*px - b->x) + (*pz - b->z) * (*pz - b->z) > 900.0f || !solid(k)) continue;
+        for (int part = 0; part < 2; part++) {
+            CarBox q; if (!car_box(b, part, &q)) continue;
+            float dx = *px - q.x, dz = *pz - q.z, x = dx * q.rx + dz * q.rz, z = dx * q.fx + dz * q.fz, wide = q.hw + r, len = q.hl + r; if (fabsf(x) >= wide || fabsf(z) >= len || y + 4.0f < q.road) continue;
+            if (y + step >= q.road + (z > q.c0 - r * 0.5f && z < q.c1 + r * 0.5f ? q.top : q.hood)) continue;
+            float ox = wide - fabsf(x), oz = len - fabsf(z), s = ox < oz ? (x < 0 ? -1.0f : 1.0f) : (z < 0 ? -1.0f : 1.0f);
+            if (ox < oz) { *nx = q.rx * s; *nz = q.rz * s; *px += *nx * ox; *pz += *nz * ox; } else { *nx = q.fx * s; *nz = q.fz * s; *px += *nx * oz; *pz += *nz * oz; }
+            out = 1;
+        }
+    }
+    return out;
+}
 void bigo_cars_solid_push(PlayerState *p, float was_y) {
     if (!g_solid_run || !g_solid_s || p->body_scale < 0.0f) return;
     bigo_fleet_push(p, was_y);

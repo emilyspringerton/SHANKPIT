@@ -521,6 +521,7 @@ int  bigo_cars_foes(const BigoRun *r);                /* The Men's cars on the s
 /* a ray (unit direction) against the cars: the first within max_dist, its slot and *dist, or -1. The hero's own is skipped */
 int  bigo_cars_ray(const BigoRun *r, const ServerState *s, float ox, float oy, float oz, float dx, float dy, float dz, float max_dist, float *dist);
 /* you hit car k for this much on a body (a gun, a rocket) */
+int  bigo_cars_out(float *x, float y, float *z, float r, float step, float *nx, float *nz);   /* out of a car that stands there; 0: he was in none */
 void bigo_cars_solid(const BigoRun *r, ServerState *s);        /* whose cars these are, for physics.h phys_set_solid_hooks */
 int  bigo_cars_solid_ray(const float o[3], const float d[3], float *t, float n[3]);
 void bigo_cars_solid_push(PlayerState *p, float was_y);

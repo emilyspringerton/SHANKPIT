@@ -388,26 +388,39 @@ static void clear_of(BigoRaptor *d, const Prey *q, const PlayerState *h) {
 
 /* ---- its body in the world ------------------------------------------------------------------------------------------------------------------------ */
 /* the ground as its toes feel it: the street under each of them, one slope for all (a kerb is a step, not a hill); on a car or a roof, whatever is there */
-typedef struct { const BigoCity *c; const BigoRaptor *d; float S, y; int street; double n[3]; } Feel;
+typedef struct { const BigoCity *c; const BigoRaptor *d; float S, most; int street; double n[3]; } Feel;
+/* what holds it up there: nothing higher than a step up from its feet. (A bonnet is not a hill: taken for one, it throws whoever runs into it over the roofs) */
+static float under(const Feel *f, float x, float z) {
+    float at, g = f->c && f->c->built ? bigo_city_ground_y(f->c, x, z) : 0.0f; if (f->most <= g || !ray(x, f->most, z, 0, -1, 0, 70.0f, &at, NULL)) return g;
+    return f->most - at < g ? g : f->most - at;
+}
 static void feel(void *ctx, double rx, double ry, double *rz, double n[3]) {
     const Feel *f = ctx; const float x = f->d->ax + (float)rx * f->S, z = f->d->az - (float)ry * f->S;
-    *rz = (f->street ? bigo_city_ground_y(f->c, x, z) : floor_at(f->c, x, f->y, z)) / f->S;
+    *rz = (f->street ? bigo_city_ground_y(f->c, x, z) : under(f, x, z)) / f->S;
     for (int i = 0; i < 3; i++) n[i] = f->n[i];
 }
 static void feels(Feel *f, BigoRaptor *d, const BigoCity *c) {
     const float x = d->ax + d->body.s[0] * f->S, z = d->az - d->body.s[1] * f->S, w = 1.7f; float fy;
-    f->y = d->body.s[2] * f->S - (d->body.skill == GBIPED_GO ? hips() : 0.6f);      /* (off its feet, it lies on whatever is right under it) */
-    fy = floor_at(c, x, f->y, z); d->ground_y = fy; f->n[0] = f->n[1] = 0; f->n[2] = 1; f->street = c && c->built && fabsf(fy - bigo_city_ground_y(c, x, z)) < 0.25f; if (!f->street) return;
+    f->most = d->body.s[2] * f->S - (d->body.skill == GBIPED_GO ? hips() - 1.25f : 0.1f);      /* (off its feet, it lies on whatever is right under it) */
+    if (d->body.s[2] * f->S > d->ground_y - 0.3f && f->most < d->ground_y + 0.3f) f->most = d->ground_y + 0.3f;      /* what it stands on holds it when it goes down on its knees, too */
+    fy = under(f, x, z); d->ground_y = fy; f->n[0] = f->n[1] = 0; f->n[2] = 1; f->street = c && c->built && fabsf(fy - bigo_city_ground_y(c, x, z)) < 0.25f; if (!f->street) return;
     float gx = clampf((bigo_city_ground_y(c, x + w, z) - bigo_city_ground_y(c, x - w, z)) / (2 * w), -0.5f, 0.5f), gz = clampf((bigo_city_ground_y(c, x, z + w) - bigo_city_ground_y(c, x, z - w)) / (2 * w), -0.5f, 0.5f);
     if (fabsf(gx) < 0.03f) gx = 0; if (fabsf(gz) < 0.03f) gz = 0;      /* camber and kerbs: level */
     const float l = sqrtf(1 + gx * gx + gz * gz); f->n[0] = -gx / l; f->n[1] = gz / l; f->n[2] = 1 / l;
 }
+/* how far somebody who stands there would have to be put aside: 0, there is room */
+static float squeeze(float x, float y, float z) { float a = x, b = z, n0, n1; if (!witness_ai_push_out(&a, y, &b, WIDE, TALL, &n0, &n1)) return 0; return len2(a - x, b - z); }
 static void walls(BigoRaptor *d, const BigoCity *city) {      /* its hips and its chest, over what it stands or lies on: the street is no wall */
     const float S = bigo_raptor_scale(), fx = sinf(d->yaw * RAD), fz = cosf(d->yaw * RAD), x0 = d->ax + d->body.s[0] * S, z0 = d->az - d->body.s[1] * S, y = fmaxf(d->body.s[2] * S - hips(), d->ground_y); float mx = 0, mz = 0, nx = 0, nz = 0;
-    for (int e = 0; e < 2; e++) {
-        float k = e ? 0.0f : 2.4f, x = x0 + fx * k + mx, z = z0 + fz * k + mz, wx = x, wz = z, ax = 0, az = 0;
-        if (witness_ai_push_out(&x, y + 0.6f, &z, WIDE, TALL, &ax, &az)) { mx += x - wx; mz += z - wz; nx = ax; nz = az; }
+    for (int go_ = 1, t = 0; go_ && t < 3; t++) {      /* (what is more than 1.2 higher than its feet is a wall, what is less than 1.25 is ground, feels() says: nothing is neither) */
+        go_ = 0;
+        for (int e = 0; e < 2; e++) {
+            const float k = e ? 0.0f : 2.4f, x1 = x0 + fx * k + mx, z1 = z0 + fz * k + mz; float x = x1, z = z1; int hit = witness_ai_push_out(&x, y, &z, WIDE, TALL, &nx, &nz);
+            if (bigo_cars_out(&x, y, &z, WIDE * 0.8f, 1.2f, &nx, &nz) || hit) { mx += x - x1; mz += z - z1; go_ = 1; }
+        }
     }
+    const float now_ = mx != 0 || mz != 0 ? squeeze(x0 + mx, y, z0 + mz) : 0;
+    if (now_ > 0.05f && now_ > squeeze(d->was[0], y, d->was[2]) + 0.02f) { mx = d->was[0] - x0; mz = d->was[2] - z0; const float l = len2(mx, mz) + 1e-4f; nx = mx / l; nz = mz / l; }      /* no room between two of them: out of there it may go, but no further in */
     if (wet_at(city, x0 + mx, z0 + mz) && !wet_at(city, d->was[0], d->was[2])) { mx = d->was[0] - x0; mz = d->was[2] - z0; float l = len2(mx, mz) + 1e-4f; nx = mx / l; nz = mz / l; }
     if (mx == 0 && mz == 0) return;
     gbiped_shift(&d->body, mx / S, -mz / S, 0);
@@ -495,8 +508,9 @@ static void runs(BigoRun *r, ServerState *s, const BigoCity *city, BigoRaptor *d
     d->body.low = d->act == RAPTOR_STALK || (d->act == RAPTOR_BAIT && pace > 0); d->pace = pace; wants(d, pace, err);
     /* what is ahead: over it, or up it */
     float reach = 2.8f + d->v * 0.17f; int what = d->v > 3.0f || ty > d->y + cu(raptor_climb_over_cu()) ? ahead(city, d, d->yaw, reach, &at, n) : 0;
-    if (what == 1 && d->v > 10.0f) {
-        float top = 0, up; float fx = sinf(d->yaw * RAD), fz = cosf(d->yaw * RAD); if (ray(d->x + fx * (at + 0.7f), d->y + 7.0f, d->z + fz * (at + 0.7f), 0, -1, 0, 9.0f, &up, NULL)) top = d->y + 7.0f - up;
+    if (what == 1 && (d->v > 10.0f || (at < 3.6f && pace > 8.0f))) {      /* (right in front of it, from where it stands) */
+        float top = 0, up; float fx = sinf(d->yaw * RAD), fz = cosf(d->yaw * RAD); static const float in[4] = { 0.7f, 2.6f, 4.6f, 6.8f };      /* all of it: behind a bonnet is a cabin */
+        for (int k = 0; k < 4; k++) if (ray(d->x + fx * (at + in[k]), d->y + 7.0f, d->z + fz * (at + in[k]), 0, -1, 0, 9.0f, &up, NULL) && d->y + 7.0f - up > top) top = d->y + 7.0f - up;
         float rise = clampf(top - d->y + 0.5f, 1.2f, 7.0f), v = d->v < 26.0f ? 26.0f : d->v; d->vaults++; springs(d, RAPTOR_AIR, fx * v, fz * v, sqrtf(2.0f * g * rise), RAPTOR_CLIP_JUMP, now); d->t = 0.45f; return;
     }
     if (what == 2 && ty > d->y + cu(raptor_climb_over_cu()) && at < 4.6f + d->v * 0.05f && fabsf(n[1]) < 0.3f) {

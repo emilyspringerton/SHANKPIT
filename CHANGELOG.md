@@ -13,6 +13,8 @@
   `docs2/specs/BIGO_RAPTORS.md`; `make test-bigo-raptors`.
 - fix(bigo): a pack that is about its own business does not stand for seconds in front of a street that is too narrow to pass you.
 - feat(bigo): whoever runs from the raptors is run down. A charge gave up after 3.6 seconds, so flat out on open ground you could outrun them for ever; now one has you after about seven.
+- fix(bigo): a raptor that ran into a parked car was fired over the roofs (up to 57 units: the bonnet counted as the ground under its toes). A car stops it like a wall, or it goes over all of it, cabin too;
+  and it stays out of gaps between walls that are too narrow for it. 72 runs into every kind of car are in `make test-bigo-raptors` now.
 - test(bigo): `make test-bigo-cozy` compiles with glibc (its `wait` clashed with the system's), passes under sanitizers, and is in CI.
 - feat(bigo): **the raptors live in STORY's city from the first day**, without beating THE DUCK first. Founder: "There should be velociraptors in there, but I've never seen them." A pack of three
   trots through the streets across your view, runs down whoever is slow, and stands over him. You it leaves alone: come too near and one stops, calls and looks at you; stand still and it goes its
