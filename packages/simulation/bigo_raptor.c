@@ -19,6 +19,8 @@ int raptor_station_u(int); int raptor_circle_deg(void); int raptor_strike_gap_ms
 int raptor_break_u(void); int raptor_lone_flees(int alive, int size); int raptor_gone_u(void); int raptor_dodge_ms(int); int raptor_dodge_pct(void); int raptor_dodge_cdeg(void); int raptor_dodge_us(void);
 int raptor_leap_min_u(void); int raptor_leap_max_u(void); int raptor_leap_ms(int); int raptor_leap_bite(int); int raptor_bite(int); int raptor_bite_cu(void); int raptor_tears(int); int raptor_grip_ms(void); int raptor_grip_pct(void);
 int raptor_other_bite(void); int raptor_part_pct(int); int raptor_reel_at(void); int raptor_wait_ms(void); int raptor_reel_ms(void); int raptor_cold_pct(void); int raptor_dead_ms(void); int raptor_call_gap_ms(void); int raptor_clip_ms(int);
+int raptor_roam_first_ms(void); int raptor_roam_gap_ms(void); int raptor_roam_pack(int); int raptor_roam_ms(void); int raptor_roam_u(int); int raptor_roam_deg(int); int raptor_wary_u(int how); int raptor_notice_u(int how); int raptor_notice_ms(void);
+int raptor_prey_u(void); int raptor_prey_ms(void); int raptor_feed_ms(void); int raptor_bored_ms(void);
 
 #define WIDE 1.25f         /* half of it across, for walls */
 #define TALL 4.0f
@@ -94,7 +96,7 @@ static void falls(BigoRun *r, ServerState *s, const BigoCity *city, BigoRaptor *
     BigoRaptors *h = &r->raptors; int yours = !witness_ai_killed_by_ai(d->slot) && !r->cars.not_yours[d->slot];
     for (int k = 0; k < 2; k++) bigo_run_lump(r, s, 2, 0, d->x + (float)(k * 3 - 1), d->y, d->z + (float)(k * 2 - 1), now);
     bigo_run_fx(r, BIGO_FX_SPLAT, d->x, d->y + 0.5f, d->z, 3.6f, 0, 0, 3.0f, now, 800u);
-    if (yours) { r->kills++; bigo_run_pay(r, raptor_xp(d->n), raptor_flow()); if (r->story.on) bigo_story_earn(r, raptor_cash(), now); }
+    if (yours) { h->by_you++; r->kills++; bigo_run_pay(r, raptor_xp(d->n), raptor_flow()); if (r->story.on) bigo_story_earn(r, raptor_cash(), now); }
     h->killed++; h->fell++;
     witness_ai_despawn_body(s, d->slot); d->slot = 0; d->state = BIGO_RAPTOR_DEAD; d->dead_ms = now ? now : 1u; d->hp = 0; d->move = RAPTOR_FEET; clip(d, RAPTOR_CLIP_DEATH);
     (void)city;
@@ -102,8 +104,16 @@ static void falls(BigoRun *r, ServerState *s, const BigoCity *city, BigoRaptor *
     if (left > 0) {
         phase(h, RAPTORS_BREAK, now);
         for (int k = 0; k < BIGO_RAPTORS_MAX; k++) if (h->one[k].state == BIGO_RAPTOR_LIVE) act(&h->one[k], RAPTOR_PEEL, now);
-        if (raptor_lone_flees(left, h->size) && !h->due) for (int k = 0; k < BIGO_RAPTORS_MAX; k++) if (h->one[k].state == BIGO_RAPTOR_LIVE) { act(&h->one[k], RAPTOR_FLEE, now); h->one[k].call_ms = 0; calls(&h->one[k], now); bigo_run_toast(r, now, "THE LAST ONE IS GOING FOR MORE"); }
+        if (raptor_lone_flees(left, h->size) && !h->due) for (int k = 0; k < BIGO_RAPTORS_MAX; k++) if (h->one[k].state == BIGO_RAPTOR_LIVE) { act(&h->one[k], RAPTOR_FLEE, now); h->one[k].call_ms = 0; calls(&h->one[k], now); if (!h->roam) bigo_run_toast(r, now, "THE LAST ONE IS GOING FOR MORE"); }
     }
+}
+
+/* from now on it is you they are after */
+static void after_you(BigoRun *r, const BigoRaptor *d, unsigned now) {
+    BigoRaptors *h = &r->raptors; float x = 0, z = 0; int n = 0; if (h->phase != RAPTORS_ROAM) return;
+    for (int k = 0; k < BIGO_RAPTORS_MAX; k++) if (h->one[k].state == BIGO_RAPTOR_LIVE) { x += h->one[k].x; z += h->one[k].z; n++; h->one[k].wary = h->one[k].eats = 0; }
+    h->come_deg = bearing(x / (float)(n ? n : 1) - r->raptors.way_x, z / (float)(n ? n : 1) - r->raptors.way_z); h->hunt_ms = now; h->mark = 0; h->feed_ms = 0; h->near_ms = 0; h->leaving = 0;
+    phase(h, RAPTORS_GATHER, now); bigo_run_toast(r, now, "THE PACK HAS SEEN YOU"); if (d) calls((BigoRaptor *)d, now);
 }
 
 /* ---- what is done to it --------------------------------------------------------------------------------------------------------------------------- */
@@ -115,7 +125,8 @@ static void hits(BigoRun *r, ServerState *s, BigoRaptor *d, unsigned now) {
         int real = took * raptor_part_pct(part) / 100; if (real < 1) real = 1;
         p->health = d->last_hp - real; if (p->health > 0) p->state = STATE_ALIVE;
         d->hp = d->last_hp = p->health; d->hurt_ms = now ? now : 1u; d->hurts++;
-        BigoRaptors *all = &r->raptors; if (all->phase == RAPTORS_GATHER) { phase(all, RAPTORS_SET, now); }      /* it has been seen: they do not wait any longer */
+        BigoRaptors *all = &r->raptors; if (part > 0 || len2(d->x - h->x, d->z - h->z) < 60.0f) { all->hunt_ms = now; if (all->phase == RAPTORS_ROAM) { all->way_x = h->x; all->way_z = h->z; after_you(r, d, now); } }
+        if (all->phase == RAPTORS_GATHER) { phase(all, RAPTORS_SET, now); }      /* it has been seen: they do not wait any longer */
     }
     if ((took >= raptor_reel_at() || thrown) && d->move != RAPTOR_REELS && d->hp > 0) {
         float dx = d->x - h->x, dz = d->z - h->z, l = len2(dx, dz) + 0.01f;
@@ -155,11 +166,74 @@ static void strike(BigoRun *r, const Prey *q, unsigned now) {
     if (!going) return;
     h->strikes++; h->together = going; if (caller) calls(caller, now);
 }
-static void pack(BigoRun *r, ServerState *s, const Prey *q, unsigned now) {
-    BigoRaptors *h = &r->raptors; int alive = 0, near_ = 0, k, bait = -1; BigoRaptor *one[BIGO_RAPTORS_MAX]; (void)s;
+/* somebody else: the nearest to the one that leads, whom it can see */
+static int slow_one(const ServerState *s, const BigoRaptor *d) {
+    int best = 0; float least = (float)raptor_prey_u();
+    for (int i = 1; i < MAX_CLIENTS; i++) {
+        const PlayerState *p = &s->players[i]; if (!p->active || p->in_vehicle || i == d->slot) continue;
+        float dx = p->x - d->x, dy = p->y - d->y, dz = p->z - d->z, m = len2(dx, dz); if (m >= least || fabsf(dy) > 6.0f) continue;
+        int kind = bigo_run_target_kind(s, i); if (kind != 1 && kind != 3 && kind != 4) continue;
+        if (ray(d->x, d->y + CHEST, d->z, dx / (m + 0.01f), 0, dz / (m + 0.01f), m, NULL, NULL)) continue;
+        least = m; best = i;
+    }
+    return best;
+}
+/* its way leads past you, not over you */
+static void skirt(BigoRaptor *d, const Prey *q, float R) {
+    float gx = d->goal_x - d->x, gz = d->goal_z - d->z, l = len2(gx, gz), ex = d->x - q->x, ez = d->z - q->z, m = len2(ex, ez); if (l < 1.0f || m < 0.1f || !q->there) return;
+    float t = clampf(-(ex * gx + ez * gz) / (l * l), 0, 1), cx = ex + gx * t, cz = ez + gz * t; if (len2(cx, cz) >= R || t <= 0.0f) return;
+    float a = bearing(ex, ez), b = wrap(bearing(d->goal_x - q->x, d->goal_z - q->z) - a), w = (a + (b >= 0 ? 48.0f : -48.0f)) * RAD, r = fmaxf(m < R ? R : m * 0.9f, R + 4.0f);
+    d->goal_x = q->x + sinf(w) * r; d->goal_z = q->z + cosf(w) * r;
+}
+/* a pack that lives here: along the streets one behind the other, across your view, after whoever is slow. You it leaves alone, up to a point */
+static void roams(BigoRun *r, ServerState *s, const BigoCity *city, const Prey *q, BigoRaptor **one, int alive, unsigned now) {
+    BigoRaptors *h = &r->raptors; const PlayerState *me = &s->players[0]; BigoRaptor *lead = one[0], *near_ = NULL; int k, how = me->in_vehicle ? 2 : len2(me->vx, me->vz) * 62.5f > 48.0f; float least = 1e9f;
+    for (k = 0; k < alive; k++) { float m = len2(one[k]->x - q->x, one[k]->z - q->z); if (m < least) { least = m; near_ = one[k]; } one[k]->wary = one[k]->eats = 0; }
+    /* you: it stops and looks at you. Stand still and it goes its way; come nearer, and it is you they are after */
+    int sees = q->there && !q->wet && fabsf(q->y - near_->y) < 9.0f && least < (float)raptor_wary_u(how) && !ray(near_->x, near_->y + CHEST + 1.0f, near_->z, (q->x - near_->x) / (least + 0.01f), 0, (q->z - near_->z) / (least + 0.01f), least, NULL, NULL);
+    if (sees && least < (float)raptor_notice_u(how) && (least < 7.0f || len2(me->vx, me->vz) > 0.05f)) { if (!h->near_ms) h->near_ms = now ? now : 1u; if (now - h->near_ms > (unsigned)raptor_notice_ms()) { h->way_x = q->x; h->way_z = q->z; after_you(r, near_, now); return; } } else h->near_ms = 0;
+    if (!h->leaving && now - h->roam_ms > (unsigned)raptor_roam_ms() && !h->mark) { h->leaving = 1; h->way_ms = 0; }
+
+    if (h->mark) {
+        const PlayerState *p = &s->players[h->mark];
+        if (!bigo_run_target_kind(s, h->mark)) { h->mark = 0; h->fed++; h->feed_ms = now + (unsigned)raptor_feed_ms(); h->next_mark_ms = h->feed_ms + 4000u; h->way_ms = 0; }
+        else if (now - h->mark_ms > (unsigned)raptor_prey_ms() || p->in_vehicle) { h->mark = 0; h->next_mark_ms = now + 5000u; h->way_ms = 0; }
+        else { h->food_x = p->x; h->food_z = p->z; for (k = 0; k < alive; k++) { act(one[k], RAPTOR_PREY, now); one[k]->goal_x = p->x; one[k]->goal_z = p->z; } }
+    }
+    int eats = h->feed_ms && until(h->feed_ms, now) > 0; if (!eats) h->feed_ms = 0;
+    if (!h->mark) for (k = 0; k < alive; k++) act(one[k], RAPTOR_ROAM, now);
+    if (sees && !h->mark) {      /* a look, a while; then out of your way */
+        if (!h->stare_ms) { h->stare_ms = now ? now : 1u; calls(near_, now); }
+        near_->wary = now - h->stare_ms < 2600u; near_->goal_x = near_->x; near_->goal_z = near_->z;
+        if (!near_->wary) { h->way_x = near_->x + (near_->x - q->x) / (least + 0.01f) * 45.0f; h->way_z = near_->z + (near_->z - q->z) / (least + 0.01f) * 45.0f; h->way_ms = now ? now : 1u; near_->goal_x = h->way_x; near_->goal_z = h->way_z; }
+    } else if (!sees && least > (float)raptor_wary_u(how) + 6.0f) h->stare_ms = 0;
+    if (h->mark) return;
+    if (eats) {
+        for (k = 0; k < alive; k++) if (!one[k]->wary) { float a = 6.2831853f * (float)k / (float)alive + 0.4f; one[k]->goal_x = h->food_x + sinf(a) * 5.0f; one[k]->goal_z = h->food_z + cosf(a) * 5.0f; one[k]->eats = left(one[k]) < 4.5f; }
+        return;
+    }
+    if (!h->leaving && until(h->next_mark_ms, now) <= 0) { h->next_mark_ms = now + 600u; h->mark = slow_one(s, lead); if (h->mark) { h->mark_ms = now; calls(lead, now); return; } }
+    if (!h->way_ms || len2(h->way_x - lead->x, h->way_z - lead->z) < 9.0f || now - h->way_ms > 8000u) {
+        float side = h->way_n & 1 ? -1.0f : 1.0f, x, z; h->way_ms = now ? now : 1u;
+        if (corner(s, city, r->seed ^ now, h->leaving ? q->look + 180.0f : q->look + side * (float)raptor_roam_deg(h->way_n), h->leaving ? (float)raptor_gone_u() + 30.0f : (float)raptor_roam_u(h->way_n), &x, &z)) { h->way_x = x; h->way_z = z; }
+        h->way_n++;
+    }
+    if (!lead->wary) { lead->goal_x = h->way_x; lead->goal_z = h->way_z; }
+    float a = lead->yaw * RAD, going = lead->v > 9.0f ? 1.0f : 0.0f;
+    for (k = 1; k < alive; k++) if (!one[k]->wary) { float f = going > 0 ? 30.0f - 7.0f * (float)k : -7.0f * (float)k, w = (k & 1 ? 4.5f : -4.5f); one[k]->goal_x = lead->x + sinf(a) * f + cosf(a) * w; one[k]->goal_z = lead->z + cosf(a) * f - sinf(a) * w; }
+    for (k = 0; k < alive; k++) if (!one[k]->wary) skirt(one[k], q, (float)raptor_wary_u(how) + 4.0f);
+}
+static void pack(BigoRun *r, ServerState *s, const BigoCity *city, const Prey *q, unsigned now) {
+    BigoRaptors *h = &r->raptors; int alive = 0, near_ = 0, k, bait = -1; BigoRaptor *one[BIGO_RAPTORS_MAX];
     for (k = 0; k < BIGO_RAPTORS_MAX; k++) if (h->one[k].state == BIGO_RAPTOR_LIVE) one[alive++] = &h->one[k];
     if (!alive) { h->phase = RAPTORS_NONE; return; }
-    if (h->phase == RAPTORS_NONE) phase(h, RAPTORS_GATHER, now);
+    if (h->phase == RAPTORS_NONE) { phase(h, h->roam ? RAPTORS_ROAM : RAPTORS_GATHER, now); h->roam_ms = now; h->way_ms = 0; h->mark = 0; h->feed_ms = 0; h->near_ms = 0; h->leaving = 0; h->next_mark_ms = now + 9000u; }
+    if (h->phase == RAPTORS_ROAM) { roams(r, s, city, q, one, alive, now); return; }
+    if (h->roam && until(r->raptor_hit_ms, h->hunt_ms) > 0) h->hunt_ms = r->raptor_hit_ms;
+    if (h->roam && now - h->hunt_ms > (unsigned)raptor_bored_ms()) {      /* there are others who are slower than you */
+        int busy = 0; for (k = 0; k < alive; k++) busy |= one[k]->move != RAPTOR_FEET || one[k]->act == RAPTOR_FLEE;
+        if (!busy) { phase(h, RAPTORS_ROAM, now); h->leaving = 1; h->way_ms = 0; h->near_ms = 0; h->next_mark_ms = now + 6000u; for (k = 0; k < alive; k++) act(one[k], RAPTOR_ROAM, now); bigo_run_toast(r, now, "THEY HAVE LOST INTEREST"); return; }
+    }
     unsigned since = now - h->phase_ms; int n = h->packs > 0 ? h->packs - 1 : 0;
     if (!q->there) { for (k = 0; k < alive; k++) { act(one[k], RAPTOR_STALK, now); station(one[k], q, 360.0f * (float)k / (float)alive, 9.0f); } h->phase = RAPTORS_GATHER; h->phase_ms = now; return; }
     if (q->wet) { for (k = 0; k < alive; k++) if (one[k]->act != RAPTOR_FLEE) { act(one[k], RAPTOR_SHORE, now); one[k]->goal_x = q->x; one[k]->goal_z = q->z; } h->phase = RAPTORS_SET; h->phase_ms = now; return; }
@@ -277,7 +351,8 @@ static void runs(BigoRun *r, ServerState *s, const BigoCity *city, BigoRaptor *d
             if (d->move == RAPTOR_REELS) { d->v *= 1.0f - fminf(1.0f, dt * 7.0f); if (now - d->move_ms < (unsigned)raptor_reel_ms()) return; d->v = 6.0f; act(d, RAPTOR_PEEL, now); }
             if (d->move == RAPTOR_HOP) d->v = 20.0f;
             if (d->move == RAPTOR_AIR && d->act == RAPTOR_CHARGE && d->bitten) act(d, RAPTOR_PEEL, now);
-            if (d->move == RAPTOR_LEAP) {      /* down beside you: it stays for a bite, or is off */
+            if (d->move == RAPTOR_LEAP && d->act == RAPTOR_PREY) d->v = 8.0f;
+            else if (d->move == RAPTOR_LEAP) {      /* down beside you: it stays for a bite, or is off */
                 d->tears = d->bitten ? raptor_tears((int)(h32(now ^ (unsigned)d->slot) % 100u)) : 0;
                 if (d->tears && m < cu(raptor_bite_cu()) + 1.5f) { move(d, RAPTOR_TEARS, now); d->v = 0; clip(d, RAPTOR_CLIP_SNAP); d->t = 0.15f; return; }
                 act(d, RAPTOR_PEEL, now);
@@ -304,7 +379,7 @@ static void runs(BigoRun *r, ServerState *s, const BigoCity *city, BigoRaptor *d
     }
 
     /* on its feet */
-    float tx = d->goal_x, tz = d->goal_z, ty = d->act == RAPTOR_CHARGE || (d->act != RAPTOR_FLEE && d->act != RAPTOR_PEEL && m < 45.0f) ? q->y : d->y; int charging = d->act == RAPTOR_CHARGE;
+    float tx = d->goal_x, tz = d->goal_z, ty = d->act == RAPTOR_CHARGE || (d->act != RAPTOR_FLEE && d->act != RAPTOR_PEEL && d->act < RAPTOR_ROAM && m < 45.0f) ? q->y : d->y; int charging = d->act == RAPTOR_CHARGE;
     if (charging) { float lead = clampf(m / 66.0f, 0, 0.7f) * 62.5f; tx = q->x + (h->in_vehicle ? h->vx : h->vx) * lead; tz = q->z + h->vz * lead; }
     else if (d->act == RAPTOR_PEEL && all->phase != RAPTORS_BREAK) { tx = d->x + sinf(d->yaw * RAD) * 30.0f; tz = d->z + cosf(d->yaw * RAD) * 30.0f; if (fabsf(aim) < 70.0f && m < 30.0f) { float a = (bearing(dx, dz) + (aim > 0 ? -115.0f : 115.0f)) * RAD; tx = d->x + sinf(a) * 30.0f; tz = d->z + cosf(a) * 30.0f; } }
     else if (d->act == RAPTOR_FLEE) { tx = d->x - dx / (m + 0.01f) * 60.0f; tz = d->z - dz / (m + 0.01f) * 60.0f; }
@@ -312,7 +387,8 @@ static void runs(BigoRun *r, ServerState *s, const BigoCity *city, BigoRaptor *d
     float pace = (float)raptor_pace(d->act, (int)far_) * (charging && d->stride > 0 ? d->stride : 1.0f), err = wrap(d->want - d->yaw), turn = (float)raptor_turn((int)d->v, charging) * dt;
     if (h->in_vehicle && charging) pace *= 1.12f;
     if (d->act == RAPTOR_BAIT && far_ < 5.0f) { pace = 0; err = aim; }      /* it stands there and looks at you */
-    if ((d->act == RAPTOR_STALK || d->act == RAPTOR_SHORE) && pace == 0) err = aim;
+    if ((d->act == RAPTOR_STALK || d->act == RAPTOR_SHORE || d->wary) && pace == 0) err = aim;
+    else if (d->eats) { pace = 0; err = wrap(bearing(all->food_x - d->x, all->food_z - d->z) - d->yaw); }
     if (fabsf(err) > 75.0f && d->v > 14.0f && !charging) pace *= 0.55f;
     d->yaw = wrap(d->yaw + clampf(err, -turn, turn)); d->lean += (clampf(err, -30.0f, 30.0f) * clampf(d->v / 60.0f, 0, 1) * 0.7f - d->lean) * fminf(1.0f, dt * 7.0f);
     float a = (float)raptor_accel() * dt; d->v += clampf(pace - d->v, -a * 1.5f, a);
@@ -343,8 +419,12 @@ static void runs(BigoRun *r, ServerState *s, const BigoCity *city, BigoRaptor *d
         }
         if (m < cu(raptor_bite_cu()) && fabsf(aim) < 75.0f && fabsf(over) < 6.0f) { d->tears = raptor_tears((int)(h32(now ^ (unsigned)d->slot * 31u) % 100u)); d->done = 0; move(d, RAPTOR_TEARS, now); clip(d, RAPTOR_CLIP_SNAP); d->t = 0.12f; return; }
     }
+    if (d->act == RAPTOR_PREY && far_ > 10.0f && far_ < 24.0f && d->v > 24.0f && fabsf(err) < 25.0f && now - d->act_ms > 500u) {      /* at somebody else */
+        float T = (float)raptor_leap_ms((int)far_) * 0.001f, v = (far_ - 2.5f) / T;
+        if (ahead(city, d, d->want, fmaxf(far_ - 3.0f, 2.0f), &at, NULL) == 0) { d->leaps++; d->bitten = 1; d->other_ms = now; d->act_ms = now + 900u; springs(d, RAPTOR_LEAP, (tx - d->x) / far_ * v, (tz - d->z) / far_ * v, 0.5f * g * T, RAPTOR_CLIP_KICK, now); d->t = 0.36f; return; }
+    }
     /* your sights are on it */
-    if (q->there && !h->in_vehicle && until(d->dodge_ms, now) <= 0 && m > 11.0f && m < 95.0f && h->current_weapon != WPN_KNIFE && h->current_weapon != WPN_KATANA && h->current_weapon != WPN_HAMMER) {
+    if (q->there && d->act < RAPTOR_ROAM && !h->in_vehicle && until(d->dodge_ms, now) <= 0 && m > 11.0f && m < 95.0f && h->current_weapon != WPN_KNIFE && h->current_weapon != WPN_KATANA && h->current_weapon != WPN_HAMMER) {
         float hy = h->yaw * RAD, hp = h->pitch * RAD, lx = -sinf(hy) * cosf(hp), ly = sinf(hp), lz = -cosf(hy) * cosf(hp), ex = d->x - h->x, ey = d->y + 3.0f - (h->y + 2.6f), ez = d->z - h->z, l = sqrtf(ex * ex + ey * ey + ez * ez) + 0.01f;
         float c = (lx * ex + ly * ey + lz * ez) / l;
         if (c > cosf((float)raptor_dodge_cdeg() * 0.01f * RAD)) {
@@ -361,7 +441,8 @@ static void shows(BigoRaptor *d, const Prey *q, float dt, unsigned now) {
     const float S = bigo_raptor_scale(); float rate = 1.0f, was = d->t; int calling = d->call_ms && now - d->call_ms < 900u;
     if (d->state == BIGO_RAPTOR_DEAD) { clip(d, RAPTOR_CLIP_DEATH); d->swing = 1.0f; }
     else if (d->move == RAPTOR_FEET) {
-        if (d->v < 1.0f) clip(d, calling ? RAPTOR_CLIP_CALL : d->act == RAPTOR_STALK && ((now / 5000u + (unsigned)d->slot) % 3u) == 0u ? RAPTOR_CLIP_LOOK_BACK : RAPTOR_CLIP_IDLE);
+        if (d->eats) { clip(d, RAPTOR_CLIP_SNAP); rate = 0.8f; }
+        else if (d->v < 1.0f) clip(d, calling ? RAPTOR_CLIP_CALL : d->act == RAPTOR_STALK && ((now / 5000u + (unsigned)d->slot) % 3u) == 0u ? RAPTOR_CLIP_LOOK_BACK : RAPTOR_CLIP_IDLE);
         else if (d->act == RAPTOR_STALK && d->v < 11.0f) { clip(d, RAPTOR_CLIP_SNEAK); rate = d->v / (0.28f * S); }
         else if (d->v < 7.5f) { clip(d, d->act == RAPTOR_BAIT ? RAPTOR_CLIP_SNEAK_UP : RAPTOR_CLIP_WALK); rate = d->v / (0.30f * S); }
         else { clip(d, RAPTOR_CLIP_RUN); rate = 0.85f + d->v / 62.0f * 1.75f; }
@@ -369,12 +450,12 @@ static void shows(BigoRaptor *d, const Prey *q, float dt, unsigned now) {
         d->swing += (1.0f + (d->clip == RAPTOR_CLIP_RUN ? 0.55f * clampf(d->v / 62.0f, 0, 1.1f) : 0.0f) - d->swing) * fminf(1.0f, dt * 8.0f);
     } else { d->swing += (1.0f - d->swing) * fminf(1.0f, dt * 10.0f); rate = d->move == RAPTOR_TEARS ? 1.55f : d->move == RAPTOR_CLIMBS ? 1.7f : d->move == RAPTOR_LEAP ? 1.5f : 1.25f; d->lean *= 1.0f - fminf(1.0f, dt * 6.0f); }
     float long_ = (float)raptor_clip_ms(d->clip) * 0.001f; d->t += dt * rate; d->mix = fminf(1.0f, d->mix + dt / 0.13f);
-    int loops = d->clip == RAPTOR_CLIP_IDLE || d->clip == RAPTOR_CLIP_WALK || d->clip == RAPTOR_CLIP_RUN || d->clip == RAPTOR_CLIP_CLIMB || d->clip == RAPTOR_CLIP_SNEAK || d->clip == RAPTOR_CLIP_SNEAK_UP || d->clip == RAPTOR_CLIP_LOOK_BACK || d->clip == RAPTOR_CLIP_CALL;
+    int loops = d->clip == RAPTOR_CLIP_IDLE || d->clip == RAPTOR_CLIP_WALK || d->clip == RAPTOR_CLIP_RUN || d->clip == RAPTOR_CLIP_CLIMB || d->clip == RAPTOR_CLIP_SNEAK || d->clip == RAPTOR_CLIP_SNEAK_UP || d->clip == RAPTOR_CLIP_LOOK_BACK || d->clip == RAPTOR_CLIP_CALL || (d->eats && d->clip == RAPTOR_CLIP_SNAP);
     if (d->move == RAPTOR_FEET && (d->clip == RAPTOR_CLIP_RUN || d->clip == RAPTOR_CLIP_WALK || d->clip == RAPTOR_CLIP_SNEAK) && ((int)(was / long_ * 2.0f) != (int)(d->t / long_ * 2.0f))) d->steps++;
     if (loops) { while (d->t >= long_) d->t -= long_; } else if (d->t > long_ - 0.034f) d->t = long_ - 0.034f;
     d->phase = d->t / long_ * 360.0f;
     float dx = q->x - d->x, dz = q->z - d->z, m = len2(dx, dz), aim = wrap(bearing(dx, dz) - d->yaw), look = d->state == BIGO_RAPTOR_LIVE && q->there && fabsf(aim) < 130.0f && d->act != RAPTOR_FLEE ? clampf(aim, -62, 62) : 0.0f, nod = look != 0.0f ? clampf(atan2f(q->y - d->y, m > 1 ? m : 1) / RAD, -25, 45) : 0.0f, k = fminf(1.0f, dt * 9.0f);
-    if (d->move != RAPTOR_FEET && d->move != RAPTOR_HOP) look = nod = 0; if (d->clip == RAPTOR_CLIP_LOOK_BACK) look = nod = 0;
+    if (d->move != RAPTOR_FEET && d->move != RAPTOR_HOP) look = nod = 0; if (d->clip == RAPTOR_CLIP_LOOK_BACK) look = nod = 0; if (d->eats) { look = 0; nod = -70.0f; } else if (d->act == RAPTOR_ROAM && m > 60.0f) look = nod = 0;
     d->look += (look - d->look) * k; d->nod += (nod - d->nod) * k;
 }
 
@@ -382,20 +463,19 @@ static void shows(BigoRaptor *d, const Prey *q, float dt, unsigned now) {
 static void come(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now) {
     BigoRaptors *h = &r->raptors; PlayerState *me = &s->players[0]; float x, z; int alive = bigo_raptors_alive(h);
     if (!g_feel) return;                                                  /* nobody has told them what the world is */
-    if (!h->loose) {
-        if (r->duck.killed <= 0 || r->duck.state != BIGO_DUCK_GONE) return;
-        h->loose = 1; h->next_ms = now + (unsigned)raptor_first_ms();
-    }
-    if (!h->next_ms) h->next_ms = now + (unsigned)(r->story.on ? raptor_gap_ms(h->packs, 1) / 3 : raptor_first_ms());      /* (STORY: they were loose when you went to bed) */
+    if (!h->loose && r->duck.killed > 0 && r->duck.state == BIGO_DUCK_GONE) { h->loose = 1; h->next_ms = now + (unsigned)raptor_first_ms(); }
+    if (!h->loose && !r->story.on) return;
+    if (!h->next_ms) h->next_ms = now + (unsigned)(!h->loose ? raptor_roam_first_ms() : r->story.on ? raptor_gap_ms(h->packs, 1) / 3 : raptor_first_ms());      /* (STORY: they were loose when you went to bed) */
     if (h->on && !alive && !h->due) {      /* that was the last of them */
-        h->on = 0; h->next_ms = now + (unsigned)(h->escaped ? raptor_soon_ms() : raptor_gap_ms(h->packs, r->story.on));
-        if (!h->escaped && h->fell == h->size) bigo_run_toast(r, now, "THE PACK IS DEAD");
+        h->on = 0; h->next_ms = now + (unsigned)(!h->loose ? raptor_roam_gap_ms() : h->escaped ? raptor_soon_ms() : raptor_gap_ms(h->packs, r->story.on));
+        if (!h->escaped && h->fell == h->size && h->by_you) bigo_run_toast(r, now, "THE PACK IS DEAD");
         h->escaped = 0;
     }
     if (!alive && !h->due && until(h->next_ms, now) <= 0 && me->state != STATE_DEAD && !bigo_duck_fighting(&r->duck) && !bigo_rig_fighting(&r->rig) && !r->isles.at && !(r->story.on && r->story.at == BIGO_AT_BED)) {
-        int n = raptor_pack(h->packs, r->story.on), most = raptor_most(); h->due = h->size = n > most ? most : n > BIGO_RAPTORS_MAX ? BIGO_RAPTORS_MAX : n; h->packs++; h->on = 1; h->fell = 0; h->came_ms = now; h->phase = RAPTORS_NONE;
+        h->roam = !h->loose; int n = h->roam ? raptor_roam_pack(h->roams) : raptor_pack(h->packs, r->story.on), most = raptor_most(); h->due = h->size = n > most ? most : n > BIGO_RAPTORS_MAX ? BIGO_RAPTORS_MAX : n; if (h->roam) h->roams++; else h->packs++; h->on = 1; h->fell = h->by_you = 0; h->came_ms = now; h->phase = RAPTORS_NONE;
         h->come_deg = (me->yaw + 180.0f) + 90.0f + (float)(h32(r->seed ^ now) % 180u);      /* from behind you, or from a side */
-        bigo_run_toast(r, now, h->packs == 1 ? "ONE OF HIS EGGS WAS NOT A DRAGON" : "A PACK IS HUNTING YOU");
+        if (h->roam) { h->come_deg = me->yaw + 180.0f + (h->roams & 1 ? 55.0f : -55.0f); if (h->roams == 1) bigo_run_toast(r, now, "SOMETHING FAST IS IN THE CITY"); }      /* these you are meant to see */
+        else bigo_run_toast(r, now, h->packs == 1 ? "ONE OF HIS EGGS WAS NOT A DRAGON" : "A PACK IS HUNTING YOU");
     }
     if (h->due > 0 && bigo_raptors_alive(h) < raptor_most()) {
         if (corner(s, city, r->seed ^ now ^ (unsigned)h->due * 77u, h->come_deg + ((float)h->due - 0.5f * (float)h->size) * 22.0f, (float)raptor_come_u(), &x, &z) && put_down(r, s, city, x, z, bearing(me->x - x, me->z - z), now)) h->due--;
@@ -417,12 +497,13 @@ void bigo_raptors_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigne
         hits(r, s, d, now);
         if (p->health <= 0 || p->state == STATE_DEAD) falls(r, s, city, d, now);
     }
-    pack(r, s, &q, now);
+    pack(r, s, city, &q, now);
     for (int k = 0; k < BIGO_RAPTORS_MAX; k++) {
         BigoRaptor *d = &h->one[k];
         if (d->state == BIGO_RAPTOR_LIVE) {
             float m = len2(d->x - me->x, d->z - me->z), step = dt;
             if (d->act == RAPTOR_FLEE && m > (float)raptor_gone_u()) { h->escaped = 1; go(d, s); continue; }
+            if (d->act == RAPTOR_ROAM && h->leaving && m > (float)raptor_gone_u()) { go(d, s); continue; }
             if (m > (float)raptor_far_u() || d->y < -400.0f) { go(d, s); continue; }
             if (r->freeze_until_ms && until(r->freeze_until_ms, now) > 0 && r->frozen[d->slot]) continue;
             if (until(r->z_chill_ms[d->slot], now) > 0 || until(r->z_frost_ms[d->slot], now) > 0) step *= (float)raptor_cold_pct() * 0.01f;
@@ -437,6 +518,12 @@ void bigo_raptors_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigne
             d->pitch *= 1.0f - fminf(1.0f, dt * 5.0f); d->lean = 0; shows(d, &q, dt, now);
         }
     }
+}
+/* somebody's car is about to have it (not yours): over the bonnet it goes. 1: it is one of them */
+int bigo_raptor_over(BigoRun *r, int slot, unsigned now) {
+    BigoRaptor *d = bigo_raptor_of(&r->raptors, slot); if (!d) return 0;
+    if (d->move == RAPTOR_FEET) { float v = d->v < 26.0f ? 26.0f : d->v; d->vaults++; springs(d, RAPTOR_AIR, sinf(d->yaw * RAD) * v, cosf(d->yaw * RAD) * v, sqrtf(2.0f * (float)raptor_gravity() * 5.4f), RAPTOR_CLIP_JUMP, now); d->t = 0.45f; }
+    return 1;
 }
 /* you, with one of them on you: how much of your stride is left */
 float bigo_raptor_grip(const BigoRun *r, unsigned now) { return r->raptors.grip_ms && until(r->raptors.grip_ms, now) > 0 ? (float)raptor_grip_pct() * 0.01f : 1.0f; }

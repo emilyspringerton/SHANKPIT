@@ -3146,7 +3146,19 @@ char * words_page_23(int i __attribute__((unused)), int l __attribute__((unused)
     if ((i == 743)) {
     return say_in(l, "TAKE THE WHEEL OF A SHIP", "TOMA EL TIMÓN DE UN BARCO", "PRENDS LA BARRE D'UN NAVIRE", "STEUERE EIN SCHIFF", "ASSUMA O LEME DE UM NAVIO", "驾驶一艘大船", "駕駛一艘大船", "船の舵を取れ", "배의 키를 잡아라", "จับพวงมาลัยเรือใหญ่", "CẦM LÁI MỘT CON TÀU", "KEMUDIKAN SEBUAH KAPAL", "किसी जहाज़ की पतवार संभालो");
     } else {
+    if ((i == 744)) {
+    return say_in(l, "SOMETHING FAST IS IN THE CITY", "ALGO RÁPIDO ANDA POR LA CIUDAD", "QUELQUE CHOSE DE RAPIDE RÔDE EN VILLE", "ETWAS SCHNELLES IST IN DER STADT", "ALGO RÁPIDO ANDA PELA CIDADE", "城里有什么东西跑得飞快", "城裡有什麼東西跑得飛快", "速い何かが街にいる", "빠른 무언가가 도시에 있다", "มีบางอย่างที่เร็วมากอยู่ในเมือง", "CÓ THỨ GÌ ĐÓ RẤT NHANH TRONG THÀNH PHỐ", "ADA SESUATU YANG CEPAT DI KOTA", "शहर में कुछ बहुत तेज़ घूम रहा है");
+    } else {
+    if ((i == 745)) {
+    return say_in(l, "THE PACK HAS SEEN YOU", "LA MANADA TE HA VISTO", "LA MEUTE T'A VU", "DAS RUDEL HAT DICH GESEHEN", "A MATILHA VIU VOCÊ", "它们发现你了", "牠們發現你了", "群れに見つかった", "무리가 너를 발견했다", "ฝูงมันเห็นคุณแล้ว", "BẦY ĐÃ THẤY BẠN", "KAWANAN ITU MELIHATMU", "झुंड ने तुम्हें देख लिया");
+    } else {
+    if ((i == 746)) {
+    return say_in(l, "THEY HAVE LOST INTEREST", "HAN PERDIDO EL INTERÉS", "ILS ONT PERDU TOUT INTÉRÊT", "SIE HABEN DAS INTERESSE VERLOREN", "PERDERAM O INTERESSE", "它们没兴趣了", "牠們沒興趣了", "興味をなくしたようだ", "흥미를 잃었다", "พวกมันหมดความสนใจแล้ว", "CHÚNG ĐÃ MẤT HỨNG THÚ", "MEREKA KEHILANGAN MINAT", "उनकी दिलचस्पी ख़त्म हो गई");
+    } else {
     return "";
+    }
+    }
+    }
     }
     }
     }
@@ -3158,7 +3170,7 @@ char * words_page_23(int i __attribute__((unused)), int l __attribute__((unused)
 }
 
 int words_count(void) {
-    return 744;
+    return 747;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {

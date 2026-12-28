@@ -1060,7 +1060,7 @@ static void music(BigoRun *r, const ServerState *s, int secs) {
     if (!r->music_going && bigo_music_going(secs, close_by, r->kills, r->men_on)) r->music_going = 1;
     r->music_chase = bigo_music_chase(close_by, r->men_on, r->kills - r->music_kills);
     if (bigo_duck_fighting(&r->duck)) r->music_going = r->music_chase = 1;   /* he gets the drums */
-    if (bigo_raptors_alive(&r->raptors) && r->raptors.phase >= RAPTORS_SET) r->music_going = r->music_chase = 1;
+    if (bigo_raptors_alive(&r->raptors) && r->raptors.phase >= RAPTORS_SET && r->raptors.phase != RAPTORS_ROAM) r->music_going = r->music_chase = 1;
     r->music_kills = r->kills;
 }
 

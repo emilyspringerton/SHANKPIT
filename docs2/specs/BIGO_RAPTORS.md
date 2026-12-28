@@ -9,6 +9,13 @@ speed pack hunters".
 them. In ARCADE the next follows about forty seconds after the last of one is dead, then sooner, and each pack is bigger, up to eight; each is tougher too
 (190 to 430 of health). In STORY they are out there for good once he is down (the save keeps it), three to five at a time, every three to four minutes.
 
+**In STORY they live here from the first day** (2026-12-28; founder: "There should be velociraptors in there, but I've never seen them"). THE DUCK or no DUCK:
+twenty-five seconds in, the first pack of three comes trotting along the streets across your view, and another every minute and a half or so. They are after
+whoever is slow (the dead, citizens, The Men): they run him down together, and stand over him for five seconds. You they leave alone. Come within 27 units
+and the nearest stops, calls and looks at you; **stand still and it goes its way**; come nearer than 15 (24 at a run, 20 in a car), or hurt one, and they are
+after you, as below. Forty seconds without a bite and they lose interest. The map shows them while they are about their own business. Other people's cars
+they jump over; yours they do not see coming.
+
 **How they hunt.** The pack decides, not the raptor:
 
 1. **They come up round you**, 60 units off, low. Four seconds or so.
@@ -47,6 +54,6 @@ one in front, whoever is at you, and whoever has just called or been hit; the on
 
 - **On the game server.** Like the dogs and THE DUCK, they are in games on your own machine.
 - **Doors.** They go where you go in the open, and over and up things; into a shop they come by its door if the street plan leads them there, not by looking for it.
-- **Feeding, sleeping, a nest.** They hunt you or they are not there.
+- **Sleeping, a nest.**
 - **Raising one of your own.** Their remains are biomatter like a bug's.
 - Nobody has fought them by hand yet. The tests stand in a street, or walk about in it; how hard a pack is for somebody who aims and runs is a guess.

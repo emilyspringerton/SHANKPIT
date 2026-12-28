@@ -62,6 +62,19 @@ int raptor_reel_at();
 int raptor_reel_ms();
 int raptor_cold_pct();
 int raptor_dead_ms();
+int raptor_roam_first_ms();
+int raptor_roam_gap_ms();
+int raptor_roam_pack(int);
+int raptor_roam_ms();
+int raptor_roam_u(int);
+int raptor_roam_deg(int);
+int raptor_notice_u(int);
+int raptor_wary_u(int);
+int raptor_notice_ms();
+int raptor_prey_u();
+int raptor_prey_ms();
+int raptor_feed_ms();
+int raptor_bored_ms();
 
 int raptor_scale_cu(void) {
     return 560;
@@ -214,10 +227,22 @@ int raptor_pace(int act __attribute__((unused)), int left __attribute__((unused)
     if ((act == 5)) {
     return 66;
     } else {
+    if ((act == 7)) {
+    return ((left < 4) ? 0 : ((left < 12) ? 13 : ((left < 30) ? 26 : 38)));
+    } else {
+    if ((act == 8)) {
+    if ((left < 3)) {
+    return 0;
+    } else {
+    return 60;
+    }
+    } else {
     if ((left < 4)) {
     return 0;
     } else {
     return 18;
+    }
+    }
     }
     }
     }
@@ -483,5 +508,99 @@ int raptor_cold_pct(void) {
 
 int raptor_dead_ms(void) {
     return 15000;
+}
+
+int raptor_roam_first_ms(void) {
+    return 25000;
+}
+
+int raptor_roam_gap_ms(void) {
+    return 80000;
+}
+
+int raptor_roam_pack(int n __attribute__((unused))) {
+    if ((n > 3)) {
+    return 4;
+    } else {
+    return 3;
+    }
+}
+
+int raptor_roam_ms(void) {
+    return 75000;
+}
+
+int raptor_roam_u(int k __attribute__((unused))) {
+    int __case0 __attribute__((unused)) = (k % 5);
+    if ((__case0 == 0)) {
+    return 62;
+    } else {
+    if ((__case0 == 1)) {
+    return 48;
+    } else {
+    if ((__case0 == 2)) {
+    return 74;
+    } else {
+    if ((__case0 == 3)) {
+    return 56;
+    } else {
+    return 88;
+    }
+    }
+    }
+    }
+}
+
+int raptor_roam_deg(int k __attribute__((unused))) {
+    int __case1 __attribute__((unused)) = (k % 4);
+    if ((__case1 == 0)) {
+    return 38;
+    } else {
+    if ((__case1 == 1)) {
+    return 24;
+    } else {
+    if ((__case1 == 2)) {
+    return 62;
+    } else {
+    return 100;
+    }
+    }
+    }
+}
+
+int raptor_notice_u(int how __attribute__((unused))) {
+    if ((how == 0)) {
+    return 15;
+    } else {
+    if ((how == 1)) {
+    return 24;
+    } else {
+    return 20;
+    }
+    }
+}
+
+int raptor_wary_u(int how __attribute__((unused))) {
+    return ((raptor_notice_u(how) * 9) / 5);
+}
+
+int raptor_notice_ms(void) {
+    return 900;
+}
+
+int raptor_prey_u(void) {
+    return 52;
+}
+
+int raptor_prey_ms(void) {
+    return 11000;
+}
+
+int raptor_feed_ms(void) {
+    return 5200;
+}
+
+int raptor_bored_ms(void) {
+    return 40000;
 }
 

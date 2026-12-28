@@ -837,6 +837,7 @@ static void run_down(BigoRun *r, ServerState *s, int k, unsigned now_ms) {
         if (!on) continue;
         int kmh = bigo_cars_kmh(b);
         if (kmh < bigo_ram_min_kmh()) break;
+        if (foe && bigo_raptor_over(r, i, now_ms)) continue;
         float bvx = b->vx, bvz = b->vz, v = sqrtf(bvx * bvx + bvz * bvz);
         c->ram_until_ms[i] = now_ms + (unsigned)bigo_ram_gap_ms() * (i == 0 ? 3u : 1u);
         if (i == 0) {

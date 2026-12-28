@@ -21,6 +21,7 @@
 
 int raptor_pack(int, int); int raptor_most(void); int raptor_hp(int); int raptor_pace(int, int); int raptor_turn(int, int); int raptor_at_once(int); int raptor_clip_ms(int); int raptor_first_ms(void); int raptor_gap_ms(int, int); int raptor_soon_ms(void);
 int raptor_dead_ms(void); int raptor_leap_ms(int); int raptor_station_deg(int); int raptor_part_pct(int); int raptor_leap_bite(int);
+int raptor_roam_first_ms(void); int raptor_roam_gap_ms(void); int raptor_roam_pack(int); int raptor_notice_u(int); int raptor_notice_ms(void);
 
 int g_shankpit_is_server = 0, g_story_cutscene_done = 0, g_story_outro_requested = 0;
 static int fails, checks, say;
@@ -161,6 +162,33 @@ static void obstacles(void) {
     /* behind a wall: they come at the side that is open */
     fresh(-1, 16); YARD(slab(f, &n, 0, 0, -4, 30, 14, 2)); untouched(1); ring(5, 100); h->x = 0; h->z = 0; h->yaw = 180; memset(&W, 0, sizeof W); h->cover.on = COVER_HELD; h->cover.nx = 0; h->cover.nz = 1; int front = 0, all = 0; for (k = 0; k < 1800; k++) { untouched(1); h->shield = 100000; h->vx = h->vz = 0; tick(1); if (H.phase == RAPTORS_STRIKE) for (int i = 0; i < 8; i++) if (H.one[i].state && H.one[i].act != RAPTOR_PEEL) { all++; front += H.one[i].z > -6; } } CHECK(front * 10 > all * 7 && W.hurt > 50, "in cover: %d%% of them on the open side", all ? front * 100 / all : 0); h->cover.on = 0;
 }
+/* STORY: they live here, THE DUCK or no DUCK. They leave you alone, you see them, they are after whoever is slow; come too near, or hurt one, and it is you */
+static int roaming(int ms) { hero()->health = 100; hero()->shield = 100000; int n = 0; while (!(bigo_raptors_alive(&H) && !H.due) && n < ms / 16) { tick(1); n++; } return n * 16; }
+static BigoRaptor *nearest(void) { BigoRaptor *b = NULL; for (int k = 0; k < BIGO_RAPTORS_MAX; k++) if (H.one[k].state == BIGO_RAPTOR_LIVE && (!b || gap(&H.one[k]) < gap(b))) b = &H.one[k]; return b; }
+static void at_home(void) {
+    printf("== STORY: they live here ==\n"); PlayerState *h = hero(); static const int kinds[4] = { 0, 1, 4, 5 };
+    fresh(-1, 21); tick(4000); CHECK(!H.on && !H.roams, "not in ARCADE");
+    fresh(-1, 21); R.story.on = 1; int ms = roaming(60000); CHECK(abs(ms - raptor_roam_first_ms()) < 200 && H.roam && !H.loose && H.roams == 1 && !H.packs && bigo_raptors_alive(&H) == raptor_roam_pack(0), "the first after %d ms, %d of them", ms, bigo_raptors_alive(&H)); CHECK(!strcmp(R.toast, "SOMETHING FAST IS IN THE CITY"), "%s", R.toast);
+    memset(&W, 0, sizeof W); int view = 0, n; float least = 1e9f; for (n = 0; n < 60 * 60; n++) { tick(1); BigoRaptor *d = nearest(); if (!d) break; least = fminf(least, gap(d)); for (int k = 0; k < BIGO_RAPTORS_MAX; k++) if (H.one[k].state && off(&H.one[k]) < 38.0f && gap(&H.one[k]) < 95.0f) { view++; break; } }
+    CHECK(!W.hurt && H.phase == RAPTORS_ROAM && !H.strikes, "a minute, and nobody has bitten you (%d)", W.hurt); CHECK(view > 60 * 15 && least > (float)raptor_notice_u(0), "before your eyes for %.0f s, never nearer than %.0f", view / 62.5f, least);
+    /* then they go, and others come */
+    n = 0; while (bigo_raptors_alive(&H) && n++ < 62 * 60) tick(1); CHECK(!bigo_raptors_alive(&H), "gone after %d s more", n / 62); ms = roaming(100000); CHECK(abs(ms - raptor_roam_gap_ms()) < 400 && H.roams == 2, "others after %d", ms);
+    /* somebody slow */
+    fresh(-1, 22); R.story.on = 1; h->shield = 100000; ring(3, 80); H.roam = 1; H.phase = RAPTORS_NONE; int z = witness_ai_spawn_zombie(&local_state, 30, 0, 60, T); CHECK(z > 0, "somebody"); n = 0; int leapt = 0; while (bigo_run_target_kind(&local_state, z) && n++ < 62 * 40) { tick(1); leapt |= H.mark == z; } CHECK(leapt && !bigo_run_target_kind(&local_state, z), "after %d s they have him", n / 62);
+    int fed = 0; for (int k = 0; k < 300; k++) { tick(1); for (int i = 0; i < 8; i++) fed += H.one[i].state && H.one[i].eats; } CHECK(H.fed == 1 && fed > 100 && !W.hurt, "and stand over him: %d", fed);
+    /* you, too near: a look first */
+    fresh(-1, 23); R.story.on = 1; h->shield = 100000; ring(3, 80); H.roam = 1; H.phase = RAPTORS_NONE; tick(100); int calls_ = 0; BigoRaptor *d = nearest(); h->x = d->x + 20; h->z = d->z; for (n = 0; n < 80; n++) { tick(1); calls_ |= d->wary; } CHECK(calls_ && H.phase == RAPTORS_ROAM, "a look at you, no more");
+    for (n = 0; n < 200; n++) { d = nearest(); h->x = d->x + 11; h->z = d->z; tick(1); } CHECK(H.phase == RAPTORS_ROAM, "stand still, however near, and they go their way");
+    for (n = 0; n < 200 && H.phase == RAPTORS_ROAM; n++) { d = nearest(); h->x = d->x + 10; h->z = d->z; h->vx = 0.6f; tick(1); } CHECK(H.phase != RAPTORS_ROAM && n * 16 > raptor_notice_ms() && !strcmp(R.toast, "THE PACK HAS SEEN YOU"), "nearer, and they come: %d ms, %s", n * 16, R.toast); memset(&W, 0, sizeof W); tick(62 * 25); CHECK(W.hurt > 0, "and bite: %d", W.hurt);
+    /* or one is hurt; or they get nowhere, and give it up */
+    fresh(-1, 24); R.story.on = 1; h->shield = 100000; ring(4, 80); H.roam = 1; H.phase = RAPTORS_NONE; tick(60); d = nearest(); d->hit_part = 1; local_state.players[d->slot].health -= 20; tick(1); CHECK(H.phase != RAPTORS_ROAM, "a shot: %d", H.phase);
+    for (n = 0; n < 62 * 80 && H.phase != RAPTORS_ROAM; n++) { h->state = STATE_ALIVE; h->x += 0.95f; tick(1); R.raptor_hit_ms = 0; } CHECK(H.phase == RAPTORS_ROAM && !strcmp(R.toast, "THEY HAVE LOST INTEREST"), "%d s of running: %s", n / 62, R.toast);
+    /* THE DUCK goes down: from then on they hunt */
+    fresh(-1, 25); R.story.on = 1; R.duck.killed = 1; R.duck.state = BIGO_DUCK_GONE; h->shield = 100000; ms = roaming(60000); CHECK(!H.roam && H.packs == 1 && H.loose, "after him it is a hunt"); tick(62 * 12); CHECK(H.phase != RAPTORS_ROAM, "");
+    /* in four kinds of city */
+    for (int q = 0; q < 4; q++) { fresh(kinds[q], 31u + (unsigned)q); R.story.on = 1; roaming(60000); memset(&W, 0, sizeof W); view = 0; int moved = 0, alive = 0; for (n = 0; n < 62 * 60; n++) { untouched(1); h->shield = 100000; tick(1); int v = 0; for (int k = 0; k < 8; k++) if (H.one[k].state == BIGO_RAPTOR_LIVE) { alive++; moved += H.one[k].v > 9; v |= off(&H.one[k]) < 38.0f && gap(&H.one[k]) < 95.0f; } view += v; }
+        printf("  %-14s in front of you %.0f s of 60, going %d%% of the time, hunting you: %s\n", bigo_city_kind_label(C.kind), view / 62.0f, alive ? moved * 100 / alive : 0, H.phase == RAPTORS_ROAM ? "no" : "yes"); CHECK(view > 62 * 5 && alive && moved * 3 > alive && !W.bad && !W.under && !W.wet && W.wall * 1000 <= alive * 4, "%s: view %d moved %d of %d bad %d under %d wet %d wall %d", bigo_city_kind_label(C.kind), view, moved, alive, W.bad, W.under, W.wet, W.wall); }
+}
 static void city(int runs) {
     printf("== in the city ==\n"); static const int kinds[4] = { 0, 1, 4, 5 };
     for (int q = 0; q < 4; q++) {
@@ -180,6 +208,6 @@ static void city(int runs) {
     }
 }
 int main(int argc, char **argv) {
-    say = argc > 1; (void)argv; setvbuf(stdout, NULL, _IOLBF, 0); bigo_raptors_feel(phys_solid_ray); rules(); when(); hunt(); alone(); obstacles(); city(2);
+    say = argc > 1; (void)argv; setvbuf(stdout, NULL, _IOLBF, 0); bigo_raptors_feel(phys_solid_ray); rules(); when(); hunt(); alone(); obstacles(); at_home(); city(2);
     printf("bigo_raptor_test: %d checks, %d failures\n", checks, fails); return fails != 0;
 }
