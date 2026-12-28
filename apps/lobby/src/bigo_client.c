@@ -2,6 +2,7 @@
 #include "bigo_client.h"
 #include "game_hud.h"
 #include "bigo_story_draw.h"
+#include "bigo_cozy_draw.h"
 #include "bigo_job_draw.h"
 #include "bigo_bodies.h"
 #include "bigo_office_draw.h"
@@ -344,6 +345,7 @@ void bigo_client_draw_world(const BigoRun *r, const BigoCity *c, float hx, float
     glDisable(GL_TEXTURE_2D); glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE);
     glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     float pulse = 0.5f + 0.5f * sinf((float)now_ms * 0.005f);
+    if (r->cozy.on) bigo_cozy_draw_world(r, c, g_draw_state, hx, hy, hz, now_ms);
     bigo_taxi_draw_world(r, c, now_ms); bigo_job_draw_world(r, c, now_ms); bigo_office_draw(r, hx, hy, hz, now_ms); bigo_campus_folk_draw(r, hx, hy, hz, now_ms);
     {   /* SHANKPIT_BIGO_PEOPLESHOW=1..3 (a debug view): people in a row, 17 to the north of where you came to stand, looking at you */
         static const char *show; static int asked; static float px = 1e9f, pz;
@@ -674,6 +676,7 @@ static int near_box(float x, float y, float cx, float y0, float w, float h, floa
 int bigo_client_choice_at(const BigoRun *r, float x, float y) {
     if (!r) return 0;
     if (r->story.on) return bigo_story_choice_at(r, x, y);
+    if (r->cozy.on) { int k = bigo_cozy_menu_at(r, x, y); return k ? 0x31000000 + k : 0; }      /* (cozy_host.h, COZY_TAP) */
     if (r->phase == BIGO_PHASE_DEAD) for (int k = 0; k < 3; k++) if (END_HERE(k) && near_box(x, y, k_end[k].x, END_Y, END_W, END_H, 16.0f, 20.0f)) return k_end[k].key;
     if (r->phase == BIGO_PHASE_DRAFT || r->phase == BIGO_PHASE_OFFER)
         for (int k = 0; k < r->choice_count; k++) if (near_box(x, y, card_x(k), CARD_Y, CARD_W, CARD_H, 16.0f, 24.0f)) return '1' + k;
@@ -692,6 +695,11 @@ static void draw_dig(const BigoRun *r, unsigned now_ms) {
     gh_rect(x + 14.0f, 197.0f + up, 32.0f, 30.0f, k_gold[0], k_gold[1], k_gold[2], 1.0f); gh_text_c("E", x + 30.0f, 203.0f + up, 2.8f, 0.05f, 0.04f, 0.02f); gh_text("DIG", x + 60.0f, 203.0f + up, 2.6f, 1, 1, 1);
 }
 int bigo_client_key_at(const BigoRun *r, float x, float y) {
+    if (r && r->cozy.on) {
+        if (r->phase != BIGO_PHASE_PLAY) return 0; if (bigo_story_prompt_at(x, y, SDL_GetTicks())) return 'e';
+        for (int k = 0; k < 3; k++) if (near_box(x, y, gh_slots_x(3) + (float)k * 54.0f + GH_SLOT * 0.5f, GH_SLOT_Y, GH_SLOT, GH_SLOT, 4.0f, 7.0f)) return "beq"[k];
+        return 0;
+    }
     { int k = bigo_campus_panel_key(r, x, y); if (k) return k; }
     if (r && r->phase == BIGO_PHASE_PLAY && g_campus_at && SDL_GetTicks() - g_campus_at < 250u && bigo_story_prompt_at(x, y, SDL_GetTicks())) return 'e';
     if (r && r->phase == BIGO_PHASE_PLAY && g_dig_at && SDL_GetTicks() - g_dig_at < 250u && x >= 520.0f && x <= 760.0f && y >= RAISE_Y - 10.0f && y <= RAISE_Y + 62.0f) return 'e';
@@ -1047,6 +1055,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
     if (!r) return;
     begin2d();
     int story = r->story.on;
+    if (r->cozy.on) { bigo_cozy_draw_hud(r, c, s, hero, now_ms); end2d(); return; }      /* SNUGPIT has its own */
     if (r->phase == BIGO_PHASE_DRAFT || r->phase == BIGO_PHASE_OFFER) { draw_cards(r, s, now_ms); end2d(); return; }
     if (r->phase == BIGO_PHASE_SHOP) { bigo_story_draw_shop(r, s, now_ms); end2d(); return; }
     if (r->phase == BIGO_PHASE_PLAY) { draw_tags(r, s, now_ms); draw_squad_words(r, s, now_ms); if (!r->taxi.riding) draw_first_sight(r, now_ms); if (g_have_world) { bigo_taxi_draw_hud(r, c, g_wm, g_wp, now_ms); bigo_job_draw_hud(r, c, g_wm, g_wp, now_ms); } }

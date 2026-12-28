@@ -53,6 +53,7 @@ static void open_it(BigoRun *r, ServerState *s, unsigned now) {
     t->dug[t->dug_n++ % most] = t->at; if (t->dug_n >= 2 * most) t->dug_n -= most;      /* (the oldest is forgotten) */
     t->dig_ms = 0; t->on_x = 0; t->chest_ms = now; t->cash = t->gun = 0;
     if (t->map == t->at) t->map = 0;
+    if (r->cozy.on) { bigo_cozy_dug(r, now); bigo_run_fx(r, BIGO_FX_PICKUP, t->cx, t->cy, t->cz, t->cx, t->cy + 20.0f, t->cz, 4.0f, now, 1000u); return; }      /* SNUGPIT: whoever buried it is glad that somebody has it */
     if (r->story.on) {
         t->cash = isle_chest_cash((int)(roll % 100u), t->ring); bigo_story_earn(r, t->cash, now); r->story.did |= BIGO_DID_DUG;
         if ((int)(roll / 100u % 100u) < isle_chest_gun_pct(t->ring)) for (int k = 0; k < story_guns(); k++) {

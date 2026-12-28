@@ -52,12 +52,13 @@
 #include "bigo_barista.h"
 #include "bigo_sea.h"
 #include "bigo_treasure.h"
+#include "bigo_cozy.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-enum { BIGO_PHASE_DRAFT = 0, BIGO_PHASE_PLAY, BIGO_PHASE_OFFER, BIGO_PHASE_DEAD, BIGO_PHASE_SHOP /* STORY: at a counter */ };
+enum { BIGO_PHASE_DRAFT = 0, BIGO_PHASE_PLAY, BIGO_PHASE_OFFER, BIGO_PHASE_DEAD, BIGO_PHASE_SHOP /* STORY: at a counter */, BIGO_PHASE_SNUG /* SNUGPIT: at a bench, a board, in your bag */ };
 enum { BIGO_ULT_FINAL_SPARK = 0, BIGO_ULT_GLACIAL_PRISON, BIGO_ULT_UNBREAKABLE_WILL, BIGO_ULT_REQUIEM, BIGO_ULT_WISH,
        BIGO_ULT_MONSOON, BIGO_ULT_COUNT };
 enum { BIGO_FX_LASER = 1, BIGO_FX_RAIL, BIGO_FX_SHELL, BIGO_FX_BEAM, BIGO_FX_RING, BIGO_FX_FREEZE, BIGO_FX_PICKUP, BIGO_FX_BITE, BIGO_FX_RISE, BIGO_FX_HUSK, BIGO_FX_SHOT, BIGO_FX_RAY, BIGO_FX_SLAM /* a body lands: radius; x1 = its strain */,
@@ -321,6 +322,7 @@ typedef struct BigoRun {
     BigoSea sea;                               /* the water, if this city has any (bigo_sea.h) */
     BigoIsles isles;                           /* the island you are on, and what is buried (bigo_treasure.h) */
     BigoStory story;                           /* STORY (bigo_story.h); .on is 0 in ARCADE */
+    BigoCozy cozy;                             /* SNUGPIT (bigo_cozy.h); .on is 0 in both */
 } BigoRun;
 /* how far the run has got, which is how hard it is */
 static inline int bigo_run_secs(const BigoRun *r, unsigned now_ms) { return r->story.on ? r->story.secs : (int)((now_ms - r->start_ms) / 1000u); }
@@ -483,6 +485,20 @@ void bigo_traffic_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsigned n
 int  bigo_traffic_take(BigoRun *r, ServerState *s, float reach, unsigned now_ms);                  /* F: the slot of the car you may get into now; whoever was in it is out */
 void bigo_traffic_clear(BigoRun *r, ServerState *s);
 int  bigo_story_sleep_to(const ServerState *s);                                                    /* the hour your bed takes you to now */
+
+/* SNUGPIT (bigo_cozy.c). start: like bigo_story_start; 0 = this city has no haven */
+int  bigo_cozy_start(BigoRun *r, ServerState *s, const BigoCity *city, const char *saved, unsigned now_ms);
+int  bigo_cozy_home(const BigoCity *city, BigoIsle *out);                                          /* the island you live on */
+void bigo_cozy_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms, float dt);        /* by bigo_run_tick */
+int  bigo_cozy_use(BigoRun *r, ServerState *s, unsigned now_ms);                                   /* E: 1 if it was for this */
+int  bigo_cozy_kind(BigoRun *r, ServerState *s, unsigned now_ms);                                  /* Q */
+void bigo_cozy_dug(BigoRun *r, unsigned now_ms);                                                   /* by bigo_treasure.c: you have dug it out */
+void bigo_cozy_bag(BigoRun *r, unsigned now_ms);                                                   /* B: opens it, or closes what is open */
+void bigo_cozy_close(BigoRun *r, unsigned now_ms);
+void bigo_cozy_move(BigoRun *r, int by, int page);                                                 /* up and down the lines, from page to page */
+int  bigo_cozy_do(BigoRun *r, ServerState *s, int all, unsigned now_ms);                           /* the line you are on: 1 done, 0 it did not come right, -1 it cannot be */
+int  bigo_cozy_price(const BigoRun *r, int good, int fine);                                        /* what one fetches, where you are now */
+int  bigo_cozy_fav(const BigoRun *r, int made);                                                    /* what is wanted today: 0 something found, 1 something made */
 
 /* the cars. tick is called by bigo_run_tick */
 void bigo_cars_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms);

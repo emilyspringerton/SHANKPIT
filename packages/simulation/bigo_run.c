@@ -1266,6 +1266,23 @@ static void end_run(BigoRun *r, unsigned now_ms) {
     if (r->score > r->best_score) r->best_score = r->score;
 }
 
+/* SNUGPIT: the city, its sea and its cars, and nobody who is after you. What can be hurt is whole again before it knows */
+static void cozy_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms, float dt) {
+    PlayerState *h = &s->players[0]; WitnessCityOrders o; memset(&o, 0, sizeof o);
+    h->health = r->max_hp; if (h->state == STATE_DEAD) h->state = STATE_ALIVE; r->hero_hp_last = h->health;
+    for (int k = 0; k < MAX_BUGGIES; k++) if (r->cars.mine[k] && s->buggies[k].active && s->buggies[k].health > 0) s->buggies[k].health = bigo_cars_hull(&s->buggies[k]);
+    for (int i = 1; i < MAX_CLIENTS; i++) if (is_enemy(s, i)) s->players[i].active = 0;      /* (what the match began with) */
+    witness_ai_set_zombie_target(0); witness_ai_set_noses(NULL); witness_ai_set_target_bonus(0); witness_ai_set_bugs_unleashed(0);
+    bigo_cars_tick(r, s, city, now_ms);
+    bigo_sea_tick(r, s, city, now_ms);
+    bigo_treasure_tick(r, s, city, now_ms);
+    bigo_cozy_tick(r, s, city, now_ms, dt);
+    /* people in the streets, going about it. On the haven there are your neighbours already; the others are quiet islands */
+    o.citizens = r->isles.at || (city && city->isles && h->x > (float)((city->coast + 1) * city->pitch)) ? 0 : story_citizens((int)day_night_clock_phase(&s->story_clock));
+    if (o.citizens > WITNESS_AI_MAX_CITIZENS) o.citizens = WITNESS_AI_MAX_CITIZENS;
+    o.men_hp = 1; o.gap_ms = bigo_men_gap_ms(); witness_ai_set_city_orders(&o);
+}
+
 void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) {
     PlayerState *h = &s->players[0];
     r->now_ms = now_ms;
@@ -1274,6 +1291,7 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
     if (dt > 0.1f) { bigo_throw_wait(r, now_ms - r->last_tick_ms - 100u); dt = 0.1f; }
     r->last_tick_ms = now_ms;
     h->health_max = r->max_hp;   /* what the spray can heals up to */
+    if (r->cozy.on) { cozy_tick(r, s, city, now_ms, dt); return; }
 
     /* the hero's hits since last frame: Unbreakable Will, the Bulwark, the car */
     if (r->hero_hp_last < 0) r->hero_hp_last = h->health;

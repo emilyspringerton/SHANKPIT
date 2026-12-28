@@ -75,3 +75,6 @@ var/labbox/
 # your STORY
 /var/bigo_story.txt
 /var/bigo_story.txt.new
+# SNUGPIT's saved game (apps/lobby/src/cozy_host.h)
+/var/bigo_cozy.txt
+/var/bigo_cozy.txt.new

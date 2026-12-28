@@ -134,7 +134,7 @@ fighter select, plus PARENA's per-slot behaviour test). Quest 13 is repeatable (
 fighter). Seen in the real client under Xvfb; not played on Windows itself.
 
 ## Boot behaviour (2026-10-16, 2026-11-08, 2026-12-21)
-**`./bin/shank_lobby` boots onto a bare menu: STORY** (since 2026-12-24), the open city; **ARCADE** (PLAY until then), a BIG_O run; **RUNS**,
+**`./bin/shank_lobby` boots onto a bare menu: STORY** (since 2026-12-24), the open city; **ARCADE** (PLAY until then), a BIG_O run; **SNUGPIT** (since 2026-12-28), the cozy one; **RUNS**,
 the runs you have played, to watch again; once there is a saved story **NEW STORY**, which asks before it starts over; and the languages
 (it began on 2026-12-21 with "just have 1 button for now play thats all we need just play"). Click one, or the arrow keys and Enter. Esc on the run's death screen comes
 back to it. SETTINGS is a button on it since 2026-12-25. The old menu (QUEUE / STORY / TRAINING / CONSTRUCT, CUSTOMIZE, the LOGIN / APPS corner buttons)
@@ -223,6 +223,19 @@ The same engine, city and fighting as ARCADE below, without the run: no draft, n
   `make test-bigo-story-play`, a player who plays the mission from the bed to the door through the whole game (`make sim-bigo-story-play` for a table).
   `bin/shank_lobby --story-city` goes straight in.
   To look at things: `SHANKPIT_STORY_FRESH=1`, `SHANKPIT_STORY_CASH=dollars`, `SHANKPIT_STORY_HEAT=points`, `SHANKPIT_START_POS=x,y,z,yaw`.
+
+## SNUGPIT: the cozy one (2026-12-28)
+
+Founder: "adding COZYPIT or whatever its called to shankpit native", "taken to the next level with like gatherable trade goods and crafting".
+The haven isle off STORY's city with five neighbours, a garden and nobody bad on it. Press **SNUGPIT** on the menu, or `bin/shank_lobby --snugpit`.
+
+- 84 goods: 33 to gather, mine, fish and grow, 51 to make, in ten trades that you get better at. Sell them, send them off on orders, give them away.
+- Six things to build with the neighbours, from a string of lanterns to a balloon. Nothing can be lost and nobody can be hurt.
+- E does what the prompt says, Q the other thing, B the bag. Saved in `var/bigo_cozy.txt`.
+- The game from GF's `cozy` branch and GoblinFoxDragon's trades, on ARCADE's own `bigo_run_tick`: `packages/simulation/bigo_cozy.c`,
+  `apps/lobby/src/bigo_cozy_draw.c`, `cozy_host.h`; numbers in PARENA `bigo_cozy_rules.prn`; `make test-bigo-cozy`. All of it: `docs2/specs/BIGO_COZY.md`.
+- **Status:** plays from start to end in the headless test, and the village and its menus were looked at in the real client on Windows by script. **Not yet:** played by
+  hand, balanced for people (money has little to go on once the village is built), translated, or tried on a phone. The test ran without sanitizers.
 
 ## BIG_O: an arcade roguelike in an endless generated city (2026-12-21)
 

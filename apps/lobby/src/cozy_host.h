@@ -1,0 +1,84 @@
+/* cozy_host.h -- SNUGPIT in the lobby (included by main.c after STORY's, story_host.h): the save file, starting it, its sounds, its keys. The
+ * game itself is packages/simulation/bigo_cozy.c. The file is lines of text beside STORY's. There is nothing to lose, so there is no "are you
+ * sure": it goes on where it was, in your bed or wherever the morning found you. */
+#ifndef COZY_HOST_H
+#define COZY_HOST_H
+#include "bigo_cozy_draw.h"
+
+#define COZY_FILE "var/bigo_cozy.txt"
+#define COZY_TAP 0x31000000                /* a finger on the open menu, as a key nobody has: + what bigo_cozy_menu_at says */
+static int g_cozy_kept = 1;                /* what is on disk is what there is */
+static int cozy_show(void) { return getenv("SHANKPIT_COZY_FRESH") || getenv("SHANKPIT_COZY_RICH") || getenv("SHANKPIT_COZY_HOUR"); }      /* a debug view: never written over the game you have */
+static int cozy_on(void) { return g_bigo_active && g_bigo.cozy.on; }
+
+static void cozy_keep(void) {
+    static char b[24576]; FILE *f; int n = cozy_on() && !cozy_show() ? bigo_cozy_save(&g_bigo.cozy, &local_state.story_clock, b, (int)sizeof b) : 0;
+    if (n <= 0) return;
+    if (!(f = fopen(COZY_FILE ".new", "wb"))) return;
+    int ok = fwrite(b, 1, (size_t)n, f) == (size_t)n; ok = fclose(f) == 0 && ok;
+    if (ok) { remove(COZY_FILE); ok = rename(COZY_FILE ".new", COZY_FILE) == 0; }      /* (Windows does not rename over a file) */
+    g_cozy_kept = ok;
+}
+/* after lobby_start_bigo_city has put the haven round you */
+static int cozy_begin(unsigned now_ms) {
+    static char b[24576]; int m = 0; PlayerState *hero = &local_state.players[0]; FILE *f = cozy_show() ? NULL : fopen(COZY_FILE, "rb");
+    if (f) { m = (int)fread(b, 1, sizeof b - 1, f); fclose(f); } b[m > 0 ? m : 0] = 0;
+    if (!bigo_cozy_start(&g_bigo, &local_state, &g_bigo_city, m > 0 ? b : NULL, now_ms)) return 0;
+    {   /* debug views: SHANKPIT_START_POS="x,y,z,yaw"; SHANKPIT_COZY_RICH=1..6: that many of the village's projects stand, and there is some of everything */
+        const char *sp = getenv("SHANKPIT_START_POS"), *er = getenv("SHANKPIT_COZY_RICH"), *eh = getenv("SHANKPIT_COZY_HOUR"); float x, y, z, yaw;
+        const char *ea = getenv("SHANKPIT_COZY_AT");      /* =0..6: before that one of the village's spots, looking at it */
+        if (ea && atoi(ea) >= 0 && atoi(ea) < SNUG_SPOTS) { float cx, cz, sx, sy, sz, d; bigo_isle_at(&g_bigo.cozy.home, 0, 0, &cx, &cz); bigo_cozy_spot(&g_bigo.cozy.home, atoi(ea), &sx, &sy, &sz); d = sqrtf((cx - sx) * (cx - sx) + (cz - sz) * (cz - sz)) + 0.01f; hero->x = sx + (cx - sx) / d * 5.0f; hero->z = sz + (cz - sz) / d * 5.0f; hero->y = sy + 0.5f; hero->yaw = atan2f(hero->x - sx, hero->z - sz) * 57.29578f; }
+        if (sp && sscanf(sp, "%f,%f,%f,%f", &x, &y, &z, &yaw) == 4) { hero->x = x; hero->y = y; hero->z = z; hero->yaw = yaw; bigo_city_apply(x, z, 1); }
+        if (er) { BigoCozy *c = &g_bigo.cozy; c->built = atoi(er) < 0 ? 0 : atoi(er) > SNUG_PROJECTS ? SNUG_PROJECTS : atoi(er); c->money = 500; for (int g = 0; g < SNUG_GOODS; g++) c->have[g][0] = g < SNUG_MADE ? 12 : 1; for (int k = 0; k < SNUG_SKILLS; k++) c->skill[k] = 300; for (int i = 0; i < SNUG_FOLK; i++) c->met[i] = 1; }
+        if (eh) day_night_clock_tick(&local_state.story_clock, ((atoi(eh) * 60 - day_night_clock_minute_of_day(&local_state.story_clock)) % 1440 + 1440) % 1440);
+    }
+    hero->current_weapon = wpn_req = WPN_KNIFE; cam_yaw = norm_yaw_deg(hero->yaw); cam_pitch = 0.0f; g_cozy_kept = 0;
+    SDL_Log("SNUGPIT: day %d, $%d, %d projects, home at %.0f %.0f %.0f, %s", g_bigo.cozy.day, g_bigo.cozy.money, g_bigo.cozy.built, hero->x, hero->y, hero->z, m > 0 ? "going on" : "a new one");
+    return 1;
+}
+/* once a frame, after the run's own */
+static void cozy_frame(unsigned now_ms) {
+    static unsigned keep_ms; static int spoke; if (!cozy_on()) return; BigoCozy *c = &g_bigo.cozy; PlayerState *hero = &local_state.players[0];
+    hero->current_weapon = wpn_req = WPN_KNIFE;      /* there is nothing here to point one at */
+    if (c->turned && c->asleep_ms && now_ms - c->asleep_ms < 1700u) { cam_yaw = norm_yaw_deg(hero->yaw); cam_pitch = 0.0f; }
+    switch (c->heard) {
+    case 1: audio_play_tone(523, 60, 0.10f); break;
+    case 2: audio_play_tone(659, 110, 0.13f); audio_play_tone(988, 260, 0.10f); break;
+    case 3: audio_play_tone(262, 150, 0.10f); break;
+    case 4: audio_play_tone(880, 90, 0.18f); audio_play_tone(1175, 180, 0.16f); break;
+    case 5: audio_play_tone(392, 700, 0.09f); audio_play_tone(494, 700, 0.08f); audio_play_tone(587, 900, 0.08f); break;
+    default: break;
+    }
+    c->heard = 0;
+    if (c->speaker && c->words_ms != (unsigned)spoke) { static const int hz[SNUG_FOLK] = { 147, 440, 587, 220, 349 }; spoke = (int)c->words_ms; audio_play_tone(hz[(c->speaker - 1) % SNUG_FOLK], 120, 0.14f); }
+    if (c->keep || now_ms - keep_ms > 15000u) { if (c->keep || !g_paused) cozy_keep(); c->keep = 0; keep_ms = now_ms; }
+}
+/* its keys, before the run's; 1 when it was one of them */
+static int cozy_key(SDL_Keycode k) {
+    unsigned now = SDL_GetTicks(); if (!cozy_on()) return 0;
+    if (g_bigo.phase == BIGO_PHASE_SNUG) {
+        int all = (SDL_GetModState() & KMOD_SHIFT) != 0, tap = k >= COZY_TAP && k < COZY_TAP + 0x1000 ? (int)(k - COZY_TAP) : 0; if (g_paused) return 0;
+        if (tap >= 100) { int to = tap - 100; if (to == g_bigo.cozy.sel) k = SDLK_e; else { bigo_cozy_move(&g_bigo, to - g_bigo.cozy.sel, 0); if (g_bigo.cozy.sel != to) bigo_cozy_move(&g_bigo, to - g_bigo.cozy.sel, 0); return 1; } }
+        else if (tap >= 50) { bigo_cozy_move(&g_bigo, 0, tap - 50 - g_bigo.cozy.page); return 1; }
+        else if (tap) k = tap == BIGO_COZY_AT_DO ? SDLK_e : tap == BIGO_COZY_AT_ALL ? SDLK_r : SDLK_ESCAPE;
+        switch (k) {
+        case SDLK_e: case SDLK_RETURN: case SDLK_KP_ENTER: g_story_e = 1; bigo_cozy_do(&g_bigo, &local_state, all, now); break;
+        case SDLK_r: bigo_cozy_do(&g_bigo, &local_state, 1, now); break;
+        case SDLK_w: case SDLK_UP: bigo_cozy_move(&g_bigo, -1, 0); break;
+        case SDLK_s: case SDLK_DOWN: bigo_cozy_move(&g_bigo, 1, 0); break;
+        case SDLK_a: case SDLK_LEFT: bigo_cozy_move(&g_bigo, 0, -1); break;
+        case SDLK_d: case SDLK_RIGHT: case SDLK_TAB: bigo_cozy_move(&g_bigo, 0, 1); break;
+        case SDLK_ESCAPE: case SDLK_b: case SDLK_f: bigo_cozy_close(&g_bigo, now); break;
+        default: break;
+        }
+        return 1;
+    }
+    if (g_paused || local_state.players[0].in_vehicle) return 0;
+    if (k == SDLK_e) { g_story_e = 1; bigo_cozy_use(&g_bigo, &local_state, now); return 1; }
+    if (k == SDLK_q) { bigo_cozy_kind(&g_bigo, &local_state, now); return 1; }
+    if (k == SDLK_b) { bigo_cozy_bag(&g_bigo, now); return 1; }
+    return 0;
+}
+/* the menu is up, or another city comes: what you had when you left it */
+static void cozy_left(void) { if (!g_cozy_kept || cozy_on()) cozy_keep(); }
+#endif

@@ -1,7 +1,7 @@
 # BIG_O -- the arcade roguelike (2026-12-21): the procedural city (packages/world/bigo_city.c) and the run with its
 # backpack that fires when you do (packages/simulation/bigo_run.c). Sources are on LOBBY_SRC in the Makefile.
 COVER_SRC := packages/simulation/cover.c packages/simulation/cover_rules.c
-BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_campus_life.c packages/simulation/bigo_campus_folk_rules.c packages/simulation/bigo_barista.c packages/simulation/bigo_barista_rules.c packages/goldenband/garm.c packages/goldenband/grl.c packages/simulation/bigo_squad.c packages/simulation/bigo_squad_rules.c packages/simulation/bigo_heli.c packages/simulation/bigo_heli_rules.c packages/simulation/bigo_rig.c packages/simulation/bigo_rig_rules.c packages/simulation/bigo_duck.c packages/simulation/bigo_duck_rules.c packages/simulation/bigo_taxi.c packages/simulation/bigo_office.c packages/simulation/bigo_sea.c packages/simulation/bigo_fleet.c packages/simulation/bigo_treasure.c packages/simulation/taxi_rules.c packages/simulation/bigo_story.c packages/simulation/story_rules.c packages/simulation/bigo_job.c packages/simulation/bigo_counsel.c packages/simulation/bigo_traffic.c packages/simulation/story_jobs.c packages/simulation/sword_rules.c packages/simulation/sword_legend_rules.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_pumps.c packages/simulation/street_car_rules.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
+BIGO_RUN_SRC := packages/simulation/bigo_run.c packages/simulation/bigo_cozy.c packages/simulation/bigo_cozy_rules.c packages/simulation/bigo_cozy_words.c packages/simulation/bigo_campus_life.c packages/simulation/bigo_campus_folk_rules.c packages/simulation/bigo_barista.c packages/simulation/bigo_barista_rules.c packages/goldenband/garm.c packages/goldenband/grl.c packages/simulation/bigo_squad.c packages/simulation/bigo_squad_rules.c packages/simulation/bigo_heli.c packages/simulation/bigo_heli_rules.c packages/simulation/bigo_rig.c packages/simulation/bigo_rig_rules.c packages/simulation/bigo_duck.c packages/simulation/bigo_duck_rules.c packages/simulation/bigo_taxi.c packages/simulation/bigo_office.c packages/simulation/bigo_sea.c packages/simulation/bigo_fleet.c packages/simulation/bigo_treasure.c packages/simulation/taxi_rules.c packages/simulation/bigo_story.c packages/simulation/story_rules.c packages/simulation/bigo_job.c packages/simulation/bigo_counsel.c packages/simulation/bigo_traffic.c packages/simulation/story_jobs.c packages/simulation/sword_rules.c packages/simulation/sword_legend_rules.c packages/simulation/bigo_horde.c packages/simulation/bigo_throw.c packages/simulation/bigo_rivals.c packages/simulation/bigo_rival_rules.c packages/simulation/bigo_cars.c packages/simulation/bigo_pumps.c packages/simulation/street_car_rules.c packages/simulation/bigo_run_rules.c packages/simulation/shield_packs.c
 # Taking cover, shooting from behind it, climbing (cover.c, PARENA cover_rules): a yard of walls, a thousand runs of random keys, a parked car, The Men
 # shooting at somebody behind one. docs2/specs/COVER_AND_CLIMBING.md. Seconds.
 .PHONY: test-cover regen-cover-rules check-cover-rules
@@ -281,6 +281,19 @@ regen-bigo-fleet-rules:
 check-bigo-fleet-rules:
 	scripts/gen_bigo_fleet_rules.sh /tmp/bigo_fleet_rules.regen.c
 	cmp /tmp/bigo_fleet_rules.regen.c packages/simulation/bigo_fleet_rules.c
+
+# SNUGPIT, the cozy mode (bigo_cozy.c, PARENA bigo_cozy_rules + bigo_cozy_words): what the numbers promise, days of it played, the save, that nobody can be hurt
+COZY_SRC = packages/simulation/bigo_cozy_test.c $(filter-out packages/simulation/bigo_story_play_test.c,$(STORY_PLAY_SRC))
+.PHONY: test-bigo-cozy regen-bigo-cozy-rules check-bigo-cozy-rules
+test-bigo-cozy: | $(BIN_DIR)
+	$(CC) -O1 -g -fsanitize=address,undefined -fno-sanitize=alignment -ffp-contract=off -w $(INCLUDES) $(COZY_SRC) -o $(BIN_DIR)/bigo_cozy_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_cozy_test > $(BIN_DIR)/bigo_cozy_test.out; s=$$?; grep -v '^\[' $(BIN_DIR)/bigo_cozy_test.out; exit $$s
+regen-bigo-cozy-rules:
+	scripts/gen_bigo_cozy_rules.sh
+check-bigo-cozy-rules:
+	cp packages/simulation/bigo_cozy_rules.c /tmp/bigo_cozy_rules.was.c && cp packages/simulation/bigo_cozy_words.c /tmp/bigo_cozy_words.was.c
+	scripts/gen_bigo_cozy_rules.sh
+	cmp /tmp/bigo_cozy_rules.was.c packages/simulation/bigo_cozy_rules.c && cmp /tmp/bigo_cozy_words.was.c packages/simulation/bigo_cozy_words.c
 
 # The islands in BIG_O's sea (bigo_isles.c, bigo_treasure.c, PARENA bigo_isle_rules): hundreds of them against the real ground and boxes; landing,
 # digging, the crew, the smuggler, The Men's outpost. docs2/specs/BIGO_ISLANDS.md. `./bin/bigo_isle_test say` lists STORY's.

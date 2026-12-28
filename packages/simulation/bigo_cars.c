@@ -352,6 +352,7 @@ static void blow_up(BigoRun *r, ServerState *s, int k, unsigned now_ms) {
 /* ---- hitting things: speed gone in one tick, and car against car ------------------------------------------------------ */
 static void crash(BigoRun *r, ServerState *s, int k, int kmh, int share) {
     BuggyState *b = &s->buggies[k];
+    if (r->cozy.on) return;      /* SNUGPIT: a bump, and that is all */
     int d = bigo_crash_damage(kmh) * share / 100;
     if (b->boat) d = d * fleet_crash_pct(b->boat) / 100;
     if (r->have[BIGO_CARD_GETAWAY] && b->occupant_player_id == 0) d = d * bigo_getaway_crash_pct() / 100;
@@ -810,7 +811,7 @@ void bigo_cars_show(BigoRun *r, ServerState *s, const BigoCity *city, float x, f
 int story_aside_u(void); int story_aside_kmh(void); int story_aside_cu(void);
 static void aside(BigoRun *r, ServerState *s, int k) {
     const BuggyState *b = &s->buggies[k]; float v = sqrtf(b->vx * b->vx + b->vz * b->vz);
-    if (!r->story.on || b->occupant_player_id != 0 || bigo_cars_kmh(b) < story_aside_kmh()) return;
+    if ((!r->story.on && !r->cozy.on) || b->occupant_player_id != 0 || bigo_cars_kmh(b) < story_aside_kmh()) return;
     float fx = b->vx / v, fz = b->vz / v, out = (float)story_aside_cu() * 0.01f;
     for (int i = 1; i < MAX_CLIENTS; i++) {
         PlayerState *p = &s->players[i]; float dx = p->x - b->x, dz = p->z - b->z, on = dx * fx + dz * fz, side = dz * fx - dx * fz;
@@ -826,6 +827,7 @@ static void run_down(BigoRun *r, ServerState *s, int k, unsigned now_ms) {
     BigoCars *c = &r->cars;
     BuggyState *b = &s->buggies[k];
     int foe = b->occupant_player_id != 0;
+    if (r->cozy.on) return;      /* SNUGPIT: nobody is run down */
     for (int i = foe ? 0 : 1; i < MAX_CLIENTS; i++) {
         PlayerState *p = &s->players[i];
         int kind = i == 0 ? (p->state != STATE_DEAD && p->health > 0 ? 3 : 0) : bigo_run_target_kind(s, i);

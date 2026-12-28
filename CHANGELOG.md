@@ -1,5 +1,11 @@
 ## 2026-12-28
 
+- feat(bigo): **SNUGPIT, a cozy mode, on the menu beside ARCADE** (`--snugpit`). Founder: "adding COZYPIT or whatever its called to shankpit native", "taken to the next level with like gatherable trade goods and crafting etc".
+  - The haven isle with five neighbours, a hut, a garden and six things to build. 84 goods, ten trades, 51 recipes, a counter, orders by boat, presents.
+  - From GF's `cozy` branch and GoblinFoxDragon's gathering and crafting, on ARCADE's own run, islands, boats, shops and HUD.
+  - Nothing can be lost and nobody can be hurt: no weapons, and cars and people take no harm in it. ARCADE and STORY are as they were.
+  - Saved in `var/bigo_cozy.txt`. Rules in PARENA `bigo_cozy_rules.prn`; `make test-bigo-cozy`; `docs2/specs/BIGO_COZY.md`; README section.
+  - Not yet played by hand or on a phone, English only, tested without sanitizers.
 - feat(bigo): **the raptors live in STORY's city from the first day**, without beating THE DUCK first. Founder: "There should be velociraptors in there, but I've never seen them." A pack of three
   trots through the streets across your view, runs down whoever is slow, and stands over him. You it leaves alone: come too near and one stops, calls and looks at you; stand still and it goes its
   way; nearer, or a shot, and it is you they hunt, until they have gone forty seconds without a bite. `docs2/specs/BIGO_RAPTORS.md`, `make test-bigo-raptors`.

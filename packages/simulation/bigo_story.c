@@ -108,6 +108,7 @@ static int shop_here(const BigoCity *city, float x, float y, float z, int *what)
     }
     return 0;
 }
+int bigo_shop_at(const BigoCity *city, float x, float y, float z, int *what) { return shop_here(city, x, y, z, what); }      /* (SNUGPIT sells there) */
 static void stock(BigoRun *r, const ServerState *s) {
     BigoStory *t = &r->story; int n = 0;
     for (int k = 0; k < BIGO_SHELF; k++) t->shelf[k] = -1;
