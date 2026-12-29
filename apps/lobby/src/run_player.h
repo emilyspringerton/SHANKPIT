@@ -151,13 +151,15 @@ static int tape_play_key(SDL_Keycode k) {
     if (k >= SDLK_F2 && k <= SDLK_F5) { if (k != SDLK_F2) g_tape.desk = k != SDLK_F3 || !g_broadcast_on; return 0; }      /* the broadcast cameras with their desk, and the stream: a clip for the trailer */
     if (g_broadcast_on && g_tape.desk && !shift && (k == SDLK_LEFTBRACKET || k == SDLK_RIGHTBRACKET || k == SDLK_TAB || (!g_tape.held && (k == SDLK_COMMA || k == SDLK_PERIOD)))) return 0;
     play_awake();
-    if (k == SDLK_ESCAPE || k == SDLK_BACKSPACE || k == SDLK_AC_BACK) { if (g_play.menu || g_play.list) g_play.menu = g_play.list = 0; else tape_play_stop(); }
+    if (k == SDLK_ESCAPE || k == SDLK_BACKSPACE || k == SDLK_AC_BACK) {
+        if (g_play.menu || g_play.list) { if (pad_menu_kind()) g_play.hover = g_play.menu ? PL_SPEED : PL_CHAPTERS; g_play.menu = g_play.list = 0; }
+        else if (pad_menu_kind() && g_play.hover != PL_NONE && !g_tape.over) g_play.hover = PL_NONE; else tape_play_stop(); }
     else if (k == SDLK_SPACE || k == SDLK_k) play_act(PL_PLAY);
     else if (k == SDLK_j) play_act(PL_BACK);
     else if (k == SDLK_l) play_act(PL_ON);
     else if (shift && (k == SDLK_LEFT || k == SDLK_RIGHT)) play_chapter(k == SDLK_LEFT ? -1 : 1);
     else if (k == SDLK_RETURN || k == SDLK_KP_ENTER) play_act(PL_QUIET);
-    else if (k == SDLK_v) play_act(PL_CHAPTERS);
+    else if (k == SDLK_v) { play_act(PL_CHAPTERS); if (pad_menu_kind()) { int m = bigo_reel_mark_at(g_tape.pos + 1600); g_play.hover = g_play.list ? PL_CHAPTER + (m > 0 ? m : 0) : PL_NONE; } }
     else if (k == SDLK_s) play_act(PL_STAR);
     else if (k == SDLK_LEFT) play_skip(-rp_skip_ms(1), 1);
     else if (k == SDLK_RIGHT) play_skip(rp_skip_ms(1), 1);
@@ -174,6 +176,41 @@ static int tape_play_key(SDL_Keycode k) {
     else if (k == SDLK_n) play_act(PL_NEXT);
     else if (k == SDLK_p) play_run(-1);
     return 1;                                            /* nobody is playing: the rest do nothing */
+}
+/* a controller (pad_rules.prn): the D-pad is the arrows, five seconds back and on, until it goes up or down to the buttons; then a light
+ * goes from one to the next, and A presses it. 1: it was something */
+static int play_pad(int code) {
+    static const int ROW[] = { PL_PREV, PL_PLAY, PL_NEXT, PL_BACK, PL_ON, PL_SOUND, PL_CHAPTERS, PL_CLIP, PL_SPEED, PL_HUD, PL_CAMERA, PL_FULL }, TOP[] = { PL_LEAVE, PL_STAR }, END[] = { PL_END_ALL, PL_AGAIN, PL_END_NEXT };
+    const int d = code == pad_code_up() ? 1 : code == pad_code_down() ? 2 : code == pad_code_left() ? 3 : code == pad_code_right() ? 4 : 0, n_row = (int)(sizeof ROW / sizeof *ROW); int h = g_play.hover, at = -1;
+    if (code == pad_code_chapter_back() || code == pad_code_chapter_on()) { play_awake(); play_chapter(code == pad_code_chapter_on() ? 1 : -1); return 1; }
+    if (code == pad_code_take()) {
+        if (h == PL_NONE || h == PL_PICTURE || h == PL_BAR || !play_shown()) play_act(g_tape.over ? PL_AGAIN : PL_PLAY); else play_act(h);
+        if (h >= PL_CHAPTER) g_play.hover = PL_CHAPTERS; else if (h >= PL_RATE) g_play.hover = PL_SPEED;
+        if (g_play.menu) g_play.hover = PL_RATE + g_tape.speed;
+        if (g_play.list) { int k = bigo_reel_mark_at(g_tape.pos + 1600); g_play.hover = PL_CHAPTER + (k > 0 ? k : 0); }
+        return 1;
+    }
+    if (!d) return 0;
+    const int seen = play_shown(); play_awake(); if (!seen) h = g_play.hover = PL_NONE;      /* they had gone away: the light went with them */
+    if (g_play.menu) { at = h >= PL_RATE && h < PL_CHAPTER ? h - PL_RATE : g_tape.speed; if (d == 1 && at + 1 < rp_speeds()) at++; if (d == 2 && at > 0) at--; g_play.hover = PL_RATE + at; return 1; }
+    if (g_play.list) {
+        at = h >= PL_CHAPTER ? h - PL_CHAPTER : 0; if (d == 1 && at > 0) at--; if (d == 2 && at + 1 < bigo_reel()->marks) at++; g_play.hover = PL_CHAPTER + at;
+        if ((float)at < g_play.list_at) play_list_to((float)at); if ((float)at > g_play.list_at + (float)(play_list_rows() - 1)) play_list_to((float)(at - play_list_rows() + 1)); return 1;
+    }
+    if (g_tape.over) {
+        const int last = runs_beside(1) < 0 ? 1 : 2; for (int i = 0; i < 3; i++) if (h == END[i]) at = i;
+        at = at < 0 ? 1 : d == 3 ? at - 1 : d == 4 ? at + 1 : at; g_play.hover = END[at < 0 ? 0 : at > last ? last : at]; return 1;
+    }
+    for (int i = 0; i < n_row; i++) if (h == ROW[i]) at = i;
+    const int top = h == TOP[0] || h == TOP[1];
+    if (at < 0 && !top) {      /* on nothing: the arrows, or to the buttons; when they have gone away the first press only brings them back */
+        if (d >= 3) play_skip(d == 3 ? -rp_skip_ms(1) : rp_skip_ms(1), 1); else if (seen) g_play.hover = d == 2 ? PL_PLAY : PL_LEAVE;
+        return 1;
+    }
+    if (top) { g_play.hover = d == 2 ? PL_NONE : d == 3 ? PL_LEAVE : d == 4 ? PL_STAR : h; return 1; }
+    if (d == 1) { g_play.hover = PL_NONE; return 1; }
+    for (int i = 0; i < n_row && d > 2; i++) { at = (at + (d == 4 ? 1 : n_row - 1)) % n_row; if (ROW[at] == PL_CHAPTERS ? g_play.name_w > 0.0f : play_x(ROW[at]) > 0.0f) break; }
+    g_play.hover = ROW[at]; return 1;
 }
 static void play_down(float x, float y, int touch) {
     g_play.touch = touch; g_play.down = 1; g_play.moved = 0; g_play.x0 = g_play.mx = x; g_play.y0 = g_play.my = y; g_play.down_ms = SDL_GetTicks();
@@ -377,8 +414,8 @@ static void play_end(void) {
 static void play_tips(void) {
     if (g_play.touch || g_play.menu || g_play.list || g_tape.drag) return;
     const char *s = NULL; char b[160]; const int day = g_runs.tab == RUNS_STORY;
-    if (g_play.hover == PL_CHAPTERS) { snprintf(b, sizeof b, "%s   V", tr("CHAPTERS")); play_tip(b, g_play.name_x + g_play.name_w * 0.5f, PL_BAR_Y + 26.0f); return; }
-    if (g_play.hover == PL_STAR) { snprintf(b, sizeof b, "%s   S", tr(g_runs.n && RUN_AT(g_runs.sel)->kept ? "KEPT: IT IS NEVER CLEARED AWAY" : "KEEP THIS ONE")); play_tip(b, PL_STAR_X, 606.0f); return; }
+    if (g_play.hover == PL_CHAPTERS) { snprintf(b, sizeof b, "%s   %s", tr("CHAPTERS"), pad_or(3, "V")); play_tip(b, g_play.name_x + g_play.name_w * 0.5f, PL_BAR_Y + 26.0f); return; }
+    if (g_play.hover == PL_STAR) { snprintf(b, sizeof b, "%s%s", tr(g_runs.n && RUN_AT(g_runs.sel)->kept ? "KEPT: IT IS NEVER CLEARED AWAY" : "KEEP THIS ONE"), pad_menu_kind() ? "" : "   S"); play_tip(b, PL_STAR_X, 606.0f); return; }
     switch (g_play.hover) {
     case PL_PREV: s = day ? "FROM THE START, OR WHAT CAME BEFORE" : "FROM THE START, OR THE RUN BEFORE"; break; case PL_NEXT: s = day ? "WHAT CAME NEXT" : "NEXT RUN"; break;
     case PL_SOUND: s = "SOUND"; break; case PL_SPEED: s = "SPEED"; break; case PL_HUD: s = "THE GAME'S OWN SCREEN"; break; case PL_CAMERA: s = "CAMERA"; break;
@@ -388,6 +425,7 @@ static void play_tips(void) {
     static const struct { int el; const char *key; } KEY[] = { { PL_PREV, "P" }, { PL_NEXT, "N" }, { PL_SOUND, "M" }, { PL_SPEED, "< >" }, { PL_HUD, "H" }, { PL_CAMERA, "C" }, { PL_CLIP, "F2" }, { PL_FULL, "F" } };
     if (play_x(g_play.hover) <= 0.0f) return;
     const char *key = ""; for (unsigned i = 0; i < sizeof KEY / sizeof *KEY; i++) if (KEY[i].el == g_play.hover) key = KEY[i].key;
+    if (pad_menu_kind()) key = g_play.hover == PL_SOUND ? pad_sign(7) : g_play.hover == PL_CAMERA ? pad_sign(8) : g_play.hover == PL_HUD ? pad_sign(4) : "";
     snprintf(b, sizeof b, "%s   %s", tr(s), key); play_tip(b, play_x(g_play.hover), PL_BAR_Y + 26.0f);
 }
 static void play_list_draw(void) {
@@ -410,6 +448,7 @@ static void play_quiet_draw(unsigned now) {
     rv_rect(x, y, w, PL_QUIET_H, 0.03f, 0.035f, 0.05f, (hot ? 0.95f : 0.78f) * a); rv_rect(x, y, 3.0f, PL_QUIET_H, 0.75f, 0.80f, 0.88f, a * (hot ? 1.0f : 0.6f));
     float u = rv_text(tr("SKIP THE QUIET"), x + 18.0f, y + PL_QUIET_H * 0.5f, 2.3f, -1, 1, 1, 1, a * (hot ? 1.0f : 0.9f));
     rv_text(rv_time(g_play.quiet_to - g_tape.pos, b, (int)sizeof b), x + 18.0f + u + 14.0f, y + PL_QUIET_H * 0.5f, 2.0f, -1, 0.60f, 0.68f, 0.78f, a);
+    if (pad_menu_kind()) rv_text(pad_sign(2), x - 20.0f, y + PL_QUIET_H * 0.5f, 2.4f, 0, 1, 1, 1, a);
     glColor4f(1, 1, 1, a * 0.9f); for (int i = 0; i < 2; i++) rv_tri(x + w - 36.0f + 11.0f * (float)i, y + PL_QUIET_H * 0.5f - 7.0f, x + w - 36.0f + 11.0f * (float)i, y + PL_QUIET_H * 0.5f + 7.0f, x + w - 26.0f + 11.0f * (float)i, y + PL_QUIET_H * 0.5f);
 }
 /* over everything, once a frame; also what the sound does, and the picture under a finger on the bar */

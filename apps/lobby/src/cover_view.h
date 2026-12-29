@@ -78,6 +78,7 @@ static void cover_heard(const PlayerState *p, float yaw) {
 
 /* ---- on the screen ----------------------------------------------------------------------------------------------------------------------------------- */
 static const char *cover_key_name(void) {
+    if (pad_menu_kind()) return pad_sign(9);
     int key = kb_host_get(KB_COVER, 1); const char *s = key ? SDL_GetScancodeName((SDL_Scancode)kb_key_scan(key)) : ""; return s && s[0] ? s : "C";
 }
 /* the button for it on glass, and the prompt everywhere: a shield with the way in, or the way out */

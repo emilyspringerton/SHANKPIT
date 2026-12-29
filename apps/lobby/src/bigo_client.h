@@ -26,6 +26,7 @@ extern int bigo_client_unread;              /* messages on your phone that you h
 extern const char *bigo_client_shield_note;
 extern unsigned bigo_client_scent_ms;
 extern int bigo_client_touch;             /* 1: fingers, not keys; 2: and a run is being watched, there is nothing to press */
+int bigo_client_choices(const BigoRun *r, int *keys, int most, int *at);      /* what bigo_client_choice_at can say, in order, for a controller; and in a lift its storeys. at: where you are */
 extern int bigo_client_can_watch;         /* the run that has just ended is on tape: V plays it */
 extern int bigo_client_key_held;          /* the key of what a finger is on ('1', 'q'), 0 none */
 

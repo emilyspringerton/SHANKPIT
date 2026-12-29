@@ -106,6 +106,13 @@ int abh_scroll(int delta, int current_weapon, int *wpn_req) {
     return 0;
 }
 
+int abh_next_weapon(int delta, int current_weapon) {
+    int slot = delta < 0 ? 1 : AB_SLOTS;
+    for (int i = 1; i <= AB_SLOTS; i++) { int a = abh_resolve(1, i); if (ab_kind_of(a) == AB_KIND_WEAPON && ab_id_of(a) == current_weapon) { slot = i; break; } }
+    for (int i = 0; i < AB_SLOTS; i++) { slot = ab_cycle_slot(slot, delta < 0 ? -1 : 1); int a = abh_resolve(1, slot); if (a != 0 && ab_kind_of(a) == AB_KIND_WEAPON) return ab_id_of(a); }
+    return -1;
+}
+
 #define BAR_SLOT_W 52.0f
 #define BAR_GAP 4.0f
 #define BAR_Y 10.0f

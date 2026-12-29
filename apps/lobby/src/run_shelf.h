@@ -339,10 +339,11 @@ static void runs_row_draw(int k) {
             snprintf(s, sizeof s, "%d KILLS", t->kills); rv_text(tr(s), tx + used + 26.0f, y + 22.0f, 2.4f, -1, 0.92f, 0.95f, 1.0f, 1);
         }
     }
-    if (g_runs.bin == k) { const char *q = tr("DELETE"); int over = g_runs.hot == RUNS_BIN + k; rv_rect(RUNS_BIN_X - 150.0f, y, 216.0f, h, over ? 0.86f : 0.70f, 0.13f, 0.12f, 1); glColor4f(1, 1, 1, 1); runs_bin_draw(RUNS_BIN_X + 32.0f, y + h * 0.5f, 1.0f); rv_text(q, RUNS_BIN_X - 58.0f, y + h * 0.5f, lang_fit(q, 3.0f, 150.0f), 0, 1, 1, 1, 1); return; }
+    if (g_runs.bin == k) { const char *q = tr("DELETE"); int over = g_runs.hot == RUNS_BIN + k; rv_rect(RUNS_BIN_X - 150.0f, y, 216.0f, h, over ? 0.86f : 0.70f, 0.13f, 0.12f, 1); glColor4f(1, 1, 1, 1); runs_bin_draw(RUNS_BIN_X + 32.0f, y + h * 0.5f, 1.0f); rv_text(q, RUNS_BIN_X - 58.0f, y + h * 0.5f, lang_fit(q, 3.0f, 150.0f), 0, 1, 1, 1, 1); if (pad_menu_kind()) rv_text(pad_sign(3), RUNS_BIN_X - 58.0f, y + 20.0f, 2.2f, 0, 1, 1, 1, 1); return; }
     if (t->day > 0) { if (t->earned > 0) { s[0] = '+'; run_dollars(t->earned, s + 1, (int)sizeof s - 1); rv_text(s, right, y + 47.0f, 3.2f, 1, 0.45f, 0.92f, 0.45f, 1); rv_text(tr("EARNED"), right, y + 22.0f, 1.7f, 1, 0.36f, 0.58f, 0.40f, 1); } }
     else if (t->ms >= 0) { snprintf(s, sizeof s, "%d", t->score); rv_text(s, right, y + 64.0f, 4.2f, 1, 1.0f, 0.85f, 0.3f, 1); rv_text(tr("SCORE"), right, y + 34.0f, 1.8f, 1, 0.62f, 0.56f, 0.34f, 1); }
     int over = g_runs.hot == RUNS_STAR + k; float sy = t->kept ? y + h * 0.5f : y + h * 0.73f;
+    if (pad_menu_kind() && k == g_runs.sel) { rv_text(pad_sign(2), RUNS_BIN_X + 4.0f, sy, 2.0f, 0, 1, 1, 1, 1); if (!t->kept) rv_text(pad_sign(3), RUNS_BIN_X + 4.0f, y + h * 0.27f, 2.0f, 0, 1, 1, 1, 1); }      /* a controller's X and Y */
     if (t->kept) glColor4f(1.0f, 0.82f, 0.2f, 1); else glColor4f(over ? 1.0f : 0.34f, over ? 0.82f : 0.40f, over ? 0.3f : 0.48f, 1);
     run_star_draw(RUNS_BIN_X + 32.0f, sy, 13.0f, t->kept);
     if (!t->kept) { over = g_runs.hot == RUNS_BIN + k; glColor4f(over ? 1.0f : 0.34f, over ? 0.40f : 0.40f, over ? 0.36f : 0.48f, 1); runs_bin_draw(RUNS_BIN_X + 32.0f, y + h * 0.27f, 0.86f); }
@@ -370,6 +371,7 @@ static void draw_runs(void) {
         rv_text(q, at, 673.0f, size, -1, l, l, l, 1); if (g_runs.count[i]) rv_text(c, at + tw, 670.0f, 1.8f, 1, l * 0.62f, l * 0.72f, l * 0.84f, 1);
         rv_rect(x + 10.0f, 648.0f, RUNS_TAB_W - 20.0f, on ? 3.5f : 1.0f, on ? 1.0f : 0.30f, on ? 0.82f : 0.35f, on ? 0.25f : 0.42f, 1);
     }
+    if (pad_menu_kind()) { rv_text(pad_sign(1), 50.0f, 672.0f, 2.2f, 0, 1, 1, 1, 1); rv_text(pad_sign(9), runs_tab_x(0) - 13.0f, 673.0f, 2.2f, 0, 1, 1, 1, 1); rv_text(pad_sign(10), runs_tab_x(1) + RUNS_TAB_W + 8.0f, 673.0f, 2.2f, 0, 1, 1, 1, 1); if (g_runs.n > 1) rv_text(pad_sign(PAD_SIGN_SIDES), runs_sort_x(0) - 24.0f, 672.0f, 2.2f, 0, 1, 1, 1, 1); }
     double mb = 0; for (int i = 0; i < g_runs.n; i++) mb += (double)RUN_AT(i)->bytes / 1048576.0;
     if (g_runs.msg && now - g_runs.msg_ms > 6000u) g_runs.msg = NULL;
     const int good = g_runs.msg && g_runs.n && RUN_AT(g_runs.sel)->kept; char kept_[64] = ""; int k_ = 0; for (int i = 0; i < g_runs.n; i++) k_ += RUN_AT(i)->kept;

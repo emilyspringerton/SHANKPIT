@@ -16,7 +16,7 @@ for f in $(make -s print-lobby-src) apps/lobby/src/android_touch.c apps/lobby/sr
 done
 [ "$n" -gt 0 ] || { echo "nothing compiled: where are the SDL2 headers?"; exit 2; }
 nm -u "$tmp"/*.o | grep -oE '\bSDL_[A-Za-z0-9_]+' | sort -u > "$tmp/used"
-grep -oE '\bSDL_[A-Za-z0-9_]+ *\(' android-og/native/og_sdl.c | tr -d ' (' | sort -u > "$tmp/have"
+grep -ohE '\bSDL_[A-Za-z0-9_]+ *\(' android-og/native/og_sdl.c android-og/native/og_pad.h | tr -d ' (' | sort -u > "$tmp/have"
 missing=$(comm -23 "$tmp/used" "$tmp/have")
 echo "$(wc -l < "$tmp/used") SDL calls in $n files${skipped:+ (did not compile here:$skipped)}"
 [ -z "$missing" ] || { echo "not in og_sdl.c:"; echo "$missing"; exit 1; }

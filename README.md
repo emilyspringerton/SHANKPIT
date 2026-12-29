@@ -674,6 +674,10 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   holds it. Another lives in the sea of OLD PORT and of STORY's city: a fin round you, then nothing, then it has you. In THE CRATER, in STORY too, a scientist sits
   on the rock and two go round him. In ARCADE the bot of `make sim-bigo` meets them; no person has yet. `make test-bigo-shark`.
 
+  **With a controller (2026-12-29)**, founder: "can we work on making all the menues and the cards etc work with the controller? especially the D pad" (`docs2/specs/CONTROLLER.md`):
+  the D-pad moves a light over every menu, card, shelf, lift and replay control, A takes, B goes back, and what the screen says names the controller's own buttons. In play it has the
+  guns, the ultimate and the scent. Tried with a virtual controller through all of them; not yet with a real one. `make test-pad-menu`.
+
   **Raptors (2026-12-25)**, founder: "add velociraptor enemies that start spawning after you defeat duck / they should be coordinated high speed pack hunters"
   (`docs2/specs/BIGO_RAPTORS.md`): one of THE DUCK's eggs was not a dragon's. A pack comes up all round you, one of them shows itself in front, and the ones you
   are not looking at go for you together, at 60 to 70 units a second to your 42. Over cars and barriers without slowing down, up the wall if you are on a roof; kill one

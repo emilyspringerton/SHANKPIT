@@ -11,7 +11,7 @@
  * The activity is the framework's android.app.NativeActivity (android:hasCode="false"): no Java in the APK at all.
  * The lobby source is unchanged; it still includes the real SDL2 headers for types and constants.
  *
- * Deliberate limits (see android-og/README.md): no game controllers (always 0 pads), no clipboard, text input is hardware/IME
+ * Deliberate limits (see android-og/README.md): one game controller (og_pad.h), no clipboard, text input is hardware/IME
  * key events only, the navigation bar stays visible (hiding it needs a UI-thread Java call). OS glue, not a core dep: plain C,
  * per the PARENA-first rule's "not a license to reimplement the OS" clause. */
 #define SDL_MAIN_HANDLED
@@ -358,8 +358,14 @@ static void finger(Uint32 type, int32_t id, float px, float py, float pressure) 
     else if (id == g_mouse_finger && type == SDL_FINGERMOTION) mouse_emul(SDL_MOUSEMOTION, px, py);
     else if (id == g_mouse_finger && type == SDL_FINGERUP) { mouse_emul(SDL_MOUSEBUTTONUP, px, py); g_mouse_finger = -1; }
 }
+#include "og_pad.h"      /* a game controller */
 static int32_t on_input(struct android_app *app, AInputEvent *ev) {
     (void)app;
+    const int32_t source = AInputEvent_getSource(ev), device = AInputEvent_getDeviceId(ev);
+    if (AInputEvent_getType(ev) == AINPUT_EVENT_TYPE_MOTION && og_pad_source(source)) {
+        float v[OG_PAD_AXES]; for (int i = 0; i < OG_PAD_AXES; i++) v[i] = AMotionEvent_getAxisValue(ev, OG_PAD_AXIS[i], 0);
+        og_pad_axes(device, v); return 1;
+    }
     if (AInputEvent_getType(ev) == AINPUT_EVENT_TYPE_MOTION) {
         int32_t a = AMotionEvent_getAction(ev), act = a & AMOTION_EVENT_ACTION_MASK;
         size_t idx = (size_t)((a & AMOTION_EVENT_ACTION_POINTER_INDEX_MASK) >> AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT);
@@ -384,6 +390,7 @@ static int32_t on_input(struct android_app *app, AInputEvent *ev) {
     }
     if (AInputEvent_getType(ev) == AINPUT_EVENT_TYPE_KEY) {
         int32_t kc = AKeyEvent_getKeyCode(ev), ka = AKeyEvent_getAction(ev);
+        if ((ka == AKEY_EVENT_ACTION_DOWN || ka == AKEY_EVENT_ACTION_UP) && og_pad_key(device, source, kc, ka == AKEY_EVENT_ACTION_DOWN)) return 1;
         SDL_Scancode sc = scancode_of(kc);
         if (sc == SDL_SCANCODE_UNKNOWN) return 0;   /* back, volume, power...: the system's */
         if (ka != AKEY_EVENT_ACTION_DOWN && ka != AKEY_EVENT_ACTION_UP) return 1;
@@ -423,7 +430,7 @@ static void on_cmd(struct android_app *app, int32_t cmd) {
     case APP_CMD_TERM_WINDOW: drop_surface(); break;
     case APP_CMD_GAINED_FOCUS: push_window_event(SDL_WINDOWEVENT_FOCUS_GAINED, 0, 0); break;
     case APP_CMD_LOST_FOCUS:
-        memset(g_keys, 0, sizeof g_keys); g_mod = KMOD_NONE;
+        memset(g_keys, 0, sizeof g_keys); g_mod = KMOD_NONE; og_pad_rest();
         push_window_event(SDL_WINDOWEVENT_FOCUS_LOST, 0, 0); break;
     case APP_CMD_PAUSE: if (g_stream && g_audio_playing) AAudioStream_requestPause(g_stream); break;
     case APP_CMD_RESUME: if (g_stream && g_audio_playing) AAudioStream_requestStart(g_stream); break;
@@ -594,16 +601,6 @@ int SDL_QueueAudio(SDL_AudioDeviceID d, const void *data, Uint32 len) { (void)d;
 void SDL_ClearQueuedAudio(SDL_AudioDeviceID d) { (void)d; }
 Uint32 SDL_GetQueuedAudioSize(SDL_AudioDeviceID d) { (void)d; return 0; }
 void SDL_CloseAudioDevice(SDL_AudioDeviceID d) { (void)d; if (g_stream) { AAudioStream_close(g_stream); g_stream = NULL; g_audio_playing = 0; } }
-
-/* ---- game controllers: none on this build ------------------------------------------------------------------------- */
-int SDL_NumJoysticks(void) { return 0; }
-SDL_bool SDL_IsGameController(int i) { (void)i; return SDL_FALSE; }
-SDL_GameController *SDL_GameControllerOpen(int i) { (void)i; SDL_SetError("no game controllers on the no-Java build"); return NULL; }
-void SDL_GameControllerClose(SDL_GameController *g) { (void)g; }
-Uint8 SDL_GameControllerGetButton(SDL_GameController *g, SDL_GameControllerButton b) { (void)g; (void)b; return 0; }
-Sint16 SDL_GameControllerGetAxis(SDL_GameController *g, SDL_GameControllerAxis a) { (void)g; (void)a; return 0; }
-SDL_Joystick *SDL_GameControllerGetJoystick(SDL_GameController *g) { (void)g; return NULL; }
-SDL_JoystickID SDL_JoystickInstanceID(SDL_Joystick *j) { (void)j; return -1; }
 
 void SDL_Quit(void) {
     SDL_CloseAudioDevice(2);

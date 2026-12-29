@@ -217,11 +217,13 @@ float lang_pixel(float size) {
     float k = (float)sheet_pixel(g_sheet) * 0.001f * size, least = (float)sheet_least(g_sheet) * 0.001f;
     return k >= least ? k : size >= TINY ? least : least * size / TINY;
 }
+/* cells of a letter that is on no sheet; a controller's button is one too (apps/lobby/src/pad_menu.h: U+E000 to U+E01F), and round */
+static int cells_of(unsigned c) { return c == 0x200B ? 0 : c >= 0xE000u && c <= 0xE01Fu ? 12 : 6; }
 float lang_width(const char *s, float size) {
     int cells = 0, wide = 0;
     while (s && *s) {
         const LangGlyph *g = lang_glyph(&s);
-        if (g) wide += g->adv; else if (lang_next(&s) != 0x200B) cells += 6;
+        if (g) wide += g->adv; else cells += cells_of(lang_next(&s));
     }
     return (float)cells * size + (float)wide * lang_pixel(size);
 }
@@ -243,7 +245,7 @@ const char *lang_line(const char *s, float size, float w, const char **next) {
         if (!g) p = q;
         if (c == ' ' || c == 0x200B) { if (prev != ' ' || !end) end = at; more = p; }
         else {
-            float a = g ? (float)g->adv * px : 6.0f * size;
+            float a = g ? (float)g->adv * px : (float)cells_of((unsigned)c) * size;
             if (at > s && break_between(prev, c)) { end = at; more = at; }
             if (x + a > w + size) {                     /* the last blank of a letter may hang over */
                 if (!end || end == s) end = more = at > s ? at : p;

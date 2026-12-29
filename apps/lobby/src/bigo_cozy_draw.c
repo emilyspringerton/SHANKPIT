@@ -3,6 +3,7 @@
  * The neighbours, the garden and what the village gets are GF's (gf/cozy/cz_show.prn, the cozy branch), box for box where they could be. The
  * goods are 84 things in two dozen shapes, each in its own colour (PARENA's), and the same model lies on the sand, bobs over a neighbour's head
  * and is the picture in the menus. The HUD is made of game_hud.h's parts, like ARCADE's and STORY's. */
+#include "pad_menu.h"
 #include "bigo_cozy_draw.h"
 #include "bigo_story_draw.h"
 #include "bigo_client.h"
@@ -346,7 +347,8 @@ static void hit(float x, float y, float w, float h, int is) { if (g_hits < 64) {
 int bigo_cozy_menu_at(const BigoRun *r, float x, float y) { if (r->phase == BIGO_PHASE_SNUG) for (int k = g_hits - 1; k >= 0; k--) if (x >= g_hit[k].x && x <= g_hit[k].x + g_hit[k].w && y >= g_hit[k].y && y <= g_hit[k].y + g_hit[k].h) return g_hit[k].is; return BIGO_COZY_AT_NOTHING; }
 static void button(float x, float y, float w, const char *key, const char *says, int is, int can) {
     const float k = can ? 1.0f : 0.45f; const float h = bigo_client_touch ? 40.0f : 30.0f; gh_rect(x, y, w, h, 0.17f, 0.14f, 0.11f, 0.95f); float tx = x + 10.0f;
-    if (!bigo_client_touch) { float kw = gh_text_w(key, 1.9f) + 12.0f; gh_rect(x + 5, y + 4, kw, 22, GOLD[0] * k, GOLD[1] * k, GOLD[2] * k, 1); gh_text(key, x + 11, y + 9, 1.9f, 0.06f, 0.04f, 0.02f); tx = x + kw + 13.0f; }
+    if (pad_menu_kind()) { gh_text(pad_sign(is == BIGO_COZY_AT_DO ? 0 : is == BIGO_COZY_AT_ALL ? 2 : 1), x + 6, y + h * 0.5f - 7.0f, 1.9f, 1, 1, 1); tx = x + 36.0f; }
+    else if (!bigo_client_touch) { float kw = gh_text_w(key, 1.9f) + 12.0f; gh_rect(x + 5, y + 4, kw, 22, GOLD[0] * k, GOLD[1] * k, GOLD[2] * k, 1); gh_text(key, x + 11, y + 9, 1.9f, 0.06f, 0.04f, 0.02f); tx = x + kw + 13.0f; }
     gh_text(says, tx, y + h * 0.5f - 6.0f, gh_fit(says, 1.9f, w - (tx - x) - 6.0f), INK[0] * k, INK[1] * k, INK[2] * k); hit(x, y, w, h, is);
 }
 static void draw_menu(const BigoRun *r, const ServerState *s, unsigned now) {
@@ -391,7 +393,8 @@ static void draw_menu(const BigoRun *r, const ServerState *s, unsigned now) {
     /* what the keys do */
     static const char *const DO[7] = { "", "MAKE", "MAKE", "SELL", "SEND IT", "GIVE ONE", "USE" }; const int buy = c->menu == SNUG_MENU_COUNTER && c->page, reads = c->menu == SNUG_MENU_BAG && c->page; float bx = X + 18; const float by = Y + 14;
     if (n > 0 && !reads) { const int can = bench_ ? !q.fine && bigo_cozy_can(c, q.id) > 0 : c->menu == SNUG_MENU_BAG ? snug_use(q.id) != 0 : 1; button(bx, by, 150, "E", buy ? "BUY" : DO[c->menu], BIGO_COZY_AT_DO, can); bx += 158; if (c->menu != SNUG_MENU_ORDERS && c->menu != SNUG_MENU_BAG) { button(bx, by, 150, "R", buy ? "FIVE" : "ALL OF IT", BIGO_COZY_AT_ALL, can); bx += 158; } }
-    button(X + W - 168, by, 150, "ESC", "CLOSE", BIGO_COZY_AT_CLOSE, 1); if (!bigo_client_touch) TXT(pages > 1 ? "W S: UP AND DOWN    A D: PAGES" : "W S: UP AND DOWN", X + 346, by + 9, 1.6f, DIM);
+    button(X + W - 168, by, 150, "ESC", "CLOSE", BIGO_COZY_AT_CLOSE, 1); if (pad_menu_kind()) { snprintf(b, sizeof b, "%s%s%s%s", pad_sign(PAD_SIGN_HEIGHT), pages > 1 ? "   " : "", pages > 1 ? pad_sign(PAD_SIGN_SIDES) : "", ""); TXT(b, X + 346, by + 8, 1.9f, INK); }
+    else if (!bigo_client_touch) TXT(pages > 1 ? "W S: UP AND DOWN    A D: PAGES" : "W S: UP AND DOWN", X + 346, by + 9, 1.6f, DIM);
 }
 
 static void track(const BigoRun *r) {      /* down the right: who wants what, what the village is at, the board */
@@ -441,7 +444,7 @@ void bigo_cozy_draw_hud(const BigoRun *r, const BigoCity *city, const ServerStat
     if (c->speaker && now < c->words_until) { const float w = 620, x = 640 - w * 0.5f; const int n = (int)(gh_text_w(c->words, 1.9f) / (w - 60.0f)) + 1; const float h = 50.0f + 23.0f * (float)(n > 3 ? 4 : n), y = bigo_client_touch ? 306 : 218; gh_panel(x, y, w, h); gh_rect(x + 3, y + 3, w - 6, h - 6, 0.13f, 0.10f, 0.08f, 0.75f); TXT(snug_folk_name(c->speaker - 1), x + 20, y + h - 26, 2.2f, GOLD); for (int k = 0; k < 5; k++) heart(x + w - 118 + 20.0f * (float)k, y + h - 28, 15, c->hearts[c->speaker - 1] > k * 4); wrap(c->words, x + 20, y + h - 50, 1.9f, w - 44, INK, 23); }
     if (!c->asleep_ms) {
         if (c->say[0] && !hero->in_vehicle) { bigo_story_prompt(c->say, now); }
-        if (c->kind_say[0] && !hero->in_vehicle && !c->work && !c->line) { const float w = gh_text_w(c->kind_say, 1.8f), x = 640 - (w + 34) * 0.5f, y = 146; gh_rect(x - 6, y - 5, w + 46, 26, 0.05f, 0.04f, 0.03f, 0.6f); gh_rect(x, y - 2, 20, 20, 0.95f, 0.55f, 0.62f, 1); gh_text_c("Q", x + 10, y + 2, 1.9f, 0.08f, 0.02f, 0.03f); TXT(c->kind_say, x + 28, y + 2, 1.8f, INK); }
-        const float x = gh_slots_x(3); gh_slot(x, GH_SLOT_Y, "B", GH_ICON_CASE, 0, 0, 1, 0.95f, 0.72f, 0.40f); gh_slot(x + 54, GH_SLOT_Y, "E", GH_ICON_HAND, 0, 0, c->act != 0, 1.0f, 0.82f, 0.36f); gh_slot(x + 108, GH_SLOT_Y, "Q", GH_ICON_HEAL, 0, 0, c->kindly != 0, 0.95f, 0.50f, 0.58f);
+        if (c->kind_say[0] && !hero->in_vehicle && !c->work && !c->line) { const float w = gh_text_w(c->kind_say, 1.8f), x = 640 - (w + 34) * 0.5f, y = 146; gh_rect(x - 6, y - 5, w + 46, 26, 0.05f, 0.04f, 0.03f, 0.6f); if (pad_menu_kind()) gh_text_c(pad_sign(11), x + 10, y + 2, 1.9f, 1, 1, 1); else { gh_rect(x, y - 2, 20, 20, 0.95f, 0.55f, 0.62f, 1); gh_text_c("Q", x + 10, y + 2, 1.9f, 0.08f, 0.02f, 0.03f); } TXT(c->kind_say, x + 28, y + 2, 1.8f, INK); }
+        const float x = gh_slots_x(3); gh_slot(x, GH_SLOT_Y, pad_or(12, "B"), GH_ICON_CASE, 0, 0, 1, 0.95f, 0.72f, 0.40f); gh_slot(x + 54, GH_SLOT_Y, pad_or(3, "E"), GH_ICON_HAND, 0, 0, c->act != 0, 1.0f, 0.82f, 0.36f); gh_slot(x + 108, GH_SLOT_Y, pad_or(11, "Q"), GH_ICON_HEAL, 0, 0, c->kindly != 0, 0.95f, 0.50f, 0.58f);
     } else { const float t = (float)(now - c->asleep_ms), a = t < 1300.0f ? t / 1300.0f : fmaxf(0.0f, 1.0f - (t - 1500.0f) / 1000.0f); gh_rect(0, 0, 1280, 720, 0.03f, 0.03f, 0.08f, a > 1 ? 1 : a); if (a > 0.6f) TXTC(c->turned ? WEEK[(c->day + 6) % 7] : "GOOD NIGHT", 640, 360, 4.0f, INK); }
 }

@@ -2,6 +2,7 @@
 #include "bigo_client.h"
 #include "game_hud.h"
 #include "bigo_story_draw.h"
+#include "pad_menu.h"
 #include "bigo_cozy_draw.h"
 #include "bigo_job_draw.h"
 #include "bigo_bodies.h"
@@ -682,6 +683,14 @@ int bigo_client_choice_at(const BigoRun *r, float x, float y) {
         for (int k = 0; k < r->choice_count; k++) if (near_box(x, y, card_x(k), CARD_Y, CARD_W, CARD_H, 16.0f, 24.0f)) return '1' + k;
     return 0;
 }
+int bigo_client_choices(const BigoRun *r, int *keys, int most, int *at) {
+    int n = 0; *at = 0; if (!r) return 0;
+    if (r->phase == BIGO_PHASE_SHOP) return bigo_story_choices(r, keys, most);
+    if (r->phase == BIGO_PHASE_DEAD) { for (int k = 0; k < 3 && n < most; k++) if (END_HERE(k)) keys[n++] = k_end[k].key; return n; }
+    if (r->phase == BIGO_PHASE_DRAFT || r->phase == BIGO_PHASE_OFFER) { for (; n < r->choice_count && n < most; n++) keys[n] = '1' + n; return n; }
+    if (r->campus.on && r->campus.riding) { const CampusLift *l = &r->campus.lift[r->campus.riding - 1]; int hi = bigo_campus_house(bigo_campus_lift_house(r->campus.riding - 1))->hi; for (; n < hi && n < most; n++) keys[n] = '1' + n; *at = l->at >= 0 && l->at < n ? l->at : l->to >= 0 && l->to < n ? l->to : 0; }
+    return n;
+}
 static unsigned g_raise_at;      /* the horde's prompt was last on the screen then */
 static unsigned g_campus_at;     /* and the university's */
 #define RAISE_Y (bigo_client_touch ? 262.0f : 186.0f)
@@ -692,7 +701,7 @@ static void draw_dig(const BigoRun *r, unsigned now_ms) {
     const float up = RAISE_Y - 186.0f, w = gh_text_w("DIG", 2.6f), k = r->isles.dig_ms ? (float)(now_ms - r->isles.dig_ms) / (float)isle_dig_ms() : 0.0f; g_dig_at = SDL_GetTicks() | 1u;
     float W = w + 84.0f, x = 640.0f - W * 0.5f; if (bigo_client_key_held == 'e') gh_rect(x - 4.0f, 182.0f + up, W + 8.0f, 60.0f, k_gold[0], k_gold[1], k_gold[2], 1.0f);
     gh_panel(x, 186.0f + up, W, 52.0f); if (k > 0.0f) gh_rect(x + 3.0f, 189.0f + up, (W - 6.0f) * (k > 1.0f ? 1.0f : k), 46.0f, 0.72f, 0.16f, 0.10f, 0.85f);
-    gh_rect(x + 14.0f, 197.0f + up, 32.0f, 30.0f, k_gold[0], k_gold[1], k_gold[2], 1.0f); gh_text_c("E", x + 30.0f, 203.0f + up, 2.8f, 0.05f, 0.04f, 0.02f); gh_text("DIG", x + 60.0f, 203.0f + up, 2.6f, 1, 1, 1);
+    if (pad_menu_kind()) gh_text_c(pad_sign(3), x + 30.0f, 203.0f + up, 2.6f, 1, 1, 1); else { gh_rect(x + 14.0f, 197.0f + up, 32.0f, 30.0f, k_gold[0], k_gold[1], k_gold[2], 1.0f); gh_text_c("E", x + 30.0f, 203.0f + up, 2.8f, 0.05f, 0.04f, 0.02f); } gh_text("DIG", x + 60.0f, 203.0f + up, 2.6f, 1, 1, 1);
 }
 int bigo_client_key_at(const BigoRun *r, float x, float y) {
     if (r && r->cozy.on) {
@@ -716,14 +725,16 @@ static void draw_end_buttons(void) {
         rect2d(x, END_Y, END_W, END_H, held ? 0.17f : 0.05f, held ? 0.15f : 0.05f, 0.08f, 1.0f);
         frame2d(x, END_Y, END_W, END_H, k_gold[0] * l, k_gold[1] * l, k_gold[2] * l, 1.0f);
         text2d_in(k_end[k].say, k_end[k].x, END_Y + 44.0f, 2.8f, END_W - 24.0f, l, l, l);
+        if (pad_menu_kind() && (held || k_end[k].key == 27)) text2d(pad_sign(held ? 0 : 1), x + 16.0f, END_Y + 46.0f, 2.6f, 1, 1, 1);
     }
 }
 
+static void draw_pad_hint(void) { char b[16]; snprintf(b, sizeof b, "%s  %s", pad_sign(PAD_SIGN_SIDES), pad_sign(0)); text2d_c(b, 640, 262, 3.2f, 1.0f, 1.0f, 1.0f); }      /* the D-pad goes from one to the next, A takes it */
 static void draw_cards(const BigoRun *r, const ServerState *s, unsigned now_ms) {
     rect2d(0, 0, 1280, 720, 0.0f, 0.0f, 0.02f, 0.62f);
     int draft = r->phase == BIGO_PHASE_DRAFT;
     text2d_c(draft ? "BIG O" : r->offer_from == 1 ? "SHRINE" : r->offer_from == 2 ? "THEIR NOTES" : r->offer_from == 3 && r->isles.chest_ms && now_ms - r->isles.chest_ms < 30000u ? "TREASURE" : r->offer_from == 3 ? "BIG RIG'S SCRAP" : "LEVEL UP", 640, 640, 5.0f, k_gold[0], k_gold[1], k_gold[2]);
-    text2d_c(draft ? "CHOOSE YOUR ULTIMATE. KILLS FILL FLOW: Q SPENDS IT AT 100 200 300"
+    text2d_c(draft ? pad_say("CHOOSE YOUR ULTIMATE. KILLS FILL FLOW: Q SPENDS IT AT 100 200 300", "Q", 11)
                    : r->offer_powers ? "TWO POWERS, EACH WITH ITS PRICE. OR A PART, AND NO PRICE"
                    : "A PART FOR THE BACKPACK. IT FIRES WHEN YOU DO", 640, 596, 1.8f, 0.9f, 0.9f, 0.95f);
     for (int k = 0; k < r->choice_count; k++) {
@@ -734,7 +745,7 @@ static void draw_cards(const BigoRun *r, const ServerState *s, unsigned now_ms) 
         rect2d(cx - w * 0.5f, y, w, h, held ? 0.17f : 0.05f, held ? 0.15f : 0.05f, 0.08f, held ? 1.0f : 0.92f);
         frame2d(cx - w * 0.5f, y, w, h, k_gold[0], k_gold[1], k_gold[2], held ? 1.0f : 0.5f + 0.4f * pulse);
         char key[8];
-        snprintf(key, sizeof key, "%d", k + 1);
+        if (pad_menu_kind()) snprintf(key, sizeof key, "%s", held ? pad_sign(0) : ""); else snprintf(key, sizeof key, "%d", k + 1);
         text2d_c(key, cx, y + h - 40.0f, 3.0f, k_gold[0], k_gold[1], k_gold[2]);
         if (draft) {
             text2d_in(bigo_run_ult_name(r->choices[k]), cx, y + h - 80.0f, 2.4f, 324.0f, 1.0f, 1.0f, 1.0f);
@@ -769,7 +780,8 @@ static void draw_cards(const BigoRun *r, const ServerState *s, unsigned now_ms) 
         }
     }
     if (!draft) draw_pack(r, s, 24.0f, 270.0f + 20.0f, now_ms);
-    if (bigo_client_touch != 2) text2d_c(bigo_client_touch ? "TAP A CARD" : "PRESS 1 2 OR 3", 640, 40, 2.0f, 1.0f, 1.0f, 1.0f);
+    if (pad_menu_kind() && bigo_client_touch != 2) draw_pad_hint();
+    else if (bigo_client_touch != 2) text2d_c(bigo_client_touch ? "TAP A CARD" : "PRESS 1 2 OR 3", 640, 40, 2.0f, 1.0f, 1.0f, 1.0f);
 }
 
 int bigo_client_unread;                      /* messages on the phone */
@@ -793,7 +805,7 @@ void bigo_client_car_hud(const BigoRun *r, const ServerState *s, unsigned now_ms
             static const char *const SAY[4] = { "IN THE TEETH OF THE WIND", "CLOSE TO THE WIND", "WIND ON THE BEAM", "WIND BEHIND HER" }; int off = (int)fabsf(bigo_wind_off(b->yaw, bigo_wind(bigo_sea_city(NULL), r->sea.sec))), p = fleet_point(off); float g = (float)fleet_sail_pm(off) * 0.001f;
             text2d_c(SAY[p], 640, 232, 1.5f, 1.0f - 0.55f * g, 0.45f + 0.5f * g, 0.35f + 0.2f * g);
         }
-        text2d_c(hull <= 0.25f && ((now_ms / 250u) & 1u) ? "GET OUT  F   SHE IS GOING TO BLOW" : b->boat ? "F  OUT" : "F  OUT   SPACE  HANDBRAKE", 640, 150, 1.4f, 0.85f, 0.85f, 0.9f);
+        text2d_c(hull <= 0.25f && ((now_ms / 250u) & 1u) ? pad_say("GET OUT  F   SHE IS GOING TO BLOW", "F", 3) : b->boat ? pad_say("F  OUT", "F", 3) : pad_menu_kind() ? pad_say(pad_say("F  OUT   SPACE  HANDBRAKE", "F", 3), "SPACE", 0) : "F  OUT   SPACE  HANDBRAKE", 640, 150, 1.4f, 0.85f, 0.85f, 0.9f);
     } else if (!h->in_vehicle) {
         int near_ = 0; float bd = 14.0f * 14.0f;
         for (int i = 0; i < MAX_BUGGIES; i++) {
@@ -804,7 +816,7 @@ void bigo_client_car_hud(const BigoRun *r, const ServerState *s, unsigned now_ms
             if (b->occupant_player_id >= 0 && (!r->story.on || !r->story.traffic.d[i].man || bigo_cars_kmh(b) > traffic_take_kmh())) { if (!r->story.on) { near_ = 1; bd = d2; } continue; }
             near_ = b->occupant_player_id >= 0 ? 2 : bigo_boat_decked(b->boat) ? 3 : 1; bd = d2;
         }
-        if (near_) text2d_c(near_ == 2 ? "F  TAKE THE CAR" : near_ == 3 ? "F  TAKE THE WHEEL" : "F  DRIVE", 640, 260, 2.4f, 1.0f, 1.0f, 1.0f);
+        if (near_) text2d_c(pad_say(near_ == 2 ? "F  TAKE THE CAR" : near_ == 3 ? "F  TAKE THE WHEEL" : "F  DRIVE", "F", 3), 640, 260, 2.4f, 1.0f, 1.0f, 1.0f);
     }
     end2d();
 }
@@ -897,7 +909,7 @@ static void draw_raise(const BigoRun *r, int why, int n) {
     char b[64]; const float up = RAISE_Y - 186.0f; g_raise_at = SDL_GetTicks() | 1u;
     rect2d(470, 186 + up, 340, 58, 0, 0, 0, 0.62f); rect2d(470, 186 + up, 4, 58, ok ? 0.25f : 0.5f, ok ? 0.85f : 0.5f, ok ? 1.0f : 0.55f, 1.0f);
     if (full) snprintf(b, sizeof b, "YOUR HORDE IS FULL"); else if (ok) snprintf(b, sizeof b, "E  RAISE %d", n); else snprintf(b, sizeof b, "E  RAISE YOUR HORDE");
-    text2d_in(b, 640, up + 224.0f + gh_tall(3.0f), 2.2f, 322.0f, ok ? 0.45f : 0.75f, ok ? 0.95f : 0.75f, ok ? 1.0f : 0.8f);
+    text2d_in(full ? b : pad_say(b, "E", 10), 640, up + 224.0f + gh_tall(3.0f), 2.2f, 322.0f, ok ? 0.45f : 0.75f, ok ? 0.95f : 0.75f, ok ? 1.0f : 0.8f);
     if (ok) {
         int k[BIGO_CLONES_MAX];
         bigo_run_raise_list(r, k, n);
@@ -1083,16 +1095,16 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         unsigned cd = bigo_client_scent_ms;
         if (!story) gh_xp(need > 0.0f ? (float)r->xp / need : 0.0f);
         float x = gh_slots_x(3), y = GH_SLOT_Y;
-        if (!story) gh_slot(x, y, "Q", GH_ICON_ULT, tier ? 0.0f : 1.0f - (float)r->flow / 100.0f, 0.0f, tier, tier > 2 ? 1.0f : 0.8f, tier > 1 ? 0.8f : 0.4f, tier > 2 ? 0.3f : 1.0f);
-        if (story && !bigo_job_case(r)) { gh_slot(x, y, "P", GH_ICON_PHONE, 0.0f, 0.0f, 1, 0.55f, 0.85f, 1.0f); if (bigo_client_unread > 0) { gh_rect(x + GH_SLOT - 15.0f, y + GH_SLOT - 15.0f, 15, 15, 1.0f, 0.42f, 0.20f, 1.0f); snprintf(buf, sizeof buf, "%d", bigo_client_unread > 9 ? 9 : bigo_client_unread); gh_text_c(buf, x + GH_SLOT - 7.5f, y + GH_SLOT - 13.0f, 1.5f, 1, 1, 1); } }
-        if (bigo_job_case(r)) gh_slot(x, y, "Q", GH_ICON_CASE, 0.0f, 0.0f, 1, 0.80f, 0.55f, 1.0f);           /* what she gave you. Q looks into it */
+        if (!story) gh_slot(x, y, pad_or(11, "Q"), GH_ICON_ULT, tier ? 0.0f : 1.0f - (float)r->flow / 100.0f, 0.0f, tier, tier > 2 ? 1.0f : 0.8f, tier > 1 ? 0.8f : 0.4f, tier > 2 ? 0.3f : 1.0f);
+        if (story && !bigo_job_case(r)) { gh_slot(x, y, pad_or(4, "P"), GH_ICON_PHONE, 0.0f, 0.0f, 1, 0.55f, 0.85f, 1.0f); if (bigo_client_unread > 0) { gh_rect(x + GH_SLOT - 15.0f, y + GH_SLOT - 15.0f, 15, 15, 1.0f, 0.42f, 0.20f, 1.0f); snprintf(buf, sizeof buf, "%d", bigo_client_unread > 9 ? 9 : bigo_client_unread); gh_text_c(buf, x + GH_SLOT - 7.5f, y + GH_SLOT - 13.0f, 1.5f, 1, 1, 1); } }
+        if (bigo_job_case(r)) gh_slot(x, y, pad_or(11, "Q"), GH_ICON_CASE, 0.0f, 0.0f, 1, 0.80f, 0.55f, 1.0f);           /* what she gave you. Q looks into it */
         if (tier && !story) { snprintf(buf, sizeof buf, "%s %d", bigo_run_ult_name(r->ult), tier * 100); gh_text_r(buf, x - 10.0f, y + 18.0f, 1.5f, 1.0f, 0.82f, 0.25f); }
         static int most = 1;
         if (hero->ability_cooldown <= 0) most = 1; else if (hero->ability_cooldown > most) most = hero->ability_cooldown;
-        if (story && r->story.at != BIGO_AT_NOWHERE && !hero->in_vehicle) gh_slot(x + 54.0f, y, "E", GH_ICON_HAND, 0.0f, 0.0f, 1, 1.0f, 0.82f, 0.2f);      /* a bed, a counter */
-        else if (hammer) gh_slot(x + 54.0f, y, "E", GH_ICON_HAND, 0.0f, 0.0f, why == BIGO_RAISE_OK, 0.95f, 0.45f, 0.35f);
-        else gh_slot(x + 54.0f, y, "E", GH_ICON_HAND, hero->ability_cooldown > 0 ? (float)hero->ability_cooldown / (float)most : 0.0f, (float)hero->ability_cooldown / 60.0f, 1, 0.35f, 0.8f, 1.0f);
-        gh_slot(x + 108.0f, y, "G", GH_ICON_SCENT, (float)cd / 2000.0f, (float)cd / 1000.0f, 1, 0.95f, 0.4f, 0.85f);
+        if (story && r->story.at != BIGO_AT_NOWHERE && !hero->in_vehicle) gh_slot(x + 54.0f, y, pad_or(3, "E"), GH_ICON_HAND, 0.0f, 0.0f, 1, 1.0f, 0.82f, 0.2f);      /* a bed, a counter */
+        else if (hammer) gh_slot(x + 54.0f, y, pad_or(10, "E"), GH_ICON_HAND, 0.0f, 0.0f, why == BIGO_RAISE_OK, 0.95f, 0.45f, 0.35f);
+        else gh_slot(x + 54.0f, y, pad_or(10, "E"), GH_ICON_HAND, hero->ability_cooldown > 0 ? (float)hero->ability_cooldown / (float)most : 0.0f, (float)hero->ability_cooldown / 60.0f, 1, 0.35f, 0.8f, 1.0f);
+        gh_slot(x + 108.0f, y, pad_or(12, "G"), GH_ICON_SCENT, (float)cd / 2000.0f, (float)cd / 1000.0f, 1, 0.95f, 0.4f, 0.85f);
         for (int k = 0; k < 3; k++) if (bigo_client_key_held == (story && !bigo_job_case(r) ? "peg" : "qeg")[k]) gh_rect(x + (float)k * 54.0f, y, GH_SLOT, GH_SLOT, 1, 1, 1, 0.35f);   /* a finger is on it */
     }
     {   /* you */
@@ -1257,7 +1269,8 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
             text2d_c(buf, 640, 178, 1.5f, 0.86f, 0.72f, 1.0f);
         }
         if (bigo_taxi_draw_summary(r, buf, (int)sizeof buf)) text2d_c(buf, 640, 164, 1.5f, 1.0f, 0.85f, 0.25f);
-        if (!bigo_client_touch) text2d_c(bigo_client_can_watch ? "R  A NEW CITY      V  WATCH IT      ESC  BACK" : "R  A NEW CITY        ESC  BACK", 640, 230, 2.2f, 1.0f, 1.0f, 1.0f);
+        if (pad_menu_kind() && bigo_client_touch != 2) draw_end_buttons();
+        else if (!bigo_client_touch) text2d_c(bigo_client_can_watch ? "R  A NEW CITY      V  WATCH IT      ESC  BACK" : "R  A NEW CITY        ESC  BACK", 640, 230, 2.2f, 1.0f, 1.0f, 1.0f);
         else if (bigo_client_touch == 1) draw_end_buttons();
     }
     end2d();

@@ -16,7 +16,7 @@ Two builds of the same game, both in every release:
   drop-in `libSDL2.so` that implements exactly the SDL calls the lobby makes, using the platform's C APIs: EGL on
   ANativeWindow, AInputQueue touch and keys (with SDL-style tap-as-mouse for menus), AAudio, AAssetManager and pthreads. The
   lobby source is unchanged. `launcher/launcher.c` uses `android_main` (NDK `native_app_glue`) here and `SDL_main` in the
-  SDL build. Limits of this build: no game controllers, no clipboard, text input only from key events, and the navigation
+  SDL build. Limits of this build: one game controller, always shown with an Xbox's letters (`native/og_pad.h`), no clipboard, text input only from key events, and the navigation
   bar stays visible (hiding it needs a UI-thread Java call). The only dex in the APK is AGP's generated `R` resource class,
   which Android never loads because `hasCode="false"`.
 - **Crash reports, automatic.** `libmain.so` (the launcher) installs signal handlers, then `dlopen`s the game

@@ -147,6 +147,7 @@ int main(int argc, char **argv) {
 
     /* how wide a line is, and making it fit */
     lang_set(0);
+    CHECK(lang_width("\xEE\x80\x83", 1.0f) == 12.0f && lang_width("A\xEE\x80\x90", 1.0f) == 18.0f, "a controller's button is two letters wide");
     CHECK(lang_width("ABC", 2.0f) == 36.0f && lang_width("", 2.0f) == 0 && lang_width(NULL, 2.0f) == 0, "six cells a letter");
     CHECK(lang_fit("ABC", 2.0f, 36.0f) == 2.0f && lang_fit("ABC", 2.0f, 18.0f) == 1.0f, "half the room, half the size");
     lang_set(1); CHECK(lang_width("ESPAÑOL", 1.0f) == 42.0f, "in letters, not in bytes");

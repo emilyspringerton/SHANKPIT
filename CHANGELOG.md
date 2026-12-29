@@ -1,3 +1,12 @@
+## 2026-12-29
+
+- feat(ui): **everything there is to choose works with a controller.** Founder: "can we work on making all the menues and the cards etc work with the controller? especially the D pad". The D-pad
+  (or the left stick) moves a light over the first page, SETTINGS, the cards, the end of a run, the shops, the lifts, SNUGPIT's menus, the phone, the shelf of runs and the controls over a replay; A takes, B goes
+  back. While you play it has the guns on its left and right, the ultimate over them and the scent under them; BACK is the phone, START the menu, Y does what the words on the screen offer. The words name the
+  controller's buttons while it is what you use. The press that took a card is no jump. `docs2/specs/CONTROLLER.md`, PARENA `pad_rules.prn`, `pad_menu.{h,c}`, `pad_host.h`; `make test-pad-menu`.
+- feat(ui): SETTINGS on the first page: a page that fits on the screen, in your language, that the arrow keys reach too; Escape goes back.
+- feat(android): the no-Java build takes a game controller (`android-og/native/og_pad.h`).
+
 ## 2026-12-28
 
 - feat(bigo): **the raptors look like the robots they are.** Founder: "we need to reskin the model so it looks like a robot raptor because it moves like a robot because it was trained to be one".

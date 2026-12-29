@@ -49,6 +49,8 @@
 #define SDL_GetMouseState(x, y) android_touch_mouse_state((x), (y))
 #endif
 
+#include "pad_menu.h" /* a controller in the menus */
+#include "../../../packages/simulation/pad_rules.h"
 #include "player_model.h"
 /* Imported character sets (assets/goldenband/clipsets/<name>/) as selectable skins. Included up top
    rather than beside its first big user further down, because the skin-selection state (below) and
@@ -1437,7 +1439,7 @@ static void draw_phone_home_grid(const Phone *p) {
         }
     }
     glColor3f(0.4f, 0.5f, 0.6f);
-    draw_string("[ARROWS] MOVE  [ENTER] OPEN  [P] CLOSE", PHONE_PANEL_X0 + 20.0f, PHONE_PANEL_Y0 + 16.0f, 2.0f);
+    draw_string(pad_keys("[ARROWS] MOVE  [ENTER] OPEN  [P] CLOSE"), PHONE_PANEL_X0 + 20.0f, PHONE_PANEL_Y0 + 16.0f, 2.0f);
 }
 
 #include "../../../packages/pellegrino_embed/kit_page_gl.h"   /* kit pages, painted by PELLEGRINO */
@@ -1606,7 +1608,7 @@ static void draw_phone_app(Phone *p) {
             glColor3f(0.85f, 0.92f, 0.97f);
             draw_phone_lines(story_phone_message_text(p->messages[p->cursor]), col_x, row_y, 3.0f, PHONE_PANEL_X1 - PHONE_PANEL_X0 - 48.0f);
             glColor3f(0.45f, 0.55f, 0.65f);
-            draw_string("[ENTER] BACK TO LIST", col_x, PHONE_PANEL_Y0 + 40.0f, 2.0f);
+            draw_string(pad_keys("[ENTER] BACK TO LIST"), col_x, PHONE_PANEL_Y0 + 40.0f, 2.0f);
         } else {
             for (int i = 0; i < p->message_count && i < 12; i++) {
                 float y = row_y - i * row_h;
@@ -1637,7 +1639,7 @@ static void draw_phone_app(Phone *p) {
         /* BIG_O basic food system's own real content -- founder real-time, 2026-09-22. */
         for (int i = 0; i < p->key_count; i++) {      /* what is not to be eaten comes first */
             int sel = (i == p->cursor); glColor3f(sel ? 1.0f : 0.80f, sel ? 0.97f : 0.77f, sel ? 0.86f : 0.68f); draw_string(tr(BP_KEY_NAMES[p->keys[i]]), col_x, row_y - i * row_h, 2.6f);
-            if (sel) { glColor3f(0.62f, 0.66f, 0.72f); if (p->detail) draw_phone_lines(tr(BP_KEY_SAYS[p->keys[i]]), col_x, PHONE_PANEL_Y0 + 96.0f, 2.4f, PHONE_PANEL_X1 - PHONE_PANEL_X0 - 48.0f); else draw_string("[ENTER] LOOK AT IT", col_x, PHONE_PANEL_Y0 + 40.0f, 2.0f); }
+            if (sel) { glColor3f(0.62f, 0.66f, 0.72f); if (p->detail) draw_phone_lines(tr(BP_KEY_SAYS[p->keys[i]]), col_x, PHONE_PANEL_Y0 + 96.0f, 2.4f, PHONE_PANEL_X1 - PHONE_PANEL_X0 - 48.0f); else draw_string(pad_keys("[ENTER] LOOK AT IT"), col_x, PHONE_PANEL_Y0 + 40.0f, 2.0f); }
         }
         row_y -= p->key_count * row_h;
         if (p->cargo_count == 0 && p->key_count) { }
@@ -1654,7 +1656,7 @@ static void draw_phone_app(Phone *p) {
                 draw_string(buf, col_x, y, 2.6f);
             }
             glColor3f(0.5f, 0.6f, 0.7f);
-            draw_string("[ENTER] EAT SELECTED", col_x, row_y - p->cargo_count * row_h - 20.0f, 2.2f);
+            draw_string(pad_keys("[ENTER] EAT SELECTED"), col_x, row_y - p->cargo_count * row_h - 20.0f, 2.2f);
         }
     } else if (p->app == BP_APP_WARDROBE) {
         for (int i = 0; i < BP_COSTUMES; i++) {
@@ -1700,12 +1702,12 @@ static void draw_phone_app(Phone *p) {
             snprintf(buf, sizeof(buf), "CODE: %s", p->iduna_user_code);
             draw_string(buf, col_x, row_y, 3.0f);
             draw_string(p->iduna_verification_url, col_x, row_y - row_h, 2.0f);
-            draw_string("[ENTER] CHECK", col_x, row_y - 2 * row_h, 2.2f);
+            draw_string(pad_keys("[ENTER] CHECK"), col_x, row_y - 2 * row_h, 2.2f);
         } else {
             draw_string("IDUNA DEVICE LOGIN", col_x, row_y, 2.6f);
             if (p->iduna_stage == BP_IDUNA_ERROR) { glColor3f(1.0f, 0.5f, 0.4f); draw_string(p->iduna_error, col_x, row_y - row_h, 2.0f); }
             glColor3f(0.6f, 0.72f, 0.82f);
-            draw_string("[ENTER] START", col_x, row_y - 2 * row_h, 2.2f);
+            draw_string(pad_keys("[ENTER] START"), col_x, row_y - 2 * row_h, 2.2f);
         }
     } else if (p->app == BP_APP_ARPANET) {
         if (p->detail) {
@@ -1753,7 +1755,7 @@ static void draw_phone_app(Phone *p) {
             glColor3f(0.55f, 0.75f, 0.85f);
             draw_string(pts, col_x, row_y - (p->tech_count + 1) * row_h - 6.0f, 2.2f);
             glColor3f(0.5f, 0.6f, 0.7f);
-            draw_string("[ENTER] BUY A LEVEL (1 POINT)", col_x, row_y - (p->tech_count + 2) * row_h - 6.0f, 2.0f);
+            draw_string(pad_keys("[ENTER] BUY A LEVEL (1 POINT)"), col_x, row_y - (p->tech_count + 2) * row_h - 6.0f, 2.0f);
             if (p->tech_points == 0) {
                 glColor3f(0.55f, 0.5f, 0.45f);
                 draw_string("NO POINTS -- EARN XP, 1 POINT PER 500", col_x, row_y - (p->tech_count + 3) * row_h - 6.0f, 2.0f);
@@ -1907,7 +1909,7 @@ static void draw_phone_app(Phone *p) {
         draw_string("ARCHITECT'S ORB", col_x, row_y, 3.0f);
         glColor3f(0.6f, 0.72f, 0.82f);
         draw_string("EDUVM SCRIPT TERMINAL", col_x, row_y - row_h, 2.4f);
-        draw_string("[ENTER] OPEN   (BACKQUOTE ALSO OPENS)", col_x, row_y - 2 * row_h, 2.2f);
+        draw_string(pad_keys("[ENTER] OPEN   (BACKQUOTE ALSO OPENS)"), col_x, row_y - 2 * row_h, 2.2f);
     } else if (p->app == BP_APP_PELLEGRINO) {
         /* SHANKPIT-PELLEGRINO-APP-02: a REAL embedded browser (TLS/HTTP-3 included), not a static
            mockup -- see packages/pellegrino_browser_embed/phone_browser_gl.h. Pumps+draws one real
@@ -1926,7 +1928,7 @@ static void draw_phone_app(Phone *p) {
     }
 
     glColor3f(0.4f, 0.5f, 0.6f);
-    draw_string("[ARROWS] NAV  [ENTER] SELECT  [BKSP] BACK", PHONE_PANEL_X0 + 20.0f, PHONE_PANEL_Y0 + 16.0f, 2.0f);
+    draw_string(pad_keys("[ARROWS] NAV  [ENTER] SELECT  [BKSP] BACK"), PHONE_PANEL_X0 + 20.0f, PHONE_PANEL_Y0 + 16.0f, 2.0f);
 }
 
 // material_texture_for_name maps a custom level's own real material name (from
@@ -2737,7 +2739,7 @@ static void client_apply_spawn_transition_sync(PlayerState *p, const NetPlayer *
 
 void draw_string(const char* str, float x, float y, float size) {
     static LangSpot spot[256];
-    int spots = 0;
+    int spots = 0, signs = 0; struct { unsigned c; float x; } sign[8];
     const float sheet_px = lang_pixel(size);
     const int marks = lang_letters_sheet() >= 0 && sheet_marks(lang_letters_sheet());
     TurtlePen pen = turtle_pen_create(x, y, size);
@@ -2754,6 +2756,7 @@ void draw_string(const char* str, float x, float y, float size) {
         unsigned c = lang_next(&str);
         if (c < 128) { turtle_draw_glyph(&pen, (char)c); continue; }
         if (c == 0x200B) continue;                  /* where a line of Thai may break */
+        if (c >= PAD_SIGN_FIRST && c <= PAD_SIGN_LAST) { if (signs < 8) { sign[signs].c = c; sign[signs++].x = pen.x; } pen.x += size * 12.0f; continue; }      /* a controller's button */
         /* a letter past ASCII (PARENA ui/lang.prn): one the font has with a mark over it, in cells three quarters high so that
            a line of capitals keeps its height, or a shape of its own */
         int base = glyph_base((int)c), mark = glyph_mark((int)c);
@@ -2771,6 +2774,7 @@ void draw_string(const char* str, float x, float y, float size) {
     }
     turtle_batch_end();
     lang_gl_draw(spot, spots, y, size);
+    if (signs) { float ink[4]; glGetFloatv(GL_CURRENT_COLOR, ink); for (int i = 0; i < signs; i++) pad_sign_draw(sign[i].c, sign[i].x, y, size, ink[0] + ink[1] + ink[2] < 0.05f); }
 }
 
 typedef enum OverlayMode {
@@ -7935,6 +7939,7 @@ static void lobby_start_action(int action) {
     }
     g_story_sure = 0;
     if (!lobby_modes_bypass && action >= lobby_menu_count() && action < lobby_menu_count() + lobby_lang_buttons()) { lobby_lang_pick(action - lobby_menu_count()); return; }
+    if (!lobby_modes_bypass && lobby_lang_buttons() && action == lobby_menu_count() + lobby_lang_buttons()) { lobby_page = LOBBY_PAGE_SETTINGS; lobby_selection = 0; return; }
     if (play_tile) action = action == 0 ? LOBBY_CITY : action == 1 ? LOBBY_PLAY : LOBBY_SNUG;
     else if (!lobby_modes_bypass && action == lobby_menu_count() - 1) {   /* a CLI flag passes an action, not a tile: --zombies is 1, the one-button menu's last */
         lobby_page = LOBBY_PAGE_CUSTOMIZE;
@@ -12574,7 +12579,7 @@ static void draw_tyler_cutscene(CutsceneState *cs, unsigned int now_ms) {
         int blink_on = ((now_ms / 500) % 2) == 0;
         if (blink_on) {
             glColor3f(0.62f, 0.56f, 0.38f);
-            draw_string("SPACE  /  ENTER  TO  CONTINUE", CS_RIGHT - 400.0f, CS_BAR_H - 30.0f, 3.0f);
+            draw_string(pad_keys("SPACE  /  ENTER  TO  CONTINUE"), CS_RIGHT - 400.0f, CS_BAR_H - 30.0f, 3.0f);
         }
     }
 
@@ -16245,6 +16250,8 @@ static void draw_survival_hud(void) {
  *   cursor:X,Y    put the free cursor there (window pixels)
  *   mdown:left / mup:left   press / release a mouse button (left, right) at the cursor
  *   move:DX,DY    mouse motion (a drag, while a button is down)
+ *   pad:NAME      a controller's button, pressed and let go of (SDL's names: a, b, x, y, dpup, dpdown, dpleft, dpright, start, back, leftshoulder,
+ *                 rightshoulder, rightstick ..); pdown:NAME / pup:NAME hold it; stick:X,Y the left stick, -1..1. It is a virtual one, SDL's own
  *   where         print the hero's position and heading, the camera's angles and its distance
  *   quit          exit cleanly
  * Every step is echoed on stdout. Nothing here runs unless the variable is set. With xvfb-run this is a complete
@@ -16259,6 +16266,7 @@ static Uint16 g_ap_release_mod = 0;
 static unsigned g_ap_release_at = 0;
 static Uint32 g_ap_mouse = 0;   /* buttons an mdown: step is holding: the gun reads the live mouse, not the event */
 
+static SDL_Joystick *g_ap_pad; static int g_ap_pad_up = -1; static unsigned g_ap_pad_up_at;
 static void autopilot_init(void) {
     const char *env = getenv("SHANKPIT_AUTOPILOT");
     if (!env || !*env) return;
@@ -16278,6 +16286,13 @@ static void autopilot_init(void) {
     }
     g_ap_t0 = (SDL_GetTicks)();
     printf("[AUTOPILOT] %d step(s)\n", g_ap_n);
+#if SDL_VERSION_ATLEAST(2, 24, 0) && !defined(__ANDROID__)
+    for (int i = 0; i < g_ap_n && !g_ap_pad; i++) if (g_ap[i].act[0] == 'p' || !strcmp(g_ap[i].act, "stick")) {      /* one of the steps is a controller's */
+        SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+        int at = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0);
+        if (at >= 0) g_ap_pad = SDL_JoystickOpen(at); printf("[AUTOPILOT] virtual controller %d%s%s\n", at, at < 0 ? ": " : "", at < 0 ? SDL_GetError() : "");
+    }
+#endif
 }
 
 static int ap_parse_key(const char *name, SDL_Keycode *k, Uint16 *mod) {
@@ -16372,7 +16387,22 @@ static int ap_save_png(const char *path, int w, int h) {
 }
 
 /* called once per frame just before the swap; returns 0 when a quit step ran */
+/* a controller that is not there: SDL's virtual joystick, so that all of it is what a real one goes through */
+static void ap_pad(const char *act, const char *arg) {
+#if SDL_VERSION_ATLEAST(2, 24, 0) && !defined(__ANDROID__)
+    if (!g_ap_pad) { printf("[AUTOPILOT] no virtual controller\n"); return; }
+    if (!strcmp(act, "stick")) { float x = 0, y = 0; sscanf(arg, "%f,%f", &x, &y); SDL_JoystickSetVirtualAxis(g_ap_pad, SDL_CONTROLLER_AXIS_LEFTX, (Sint16)(x * 32767.0f)); SDL_JoystickSetVirtualAxis(g_ap_pad, SDL_CONTROLLER_AXIS_LEFTY, (Sint16)(y * 32767.0f)); return; }
+    int b = SDL_GameControllerGetButtonFromString(arg); if (b < 0) { printf("[AUTOPILOT] no such button: %s\n", arg); return; }
+    SDL_JoystickSetVirtualButton(g_ap_pad, b, strcmp(act, "pup") != 0);
+    if (!strcmp(act, "pad")) { g_ap_pad_up = b; g_ap_pad_up_at = (SDL_GetTicks)() + 70u; }
+#else
+    printf("[AUTOPILOT] no virtual controller here: %s %s\n", act, arg);
+#endif
+}
 static int autopilot_frame(void) {
+#if SDL_VERSION_ATLEAST(2, 24, 0) && !defined(__ANDROID__)
+    if (g_ap_pad && g_ap_pad_up >= 0 && (int)((SDL_GetTicks)() - g_ap_pad_up_at) >= 0) { SDL_JoystickSetVirtualButton(g_ap_pad, g_ap_pad_up, 0); g_ap_pad_up = -1; }
+#endif
     if (!g_ap_n) return 1;
     unsigned t = (SDL_GetTicks)() - g_ap_t0;
     if (g_ap_release_key && t >= g_ap_release_at) { ap_push_key(g_ap_release_key, g_ap_release_mod, 0); g_ap_release_key = 0; }
@@ -16405,6 +16435,8 @@ static int autopilot_frame(void) {
             ev.type = st->act[1] == 'd' ? SDL_FINGERDOWN : st->act[1] == 'm' ? SDL_FINGERMOTION : SDL_FINGERUP;
             ev.tfinger.fingerId = id; ev.tfinger.x = (float)a / (float)ww; ev.tfinger.y = (float)b / (float)wh;
             SDL_PushEvent(&ev);
+        } else if (!strcmp(st->act, "pad") || !strcmp(st->act, "pdown") || !strcmp(st->act, "pup") || !strcmp(st->act, "stick")) {
+            ap_pad(st->act, st->arg);
         } else if (!strcmp(st->act, "bigo")) {   /* BIG_O state for agents: phase, biomatter, horde, and what E would do now */
             if (!g_bigo_active) printf("[AUTOPILOT] bigo: not in a BIG_O run\n");
             else { int can = 0, why = bigo_run_raise_check(&g_bigo, &local_state, &can);
@@ -18198,6 +18230,7 @@ static void draw_pause_overlay(void) {
     for (int i = 0; i < PAUSE_ITEMS; i++) {
         float st, size, y = pause_row(i, &st, &size);
         if (i == g_pause_sel) {
+            glEnable(GL_BLEND); glColor4f(1.0f, 0.85f, 0.2f, 0.20f); glRectf(280.0f, y - 6.0f * size - (st - 7.0f * size) * 0.5f, 1000.0f, y + size + (st - 7.0f * size) * 0.5f); glDisable(GL_BLEND);      /* one can see from the sofa where one is */
             glColor3f(1.0f, 1.0f, 0.0f);
             draw_string(">", 296, y, size);
         } else {
@@ -18206,7 +18239,8 @@ static void draw_pause_overlay(void) {
         draw_string(tr(items[i]), 330, y, size);
     }
     glColor3f(0.38f, 0.38f, 0.38f);
-    if (up < 600.0f) draw_string(tr("ESC: RESUME   ENTER: SELECT   LEFT/RIGHT: ADJUST"), 300, tall ? 84.0f : 88.0f, tall ? 1.8f : 2.3f);
+    if (pad_menu_kind()) { char b[160]; snprintf(b, sizeof b, "%s %s     %s     %s", pad_sign(1), tr("RESUME"), pad_sign(PAD_SIGN_CROSS), pad_sign(0)); glColor3f(0.80f, 0.80f, 0.84f); draw_string(b, 300, up < 600.0f ? 88.0f : 48.0f, 2.3f); }
+    else if (up < 600.0f) draw_string(tr("ESC: RESUME   ENTER: SELECT   LEFT/RIGHT: ADJUST"), 300, tall ? 84.0f : 88.0f, tall ? 1.8f : 2.3f);
     glEnable(GL_DEPTH_TEST);
     glMatrixMode(GL_PROJECTION); glPopMatrix();
     glMatrixMode(GL_MODELVIEW); glPopMatrix();
@@ -19200,7 +19234,11 @@ static void lobby_button_pos(int index, int menu_count, const LobbyLayout *layou
    Card #483: the logic now lives in PARENA (stdlib/ui/menu.prn -> packages/ui/menu_gen.c), shared with
    every other menu; PARENA's tests/test_ui_menu.c proves it matches the C that used to be here. */
 static int lobby_nav_move(int selection, int menu_count, int dx, int dy) {
-    if (lobby_lang_buttons()) return lang_nav(selection, lobby_menu_count(), dx, dy);     /* PARENA ui/lang.prn: STORY, a row of tiles, then the languages */
+    if (lobby_lang_buttons()) {     /* PARENA ui/lang.prn: STORY, a row of tiles, then the languages; pad_rules.prn: and SETTINGS in its corner, the one after them */
+        const int tiles = lobby_menu_count(), langs = lobby_lang_buttons(), corner = tiles + langs;
+        if (selection == corner) return pad_front_up(tiles, langs, lang_cols(), dx, dy);
+        return pad_front_down(selection, tiles, langs, lang_cols(), dx, dy) ? corner : lang_nav(selection, tiles, dx, dy);
+    }
     return menu_nav_move(selection, menu_count, lobby_grid_columns(menu_count), dx, dy);
 }
 
@@ -19306,6 +19344,32 @@ static void lobby_front_draw(int n) {
             if (story_there()) snprintf(b, sizeof b, tr("DAY %d   $%d"), g_story_day, g_story_money); else snprintf(b, sizeof b, "%s", tr("AN OPEN CITY AND A HOUSE OF YOUR OWN"));
             glColor3f(0.86f, 0.88f, 0.92f); draw_string(b, x + 20.0f, y + 25.0f, lang_fit(b, 2.0f, w - 34.0f));
         }
+    }
+}
+
+/* SETTINGS, in the same letters and with the same light: all of them on the screen, and one can see from the sofa which one is lit (founder 2026-12-29: the
+   menus with a controller) */
+static int lobby_plain_settings(void) { return menu_play_only() && lobby_page == LOBBY_PAGE_SETTINGS; }
+static void lobby_set_rect(int i, int n, float *x, float *y, float *w, float *h) {
+    const int rows = (n + 1) / 2; float step = 476.0f / (float)rows; if (step > 64.0f) step = 64.0f;
+    *w = 473.0f; *h = step - 11.0f; *x = 160.0f + 487.0f * (float)(i % 2); *y = 602.0f - step * (float)(i / 2 + 1) + 11.0f;
+}
+static int lobby_set_hit(float mx, float my, int n) {
+    float x, y, w, h; for (int i = 0; i < n; i++) { lobby_set_rect(i, n, &x, &y, &w, &h); if (mx >= x && mx <= x + w && my >= y && my <= y + h) return i; }
+    return -1;
+}
+static void lobby_set_draw(int n) {
+    float x, y, w, h;
+    for (int i = 0; i < n; i++) {
+        const char *s = tr(i == n - 1 ? "BACK" : lobby_menu_label(i)), *v = strchr(s, ':'); char name[96]; float left, right = 0; const int on = lobby_selection == i;
+        lobby_set_rect(i, n, &x, &y, &w, &h);
+        if (on) { glColor3f(1.0f, 0.9f, 0.0f); glRectf(x - 4.0f, y - 4.0f, x + w + 4.0f, y + h + 4.0f); }
+        glColor3f(on ? 0.17f : 0.10f, on ? 0.20f : 0.12f, on ? 0.28f : 0.17f); glRectf(x, y, x + w, y + h);
+        if (i == n - 1) glColor3f(0.35f, 0.62f, 1.0f); else glColor3f(0.0f, 0.62f, 0.66f);
+        glRectf(x, y, x + 6.0f, y + h);
+        snprintf(name, sizeof name, "%.*s", v ? (int)(v - s) : (int)sizeof name - 1, s); while (v && (*v == ':' || *v == ' ')) v++;
+        if (v) { const float size = lang_fit(v, 2.2f, w * 0.52f), at = y + h * 0.5f + 2.5f * size; right = lang_width(v, size); glColor3f(1.0f, 0.85f, 0.30f); draw_string(v, x + w - 16.0f - right, at, size); right += 30.0f; }
+        { const float size = lang_fit(name, 2.2f, w - 40.0f - right); left = y + h * 0.5f + 2.5f * size; glColor3f(1.0f, 1.0f, 1.0f); draw_string(name, x + 20.0f, left, size); }
     }
 }
 
@@ -19514,6 +19578,7 @@ static void lobby_settings_btn_draw(void) {
     if (lobby_page == LOBBY_PAGE_SETTINGS) return; // the toggle above already reads "< GAMES"
     float x, y, w, h;
     lobby_settings_btn_rect(&x, &y, &w, &h);
+    if (lobby_front() && lobby_selection == lobby_menu_count() + lobby_lang_buttons()) { glColor3f(1.0f, 0.9f, 0.0f); glRectf(x - 3.0f, y - 3.0f, x + w + 3.0f, y + h + 3.0f); }
     glColor3f(0.2f, 0.6f, 0.6f);
     glRectf(x, y, x + w, y + h);
     glColor3f(0.0f, 0.0f, 0.0f);
@@ -19803,7 +19868,7 @@ static void draw_level_select_overlay(void) {
         draw_string("NO LEVELS FOUND", item_x, item_top, 3);
         draw_string("(REGISTRY UNREACHABLE OR EMPTY)", item_x, item_top - 24.0f, 2.3f);
         glColor3f(0.62f, 0.86f, 0.97f);
-        draw_string("ESC TO BACK", panel_x + 22.0f, panel_y - panel_h + 16.0f, 2.3f);
+        draw_string(pad_keys("ESC TO BACK"), panel_x + 22.0f, panel_y - panel_h + 16.0f, 2.3f);
         return;
     }
 
@@ -19852,7 +19917,7 @@ static void draw_level_select_overlay(void) {
     }
 
     glColor3f(0.62f, 0.86f, 0.97f);
-    draw_string("ENTER TO PLAY / ESC TO BACK", panel_x + 22.0f, panel_y - panel_h + 16.0f, 2.3f);
+    draw_string(pad_keys("ENTER TO PLAY / ESC TO BACK"), panel_x + 22.0f, panel_y - panel_h + 16.0f, 2.3f);
 }
 
 // Spray select overlay (S459-23) -- mirrors draw_level_select_overlay's own exact shape/layout,
@@ -19922,7 +19987,7 @@ static void draw_spray_select_overlay(void) {
         draw_string("NO SPRAYS FOUND", item_x, item_top, 3);
         draw_string("(EXPORT ONE FROM NOCK'S PROJECTS TAB)", item_x, item_top - 24.0f, 2.3f);
         glColor3f(0.97f, 0.75f, 0.90f);
-        draw_string("ESC TO BACK", panel_x + 22.0f, panel_y - panel_h + 16.0f, 2.3f);
+        draw_string(pad_keys("ESC TO BACK"), panel_x + 22.0f, panel_y - panel_h + 16.0f, 2.3f);
         return;
     }
 
@@ -19975,7 +20040,7 @@ static void draw_spray_select_overlay(void) {
     }
 
     glColor3f(0.97f, 0.75f, 0.90f);
-    draw_string("ENTER TO SELECT / ESC TO BACK", panel_x + 22.0f, panel_y - panel_h + 16.0f, 2.3f);
+    draw_string(pad_keys("ENTER TO SELECT / ESC TO BACK"), panel_x + 22.0f, panel_y - panel_h + 16.0f, 2.3f);
 }
 
 void net_init() {
@@ -21609,6 +21674,8 @@ static void pause_mouse(const SDL_Event *e) {
     g_pause_sel = i; if (e->type == SDL_MOUSEBUTTONDOWN && e->button.button == SDL_BUTTON_LEFT) { g_wm_swallow |= 1; pause_do(); }      /* the click on the menu is not a shot */
 }
 
+#include "pad_host.h"    /* a controller: which screen it is in front of */
+
 int main(int argc, char* argv[]) {
     buggy_rules_install(); /* PARENA buggy handling (#468) */
     horse_rules_install(); /* PARENA tölt mount handling (stamina, jump, carrot) */
@@ -21814,10 +21881,8 @@ int main(int argc, char* argv[]) {
      * all games") -- same pressure-sensitive-trigger pattern already proven in
      * WEAKNIGHT_BEDROCK_RACERS and shankpit-460. Keyboard/mouse remain the real fallback whenever
      * no controller is connected. */
-    SDL_GameController *g_shank_pad = NULL;
-    for (int gi = 0; gi < SDL_NumJoysticks(); gi++) {
-        if (SDL_IsGameController(gi)) { g_shank_pad = SDL_GameControllerOpen(gi); if (g_shank_pad) break; }
-    }
+    pad_host_begin();
+    SDL_GameController *g_shank_pad = pad_menu_pad();
     SDL_GL_CreateContext(win);
 #ifdef __ANDROID__
     android_platform_post_context(win, &g_win_w, &g_win_h);   /* gl4es init + real drawable size */
@@ -22058,20 +22123,13 @@ int main(int argc, char* argv[]) {
         int lv_text_focus = g_chat_open || g_orb_open ||
                             (g_story_phone.open && (g_story_phone.app == BP_APP_PELLEGRINO || g_story_phone.app == BP_APP_GFD));
         while(SDL_PollEvent(&e)) {
+            if (pad_menu_event(&e)) continue;    /* a controller: in a menu its buttons are keys (pad_host.h) */
             if (tape_play_event(&e)) continue;   /* watching a run: the mouse and the fingers are for its controls */
 #ifdef SHANKPIT_TOUCH
             if (android_touch_handle(&e, g_win_w, g_win_h)) continue;   /* PARENA touch rules own the fingers in a game */
 #endif
             if(e.type == SDL_QUIT) { lobby_level_snapshot(0); running = 0; }
             if (lab_term_event(&e)) continue;   /* the LAB terminal: Ctrl+Shift+T, and while it is open it owns the keyboard */
-            if(e.type == SDL_CONTROLLERDEVICEADDED && !g_shank_pad) {
-                g_shank_pad = SDL_GameControllerOpen(e.cdevice.which);
-            }
-            if(e.type == SDL_CONTROLLERDEVICEREMOVED && g_shank_pad
-               && e.cdevice.which == SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(g_shank_pad))) {
-                SDL_GameControllerClose(g_shank_pad);
-                g_shank_pad = NULL;
-            }
             if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_RESIZED) {
                 g_win_w = e.window.data1;
                 g_win_h = e.window.data2;
@@ -22214,6 +22272,9 @@ int main(int argc, char* argv[]) {
                             spray_select_confirm();
                         }
                     } else {
+                        if ((e.key.keysym.sym == SDLK_ESCAPE || e.key.keysym.sym == SDLK_BACKSPACE) && lobby_page != 0) {      /* back to the first page, on the button you came by */
+                            int from = lobby_page; lobby_page = 0; lobby_selection = from == LOBBY_PAGE_SETTINGS && lobby_lang_buttons() ? lobby_menu_count() + lobby_lang_buttons() : 0;
+                        }
                         if (e.key.keysym.sym == SDLK_UP) {
                             int count = lobby_menu_count() + lobby_lang_buttons();
                             lobby_selection = lobby_nav_move(lobby_selection, count, 0, -1);
@@ -22310,7 +22371,6 @@ int main(int argc, char* argv[]) {
                         continue;
                     }
                     int corner_buttons = !(menu_play_only() && (lobby_page == 0 || lobby_page == LOBBY_PAGE_SETTINGS));
-                    if (!corner_buttons && lobby_page == LOBBY_PAGE_SETTINGS && lobby_page_toggle_hit_test(mx, my)) { lobby_page = 0; lobby_selection = 0; continue; }
                     if (!corner_buttons && lobby_settings_btn_hit_test(mx, my)) { lobby_page = LOBBY_PAGE_SETTINGS; lobby_selection = 0; ui_last_click_ms = 0; ui_last_click_index = -1; continue; }
                     if (corner_buttons && lobby_iduna_login_btn_hit_test(mx, my)) {
                         lobby_iduna_login_start();
@@ -22334,7 +22394,7 @@ int main(int argc, char* argv[]) {
                     int menu_count = lobby_menu_count();
                     int lang_hit = lobby_lang_hit(mx, my);
                     if (lang_hit >= 0) { lobby_selection = menu_count + lang_hit; lobby_lang_pick(lang_hit); continue; }
-                    int hit = lobby_front() ? lobby_front_hit(mx, my, menu_count) : lobby_osm_ready() ? lobby_osm_hit(mx, my, menu_count) : lobby_hit_test(mx, my, menu_count, &LOBBY_LAYOUT);
+                    int hit = lobby_front() ? lobby_front_hit(mx, my, menu_count) : lobby_plain_settings() ? lobby_set_hit(mx, my, menu_count) : lobby_osm_ready() ? lobby_osm_hit(mx, my, menu_count) : lobby_hit_test(mx, my, menu_count, &LOBBY_LAYOUT);
                     if (hit >= 0 && menu_play_only() && (lobby_page == 0 || lobby_page == LOBBY_PAGE_SETTINGS) && !ui_use_server) {   /* one button: one click */
                         lobby_selection = hit;
                         lobby_start_action(hit);
@@ -22877,6 +22937,7 @@ int main(int argc, char* argv[]) {
             }
         }
         if (app_state != STATE_LOBBY && !g_paused && !g_tape.on && level_shell_world_input()) SDL_SetRelativeMouseMode(lobby_cv_cursor_free() && !g_wm_btn ? SDL_FALSE : SDL_TRUE);
+        pad_menu_frame(); g_shank_pad = pad_menu_pad();      /* the D-pad held down, the stick, the light */
         if (app_state == STATE_LOBBY) {
              unsigned int now = SDL_GetTicks();
              story_left(); if (g_bigo_active && g_bigo.cozy.on) { cozy_left(); }
@@ -22893,9 +22954,9 @@ int main(int argc, char* argv[]) {
              glClear(GL_COLOR_BUFFER_BIT);
              setup_lobby_2d();
              glColor3f(0, 1, 1); // CYAN TEXT
-             draw_string(lobby_page == 0 ? "SHANKPIT" : (lobby_page == LOBBY_PAGE_CUSTOMIZE ? "SHANKPIT / CUSTOMIZE" : (lobby_page == LOBBY_PAGE_SETTINGS ? "SETTINGS" : "SHANKPIT / APPS")), lobby_front() ? 428.0f : LOBBY_LAYOUT.title_x, LOBBY_LAYOUT.title_y, 9);
+             draw_string(lobby_page == 0 ? "SHANKPIT" : (lobby_page == LOBBY_PAGE_CUSTOMIZE ? "SHANKPIT / CUSTOMIZE" : (lobby_page == LOBBY_PAGE_SETTINGS ? tr("SETTINGS") : "SHANKPIT / APPS")), lobby_front() ? 428.0f : lobby_plain_settings() ? 160.0f : LOBBY_LAYOUT.title_x, lobby_plain_settings() ? 672.0f : LOBBY_LAYOUT.title_y, lobby_plain_settings() ? 6.0f : 9);
              if (menu_play_only() && lobby_page == 0) lobby_settings_btn_draw();
-             else if (menu_play_only() && lobby_page == LOBBY_PAGE_SETTINGS) lobby_page_toggle_draw();
+             else if (lobby_plain_settings()) { }      /* its last line is the way back */
              else {   /* (the one-button menu has no more corner buttons than those) */
                  lobby_page_toggle_draw();
                  lobby_settings_btn_draw();
@@ -22908,6 +22969,7 @@ int main(int argc, char* argv[]) {
              }
              int menu_count = lobby_menu_count();
              if (lobby_front()) lobby_front_draw(menu_count);
+             else if (lobby_plain_settings()) lobby_set_draw(menu_count);
              else if (lobby_osm_ready()) lobby_osm_draw(menu_count);
              else draw_lobby_buttons(menu_count, &LOBBY_LAYOUT);
              lobby_lang_draw(menu_count);
@@ -22930,8 +22992,9 @@ int main(int argc, char* argv[]) {
              }
 
              glColor3f(0.4f, 0.6f, 0.7f);
-             const char *foot = lobby_front() ? tr("CLICK OR PRESS ENTER") : menu_play_only() && lobby_page == LOBBY_PAGE_SETTINGS ? "CLICK TO CHANGE" : "DOUBLE CLICK TO SELECT MODE";
-             draw_string(foot, lobby_front() ? 640.0f - 0.5f * lang_width(foot, 2.4f) : LOBBY_LAYOUT.footer_x, LOBBY_LAYOUT.footer_y, lobby_front() ? 2.4f : 3.5f);
+             char pads[48]; if (pad_menu_kind()) snprintf(pads, sizeof pads, "%s    %s%s%s", pad_sign(PAD_SIGN_CROSS), pad_sign(0), lobby_page ? "    " : "", lobby_page ? pad_sign(1) : "");
+             const char *foot = pad_menu_kind() ? pads : lobby_front() ? tr("CLICK OR PRESS ENTER") : lobby_plain_settings() ? tr("CLICK OR PRESS ENTER") : "DOUBLE CLICK TO SELECT MODE";
+             const int mid = lobby_front() || lobby_plain_settings(); const float big = pad_menu_kind() ? 3.0f : 2.4f; draw_string(foot, mid ? 640.0f - 0.5f * lang_width(foot, big) : LOBBY_LAYOUT.footer_x, LOBBY_LAYOUT.footer_y, mid ? big : 3.5f);
              draw_runs();
              if (!autopilot_frame()) running = 0;
              SDL_GL_SwapWindow(win);
@@ -23005,7 +23068,6 @@ int main(int argc, char* argv[]) {
                grenade launcher to the M4" control, plus the controller's LEFT trigger below.
                Separate from `ability` on purpose -- RMB is also the sniper's zoom, and E must not be
                duplicated there or scoping would spend the storm charges. */
-            if (g_story_e) { if (!ability) g_story_e = 0; ability = 0; }      /* (story_host.h) */
                 int secondary = mouse_rmb;
             g_input_paint_next = k[SDL_SCANCODE_RIGHTBRACKET] ? 1 : 0;
             g_input_paint_prev = k[SDL_SCANCODE_LEFTBRACKET] ? 1 : 0;
@@ -23029,21 +23091,23 @@ int main(int argc, char* argv[]) {
                 }
                 Sint16 rt = SDL_GameControllerGetAxis(g_shank_pad, SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
                 shoot = shoot || (rt > 8000);
-                jump = jump || SDL_GameControllerGetButton(g_shank_pad, SDL_CONTROLLER_BUTTON_A);
-                crouch = crouch || SDL_GameControllerGetButton(g_shank_pad, SDL_CONTROLLER_BUTTON_B);
-                reload = reload || (!in_heli && SDL_GameControllerGetButton(g_shank_pad, SDL_CONTROLLER_BUTTON_X));
-                use = use || SDL_GameControllerGetButton(g_shank_pad, SDL_CONTROLLER_BUTTON_Y);
-                ability = ability || SDL_GameControllerGetButton(g_shank_pad, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
-                cover_key = cover_key || SDL_GameControllerGetButton(g_shank_pad, SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
+                jump = jump || pad_menu_down(SDL_CONTROLLER_BUTTON_A);
+                crouch = crouch || pad_menu_down(SDL_CONTROLLER_BUTTON_B);
+                reload = reload || (!in_heli && pad_menu_down(SDL_CONTROLLER_BUTTON_X));
+                use = use || pad_menu_down(SDL_CONTROLLER_BUTTON_Y);
+                ability = ability || pad_menu_down(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
+                cover_key = cover_key || pad_menu_down(SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
                 {   /* the left stick pressed once: a run, till it is let go of */
-                    static int run = 0; if (SDL_GameControllerGetButton(g_shank_pad, SDL_CONTROLLER_BUTTON_LEFTSTICK)) run = 1; if (ly > -0.6f) run = 0;
+                    static int run = 0; if (pad_menu_down(SDL_CONTROLLER_BUTTON_LEFTSTICK)) run = 1; if (ly > -0.6f) run = 0;
                     if (run) local_state.players[control_pid].in_boost = 1;
                 }
                 Sint16 lt = SDL_GameControllerGetAxis(g_shank_pad, SDL_CONTROLLER_AXIS_TRIGGERLEFT);
                 secondary = secondary || (lt > 8000);   /* left trigger = the same secondary fire */
+                pheromone = pheromone || (!local_state.players[control_pid].in_vehicle && pad_menu_down(SDL_CONTROLLER_BUTTON_DPAD_DOWN));
                 float move_len2 = sqrtf(fwd * fwd + str * str);
                 if (move_len2 > 1.0f) { fwd /= move_len2; str /= move_len2; }
             }
+            if (g_story_e) { if (!ability) g_story_e = 0; ability = 0; }      /* E did something else (story_host.h), till it is let go of: a controller's as well */
             {   /* FLIGHT-0/1: the C-110's own control path. Keyboard (3 binds per action, ramped) and gamepad
                    (deadzone/expo/invert from AirplaneInputConfig) both become one AirplaneControls, handed to
                    local_game.h's airplane tick. See packages/simulation/airplane_input.h for the layout. */
@@ -23085,11 +23149,11 @@ int main(int argc, char* argv[]) {
                         ap.rt = (float)SDL_GameControllerGetAxis(g_shank_pad, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) / 32767.0f;
                         ap.dpad_up = SDL_GameControllerGetButton(g_shank_pad, SDL_CONTROLLER_BUTTON_DPAD_UP);
                         ap.dpad_down = SDL_GameControllerGetButton(g_shank_pad, SDL_CONTROLLER_BUTTON_DPAD_DOWN);
-                        ap.btn_a = SDL_GameControllerGetButton(g_shank_pad, SDL_CONTROLLER_BUTTON_A);
-                        ap.btn_b = SDL_GameControllerGetButton(g_shank_pad, SDL_CONTROLLER_BUTTON_B);
-                        ap.btn_lb = SDL_GameControllerGetButton(g_shank_pad, SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
-                        ap.btn_rb = SDL_GameControllerGetButton(g_shank_pad, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
-                        ap.btn_x = SDL_GameControllerGetButton(g_shank_pad, SDL_CONTROLLER_BUTTON_X);
+                        ap.btn_a = pad_menu_down(SDL_CONTROLLER_BUTTON_A);
+                        ap.btn_b = pad_menu_down(SDL_CONTROLLER_BUTTON_B);
+                        ap.btn_lb = pad_menu_down(SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
+                        ap.btn_rb = pad_menu_down(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
+                        ap.btn_x = pad_menu_down(SDL_CONTROLLER_BUTTON_X);
                         airplane_pad_merge(&air_st, &ap, &air_cfg, &ac, &flaps_edge, &air_pad_fl_prev, &air_pad_as_prev);
                     }
                     if (g_paused || !level_shell_world_input()) airplane_controls_neutral(&ac);
@@ -23125,6 +23189,13 @@ int main(int argc, char* argv[]) {
             bigo_client_key_held = android_touch_key();
             android_touch_set_racing(app_state == STATE_GAME_NET && race_client_active(SDL_GetTicks()));
 #endif
+            { int lit = pad_menu_light();      /* a controller's light is where a finger would be */
+#ifndef SHANKPIT_TOUCH
+              bigo_client_key_held = lit;
+#else
+              if (lit) bigo_client_key_held = lit;
+#endif
+            }
             race_client_audio(SDL_GetTicks(), 0.0f);   /* BEDROCK RACERS: engines, tyres, the lights' pips (silent off-race) */
             if (g_paused || g_tape.on || !level_shell_world_input() || race_menu_is_open()) {
                 fwd = 0.0f; str = 0.0f; jump = 0; crouch = 0; shoot = 0; reload = 0; use = 0; ability = 0; secondary = 0; bike = 0; pheromone = 0; cover_key = 0;
@@ -23608,7 +23679,7 @@ int main(int argc, char* argv[]) {
             if (!race_client_active(SDL_GetTicks())) draw_devquest_hud();   /* DEVQUEST: over every layer, BRAWLPIT included -- the first quest is opening it and putting it away */
             draw_dev_server_banner(); /* --dev */
 #ifdef SHANKPIT_TOUCH
-            if (!g_tape.on) android_touch_draw(g_win_w, g_win_h);   /* a run being watched has its own */
+            if (!g_tape.on && !pad_menu_kind()) android_touch_draw(g_win_w, g_win_h);   /* a run being watched has its own; and with a controller in both hands there are no thumbs on the glass */
 #endif
             tape_play_draw();
             if (!autopilot_frame()) running = 0;

@@ -1,5 +1,6 @@
 /* bigo_story_draw.c -- see bigo_story_draw.h. */
 #include "bigo_story_draw.h"
+#include "pad_menu.h"
 #include "bigo_client.h"
 #include "bigo_job_draw.h"
 #include "game_hud.h"
@@ -105,8 +106,8 @@ void bigo_story_prompt(const char *b, unsigned now_ms) {
     g_prompt.x = x - 12.0f; g_prompt.y = y; g_prompt.w = w + 70.0f; g_prompt.h = h; g_prompt.at = now_ms ? now_ms : 1u;
     if (bigo_client_key_held == 'e') gh_rect(g_prompt.x - 3.0f, y - 3.0f, g_prompt.w + 6.0f, h + 6.0f, GOLD[0], GOLD[1], GOLD[2], 1.0f);
     gh_panel(x - 12.0f, y, w + 70.0f, h);
-    gh_rect(x, y + m + 6.0f, 26, 24, GOLD[0], GOLD[1], GOLD[2], 1.0f);
-    gh_text_c("E", x + 13.0f, y + m + 10.0f, 2.4f, 0.05f, 0.04f, 0.02f);
+    if (pad_menu_kind()) gh_text_c(pad_sign(3), x + 13.0f, y + m + 10.0f, 2.3f, 1, 1, 1);
+    else { gh_rect(x, y + m + 6.0f, 26, 24, GOLD[0], GOLD[1], GOLD[2], 1.0f); gh_text_c("E", x + 13.0f, y + m + 10.0f, 2.4f, 0.05f, 0.04f, 0.02f); }
     gh_text(b, x + 38.0f, y + m + 11.0f, 2.2f, 1, 1, 1);
 }
 
@@ -180,8 +181,10 @@ int bigo_story_choice_at(const BigoRun *r, float x, float y) {
     for (int k = 0; k < shelf_n(&r->story); k++) if (in(x, y, card_x(&r->story, k), CARD_Y, CARD_W, CARD_H)) return '1' + k;
     return in(x, y, 640.0f, OUT_Y, OUT_W, OUT_H) ? 27 : 0;
 }
+int bigo_story_choices(const BigoRun *r, int *keys, int most) { int n = 0; for (; n < shelf_n(&r->story) && n < most - 1; n++) keys[n] = '1' + n; keys[n++] = 27; return n; }
 static void box(float x, float y, float w, float h, float r, float g, float b, float a, int held) {
-    gh_rect(x - 2, y - 2, w + 4, h + 4, r, g, b, a);
+    const float e = held ? 6.0f : 2.0f; if (held) { r = GOLD[0]; g = GOLD[1]; b = GOLD[2]; a = 1.0f; }
+    gh_rect(x - e, y - e, w + 2 * e, h + 2 * e, r, g, b, a);
     gh_rect(x, y, w, h, held ? 0.17f : 0.05f, held ? 0.15f : 0.05f, 0.08f, 1.0f);
 }
 const char *bigo_shop_name(int);
@@ -195,7 +198,7 @@ void bigo_story_draw_shop(const BigoRun *r, const ServerState *s, unsigned now_m
         float cx = card_x(t, k), top = CARD_Y + CARD_H, jolt = t->no_ms && t->no_ms_good == k && now_ms - t->no_ms < 320u ? 6.0f * sinf((float)(now_ms - t->no_ms) * 0.08f) : 0.0f;
         cx += jolt;
         box(cx - CARD_W * 0.5f, CARD_Y, CARD_W, CARD_H, can ? GOLD[0] : 0.35f, can ? GOLD[1] : 0.33f, can ? GOLD[2] : 0.36f, 0.9f, held);
-        snprintf(b, sizeof b, "%d", k + 1);
+        if (pad_menu_kind()) snprintf(b, sizeof b, "%s", held ? pad_sign(0) : ""); else snprintf(b, sizeof b, "%d", k + 1);
         gh_text_c(b, cx, top - 40.0f, 3.0f, GOLD[0], GOLD[1], GOLD[2]);
         gh_text_c(bigo_story_good_name(g), cx, top - 94.0f, gh_fit(bigo_story_good_name(g), 2.8f, CARD_W - 20.0f), 1, 1, 1);
         gh_text_c(good_say(g), cx, top - 138.0f, gh_fit(good_say(g), 1.7f, CARD_W - 20.0f), 0.82f, 0.86f, 0.92f);
@@ -210,7 +213,8 @@ void bigo_story_draw_shop(const BigoRun *r, const ServerState *s, unsigned now_m
     int out = bigo_client_key_held == 27;
     box(640.0f - OUT_W * 0.5f, OUT_Y, OUT_W, OUT_H, GOLD[0] * 0.7f, GOLD[1] * 0.7f, GOLD[2] * 0.7f, 0.9f, out);
     gh_text_c("LEAVE", 640, OUT_Y + 24.0f, 2.8f, 1, 1, 1);
-    if (!bigo_client_touch) gh_text_c("PRESS 1 2 OR 3 TO BUY   E TO LEAVE", 640, 100, 2.0f, 0.9f, 0.9f, 0.95f);
+    if (pad_menu_kind()) gh_text(pad_sign(1), 640.0f - OUT_W * 0.5f + 14.0f, OUT_Y + OUT_H * 0.5f - 9.0f, 2.6f, 1, 1, 1);
+    else if (!bigo_client_touch) gh_text_c("PRESS 1 2 OR 3 TO BUY   E TO LEAVE", 640, 100, 2.0f, 0.9f, 0.9f, 0.95f);
 }
 
 /* ---- they got you ---- */

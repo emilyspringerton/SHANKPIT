@@ -14,5 +14,6 @@ void bigo_story_draw_shop(const BigoRun *r, const ServerState *s, unsigned now_m
 void bigo_story_wrench(float x, float y, float s, float r, float g, float b, float a);      /* what The Men carry; s: half its length */
 const char *bigo_story_good_name(int good);                                              /* BIGO_GOOD_* */
 void bigo_story_draw_dead(const BigoRun *r, unsigned now_ms);
+int  bigo_story_choices(const BigoRun *r, int *keys, int most);      /* the shelf, and the door last */
 int  bigo_story_choice_at(const BigoRun *r, float x, float y);                            /* the counter's: '1'..'3', 27 the way out, 0 none */
 #endif

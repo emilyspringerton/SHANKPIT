@@ -1,5 +1,6 @@
 /* bigo_campus_draw.c -- the people of NEWELL UNIVERSITY (packages/simulation/bigo_campus_life.h), and the two panels it has: what a lift stops at, what a
  * counter sells. Its rooms are campus_draw.h's. */
+#include "pad_menu.h"
 #include "bigo_office_draw.h"
 #include "bigo_scientist_draw.h"
 #include "bigo_bodies.h"
@@ -58,8 +59,10 @@ void bigo_campus_draw_panel(const BigoRun *r, unsigned now_ms) {
     for (int s = 0; s < n; s++) {
         int there = l->at == s, going = l->to == s && !there, held = bigo_client_key_held == '1' + s; float y = row_y(s); const char *name = campus_storey_name(at, s);
         if (there || going || held) gh_rect(PX, y + 2.0f, PW, ROW - 4.0f, there ? 0.44f : 0.24f, there ? 0.34f : 0.19f, there ? 0.10f : 0.08f, 0.9f);
-        gh_rect(PX + 5.0f, y + 6.0f, 26.0f, 26.0f, GOLD_[0], GOLD_[1], GOLD_[2], 1.0f); snprintf(b, sizeof b, "%d", s + 1); gh_text_c(b, PX + 18.0f, y + 11.0f, 2.4f, 0.05f, 0.04f, 0.02f);
+        if (held && pad_menu_kind()) gh_text_c(pad_sign(0), PX + 18.0f, y + 11.0f, 2.3f, 1, 1, 1);      /* a controller's light: A goes there */
+        else { gh_rect(PX + 5.0f, y + 6.0f, 26.0f, 26.0f, GOLD_[0], GOLD_[1], GOLD_[2], 1.0f); snprintf(b, sizeof b, "%d", s + 1); gh_text_c(b, PX + 18.0f, y + 11.0f, 2.4f, 0.05f, 0.04f, 0.02f); }
         gh_text(name, PX + 42.0f, y + 12.0f, gh_fit(name, 2.0f, PW - 50.0f), 1, 1, there || going ? 0.75f : 1.0f);
+        if (held && pad_menu_kind()) gh_rect(PX - 4.0f, y + 2.0f, 4.0f, ROW - 4.0f, GOLD_[0], GOLD_[1], GOLD_[2], 1.0f);
     }
 }
 /* what E gives you here, or NULL */

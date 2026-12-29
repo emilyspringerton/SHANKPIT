@@ -41,6 +41,7 @@ int abh_poll(const unsigned char *keys, int shift, int ctrl, int alt, int *wpn_r
 /* Minecraft-style cycling over bank 1 (skips empty slots): delta +-1. current_weapon locates the start slot.
  * Returns 1 and sets *wpn_req when it landed on a weapon. */
 int abh_scroll(int delta, int current_weapon, int *wpn_req);
+int abh_next_weapon(int delta, int current_weapon);      /* the weapon in the next slot of bank 1 that has one, that way round; nothing is used. -1: none */
 
 /* Mouse: slot index 1..10 under (mx,my) in the 1280x720 y-up virtual space, or 0. Click activates it in
  * the bank currently shown. Returns 1 and sets *wpn_req on a weapon. */
