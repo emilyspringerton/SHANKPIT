@@ -5711,7 +5711,7 @@ static void bigo_frame(unsigned now_ms) {
     }
     /* SHANKPIT_BIGO_RAPTORS=n (a debug view): a pack of n, and when it is gone another; nobody else but the city, and you do not die. _WATCH=1: they do not
        hunt, one stands in front of you and goes through its clips; =2: one runs round you, _SPEED of its metres a second; =3: one goes up the wall in front of you, again and again;
-       =4: as 2, and every few seconds it is thrown into the air or knocked down. _LOOK=1: you look at it */
+       =4: as 2, and every few seconds it is thrown into the air or knocked down; =5: as 2, and it goes through how it is: calm, uneasy, after you, crying, hit, half gone, nearly gone, dead. _LOOK=1: you look at it */
     {
         const char *er = getenv("SHANKPIT_BIGO_RAPTORS"), *ew = getenv("SHANKPIT_BIGO_RAPTORS_WATCH");
         if (er && g_bigo.phase == BIGO_PHASE_PLAY) {
@@ -5723,14 +5723,20 @@ static void bigo_frame(unsigned now_ms) {
                 if (w) bigo_raptor_debug(&g_bigo, &local_state, &g_bigo_city, me->x - sinf(me->yaw * 0.0174533f) * 13.0f, me->z - cosf(me->yaw * 0.0174533f) * 13.0f, me->yaw + 90.0f, now);
                 else { h->loose = 1; h->packs = n > 3 ? n - 3 : 0; h->next_ms = now; h->on = 0; }
             }
+            if (w == 5 && getenv("SHANKPIT_BIGO_RAPTORS_LOOK") && !bigo_raptors_alive(h)) for (int k = 0; k < BIGO_RAPTORS_MAX; k++) if (h->one[k].state == BIGO_RAPTOR_DEAD && now - h->one[k].dead_ms < 9000u) { cam_yaw = atan2f(me->x - h->one[k].x, me->z - h->one[k].z) * 57.29578f; }
             if (w) for (int k = 0; k < BIGO_RAPTORS_MAX; k++) if (h->one[k].state == BIGO_RAPTOR_LIVE) {
                 BigoRaptor *d = &h->one[k]; float s = (float)(now % 100000u) * 0.001f;
                 const char *ev = getenv("SHANKPIT_BIGO_RAPTORS_SPEED"); float want = ev ? (float)atof(ev) : 5.0f, fx = -sinf(me->yaw * 0.0174533f), fz = -cosf(me->yaw * 0.0174533f); d->drilled = 1; d->act = RAPTOR_FLANK; h->phase = RAPTORS_SET; h->phase_ms = now;
-                if (w == 2 || w == 4) {      /* round you, at so many of its own metres a second (_SPEED); 4: and every few seconds it is thrown, or hit */
+                if (w == 2 || w == 4 || w == 5) {      /* round you, at so many of its own metres a second (_SPEED); 4: and every few seconds it is thrown, or hit */
                     float dx = d->x - me->x, dz = d->z - me->z, m = hypotf(dx, dz) + 0.1f, to = atan2f(dx, dz) * 57.29578f + 90.0f + (m - 17.0f) * 3.0f, e = fmodf(to - d->yaw + 900.0f, 360.0f) - 180.0f; static unsigned next_ms; static int n_;
                     d->drill[0] = want; d->drill[1] = 0; d->drill[2] = e * 0.055f; if (d->drill[2] > 3) d->drill[2] = 3; if (d->drill[2] < -3) d->drill[2] = -3;
                     if (getenv("SHANKPIT_BIGO_RAPTORS_LOOK")) cam_yaw = atan2f(me->x - d->x, me->z - d->z) * 57.29578f;
                     if (w == 4 && now > next_ms) { next_ms = now + 3200u; bigo_raptor_knock(d, n_++ & 1, now); }
+                    if (w == 5) {      /* two seconds of each */
+                        static const BigoRaptor *who; static unsigned from; if (who != d || now < from || now - from > 17000u) { who = d; from = now; } const int m = (int)((now - from) / 2000u); PlayerState *b = &local_state.players[d->slot];
+                        d->act = m == 0 ? RAPTOR_ROAM : m == 2 || m == 3 ? RAPTOR_CHARGE : RAPTOR_FLANK; if (m == 3 && now - d->call_ms > 750u) d->call_ms = now; if (m == 4 && now % 300u < 60u) d->hurt_ms = now;
+                        if (m == 5 || m == 6) d->hp = d->max_hp * (m == 5 ? 45 : 12) / 100; if (m >= 7) { b->health = 0; next = now + 9000u; }
+                    }
                 } else {      /* 1: it stands there and goes through its clips, as they were made; 3: up the wall you look at */
                     int c = (int)(s / 2.0f) % RAPTOR_CLIPS; d->clip = d->was_clip = c; d->mix = 1.0f; d->phase = fmodf(s, 2.0f) * 178.0f; d->look = d->nod = 0; d->x = me->x + fx * 13.0f; d->z = me->z + fz * 13.0f; d->yaw = me->yaw + 60.0f; d->y = bigo_city_ground_y(&g_bigo_city, d->x, d->z);
                     if (w == 3) {

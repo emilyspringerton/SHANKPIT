@@ -567,6 +567,21 @@ static SoundBuf synth_screech(float dur, float hz0, float hz1, float hz2, float 
     free(dry);
     return b;
 }
+/* the same cry out of a machine: it is not made by a throat but by something in one. Held for a moment at a time (a cheap converter), beaten against a tone
+ * (hz) that no animal has, in a tin that rings; as loud as it was */
+static SoundBuf synth_machine(SoundBuf b, float hz, float much) {
+    const int hold = SAMPLE_RATE / 9200 > 1 ? SAMPLE_RATE / 9200 : 1, tin = (int)(SAMPLE_RATE * 0.0021f); float was = 0, is = 0, held = 0, ph = 0, *line = (float *)calloc((size_t)tin, sizeof *line);
+    if (!line || !b.buf) { free(line); return b; }
+    for (int i = 0; i < b.len; i++) { float a = fabsf((float)b.buf[i * 2] / 32767.0f); if (a > was) was = a; }
+    float *o = (float *)calloc((size_t)b.len, sizeof *o); if (!o) { free(line); return b; }
+    for (int i = 0; i < b.len; i++) {
+        if (i % hold == 0) held = floorf((float)b.buf[i * 2] / 32767.0f * 40.0f + 0.5f) / 40.0f;
+        ph += hz * (1.0f + 0.25f * sinf((float)i * 6.2831853f * 7.0f / SAMPLE_RATE)) / SAMPLE_RATE; if (ph >= 1) ph -= 1;
+        float x = held * (1.0f - much) + held * sinf(6.2831853f * ph) * much * 1.7f; x += line[i % tin] * 0.46f; line[i % tin] = x; o[i] = tanhf(x * 1.2f); if (fabsf(o[i]) > is) is = fabsf(o[i]);
+    }
+    for (int i = 0; i < b.len; i++) { float x = is > 1e-4f ? o[i] * was / is : 0; buf_write(&b, i, x, x); }
+    free(o); free(line); return b;
+}
 /* somebody on a radio: a click, a few syllables of a man's voice through a hole in a tin, and the squelch when he lets go. No words in it: those stand
  * over his head. seed: who, and what */
 static SoundBuf synth_radio(uint32_t seed, int syllables, float hz0, float amp) {
@@ -951,15 +966,15 @@ void audio_init(void) {
         g_snd[68] = synth_swish(0.20f, 0.30f);
         c = synth_swish(0.34f, 0.50f); d = synth_kick(210.0f, 70.0f, 0.09f, 0.62f); g_snd[69] = synth_layer(&c, &d); free(c.buf); free(d.buf);
         c = synth_noise(0.26f, 0.30f, 9.0f); d = synth_kick(150.0f, 52.0f, 0.13f, 0.70f); g_snd[70] = synth_layer(&c, &d); free(c.buf); free(d.buf);
-        /* raptors: the call, an answer, a snarl, hurt, the leap, the teeth, claws on a street, and the end of one */
-        g_snd[71] = synth_screech(0.62f, 620.0f, 1460.0f, 760.0f, 0.38f, 46.0f, 0.75f, 0.30f, 0.62f);
-        g_snd[72] = synth_screech(0.26f, 900.0f, 1680.0f, 1250.0f, 0.55f, 62.0f, 0.70f, 0.20f, 0.46f);
-        g_snd[73] = synth_screech(0.52f, 150.0f, 210.0f, 120.0f, 0.30f, 34.0f, 0.90f, 0.75f, 0.60f);
-        g_snd[74] = synth_screech(0.24f, 1350.0f, 1750.0f, 820.0f, 0.20f, 80.0f, 0.60f, 0.40f, 0.55f);
-        c = synth_swish(0.34f, 0.46f); d = synth_screech(0.30f, 700.0f, 1900.0f, 1300.0f, 0.60f, 55.0f, 0.65f, 0.35f, 0.44f); g_snd[75] = synth_layer(&c, &d); free(c.buf); free(d.buf);
-        c = synth_kick(190.0f, 60.0f, 0.10f, 0.80f); d = synth_noise(0.13f, 0.55f, 30.0f); g_snd[76] = synth_layer(&c, &d); free(c.buf); free(d.buf);
-        c = synth_tone(2300.0f, 0.03f, 0.22f, 120.0f); d = synth_kick(140.0f, 62.0f, 0.06f, 0.60f); g_snd[77] = synth_layer(&c, &d); free(c.buf); free(d.buf);
-        g_snd[78] = synth_screech(1.05f, 1200.0f, 1320.0f, 260.0f, 0.12f, 38.0f, 0.80f, 0.55f, 0.60f);
+        /* raptors: the call, an answer, a snarl, hurt, the leap, the teeth, claws on a street, and the end of one. They are robots: a cry through a speaker, and motors */
+        g_snd[71] = synth_machine(synth_screech(0.62f, 620.0f, 1460.0f, 760.0f, 0.38f, 46.0f, 0.75f, 0.22f, 0.66f), 143.0f, 0.62f);
+        g_snd[72] = synth_machine(synth_screech(0.26f, 900.0f, 1680.0f, 1250.0f, 0.55f, 62.0f, 0.70f, 0.14f, 0.50f), 190.0f, 0.62f);
+        c = synth_machine(synth_screech(0.52f, 150.0f, 210.0f, 120.0f, 0.30f, 34.0f, 0.90f, 0.55f, 0.78f), 61.0f, 0.55f); d = synth_servo(0.50f, 210.0f, 95.0f, 0.34f, 0.0f, 300.0f, 0.46f); g_snd[73] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_machine(synth_screech(0.24f, 1350.0f, 1750.0f, 820.0f, 0.20f, 80.0f, 0.60f, 0.30f, 0.46f), 233.0f, 0.60f); d = synth_servo(0.12f, 480.0f, 160.0f, 0.12f, 1.30f, 1880.0f, 0.46f); g_snd[74] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_servo(0.32f, 260.0f, 940.0f, 0.42f, 0.7f, 900.0f, 0.42f); d = synth_machine(synth_screech(0.30f, 700.0f, 1900.0f, 1300.0f, 0.60f, 55.0f, 0.65f, 0.25f, 0.44f), 170.0f, 0.58f); g_snd[75] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_kick(190.0f, 60.0f, 0.10f, 0.76f); d = synth_servo(0.13f, 420.0f, 130.0f, 0.20f, 1.90f, 1650.0f, 0.66f); g_snd[76] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_servo(0.08f, 240.0f, 330.0f, 0.10f, 0.80f, 1980.0f, 0.34f); d = synth_kick(140.0f, 62.0f, 0.06f, 0.56f); g_snd[77] = synth_layer(&c, &d); free(c.buf); free(d.buf);
+        c = synth_machine(synth_screech(1.05f, 1200.0f, 1320.0f, 160.0f, 0.12f, 38.0f, 0.80f, 0.40f, 0.52f), 97.0f, 0.70f); d = synth_servo(1.30f, 700.0f, 30.0f, 0.70f, 2.0f, 540.0f, 0.55f); g_snd[78] = synth_layer(&c, &d); free(c.buf); free(d.buf);
         /* the bow: the string and the arrow going; the arrow in a wall */
         c = synth_tone(148.0f, 0.24f, 0.62f, 17.0f); d = synth_swish(0.22f, 0.34f); g_snd[79] = synth_layer(&c, &d); free(c.buf); free(d.buf);
         c = synth_kick(230.0f, 92.0f, 0.07f, 0.72f); d = synth_tone(410.0f, 0.13f, 0.20f, 30.0f); g_snd[80] = synth_layer(&c, &d); free(c.buf); free(d.buf);

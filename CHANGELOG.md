@@ -1,5 +1,9 @@
 ## 2026-12-28
 
+- feat(bigo): **the raptors look like the robots they are.** Founder: "we need to reskin the model so it looks like a robot raptor because it moves like a robot because it was trained to be one".
+  Her raptor's outline and greens as enamel on steel, a brass motor at every joint the physics drives, rams, hoses, steel teeth and claws, blades down the back. Eyes amber, red when it is after you; four
+  lights on its back for what is left in it; sparks when it is badly hurt; a scorched wreck when it is dead. And a machine's voice. `raptor_shell.{h,c}` on her skeleton and clips; `ink_bake_*` in
+  `ink_model.c`; `SHANKPIT_BIGO_RAPTORS_WATCH=5`; `docs2/specs/BIGO_RAPTORS.md`. Not tried on a real tablet.
 - feat(bigo): **SNUGPIT, a cozy mode, on the menu beside ARCADE** (`--snugpit`). Founder: "adding COZYPIT or whatever its called to shankpit native", "taken to the next level with like gatherable trade goods and crafting etc".
   - The haven isle with five neighbours, a hut, a garden and six things to build. 84 goods, ten trades, 51 recipes, a counter, orders by boat, presents.
   - From GF's `cozy` branch and GoblinFoxDragon's gathering and crafting, on ARCADE's own run, islands, boats, shops and HUD.

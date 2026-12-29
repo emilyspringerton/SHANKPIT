@@ -683,6 +683,9 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   her model, a real two-legged robot's motors, physics, and two trained networks, one that goes and leaps and lands, one that gets up. Hit one hard and it goes down, gets
   its legs under it and comes on. Neck, arms and jaw are still her clips, and so is a climb. The physics of a pack of eight takes half a millisecond a frame on a desktop core; not
   measured on a tablet.
+  **So they look like machines too** (2026-12-28), founder: "we need to reskin the model so it looks like a robot raptor because it moves like a robot because it was trained to
+  be one": green enamel on steel over her skeleton, a brass motor at every joint the physics drives, eyes that go from amber to red when it is after you, four lights on its back
+  for what is left in it, a scorched wreck when it is dead, and a machine's voice (`apps/lobby/src/raptor_shell.c`).
 
   **Robot dogs (2026-12-25)**, founder: "add robot dogs; use GOLDENBAND; use real servo data use RL powered animations" (`docs2/specs/BIGO_HOUNDS.md`):
   The Men bring them, in black coats and ties, one with the first squad in ARCADE and up to four later, in STORY from two stars on and in the yard of

@@ -445,6 +445,7 @@ static void paint_sea(Pad *p, int cell) {
 static const struct { int across, up, cells; } SHEET[INK_SHEETS] = { { 8, 4, INK_BODY_CELLS }, { 4, 2, INK_GUN_CELLS }, { 4, 4, INK_CITY_CELLS }, { 4, 4, INK_RIG_CELLS }, { 4, 4, INK_SEA_CELLS } };
 static ProcTexture g_sheet[INK_SHEETS];
 static int g_ready, g_on = -1, g_hull, g_flip, g_square;
+static int baking(void);
 static float g_light = 1.0f, g_fat;
 
 void ink_init(void) {
@@ -473,7 +474,7 @@ void ink_end(void) { if (g_on >= 0) glBindTexture(GL_TEXTURE_2D, 0); g_on = -1; 
 void ink_square(int on) { g_square = on; }
 void ink_hull(int on, float width) {
     g_hull = on; g_fat = width;
-    if (g_on < 0) return;
+    if (g_on < 0 || baking()) return;
     if (on) { glDisable(GL_TEXTURE_2D); glDisable(GL_ALPHA_TEST); } else { glEnable(GL_TEXTURE_2D); glEnable(GL_ALPHA_TEST); }
 }
 int ink_in_hull(void) { return g_hull; }
@@ -495,7 +496,47 @@ static float shade(float x, float y, float z) {
     return g_light * (x * x * 0.86f + z * z * (z > 0 ? 1.0f : 0.78f) + y * y * (y > 0 ? 1.14f : 0.56f)) / l;
 }
 
+/* ---- kept bars ---- */
+static struct { InkVert *out; int n, most, was_on; float m[16]; } g_bake;
+void ink_bake_begin(int sheet, InkVert *out, int most) {
+    static const float still[16] = { 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 };
+    g_bake.out = out; g_bake.n = 0; g_bake.most = most; g_bake.was_on = g_on; memcpy(g_bake.m, still, sizeof still); g_on = sheet; g_hull = 0; g_flip = 0; g_square = 0; g_light = 1.0f;
+}
+static int baking(void) { return g_bake.out != NULL; }
+void ink_bake_at(const float m[16]) { memcpy(g_bake.m, m, sizeof g_bake.m); }
+int  ink_bake_count(void) { return g_bake.n; }
+void ink_bake_end(void) { g_bake.out = NULL; g_on = g_bake.was_on; g_hull = 0; }
+static void baked(const float *p, int cell, float u, float v, const float rgb[3], float s) {
+    if (g_bake.n >= g_bake.most) { g_bake.n = g_bake.most + 1; return; }
+    InkVert *q = &g_bake.out[g_bake.n++]; int across = SHEET[g_on].across, up = SHEET[g_on].up; memcpy(q->at, p, 12);
+    q->uv[0] = ((float)(cell % across) + 0.006f + 0.988f * u) / (float)across; q->uv[1] = ((float)(cell / across) + 0.006f + 0.988f * v) / (float)up;
+    for (int i = 0; i < 3; i++) { float c = rgb[i] * s * 255.0f; q->rgb[i] = (unsigned char)(c > 255 ? 255 : c < 0 ? 0 : c); } q->rgb[3] = 255;
+}
+/* four corners round, each with its place in the cell and its light */
+static void bake_quad(const float *const p[4], const float uv4[4][2], int cell, const float rgb[3], const float s[4]) { static const unsigned char q[6] = { 0, 1, 2, 0, 2, 3 }; for (int i = 0; i < 6; i++) baked(p[q[i]], cell, uv4[q[i]][0], uv4[q[i]][1], rgb, s[q[i]]); }
+static void bake_bar(int axis, float cx, float cc, float t0, float t1, float w0, float d0, float w1, float d1, float ox, float oc, float cut, InkCells cells, const float rgb[3]) {
+    const float e = g_hull ? g_fat : 0.0f, tone = 1.25f, *m = g_bake.m; float ring[2][8][3], in[2][8][2]; t0 -= e; t1 += e;
+    for (int k = 0; k < 2; k++) {
+        float hw = (k ? w1 : w0) * 0.5f + e, hd = (k ? d1 : d0) * 0.5f + e, c = cut * 0.58f * (hw < hd ? hw : hd), x = cx + (k ? ox : 0), mid = cc + (k ? oc : 0), t = k ? t1 : t0;
+        const float a[8] = { -hw + c, hw - c, hw, hw, hw - c, -hw + c, -hw, -hw }, b[8] = { hd, hd, hd - c, -hd + c, -hd, -hd, -hd + c, hd - c };
+        for (int i = 0; i < 8; i++) {
+            const float p[3] = { x + a[i], axis == 1 ? t : mid + b[i], axis == 1 ? mid + b[i] : t }; in[k][i][0] = 0.5f + 0.5f * a[i] / (hw > 1e-5f ? hw : 1.0f); in[k][i][1] = 0.5f + 0.5f * b[i] / (hd > 1e-5f ? hd : 1.0f);
+            for (int r = 0; r < 3; r++) ring[k][i][r] = m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r];
+        }
+    }
+    float mid[3] = { 0, 0, 0 }; for (int i = 0; i < 8; i++) for (int r = 0; r < 3; r++) mid[r] += (ring[0][i][r] + ring[1][i][r]) / 16.0f;
+    for (int f = 0; f < 8 + 6; f++) {
+        const float *P[4]; float u[4][2] = { { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } }; int cell = f == 0 ? cells.front : f == 4 ? cells.back : cells.side;
+        if (f < 8) { if ((f & 1) && cut <= 0.0f) continue; P[0] = ring[0][f]; P[1] = ring[0][(f + 1) & 7]; P[2] = ring[1][(f + 1) & 7]; P[3] = ring[1][f]; }
+        else { static const unsigned char q[3][4] = { { 0, 1, 4, 5 }, { 1, 2, 3, 4 }, { 0, 5, 6, 7 } }; int k = (f - 8) / 3, j = (f - 8) % 3; cell = cells.cap; if (j && cut <= 0.0f) continue; if ((k ? w1 : w0) < 0.0016f || (k ? d1 : d0) < 0.0016f) continue; for (int i = 0; i < 4; i++) { P[i] = ring[k][q[j][i]]; memcpy(u[i], in[k][q[j][i]], 8); } }
+        float a[3], b[3], n[3], o = 0; for (int r = 0; r < 3; r++) { a[r] = P[2][r] - P[0][r]; b[r] = P[3][r] - P[1][r]; }      /* (its diagonals: an end may be a point) */
+        n[0] = a[1] * b[2] - a[2] * b[1]; n[1] = a[2] * b[0] - a[0] * b[2]; n[2] = a[0] * b[1] - a[1] * b[0]; for (int r = 0; r < 3; r++) o += n[r] * (0.25f * (P[0][r] + P[1][r] + P[2][r] + P[3][r]) - mid[r]);
+        if (o < 0) for (int r = 0; r < 3; r++) n[r] = -n[r];
+        const float s = g_hull ? 1.0f : shade(n[0], n[1], n[2]) * tone, lo = f < 8 && g_light > 0 ? s * 0.86f : s, l[4] = { lo, lo, s, s }; bake_quad(P, u, cell, rgb, l);
+    }
+}
 void ink_bar(int axis, float cx, float cc, float t0, float t1, float w0, float d0, float w1, float d1, float ox, float oc, float cut, InkCells cells, const float rgb[3]) {
+    if (g_bake.out) { bake_bar(axis, cx, cc, t0, t1, w0, d0, w1, d1, ox, oc, cut, cells, rgb); return; }
     float e = g_hull ? g_fat : 0.0f, ring[2][8][3];
     const float tone = g_on >= 0 ? 1.25f : 1.0f;   /* a sheet's 0.8 is "as asked" */
     t0 -= e; t1 += e;

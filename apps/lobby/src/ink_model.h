@@ -51,4 +51,13 @@ float ink_distance(void);                    /* how far the origin of the curren
 void ink_bar(int axis, float cx, float cc, float t0, float t1, float w0, float d0, float w1, float d1, float ox, float oc, float cut, InkCells cells, const float rgb[3]);
 void ink_box(float cx, float cy, float cz, float w, float h, float d, int cell, float r, float g, float b);
 
+/* THE SAME BARS, KEPT: for something with a hundred of them that never change shape. Between ink_bake_begin and ink_bake_end an ink_bar goes into `out` as
+ * triangles and not on the screen, placed by `m` (columns, turned but not scaled; ink_bake_at) and lit as it then stands. With ink_hull on it is the outline:
+ * places only. Draw them with ink_begin's state, glVertexPointer and so on. */
+typedef struct { float at[3], uv[2]; unsigned char rgb[4]; } InkVert;
+void ink_bake_begin(int sheet, InkVert *out, int most);
+void ink_bake_at(const float m[16]);
+int  ink_bake_count(void);                   /* corners so far; most + 1: there was no room */
+void ink_bake_end(void);
+
 #endif

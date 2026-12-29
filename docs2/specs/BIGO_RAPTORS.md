@@ -16,6 +16,13 @@ and the nearest stops, calls and looks at you; **stand still and it goes its way
 after you, as below. Forty seconds without a bite and they lose interest. The map shows them while they are about their own business. Other people's cars
 they jump over; yours they do not see coming.
 
+**They are machines, and look it** (2026-12-28; founder: "we need to reskin the model so it looks like a robot raptor because it moves like a robot because it was
+trained to be one"). Her raptor's outline and greens as enamel on steel: a brass motor at every joint the physics drives (two side by side at hip, knee, toes and the root
+of the tail, so those are the wide ones), rams, hoses, louvred ribs, a steel muzzle, ground sickle claws, blades down the back; the end of the tail has springs in the
+physics, and is a steel whip. You can read one: **eyes** amber while it goes about its business, red when it is after you; **four lights on its back**, how much is left in
+it; the glow in its throat is a call; sparks from half its health down; the tally on its flank is which of the pack it is. A dead one goes dark, scorched, its neck gives
+way, and it sparks for seven seconds. They cry through something that is not a throat, and you hear their motors.
+
 **How they hunt.** The pack decides, not the raptor:
 
 1. **They come up round you**, 60 units off, low. Four seconds or so.
@@ -63,14 +70,18 @@ How well it goes, by itself, on its own scale (one metre a second of its own is 
 - `assets/goldenband/robot_raptor/`: the body, seven clips as joint angles, two networks (97 KB each), from GOLDENBAND `assets/robots/raptor`. Without them no raptors
   come. `SHANKPIT_ROBOT_RAPTOR=<dir>` takes another set.
 - `assets/goldenband/raptor/`: the founder's model, taken in with GOLDENBAND `gbtool import --gltf velociraptor_rigged.glb --out raptor --all-clips`: 29 bones,
-  368 faces, six colours, all thirteen clips. `apps/lobby/src/bigo_raptor_draw.c` makes a pose of them: trunk, legs and tail as physics has them, neck, arms and jaw from the clip
-  that goes with it, in step; the head follows you. The pen line round it is the same skin, fatter and black.
-- Eight sounds (`packages/audio/audio.c` 71 to 78), made like all the others here, by arithmetic.
+  368 faces, six colours, all thirteen clips. The bones and the clips are what moves; her hide is no longer drawn. `apps/lobby/src/bigo_raptor_draw.c` makes a pose of them:
+  trunk, legs and tail as physics has them, neck, arms and jaw from the clip that goes with it, in step; the head follows you.
+- `apps/lobby/src/raptor_shell.{h,c}`: the machine that hangs on those bones: 28 bones' worth of bars from the truck sheet, 14,832 corners, cut once at the start
+  (`ink_bake_*` in `ink_model.c`) and then two arrays a bone; the pen line is the same bars, fatter, in five widths by distance. Beyond 95 units only the big pieces, beyond 300
+  no line. Eight of them on screen: 2 to 4 ms in all, on a computer that draws without a graphics card.
+- Eight sounds (`packages/audio/audio.c` 71 to 78), made like all the others here, by arithmetic: the old cries through `synth_machine`, and `synth_servo` under them.
 - Runs on tape keep them (table `raptor`): the pose physics gave them, which clip and how far into it.
 - `make test-bigo-raptors` (in CI): the numbers against the clips themselves, when they come and go, packs of three to eight on a plain, over a wall, round a
   house, up 12, 24 and 36 units of wall, somebody in cover, and packs in four kinds of city; never in a wall, under a street or in the sea.
   Debug views: `SHANKPIT_BIGO_RAPTORS=n` (a pack, and you do not die), `_WATCH=1` one goes through its clips in front of you, `=2` one runs round you, `=3` one
-  goes up the wall you look at, `=4` as 2, and every three seconds it is thrown or knocked down. `_SPEED=` its own metres a second, `_LOOK=1` you look at it.
+  goes up the wall you look at, `=4` as 2, and every three seconds it is thrown or knocked down, `=5` as 2, and it goes
+  through how it can be: calm, uneasy, after you, crying, hit, half gone, nearly gone, dead. `_SPEED=` its own metres a second, `_LOOK=1` you look at it.
 
 ## Not there yet
 
