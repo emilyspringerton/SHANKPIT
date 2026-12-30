@@ -198,8 +198,11 @@ void bigo_counsel_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsigned n
         if (left > (float)taxi_drop_cu() * 0.01f || fabsf(q->y - g->drop[1]) > 8.0f || bigo_cars_kmh(q) >= taxi_drop_kmh()) break;
         /* out on the side of the shop, over the pavement, in at the door, down the middle, and to his stool */
         const BigoFrame *a = &g->shop.at; float x, z, u, v, ex, ez; stool(&g->shop, &u, &v);
-        bigo_frame_at(a, g->shop.u, g->shop.v - 1.0f, &ex, &ez); { float dx = ex - q->x, dz = ez - q->z, d = len(dx, dz) + 0.01f; f->wx = q->x + dx / d * 4.6f; f->wz = q->z + dz / d * 4.6f; }
-        g->n = g->w = 0; leg(g, ex, ez); bigo_frame_at(a, g->shop.u, v - 3.4f, &x, &z); leg(g, x, z); bigo_frame_at(a, u, v - 3.4f, &x, &z); leg(g, x, z); leg(g, g->seat[0], g->seat[2]);
+        /* along the kerb to before the door, and then in: from a car that stopped short he walked at a slant, through the bench */
+        bigo_frame_at(a, g->shop.u, g->shop.v - 1.0f, &ex, &ez); bigo_frame_at(a, g->shop.u, g->shop.v - 11.0f, &x, &z);
+        { float dx = x - q->x, dz = z - q->z, d = len(dx, dz), o = d < 4.6f ? d : 4.6f; d += 0.01f; f->wx = q->x + dx / d * o; f->wz = q->z + dz / d * o; }
+        g->n = g->w = 0; leg(g, x, z);
+        leg(g, ex, ez); bigo_frame_at(a, g->shop.u, v - 3.4f, &x, &z); leg(g, x, z); bigo_frame_at(a, u, v - 3.4f, &x, &z); leg(g, x, z); leg(g, g->seat[0], g->seat[2]);
         to(g, BIGO_GUNN_IN, now); bigo_job_says(r, 3, now);
         break; }
     case BIGO_GUNN_IN:

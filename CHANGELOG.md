@@ -6,6 +6,7 @@
   `make test-bigo-story-play` the last is gone within half a minute (before, they never went). The outpost on its island keeps its guards.
 - fix(bigo): at NEWELL UNIVERSITY one of the dead on the floor right over you, or under you, no longer stops there for good, and a CLIMBER comes down to you too: they take the stairs.
   `make test-bigo-campus-life` puts one there.
+- fix(bigo): GUNN no longer walks through the bench on his way from your car to the noodle shop, wherever you stop (`make test-bigo-counsel` stops short of it now).
 - fix(snugpit): **catching a fish no longer closes the game.** Founder: "SNUGPIT crashes when you try to fish". The line that says what you got ("+ BASS") was given a number where it wants
   a word whenever you got exactly one: every fish, and any single shell or lump of clay. The compiler had warned; `-Werror=format` in the Makefile makes that an error. The rod fits
   the smaller hands. Debug views: `SHANKPIT_COZY_AT=7` (the end of the jetty), `SHANKPIT_COZY_FISH=1` (it fishes by itself).

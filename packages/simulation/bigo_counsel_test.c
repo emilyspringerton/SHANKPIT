@@ -191,7 +191,7 @@ int main(int argc, char **argv) {
     put(S.buggies[k].x + 5, S.buggies[k].z); buggy_try_enter(ME, &S.buggies[k]); idle(100); CHECK(ME->in_vehicle && G.stage == BIGO_GUNN_KERB, "you have a car, and he waits");
     tell("at the wheel"); CHECK(drive(k, G.ring[0], G.ring[2], 8, 60), "to his kerb"); idle(1500); CHECK(G.stage == BIGO_GUNN_RIDES && J.say == gunn_line(1), "in he gets: stage %d, %.1f from the ring's middle", G.stage, hyp(S.buggies[k].x, S.buggies[k].z, G.ring[0], G.ring[2]));
     CHECK(bigo_counsel_rides(&R) && bigo_counsel_where(&R, &x, &y, &z) && hyp(x, z, G.drop[0], G.drop[2]) < 0.1f, "the mark is at the noodle shop");
-    t0 = t; int half = 0; for (int n = 0; n < 4 && !half; n++) { drive(k, G.drop[0], G.drop[2], n ? 6 : 6, 120); half = 1; } int secs = (int)(t - t0) / 1000;
+    t0 = t; int half = 0; for (int n = 0; n < 4 && !half; n++) { drive(k, G.drop[0], G.drop[2] - (n ? 0.0f : 4.0f) /* (short of it: there is a bench between there and the door) */, 6, 120); half = 1; } int secs = (int)(t - t0) / 1000;
     idle(600); CHECK(G.half, "he has talked on the way"); CHECK(G.stage == BIGO_GUNN_IN || G.stage == BIGO_GUNN_EATS, "there, in %d s: stage %d", secs, G.stage); printf("  the drive takes %d s\n", secs);
     t0 = t; while (G.stage == BIGO_GUNN_IN && t - t0 < 20000) go(); CHECK(G.stage == BIGO_GUNN_EATS && !g_blocked, "he sits down, %.1f s, %d of %d steps in something, first at %.1f %.1f", (double)(t - t0) * 0.001, g_blocked, g_steps, g_block_x, g_block_z);
     CHECK(in_the_way(G.seat[0], G.seat[1] - 0.6f, G.seat[2], 0.1f), "on a stool, not on air");
