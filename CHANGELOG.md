@@ -1,5 +1,8 @@
 ## 2026-12-30
 
+- fix(snugpit): **catching a fish no longer closes the game.** Founder: "SNUGPIT crashes when you try to fish". The line that says what you got ("+ BASS") was given a number where it wants
+  a word whenever you got exactly one: every fish, and any single shell or lump of clay. The compiler had warned; `-Werror=format` in the Makefile makes that an error. The rod fits
+  the smaller hands. Debug views: `SHANKPIT_COZY_AT=7` (the end of the jetty), `SHANKPIT_COZY_FISH=1` (it fishes by itself).
 - feat(bigo): **people are smaller: divided by phi, twice** (1.618 x 1.618, so 38% of what they were, about 2.7 units tall). Founder: "can we make all of the character models a bit
   smaller? use phi ... HUMANOIDS THE ZOMBIES AND THE PIRATES AND THE PLAYER DO NOT ADJUST THE SIZE OF THE ROBOT DOGS OR ROBOT RAPTORS", "do it double phi". One number for all of them:
   `packages/common/humanoid.h`. THE BIG O, the dead and their strains, your horde, The Men and their squads, scientists, citizens, the mannequins of the other modes, the heroes as skins.

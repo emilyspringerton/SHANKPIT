@@ -51,7 +51,8 @@ car, as always. There are no weapons: the bar, the gun and the horde's keys are 
 | test | `packages/simulation/bigo_cozy_test.c`, `make test-bigo-cozy`, `make check-bigo-cozy-rules` |
 
 To look at things: `bin/shank_lobby --snugpit`, with `SHANKPIT_COZY_FRESH=1`, `SHANKPIT_COZY_RICH=0..6` (projects that stand, and some of
-everything), `SHANKPIT_COZY_HOUR=hour`, `SHANKPIT_COZY_AT=0..6` (bench, pot, counter, orders, pile, bed, seat), `SHANKPIT_START_POS`. With the first
+everything), `SHANKPIT_COZY_HOUR=hour`, `SHANKPIT_COZY_AT=0..7` (bench, pot, counter, orders, pile, bed, seat, the end of the jetty),
+`SHANKPIT_COZY_FISH=1` (it fishes by itself), `SHANKPIT_START_POS`. With the first
 three set, nothing is written over your saved game.
 
 ## What was checked

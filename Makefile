@@ -5,7 +5,8 @@ CC       := gcc
 BIN_DIR  := bin
 
 # ---- Flags ----
-CFLAGS   := -O2 -Wall -D_REENTRANT
+# -Werror=format: a %s given a number is a crash, not a warning (SNUGPIT, 2026-12-30)
+CFLAGS   := -O2 -Wall -Werror=format -Wno-error=format-truncation -Wno-error=format-overflow -D_REENTRANT
 INCLUDES := -Ipackages/common -Ipackages/simulation -Ipackages/render -Ipackages/world -Ipackages/goldenband -Ipackages/reflux
 
 LIBS_GL  := -lSDL2 -lGL -lGLU -lm

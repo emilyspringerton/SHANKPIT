@@ -310,8 +310,8 @@ void bigo_cozy_draw_world(const BigoRun *r, const BigoCity *city, const ServerSt
     }
     if (c->here == r->isles.at || c->here == c->home.id) things(c, hx, hz, now);
     /* the float, the line to it, the rod; and what comes out */
-    const float a = h->yaw * 0.0174533f, fx = -sinf(a), fz = -cosf(a), rx = -fz, rz = fx, bx = h->x + 6.8f * fx + 1.4f * rx, by = h->y + 7.4f, bz = h->z + 6.8f * fz + 1.4f * rz;
-    if (c->line || (c->caught_ms && now - c->caught_ms < 1300u)) stick(h->x + 1.8f * fx + 1.0f * rx, h->y + 3.6f, h->z + 1.8f * fz + 1.0f * rz, bx, by, bz, 0.07f, C(150, 104, 62));
+    const float a = h->yaw * 0.0174533f, fx = -sinf(a), fz = -cosf(a), rx = -fz, rz = fx, bx = h->x + 4.2f * fx + 0.9f * rx, by = h->y + 4.0f, bz = h->z + 4.2f * fz + 0.9f * rz;      /* (a rod for hands at HU(4): humanoid.h) */
+    if (c->line || (c->caught_ms && now - c->caught_ms < 1300u)) stick(h->x + 0.9f * fx + 0.6f * rx, h->y + 1.35f, h->z + 0.9f * fz + 0.6f * rz, bx, by, bz, 0.028f, C(150, 104, 62));
     if (c->line) {
         const float dip = c->line == SNUG_FLOAT_BITES ? -0.5f + 0.4f * sinf(22.0f * g_t) : 0.14f * sinf(2.3f * g_t); g_al = 0.8f; stick(bx, by, bz, c->line_x, 0.5f + dip, c->line_z, 0.03f, C(250, 250, 250)); g_al = 1.0f;
         in(c->line_x, dip, c->line_z, 0, 1.3f); fb(0, 0.1f, 0, 0.36f, 0.3f, 0.36f, C(250, 248, 240)); fb(0, 0.6f, 0, 0.36f, 0.24f, 0.36f, C(226, 60, 52)); fb(0, 1.1f, 0, 0.07f, 0.34f, 0.07f, C(250, 248, 240)); out();
@@ -436,7 +436,7 @@ void bigo_cozy_draw_hud(const BigoRun *r, const BigoCity *city, const ServerStat
     if (r->isles.at && city && city->isles) { const int shown = (int)(now - r->isles.at_ms); const BigoIsle *q = shown >= 0 && shown < 3400 && now - r->start_ms > 1500u ? bigo_isle(city, r->isles.a, r->isles.b) : NULL; if (q) { BigoIsle k = *q; char name[48]; bigo_isle_name(&k, name, (int)sizeof name); gh_rect(390, 552, 500, 90, 0.05f, 0.04f, 0.03f, 0.42f); TXTC(name, 640, 602, 4.0f, INK); TXTC(r->isles.a == 0 && r->isles.b == 0 ? "HOME" : bigo_isle_label(k.kind), 640, 562, 1.9f, GOLD); } }
     if (now < r->toast_until_ms) TXTC(r->toast, 640, 520, gh_fit(r->toast, 2.2f, 820), GOLD);
     /* what you have just come by */
-    if (c->got >= 0 && c->got_ms && now - c->got_ms < 2400u) { const float t = (float)(now - c->got_ms), x = 640 + 130, y = 380 + fminf(16.0f, t * 0.05f); snprintf(b, sizeof b, c->got_n > 1 ? "+%d %s%s" : "+ %s%s", c->got_n, c->got_fine ? "FINE " : "", snug_good_name(c->got)); if (c->got_n <= 1) snprintf(b, sizeof b, "+ %s%s", c->got_fine ? "FINE " : "", snug_good_name(c->got)); const float w = gh_text_w(b, 2.0f) + 60.0f; gh_rect(x, y, w, 36, 0.10f, 0.08f, 0.06f, 0.70f); picture(c->got, x + 22, y + 18, 30, (float)(now % 6000u) * 0.06f); TXT(b, x + 46, y + 12, 2.0f, c->got_fine ? GOLD : INK); }
+    if (c->got >= 0 && c->got_ms && now - c->got_ms < 2400u) { const float t = (float)(now - c->got_ms), x = 640 + 130, y = 380 + fminf(16.0f, t * 0.05f); if (c->got_n > 1) snprintf(b, sizeof b, "+%d %s%s", c->got_n, c->got_fine ? "FINE " : "", snug_good_name(c->got)); else snprintf(b, sizeof b, "+ %s%s", c->got_fine ? "FINE " : "", snug_good_name(c->got)); const float w = gh_text_w(b, 2.0f) + 60.0f; gh_rect(x, y, w, 36, 0.10f, 0.08f, 0.06f, 0.70f); picture(c->got, x + 22, y + 18, 30, (float)(now % 6000u) * 0.06f); TXT(b, x + 46, y + 12, 2.0f, c->got_fine ? GOLD : INK); }
     if (c->work && c->work_until > c->work_ms) { gh_rect(560, 318, 160, 10, 0, 0, 0, 0.55f); gh_rect(562, 320, 156.0f * fminf(1.0f, (float)(now - c->work_ms) / (float)(c->work_until - c->work_ms)), 6, GOLD[0], GOLD[1], GOLD[2], 0.95f); }
     if (r->isles.dig_ms) { gh_rect(560, 318, 160, 10, 0, 0, 0, 0.55f); gh_rect(562, 320, 156.0f * fminf(1.0f, (float)(now - r->isles.dig_ms) / (float)isle_dig_ms()), 6, GOLD[0], GOLD[1], GOLD[2], 0.95f); }
     if (c->line == SNUG_FLOAT_BITES) TXTC("SOMETHING IS ON", 640, 430, 3.0f, GOLD);

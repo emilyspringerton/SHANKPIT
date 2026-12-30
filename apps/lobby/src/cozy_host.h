@@ -28,6 +28,7 @@ static int cozy_begin(unsigned now_ms) {
         const char *sp = getenv("SHANKPIT_START_POS"), *er = getenv("SHANKPIT_COZY_RICH"), *eh = getenv("SHANKPIT_COZY_HOUR"); float x, y, z, yaw;
         const char *ea = getenv("SHANKPIT_COZY_AT");      /* =0..6: before that one of the village's spots, looking at it */
         if (ea && atoi(ea) >= 0 && atoi(ea) < SNUG_SPOTS) { float cx, cz, sx, sy, sz, d; bigo_isle_at(&g_bigo.cozy.home, 0, 0, &cx, &cz); bigo_cozy_spot(&g_bigo.cozy.home, atoi(ea), &sx, &sy, &sz); d = sqrtf((cx - sx) * (cx - sx) + (cz - sz) * (cz - sz)) + 0.01f; hero->x = sx + (cx - sx) / d * 5.0f; hero->z = sz + (cz - sz) / d * 5.0f; hero->y = sy + 0.5f; hero->yaw = atan2f(hero->x - sx, hero->z - sz) * 57.29578f; }
+        if (ea && atoi(ea) == SNUG_SPOTS) { const BigoIsle *q = &g_bigo.cozy.home; hero->x = q->jx0 + 2.0f; hero->z = q->jz; hero->y = q->jy + 0.5f; hero->yaw = 90.0f; }      /* =7: the end of the jetty, looking out: to fish */
         if (sp && sscanf(sp, "%f,%f,%f,%f", &x, &y, &z, &yaw) == 4) { hero->x = x; hero->y = y; hero->z = z; hero->yaw = yaw; bigo_city_apply(x, z, 1); }
         if (er) { BigoCozy *c = &g_bigo.cozy; c->built = atoi(er) < 0 ? 0 : atoi(er) > SNUG_PROJECTS ? SNUG_PROJECTS : atoi(er); c->money = 500; for (int g = 0; g < SNUG_GOODS; g++) c->have[g][0] = g < SNUG_MADE ? 12 : 1; for (int k = 0; k < SNUG_SKILLS; k++) c->skill[k] = 300; for (int i = 0; i < SNUG_FOLK; i++) c->met[i] = 1; }
         if (eh) day_night_clock_tick(&local_state.story_clock, ((atoi(eh) * 60 - day_night_clock_minute_of_day(&local_state.story_clock)) % 1440 + 1440) % 1440);
@@ -50,6 +51,7 @@ static void cozy_frame(unsigned now_ms) {
     default: break;
     }
     c->heard = 0;
+    if (getenv("SHANKPIT_COZY_FISH") && !g_paused && g_bigo.phase != BIGO_PHASE_SNUG && (c->act == SNUG_DO_CAST || c->act == SNUG_DO_PULL)) bigo_cozy_use(&g_bigo, &local_state, now_ms);      /* debug: it fishes by itself */
     if (c->speaker && c->words_ms != (unsigned)spoke) { static const int hz[SNUG_FOLK] = { 147, 440, 587, 220, 349 }; spoke = (int)c->words_ms; audio_play_tone(hz[(c->speaker - 1) % SNUG_FOLK], 120, 0.14f); }
     if (c->keep || now_ms - keep_ms > 15000u) { if (c->keep || !g_paused) cozy_keep(); c->keep = 0; keep_ms = now_ms; }
 }
