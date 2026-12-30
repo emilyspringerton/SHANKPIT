@@ -1594,6 +1594,7 @@ static void phone_iduna_start(void);
 /* Not const: opening the phone syncs the EMPIRE economy into it (lobby_empire_sync writes emp_*,
    including nudging emp_self_cell), so a const parameter was a promise this function cannot keep --
    the Windows build said so with a discarded-qualifier warning at the call site. */
+static int wardrobe_known(int wears); static void wardrobe_says(int wears, float x, float y);      /* hero_you.h: The Men know it; and what it would do for you just now */
 static int wardrobe_shows(void);      /* hero_you.h: 2 = you are seen in it, 1 = you are in another skin, 0 = not in his city */
 /* the WARDROBE's mirror: him in what the light is on, turning round. The place and the size are in the projection, so that he counts as close by (ink_distance) */
 static void draw_wardrobe_you(int wears) {
@@ -1679,13 +1680,17 @@ static void draw_phone_app(Phone *p) {
             int sel = (i == p->cursor), worn = (i == p->costume);
             char buf[48];
             snprintf(buf, sizeof(buf), "%s%s", BP_COSTUME_NAMES[i], worn ? "  [WORN]" : "");
-            glColor3f(sel ? 1.0f : (worn ? 0.55f : 0.6f), sel ? 1.0f : (worn ? 0.95f : 0.72f), sel ? 1.0f : (worn ? 0.55f : 0.82f));
+            if (wardrobe_known(i)) glColor3f(1.0f, sel ? 0.72f : 0.52f, sel ? 0.42f : 0.22f);
+            else glColor3f(sel ? 1.0f : (worn ? 0.55f : 0.6f), sel ? 1.0f : (worn ? 0.95f : 0.72f), sel ? 1.0f : (worn ? 0.55f : 0.82f));
             draw_string(buf, col_x, y, 2.2f);
         }
-        char band_buf[64];
-        snprintf(band_buf, sizeof(band_buf), "DECORUM: %s (%d)", witness_sim_band_name(witness_ai_player_decorum_band()), witness_ai_player_decorum());
-        glColor3f(0.5f, 0.6f, 0.7f);
-        draw_string(band_buf, col_x, row_y - BP_COSTUMES * row_h - 20.0f, 2.2f);
+        if (wardrobe_shows() == 2) wardrobe_says(p->cursor, col_x, row_y - BP_COSTUMES * row_h - 14.0f);
+        else {
+            char band_buf[64];
+            snprintf(band_buf, sizeof(band_buf), "DECORUM: %s (%d)", witness_sim_band_name(witness_ai_player_decorum_band()), witness_ai_player_decorum());
+            glColor3f(0.5f, 0.6f, 0.7f);
+            draw_string(band_buf, col_x, row_y - BP_COSTUMES * row_h - 20.0f, 2.2f);
+        }
         if (wardrobe_shows() < 2) {
             glColor3f(1.0f, 0.62f, 0.30f);
             draw_string(!wardrobe_shows() ? "THEY SHOW IN BIG_O" : "THEY FIT THE BIG O: PICK HIM", col_x, PHONE_PANEL_Y0 + 76.0f, 2.2f);
@@ -5608,6 +5613,9 @@ static void bigo_frame(unsigned now_ms) {
     int shots_were = g_bigo.men_shots, crashes_were = g_bigo.cars.crashes, wrecks_were = g_bigo.cars.wrecked;
     if (!bigo_run_paused(&g_bigo)) bigo_projectiles_meet_cars(now_ms);
     int packs_were = g_bigo.packs_taken;
+    {   static unsigned due = 0; const char *e = getenv("SHANKPIT_STORY_STARS");      /* debug view: so many wrenches, five seconds in, from here */
+        if (e && g_bigo.story.on && due != 1u) { if (!due) due = (now_ms + 5000u) | 2u; else if ((int)(now_ms - due) >= 0) { const PlayerState *h = &local_state.players[0]; bigo_story_wanted(&g_bigo, h->x, h->y, h->z, atoi(e), now_ms); due = 1u; } } }
+    if (!g_tape.on && wardrobe_shows() == 2) bigo_clothes_tick(&g_bigo, g_story_phone.costume, now_ms);      /* who knows him in it */
     bigo_run_tick(&g_bigo, &local_state, &g_bigo_city, now_ms);
     story_frame(now_ms); cozy_frame(now_ms);
     bigo_frame_heard(now_ms, shots_were, packs_were);

@@ -171,6 +171,8 @@ jobs:
           make test-bigo-hounds
           # a controller in the menus: its rules, regenerated (the test itself needs SDL2, so it runs after Install Dependencies)
           make check-pad-rules
+          # what his clothes do, regenerated (tested in test-bigo-story and test-bigo-campus-life)
+          make check-clothes-rules
           # raptors, once THE DUCK is down: when they come, how a pack hunts, over walls and up houses, in four kinds of city (ASan+UBSan)
           make check-bigo-raptor-rules
           make test-bigo-raptors

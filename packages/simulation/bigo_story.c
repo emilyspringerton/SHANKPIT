@@ -318,6 +318,7 @@ void bigo_story_start(BigoRun *r, ServerState *s, const BigoCity *city, const ch
             else if (!strcmp(key, "did")) t->did = i & 255;
             else if (!strcmp(key, "gold")) t->gold = (unsigned)i & 63u;
             else if (!strcmp(key, "goldday")) t->gold_day = i;
+            else if (!strcmp(key, "known")) r->clothes.known = (unsigned)i & 31u;      /* what The Men have seen him in, today */
             else if (!strcmp(key, "dug")) { if (r->isles.dug_n < BIGO_DUG_MAX) r->isles.dug[r->isles.dug_n++] = v; }
             else if (!strcmp(key, "job")) t->job.next = i < job_count() ? i : job_count();
             else if (!strcmp(key, "jobday")) t->job.day = i > 99999 ? 0 : i;
@@ -330,6 +331,7 @@ void bigo_story_start(BigoRun *r, ServerState *s, const BigoCity *city, const ch
         p = strchr(p, '\n'); if (p) p++;
     }
     if (t->owns >> WPN_MISSILE & 1u) r->launcher = 1;
+    r->clothes.day = t->day; r->clothes.deaths = t->deaths;
     int at = day_night_clock_minute_of_day(&s->story_clock);
     day_night_clock_tick(&s->story_clock, (minutes - at + 1440) % 1440);
     t->secs = story_secs(t->day); witness_ai_set_zombie_target(story_zombies(phase_of(s), t->day)); noses(t, phase_of(s));
@@ -343,6 +345,7 @@ int bigo_story_save(const BigoRun *r, const ServerState *s, char *out, int n) {
                      day_night_clock_minute_of_day(&s->story_clock), t->fares, t->deaths, t->hunted, r->legend, t->did, t->gold, t->gold_day, t->own_kind, t->own_livery, t->job.next, t->job.day);
     for (int k = 0; k < r->isles.dug_n && k < BIGO_DUG_MAX && w > 0 && w < n; k++) w += snprintf(out + w, (size_t)(n - w), "dug %u\n", r->isles.dug[k]);
     if (t->job.next == BIGO_COUNSEL_JOB && t->counsel.stage >= BIGO_GUNN_WANTS && w > 0 && w < n) w += snprintf(out + w, (size_t)(n - w), "gunn %d\n", t->counsel.stage);
+    if (r->clothes.known && w > 0 && w < n) w += snprintf(out + w, (size_t)(n - w), "known %u\n", r->clothes.known);
     if (r->raptors.loose && w > 0 && w < n) w += snprintf(out + w, (size_t)(n - w), "raptors %d\n", r->raptors.packs + 1);
     return w > 0 && w < n ? w : 0;
 }

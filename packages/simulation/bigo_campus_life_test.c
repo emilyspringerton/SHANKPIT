@@ -115,6 +115,27 @@ static void guards(void) {
     { float x, z; int z0; ME->health = ME->shield = 100; ME->state = STATE_ALIVE; nobody(); memset(&O, 0, sizeof O); clock_to(1200); stand(290, 152, 0, 0); play(0, 0); int gone = 0; for (int e = 0; e < 4; e++) { bigo_campus_at(Q, 318, 164, &x, &z); z0 = witness_ai_spawn_zombie(&local_state, x, G + 1.0f, z, t); int f = 0; for (; f < 60 * 10 && z0 > 0 && P(z0)->active && P(z0)->state != STATE_DEAD; f++) { ME->health = 100; play(0, 0); } gone += f < 60 * 10; nobody(); }
       printf("   the lobby's guards: %d of 4 of the dead put down, with %d shots\n", gone, O.shots); CHECK(gone >= 1 && O.shots > 8, "nobody guards the lobby (%d)", gone); }
 }
+/* in a smock he works there: what he takes while no guard looks is not missed */
+static void smock(void) {
+    printf("== the vault, in a smock ==\n"); int money = 0, never = 0, longest = 0; R.story.stars = 0; R.story.heat = 0;
+    for (int k = 0; k < bigo_campus_golds(); k++) {      /* how long is each of them out of everybody's sight */
+        float u, v; bigo_campus_gold_at(k, &u, &v); nobody(); memset(&O, 0, sizeof O); R.story.gold = 0; R.story.gold_day = R.story.day; clock_to(1200); stand(u, v + 3.0f, -14, 0); int un = 0, run = 0, best = 0, guards_ = 0;
+        for (int f = 0; f < 60 * 34; f++) { if (f % 10 == 0) nobody(); ME->health = 100; people_only(16); if (f < 120) continue; run = O.watched ? 0 : run + 1; un += !O.watched; if (run > best) best = run; }
+        for (int m = 0; m < CAMPUS_FOLK; m++) guards_ += O.folk[m].state == CAMPUS_STAYS && O.folk[m].job == CAMPUS_GUARD && O.folk[m].y < -5; if (best > longest) longest = best; never += best < 60;
+        printf("   stack %d: %d guards below, nobody looks %d %% of the time, %.1f s at a stretch\n", k + 1, guards_, un * 100 / (60 * 32), (double)best * 0.016);
+    }
+    CHECK(!never && longest < 60 * 12, "%d stacks are never out of sight, the longest is %.1f s", never, (double)longest * 0.016);
+    for (int how = 0; how < 4; how++) {      /* 0 in his coat, unseen; 1 in a smock, seen; 2 in a smock they know, unseen; 3 in a smock, unseen */
+        float u, v; int f = 0; bigo_campus_gold_at(2, &u, &v); nobody(); memset(&O, 0, sizeof O); R.story.gold = 0; R.story.heat = R.story.stars = 0; clock_to(1200); stand(u, v + 3.0f, -14, 0); R.clothes.known = how == 2 ? 4u : 0u; R.clothes.wears = how ? 2 : 0; R.clothes.on = 1; R.clothes.day = R.story.day; R.clothes.deaths = R.story.deaths;
+        for (; f < 60 * 40; f++) { if (f % 10 == 0) nobody(); ME->health = 100; people_only(16); if (f > 120 && O.gold_at && !!O.watched == (how == 1)) break; }
+        money = R.story.money; int got = bigo_campus_use(&R, &local_state, t); CHECK(got == 1 && R.story.money > money, "%d: he takes it", how);
+        if (how == 3) CHECK(!R.story.heat && !O.cross_ms && !O.alarm_ms && R.clothes.taken == 1, "nobody saw him, and there is trouble all the same: heat %d", R.story.heat);
+        else CHECK(R.story.heat > 0 && O.cross_ms, "%d: they do not mind", how);
+        if (how == 1) { CHECK(bigo_clothes_known(&R, 2), "they know the smock now"); R.story.stars = 0; O.eyes_ms = t - 3000u; bigo_clothes_tick(&R, 3, t); CHECK(!O.cross_ms && R.clothes.lost, "out of their sight, in overalls, he is somebody else"); }
+    }
+    R.story.gold = 0; R.story.heat = R.story.stars = 0; memset(&R.clothes, 0, sizeof R.clothes);
+    printf("   in his coat they mind, in a smock only if they look\n");
+}
 #define HUNT 1
 static void hunted(void) {
     printf("== they find you ==\n"); static const struct { const char *what; float u, v, y, fu, fv; } AT[7] = { { "the lobby", 300, 160, 0, 208, 300 }, { "the third floor", 336, 122, 42, 312, 210 }, { "the refectory's gallery", 560, 330, 14, 430, 330 }, { "the library's stacks", 130, 350, 14, 208, 416 }, { "the vault", 380, 150, -14, 312, 210 }, { "behind the counter of the union", 580, 482, 0, 420, 480 }, { "the vault, from the floor over it", 380, 150, -14, 380, 149 } };
@@ -132,7 +153,7 @@ static void hunted(void) {
         CHECK(when, "%s: the nearest of them got to %.0f", AT[a].what, best); printf("   %-32s %s after %.0f s (%d set out again)\n", AT[a].what, when ? "found" : "NOT FOUND", (double)k * 0.016, lost);
         if (!when) for (int i = 0; i < HUNT; i++) { float u, v; bigo_campus_uv(Q, P(zs[i])->x, P(zs[i])->z, &u, &v); float wx = 0, wz = 0, wu, wv; const PlayerState *w = P(zs[i]); int r = bigo_city_route(&C, w->x, w->y, w->z, ME->x, ME->y, ME->z, &wx, &wz); bigo_campus_uv(Q, wx, wz, &wu, &wv); printf("      it is at %.1f, %.1f, %.1f, going %d to %.1f, %.1f, facing %.0f, %.2f forward, %.2f %.2f fast; you are at %.1f\n", u, v, w->y - G, r, wu, wv, w->yaw, w->in_fwd, w->vx, w->vz, ME->y - G); }
     }
-    guards();
+    guards(); smock();
     /* and whoever they bite */
     nobody(); memset(&O, 0, sizeof O); clock_to(750); stand(480, 306, 0, 0); for (int f = 0; f < 60; f++) people_only(33); int were = O.here; float x, z; bigo_campus_at(Q, 500, 300, &x, &z); for (int k = 0; k < 6; k++) { int i = witness_ai_spawn_zombie(&local_state, x, G + 1.0f, z + 3.0f * (float)k, t); (void)i; }
     int ran = 0; for (int f = 0; f < 60 * 25; f++) { ME->health = 100; ME->state = STATE_ALIVE; play(0, 0); for (int k = 0; k < CAMPUS_FOLK; k++) ran += O.folk[k].state == CAMPUS_RUNS; }

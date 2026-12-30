@@ -3155,7 +3155,31 @@ char * words_page_23(int i __attribute__((unused)), int l __attribute__((unused)
     if ((i == 746)) {
     return say_in(l, "THEY HAVE LOST INTEREST", "HAN PERDIDO EL INTERÉS", "ILS ONT PERDU TOUT INTÉRÊT", "SIE HABEN DAS INTERESSE VERLOREN", "PERDERAM O INTERESSE", "它们没兴趣了", "牠們沒興趣了", "興味をなくしたようだ", "흥미를 잃었다", "พวกมันหมดความสนใจแล้ว", "CHÚNG ĐÃ MẤT HỨNG THÚ", "MEREKA KEHILANGAN MINAT", "उनकी दिलचस्पी ख़त्म हो गई");
     } else {
+    if ((i == 747)) {
+    return say_in(l, "THEY ARE LOOKING FOR SOMEBODY ELSE", "BUSCAN A OTRA PERSONA", "ILS CHERCHENT QUELQU'UN D'AUTRE", "SIE SUCHEN JEMAND ANDEREN", "ESTÃO PROCURANDO OUTRA PESSOA", "他们在找另一个人", "他們在找另一個人", "連中は別人を探している", "그들은 다른 사람을 찾고 있다", "พวกมันกำลังตามหาคนอื่น", "CHÚNG ĐANG TÌM NGƯỜI KHÁC", "MEREKA MENCARI ORANG LAIN", "वे किसी और को ढूँढ रहे हैं");
+    } else {
+    if ((i == 748)) {
+    return say_in(l, "THEY SAW YOU CHANGE", "TE VIERON CAMBIARTE", "ILS T'ONT VU TE CHANGER", "SIE HABEN GESEHEN, WIE DU DICH UMZIEHST", "VIRAM VOCÊ SE TROCAR", "他们看见你换衣服了", "他們看見你換衣服了", "着替えるところを見られた", "옷 갈아입는 것을 들켰다", "พวกมันเห็นคุณเปลี่ยนชุด", "CHÚNG THẤY BẠN THAY ĐỒ", "MEREKA MELIHATMU GANTI BAJU", "उन्होंने तुम्हें कपड़े बदलते देख लिया");
+    } else {
+    if ((i == 749)) {
+    return say_in(l, "THEY KNOW THESE CLOTHES TOO", "TAMBIÉN CONOCEN ESTA ROPA", "ILS CONNAISSENT AUSSI CES VÊTEMENTS", "DIESE KLEIDER KENNEN SIE AUCH", "TAMBÉM CONHECEM ESTA ROUPA", "这身衣服他们也认得", "這身衣服他們也認得", "この服も知られている", "이 옷도 알고 있다", "ชุดนี้พวกมันก็รู้จัก", "CHÚNG CŨNG BIẾT BỘ NÀY", "MEREKA JUGA KENAL BAJU INI", "ये कपड़े भी वे पहचानते हैं");
+    } else {
+    if ((i == 750)) {
+    return say_in(l, "NOBODY SAW YOU TAKE IT", "NADIE TE VIO TOMARLO", "PERSONNE NE T'A VU LE PRENDRE", "NIEMAND HAT ES GESEHEN", "NINGUÉM VIU VOCÊ PEGAR", "没人看见你拿走它", "沒人看見你拿走它", "誰にも見られなかった", "아무도 못 봤다", "ไม่มีใครเห็นคุณหยิบไป", "KHÔNG AI THẤY BẠN LẤY", "TAK ADA YANG MELIHAT", "किसी ने तुम्हें लेते नहीं देखा");
+    } else {
+    if ((i == 751)) {
+    return say_in(l, "A GUARD IS LOOKING. WAIT", "UN GUARDIA MIRA. ESPERA", "UN GARDE REGARDE. ATTENDS", "EIN WÄCHTER SCHAUT HER. WARTE", "UM GUARDA ESTÁ OLHANDO. ESPERE", "有警卫在看，等一下", "有警衛在看，等一下", "警備員が見ている。待て", "경비원이 보고 있다. 기다려라", "ยามกำลังมอง รอก่อน", "LÍNH GÁC ĐANG NHÌN. CHỜ ĐÃ", "PENJAGA SEDANG MELIHAT. TUNGGU", "पहरेदार देख रहा है। रुको");
+    } else {
+    if ((i == 752)) {
+    return say_in(l, "TAKE THE GOLD: NOBODY LOOKS", "TOMA EL ORO: NADIE MIRA", "PRENDS L'OR : PERSONNE NE REGARDE", "NIMM DAS GOLD: NIEMAND SCHAUT", "PEGUE O OURO: NINGUÉM OLHA", "拿走金子：没人在看", "拿走金子：沒人在看", "金を取れ：誰も見ていない", "금을 챙겨라: 아무도 안 본다", "หยิบทองไป: ไม่มีใครมอง", "LẤY VÀNG ĐI: KHÔNG AI NHÌN", "AMBIL EMASNYA: TAK ADA YANG LIHAT", "सोना ले लो: कोई नहीं देख रहा");
+    } else {
     return "";
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -3170,7 +3194,7 @@ char * words_page_23(int i __attribute__((unused)), int l __attribute__((unused)
 }
 
 int words_count(void) {
-    return 747;
+    return 753;
 }
 
 char * words_get(int i __attribute__((unused)), int l __attribute__((unused))) {

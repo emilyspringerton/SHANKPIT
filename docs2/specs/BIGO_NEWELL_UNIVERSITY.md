@@ -57,6 +57,11 @@ floor: slide. Six stacks of gold, $750 each in STORY (ARCADE: 40 biomatter), eac
 after a week. Four guards (and two in the lobby) let you walk about. Take gold, hurt one of them or fire down there, and for forty seconds they
 shoot: standing still in the middle of them costs half of what you have in twelve seconds, running and sliding less. They shoot the dead at any time.
 
+**In a lab smock or a janitor's overalls** (the phone's WARDROBE; 2026-12-30) you work here. The guards below look round: ten seconds at their post, six
+the other way, and for about six seconds in sixteen nobody looks at the gold. A stack taken then is not missed: no wrench, no shot. The words by the
+gold say whether one of them looks. Seen, it is as above, and they know that outfit until tomorrow. Out of their sight, something else to wear calms them
+down. `bigo_clothes.{h,c}`, PARENA `clothes_rules.prn`.
+
 **Glass** on the storey you are on breaks when it is shot. At the top, in the GLASS ROOM, there is little else: glass walls, and 21 sheets of coloured glass
 to see somebody through, or not to.
 

@@ -670,7 +670,10 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   he wants after that the game does not explain. What you carry is in CARGO on your phone (P, or its icon on a tablet). `make test-bigo-counsel`.
 - **Clothes:** WARDROBE on the phone (P) has five things for THE BIG O to wear: his own violet coat, a civilian suit, a lab smock, janitor's overalls and field gear. You see him turn round in
   each before you put it on; after that he has it on in ARCADE, STORY and SNUGPIT, seen from outside, on his sleeves when you look through his eyes, in the replay of the run, and the next time you
-  play. Only how he looks: nobody treats him differently for it yet. Another skin from the SKINS menu goes over all of it.
+  play. Another skin from the SKINS menu goes over all of it.
+  **They do something** (`packages/simulation/bigo_clothes.c`): The Men look for the clothes they saw. Two seconds out of their sight and into something they have not seen you in today, and they have
+  lost you; if they see you change, or know those too, nothing comes of it, and they remember until tomorrow. In a smock or overalls the university takes you for staff: a stack out of the vault that
+  no guard sees you take is not missed (they look away for about six seconds in sixteen; the words by the gold say when). The app says what an outfit would do for you just now. Not yet played by hand.
 
   **Tigersharks (2026-12-26)**, the founder's model (`docs2/specs/BIGO_TIGERSHARK.md`): a shark on two legs that the enemy scientists made. Every second scientist
   has one at his heels: a bite, claws, and a jump kick with a ring where it comes down; shoot the gills when it goes round you, side on; kill him first and nobody

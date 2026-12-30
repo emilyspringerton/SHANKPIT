@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+int clothes_staff(int); int clothes_take(int, int, int); int clothes_turned(int, int); int clothes_front_pct(void); int clothes_near_u(void);   /* clothes_rules.c */
 int campus_busy_pct(int, int, int, int); int campus_stay_min(int, int); int campus_walk_cu(int); int campus_run_cu(int); int campus_outside(int); int campus_again_pct(void); int campus_fear_u(void); int campus_bang_u(void); int campus_alarm_ms(void);
 int campus_folk_hp(void); int campus_bite(void); int campus_bite_ms(void); int campus_turn_ms(int); int campus_dead_ms(void); int campus_word_ms(void); int campus_served_ms(void); int campus_awake_pct(void); int campus_gold_dollars(void); int campus_gold_heat(void); int campus_gold_xp(void); int campus_lift(int, int); int campus_lifts(void); int campus_lift_idle_ms(int); int campus_gold_days(void); int campus_guard_u(void); int campus_guard_ms(int); int campus_guard_pct(int, int, int); int campus_guard_dmg(void); int campus_guard_hits(void); int campus_cross_ms(void);
 int campus_shop_price(int); int campus_shop_heal(int); int campus_shop_shield(int); int campus_shop_awake_s(int); int campus_lift_ms(void); int campus_lift_door_ms(void); int campus_lift_near_cu(void);
@@ -224,7 +225,7 @@ static void guard(BigoRun *r, ServerState *s, const BigoCampus *q, float G, Camp
     BigoCampusLife *o = &r->campus; const PlayerState *h = &s->players[0]; float far_ = (float)campus_guard_u(), u = 0, v = 0, best = far_;
     if (!until(f->next_ms, now) || f->foe == 0) {      /* who is it now */
         int was = f->foe; f->foe = 0; if (f->next_ms == 0 || !until(f->next_ms, now)) f->next_ms = now + 180u;
-        if (until(o->cross_ms, now) && h->state != STATE_DEAD && !h->in_vehicle) { bigo_campus_uv(q, h->x, h->z, &u, &v); float d = hypotf(u - f->u, v - f->v); if (d < best && seen_from(f, u, v, h->y - G)) { best = d; f->foe = -1; } }
+        if (until(o->cross_ms, now) && h->state != STATE_DEAD && !h->in_vehicle) { bigo_campus_uv(q, h->x, h->z, &u, &v); float d = hypotf(u - f->u, v - f->v); if (d < best && seen_from(f, u, v, h->y - G)) { best = d; f->foe = -1; o->eyes_ms = now ? now : 1u; } }
         for (int i = 1; i < MAX_CLIENTS; i++) { const PlayerState *p = &s->players[i]; if (!p->active || p->state == STATE_DEAD || witness_ai_role_for_player(i) != WITNESS_AI_ROLE_ZOMBIE || fabsf(p->y - f->wy) > 5.0f) continue; float d = hypotf(p->x - f->wx, p->z - f->wz); if (d >= best) continue; bigo_campus_uv(q, p->x, p->z, &u, &v); if (seen_from(f, u, v, p->y - G)) { best = d; f->foe = i; } }
         if (!f->foe) return;
         if (!was) { f->next_ms = now + 420u; return; }      /* he has to draw */
@@ -234,6 +235,16 @@ static void guard(BigoRun *r, ServerState *s, const BigoCampus *q, float G, Camp
         if (hit) { if (f->foe > 0) witness_ai_npc_hit(s, f->foe, campus_guard_dmg(), p->x - f->wx, p->z - f->wz, now); else witness_ai_hurt_hero(s, campus_guard_hits(), h->x - f->wx, h->z - f->wz, now); }
     }
     const PlayerState *p = &s->players[f->foe > 0 ? f->foe : 0]; bigo_campus_uv(q, p->x, p->z, &u, &v); f->yaw = wrap(f->yaw + wrap(atan2f(u - f->u, v - f->v) * 57.29578f - f->yaw) * (dt * 9.0f > 1 ? 1 : dt * 9.0f));
+}
+
+/* does one of them look at you: what is before him, or whoever stands next to him */
+static int watched(const BigoCampusLife *o, const You *y) {
+    for (int k = 0; k < CAMPUS_FOLK; k++) {
+        const CampusFolk *f = &o->folk[k]; if (f->state != CAMPUS_STAYS || f->job != CAMPUS_GUARD) continue;
+        float du = y->u - f->u, dv = y->v - f->v, d = hypotf(du, dv), a = (f->yaw + f->turn) * 0.0174533f; if (d > (float)campus_guard_u() || !seen_from(f, y->u, y->v, y->y)) continue;
+        if (d < (float)clothes_near_u() || du * sinf(a) + dv * cosf(a) > d * 0.01f * (float)clothes_front_pct()) return 1;
+    }
+    return 0;
 }
 
 /* ---- lifts --------------------------------------------------------------------------------------------------------------------------------------------------------- */
@@ -326,8 +337,11 @@ int bigo_campus_open_now(const BigoRun *r) { const BigoCampusLife *o = &r->campu
 int bigo_campus_use(BigoRun *r, ServerState *s, unsigned now) {
     BigoCampusLife *o = &r->campus; PlayerState *h = &s->players[0]; if (!o->on || h->state == STATE_DEAD || h->in_vehicle) return 0;
     if (o->gold_at) {
-        o->gold_bits |= 1u << (o->gold_at - 1); o->golds++; o->gold_ms = now ? now : 1u; o->cross_ms = now + (unsigned)campus_cross_ms(); o->alarm_ms = now + (unsigned)campus_alarm_ms();
-        if (r->story.on) { r->story.gold = o->gold_bits; r->story.gold_day = r->story.day; bigo_story_earn(r, campus_gold_dollars(), now); bigo_story_wanted(r, h->x, h->y, h->z, r->story.stars + campus_gold_heat() > 5 ? 5 : r->story.stars + campus_gold_heat() < 2 ? 2 : r->story.stars + campus_gold_heat(), now); } else bigo_run_gain_biomatter(r, campus_gold_xp(), now);
+        int quiet = clothes_take(clothes_staff(r->clothes.wears), o->watched, bigo_clothes_known(r, r->clothes.wears));      /* he works here, and nobody looked */
+        o->gold_bits |= 1u << (o->gold_at - 1); o->golds++; o->gold_ms = now ? now : 1u;
+        if (quiet) { r->clothes.taken++; bigo_run_toast(r, now, "NOBODY SAW YOU TAKE IT"); }
+        else { o->cross_ms = now + (unsigned)campus_cross_ms(); o->alarm_ms = now + (unsigned)campus_alarm_ms(); o->eyes_ms = now ? now : 1u; bigo_clothes_remember(r); }
+        if (r->story.on) { r->story.gold = o->gold_bits; r->story.gold_day = r->story.day; bigo_story_earn(r, campus_gold_dollars(), now); if (!quiet) bigo_story_wanted(r, h->x, h->y, h->z, r->story.stars + campus_gold_heat() > 5 ? 5 : r->story.stars + campus_gold_heat() < 2 ? 2 : r->story.stars + campus_gold_heat(), now); } else bigo_run_gain_biomatter(r, campus_gold_xp(), now);
         o->gold_at = 0; return 1;
     }
     if (r->barista.at) return bigo_barista_use(r, s, now);
@@ -379,7 +393,7 @@ static void live(BigoRun *r, ServerState *s, const You *y, CampusFolk *f, unsign
         else if (!f->down_ms && !until(f->until_ms, now)) f->state = CAMPUS_GONE;
         return;
     case CAMPUS_STAYS: {
-        const CampusPlace *p = &g_place[f->place]; if (!f->foe) f->yaw = wrap(f->yaw + wrap(p->yaw - f->yaw) * (dt * 6.0f > 1 ? 1 : dt * 6.0f));
+        const CampusPlace *p = &g_place[f->place]; if (!f->foe) f->yaw = wrap(f->yaw + wrap(p->yaw + (p->kind == CAMPUS_AT_POST && p->s < 0 ? (float)clothes_turned((int)(now & 0x3fffffffu), f->place) : 0.0f) - f->yaw) * (dt * 6.0f > 1 ? 1 : dt * 6.0f));
         /* whoever is by them: they take turns */
         int with = -1; float bd = p->kind == CAMPUS_AT_HALL ? 0 : 7.4f; for (int k = 0; k < CAMPUS_FOLK; k++) { const CampusFolk *q = &o->folk[k]; if (k == me || q->state != CAMPUS_STAYS || fabsf(q->y - f->y) > 1.5f) continue; float d = hypotf(q->u - f->u, q->v - f->v); if (d < bd) { bd = d; with = k; } }
         if (p->kind == CAMPUS_AT_BOARD) { f->speaks = now / 5200u % 3u != 2u; look = f->speaks ? 26.0f * sinf((float)now * 0.0007f) : 0; }
@@ -408,6 +422,7 @@ void bigo_campus_life_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsign
     lifts(r, h, &y, now, dt); trouble(r, s, q, G, now); o->here = 0;
     for (int k = 0; k < CAMPUS_FOLK; k++) { CampusFolk *f = &o->folk[k]; if (f->state == CAMPUS_GONE) continue; if (f->job == CAMPUS_GUARD && f->state == CAMPUS_STAYS) guard(r, s, q, G, f, now, dt); else f->foe = 0; live(r, s, &y, f, now, dt); if (f->state != CAMPUS_GONE) { o->here++; at_world(q, G, f); } }
     if (h->state != STATE_DEAD && !h->in_vehicle) stand_by(r, &y);
+    o->watched = watched(o, &y);
     robot(r, &y, h->state != STATE_DEAD && !h->in_vehicle, now, dt);
 }
 

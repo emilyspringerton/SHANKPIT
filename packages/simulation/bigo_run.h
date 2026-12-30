@@ -49,6 +49,7 @@
 #include "bigo_story.h"
 #include "bigo_office.h"
 #include "bigo_campus_life.h"
+#include "bigo_clothes.h"
 #include "bigo_barista.h"
 #include "bigo_sea.h"
 #include "bigo_treasure.h"
@@ -319,6 +320,7 @@ typedef struct BigoRun {
     BigoOfficeLife office;                     /* the people of the office you are near (bigo_office.h) */
     BigoCampusLife campus;                     /* and of the university (bigo_campus_life.h) */
     BigoBarista barista;                       /* and who makes the coffee there (bigo_barista.h) */
+    BigoClothes clothes;                       /* what he has on, and who knows him in it (bigo_clothes.h) */
     BigoSea sea;                               /* the water, if this city has any (bigo_sea.h) */
     BigoIsles isles;                           /* the island you are on, and what is buried (bigo_treasure.h) */
     BigoStory story;                           /* STORY (bigo_story.h); .on is 0 in ARCADE */

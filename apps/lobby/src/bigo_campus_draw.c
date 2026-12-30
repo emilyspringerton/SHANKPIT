@@ -69,7 +69,7 @@ void bigo_campus_draw_panel(const BigoRun *r, unsigned now_ms) {
 /* what E gives you here, or NULL */
 const char *bigo_campus_prompt(const BigoRun *r, const ServerState *s, unsigned now_ms) {
     static char b[96]; const BigoCampusLife *o = &r->campus; if (!o->on || s->players[0].in_vehicle || r->phase != BIGO_PHASE_PLAY) return NULL;
-    if (o->gold_at) return "TAKE THE GOLD";
+    if (o->gold_at) return !bigo_clothes_works_there(r) ? "TAKE THE GOLD" : o->watched ? "A GUARD IS LOOKING. WAIT" : "TAKE THE GOLD: NOBODY LOOKS";      /* (in a smock or overalls: bigo_clothes.h) */
     if (r->barista.at) { if (r->barista.ordered && r->barista.cup != BARISTA_CUP_OUT) return NULL; if (r->story.on) snprintf(b, sizeof b, "%s  $%d", campus_shop_dish(1), campus_shop_price(1)); else snprintf(b, sizeof b, "%s", campus_shop_dish(1)); return b; }
     if (!o->shop || !bigo_campus_open_now(r)) return NULL;
     int n = o->shop, price = campus_shop_price(n); if (r->story.on) snprintf(b, sizeof b, "%s  $%d", campus_shop_dish(n), price); else if ((int)(o->served_ms[n] - now_ms) > 0) snprintf(b, sizeof b, "%s", "YOU JUST HAD ONE"); else snprintf(b, sizeof b, "%s", campus_shop_dish(n));

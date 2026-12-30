@@ -35,6 +35,7 @@ typedef struct {
     CampusLift lift[CAMPUS_LIFTS]; int riding; unsigned idle_ms;          /* 1 + the one you stand in; when the next goes somewhere by itself */
     int shop, shop_place; unsigned served_ms[10], awake_ms, no_ms; int bought;      /* shop: the counter you are at (campus-shop-name), 0 none; awake_ms: until when */
     int gold, gold_at, golds; unsigned gold_bits, gold_ms;                                  /* gold_at: 1 + the stack you could take */
+    unsigned eyes_ms; int watched;                      /* when a guard last had you in his sights; one of them looks your way now */
     unsigned cross_ms, shot_ms; float shot_x, shot_y, shot_z; int shots, hits;      /* until when the guards are after you; the last shot of any of them */
     int quiet;                                          /* a run on tape: nobody turns */
     /* for the record */

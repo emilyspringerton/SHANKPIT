@@ -12,9 +12,23 @@ static int hero_is_tall(const PlayerState *p) {
     return g_bigo_active && p->id == local_state.players[lobby_cv_pid()].id && !p->is_bot && clamp_skin_id(g_selected_skin) == SKIN_BAT && !apoc_on();
 }
 static float you_turn(float from, float to, float k) { float d = to - from; while (d > 180.0f) d -= 360.0f; while (d < -180.0f) d += 360.0f; return from + d * k; }
+int clothes_staff(int);   /* clothes_rules.c */
 /* what he has on: what you put on him in the phone's WARDROBE; in a run being watched, what he had on in it */
 static int you_wear(void) { return g_tape.on ? g_tape.h.clothes : g_story_phone.costume; }
 static int wardrobe_shows(void) { return !g_bigo_active || apoc_on() ? 0 : clamp_skin_id(g_selected_skin) == SKIN_BAT ? 2 : 1; }
+/* the WARDROBE's advice (bigo_clothes.h): what comes of putting that on, now */
+static int wardrobe_known(int wears) { return wardrobe_shows() == 2 && !g_bigo.cozy.on && bigo_clothes_known(&g_bigo, wears); }
+static void wardrobe_says(int wears, float x, float y) {
+    unsigned now = SDL_GetTicks(); const char *a = NULL, *b = NULL; int would = bigo_clothes_would(&g_bigo, wears, now), staff = clothes_staff(wears); float c[3] = { 0.55f, 0.66f, 0.78f };
+    if (g_bigo.cozy.on) return;
+    if (bigo_clothes_hunted(&g_bigo, now) && wears == g_bigo.clothes.wears) { a = "THIS IS WHAT THEY LOOK FOR"; c[0] = 1.0f; c[1] = 0.55f; c[2] = 0.25f; }
+    else if (would == BIGO_CLOTHES_LOSE) { a = "PUT IT ON NOW"; b = "AND THEY LOSE YOU"; c[0] = 0.45f; c[1] = 1.0f; c[2] = 0.50f; }
+    else if (would == BIGO_CLOTHES_SEEN) { a = "THEY WOULD SEE YOU CHANGE"; b = "GET OUT OF SIGHT FIRST"; c[0] = 1.0f; c[1] = 0.55f; c[2] = 0.25f; }
+    else if (wardrobe_known(wears)) { a = "THE MEN KNOW IT"; b = "UNTIL TOMORROW"; c[0] = 1.0f; c[1] = 0.55f; c[2] = 0.25f; }
+    else if (staff) { a = "THE UNIVERSITY'S GUARDS"; b = "TAKE YOU FOR STAFF IN IT"; }
+    else if (g_bigo.story.on) { a = "IF THE MEN ARE AFTER YOU:"; b = "CHANGE OUT OF THEIR SIGHT"; }
+    glColor3f(c[0], c[1], c[2]); if (a) draw_string(a, x, y, 2.0f); if (b) draw_string(b, x, y - 22.0f, 2.0f);
+}
 /* where his body faces (degrees, as PlayerState.yaw): the way he looks; with his back to a wall, away from it; over a wall, over it */
 static float you_yaw(const PlayerState *p) {
     static float at; static unsigned ms; const CoverState *c = &p->cover; float want = p->yaw, dt; unsigned now = SDL_GetTicks();

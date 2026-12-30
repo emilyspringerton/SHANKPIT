@@ -160,6 +160,25 @@ int main(void) {
     CHECK(R.men_level == 0 && R.men_due == 0, "and nobody else is sent");
     for (int k = 1; k <= 5; k++) CHECK(story_stars(story_star_at(k)) == k && story_stars(story_star_at(k) - 1) == k - 1, "%d stars from %d on", k, story_star_at(k));
 
+    printf("== his clothes ==\n");
+    {   int was_day = T.day; char b[1024]; R.clothes.known = 0; R.men_due = 0;
+        #define WANTED(STARS, AGO) do { bigo_story_wanted(&R, H->x, H->y, H->z, (STARS), t); T.stars = (STARS); T.seen_ms = t - (unsigned)(AGO); R.hounds.scent = 0; } while (0)
+        bigo_clothes_tick(&R, 0, t); CHECK(R.clothes.on && !R.clothes.wears && !bigo_clothes_hunted(&R, t), "his own coat, and nobody is after him");
+        bigo_clothes_tick(&R, 1, t); CHECK(R.clothes.wears == 1 && !R.clothes.known && !R.clothes.changed, "a suit: nobody minds");
+        WANTED(3, 0); bigo_clothes_tick(&R, 1, t); CHECK(bigo_clothes_known(&R, 1) && bigo_clothes_would(&R, 2, t) == BIGO_CLOTHES_SEEN, "they see him in it");
+        bigo_clothes_tick(&R, 2, t); CHECK(T.stars == 3 && bigo_clothes_known(&R, 2) && !strcmp(R.toast, "THEY SAW YOU CHANGE"), "a smock before their eyes: %d stars, \"%s\"", T.stars, R.toast);
+        WANTED(3, 1500); CHECK(bigo_clothes_would(&R, 3, t) == BIGO_CLOTHES_SEEN, "a second and a half is not out of sight");
+        WANTED(3, 2600); CHECK(bigo_clothes_would(&R, 1, t) == BIGO_CLOTHES_KNOWN && bigo_clothes_would(&R, 3, t) == BIGO_CLOTHES_LOSE, "the suit they know, the overalls they do not");
+        bigo_clothes_tick(&R, 1, t); CHECK(T.stars == 3 && !strcmp(R.toast, "THEY KNOW THESE CLOTHES TOO"), "back into the suit: %d stars, \"%s\"", T.stars, R.toast);
+        R.men_due = 4; bigo_clothes_tick(&R, 3, t); CHECK(!T.stars && !T.heat && !R.men_due && R.clothes.lost == 1 && !strcmp(R.toast, "THEY ARE LOOKING FOR SOMEBODY ELSE"), "into overalls round the corner: %d stars, \"%s\"", T.stars, R.toast);
+        CHECK(R.clothes.wears == 3 && !bigo_clothes_known(&R, 3), "and those they do not know"); for (int k = 0; k < 30; k++) { bigo_clothes_tick(&R, 3, t); tick(); } CHECK(!T.stars && !R.men_level, "it stays that way (%d)", T.stars);
+        CHECK(bigo_story_save(&R, &S, b, sizeof b) > 0 && strstr(b, "\nknown 6\n"), "it is in the save");
+        WANTED(2, 0); bigo_clothes_tick(&R, 3, t); T.seen_ms = t - 2600u; bigo_clothes_tick(&R, 4, t); CHECK(!T.stars && R.clothes.known == 14u, "and field gear after that (%u)", R.clothes.known);
+        WANTED(2, 0); bigo_clothes_tick(&R, 4, t); T.seen_ms = t - 9000u; bigo_clothes_tick(&R, 0, t); CHECK(!T.stars, "and his own coat"); WANTED(2, 0); bigo_clothes_tick(&R, 0, t); T.seen_ms = t - 9000u;
+        for (int k = 1; k < 5; k++) CHECK(bigo_clothes_would(&R, k, t) == BIGO_CLOTHES_KNOWN, "then there is nothing left he can put on (%d)", k);
+        T.day++; bigo_clothes_tick(&R, 0, t); CHECK(!bigo_clothes_known(&R, 4) && bigo_clothes_would(&R, 4, t) == BIGO_CLOTHES_LOSE, "tomorrow there is");
+        T.day = was_day; T.heat = T.heat_c = T.stars = 0; R.clothes.known = 0; R.clothes.wears = 0; T.seen_ms = 0; for (int k = 0; k < 5; k++) tick(); }
+
     printf("== their cars ==\n");
     {   int cars = 0; float px = 0, pz = 0, yy = 0;
         for (int go = 0; go < 2; go++) {
@@ -172,8 +191,8 @@ int main(void) {
             if (go) { H->health = 0; H->state = STATE_DEAD; tick(); bigo_story_wake(&R, &S, 1, t);
                 CHECK(!bigo_cars_foes(&R) && !S.buggies[f].active && !(S.players[man].active && S.players[man].in_vehicle), "you wake up, and nobody drives to your bed");
             } else {
-                live(2); CHECK(T.stars == 0, "they have lost you");
                 H->yaw = atan2f(-(px - H->x), -(pz - H->z)) * 57.29578f;      /* you look at him: he does not vanish while you do, he drives off */
+                live(2); CHECK(T.stars == 0, "they have lost you");
                 S.players[man].in_drive_fwd = 0; live(2); CHECK(S.buggies[f].active && R.cars.foe[f] == man && S.players[man].in_drive_fwd != 0.0f, "he drives (%.1f)", S.players[man].in_drive_fwd);
                 float hx = S.buggies[f].x - H->x, hz = S.buggies[f].z - H->z, l = sqrtf(hx * hx + hz * hz); S.buggies[f].x = H->x + hx / l * 240.0f; S.buggies[f].z = H->z + hz / l * 240.0f; live(2);
                 CHECK(!R.cars.foe[f] && !S.buggies[f].active, "and is gone when he is far off");

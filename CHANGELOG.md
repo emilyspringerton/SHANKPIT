@@ -1,5 +1,13 @@
 ## 2026-12-30
 
+- feat(bigo): **your clothes do something.** Founder, to "do you want the clothes to do something? changing outfits where The Men can't see you could make them lose you, or the lab smock could get
+  you past the guards at the university": "yes".
+  - **The Men look for the clothes they saw.** Two seconds out of everybody's sight, then something they have not seen you in today: they have lost you, whatever the wrenches say. If they see you change it is
+    no use, nor is anything they know already; they remember until tomorrow (it is in the save). Their dogs go by scent. STORY; in ARCADE The Men come by the clock, as before.
+  - **In a lab smock or overalls you work at the university.** A stack of the vault's gold taken while no guard looks is not missed: no wrenches, no shots. Seen, it is as it was, and they know the smock.
+    The guards down there look round now: about six seconds in sixteen nobody has you in sight, and the words by the gold say when. In ARCADE too.
+  - WARDROBE says what an outfit would do for you just now; those The Men know are orange. Six new phrases, in all thirteen languages.
+  - `packages/simulation/bigo_clothes.{h,c}`, PARENA `stdlib/shankpit/clothes_rules.prn` (`make check-clothes-rules`, in CI); `make test-bigo-story`, `test-bigo-campus-life`. Debug view: `SHANKPIT_STORY_STARS=3`.
 - feat(bigo): **the phone's WARDROBE changes your clothes.** Founder: "on the phone there is one to change clothes can we make that work please?" It took your pick and showed it nowhere. Now
   THE BIG O wears it: his own violet coat, a civilian suit, a lab smock with goggles, janitor's overalls with a cap and keys, field gear with a pack and a lamp. The app shows him turning in
   what the light is on; Enter puts it on. In ARCADE, STORY and SNUGPIT, from outside and on your sleeves, in the replay of a run (what he wore then), and it is remembered (`shankpit_skin.cfg`).
