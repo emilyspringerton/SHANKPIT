@@ -291,7 +291,9 @@ static void the_men(void) {
         memset(local_state.players + 1, 0, sizeof local_state.players[0] * (MAX_CLIENTS - 1)); witness_ai_reset(5u, t); witness_ai_set_map_hook(map_cb);
         WitnessCityOrders o; memset(&o, 0, sizeof o); o.men = 3; o.men_hp = 9000; o.gap_ms = 900000; o.hunt = 1; o.sight_m = 200; o.range_m = 60; o.hit_pct = 60; o.damage = 5; o.cooldown_ms = 700; o.react_ms = 300; witness_ai_set_city_orders(&o);
         int ids[3]; for (int k = 0; k < 3; k++) { ids[k] = witness_ai_spawn_the_men(&local_state, 0, 60, 10, (float)(k * 6 - 6), 0, -62, t); }
-        if (what) take_it(0, -16, 0); else { stand(0, 0, -17.6f, 0); ME->y = 0; }
+        if (what) {      /* they have seen where he went: nobody sees over a wall taller than he is (humanoid.h) */
+            int n; B[1][0] = -40; load(); stand(0, 0, -16, 0); under_fire(700, &n); B[1][0] = 1.7f; load(); take_it(0, -16, 0);
+        } else { stand(0, 0, -17.6f, 0); ME->y = 0; }
         if (!what) { N = 1; B[1][0] = -5; load(); }
         K.thumb = what == 2; (void)ids; lost[what] = under_fire(what == 1 ? 2100 : 6000, &shots[what]);
         if (what == 1) { int more, l = 0; for (int n = 0; n < 12 && !l; n++) l = under_fire(1000, &more); CHECK(l > 0, "and in the end they come round it: %d", l); }
@@ -312,22 +314,23 @@ static HideRun his(int id, int ticks, int fire) {
     HideRun r; memset(&r, 0, sizeof r); PlayerState *m = &local_state.players[id]; WitnessManShot s; float x0 = m->x, z0 = m->z;
     for (int n = 0; n < ticks; n++) {
         for (int i = 1; i < MAX_CLIENTS; i++) if (i != id && local_state.players[i].active) witness_ai_despawn_body(&local_state, i);      /* only the two of you */
-        m->health = 9000; m->shield = 100; if (fire) { PlayerState head = *m; if (!m->crouching) head.y += 3.0f; look_at(&head); ME->ammo[WPN_AR] = 30; }
+        m->health = 9000; m->shield = 100; if (fire) { PlayerState head = *m; if (!m->crouching) head.y += witness_ai_eye_up(m) - 1.0f; look_at(&head); ME->ammo[WPN_AR] = 30; }
         int st = witness_ai_man_hides(id), hp = m->health + m->shield; step(0, 0, 0, 0, fire, 0); if (m->health + m->shield < hp) { if (st == 2 && witness_ai_man_hides(id) == 2 && m->crouching) r.hurt_down++; else if (st == 3) r.hurt_up++; }
         st = witness_ai_man_hides(id); r.was[st]++; r.kneel += m->crouching; if (st == 3 && m->crouching) r.up_low++;
         while (witness_ai_poll_man_shot(&s)) r.shots++; float d = hypotf(m->x - x0, m->z - z0); if (d > r.far_) r.far_ = d;
     }
     return r;
 }
+static void sees_you(int id) { PlayerState *m = &local_state.players[id]; float x = m->x, z = m->z; B[1][0] = -40; load(); his(id, 40, 0); B[1][0] = 1.7f; load(); m->x = x; m->z = z; m->vx = m->vz = 0; }      /* before there is a wall between you: it is taller than he is */
 static void they_hide(void) {
     printf("== and take cover from you ==\n"); g_only = -2; local_state.game_mode = MODE_ZOMBIES; N = 0; box(3, 0, -48, 12, 3.4f, 1.4f); box(0, 0, -120, 260, 20, 2); box(0, 0, 60, 260, 20, 2); load();
-    stand(0, 0, 0, 0); int id = man_at(0, -62, 100); PlayerState *m = &local_state.players[id]; HideRun r = his(id, 1500, 0);
+    stand(0, 0, 0, 0); int id = man_at(0, -62, 100); PlayerState *m = &local_state.players[id]; sees_you(id); HideRun r = his(id, 1500, 0);
     printf("  a low wall: %d ticks in the open, %d running to it, %d down, %d up; %d shots; at %.1f %.1f\n", r.was[0], r.was[1], r.was[2], r.was[3], r.shots, m->x, m->z);
     CHECK(id && r.was[2] > 250 && r.was[3] > 150 && r.was[0] < 200, "he takes it"); CHECK(r.shots > 8, "and shoots over it: %d", r.shots); CHECK(!r.up_low && abs(r.kneel - r.was[2]) < 25, "kneeling when he is down, and only then: %d %d", r.kneel, r.up_low);
     CHECK(m->z < -48.7f - 0.9f && m->z > -52.0f && fabsf(m->x - 3) < 6.5f, "behind it: %.1f %.1f", m->x, m->z);
     r = his(id, 1500, 1); printf("  you shoot at him all the while: %d hits down, %d up; %d down, %d up\n", r.hurt_down, r.hurt_up, r.was[2], r.was[3]); CHECK(r.hurt_down == 0, "down there you do not hit him: %d", r.hurt_down); CHECK(r.hurt_up > 0, "up, you do: %d", r.hurt_up);
     ME->x = 3; ME->z = -72; r = his(id, 260, 0); CHECK(!witness_ai_man_hides(id) || m->z > -47.0f, "you come round it: so does he (%d at %.1f)", witness_ai_man_hides(id), m->z);
-    stand(0, 0, 0, 0); id = man_at(0, -62, 100); m = &local_state.players[id]; his(id, 400, 0); int had = witness_ai_man_hides(id); B[1][0] = -40; load(); r = his(id, 260, 0); CHECK(had && !witness_ai_man_hides(id), "it falls: %d, %d", had, witness_ai_man_hides(id)); B[1][0] = 1.7f; load();
+    stand(0, 0, 0, 0); id = man_at(0, -62, 100); m = &local_state.players[id]; sees_you(id); his(id, 400, 0); int had = witness_ai_man_hides(id); B[1][0] = -40; load(); r = his(id, 260, 0); CHECK(had && !witness_ai_man_hides(id), "it falls: %d, %d", had, witness_ai_man_hides(id)); B[1][0] = 1.7f; load();
     stand(0, 0, 0, 0); id = man_at(0, -62, 0); r = his(id, 900, 0); CHECK(!r.was[1] && !r.was[2] && r.shots > 5, "one who does not, stands there: %d shots", r.shots);
     /* round the end of a high one */
     N = 0; box(14, 0, -50, 22, 14, 2); box(0, 0, -120, 260, 20, 2); box(0, 0, 60, 260, 20, 2); load(); stand(0, 0, 0, 0); id = man_at(-3, -62, 100); m = &local_state.players[id]; r = his(id, 1800, 0);

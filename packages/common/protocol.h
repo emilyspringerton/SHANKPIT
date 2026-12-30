@@ -8,6 +8,7 @@
 #include <ws2tcpip.h>
 #endif
 
+#include "humanoid.h"      /* how big a person is */
 #include "../simulation/day_night_clock.h" /* DayNightClock -- ServerState.story_clock below,
     EMILY/BACKLOG.md SECTION 536 follow-up ("server-authoritative day/night sync") */
 

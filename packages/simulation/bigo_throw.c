@@ -42,7 +42,7 @@ int bigo_brood_rot(int);
 #define BODIES (MAX_CLIENTS + BIGO_CLONES_MAX)
 #define YOURS (-1)
 #define NOBODY (-2)
-#define HANDS 5.4f     /* the feet of what it holds overhead: it lies flat, its middle 3.5 above them */
+#define HANDS HU(5.4f) /* the feet of what it holds overhead: it lies flat, its middle HU(3.5) above them */
 
 static float d2(float ax, float az, float bx, float bz) { return (ax - bx) * (ax - bx) + (az - bz) * (az - bz); }
 
@@ -330,7 +330,7 @@ void bigo_throw_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned 
 }
 
 /* ---- a TITAN and a car -------------------------------------------------------------------------------------------------- */
-#define CAR_OVER 14.5f    /* a TITAN's reach, and the wheels */
+#define CAR_OVER HU(14.5f) /* a TITAN's reach, and the wheels */
 #define CAR_RIDE 2.0f
 
 /* where to throw it: where the other side stands thickest, else down the open street, 0 = nowhere */

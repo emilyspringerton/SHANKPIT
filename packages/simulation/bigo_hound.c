@@ -327,7 +327,7 @@ static void think(BigoRun *r, ServerState *s, const BigoCity *city, BigoHound *d
     }
     if ((knows || d->act == BIGO_HOUND_SHORE) && until(d->bark_at_ms, now) <= 0) { d->bark_at_ms = now + (unsigned)hound_bark_gap_ms() + h32(now ^ (unsigned)d->slot) % 1800u; d->bark_ms = now; d->barks++; }
     /* the head: at you, or along its own nose */
-    float up = -atan2f(d->at.y + 1.0f - (h->y + 3.5f), m > 1 ? m : 1) / RAD, look = knows ? clampf(aim, -75, 75) : d->act == BIGO_HOUND_SCENT ? sinf((float)now * 0.004f) * 35.0f : sinf((float)now * 0.0011f + (float)d->slot) * 40.0f, nod = knows ? clampf(up, -30, 45) : d->act == BIGO_HOUND_SCENT ? -28.0f : 0.0f;
+    float up = -atan2f(d->at.y + 1.0f - (h->y + HUMANOID_CHEST), m > 1 ? m : 1) / RAD, look = knows ? clampf(aim, -75, 75) : d->act == BIGO_HOUND_SCENT ? sinf((float)now * 0.004f) * 35.0f : sinf((float)now * 0.0011f + (float)d->slot) * 40.0f, nod = knows ? clampf(up, -30, 45) : d->act == BIGO_HOUND_SCENT ? -28.0f : 0.0f;
     d->look += (look - d->look) * 0.16f; d->nod += (nod - d->nod) * 0.16f;
 }
 

@@ -41,15 +41,15 @@ void bigo_counsel_draw_world(const BigoRun *r, unsigned now_ms) {
     float dx = r->hx - x, dz = r->hz - z, d = sqrtf(dx * dx + dz * dz);
     switch (g->stage) {
     case BIGO_GUNN_WAITS:
-        if (bigo_counsel_stays(r)) { bigo_mark_ring(x, y, z, 3.0f, 1.6f, INK, 0.55f, turn); bigo_mark_stone(x, y + 10.4f + 0.4f * sinf(turn * 1.3f), z, 0.8f, turn * 0.8f, INK); }
+        if (bigo_counsel_stays(r)) { bigo_mark_ring(x, y, z, 3.0f, 1.6f, INK, 0.55f, turn); bigo_mark_stone(x, y + HUMANOID_MARK(10.4f) + 0.4f * sinf(turn * 1.3f), z, 0.8f, turn * 0.8f, INK); }
         if (d > 45.0f) bigo_mark_column(g->door[0], g->door[1] + 13.0f, g->door[2], 1.1f, 150.0f, INK, 0.32f);
         break;
     case BIGO_GUNN_OUT: case BIGO_GUNN_KERB: case BIGO_GUNN_BOARDS:
         bigo_mark_ring(x, y, z, (float)taxi_ring_cu() * 0.01f, 5.0f, INK, 0.90f, turn); bigo_mark_column(x, y, z, 1.1f, 70.0f, INK, 0.30f);
-        if (g->stage == BIGO_GUNN_KERB) bigo_mark_stone(f->wx, f->wy + 11.0f + 0.6f * sinf(turn * 1.3f), f->wz, 1.0f, turn * 0.8f, INK);
+        if (g->stage == BIGO_GUNN_KERB) bigo_mark_stone(f->wx, f->wy + HUMANOID_MARK(11.0f) + 0.6f * sinf(turn * 1.3f), f->wz, 1.0f, turn * 0.8f, INK);
         break;
     case BIGO_GUNN_RIDES: bigo_mark_ring(x, y, z, (float)taxi_drop_cu() * 0.01f, 9.0f, INK, 0.90f, turn); bigo_mark_column(x, y, z, 2.4f, 170.0f, INK, 0.45f); break;
-    default: if (d > 7.0f) bigo_mark_stone(f->wx, f->wy + (sits ? 8.6f : 10.4f) + 0.4f * sinf(turn * 1.3f), f->wz, 0.8f, turn * 0.8f, INK); break;
+    default: if (d > 7.0f) bigo_mark_stone(f->wx, f->wy + (sits ? HUMANOID_SEAT + HUMANOID_MARK(8.6f) : HUMANOID_MARK(10.4f)) + 0.4f * sinf(turn * 1.3f), f->wz, 0.8f, turn * 0.8f, INK); break;
     }
 }
 

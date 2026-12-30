@@ -72,7 +72,8 @@
 
 #define EYE_HEIGHT 2.59f    
 #define PLAYER_WIDTH 0.97f  
-#define PLAYER_HEIGHT 6.47f 
+#define PLAYER_HEIGHT HUMANOID_TALL            /* was 6.47: nobody is that tall any more (humanoid.h) */
+#define PLAYER_CROUCH_HEIGHT 2.60f             /* the crouched eye is at 2.5 */
 #define HEAD_SIZE 1.94f     
 #define HEAD_OFFSET 2.42f   
 #define MELEE_RANGE_SQ 250.0f 
@@ -4666,7 +4667,7 @@ static inline int phys_resolve_oriented(PlayerState *p, const Box *b, const BoxO
 
 void resolve_collision(PlayerState *p) {
     float pw = p->in_vehicle ? 3.0f : PLAYER_WIDTH;
-    float ph = p->in_vehicle ? 3.0f : (p->crouching ? (PLAYER_HEIGHT / 2.0f) : PLAYER_HEIGHT);
+    float ph = p->in_vehicle ? 3.0f : (p->crouching ? PLAYER_CROUCH_HEIGHT : PLAYER_HEIGHT);
     p->on_ground = 0;
     // S478b real, per-tick default: the flat-floor/terrain landing branches below have no
     // material concept (only SCENE_CUSTOM_LEVEL boxes do -- see the per-box loop's own real
@@ -4799,7 +4800,7 @@ void resolve_collision(PlayerState *p) {
    toward the player) if found. Ground tops/ceilings (|n.y| large) never count as walls. */
 static inline int phys_wall_ride_probe(const PlayerState *p, float *out_nx, float *out_nz) {
     float pw = PLAYER_WIDTH + PHYS_WALL_RIDE_REACH;
-    float ph = p->crouching ? (PLAYER_HEIGHT / 2.0f) : PLAYER_HEIGHT;
+    float ph = p->crouching ? PLAYER_CROUCH_HEIGHT : PLAYER_HEIGHT;
     float best = 1e30f, bnx = 0.0f, bnz = 0.0f;
     int found = 0;
     for (int i = 1; i < map_count; i++) {

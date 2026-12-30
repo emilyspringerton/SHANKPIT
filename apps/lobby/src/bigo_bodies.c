@@ -97,7 +97,8 @@ static void walk(const Build *b, const BigoBodyPose *p, Legs *l) {
     float want = v / 22.0f; if (want > 1.0f) want = 1.0f;
     float k = dt * 8.0f; if (k > 1.0f) k = 1.0f;
     l->pace += (want - l->pace) * k;
-    l->phase += d * 6.2831853f / (6.4f * b->hip * sinf(b->stride * 0.0174533f));   /* the feet keep up with the ground, near enough */
+    float turn = d * 6.2831853f / (6.4f * HU(b->hip) * sinf(b->stride * 0.0174533f)), most = 21.0f * dt;      /* the feet keep up with the ground, as far as legs that short can: three and a half strides a second */
+    l->phase += turn < most ? turn : most;
     if (l->phase > 628.0f) l->phase -= 628.3185f;
 }
 
@@ -743,13 +744,14 @@ void bigo_body_draw(int body, const BigoBodyPose *p0) {
     ink_begin(INK_SHEET_BODY, p->light);
     g_far = ink_distance() > CLOSE_BY;
     glPushMatrix();
-    { float tall = g_who && !(body >= BIGO_BODY_FROST && body <= BIGO_BODY_CLIMBER) ? 0.4f + 0.6f * (float)g_who->height_mm / 1735.0f : 1.0f; glScalef(p->scale * tall, p->scale * tall, p->scale * tall); }
+    { float tall = g_who && !(body >= BIGO_BODY_FROST && body <= BIGO_BODY_CLIMBER) ? 0.4f + 0.6f * (float)g_who->height_mm / 1735.0f : 1.0f; if (!p->framed) tall *= HUMANOID_SIZE; if (p->up > 0.0f || p->sit > 0.0f) glTranslatef(0, p->up + HUMANOID_SEAT * p->sit, 0); glScalef(p->scale * tall, p->scale * tall, p->scale * tall); }
+    if (p->crate) { const float h = p->up / HUMANOID_SIZE / p->scale; for (int i = 0; i < 3; i++) box(0, -h * (0.17f + 0.33f * (float)i), 0, 2.9f, h * 0.29f, 2.3f, 0.52f, 0.37f, 0.22f); box(0, -h * 0.5f, 0, 2.7f, h * 0.98f, 2.1f, 0.34f, 0.23f, 0.13f); }
     if (p->tumble > 0.0f) { glTranslatef(0, 3.5f, 0); glRotatef(p->tumble, 1, 0, 0); glTranslatef(0, -3.5f, 0); }
     else if (p->tumble < 0.0f) { glTranslatef(0, -p->tumble * 0.012f, 0); glRotatef(p->tumble, 1, 0, 0); }
     g_light = p->light;
     if (p->rim[3] > 0.0f) {
         float w = 0.035f + 0.0026f * ink_distance();      /* a pen line close up, and still a line far off */
-        g_rim_w = (w > 0.12f ? 0.12f : w) / p->scale;
+        g_rim_w = 0.62f * (w > 0.12f ? 0.12f : w) / (p->scale * HUMANOID_SIZE);      /* (thinner than on the big ones, or it is all line) */
         memcpy(g_rim, p->rim, sizeof g_rim);
         glColor3f(g_rim[0], g_rim[1], g_rim[2]);
         glDepthMask(GL_FALSE);

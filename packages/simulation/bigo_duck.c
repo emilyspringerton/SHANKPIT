@@ -326,7 +326,7 @@ static void spits_tick(BigoRun *r, ServerState *s, unsigned now_ms, float dt) {
         float v = len2(b->vx, b->vz), dx = h->x - b->x, dz = h->z - b->z;
         int done = until(b->end_ms, now_ms) <= 0 || (v > 0.1f && blocked(b->x, b->y - 2.6f, b->z, atan2f(b->vx, b->vz) / RAD, v * dt + 0.6f));
         b->x += b->vx * dt; b->y += b->vy * dt; b->z += b->vz * dt;
-        if (!done && h->state != STATE_DEAD && len2(dx, dz) < wide + (h->in_vehicle ? 2.0f : 0.0f) && b->y > h->y - 0.8f && b->y < h->y + 8.0f) {
+        if (!done && h->state != STATE_DEAD && len2(dx, dz) < wide + (h->in_vehicle ? 2.0f : 0.0f) && b->y > h->y - 0.8f && b->y < h->y + 4.4f) {
             done = 1;
             if (!h->in_vehicle && !(until(r->will_until_ms, now_ms) > 0 && r->will_until_ms) && !witness_ai_guard_keeps(s, b->by, whelp_spit_damage(), now_ms)) {
                 witness_ai_hurt_hero(s, whelp_spit_damage(), b->vx, b->vz, now_ms);
@@ -484,7 +484,7 @@ static void yank(BigoRun *r, ServerState *s, unsigned now_ms) {
     float along = dx * fx + dz * fz, off = fabsf(dx * fz - dz * fx);
     d->yanks++;
     int got = h->state != STATE_DEAD && !h->in_vehicle && along > 0 && along < (float)duck_yank_m() + 4.0f && off < (float)duck_yank_wide_dm() * 0.1f && sees(d, h);
-    bigo_run_fx(r, BIGO_FX_YANK, d->x, d->y + 11.0f, d->z, got ? h->x : d->x + fx * (float)duck_yank_m(), got ? h->y + 3.0f : d->y + 2.0f, got ? h->z : d->z + fz * (float)duck_yank_m(), (float)got, now_ms, 450u);
+    bigo_run_fx(r, BIGO_FX_YANK, d->x, d->y + 11.0f, d->z, got ? h->x : d->x + fx * (float)duck_yank_m(), got ? h->y + HUMANOID_CHEST : d->y + 2.0f, got ? h->z : d->z + fz * (float)duck_yank_m(), (float)got, now_ms, 450u);
     if (!got) return;
     d->pulled++;
     d->pull_until_ms = now_ms + (unsigned)duck_yank_ms();

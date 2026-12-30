@@ -99,7 +99,7 @@ void bigo_taxi_draw_world(const BigoRun *r, const BigoCity *c, unsigned now_ms) 
             static struct { int look; CitizenAvatar a; } who[BIGO_FARES_MAX];                 /* the same people as everybody in the street */
             if (who[k].look != f->look + 1) { who[k].look = f->look + 1; witness_ai_person((unsigned)f->look, 0, &who[k].a); }
             q.who = &who[k].a;
-            float hop = keen ? fabsf(sinf(turn * 2.2f + (float)k)) * 0.9f : 0.0f;
+            float hop = keen ? fabsf(sinf(turn * 2.2f + (float)k)) * 0.45f : 0.0f;
             glPushMatrix();
             glTranslatef(f->x, f->y + hop, f->z);
             glRotatef(f->yaw + (f->state == BIGO_FARE_LEAVES && f->ms > 1200 && f->ms < 4000 ? 180.0f : 0.0f), 0, 1, 0);
@@ -111,7 +111,7 @@ void bigo_taxi_draw_world(const BigoRun *r, const BigoCity *c, unsigned now_ms) 
             float a = t->riding ? 0.25f : 0.95f;             /* you have somebody already */
             ring(f->ring_x, f->stand_y, f->ring_z, (float)taxi_ring_cu() * 0.01f, 5.0f, cr, cg, cb, a, turn);
             if (!t->riding) {
-                pointer(f->x, f->y + 11.5f + 0.8f * sinf(turn * 1.3f), f->z, 1.1f, turn * 0.8f, cr, cg, cb);
+                pointer(f->x, f->y + HUMANOID_MARK(11.5f) + 0.8f * sinf(turn * 1.3f), f->z, 1.1f, turn * 0.8f, cr, cg, cb);
                 column(f->ring_x, f->stand_y, f->ring_z, 1.1f, 60.0f, cr, cg, cb, 0.30f);
             }
         }

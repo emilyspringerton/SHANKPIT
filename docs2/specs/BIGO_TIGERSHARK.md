@@ -21,7 +21,7 @@ horde. Leave and they are there when you come back; kill him and nobody is, ever
 
 ## One of them
 
-8.4 units tall, a head and a half over everybody. 61 units a second at you, a little more than you do flat out, for 3.6 seconds; then it is out of breath for 2.4.
+8.4 units tall, three times as tall as anybody (people are 2.7: `packages/common/humanoid.h`). 61 units a second at you, a little more than you do flat out, for 3.6 seconds; then it is out of breath for 2.4.
 When you are under 35 % of your health it smells it, and does 66.
 
 | | from | what it is | costs |

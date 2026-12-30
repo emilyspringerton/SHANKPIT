@@ -97,7 +97,7 @@ static void falls(BigoRun *r, ServerState *s, unsigned now) {
 
 /* ---- where to be -------------------------------------------------------------------------------------------------------------------------------------- */
 typedef struct { float x, y, z, vx, vz; int there, known, car; } Mark;
-static int line_to(float x, float y, float z, const Mark *q) { float dx = q->x - x, dy = q->y + 4.0f - y, dz = q->z - z; return !blocked(x, y, z, dx * 0.97f, dy * 0.97f, dz * 0.97f, NULL); }
+static int line_to(float x, float y, float z, const Mark *q) { float dx = q->x - x, dy = q->y + HUMANOID_CHEST - y, dz = q->z - z; return !blocked(x, y, z, dx * 0.97f, dy * 0.97f, dz * 0.97f, NULL); }
 /* is there anything over it, up to where the towers end? How high the top of that is. (Under a bridge, between two floors of a house that is being
  * built, or inside one that has just come into the world: nowhere for a helicopter) */
 static int under(float x, float y, float z, float *top) { float t = 1.0f; if (!blocked(x, y + 260.0f, z, 0, -260.0f, 0, &t) || t > 0.995f) return 0; if (top) *top = y + 260.0f * (1.0f - t); return 1; }

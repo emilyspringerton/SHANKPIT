@@ -89,7 +89,7 @@ static void one_tick(BigoBarista *b, int wait, unsigned now) {
     if (b->busy && b->tick >= last) { b->busy = 0; b->step = 0; b->rest_ms = now + (unsigned)barista_rest_ms((int)(roll(b) % 100u)); if (b->clip == BARISTA_GREET) b->greeted = 1; }
 }
 static int in_its_way(const BigoBarista *b, const float you[3]) {      /* how near you are to any of it. you: your feet, in its metres */
-    int n; const BaristaBar *q = bigo_barista_body(&n); float least = (float)barista_stop_mm() * 0.001f + 0.97f / scale(), tall = 6.5f / scale(); if (hypotf(you[0], you[1]) > 1.7f) return 0;
+    int n; const BaristaBar *q = bigo_barista_body(&n); float least = (float)barista_stop_mm() * 0.001f + 0.97f / scale(), tall = HUMANOID_TALL / scale(); if (hypotf(you[0], you[1]) > 1.7f) return 0;
     for (int k = 1; k < n; k++) for (int s = 0; s <= 4; s++) {
         float l[3], p[3]; for (int e = 0; e < 3; e++) l[e] = q[k].a[e] + (q[k].b[e] - q[k].a[e]) * (float)s * 0.25f; on_link(&b->link[q[k].link], l, p);
         float dz = p[2] < you[2] ? you[2] - p[2] : p[2] > you[2] + tall ? p[2] - you[2] - tall : 0, d = hypotf(hypotf(p[0] - you[0], p[1] - you[1]), dz) - q[k].r; if (d < least) return 1;

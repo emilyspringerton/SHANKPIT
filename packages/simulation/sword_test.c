@@ -114,7 +114,7 @@ int main(void) {
     c = one_cut(SWORD_LEFT, 3.4f, 0, -4.0f, 0); printf(", away from it %d", c); CHECK(c < plain[0] * 85 / 100, "turning against it (%d under %d)", c, plain[0]);
     c = one_cut(SWORD_LEFT, 3.4f, 0, 0, 0.5f); printf(", running in %d", c); CHECK(c > plain[0] * 115 / 100, "running in (%d over %d)", c, plain[0]);
     c = one_cut(SWORD_THRUST, 4.0f, 0, 0, 0.5f); printf(", a thrust running in %d", c); CHECK(c > plain[3] * 150 / 100, "a thrust on the run (%d over %d)", c, plain[3]);
-    c = one_cut(SWORD_LEFT, 3.2f, 42, 0, 0); printf(", at the head %d\n", c); CHECK(c > plain[0] * 150 / 100, "aimed at the head (%d)", c);
+    c = one_cut(SWORD_LEFT, 3.2f, 20, 0, 0); printf(", at the head %d\n", c); CHECK(c > plain[0] * 150 / 100, "aimed at the head (%d)", c);
     CHECK(one_cut(SWORD_LEFT, 5.4f, 0, 0, 0) > 0, "the tip reaches"); CHECK(one_cut(SWORD_LEFT, 6.4f, 0, 0, 0) == 0, "and no further"); CHECK(one_cut(SWORD_LEFT, -3.0f, 0, 0, 0) == 0, "not behind you");
     CHECK(one_cut(SWORD_OVER, 3.4f, 0, 0, 0) > 0, "overhead");
     {   me(); body(1, 3.0f, -1.6f, 5000); cut(SWORD_OVER); let_go(0, 0, 0); CHECK(P[1].health == 5000, "overhead does not cut what is beside you (%d)", 5000 - P[1].health); }

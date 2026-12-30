@@ -64,7 +64,7 @@ int main(void) {
     mine(0);
     CHECK(until(BIGO_THROW_LIFT, 1000) && first()->thrower == MINE(0) && first()->cargo == MINE(1), "the red one takes hold of the other");
     float top = 0; for (int k = 0; k < 35; k++) { step(); if (R.clones[1].y > top) top = R.clones[1].y; }
-    bigo_throw_pose(&R, MINE(0), t, &lift, &tumble); CHECK(top > 5.0f && lift > 0.9f, "over its head (%.1f up)", (double)top);
+    bigo_throw_pose(&R, MINE(0), t, &lift, &tumble); CHECK(top > HU(5.0f) && lift > 0.9f, "over its head (%.1f up)", (double)top);
     CHECK(until(BIGO_THROW_FLY, 1000) && R.throws_yours == 1, "and away");
     top = 0; float far_x = 0; int before = lost();
     while (first() && first()->state == BIGO_THROW_FLY) { step(); if (R.clones[1].y > top) top = R.clones[1].y; far_x = R.clones[1].x; }
@@ -139,7 +139,7 @@ int main(void) {
     IN_CAR(); red = zombie(8, 0, BIGO_STRAIN_TITAN, 1000); step();
     CHECK(R.car_throw.state == BIGO_THROW_LIFT && strstr(R.toast, "HAS YOUR CAR"), "caught standing: it has your car");
     for (int k = 0; k < 50; k++) step();
-    bigo_throw_pose(&R, red, t, &lift, &tumble); CHECK(car->y > 13.0f && fabsf(S.players[0].y - car->y) < 0.1f && lift > 0.9f, "over its head, with you in it (%.0f up)", (double)car->y);
+    bigo_throw_pose(&R, red, t, &lift, &tumble); CHECK(car->y > HU(13.0f) && fabsf(S.players[0].y - car->y) < 0.1f && lift > 0.9f, "over its head, with you in it (%.0f up)", (double)car->y);
     CAR_UNTIL(BIGO_THROW_FLY); top = 0; float turned = 0;
     { for (int k = 0; k < 10; k++) step(); float hx0 = car->x, hz0 = car->z; t += 5000; step();
       CHECK(R.car_throw.state == BIGO_THROW_FLY && fabsf(car->x - hx0) + fabsf(car->z - hz0) < 9.0f, "you stop to pick a card: it hangs there, and goes on from there"); }

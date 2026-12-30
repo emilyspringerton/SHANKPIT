@@ -18,7 +18,7 @@ int fleet_slick_u(int); int fleet_slick_ms(void); int fleet_slick_damage(void); 
 #define RAD 0.0174533f
 #define RIDE 2.0f                        /* a BuggyState's y is this far over what it stands on */
 #define BODY 0.97f                       /* how wide a body is, half */
-#define TALL 6.4f
+#define TALL HUMANOID_TALL
 #define STEP 1.05f                       /* what you walk up without thinking */
 
 static float dm(int v) { return (float)v * 0.1f; }

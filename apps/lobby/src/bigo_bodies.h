@@ -4,7 +4,8 @@
  * system make sure we have separate models for the different enemy types", and about the strains: "we need enemies of those
  * colors that have those abilities ... we cant tell".
  *
- * Box models like every other skin, about 7 units tall (the hitbox), feet at the origin, facing +z. Each is a different
+ * Box models like every other skin, feet at the origin, facing +z. Drawn about 7 of their own units tall, and that times HUMANOID_SIZE
+ * (packages/common/humanoid.h) in the world: hands, grips and drops in a pose are in their units. Each is a different
  * SHAPE before it is a colour: you know a TITAN by its shoulders and a CLIMBER by its arms at 80 m, in the dark. What each
  * strain looks like in words is bigo_run_strain_look (bigo_run.c); keep the two the same. */
 #ifndef SHANKPIT_BIGO_BODIES_H
@@ -55,6 +56,9 @@ typedef struct {
     float aim, kick;           /* that gun: 0 held low across him .. 1 at his shoulder, along pitch; 0..1 it has just gone off */
     int hands;                 /* 1 the right one goes to hand[0], 2 the left one to hand[1], in the same frame as grip */
     float hand[2][3];
+    float up;                  /* world units: this far off the ground, pulled up on something (cover) */
+    int crate;                 /* that is a crate he stands on (HUMANOID_CRATE): it is drawn too */
+    int framed;                /* whoever calls has scaled the matrix already (hero_you.h: he draws a gun in it too) */
 } BigoBodyPose;
 
 const char *bigo_body_name(int body);

@@ -280,7 +280,7 @@ int bigo_office_ray(const BigoRun *r, float ox, float oy, float oz, float dx, fl
     for (int k = 0; k < o->n; k++) {
         const BigoFolk *f = &o->folk[k]; if (!here(f)) continue;
         float rx = f->wx - ox, rz = f->wz - oz, flat = dx * dx + dz * dz, t = flat > 1e-5f ? (rx * dx + rz * dz) / flat : 0.0f; if (t <= 0 || t >= range) continue;
-        float px = ox + dx * t - f->wx, pz = oz + dz * t - f->wz, h = oy + dy * t - f->wy, tall = f->state == FOLK_HIDES ? 4.0f : f->place >= 0 && f->state == FOLK_DOES && OFFICE_PLACE[f->place].sit ? 5.2f : 6.8f;
+        float px = ox + dx * t - f->wx, pz = oz + dz * t - f->wz, h = oy + dy * t - f->wy, tall = f->state == FOLK_HIDES ? HU(4.0f) : f->place >= 0 && f->state == FOLK_DOES && OFFICE_PLACE[f->place].sit ? HUMANOID_SEAT + HU(5.2f) : HU(7.4f);
         if (px * px + pz * pz < 1.15f * 1.15f && h > 0.0f && h < tall) { range = t; *at = t; hit = k + 1; }
     }
     return hit;
@@ -314,9 +314,9 @@ int bigo_office_foe(const BigoRun *r, const PlayerState *p, float reach, float *
 void bigo_office_fires(BigoRun *r, ServerState *s, BigoFolk *f, unsigned now) {
     BigoOfficeLife *o = &r->office; const PlayerState *p = &s->players[f->foe];
     if (until(f->until_ms, now)) return;
-    f->until_ms = now + (unsigned)office_guard_ms(roll(o)); f->shot = 1; o->shots++; o->shot_x = f->wx; o->shot_y = f->wy + 4.8f; o->shot_z = f->wz; o->shot_ms = now;
+    f->until_ms = now + (unsigned)office_guard_ms(roll(o)); f->shot = 1; o->shots++; o->shot_x = f->wx; o->shot_y = f->wy + HUMANOID_GUN; o->shot_z = f->wz; o->shot_ms = now;
     int hit = roll(o) < office_guard_pct() && !o->quiet; float miss = hit ? 0.0f : 3.0f;
-    bigo_run_fx(r, BIGO_FX_SHOT, f->wx, f->wy + 4.6f, f->wz, p->x + miss, p->y + 3.4f, p->z - miss, (float)hit, now, 160u);
+    bigo_run_fx(r, BIGO_FX_SHOT, f->wx, f->wy + HUMANOID_GUN, f->wz, p->x + miss, p->y + HUMANOID_CHEST, p->z - miss, (float)hit, now, 160u);
     if (hit) witness_ai_npc_hit(s, f->foe, office_guard_dmg(), p->x - f->wx, p->z - f->wz, now);
 }
 static void guard(BigoRun *r, ServerState *s, BigoFolk *f, unsigned now, float dt) {

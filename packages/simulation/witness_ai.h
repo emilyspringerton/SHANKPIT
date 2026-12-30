@@ -308,6 +308,8 @@ typedef struct {
 } WitnessHide;
 void witness_ai_set_hide(const WitnessHide *h);
 const WitnessHide *cover_for_men(void);                /* cover.c: the one there is */
+float witness_ai_eye_up(const PlayerState *p);          /* his eyes over his feet; more when he pulls himself up on what he hid behind */
+float witness_ai_gun_up(const PlayerState *p);          /* and the muzzle of his gun */
 int  witness_ai_man_hides(int player_id);              /* 0 no, 1 running to it, 2 behind it, 3 up or out and shooting */
 /* A SQUAD'S ORDERS (bigo_squad.c is their head; this file is their feet and hands). NULL: each hunts by himself, as ever. He keeps his own eyes, and what
  * is on him (a zombie, being frozen, a sword in his hand) still comes first. */

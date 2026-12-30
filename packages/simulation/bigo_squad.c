@@ -90,7 +90,7 @@ static int nade_step(SquadNade *g, float dt) {
 static void toss(SquadNade *g, const PlayerState *p, float x, float y, float z, int fly_ms) {
     float dx = x - p->x, dz = z - p->z, l = len2(dx, dz) + 0.01f, t = (float)fly_ms * 0.001f;
     memset(g, 0, sizeof *g);
-    g->x = p->x + dx / l * 1.2f; g->y = p->y + 6.2f; g->z = p->z + dz / l * 1.2f; g->to_x = x; g->to_y = y; g->to_z = z;
+    g->x = p->x + dx / l * 1.2f; g->y = p->y + HU(6.2f); g->z = p->z + dz / l * 1.2f; g->to_x = x; g->to_y = y; g->to_z = z;
     g->vx = (x - g->x) / t; g->vz = (z - g->z) / t; g->vy = (y - g->y) / t + 0.5f * FALL * t;
 }
 /* would it come down there? */
@@ -110,9 +110,9 @@ static void hurt_hero(BigoRun *r, ServerState *s, int amount, float ax, float az
 }
 void bigo_squad_blast(BigoRun *r, ServerState *s, float x, float y, float z, float rad, int damage, unsigned now) {
     PlayerState *h = &s->players[0];
-    float dx = h->x - x, dz = h->z - z, dy = h->y + 2.6f - y, d = sqrtf(dx * dx + dz * dz + dy * dy * 0.5f);
+    float dx = h->x - x, dz = h->z - z, dy = h->y + 1.4f - y, d = sqrtf(dx * dx + dz * dz + dy * dy * 0.5f);
     if (d < rad && h->state != STATE_DEAD) {
-        int amount = damage * squad_nade_fall((int)(d / rad * 100.0f)) / 100; const float o[3] = { x, y + 0.9f, z }, to[3] = { dx, h->y + (h->crouching || h->cover.on ? 1.8f : 3.6f) - y - 0.9f, dz }; float t = 1, n[3];
+        int amount = damage * squad_nade_fall((int)(d / rad * 100.0f)) / 100; const float o[3] = { x, y + 0.9f, z }, to[3] = { dx, h->y + (h->crouching || h->cover.on ? HUMANOID_LOW : HUMANOID_CHEST) - y - 0.9f, dz }; float t = 1, n[3];
         if (g_feel && !h->in_vehicle && g_feel(o, to, &t, n) && t < 0.97f) amount = amount * squad_nade_wall_pct() / 100;
         if (amount > 0) { hurt_hero(r, s, amount, dx, dz, 14.0f, now); r->squad.hits++; }
     }
@@ -254,7 +254,7 @@ static void think(BigoRun *r, ServerState *s, const BigoCity *city, SquadMan *m,
 static void orders(BigoRun *r, ServerState *s, SquadMan *m, const WitnessManReport *is, const Known *w, int may, unsigned now) {
     BigoSquad *q = &r->squad; WitnessManOrder o; int kit = m->kit, lv = w->level;
     memset(&o, 0, sizeof o);
-    o.x = w->mark.x; o.y = w->mark.y + 3.4f; o.z = w->mark.z; o.pace = (float)squad_pace(kit) * 0.01f;
+    o.x = w->mark.x; o.y = w->mark.y + HUMANOID_CHEST; o.z = w->mark.z; o.pace = (float)squad_pace(kit) * 0.01f;
     o.rounds = squad_rounds(kit); o.gap_ms = squad_gap_ms(kit); o.rest_ms = squad_rest_ms(kit, lv); o.damage = squad_damage(kit, lv); o.hit_pct = squad_hit_pct(kit); o.react_ms = squad_react_ms(lv);
     o.range = (float)squad_range(kit); o.whole = (float)squad_whole(kit);
     switch (m->job) {
@@ -272,7 +272,7 @@ static void orders(BigoRun *r, ServerState *s, SquadMan *m, const WitnessManRepo
 
 /* the red light (squad-aim-*): it finds you, it stays on you, it stops moving, and then he fires along it */
 static void aims(BigoRun *r, ServerState *s, SquadMan *m, const WitnessManReport *is, const Known *w, float dt, unsigned now) {
-    BigoSquad *q = &r->squad; const PlayerState *p = &s->players[m->slot], *h = w->h; float cx = h->x + (h->cover.on ? h->cover.mark[0] : 0), cy = h->y + (h->cover.on ? h->cover.mark[1] : h->crouching ? 2.2f : 3.8f), cz = h->z + (h->cover.on ? h->cover.mark[2] : 0);
+    BigoSquad *q = &r->squad; const PlayerState *p = &s->players[m->slot], *h = w->h; float cx = h->x + (h->cover.on ? h->cover.mark[0] : 0), cy = h->y + (h->cover.on ? h->cover.mark[1] : h->crouching ? HUMANOID_LOW : HUMANOID_CHEST), cz = h->z + (h->cover.on ? h->cover.mark[2] : 0);
     if (m->job != SQUAD_AIM || !is->sees || is->held || is->fighting || h->state == STATE_DEAD) { if (m->aim_ms) { m->aim_ms = 0; if (m->turn_ms < now + 900u) m->turn_ms = now + 900u; } return; }
     if (!m->aim_ms) {
         if (until(m->turn_ms, now) > 0) return;
@@ -281,7 +281,7 @@ static void aims(BigoRun *r, ServerState *s, SquadMan *m, const WitnessManReport
     int t = (int)(now - m->aim_ms);
     if (t < squad_aim_ms() - squad_aim_lock_ms()) { float k = dt * (t < 500 ? 5.0f : 11.0f); if (k > 1) k = 1; m->aim_x += (cx - m->aim_x) * k; m->aim_y += (cy - m->aim_y) * k; m->aim_z += (cz - m->aim_z) * k; return; }
     if (t < squad_aim_ms()) return;
-    float ox = p->x, oy = p->y + (p->crouching ? 3.0f : 4.6f), oz = p->z, dx = m->aim_x - ox, dy = m->aim_y - oy, dz = m->aim_z - oz, l = sqrtf(dx * dx + dy * dy + dz * dz) + 0.001f; dx /= l; dy /= l; dz /= l;
+    float ox = p->x, oy = p->y + witness_ai_gun_up(p), oz = p->z, dx = m->aim_x - ox, dy = m->aim_y - oy, dz = m->aim_z - oz, l = sqrtf(dx * dx + dy * dy + dz * dz) + 0.001f; dx /= l; dy /= l; dz /= l;
     float vx = cx - ox, vy = cy - oy, vz = cz - oz, along = vx * dx + vy * dy + vz * dz, ex = vx - dx * along, ey = (vy - dy * along) * 0.6f, ez = vz - dz * along;
     int hit = along > 0 && sqrtf(ex * ex + ey * ey + ez * ez) < (float)squad_aim_off_cu() * 0.01f && witness_ai_clear_between(p, h); float far_ = hit ? along : l + 40.0f;
     witness_ai_man_shot_by_host(m->slot, ox + dx, oy, oz + dz, ox + dx * far_, oy + dy * far_, oz + dz * far_, hit);

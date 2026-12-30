@@ -58,7 +58,7 @@ static void unit_rgb(const WarUnit *u, float c[3]) {
     if (u->strain) bigo_client_strain_rgb(u->strain, &c[0], &c[1], &c[2]); else c[0] = c[1] = c[2] = 0.42f;
 }
 void apoc_client_far_body(const WarUnit *u, int my_side) {
-    float c[3], k = u->strain == 4 ? 1.8f : 1.0f; (void)my_side;
+    float c[3], k = (u->strain == 4 ? 1.8f : 1.0f) * HUMANOID_SIZE; (void)my_side;
     unit_rgb(u, c);
     box3(u->x, u->y + 1.5f * k, u->z, 1.3f * k, 3.0f * k, 0.9f * k, c[0] * 0.6f, c[1] * 0.6f, c[2] * 0.6f, 1);
     box3(u->x, u->y + 4.2f * k, u->z, 2.0f * k, 2.5f * k, 1.1f * k, c[0], c[1], c[2], 1);
@@ -103,7 +103,7 @@ void apoc_client_draw_world(const ApocMatch *m, const ServerState *s, int me, un
         const PlayerState *p = &s->players[m->heroes[h].slot]; float c[3];
         if (h == me || !p->active || p->state == STATE_DEAD || (m->war.heroes[h].hidden && m->war.heroes[h].side != mine)) continue;
         apoc_client_side_rgb(m->war.heroes[h].side, mine, c);
-        diamond(p->x, p->y + 11.0f + 0.4f * sinf((float)now_ms * 0.005f), p->z, 1.4f, c);
+        diamond(p->x, p->y + HUMANOID_MARK(11.0f) + 0.4f * sinf((float)now_ms * 0.005f), p->z, 1.4f, c);
     }
     glDepthMask(GL_FALSE); glBlendFunc(GL_SRC_ALPHA, GL_ONE);
     for (int i = 0; i < APOC_ZONES; i++) {

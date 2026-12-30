@@ -10,7 +10,7 @@
 /* three dots in a bubble: they talk. What about is between them. It looks at (ex, ez) */
 void bigo_office_bubble(float x, float y, float z, float ex, float ez, unsigned now_ms, float a) {
     float yaw = atan2f(ex - x, ez - z) * 57.29578f, up = 0.12f * sinf((float)now_ms * 0.004f);
-    glPushMatrix(); glTranslatef(x, y + up, z); glRotatef(yaw, 0, 1, 0);
+    glPushMatrix(); glTranslatef(x, y + up, z); glRotatef(yaw, 0, 1, 0); glScalef(0.6f, 0.6f, 0.6f);
     glColor4f(0.08f, 0.09f, 0.11f, 0.85f * a);
     glBegin(GL_TRIANGLE_FAN); glVertex3f(0, 0, 0); for (int k = 0; k <= 16; k++) { float t = (float)k * 0.3926991f; glVertex3f(cosf(t) * 1.22f, sinf(t) * 0.70f, 0); } glEnd();
     glBegin(GL_TRIANGLES); glVertex3f(-0.55f, -0.50f, 0); glVertex3f(-0.05f, -0.60f, 0); glVertex3f(-0.62f, -1.12f, 0); glEnd();
@@ -43,7 +43,7 @@ void bigo_office_draw(const BigoRun *r, float ex, float ey, float ez, unsigned n
     for (int k = 0; k < o->n; k++) {
         const BigoFolk *f = &o->folk[k]; if (!f->speaks || f->state == FOLK_GONE || f->state == FOLK_DOWN) continue;
         float d = hypotf(f->wx - ex, f->wz - ez), a = d > 95.0f ? 0.0f : d > 70.0f ? (95.0f - d) / 25.0f : 1.0f; if (a <= 0) continue;
-        int low = f->state == FOLK_DOES && f->place >= 0 && OFFICE_PLACE[f->place].sit; bigo_office_bubble(f->wx, f->wy + (low ? 7.4f : 9.0f), f->wz, ex, ez, now_ms, a);
+        int low = f->state == FOLK_DOES && f->place >= 0 && OFFICE_PLACE[f->place].sit; bigo_office_bubble(f->wx, f->wy + (low ? HUMANOID_SEAT + HUMANOID_MARK(7.4f) : HUMANOID_MARK(9.0f)), f->wz, ex, ez, now_ms, a);
     }
     glPopAttrib();
 }

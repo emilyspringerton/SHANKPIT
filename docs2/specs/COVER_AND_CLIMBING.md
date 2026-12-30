@@ -29,6 +29,9 @@
 - **The run** is for getting from one thing to the next: head down, 38% faster than you walk (57 units a second to 42), for four seconds; the bar under the
   sights is your breath. All of it is back in five, and with a quarter back you can go again. Forwards only, and a shot, aiming or crouching ends it.
   Nobody hits you as easily while you do it (70% of a moving mark). Hold C as well and you slam into the first cover that comes; Space goes over it.
+- **How tall you are.** Since 2026-12-30 a person is 2.7 units tall (`packages/common/humanoid.h`); what counts as low cover is still anything from 2 to 5. Behind something
+  taller than you, you stand instead of kneeling, and to shoot over it you pull yourself up on it. The Men do the same (`witness_ai_eye_up`). Nobody sees over a
+  wall that is taller than he is, so they have to have seen you go behind it.
 - **Climbing** is the jump key and a way to go. Something up to chest height with a far side: a hand on it and over. Something taller, up to the reach of your
   arms: up onto it. In the air your hands take hold of an edge at the top of your jump, so a jump and a hand get you onto a house of about 19 units (a floor
   is about 10). It needs room on top and a free way up.

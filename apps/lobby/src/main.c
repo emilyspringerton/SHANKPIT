@@ -6243,14 +6243,15 @@ static int cover_took_c(void) { return app_state == STATE_GAME_LOCAL && kb_key_s
 #define COVER_THUMB 0
 #define COVER_HELD_KEY 0
 #endif
-/* what the orbit camera turns round: over the feet. BIG_O's hero is as tall as everybody else in his city; the other skins stand to a zombie's knee */
+/* what the orbit camera turns round: over the feet. BIG_O's hero has a body of his own, as everybody else in his city; its middle is higher than the skins' */
 static int hero_is_tall(const PlayerState *p);
-static float lobby_tp_pivot(const PlayerState *p) { return hero_is_tall(p) ? 4.9f : 1.0f; }
+static float lobby_tp_pivot(const PlayerState *p) { return hero_is_tall(p) ? HU(4.9f) : 1.0f; }
 
 /* The wall-clipped orbit arm from the player's pivot (third_person.h), at the zoomed distance. Writes the fraction of
    the wanted arm that survived the wall for the terrain-damp mod. */
 static void lobby_tp_arm_raw(const PlayerState *p, float yaw, float pitch, float *ax, float *ay, float *az, int *fraction_permille) {
     float arm = lobby_cv_is_view(p) ? (float)g_cv.arm_milli * 0.001f : 6.0f;
+    if (hero_is_tall(p)) arm /= HUMANOID_PHI;   /* the wheel's distances were for a body 7 tall */
     if (arm < 1.0f) arm = 1.0f;   /* flag set by the level/server before the zoom state synced: never a zero arm */
     float pr = lobby_cam_view_pitch(p, pitch);
     float rad = -yaw * 0.01745f;
@@ -11680,7 +11681,7 @@ static void rd_frame(float dt_ms) {
 /* #515 (founder real-time: "the player models that use the manequins are too small, scale them up by
  * double then double again"): every mannequin-kit body is drawn 4x. Role multipliers (giant bug 2.5x,
  * bird 0.3x) stay relative to this. Draw-only: hitboxes/camera are unchanged. */
-#define MANNEQUIN_DRAW_SCALE 4.0f
+#define MANNEQUIN_DRAW_SCALE HU(4.0f)
 
 /* BIG_O: a strain wears its colour, alive or dead; the rest of the horde is ash. 1 if it set the tint */
 static int bigo_wear_tint(const PlayerState *p, int role) {
@@ -11808,6 +11809,10 @@ static void draw_player_skin_enemy(PlayerState *p, int skin, float draw_pitch, f
     }
     if (g_bigo_active && role == WITNESS_AI_ROLE_SCIENTIST) { int k = bigo_rival_seat_of(&g_bigo, p->id); strain = k >= 0 ? g_bigo.rivals[k].strain : 0; }
     bigo_client_strain_rgb(strain, &b.mark[0], &b.mark[1], &b.mark[2]);
+    if (role == WITNESS_AI_ROLE_THE_MEN && !dead) {      /* what he hid behind is taller than he is: he pulls himself up on it to shoot (witness_ai_eye_up) */
+        static float up[MAX_CLIENTS]; static unsigned at[MAX_CLIENTS]; int id = p->id > 0 && p->id < MAX_CLIENTS ? p->id : 0; float dt = clamp01f((float)(now - at[id]) * 0.001f), want = p->crouching ? 0.0f : witness_ai_eye_up(p) - HUMANOID_EYES;
+        at[id] = now; up[id] += (want - up[id]) * fminf(1.0f, dt * 13.0f); b.up = up[id];
+    }
     if (g_bigo_active) { bigo_throw_pose(&g_bigo, p->id, now, &b.lift, &b.tumble); if (b.tumble != 0.0f) b.airborne = 0; }
     if (g_sword_out && !dead) { float e[3]; b.blade = 1; b.attack = 0; sword_body_grip(p, 4.3f * b.scale, b.grip, b.along, e); for (int i = 0; i < 3; i++) b.grip[i] /= b.scale; }
     int mode = dead ? 0 : outline_mode_for(p, role);
@@ -11824,7 +11829,7 @@ static void draw_player_skin_enemy(PlayerState *p, int skin, float draw_pitch, f
 
 /* a hero (packages/render/hero_bodies.c, the same models REDGARDEN draws). In APOCALYPSE_CITY they wear their side's colour and
  * strike a pose for each ability; as a skin anywhere else they wear yours */
-#define HERO_BODY_SCALE 0.95f
+#define HERO_BODY_SCALE HU(0.95f)
 static void draw_player_skin_hero(PlayerState *p, int hero, float draw_pitch, float draw_recoil) {
     static HeroWalk walk[MAX_CLIENTS];
     unsigned now = SDL_GetTicks();
@@ -11962,7 +11967,7 @@ static void draw_player_skin_mannequin(PlayerState *p, float draw_pitch, float d
     /* The skinned draw bakes the world transform into the vertices (vp only), so GL matrix calls
        around it do nothing -- gband_skel_npc_set_scale is the real scale hook. */
     if (bigo_wear_tint(p, role) && p->body_scale > 0.0f) citizen_height_scale = p->body_scale;
-    gband_skel_npc_set_scale(MANNEQUIN_DRAW_SCALE * (is_giant_bug ? 2.5f : 1.0f)
+    gband_skel_npc_set_scale(MANNEQUIN_DRAW_SCALE * (is_giant_bug ? 2.5f / HUMANOID_SIZE : 1.0f)
                              * citizen_height_scale);
     g_outline_mode = outline_mode_for(p, role); /* #538: yellow enemy outline, red while it is fighting */
     /* An imported skin bundles all thirteen contract states, so drive the one the player is actually in
@@ -12284,7 +12289,8 @@ void draw_player_3rd(PlayerState *p) {
     g_bow_held = bow_drawn(p);
 
     glPushMatrix();
-    glTranslatef(p->x, p->y + 0.2f, p->z);
+    const int person = enemy_skin_for(p) >= 0 || apoc_hero_for(p) >= 0 || hero_is_tall(p);      /* one of bigo_bodies.c's, or a hero: HUMANOID_SIZE */
+    glTranslatef(p->x, p->y + (person ? HU(0.2f) : 0.2f), p->z);
     // Simulation yaw assumes forward is -Z, but this model is authored facing +Z.
     // #537 (founder: "they always be walkin backwards"): the sim's forward is (-sin yaw, -cos yaw) (the camera is
     // glRotatef(-yaw), physics uses r=-yaw), and glRotatef(t) turns +Z to (sin t, cos t), so t = 180 + yaw. The old
@@ -12322,7 +12328,7 @@ void draw_player_3rd(PlayerState *p) {
         float twist = death_pose_twist_degrees(p, now_ms);
         float twist_sign = (local_right >= 0.0f) ? 1.0f : -1.0f;
         glRotatef(twist * twist_sign, 0.0f, 1.0f, 0.0f);
-        float hinge = enemy_skin_for(p) >= 0 || apoc_hero_for(p) >= 0 ? 0.6f * (p->body_scale > 0.0f ? p->body_scale : 1.0f) : 1.1f;   /* how high it lies */
+        float hinge = enemy_skin_for(p) >= 0 || apoc_hero_for(p) >= 0 ? HU(0.6f) * (p->body_scale > 0.0f ? p->body_scale : 1.0f) : 1.1f;   /* how high it lies */
         glTranslatef(0.0f, hinge, 0.0f);
         glRotatef(88.0f * fall, axis_x, 0.0f, axis_z);
         glRotatef(8.0f * fall * local_right, 0.0f, 0.0f, 1.0f);
@@ -12355,7 +12361,7 @@ void draw_player_3rd(PlayerState *p) {
             forced_skin = SKIN_MANNEQUIN;
         }
         g_sword_out = g_phys_sword_hook && p->current_weapon == WPN_KATANA && p->state != STATE_DEAD && (p->sword.phase != SWORD_REST || enemy_skin_for(p) >= 0);
-        if (g_sword_out) sword_body_draw(p, 4.3f * (p->body_scale > 0.0f ? p->body_scale : 1.0f));
+        if (g_sword_out) { glPushMatrix(); glScalef(HUMANOID_SIZE, HUMANOID_SIZE, HUMANOID_SIZE); sword_body_draw(p, 4.3f * (p->body_scale > 0.0f ? p->body_scale : 1.0f)); glPopMatrix(); }      /* (in the body's units) */
         if (local_state.game_mode == MODE_TYLER) {
             int tyler_skin = tyler_forced_skin_for(p);
             if (tyler_skin >= 0) forced_skin = tyler_skin;

@@ -66,7 +66,7 @@ void apoc_base(const ApocMatch *m, int side, float *x, float *y, float *z, float
 int  apoc_shot(ApocMatch *m, ServerState *s, int slot, float ox, float oy, float oz, float dx, float dy, float dz, float range, int damage, float *at);
 void apoc_splash(ApocMatch *m, ServerState *s, int slot, float x, float y, float z, float radius, int damage);
 #define APOC_UNIT_R 1.7f
-#define APOC_UNIT_H 6.5f
+#define APOC_UNIT_H HU(7.0f)
 #define APOC_CORE_R 7.0f
 #define APOC_CORE_H 26.0f
 #endif

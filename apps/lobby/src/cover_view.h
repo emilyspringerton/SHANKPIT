@@ -47,10 +47,11 @@ static void cover_view_mix(const PlayerState *p, float yaw, float pitch, float *
     if (g_cov.on <= 0.0f) return;
     const CoverState *c = &p->cover; int kind = c->on ? c->kind : 2; float A = g_cov.aim, C = g_cov.climb;
 #define COV(f) (((float)(f(0)) * (1 - A) + (float)(f(1)) * A) * (1 - C) + (float)(f(2)) * C)
-    float back = COV(cover_view_back_cu) * 0.01f, side = COV(cover_view_side_cu) * 0.01f * g_cov.side;
+    const float near_ = 0.01f / HUMANOID_PHI, back_ = 0.0086f;      /* (these were for a body 7 tall. Not all the way in: what he hides behind is as big as it was, and the camera looks over it down to him) */
+    float back = COV(cover_view_back_cu) * back_, side = COV(cover_view_side_cu) * near_ * g_cov.side;
 #undef COV
-    float up = (((float)cover_view_up_cu(0, kind) * (1 - A) + (float)cover_view_up_cu(1, kind) * A) * (1 - C) + (float)cover_view_up_cu(2, kind) * C) * 0.01f;
-    if (up < g_cov.up + 1.5f) up = g_cov.up + 1.5f;                    /* over what you hide behind */
+    float up = (((float)cover_view_up_cu(0, kind) * (1 - A) + (float)cover_view_up_cu(1, kind) * A) * (1 - C) + (float)cover_view_up_cu(2, kind) * C) * near_;
+    if (up < g_cov.up + 0.7f) up = g_cov.up + 0.7f;                    /* over what you hide behind */
     float a = yaw * 0.0174533f, b = pitch * 0.0174533f, f[3] = { -sinf(a) * cosf(b), sinf(b), -cosf(a) * cosf(b) };
     float o[3] = { p->x, p->y + up, p->z }, s[3], e[3];
     s[0] = o[0] + cosf(a) * side + c->gun[0] * 0.55f; s[1] = o[1]; s[2] = o[2] - sinf(a) * side + c->gun[2] * 0.55f; cov_clip(o, s);

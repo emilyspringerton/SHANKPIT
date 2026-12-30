@@ -186,7 +186,7 @@ int bigo_campus_ray(const BigoRun *r, float ox, float oy, float oz, float dx, fl
     for (int k = 0; k < CAMPUS_FOLK; k++) {
         const CampusFolk *f = &o->folk[k]; if (!here(f)) continue;
         float rx = f->wx - ox, rz = f->wz - oz, flat = dx * dx + dz * dz, t = flat > 1e-5f ? (rx * dx + rz * dz) / flat : 0.0f; if (t <= 0 || t >= range) continue;
-        float px = ox + dx * t - f->wx, pz = oz + dz * t - f->wz, h = oy + dy * t - f->wy, tall = f->state == CAMPUS_COWERS ? 4.0f : f->state == CAMPUS_STAYS && g_place[f->place].sit ? 5.4f : 6.8f;
+        float px = ox + dx * t - f->wx, pz = oz + dz * t - f->wz, h = oy + dy * t - f->wy, tall = f->state == CAMPUS_COWERS ? HU(4.0f) : f->state == CAMPUS_STAYS && g_place[f->place].sit ? HUMANOID_SEAT + HU(5.4f) : f->state == CAMPUS_STAYS && g_place[f->place].kind == CAMPUS_AT_COUNTER ? HUMANOID_CRATE + HU(7.4f) : HU(7.4f);
         if (px * px + pz * pz < 1.15f * 1.15f && h > 0.0f && h < tall) { range = t; *at = t; hit = k + 1; }
     }
     return hit;
@@ -229,8 +229,8 @@ static void guard(BigoRun *r, ServerState *s, const BigoCampus *q, float G, Camp
         if (!f->foe) return;
         if (!was) { f->next_ms = now + 420u; return; }      /* he has to draw */
         const PlayerState *p = &s->players[f->foe > 0 ? f->foe : 0]; int moves = h->crouching ? 2 : h->vx * h->vx + h->vz * h->vz > 0.04f ? 1 : 0, hit = !o->quiet && (int)(next_(o) % 100u) < campus_guard_pct(f->foe > 0, (int)best, moves); float miss = hit ? 0.0f : 2.4f;
-        f->next_ms = now + (unsigned)campus_guard_ms((int)(next_(o) % 100u)); f->shot_ms = o->shot_ms = now; o->shots++; o->hits += hit; o->shot_x = f->wx; o->shot_y = f->wy + 4.8f; o->shot_z = f->wz;
-        bigo_run_fx(r, BIGO_FX_SHOT, f->wx, f->wy + 4.6f, f->wz, p->x + miss, p->y + 3.4f, p->z - miss, (float)hit, now, 160u);
+        f->next_ms = now + (unsigned)campus_guard_ms((int)(next_(o) % 100u)); f->shot_ms = o->shot_ms = now; o->shots++; o->hits += hit; o->shot_x = f->wx; o->shot_y = f->wy + HUMANOID_GUN; o->shot_z = f->wz;
+        bigo_run_fx(r, BIGO_FX_SHOT, f->wx, f->wy + HUMANOID_GUN, f->wz, p->x + miss, p->y + HUMANOID_CHEST, p->z - miss, (float)hit, now, 160u);
         if (hit) { if (f->foe > 0) witness_ai_npc_hit(s, f->foe, campus_guard_dmg(), p->x - f->wx, p->z - f->wz, now); else witness_ai_hurt_hero(s, campus_guard_hits(), h->x - f->wx, h->z - f->wz, now); }
     }
     const PlayerState *p = &s->players[f->foe > 0 ? f->foe : 0]; bigo_campus_uv(q, p->x, p->z, &u, &v); f->yaw = wrap(f->yaw + wrap(atan2f(u - f->u, v - f->v) * 57.29578f - f->yaw) * (dt * 9.0f > 1 ? 1 : dt * 9.0f));
@@ -272,7 +272,7 @@ void bigo_campus_solid_push(PlayerState *p, float was_y) {      /* after the wal
         }
         if (!in_shaft(k, u, v, 0.4f)) continue;
         if (p->y <= floor_ + 0.02f ? p->y > floor_ - 9.5f : p->y < floor_ + 1.3f && l->v < 0 && p->vy <= 0.05f) { p->y = floor_; if (p->vy < 0) p->vy = 0; p->on_ground = 1; }      /* (somebody under it is on it, the next moment) */
-        else if (p->y + 6.4f > floor_ + 10.3f && p->y < floor_ + 10.3f) { p->y = floor_ + 3.8f; if (p->vy > 0) p->vy = 0; }
+        else if (p->y + HUMANOID_TALL > floor_ + 10.3f && p->y < floor_ + 10.3f) { p->y = floor_ + 10.2f - HUMANOID_TALL; if (p->vy > 0) p->vy = 0; }
     }
 }
 int bigo_campus_lift_go(BigoRun *r, int k, int storey, unsigned now) {

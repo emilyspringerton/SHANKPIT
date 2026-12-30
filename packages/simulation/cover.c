@@ -8,7 +8,7 @@
 int phys_solid_ray(const float o[3], const float d[3], float *t, float n[3]);      /* physics.h */
 
 int cover_reach_cu(void); int cover_kind(int); int cover_gap_cu(void); int cover_snap_mu(void); int cover_walk_mu(int, int); int cover_keep_cu(void); int cover_edge_cu(void);
-int cover_side(int, int, int, int, int); int cover_lean_cu(void); int cover_lean_up_cu(int); int cover_out_ms(void); int cover_in_ms(void); int cover_stand_cu(int); int cover_most_out_cu(void);
+int cover_side(int, int, int, int, int); int cover_lean_cu(void); int cover_lean_up_cu(int); int cover_rise_cu(void); int cover_out_ms(void); int cover_in_ms(void); int cover_stand_cu(int); int cover_most_out_cu(void);
 int cover_shot(int, int, int, int, int); int cover_blind_pm(void); int cover_seen_pct(void); int cover_body_cu(int); int cover_away_ms(void); int cover_away_pm(void); int cover_lost_ticks(void); int cover_hit_pct(void); int cover_pin_ms(void); int cover_pin_gap_ms(void);
 int climb_kind(int, int, int, int); int climb_reach_cu(int); int climb_room_cu(void); int climb_ms(int, int); int climb_near_cu(void); int climb_deep_cu(void); int climb_far_cu(void);
 int climb_catch_mu(void); int climb_hop_mu(void); int climb_again_ms(void);
@@ -139,7 +139,7 @@ void cover_let_go(PlayerState *p, unsigned int now) {
 static void show(PlayerState *p) {      /* what they see of you: in the open your chest; behind it what is left of you; and out of it the head and the gun */
     CoverState *c = &p->cover; c->mark[0] = c->mark[2] = 0.0f;
     c->hidden = c->on == COVER_HELD && !c->outward && c->out * 100.0f < (float)cover_seen_pct();
-    if (c->hidden || c->outward || c->on == COVER_COMING) c->mark[1] = cu(cover_body_cu(c->kind));
+    if (c->hidden || c->outward || c->on == COVER_COMING) c->mark[1] = HU(cu(cover_body_cu(c->kind)));
     else { c->mark[0] = c->gun[0]; c->mark[1] = EYE + c->gun[1]; c->mark[2] = c->gun[2]; }
 }
 
@@ -234,12 +234,12 @@ static int sees(const PlayerState *p, const float r[3]) {
 static int hold_out(const PlayerState *p, int way, float r[3], int *clear) {
     const CoverState *c = &p->cover; float n[3], at, rx = c->nz, rz = -c->nx; r[0] = r[1] = r[2] = 0; *clear = 0;
     if (way == 2) {
-        float h = cu(cover_stand_cu(to_cu(c->top - p->y))), most = cu(cover_stand_cu(9999));
+        float up = c->top - p->y + cu(cover_rise_cu()), h = fminf(cu(cover_stand_cu(to_cu(c->top - p->y))), up > EYE ? up : EYE), most = cu(cover_stand_cu(9999));
         for (r[1] = h - EYE; !(*clear = sees(p, r)) && r[1] + EYE < most - 0.01f;) r[1] = fminf(r[1] + 0.5f, most - EYE);
         if (!*clear) r[1] = h - EYE;
     } else if (way) {
         float out = (way < 0 ? c->left : c->right) + cu(cover_lean_cu()); if (out > cu(cover_most_out_cu())) return 0;
-        r[1] = cu(cover_lean_up_cu(c->kind)) - EYE;
+        r[1] = fminf(cu(cover_lean_up_cu(c->kind)), EYE) - EYE;      /* round an end: from where his eyes are */
         if (ray(p->x, p->y + EYE + r[1], p->z, rx * (float)way, 0, rz * (float)way, out + 0.4f, &at, n)) { r[1] = 0; return 0; }
         r[0] = rx * (float)way * out; r[2] = rz * (float)way * out; *clear = sees(p, r);
     }

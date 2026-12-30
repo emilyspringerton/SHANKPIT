@@ -258,7 +258,7 @@ void bigo_cars_solid_push(PlayerState *p, float was_y) {
         CarBox q; if (!car_box(b, part, &q)) continue;
         float dx = p->x - q.x, dz = p->z - q.z, fx = q.fx, fz = q.fz, rx = q.rx, rz = q.rz, road = q.road, r = 0.97f;
         float x = dx * rx + dz * rz, z = dx * fx + dz * fz, wide = q.hw + r, len = q.hl + r;
-        if (fabsf(x) >= wide || fabsf(z) >= len || p->y + 6.4f < road) continue;
+        if (fabsf(x) >= wide || fabsf(z) >= len || p->y + HUMANOID_TALL < road) continue;
         int cabin = z > q.c0 - r * 0.5f && z < q.c1 + r * 0.5f;
         float top = road + (cabin ? q.top : q.hood);
         if (p->y >= top) continue;
@@ -635,7 +635,7 @@ static void patrol_gun(BigoRun *r, ServerState *s, int k, float d, unsigned now_
     if (foe_calm(r) || h->state == STATE_DEAD || d > (float)fleet_gun(0, lv) || (r->story.on && r->story.blind)) { c->gun_n[k] = 0; return; }
     if (!c->gun_n[k]) { if (!c->gun_ms[k] || (int)(now_ms - c->gun_ms[k]) > 6000) c->gun_ms[k] = now_ms + 900u + 350u * (unsigned)(k % 4); if ((int)(now_ms - c->gun_ms[k]) < 0) return; c->gun_n[k] = (unsigned char)fleet_gun(1, lv); }
     if ((int)(now_ms - c->gun_ms[k]) < 0) return;
-    FleetAt f; float m[3], n[3], t = 0.97f; bigo_fleet_at(b, &f); bigo_fleet_spot(&f, 0.0f, 7.2f, 6.5f, m); const float to[3] = { h->x, h->y + 3.2f, h->z }, dir[3] = { to[0] - m[0], to[1] - m[1], to[2] - m[2] };
+    FleetAt f; float m[3], n[3], t = 0.97f; bigo_fleet_at(b, &f); bigo_fleet_spot(&f, 0.0f, 7.2f, 6.5f, m); const float to[3] = { h->x, h->y + HUMANOID_CHEST, h->z }, dir[3] = { to[0] - m[0], to[1] - m[1], to[2] - m[2] };
     if (!bigo_fleet_solid_ray(m, dir, &t, n)) {      /* (not through a ship) */
         int mine = bigo_cars_driven(s); float v = mine >= 0 ? sqrtf(s->buggies[mine].vx * s->buggies[mine].vx + s->buggies[mine].vz * s->buggies[mine].vz) : 0.0f; unsigned q = h32(now_ms * 2654435761u ^ (unsigned)k * 7919u ^ r->seed); int roll = (int)(q % 100u), pct = fleet_gun(v > 0.5f ? 5 : 4, lv), hit = roll < pct;
         float miss = hit ? 0.0f : (2.2f + (float)((q >> 8) % 400u) * 0.01f) * (q & 128u ? 1.0f : -1.0f), l = d > 1.0f ? 1.0f / d : 1.0f;

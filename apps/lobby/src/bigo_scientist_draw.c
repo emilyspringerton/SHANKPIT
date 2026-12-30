@@ -15,7 +15,7 @@
 enum { IDLE = 0, WALK, RUN, BEHIND, AIM, LOOSE, ARMS, DEATH, HOP, CLIPS };
 static const char *const NAME[CLIPS] = { "idle_stand", "walk", "run", "idle_check_behind", "bow_half_draw", "bow_loose", "attack2", "death", "hop" };
 static const float SECS[CLIPS] = { 4.0f, 1.0f, 0.6f, 5.0f, 3.0f, 1.1f, 1.2f, 2.6f, 0.7f };
-#define S 3.25f            /* units to a metre of him: as tall as everybody else */
+#define S HU(3.25f)        /* units to a metre of him: as tall as everybody else */
 static RigModel M;
 static struct { int spine, chest, neck, head, leg[6], lens, glove; } K;
 
@@ -34,7 +34,7 @@ int bigo_scientist_draw(const BigoRun *r, const ServerState *s, const PlayerStat
     static struct { int slot, clip, was, hp; unsigned hurt_ms; float x, z, v, t, was_t, mix, aim, look, nod; unsigned at; } G[BIGO_RIVALS_MAX]; static RigPose a, b;
     int seat = bigo_rival_seat_of(r, p->id); if (seat < 0 || !bigo_scientist_ready()) return 0;
     const BigoRival *v = &r->rivals[seat]; int dead = v->dead_ms || p->state == STATE_DEAD; float eye[16], far_m, dt;
-    glPushMatrix(); glTranslatef(p->x, p->y + 3.0f, p->z); glGetFloatv(GL_MODELVIEW_MATRIX, eye); glPopMatrix(); far_m = sqrtf(eye[12] * eye[12] + eye[13] * eye[13] + eye[14] * eye[14]);
+    glPushMatrix(); glTranslatef(p->x, p->y + HU(3.0f), p->z); glGetFloatv(GL_MODELVIEW_MATRIX, eye); glPopMatrix(); far_m = sqrtf(eye[12] * eye[12] + eye[13] * eye[13] + eye[14] * eye[14]);
     if (far_m > 460.0f || eye[14] > 8.0f) return 1;
     /* what he is doing */
     if (G[seat].slot != p->id || now - G[seat].at > 500u) { memset(&G[seat], 0, sizeof G[0]); G[seat].slot = p->id; G[seat].x = p->x; G[seat].z = p->z; G[seat].mix = 1.0f; G[seat].at = now; G[seat].hp = p->health; }
@@ -75,7 +75,7 @@ int bigo_scientist_draw(const BigoRun *r, const ServerState *s, const PlayerStat
 
 int bigo_scientist_stands(int slot, float x, float y, float z, float heading, float pace, int talk, float look, unsigned now) {
     static struct { int clip, was; float t, was_t, mix, talk; unsigned at; } G[40]; static RigPose a, b; if (slot < 0 || slot >= 40 || !bigo_scientist_ready()) return 0;
-    float eye[16], far_m, dt; glPushMatrix(); glTranslatef(x, y + 3.0f, z); glGetFloatv(GL_MODELVIEW_MATRIX, eye); glPopMatrix(); far_m = sqrtf(eye[12] * eye[12] + eye[13] * eye[13] + eye[14] * eye[14]); if (far_m > 260.0f || eye[14] > 8.0f) return 1;
+    float eye[16], far_m, dt; glPushMatrix(); glTranslatef(x, y + HU(3.0f), z); glGetFloatv(GL_MODELVIEW_MATRIX, eye); glPopMatrix(); far_m = sqrtf(eye[12] * eye[12] + eye[13] * eye[13] + eye[14] * eye[14]); if (far_m > 260.0f || eye[14] > 8.0f) return 1;
     if (now - G[slot].at > 500u) { memset(&G[slot], 0, sizeof G[0]); G[slot].mix = 1.0f; G[slot].at = now; G[slot].t = (float)(slot * 37 % 40) * 0.1f; }
     dt = clampf((float)(now - G[slot].at) * 0.001f, 0.0f, 0.1f); G[slot].at = now; int want = pace < 1.5f ? IDLE : pace < 19.0f ? WALK : RUN; float rate = want == WALK ? clampf(pace / (1.25f * S), 0.6f, 3.0f) : want == RUN ? clampf(pace / (3.6f * S), 0.8f, 2.1f) : 1.0f;
     if (want != G[slot].clip) { G[slot].was = G[slot].clip; G[slot].was_t = G[slot].t; G[slot].clip = want; G[slot].t = 0; G[slot].mix = 0; }

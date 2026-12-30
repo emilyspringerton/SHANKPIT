@@ -1,3 +1,16 @@
+## 2026-12-30
+
+- feat(bigo): **people are smaller: divided by phi, twice** (1.618 x 1.618, so 38% of what they were, about 2.7 units tall). Founder: "can we make all of the character models a bit
+  smaller? use phi ... HUMANOIDS THE ZOMBIES AND THE PIRATES AND THE PLAYER DO NOT ADJUST THE SIZE OF THE ROBOT DOGS OR ROBOT RAPTORS", "do it double phi". One number for all of them:
+  `packages/common/humanoid.h`. THE BIG O, the dead and their strains, your horde, The Men and their squads, scientists, citizens, the mannequins of the other modes, the heroes as skins.
+  Not robot dogs, raptors, tigersharks, THE DUCK, BIG RIG, bugs or birds. The city and its furniture are as big as they were.
+- fix(bigo): **you no longer stand in the floor to the waist.** Your eyes were always 2.59 over the ground and your body, and everybody's, 7 units tall round them. Now they are in your head.
+- What went with it: a body's room is 2.9 high, not 6.47 (crouched 2.6), in every mode; where guns fire from and are aimed at, eyes, what a sword finds, names and marks over heads, what a CLIMBER
+  or a TITAN holds up, the third-person and the cover camera. Everybody sees from where you do: The Men and the dead no longer see over cars and walls that you cannot see over.
+  Whoever hides behind something taller than he is pulls himself up on it to shoot. Whoever serves behind a counter stands on a crate.
+- Known: a sword's overhead cut at a standing man does 76, not 148: it meets him lower, and slower. Hit spheres of bullets are as they were (they were this size already).
+  Tests that had a 7-unit man in them were moved to this one: `test-cover`, `test-sword`, `test-bigo-throw`.
+
 ## 2026-12-29
 
 - feat(ui): **everything there is to choose works with a controller.** Founder: "can we work on making all the menues and the cards etc work with the controller? especially the D pad". The D-pad

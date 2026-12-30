@@ -220,8 +220,8 @@ static void draw_ally(const BigoClone *cl, int k, unsigned now_ms, float pulse) 
     if (cl->kind == BIGO_ALLY_RISEN && cl->until_ms > now_ms && cl->until_ms - now_ms < 2500u && (now_ms / 150u) % 2u) a = 0.4f;   /* about to crumble */
     float rise = cl->born_ms && now_ms - cl->born_ms < 600u ? (float)(now_ms - cl->born_ms) / 600.0f : 1.0f;   /* clawing up */
     glPushMatrix();
-    glTranslatef(cl->x, cl->y - (1.0f - rise) * 4.5f, cl->z);
-    glRotatef(cl->yaw, 0.0f, 1.0f, 0.0f);
+    glTranslatef(cl->x, cl->y - (1.0f - rise) * HU(4.5f), cl->z);
+    glRotatef(cl->yaw, 0.0f, 1.0f, 0.0f); glScalef(HUMANOID_SIZE, HUMANOID_SIZE, HUMANOID_SIZE);
     box3(-0.45f, 1.0f, 0.0f, 0.4f, 2.0f, 0.45f, cr * 0.65f, cg * 0.65f, cb * 0.65f, a);        /* legs */
     box3(0.45f, 1.0f, 0.0f, 0.4f, 2.0f, 0.45f, cr * 0.65f, cg * 0.65f, cb * 0.65f, a);
     box3(0.0f, 3.0f, 0.15f, 1.4f, 2.0f, 0.8f, cr, cg, cb, a);                                  /* body, hunched */
@@ -231,14 +231,14 @@ static void draw_ally(const BigoClone *cl, int k, unsigned now_ms, float pulse) 
     box3(0.0f, 4.55f, 0.9f, 0.6f, 0.14f, 0.05f, rr, rg, rb, a);                                /* eyes */
     glPopMatrix();
     glLineWidth(2.0f);
-    ring3(cl->x, cl->y + 0.15f, cl->z, 1.6f, rr, rg, rb, (0.5f + 0.4f * pulse) * a);
+    ring3(cl->x, cl->y + 0.15f, cl->z, 0.9f, rr, rg, rb, (0.5f + 0.4f * pulse) * a);
     if (cl->max_hp > 0 && cl->hp < cl->max_hp) {   /* hurt: the ring shows what is left */
         float f = (float)cl->hp / (float)cl->max_hp;
         glColor4f(1.0f - f, f, 0.2f, 0.9f * a);
         glBegin(GL_LINE_STRIP);
         for (int i = 0; i <= 24; i++) {
             float u = (float)i / 24.0f * 6.2831853f * f;
-            glVertex3f(cl->x + cosf(u) * 2.0f, cl->y + 0.2f, cl->z + sinf(u) * 2.0f);
+            glVertex3f(cl->x + cosf(u) * 1.1f, cl->y + 0.2f, cl->z + sinf(u) * 1.1f);
         }
         glEnd();
     }
@@ -256,7 +256,7 @@ static void draw_brood(const BigoRun *r, const BigoClone *cl, int k, unsigned no
     q.who = &who[k].a;
     bigo_throw_pose(r, MAX_CLIENTS + k, now_ms, &q.lift, &q.tumble);
     glPushMatrix();
-    glTranslatef(cl->x, cl->y - (1.0f - rise) * 6.0f, cl->z);
+    glTranslatef(cl->x, cl->y - (1.0f - rise) * HU(6.0f), cl->z);
     glRotatef(cl->yaw, 0.0f, 1.0f, 0.0f);
     bigo_body_draw(cl->strain > 0 ? BIGO_BODY_FROST + cl->strain - 1 : BIGO_BODY_SHAMBLER, &q);
     glPopMatrix();
@@ -265,7 +265,7 @@ static void draw_brood(const BigoRun *r, const BigoClone *cl, int k, unsigned no
     float f = cl->max_hp > 0 ? (float)cl->hp / (float)cl->max_hp : 1.0f;   /* the ring is its health */
     glColor4f(0.25f, 0.85f, 1.0f, 0.6f + 0.3f * pulse);
     glBegin(GL_LINE_STRIP);
-    for (int i = 0; i <= 24; i++) { float u = (float)i / 24.0f * 6.2831853f * f; glVertex3f(cl->x + cosf(u) * 2.2f * q.scale, cl->y + 0.2f, cl->z + sinf(u) * 2.2f * q.scale); }
+    for (int i = 0; i <= 24; i++) { float u = (float)i / 24.0f * 6.2831853f * f; glVertex3f(cl->x + cosf(u) * 1.2f * q.scale, cl->y + 0.2f, cl->z + sinf(u) * 1.2f * q.scale); }
     glEnd();
 }
 
@@ -853,7 +853,7 @@ static void draw_tags(const BigoRun *r, const ServerState *s, unsigned now_ms) {
         if (k <= 0) continue;
         float dx = q->x - h->x, dy = q->y - h->y, dz = q->z - h->z, d = sqrtf(dx * dx + dy * dy + dz * dz);
         if (d > (seat >= 0 ? 260.0f : 75.0f)) continue;
-        tag_add(t, &n, (Tag){ q->x, q->y + 7.9f * (q->body_scale > 0.0f ? q->body_scale : 1.0f), q->z, seat >= 0 ? d * 0.2f : d, i, k, seat });
+        tag_add(t, &n, (Tag){ q->x, q->y + 0.6f + HU(7.9f) * (q->body_scale > 0.0f ? q->body_scale : 1.0f), q->z, seat >= 0 ? d * 0.2f : d, i, k, seat });
     }
     for (int k = 0; k < BIGO_STRANDS_MAX; k++) {
         const BigoStrand *g = &r->strands[k];
@@ -1013,7 +1013,7 @@ static void draw_squad_words(const BigoRun *r, const ServerState *s, unsigned no
     for (int k = 0; k < SQUAD_MAX; k++) {
         const SquadMan *m = &r->squad.man[k]; if (!m->slot || !m->say || now_ms - m->say_ms > (unsigned)squad_say_ms()) continue;
         const PlayerState *p = &s->players[m->slot]; float dx = p->x - h->x, dy = p->y - h->y, dz = p->z - h->z, d = sqrtf(dx * dx + dy * dy + dz * dz), sx, sy; if (d > (float)squad_hear_u() || p->state == STATE_DEAD) continue;
-        if (!tag_xy(p->x, p->y + 8.4f, p->z, &sx, &sy)) continue;
+        if (!tag_xy(p->x, p->y + HUMANOID_MARK(8.4f), p->z, &sx, &sy)) continue;
         float u = (float)(now_ms - m->say_ms) / (float)squad_say_ms(), a = u > 0.75f ? (1.0f - u) * 4.0f : 1.0f, size = d < 30.0f ? 2.1f : d < 60.0f ? 1.8f : 1.5f; const char *w = bigo_squad_words(m->say); float half = text_w(w, size) * 0.5f + 8.0f; int hot = m->say == SAY_NADE || m->say == SAY_RUSH || m->say == SAY_HELI;
         sx = sx < half ? half : sx > 1280.0f - half ? 1280.0f - half : sx;
         rect2d(sx - half, sy - 10.0f * size, half * 2.0f, 13.0f * size, 0.02f, 0.03f, 0.04f, 0.62f * a); rect2d(sx - half, sy - 10.0f * size, 3.0f, 13.0f * size, hot ? 1.0f : 0.62f, hot ? 0.35f : 0.74f, hot ? 0.12f : 0.80f, a);

@@ -42,7 +42,7 @@ static inline void sword_note(PlayerState *who, int what, unsigned now_ms) { if 
 static inline float sword_turn(float a) { a = fmodf(a, 360.0f); return a > 180.0f ? a - 360.0f : a < -180.0f ? a + 360.0f : a; }
 static inline float sword_facing(const PlayerState *p) { return p->sword.npc ? p->yaw + 180.0f : p->yaw; }
 /* an AI is drawn, and swings, from its own shoulders; you swing from under your eyes */
-static inline float sword_shoulder(const PlayerState *p) { return p->sword.npc ? 4.3f * (p->body_scale > 0 ? p->body_scale : 1.0f) : (p->crouching ? 1.95f : EYE_HEIGHT - 0.55f); }
+static inline float sword_shoulder(const PlayerState *p) { return p->sword.npc ? HU(4.3f) * (p->body_scale > 0 ? p->body_scale : 1.0f) : (p->crouching ? 1.95f : EYE_HEIGHT - 0.55f); }
 
 static inline void sword_axes(float yaw_deg, float pitch_deg, float r[3], float u[3], float f[3]) {
     float a = yaw_deg * 0.0174533f, b = pitch_deg * 0.0174533f, sa = sinf(a), ca = cosf(a), sb = sinf(b), cb = cosf(b);
@@ -197,9 +197,9 @@ static inline void sword_sweep(PlayerState *p, PlayerState *all, unsigned now_ms
             } else {
                 float big = t->body_scale > 0.0f && !t->in_vehicle ? t->body_scale : 1.0f;
                 if (t->in_vehicle) continue;                  /* the bodywork takes it */
-                if (sword_near(o, d, r0, r2, t->x, t->z, t->y + 0.4f, t->y + 6.1f * big, &r) > body * (0.6f + 0.4f * big)) continue;
+                if (sword_near(o, d, r0, r2, t->x, t->z, t->y + 0.2f, t->y + 2.85f * big, &r) > body * (0.6f + 0.4f * big)) continue;
                 float h = (o[1] + d[1] * r - t->y) / big;
-                zone = p->sword.npc ? 1 : h >= 4.7f ? 2 : h < 1.5f ? 0 : 1;
+                zone = p->sword.npc ? 1 : h >= 2.75f ? 2 : h < HU(1.5f) ? 0 : 1;
             }
             float v[3], along = 0, toward = 0, l;
             for (int i = 0; i < 3; i++) { c[i] = o[i] + d[i] * r; v[i] = (c[i] - (po[i] + pd[i] * r)) * (float)STEPS / 0.016f; }

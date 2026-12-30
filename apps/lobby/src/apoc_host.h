@@ -166,7 +166,7 @@ static int apoc_key(SDL_Keycode k) {
 
 /* the horde's bodies: a skinned one near you, a plain figure farther off */
 #define APOC_SKINNED_R 130.0f
-#define MANNEQUIN_DRAW_SCALE 4.0f   /* main.c defines it again, below: the compiler complains if they ever differ */
+#define MANNEQUIN_DRAW_SCALE HU(4.0f)   /* main.c defines it again, below: the compiler complains if they ever differ */
 static void apoc_draw_bodies(const PlayerState *v, unsigned now_ms) {
     if (!apoc_on()) return;
     float r = -cam_yaw * 0.0174533f, fx = sinf(r), fz = -cosf(r);

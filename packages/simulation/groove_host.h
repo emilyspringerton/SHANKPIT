@@ -73,7 +73,7 @@ static inline void groove_host_hits(PlayerState *p, PlayerState *targets, int id
         if (i == id || !t->active || t->state == STATE_DEAD) continue;
         if (t->scene_id != p->scene_id || phys_is_friendly(p, t)) continue;
         dy = t->y - p->y;
-        if (dy > PLAYER_HEIGHT || dy < -PLAYER_HEIGHT) continue;
+        if (dy > 6.47f || dy < -6.47f) continue;      /* how far up or down a move carries, not how tall you are */
         if (groove_freeze_fires(f)) {
             float dx = t->x - p->x, dz = t->z - p->z;
             if (dx * dx + dz * dz <= groove_freeze_radius() * groove_freeze_radius()) {

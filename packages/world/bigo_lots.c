@@ -17,7 +17,7 @@ int bigo_rows_units(int); int bigo_row_storeys(int, int); int bigo_row_wall_pm(i
 
 #define ALLEY 10.0f
 #define WALL 1.2f
-#define STOREY 11.5f                     /* a room, floor to ceiling: people are 6.5 tall */
+#define STOREY 11.5f                     /* a room, floor to ceiling: people were 6.5 tall when it was built, and are 2.7 now (humanoid.h) */
 #define DOOR_W 6.5f
 #define DOOR_H 9.2f
 

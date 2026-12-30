@@ -38,7 +38,7 @@ void bigo_job_draw_world(const BigoRun *r, const BigoCity *c, unsigned now_ms) {
         }
         if (j->state == 0 && !r->story.counsel.open) {
             bigo_mark_ring(j->who_x, j->who_y, j->who_z, 4.0f, 2.0f, INK, 0.70f, turn);
-            bigo_mark_stone(j->who_x, j->who_y + 11.0f + 0.7f * sinf(turn * 1.3f), j->who_z, 1.0f, turn * 0.8f, INK);
+            bigo_mark_stone(j->who_x, j->who_y + HUMANOID_MARK(11.0f) + 0.7f * sinf(turn * 1.3f), j->who_z, 1.0f, turn * 0.8f, INK);
             if (d > 30.0f) bigo_mark_column(j->who_x, j->who_y + 12.0f, j->who_z, 0.8f, 90.0f, INK, 0.30f);
         }
     }

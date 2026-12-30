@@ -1,9 +1,13 @@
 /* apps/lobby/src/hero_you.h -- THE BIG O, seen from outside: bigo_bodies.c's body for him, posed from what he is doing. Included once, by main.c.
  *
- * He used to be the bat skin, which stands to a zombie's knee: from inside his own head nobody minds, but cover is played over his shoulder. So in his
- * own city he is as tall as the rest of it. Any other skin you picked is still that skin.
+ * In his own city he has a body as the rest of it has. Any other skin you picked is still that skin.
  *
- * His own frame, as everywhere in bigo_bodies.c: feet at the origin, +z where he faces, +x to his LEFT. */
+ * As big as they are, too (humanoid.h): his eyes are where yours are. Before 2026-12-30 he was drawn 7 tall round an eye at 2.59, and from inside he
+ * stood in the floor to the waist.
+ *
+ * His own frame, as everywhere in bigo_bodies.c: feet at the origin, +z where he faces, +x to his LEFT, in his units: times HUMANOID_SIZE is the world. */
+#define YOU_FEET HU(0.2f)
+static float g_you_up;      /* how far he has pulled himself up on what he is behind (world units): some of it is taller than he is */
 static int hero_is_tall(const PlayerState *p) {
     return g_bigo_active && p->id == local_state.players[lobby_cv_pid()].id && !p->is_bot && clamp_skin_id(g_selected_skin) == SKIN_BAT && !apoc_on();
 }
@@ -20,11 +24,13 @@ static float you_yaw(const PlayerState *p) {
     return at;
 }
 static void you_in(const PlayerState *p, float yaw, const float w[3], float o[3]) {      /* a place in the world, in his frame */
-    float a = yaw * 0.0174533f, x = w[0] - p->x, z = w[2] - p->z; o[0] = -x * cosf(a) + z * sinf(a); o[1] = w[1] - (p->y + 0.2f); o[2] = -x * sinf(a) - z * cosf(a);
+    float a = yaw * 0.0174533f, x = w[0] - p->x, z = w[2] - p->z; o[0] = (-x * cosf(a) + z * sinf(a)) / HUMANOID_SIZE; o[1] = (w[1] - (p->y + YOU_FEET + g_you_up)) / HUMANOID_SIZE; o[2] = (-x * sinf(a) - z * cosf(a)) / HUMANOID_SIZE;
 }
+static float out_of(const CoverState *c) { return c->outward ? 1.0f : c->out; }
 static void draw_player_skin_you(PlayerState *p, float yaw, float draw_pitch, float draw_recoil) {
     const CoverState *c = &p->cover; int dead = p->state == STATE_DEAD, w = p->current_weapon, two = w == WPN_AR || w == WPN_SHOTGUN || w == WPN_SNIPER || w == WPN_MISSILE || w == WPN_HAMMER;
-    BigoBodyPose b; memset(&b, 0, sizeof b);
+    BigoBodyPose b; memset(&b, 0, sizeof b); b.framed = 1; g_you_up = 0.0f;
+    if (c->on && !dead) { float gun_y = EYE_HEIGHT + c->reach[1] - HU(5.05f); if (gun_y > 0.0f) g_you_up = gun_y * out_of(c); }
     b.id = p->id; b.x = p->x; b.y = p->y; b.z = p->z; b.now_ms = SDL_GetTicks(); b.pitch = draw_pitch; b.dead = dead; b.airborne = !p->on_ground && !dead && !c->on; b.scale = 1.0f; b.light = 0.95f;
     float a = yaw * 0.0174533f, pr = draw_pitch * 0.0174533f, turn = (p->yaw - yaw) * 0.0174533f, out = c->on ? c->out : 0.0f, grip[3] = { -0.52f, 4.05f, two ? 1.40f : 1.15f }, along[3], up[3];
     along[0] = sinf(turn) * cosf(pr); along[1] = sinf(pr); along[2] = cosf(turn) * cosf(pr);
@@ -32,12 +38,13 @@ static void draw_player_skin_you(PlayerState *p, float yaw, float draw_pitch, fl
     if (p->crouching && !c->on && !dead) { b.drop = 1.55f; b.bend = 10.0f; grip[1] -= 1.45f; }
     if (c->running && !c->on && !dead) { b.drop = 0.35f; b.bend = 26.0f; grip[0] += 0.25f; grip[1] -= 0.75f; grip[2] -= 0.15f; }      /* flat out */
     if (c->on && !dead) {
-        float low = c->kind == 1 ? 2.72f : 0.10f, gy = EYE_HEIGHT + c->reach[1] - 0.2f, high = 5.05f - gy; high = high < 0.0f ? 0.0f : high > 2.6f ? 2.6f : high;
+        float low = c->kind == 1 ? (c->top - p->y > HUMANOID_TALL ? 0.60f : 2.72f) : 0.10f,      /* he need not kneel behind what is taller than he is */
+               gy = (EYE_HEIGHT + c->reach[1] - YOU_FEET - g_you_up) / HUMANOID_SIZE, high = 5.05f - gy; high = high < 0.0f ? 0.0f : high > 2.6f ? 2.6f : high;
         float want[3] = { p->x + c->reach[0], p->y + EYE_HEIGHT + c->reach[1], p->z + c->reach[2] }, g[3]; you_in(p, yaw, want, g);
         if (c->outward) { b.drop = c->kind == 1 ? 2.0f : 0.0f; b.bend = 8.0f; grip[1] -= b.drop * 0.95f; }
         else {
             b.drop = low + (high - low) * out; b.bend = (c->kind == 1 ? 17.0f : -2.0f) * (1.0f - out) + 7.0f * out;
-            shift[0] = c->gun[0] * 0.62f * out; shift[1] = c->gun[2] * 0.62f * out;
+            shift[0] = c->gun[0] * 0.80f * out; shift[1] = c->gun[2] * 0.80f * out;      /* (a smaller man has to step farther out to have his gun there) */
             if (c->way == 1 || c->way == -1) b.roll = 11.0f * (float)c->way * out * -1.0f;
             float tuck[3] = { -0.30f, 4.35f - b.drop, 0.74f }, tup[3] = { 0.12f, 0.95f, 0.25f };                       /* held up against his chest */
             float aim[3] = { -0.52f, gy - 0.05f, two ? 1.45f : 1.30f };
@@ -65,8 +72,12 @@ static void draw_player_skin_you(PlayerState *p, float yaw, float draw_pitch, fl
         b.hands = 1; memcpy(b.hand[0], grip, sizeof grip);
         if (two || (w == WPN_MAGNUM && c->shot != 1)) { b.hands = 3; for (int i = 0; i < 3; i++) b.hand[1][i] = grip[i] + along[i] * len; if (w == WPN_MAGNUM) { b.hand[1][0] += 0.16f; b.hand[1][1] -= 0.16f; } }
     }
-    glPushMatrix();
-    if (shift[0] != 0.0f || shift[1] != 0.0f) { float at[3] = { p->x + shift[0], p->y + 0.2f, p->z + shift[1] }, o[3]; you_in(p, yaw, at, o); glTranslatef(o[0], 0, o[2]); if (!c->on || c->shot != 1) { } }
+    for (int h = 0; h < 2; h++) {      /* no arm is longer than an arm */
+        const float s[3] = { h ? 1.08f : -1.08f, 5.15f - b.drop, 0 }; float d[3], l = 0; for (int i = 0; i < 3; i++) { d[i] = b.hand[h][i] - s[i]; l += d[i] * d[i]; } l = sqrtf(l);
+        if (l > 2.7f) for (int i = 0; i < 3; i++) b.hand[h][i] = s[i] + d[i] * 2.7f / l;
+    }
+    glPushMatrix(); glTranslatef(0, g_you_up, 0); glScalef(HUMANOID_SIZE, HUMANOID_SIZE, HUMANOID_SIZE);
+    if (shift[0] != 0.0f || shift[1] != 0.0f) { float at[3] = { p->x + shift[0], p->y + YOU_FEET + g_you_up, p->z + shift[1] }, o[3]; you_in(p, yaw, at, o); glTranslatef(o[0], 0, o[2]); if (!c->on || c->shot != 1) { } }
     bigo_body_draw(BIGO_BODY_YOU, &b);
     if (!dead && gun > 0) {
         InkGunPose g = gun_pose(draw_recoil); if (p->is_shooting > 0) g.flash = clamp01f((float)p->is_shooting / 5.0f);

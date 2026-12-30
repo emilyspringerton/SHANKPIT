@@ -319,7 +319,7 @@ int bigo_run_target_kind(const ServerState *s, int i) {
 static int is_enemy(const ServerState *s, int i) { int k = bigo_run_target_kind(s, i); return k && k != 3; }
 
 /* where a beam or a bite meets a body: its chest, and his is a long way up */
-static float chest(const BigoRun *r, const ServerState *s, int i) { return s->players[i].y + (i == r->rig.slot ? 26.0f - 9.0f * r->rig.crouch : i == r->duck.slot ? 9.0f : r->duck.whelp[i] ? 2.2f : s->players[i].body_scale == -1.0f ? 1.9f : 3.0f); }
+static float chest(const BigoRun *r, const ServerState *s, int i) { return s->players[i].y + (i == r->rig.slot ? 26.0f - 9.0f * r->rig.crouch : i == r->duck.slot ? 9.0f : r->duck.whelp[i] ? 2.2f : s->players[i].body_scale == -1.0f ? 1.9f : HUMANOID_CHEST); }
 static float dist2(const PlayerState *a, float x, float z) { float dx = a->x - x, dz = a->z - z; return dx * dx + dz * dz; }
 
 void bigo_run_hit(BigoRun *r, ServerState *s, int slot, int amount, unsigned now_ms) {
@@ -373,7 +373,7 @@ static int fire_laser(BigoRun *r, ServerState *s, int beams, float range, int am
         }
         if (best < 0) break;
         taken[hit] = best;
-        fx(r, BIGO_FX_LASER, h->x, h->y + 4.0f, h->z, s->players[best].x, chest(r, s, best), s->players[best].z, 0, now_ms, 140u);
+        fx(r, BIGO_FX_LASER, h->x, h->y + HU(5.0f), h->z, s->players[best].x, chest(r, s, best), s->players[best].z, 0, now_ms, 140u);
     }
     for (int k = 0; k < hit; k++) hurt(r, s, taken[k], amount, now_ms);
     if (hit) r->shots[BIGO_SHOT_LASER]++;
@@ -421,7 +421,7 @@ static void fire_shell(BigoRun *r, ServerState *s, unsigned now_ms) {
     x = h->x + ax * 40.0f; z = h->z + az * 40.0f;
     if (t >= 0) { x = s->players[t].x; z = s->players[t].z; y = s->players[t].y; }
     float rad = (float)bigo_shell_radius();
-    fx(r, BIGO_FX_SHELL, h->x, h->y + 4.0f, h->z, x, y + 1.0f, z, rad, now_ms, 450u);
+    fx(r, BIGO_FX_SHELL, h->x, h->y + HU(5.0f), h->z, x, y + 1.0f, z, rad, now_ms, 450u);
     if (blast(r, s, x, z, rad, powered(r, bigo_shell_damage(r->level)), 0.4f, now_ms)) r->shots[BIGO_SHOT_SHELL]++;
     r->card_used[BIGO_CARD_LAST_ROUND]++;
 }
@@ -441,7 +441,7 @@ static int slug(BigoRun *r, ServerState *s, float ax, float az, float range, flo
     }
     float carry = (float)amount, keep = (float)carry_pct / 100.0f;
     for (int k = 0; k < n && carry >= 1.0f; k++) { hurt(r, s, order[k], (int)carry, now_ms); carry *= keep; }
-    fx(r, BIGO_FX_RAIL, h->x, h->y + 4.0f, h->z, h->x + ax * range, h->y + 4.0f, h->z + az * range, 0, now_ms, 260u);
+    fx(r, BIGO_FX_RAIL, h->x, h->y + HU(5.0f), h->z, h->x + ax * range, h->y + HU(5.0f), h->z + az * range, 0, now_ms, 260u);
     if (n) r->shots[BIGO_SHOT_SLUG]++;
     return n;
 }
@@ -485,7 +485,7 @@ static void fire_cannon(BigoRun *r, ServerState *s, float range, unsigned now_ms
         }
         if (best < 0) return;
         ax = s->players[best].x; az = s->players[best].z;
-        fx(r, BIGO_FX_SHELL, h->x, h->y + 4.0f, h->z, ax, s->players[best].y + 1.0f, az, rad, now_ms, 450u);
+        fx(r, BIGO_FX_SHELL, h->x, h->y + HU(5.0f), h->z, ax, s->players[best].y + 1.0f, az, rad, now_ms, 450u);
         if (blast(r, s, ax, az, rad, weapon_damage(r, BIGO_PART_CANNON), 0.0f, now_ms)) r->shots[BIGO_SHOT_SHELL]++;
     }
 }
@@ -818,7 +818,7 @@ static void clones_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now
         c->y = (city && bigo_city_floor_y(city, c->x, c->z, c->y, &sy)) ? sy : h->y;
         if (c->target >= 0 && d <= 4.0f && now_ms >= c->next_bite_ms) {
             PlayerState *zp = &s->players[c->target];
-            fx(r, BIGO_FX_BITE, c->x, c->y + 3.0f, c->z, zp->x, zp->y + 3.0f, zp->z, 0, now_ms, 220u);
+            fx(r, BIGO_FX_BITE, c->x, c->y + HUMANOID_CHEST, c->z, zp->x, zp->y + HUMANOID_CHEST, zp->z, 0, now_ms, 220u);
             hurt(r, s, c->target, powered(r, c->kind == BIGO_ALLY_VAT ? bigo_clone_bite(r->part[BIGO_PART_CLONE_VAT]) :
                  c->kind == BIGO_ALLY_RISEN ? bigo_crypt_bite(r->part[BIGO_PART_CRYPT]) :
                  c->kind == BIGO_ALLY_BROOD ? pct(pct(bigo_brood_bite(r->level), bigo_strain_bite_pct(c->strain)), c->power) : bigo_ally_bite(r->level)), now_ms);
@@ -1329,8 +1329,8 @@ void bigo_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms) 
         } else {
             for (int i = 1; i < MAX_CLIENTS; i++) {
                 if (r->frozen[i] && r->freeze_shatter && is_enemy(s, i)) {
-                    fx(r, BIGO_FX_SHELL, s->players[i].x, s->players[i].y + 3.0f, s->players[i].z, s->players[i].x,
-                       s->players[i].y + 3.0f, s->players[i].z, 6.0f, now_ms, 400u);
+                    fx(r, BIGO_FX_SHELL, s->players[i].x, s->players[i].y + HUMANOID_CHEST, s->players[i].z, s->players[i].x,
+                       s->players[i].y + HUMANOID_CHEST, s->players[i].z, 6.0f, now_ms, 400u);
                     hurt(r, s, i, 9999, now_ms);
                 }
                 r->frozen[i] = 0;
@@ -1562,7 +1562,7 @@ int bigo_run_fire_ultimate(BigoRun *r, ServerState *s, float aim_yaw, unsigned n
             if (a < 0.0f || a > len || fabsf(px * fz - pz * fx_) > rad + 2.0f) continue;
             hurt(r, s, i, dmg, now_ms);
         }
-        fx(r, BIGO_FX_BEAM, h->x, h->y + 4.0f, h->z, h->x + fx_ * len, h->y + 4.0f, h->z + fz * len, rad + 2.0f, now_ms, 700u);
+        fx(r, BIGO_FX_BEAM, h->x, h->y + HU(5.0f), h->z, h->x + fx_ * len, h->y + HU(5.0f), h->z + fz * len, rad + 2.0f, now_ms, 700u);
         break;
     }
     case BIGO_ULT_GLACIAL_PRISON:
