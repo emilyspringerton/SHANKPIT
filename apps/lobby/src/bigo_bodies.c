@@ -83,6 +83,17 @@ static const Build k_build[BIGO_BODY_COUNT] = {
 #define LIVING(b) ((b) == BIGO_BODY_MEN || (b) == BIGO_BODY_SCIENTIST || (b) == BIGO_BODY_CITIZEN || (b) == BIGO_BODY_HANA || (b) == BIGO_BODY_YOU || (b) == BIGO_BODY_SQUAD)
 const char *bigo_body_name(int body) { return body >= 0 && body < BIGO_BODY_COUNT ? k_build[body].name : ""; }
 
+/* what he can put on besides the coat: jacket (or trousers with a bib), sleeves, trousers */
+static const struct { float cloth[3], arm[3], legs[3]; int boots; } k_wears[BIGO_WEARS_COUNT] = {
+    [BIGO_WEARS_COAT] = { { 0.27f, 0.21f, 0.36f }, { 0.27f, 0.21f, 0.36f }, { 0.15f, 0.15f, 0.20f }, 1 },
+    [BIGO_WEARS_SUIT] = { { 0.36f, 0.42f, 0.52f }, { 0.36f, 0.42f, 0.52f }, { 0.31f, 0.36f, 0.45f }, 0 },
+    [BIGO_WEARS_SMOCK] = { { 0.90f, 0.91f, 0.93f }, { 0.90f, 0.91f, 0.93f }, { 0.22f, 0.25f, 0.32f }, 0 },
+    [BIGO_WEARS_OVERALLS] = { { 0.20f, 0.36f, 0.62f }, { 0.74f, 0.72f, 0.66f }, { 0.20f, 0.36f, 0.62f }, 1 },
+    [BIGO_WEARS_FIELD] = { { 0.40f, 0.42f, 0.26f }, { 0.40f, 0.42f, 0.26f }, { 0.50f, 0.43f, 0.30f }, 1 },
+};
+const float *bigo_wears_sleeve(int wears) { return wears > BIGO_WEARS_COAT && wears < BIGO_WEARS_COUNT ? k_wears[wears].arm : NULL; }
+static const float *g_arm_cloth;      /* the sleeves, when they are not the colour of the rest */
+
 /* ---- the walk: a phase per body, driven by the ground it covers ---- */
 typedef struct { float x, z, phase, pace; unsigned ms; } Legs;
 static Legs g_legs[BIGO_BODY_IDS];
@@ -110,7 +121,7 @@ static int wears(int body) {
 }
 
 static void leg(int body, const Build *b, const BigoBodyPose *p, float side, float swing, float knee) {
-    static const float BROWN[3] = { 0.27f, 0.17f, 0.10f }, BLACK[3] = { 0.12f, 0.11f, 0.13f }; const float *BOOT = body == BIGO_BODY_YOU ? BLACK : BROWN; int boots = body == BIGO_BODY_CITIZEN || body == BIGO_BODY_YOU;
+    static const float BROWN[3] = { 0.27f, 0.17f, 0.10f }, BLACK[3] = { 0.12f, 0.11f, 0.13f }; const float *BOOT = body == BIGO_BODY_YOU ? BLACK : BROWN; int boots = body == BIGO_BODY_CITIZEN || (body == BIGO_BODY_YOU && k_wears[p->look].boots);
     float up = b->hip * 0.52f, lo = b->hip - up, tw = b->thigh_w, lw = b->leg_w, shoe[3] = { 0.20f, 0.17f, 0.14f };
     int suit = wears(body) == WEAR_SUIT, hole = !suit && !g_far && (pick(p->id, 3) < 0.5f) == (side > 0), bare = !suit && !g_far;
     if (suit) shoe[0] = shoe[1] = shoe[2] = 0.07f;
@@ -145,7 +156,7 @@ static void leg_to(int body, const Build *b, const BigoBodyPose *p, float side, 
 /* one arm in the trunk's frame (the lean taken back out, so "forward" is forward). hand: what is at the end of it */
 static float g_arm_out;                                /* degrees more to the side: a wave */
 static void arm(int body, const Build *b, const BigoBodyPose *p, float side, float reach, float elbow) {
-    float r = b->cloth[0], g = b->cloth[1], bl = b->cloth[2];
+    const float *of = g_arm_cloth ? g_arm_cloth : b->cloth; float r = of[0], g = of[1], bl = of[2];
     int suit = wears(body) == WEAR_SUIT, sleeve = suit || body == BIGO_BODY_WALKER || body == BIGO_BODY_RUNNER, rag = body == BIGO_BODY_SHAMBLER || body == BIGO_BODY_FROST;
     const float cloth[3] = { r, g, bl }, aw = b->arm_w;
     glPushMatrix();
@@ -234,8 +245,8 @@ static void arm_to(const Build *b, float side, const float to[3], float hip) {
     for (int i = 0; i < 3; i++) { p[i] -= d[i] * q; n += p[i] * p[i]; }
     n = n > 1e-4f ? sqrtf(n) : 1;
     for (int i = 0; i < 3; i++) e[i] = s[i] + d[i] * at + p[i] / n * out;
-    arm_bar(b, s, e, b->arm_w * 0.94f, b->arm_w * 1.20f, INK_CLOTH, b->cloth, 1.0f);
-    arm_bar(b, e, to, b->arm_w * 0.78f, b->arm_w * 0.98f, INK_CLOTH, b->cloth, 0.94f);
+    arm_bar(b, s, e, b->arm_w * 0.94f, b->arm_w * 1.20f, INK_CLOTH, g_arm_cloth ? g_arm_cloth : b->cloth, 1.0f);
+    arm_bar(b, e, to, b->arm_w * 0.78f, b->arm_w * 0.98f, INK_CLOTH, g_arm_cloth ? g_arm_cloth : b->cloth, 0.94f);
     box(to[0], to[1], to[2], b->arm_w * 0.95f, b->arm_w * 0.95f, b->arm_w * 0.95f, C(b->skin));
 }
 
@@ -313,6 +324,79 @@ static void pirate_hair(float s, float gone) {
     if (g_who->beard >= 1) for (int i = -1; i <= 1; i += 2) { glPushMatrix(); glTranslatef((float)i * s * 0.14f, s * 0.41f, f + 0.05f); glRotatef((float)i * -12.0f, 0, 0, 1); box(0, 0, 0, s * 0.28f, s * 0.10f, 0.10f, C(hc)); glPopMatrix(); }
     if (g_who->beard >= 2) { bar(0, f * 0.62f, g_who->beard == 3 ? -s * 0.34f : -s * 0.06f, s * 0.26f, s * (g_who->beard == 3 ? 0.40f : 0.62f), s * 0.34f, s * 0.86f, s * 0.60f, 0, 0.45f, INK_HAIR, INK_HAIR, INK_HAIR, hc, 0.95f);
         for (int i = -1; i <= 1; i += 2) box((float)i * s * 0.46f, s * 0.42f, s * 0.16f, s * 0.12f, s * 0.44f, s * 0.44f, C(hc)); }
+}
+
+/* THE BIG O in something else than his coat (BIGO_WEARS_*). The orange is his, whatever he has on */
+#define HIS_ORANGE 0.98f, 0.46f, 0.12f
+static void dress_you(const Build *b, const BigoBodyPose *p) {
+    float h = b->torso_h, cd = b->depth, z = cd * 0.5f, t = (float)p->now_ms * 0.001f, sw = 0.08f * sinf(t * 1.9f), up = p->drop > 0 ? p->drop * 0.62f : 0.0f; const float *c = b->cloth;
+    switch (p->look) {
+    case BIGO_WEARS_SUIT:
+        box(0, h * 0.62f, z + 0.03f, 0.56f, h * 0.70f, 0.07f, 0.95f, 0.95f, 0.93f); box(0, h * 0.58f, z + 0.08f, 0.17f, h * 0.56f, 0.05f, HIS_ORANGE); box(0, h * 0.90f, z + 0.10f, 0.24f, 0.16f, 0.07f, 0.84f, 0.36f, 0.08f);
+        for (int s = -1; s <= 1; s += 2) { glPushMatrix(); glTranslatef((float)s * 0.36f, h * 0.64f, z + 0.07f); glRotatef((float)s * -14.0f, 0, 0, 1); box(0, 0, 0, 0.24f, h * 0.66f, 0.08f, c[0] * 1.22f, c[1] * 1.22f, c[2] * 1.22f); glPopMatrix(); }      /* lapels */
+        box(0, -0.30f, 0, b->waist_w + 0.24f, 0.95f, cd + 0.20f, c[0] * 0.95f, c[1] * 0.95f, c[2] * 0.95f);
+        if (!g_far) { box(b->chest_w * 0.34f, h * 0.70f, z + 0.10f, 0.26f, 0.12f, 0.05f, HIS_ORANGE); box(0, h * 0.16f, z + 0.12f, 0.10f, 0.10f, 0.05f, 0.14f, 0.15f, 0.18f); }      /* a handkerchief, a button */
+        break;
+    case BIGO_WEARS_SMOCK: {
+        float low = -1.70f + up; if (low > -0.45f) low = -0.45f;
+        bar(0, -0.02f, -0.30f, h * 0.20f, b->waist_w * 1.10f, cd * 1.02f, b->waist_w * 1.08f, cd * 1.02f, 0, 0.35f, INK_CLOTH, INK_CLOTH, INK_CLOTH_BACK, c, 0.96f);
+        box(0, h * 0.42f, z + 0.03f, 0.50f, h * 1.16f, 0.06f, 0.18f, 0.24f, 0.34f); box(0, h * 0.62f, z + 0.07f, 0.13f, h * 0.50f, 0.04f, HIS_ORANGE);
+        for (int s = -1; s <= 1; s += 2) {      /* open in front: two tails and two lapels */
+            bar((float)s * b->waist_w * 0.36f, -cd * 0.06f, low, 0.10f, b->waist_w * 0.60f, cd * 1.38f, b->waist_w * 0.55f, cd * 1.10f, -0.12f - sw, 0.25f, INK_CLOTH, INK_CLOTH, INK_CLOTH_BACK, c, 0.96f);
+            glPushMatrix(); glTranslatef((float)s * 0.36f, h * 0.66f, z + 0.06f); glRotatef((float)s * -11.0f, 0, 0, 1); box(0, 0, 0, 0.24f, h * 0.64f, 0.08f, 0.98f, 0.98f, 0.98f); glPopMatrix();
+        }
+        if (!g_far) {      /* pens in the pocket, a pass */
+            box(b->chest_w * 0.33f, h * 0.60f, z + 0.10f, 0.36f, 0.36f, 0.05f, 0.80f, 0.82f, 0.86f); for (int i = 0; i < 3; i++) box(b->chest_w * 0.33f - 0.10f + 0.10f * (float)i, h * 0.60f + 0.24f, z + 0.12f, 0.05f, 0.18f, 0.05f, i == 1 ? 0.80f : 0.12f, i == 1 ? 0.12f : 0.16f, i == 1 ? 0.10f : 0.44f);
+            box(-b->chest_w * 0.33f, h * 0.60f, z + 0.11f, 0.30f, 0.40f, 0.04f, HIS_ORANGE); box(-b->chest_w * 0.33f, h * 0.64f, z + 0.14f, 0.18f, 0.16f, 0.03f, 0.96f, 0.96f, 0.94f);
+        }
+        break; }
+    case BIGO_WEARS_OVERALLS: {
+        const float *a = k_wears[BIGO_WEARS_OVERALLS].arm; const float brass[3] = { 0.86f, 0.66f, 0.24f };
+        bar(0, 0, h * 0.62f, h * 0.99f, b->chest_w * 1.03f, cd * 1.04f, b->chest_w * 1.09f, cd * 0.97f, 0, 0.35f, INK_CLOTH, INK_CLOTH, INK_CLOTH_BACK, a, 1.0f);      /* the shirt over the bib */
+        box(0, h * 0.60f, z + 0.05f, b->chest_w * 0.62f, h * 0.50f, 0.07f, c[0] * 1.08f, c[1] * 1.08f, c[2] * 1.08f);
+        for (int s = -1; s <= 1; s += 2) {      /* braces: up over the shoulders and crossed behind */
+            box((float)s * b->chest_w * 0.26f, h * 0.88f, z + 0.05f, 0.20f, h * 0.34f, 0.08f, c[0] * 0.9f, c[1] * 0.9f, c[2] * 0.9f); box((float)s * b->chest_w * 0.26f, h * 1.03f, 0, 0.20f, 0.08f, cd * 1.06f, c[0] * 0.9f, c[1] * 0.9f, c[2] * 0.9f);
+            glPushMatrix(); glTranslatef((float)s * 0.22f, h * 0.78f, -z - 0.05f); glRotatef((float)s * -20.0f, 0, 0, 1); box(0, 0, 0, 0.20f, h * 0.56f, 0.07f, c[0] * 0.9f, c[1] * 0.9f, c[2] * 0.9f); glPopMatrix();
+            if (!g_far) box((float)s * b->chest_w * 0.26f, h * 0.76f, z + 0.11f, 0.16f, 0.16f, 0.05f, C(brass));
+        }
+        box(0, -0.10f, 0, b->waist_w * 1.10f, 0.52f, cd * 1.12f, c[0] * 0.92f, c[1] * 0.92f, c[2] * 0.92f);
+        if (!g_far) {
+            box(0, h * 0.58f, z + 0.10f, 0.50f, 0.34f, 0.04f, c[0] * 0.78f, c[1] * 0.78f, c[2] * 0.78f); box(0, h * 0.66f, z + 0.13f, 0.30f, 0.14f, 0.03f, HIS_ORANGE);      /* a pocket with his name over it */
+            box(b->waist_w * 0.60f, -0.18f, z * 0.4f, 0.12f, 0.34f, 0.34f, C(brass)); for (int i = 0; i < 3; i++) box(b->waist_w * 0.62f, -0.46f, z * 0.4f - 0.11f + 0.11f * (float)i, 0.05f, 0.34f - 0.05f * (float)i, 0.07f, 0.72f, 0.73f, 0.76f);      /* the keys to everything */
+            box(-b->waist_w * 0.34f, -0.36f, -z - 0.09f, 0.44f, 0.66f, 0.08f, 0.88f, 0.84f, 0.74f);      /* a rag out of the back pocket */
+        }
+        break; }
+    case BIGO_WEARS_FIELD: {
+        static const float VEST[3] = { 0.26f, 0.27f, 0.18f }, PACK[3] = { 0.42f, 0.31f, 0.19f }, STRAP[3] = { 0.20f, 0.16f, 0.11f };
+        bar(0, 0, h * 0.18f, h * 0.92f, b->waist_w * 1.12f, cd * 1.16f, b->chest_w * 1.04f, cd * 1.12f, 0, 0.32f, INK_CLOTH, INK_CLOTH, INK_CLOTH_BACK, VEST, 1.0f);
+        box(0, h * 0.58f, cd * 0.58f, 0.10f, h * 0.66f, 0.06f, HIS_ORANGE);      /* the zip */
+        bar(0, 0, -0.20f, 0.16f, b->waist_w * 1.13f, cd * 1.16f, b->waist_w * 1.13f, cd * 1.16f, 0, 0.35f, INK_BELT, INK_BELT, INK_BELT, STRAP, 1.0f);
+        bar(0, -cd * 0.62f - 0.34f, h * 0.10f, h * 0.98f, 1.22f, 0.72f, 1.08f, 0.60f, 0, 0.35f, INK_CLOTH, INK_CLOTH, INK_CLOTH, PACK, 1.0f);
+        { glPushMatrix(); glTranslatef(0, h * 1.08f, -cd * 0.62f - 0.30f); box(0, 0, 0, 1.50f, 0.40f, 0.42f, 0.36f, 0.40f, 0.44f); for (int s = -1; s <= 1; s += 2) box((float)s * 0.44f, 0, 0, 0.10f, 0.44f, 0.46f, C(STRAP)); glPopMatrix(); }      /* a bedroll */
+        if (!g_far) {
+            for (int s = -1; s <= 1; s += 2) { box((float)s * b->chest_w * 0.30f, h * 0.72f, cd * 0.60f, 0.42f, 0.36f, 0.14f, VEST[0] * 1.25f, VEST[1] * 1.25f, VEST[2] * 1.25f); box((float)s * b->chest_w * 0.30f, h * 0.34f, cd * 0.60f, 0.46f, 0.42f, 0.18f, VEST[0] * 1.15f, VEST[1] * 1.15f, VEST[2] * 1.15f); box((float)s * b->chest_w * 0.44f, h * 0.99f, 0, 0.18f, 0.10f, cd * 1.18f, C(STRAP)); }
+            for (int i = 0; i < 3; i++) lit(0.62f + 0.17f * (float)i, h * 0.40f, -cd * 0.62f - 0.34f, 0.10f, 0.52f, 0.20f, i == 1 ? 0.98f : 0.45f, i == 1 ? 0.46f : 0.90f, i == 1 ? 0.12f : 0.40f);      /* tubes of what he came for, down the side of the pack */
+        }
+        break; }
+    default: break;
+    }
+}
+/* and on his head: green all over, ears, and nothing up there but what goes with it */
+static void head_you(const Build *b, const BigoBodyPose *p, float s, float f) {
+    const float *k = b->skin, *c = b->cloth;
+    if (p->look != BIGO_WEARS_OVERALLS) bar(0, -s * 0.02f, s * 0.84f, s * 1.14f, s * 0.90f, s * 0.95f, s * 0.60f, s * 0.68f, 0, 0.50f, INK_SKIN, INK_PLAIN, INK_PLAIN, k, 1.04f);
+    for (int i = -1; i <= 1; i += 2) box((float)i * s * 0.51f, s * 0.58f, -s * 0.06f, s * 0.12f, s * 0.26f, s * 0.20f, k[0] * 0.9f, k[1] * 0.9f, k[2] * 0.9f);
+    if (p->look == BIGO_WEARS_SMOCK) {      /* goggles, pushed up */
+        box(0, s * 0.97f, 0, s * 1.00f, s * 0.11f, s * 1.04f, 0.15f, 0.15f, 0.17f);
+        for (int i = -1; i <= 1; i += 2) { box((float)i * s * 0.22f, s * 0.98f, f, s * 0.36f, s * 0.24f, 0.12f, 0.20f, 0.21f, 0.24f); lit((float)i * s * 0.22f, s * 0.98f, f + 0.07f, s * 0.26f, s * 0.15f, 0.04f, 0.55f, 0.86f, 0.90f); }
+    } else if (p->look == BIGO_WEARS_OVERALLS) {      /* a cap */
+        bar(0, -s * 0.03f, s * 0.82f, s * 1.18f, s * 1.08f, s * 1.12f, s * 0.92f, s * 0.96f, 0, 0.45f, INK_CLOTH, INK_CLOTH, INK_CLOTH, c, 0.92f);
+        box(0, s * 0.88f, f + s * 0.20f, s * 0.86f, 0.09f, s * 0.52f, c[0] * 0.70f, c[1] * 0.70f, c[2] * 0.70f); box(0, s * 1.04f, f - 0.01f, s * 0.30f, s * 0.20f, 0.06f, HIS_ORANGE);
+    } else if (p->look == BIGO_WEARS_FIELD) {      /* a hat with a brim all round, and a lamp on it */
+        static const float HAT[3] = { 0.46f, 0.42f, 0.29f };
+        box(0, s * 0.95f, 0, s * 1.62f, 0.09f, s * 1.66f, C(HAT)); bar(0, 0, s * 0.94f, s * 1.36f, s * 1.06f, s * 1.10f, s * 0.86f, s * 0.90f, 0, 0.45f, INK_CLOTH, INK_CLOTH, INK_CLOTH, HAT, 1.06f);
+        box(0, s * 1.03f, 0, s * 1.09f, s * 0.12f, s * 1.13f, 0.24f, 0.19f, 0.12f); box(0, s * 1.10f, f + 0.06f, s * 0.26f, s * 0.24f, 0.16f, 0.22f, 0.23f, 0.25f); lit(0, s * 1.10f, f + 0.15f, s * 0.18f, s * 0.16f, 0.04f, 1.0f, 0.95f, 0.72f);
+    }
 }
 
 /* what each wears on the trunk and the head, in the trunk's frame (0 = the hips, y up, +z forward) */
@@ -412,6 +496,7 @@ static void dress(int body, const Build *b, const BigoBodyPose *p) {
         }
         break;
     case BIGO_BODY_YOU: {                        /* the coat, open in front and slit behind, a strap across, and the mark on the back */
+        if (p->look) { dress_you(b, p); break; }
         const float *c = b->cloth; float low = -1.55f + (p->drop > 0 ? p->drop * 0.62f : 0.0f), sw = 0.10f * sinf(t * 1.9f); if (low > -0.35f) low = -0.35f;
         for (int s = -1; s <= 1; s += 2) {
             const float side[3] = { c[0] * 0.92f, c[1] * 0.92f, c[2] * 0.92f };
@@ -453,7 +538,7 @@ static void head(int body, const Build *b, const BigoBodyPose *p) {
     else if (body == BIGO_BODY_JITTER) glRotatef(p->dead ? 0 : 14.0f * sinf(t * 23.0f), 0, 1, 0);
     else if (!LIVING(body)) glRotatef(6.0f * sinf(t * 1.7f), 0, 0, 1);
     if (LIVING(body) || g_far) {
-        bar(0, 0, 0, s * 0.62f, s * 0.70f, s * 0.80f, s * 0.92f, s, 0, 0.40f, INK_SKIN, INK_PLAIN, INK_HEAD, b->skin, 1.0f);
+        bar(0, 0, 0, s * 0.62f, s * 0.70f, s * 0.80f, s * 0.92f, s, 0, 0.40f, INK_SKIN, INK_PLAIN, body == BIGO_BODY_YOU ? INK_SKIN : INK_HEAD, b->skin, 1.0f);      /* (his has no hole in it) */
         if (body == BIGO_BODY_YOU) bar(0, 0, s * 0.60f, s * 0.90f, s * 0.92f, s, s * 0.88f, s * 0.92f, 0, 0.45f, INK_SKIN, INK_PLAIN, INK_PLAIN, b->skin, 0.90f);
         else bar(0, 0, s * 0.60f, s * 1.10f, s * 0.92f, s, s * 0.72f, s * 0.78f, 0, 0.45f, INK_SKIN, INK_PLAIN, INK_PLAIN, b->skin, 1.04f);
     } else {
@@ -522,6 +607,7 @@ static void head(int body, const Build *b, const BigoBodyPose *p) {
         box(0, s * 0.28f, f, s * 0.42f, s * 0.07f, 0.05f, b->skin[0] * 0.42f, b->skin[1] * 0.38f, b->skin[2] * 0.40f);
         for (int i = -1; i <= 1; i += 2) { glPushMatrix(); glTranslatef((float)i * s * 0.22f, s * 0.80f, f + 0.02f); glRotatef((float)i * 14.0f, 0, 0, 1); box(0, 0, 0, s * 0.32f, s * 0.08f, 0.08f, b->skin[0] * 0.66f, b->skin[1] * 0.66f, b->skin[2] * 0.66f); glPopMatrix(); }
         bar(0, f - 0.02f, s * 0.42f, s * 0.68f, s * 0.20f, 0.22f, s * 0.12f, 0.10f, 0, 0.3f, INK_SKIN, INK_PLAIN, INK_SKIN, b->skin, 1.02f);
+        if (p->look) { head_you(b, p, s, f); break; }
         bar(0, -s * 0.18f, -s * 0.06f, s * 0.86f, s * 1.10f, s * 0.92f, s * 1.24f, s * 1.10f, 0, 0.42f, INK_CLOTH, INK_CLOTH, INK_CLOTH_BACK, b->cloth, 0.96f);
         bar(0, -s * 0.04f, s * 0.84f, s * 1.32f, s * 1.26f, s * 1.22f, s * 0.64f, s * 0.74f, -s * 0.10f, 0.45f, INK_CLOTH, INK_CLOTH, INK_CLOTH, b->cloth, 1.0f);
         for (int i = -1; i <= 1; i += 2) box((float)i * s * 0.55f, s * 0.38f, s * 0.30f, s * 0.18f, s * 1.10f, s * 0.44f, b->cloth[0] * 0.9f, b->cloth[1] * 0.9f, b->cloth[2] * 0.9f);
@@ -704,6 +790,7 @@ void bigo_body_draw(int body, const BigoBodyPose *p0) {
         if (p->kit == SQUAD_SHIELD) { armed.hand[1][0] = 0.40f; armed.hand[1][1] = k_build[body].hip + 0.9f - p->drop; armed.hand[1][2] = 1.30f; }
     }
     if (body < 0 || body >= BIGO_BODY_COUNT || p->id < 0 || p->id >= BIGO_BODY_IDS) return;
+    if (body == BIGO_BODY_YOU && (p->look < 0 || p->look >= BIGO_WEARS_COUNT)) { if (p != &armed) { armed = *p; p = &armed; } armed.look = 0; }
     const Build *b = &k_build[body];
     Legs *l = &g_legs[p->id];
     walk(b, p, l);
@@ -716,6 +803,7 @@ void bigo_body_draw(int body, const BigoBodyPose *p0) {
         for (int i = 0; i < 3; i++) { static const float olive[3] = { 0.97f, 0.98f, 0.80f }; mine.skin[i] *= tone * olive[i]; mine.cloth[i] = shirt[(int)(pick(p->id, 7) * 5.99f)][i]; mine.legs[i] = pants[(int)(pick(p->id, 8) * 3.99f)][i]; }
         mine.skin[0] += warm; mine.skin[2] -= warm;
     }
+    if (body == BIGO_BODY_YOU && p->look) { memcpy(mine.cloth, k_wears[p->look].cloth, sizeof mine.cloth); memcpy(mine.legs, k_wears[p->look].legs, sizeof mine.legs); g_arm_cloth = k_wears[p->look].arm; }
     /* who it is; and if it is one of the dead, who it was: their clothes with the dirt of it on them, their skin gone the colour the dead are */
     CitizenAvatar nobody; g_who = p->who;
     if (body == BIGO_BODY_CITIZEN && !g_who) { witness_ai_person((unsigned)p->look, 0, &nobody); g_who = &nobody; }
@@ -761,7 +849,7 @@ void bigo_body_draw(int body, const BigoBodyPose *p0) {
     }
     ink_square(g_far);
     body_once(body, b, p, l);
-    ink_end();
+    ink_end(); g_arm_cloth = NULL;
     if (gun) { gun_draw(b, p, l); if (p->kit == SQUAD_SHIELD) shield_draw(b, p); }
     ink_square(0);
     glPopMatrix();

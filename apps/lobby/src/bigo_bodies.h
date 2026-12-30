@@ -25,7 +25,8 @@ enum { BIGO_BODY_MEN = 0,                 /* dark suit, white shirt, hat and gla
 
 #define BIGO_BODY_FOLK (MAX_CLIENTS + 32 + 10 + 1)  /* from here on: people at work (bigo_office.h) */
 #define BIGO_BODY_CAMPUS (BIGO_BODY_FOLK + 40)      /* and at the university (bigo_campus_life.h) */
-#define BIGO_BODY_IDS (BIGO_BODY_CAMPUS + 40)         /* the players, your own horde (bigo_run.h's clones), who waits for a taxi (its fares), who waits for you (STORY), and them */
+#define BIGO_BODY_MIRROR (BIGO_BODY_CAMPUS + 40)    /* you, in the WARDROBE */
+#define BIGO_BODY_IDS (BIGO_BODY_MIRROR + 1)         /* the players, your own horde (bigo_run.h's clones), who waits for a taxi (its fares), who waits for you (STORY), and them */
 enum { BIGO_HOLDS_NOTHING = 0, BIGO_HOLDS_CUP, BIGO_HOLDS_PAPERS, BIGO_HOLDS_PISTOL, BIGO_HOLDS_CASE };
 typedef struct {
     int id;                    /* whose legs these are (0..BIGO_BODY_IDS-1): the walk is kept per body */
@@ -41,7 +42,7 @@ typedef struct {
     float mark[3];             /* the scientist's strain colour */
     float rim[4];              /* outline colour; rim[3] = 0: none */
     float wave;                /* 0..1: one arm up, waving */
-    int look;                  /* HANA's: 1 = with the case */
+    int look;                  /* HANA's: 1 = with the case. YOURS: BIGO_WEARS_* */
     const CitizenAvatar *who;  /* who this is, or was: a citizen's face and clothes, and what is left of them on one of the dead. NULL: nobody in particular */
     float sit;                 /* 0..1: on a chair (a seat 1.7 high under them) */
     float talk, type, cower;   /* 0..1: hands that go with the words; both on a keyboard; down with the arms over the head */
@@ -61,6 +62,9 @@ typedef struct {
     int framed;                /* whoever calls has scaled the matrix already (hero_you.h: he draws a gun in it too) */
 } BigoBodyPose;
 
+/* what THE BIG O has on: the phone's WARDROBE, in its order (packages/common/phone.h, BP_COSTUME_NAMES) */
+enum { BIGO_WEARS_COAT = 0, BIGO_WEARS_SUIT, BIGO_WEARS_SMOCK, BIGO_WEARS_OVERALLS, BIGO_WEARS_FIELD, BIGO_WEARS_COUNT };
+const float *bigo_wears_sleeve(int wears);      /* for his own eyes (ink_gun_sleeve); NULL: the coat */
 const char *bigo_body_name(int body);
 void bigo_body_draw(int body, const BigoBodyPose *p);
 /* a debug view (SHANKPIT_BIGO_PEOPLESHOW): 1 eight people, 2 every job, doing it, 3 five people and what becomes of them. They stand along +x, looking at +z */

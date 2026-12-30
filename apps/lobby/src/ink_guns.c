@@ -9,9 +9,10 @@
 
 typedef const float Rgb[3];
 static Rgb GUNMETAL = { 0.33f, 0.35f, 0.38f }, BLACK = { 0.18f, 0.19f, 0.21f }, STEEL = { 0.56f, 0.58f, 0.62f }, BRASS = { 0.76f, 0.58f, 0.22f }, WALNUT = { 0.46f, 0.27f, 0.15f },
-           OLIVE = { 0.30f, 0.38f, 0.22f }, RUBBER = { 0.15f, 0.15f, 0.16f }, BORE = { 0.03f, 0.03f, 0.04f }, RED = { 0.68f, 0.13f, 0.10f }, HIDE = { 0.41f, 0.54f, 0.41f }, SLEEVE = { 0.15f, 0.14f, 0.18f },
+           OLIVE = { 0.30f, 0.38f, 0.22f }, RUBBER = { 0.15f, 0.15f, 0.16f }, BORE = { 0.03f, 0.03f, 0.04f }, RED = { 0.68f, 0.13f, 0.10f }, HIDE = { 0.41f, 0.54f, 0.41f },
            SLATE = { 0.27f, 0.31f, 0.36f };
 
+static float SLEEVE[3] = { 0.15f, 0.14f, 0.18f };      /* what he has on (ink_gun_sleeve) */
 static float g_light = 1.0f;
 static int g_no_arms = 0;     /* the hands alone: whoever draws them brings the arms (ink_gun_arm) */
 #define CELLS(s, t, b, c) ((InkCells){ (unsigned char)(s), (unsigned char)(t), (unsigned char)(b), (unsigned char)(c) })
@@ -266,6 +267,7 @@ void ink_gun_draw(int id, const InkGunPose *p) {
     }
     ink_end();
 }
+void ink_gun_sleeve(const float rgb[3]) { static const float HIS[3] = { 0.15f, 0.14f, 0.18f }; for (int i = 0; i < 3; i++) SLEEVE[i] = rgb ? rgb[i] : HIS[i]; }
 /* a forearm from a hand back to somewhere off the screen: wrist, cuff, sleeve */
 void ink_gun_arm(const float hand[3], const float to[3], float scale, float light) {
     float z[3] = { hand[0] - to[0], hand[1] - to[1], hand[2] - to[2] }, l = sqrtf(z[0] * z[0] + z[1] * z[1] + z[2] * z[2]), x[3], y[3], n;

@@ -22,6 +22,7 @@ void ink_gun_hold(int weapon_id);                              /* moves the matr
 void ink_gun_viewmodel(int weapon_id, const InkGunPose *p);    /* in eye space, where your right hand is: matrix as it stands, -z forward */
 
 void ink_gun_arm(const float hand[3], const float to[3], float scale, float light);   /* a forearm from a hand to where it goes off the screen */
+void ink_gun_sleeve(const float rgb[3]);                        /* the colour of his sleeves from here on; NULL: his own coat */
 void ink_arrow(float light);                                    /* an arrow, nock at the origin, 2.4 long along +z */
 
 #endif

@@ -1,5 +1,9 @@
 ## 2026-12-30
 
+- feat(bigo): **the phone's WARDROBE changes your clothes.** Founder: "on the phone there is one to change clothes can we make that work please?" It took your pick and showed it nowhere. Now
+  THE BIG O wears it: his own violet coat, a civilian suit, a lab smock with goggles, janitor's overalls with a cap and keys, field gear with a pack and a lamp. The app shows him turning in
+  what the light is on; Enter puts it on. In ARCADE, STORY and SNUGPIT, from outside and on your sleeves, in the replay of a run (what he wore then), and it is remembered (`shankpit_skin.cfg`).
+  Looks only: nobody treats him differently for it. In another skin, or outside BIG_O, the app says that it does not show. `make test-bigo-merge`, `test-bigo-tape`.
 - fix(bigo): **The Men are not in the street until somebody has called them.** Founder: "why do the men just randomly stand in the street they shouldnt appear until they appear", "they
   shouldnt really just be standing in the street unless they just lost you". STORY kept one of them by day and two by night on "their round", and a round was standing still. Now there are
   none until there is a wrench, and then they drive up. When they have lost you they look round for 7 to 10 seconds, walk off, and are taken away where you do not see it: in

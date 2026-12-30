@@ -39,7 +39,7 @@
 - **A wall stops a bullet.** It did not: every gun but the launcher shot people through walls, in every mode. It does now, in every mode.
 
 The view goes over your shoulder while you are behind something or climbing, on the side you can lean out of, whatever view you play in, and back when you leave.
-In BIG_O you are then somebody to look at: `BIGO_BODY_YOU`, THE BIG O as the portrait has him, in a hooded violet coat with his mark on the back. The bat he
+In BIG_O you are then somebody to look at: `BIGO_BODY_YOU`, THE BIG O as the portrait has him, in a hooded violet coat with his mark on the back (or what you put on him in the phone's WARDROBE: `BIGO_WEARS_*`, `bigo_bodies.c`). The bat he
 used to be from outside stands to a zombie's knee. Any other skin you chose is still that skin.
 
 ## The parts

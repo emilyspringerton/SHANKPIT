@@ -46,7 +46,7 @@ static const TapeField HERO[] = {
     AT(x), AT(y), AT(z), ANG1(cam_yaw), ANG1(cam_pitch), SH(vx), SH(vy), SH(vz),
     SHS(in_fwd), SHS(in_strafe), I1(buttons), ANG(yaw), ANG(pitch), SH(run_phase), SH(run_weight), I(on_ground),
     I(is_shooting), SH(recoil_anim), I(attack_cooldown), I(reload_timer), I(hit_feedback), I(health), I(shield), I(ability_cooldown),
-    I(current_weapon), INTS(ammo, MAX_WEAPONS), I1(take), I1(ult), I1(paused), SH1(zoom), I1(scent_ms),
+    I(current_weapon), INTS(ammo, MAX_WEAPONS), I1(take), I1(ult), I1(paused), SH1(zoom), I1(scent_ms), I1(clothes),
     I(active), I(scene_id), I(state), I(kills), MS(last_kill_time_ms), I(crouching), I(health_max), I(shield_regen_base), MS(shield_regen_at_ms), I(third_person),
     I(in_vehicle), I(vehicle_type), SHS(in_drive_fwd), SHS(in_drive_steer), I(storm_charges), I(katana_slash_timer), I(dash_timer), I(hammer_cast_ticks),
     MS(last_hit_time), MS(death_time_ms), MS(death_duration_ms), SHS(death_dir_x), SHS(death_dir_z), MS(stunned_until_ms), MS(spray_heal_ms),

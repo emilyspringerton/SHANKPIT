@@ -147,7 +147,7 @@ typedef struct { BpEffectKind kind; int arg; } BpEffect;
 #define BP_INV_SLOTS 8
 #define BP_KEY_ITEMS 4
 #define BP_ZONES 5
-#define BP_COSTUMES 4
+#define BP_COSTUMES 5      /* 0 is what he came in; from 1 on witness_sim's COS_* + 1 (bp_costume_role) */
 #define BP_BANNER_MS 5000
 #define BP_SPAM_WINDOW_MS 30000
 #define BP_SPAM_MAX 2
@@ -182,7 +182,9 @@ static const char *const BP_REPLIES[3] = { "who is this?", "i saw nothing.", "se
 /* Map zones: a faction document, deliberately imprecise (spec), not a GPS. */
 static const char *const BP_ZONE_NAMES[BP_ZONES] = { "WASTELAND", "NEXTOWN", "OFFICE BLOCK", "THE PARK", "BASEMENT LAB" };
 
-static const char *const BP_COSTUME_NAMES[BP_COSTUMES] = { "CIVILIAN SUIT", "LAB SMOCK", "JANITOR OVERALLS", "FIELD GEAR" };
+static const char *const BP_COSTUME_NAMES[BP_COSTUMES] = { "YOUR OWN COAT", "CIVILIAN SUIT", "LAB SMOCK", "JANITOR OVERALLS", "FIELD GEAR" };
+/* who the rest of the world takes him for in it (witness_sim.h COS_*). His own coat is nobody's uniform: a civilian */
+static inline int bp_costume_role(int costume) { return costume > 0 && costume < BP_COSTUMES ? costume - 1 : 0; }
 
 /* ARPANET terminal (BP_APP_ARPANET): a read-only, pre-seeded archive of old, pre-corporate
    research-network traffic -- the archive the Notes app's own pre-populated Eastwind Owls

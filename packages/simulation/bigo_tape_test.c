@@ -62,7 +62,7 @@ static const char *play(Shot *last) {
         bigo_tape_tick(t);
         if (k == 30) { bigo_run_choose(&R, 1, t); H.take = 2; }
         h->x = 3.0f * (float)k * 0.016f; h->z = wob(0, 0.7f, 4.0f); h->vx = 0.05f; h->yaw = wob(1, 1.0f, 200.0f); h->in_fwd = cosf((float)k * 0.1f); h->in_shoot = k & 32;
-        H.cam_yaw = fmodf((float)k * 3.1f, 360.0f); H.cam_pitch = wob(2, 2.0f, 60.0f); H.buttons = tape_buttons(0, 0, k & 32, 0, 0, 0, 0, 0, 0);
+        H.cam_yaw = fmodf((float)k * 3.1f, 360.0f); H.cam_pitch = wob(2, 2.0f, 60.0f); H.buttons = tape_buttons(0, 0, k & 32, 0, 0, 0, 0, 0, 0); H.clothes = k / 200 % 5;      /* (he changes now and then) */
         if (k % 3 == 0) { witness_ai_zombies_tick(&S, t); witness_ai_tick(&S, t); }
         for (int i = 1; i < MAX_CLIENTS; i++) if (S.players[i].active && S.players[i].state != STATE_DEAD) { PlayerState *p = &S.players[i]; float a = p->yaw * 0.0174533f; p->x += sinf(a) * p->in_fwd * 0.1f; p->z += cosf(a) * p->in_fwd * 0.1f; }
         h->health = 100;
@@ -191,7 +191,7 @@ int main(void) {
             if (at != shots[s].at) continue;
             const Shot *w = &shots[s++]; const unsigned shift = now - (500000u + (unsigned)at);   /* its clock to mine */
             /* the hands are written every tick: exact here, whatever the world is doing */
-            CHECK(fabsf(V.players[0].x - w->p[0].x) < 0.005f && turn_gap(K.cam_yaw, w->h.cam_yaw) < 0.02f && K.buttons == w->h.buttons && fabsf(V.players[0].in_fwd - w->p[0].in_fwd) < 0.002f, "the hands at %d ms", at);
+            CHECK(fabsf(V.players[0].x - w->p[0].x) < 0.005f && turn_gap(K.cam_yaw, w->h.cam_yaw) < 0.02f && K.buttons == w->h.buttons && K.clothes == w->h.clothes && fabsf(V.players[0].in_fwd - w->p[0].in_fwd) < 0.002f, "the hands at %d ms", at);
             for (int i = 1; i < MAX_CLIENTS; i++) {
                 const PlayerState *a = &w->p[i], *b = &V.players[i];
                 if (!a->active || !b->active) continue;   /* one sample's difference in when they came and went */

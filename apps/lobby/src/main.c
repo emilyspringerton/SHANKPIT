@@ -1594,6 +1594,20 @@ static void phone_iduna_start(void);
 /* Not const: opening the phone syncs the EMPIRE economy into it (lobby_empire_sync writes emp_*,
    including nudging emp_self_cell), so a const parameter was a promise this function cannot keep --
    the Windows build said so with a discarded-qualifier warning at the call site. */
+static int wardrobe_shows(void);      /* hero_you.h: 2 = you are seen in it, 1 = you are in another skin, 0 = not in his city */
+/* the WARDROBE's mirror: him in what the light is on, turning round. The place and the size are in the projection, so that he counts as close by (ink_distance) */
+static void draw_wardrobe_you(int wears) {
+    BigoBodyPose b; memset(&b, 0, sizeof b); b.id = BIGO_BODY_MIRROR; b.now_ms = SDL_GetTicks(); b.scale = 1.0f; b.light = 1.05f; b.framed = 1; b.look = wears;
+    float x = PHONE_PANEL_X1 - 128.0f, y = PHONE_PANEL_Y0 + 44.0f, k = 43.0f, a;
+    static int was = -1; static unsigned since, seen; if (wears != was || b.now_ms - seen > 400u) { was = wears; since = b.now_ms; } seen = b.now_ms;      /* he faces you first */
+    a = -24.0f + (float)(b.now_ms - since) * 0.045f;
+    glColor4f(0.10f, 0.13f, 0.18f, 1.0f); glRectf(PHONE_PANEL_X1 - 244.0f, PHONE_PANEL_Y0 + 14.0f, PHONE_PANEL_X1 - 12.0f, PHONE_PANEL_Y1 - 52.0f);
+    glPushAttrib(GL_ALL_ATTRIB_BITS); glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(GL_TRUE); glClear(GL_DEPTH_BUFFER_BIT);
+    glMatrixMode(GL_PROJECTION); glPushMatrix(); glTranslatef(x, y, 0.0f); glScalef(k, k, 0.1f);
+    glMatrixMode(GL_MODELVIEW); glPushMatrix(); glLoadIdentity(); glRotatef(5.0f, 1, 0, 0); glRotatef(a, 0, 1, 0);
+    bigo_body_draw(BIGO_BODY_YOU, &b);
+    glPopMatrix(); glMatrixMode(GL_PROJECTION); glPopMatrix(); glMatrixMode(GL_MODELVIEW); glPopAttrib();
+}
 static void draw_phone_app(Phone *p) {
     draw_phone_panel_bg(BP_APP_NAMES[p->app]);
     float row_y = PHONE_PANEL_Y1 - 90.0f;
@@ -1659,18 +1673,24 @@ static void draw_phone_app(Phone *p) {
             draw_string(pad_keys("[ENTER] EAT SELECTED"), col_x, row_y - p->cargo_count * row_h - 20.0f, 2.2f);
         }
     } else if (p->app == BP_APP_WARDROBE) {
+        draw_wardrobe_you(p->cursor);
         for (int i = 0; i < BP_COSTUMES; i++) {
             float y = row_y - i * row_h;
             int sel = (i == p->cursor), worn = (i == p->costume);
             char buf[48];
             snprintf(buf, sizeof(buf), "%s%s", BP_COSTUME_NAMES[i], worn ? "  [WORN]" : "");
             glColor3f(sel ? 1.0f : (worn ? 0.55f : 0.6f), sel ? 1.0f : (worn ? 0.95f : 0.72f), sel ? 1.0f : (worn ? 0.55f : 0.82f));
-            draw_string(buf, col_x, y, 2.6f);
+            draw_string(buf, col_x, y, 2.2f);
         }
         char band_buf[64];
         snprintf(band_buf, sizeof(band_buf), "DECORUM: %s (%d)", witness_sim_band_name(witness_ai_player_decorum_band()), witness_ai_player_decorum());
         glColor3f(0.5f, 0.6f, 0.7f);
         draw_string(band_buf, col_x, row_y - BP_COSTUMES * row_h - 20.0f, 2.2f);
+        if (wardrobe_shows() < 2) {
+            glColor3f(1.0f, 0.62f, 0.30f);
+            draw_string(!wardrobe_shows() ? "THEY SHOW IN BIG_O" : "THEY FIT THE BIG O: PICK HIM", col_x, PHONE_PANEL_Y0 + 76.0f, 2.2f);
+            if (wardrobe_shows()) draw_string("IN THE SKINS MENU TO BE SEEN IN THEM", col_x, PHONE_PANEL_Y0 + 54.0f, 2.0f);
+        }
     } else if (p->app == BP_APP_STATUS) {
         char buf[64];
         glColor3f(0.7f, 0.85f, 0.92f);
@@ -6962,7 +6982,7 @@ static void save_skin_selection() {
        which GOLDENBAND rig that mannequin wears, so the built-in list is never rewritten. */
     int imported = (g_selected_imported_skin >= 0 && g_selected_imported_skin < g_imported_skin_count)
                        ? g_selected_imported_skin : -1;
-    fprintf(f, "%d %d\n", clamp_skin_id(g_selected_skin), imported);
+    fprintf(f, "%d %d %d\n", clamp_skin_id(g_selected_skin), imported, g_story_phone.costume);      /* and what THE BIG O has on (the phone's WARDROBE) */
     fclose(f);
 }
 
@@ -6974,7 +6994,8 @@ static void load_skin_selection() {
     }
     int parsed = SKIN_BAT;
     int imported = -1;
-    int got = fscanf(f, "%d %d", &parsed, &imported);
+    int clothes = 0, got = fscanf(f, "%d %d %d", &parsed, &imported, &clothes);
+    g_story_phone.costume = got >= 3 && clothes > 0 && clothes < BP_COSTUMES ? clothes : 0;
     if (got >= 1) {
         g_selected_skin = clamp_skin_id(parsed);
         /* Keep the number even when the set isn't loaded YET: this can run before the kits do, and a
@@ -12113,6 +12134,7 @@ static void draw_player_skin_emiree(PlayerState *p, float draw_pitch, float draw
 }
 
 void draw_weapon_p(PlayerState *p) {
+    ink_gun_sleeve(wardrobe_shows() == 2 ? bigo_wears_sleeve(you_wear()) : NULL);      /* what you put on (the WARDROBE) */
     static int prev_weapon = -1;
     static int prev_shooting = 0;
     static int prev_flag_carrying = 0;
@@ -22653,6 +22675,8 @@ int main(int argc, char* argv[]) {
                                     }
                                     dw_phone_sync();
                                 }
+                            } else if (fx.kind == BP_FX_COSTUME_SET) {
+                                save_skin_selection();      /* he still has it on the next time */
                             } else if (fx.kind == BP_FX_IDUNA_START || fx.kind == BP_FX_IDUNA_POLL) {
                                 /* Same real flow as the legacy menu's LOGIN IDUNA button. */
                                 if (fx.kind == BP_FX_IDUNA_START) phone_iduna_start();
@@ -22667,7 +22691,7 @@ int main(int argc, char* argv[]) {
                         /* Real, live wiring of WARDROBE's own costume selection into the witness_sim
                            player slot (packages/simulation/witness_ai.c's own witness_ai_set_player_
                            costume) -- cheap and idempotent to re-sync every keypress while open. */
-                        witness_ai_set_player_costume(g_story_phone.costume);
+                        witness_ai_set_player_costume(bp_costume_role(g_story_phone.costume));
                         continue;
                     }
                     if (e.key.keysym.sym == SDLK_p) {

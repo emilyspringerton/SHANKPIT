@@ -45,6 +45,8 @@ int main(void) {
     p.weapons_owned |= 2; fx = phone_input(&p, BP_SELECT, 0); CHECK(fx.kind == BP_FX_WEAPON_SWITCH && fx.arg == 1);
     /* wardrobe */
     go(&p, BP_APP_WARDROBE); phone_input(&p, BP_DOWN, 0); phone_input(&p, BP_SELECT, 0); CHECK(p.costume == 1);
+    { Phone w; phone_init(&w); CHECK(w.costume == 0 && bp_costume_role(0) == 0 && bp_costume_role(1) == 0 && bp_costume_role(4) == 3 && bp_costume_role(99) == 0); go(&w, BP_APP_WARDROBE); CHECK(bp_rows(&w) == BP_COSTUMES);
+      for (int i = 0; i < BP_COSTUMES; i++) CHECK(BP_COSTUME_NAMES[i] && BP_COSTUME_NAMES[i][0]); for (int i = 1; i < BP_COSTUMES; i++) phone_input(&w, BP_DOWN, 0); phone_input(&w, BP_SELECT, 0); CHECK(w.costume == BP_COSTUMES - 1); CHECK(phone_input(&w, BP_SELECT, 0).kind == BP_FX_NONE); }
     /* cargo: the BIG_O basic food system's own real "use" half -- eating removes the item, shifts
        the rest down, and hands back a real heal effect derived from food_items.h */
     phone_init(&p); CHECK(phone_cargo_add(&p, FOOD_CHERRY) && phone_cargo_add(&p, FOOD_KEY) && p.cargo_count == 2);

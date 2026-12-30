@@ -668,6 +668,9 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   **BLACK DUCK (2026-12-25)**, STORY's second mission, founder: "one of the lawyer pirates recruits you ... make it somewhat mysterious like the ffxi quests"
   (`docs2/specs/BIGO_BLACK_DUCK.md`, which spoils it): the day after THE BLACK CASE somebody at PLANK LEGAL wants a word, and then noodles, and you are driving. What
   he wants after that the game does not explain. What you carry is in CARGO on your phone (P, or its icon on a tablet). `make test-bigo-counsel`.
+- **Clothes:** WARDROBE on the phone (P) has five things for THE BIG O to wear: his own violet coat, a civilian suit, a lab smock, janitor's overalls and field gear. You see him turn round in
+  each before you put it on; after that he has it on in ARCADE, STORY and SNUGPIT, seen from outside, on his sleeves when you look through his eyes, in the replay of the run, and the next time you
+  play. Only how he looks: nobody treats him differently for it yet. Another skin from the SKINS menu goes over all of it.
 
   **Tigersharks (2026-12-26)**, the founder's model (`docs2/specs/BIGO_TIGERSHARK.md`): a shark on two legs that the enemy scientists made. Every second scientist
   has one at his heels: a bite, claws, and a jump kick with a ring where it comes down; shoot the gills when it goes round you, side on; kill him first and nobody

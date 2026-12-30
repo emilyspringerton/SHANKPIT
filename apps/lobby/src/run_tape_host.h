@@ -34,7 +34,7 @@ static void tape_record_tick(int buttons) {
     h->cam_yaw = cam_yaw; h->cam_pitch = cam_pitch;
     h->zoom = g_cv_ready && !g_cv.fp && (cover_view_on() ? g_cov.base_tp : p->third_person) ? (float)g_cv.arm_milli * 0.001f : 0.0f;
     h->buttons = buttons;
-    h->paused = g_paused;
+    h->paused = g_paused; h->clothes = g_story_phone.costume;
     h->scent_ms = (int)witness_ai_pheromone_cooldown_ms(0, SDL_GetTicks());
     bigo_tape_world(&local_state, &g_bigo, &g_bigo_city, h);
     h->take = h->ult = 0;

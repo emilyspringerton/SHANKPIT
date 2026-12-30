@@ -12,6 +12,9 @@ static int hero_is_tall(const PlayerState *p) {
     return g_bigo_active && p->id == local_state.players[lobby_cv_pid()].id && !p->is_bot && clamp_skin_id(g_selected_skin) == SKIN_BAT && !apoc_on();
 }
 static float you_turn(float from, float to, float k) { float d = to - from; while (d > 180.0f) d -= 360.0f; while (d < -180.0f) d += 360.0f; return from + d * k; }
+/* what he has on: what you put on him in the phone's WARDROBE; in a run being watched, what he had on in it */
+static int you_wear(void) { return g_tape.on ? g_tape.h.clothes : g_story_phone.costume; }
+static int wardrobe_shows(void) { return !g_bigo_active || apoc_on() ? 0 : clamp_skin_id(g_selected_skin) == SKIN_BAT ? 2 : 1; }
 /* where his body faces (degrees, as PlayerState.yaw): the way he looks; with his back to a wall, away from it; over a wall, over it */
 static float you_yaw(const PlayerState *p) {
     static float at; static unsigned ms; const CoverState *c = &p->cover; float want = p->yaw, dt; unsigned now = SDL_GetTicks();
@@ -31,7 +34,7 @@ static void draw_player_skin_you(PlayerState *p, float yaw, float draw_pitch, fl
     const CoverState *c = &p->cover; int dead = p->state == STATE_DEAD, w = p->current_weapon, two = w == WPN_AR || w == WPN_SHOTGUN || w == WPN_SNIPER || w == WPN_MISSILE || w == WPN_HAMMER;
     BigoBodyPose b; memset(&b, 0, sizeof b); b.framed = 1; g_you_up = 0.0f;
     if (c->on && !dead) { float gun_y = EYE_HEIGHT + c->reach[1] - HU(5.05f); if (gun_y > 0.0f) g_you_up = gun_y * out_of(c); }
-    b.id = p->id; b.x = p->x; b.y = p->y; b.z = p->z; b.now_ms = SDL_GetTicks(); b.pitch = draw_pitch; b.dead = dead; b.airborne = !p->on_ground && !dead && !c->on; b.scale = 1.0f; b.light = 0.95f;
+    b.id = p->id; b.x = p->x; b.y = p->y; b.z = p->z; b.now_ms = SDL_GetTicks(); b.pitch = draw_pitch; b.dead = dead; b.airborne = !p->on_ground && !dead && !c->on; b.scale = 1.0f; b.light = 0.95f; b.look = you_wear();
     float a = yaw * 0.0174533f, pr = draw_pitch * 0.0174533f, turn = (p->yaw - yaw) * 0.0174533f, out = c->on ? c->out : 0.0f, grip[3] = { -0.52f, 4.05f, two ? 1.40f : 1.15f }, along[3], up[3];
     along[0] = sinf(turn) * cosf(pr); along[1] = sinf(pr); along[2] = cosf(turn) * cosf(pr);
     float shift[2] = { 0, 0 }, gun = 1.0f;

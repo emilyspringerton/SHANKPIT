@@ -31,6 +31,7 @@ typedef struct {
     int take, ult;                     /* since the last tick: the card taken (1..3), the Ultimate fired (its tier) */
     int paused;                        /* the pause menu was up */
     int scent_ms;                      /* until they can throw scent again */
+    int clothes;                       /* what THE BIG O has on (the phone's WARDROBE) */
 } BigoTapeHands;
 
 /* ---- recording: one at a time ---- */
