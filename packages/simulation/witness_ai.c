@@ -63,7 +63,7 @@ typedef struct {
     unsigned int turn_ms;                                /* bitten to death: gets up again then, as one of them */
     unsigned int run_ms, fright_ms; float run_dx, run_dz;/* runs until then, that way; since when it is its own fright and not somebody else's */
     int buddy1;                                          /* out with: that slot + 1, 0 = nobody */
-    WitnessManOrder order; int burst, bursts, step_side; unsigned int burst_ms, step_ms, swap_ms, fight_ms; float step_x, step_z;      /* The Men in a squad: what he was told; rounds left in this burst, bursts so far; the next one; where he steps to between them */
+    WitnessManOrder order; int burst, bursts, step_side; unsigned int burst_ms, step_ms, swap_ms, fight_ms, idle_ms; float step_x, step_z;      /* The Men in a squad: what he was told; rounds left in this burst, bursts so far; the next one; where he steps to between them */
     CitizenLife life; /* this citizen's own persona/path/spy secret (citizen_life.h) */
     CitizenAvatar avatar; /* its body and wardrobe, derived from that persona (citizen_avatar.h) */
     int men_last_target_pid; /* The Men only (brain.archetype == NPC_ARCHETYPE_THE_MEN): the
@@ -1709,6 +1709,26 @@ static void wai_man_hunt(ServerState *s, WitnessAiCitizen *man, PlayerState *mp,
     mp->in_fwd = 0.95f;
 }
 
+/* Nobody to look for any more (founder 2026-12-30: "they shouldnt really just be standing in the street unless they just lost you"): he looks round
+ * where he is for a few seconds, and then he walks off, away from you. The director takes him out of the world where you do not see it. */
+#define MEN_LOOK_MS 7000u
+#define MEN_GONE_MS 40000u      /* he found no way out: wherever you are not looking will do */
+static void wai_man_leaves(ServerState *s, WitnessAiCitizen *man, PlayerState *mp, unsigned int now_ms) {
+    const PlayerState *h = &s->players[0]; unsigned look = MEN_LOOK_MS + (unsigned)(man->player_id % 5) * 600u;      /* (not all at once) */
+    if (!man->idle_ms) man->idle_ms = now_ms ? now_ms : 1u;
+    man->eyes_ms = man->notice_ms = man->search_ms = man->pin_ms = 0; mp->in_shoot = mp->in_ability2 = 0; mp->crouching = 0;
+    if (now_ms - man->idle_ms < look) { mp->yaw += sinf((float)(now_ms - man->idle_ms) * 0.0011f + (float)man->player_id) * 1.1f; return; }
+    float dx = mp->x - h->x, dz = mp->z - h->z, d = sqrtf(dx * dx + dz * dz); if (d < 0.5f) { dx = 1.0f; dz = 0.0f; d = 1.0f; }
+    mp->yaw = wai_chase_bearing(mp, dx / d * 120.0f, dz / d * 120.0f); mp->in_fwd = 0.6f;
+}
+/* may he be taken out of the world: not before your eyes */
+static int wai_man_unseen(const PlayerState *h, const PlayerState *mp, unsigned int idle_ms, unsigned int now_ms) {
+    float dx = mp->x - h->x, dz = mp->z - h->z, d2 = dx * dx + dz * dz, a = h->yaw * 0.0174533f;
+    if (d2 > 170.0f * 170.0f) return 1;
+    if (d2 < (idle_ms && now_ms - idle_ms > MEN_GONE_MS ? 25.0f * 25.0f : 70.0f * 70.0f)) return 0;
+    return (-sinf(a) * dx - cosf(a) * dz) < 0.3f * sqrtf(d2) || !wai_line_clear(h->x, h->y + HUMANOID_EYES, h->z, mp->x, mp->y + HUMANOID_CHEST, mp->z);
+}
+
 /* two of them do not stand in one place: each gives a little, unless there is a wall */
 static void wai_men_apart(ServerState *s, const WitnessAiCitizen *man, PlayerState *mp) {
     if (man->hide > 1 || !mp->on_ground) return;
@@ -3064,7 +3084,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
         }
 
         if (g_orders_on) mp->in_strafe = 0.0f;
-        if (g_orders_on && g_orders.hunt && hero_live) { wai_man_hunt(s, man, mp, now_ms); if (g_orders.together) wai_men_apart(s, man, mp); continue; }
+        if (g_orders_on && g_orders.hunt && hero_live) { man->idle_ms = 0; wai_man_hunt(s, man, mp, now_ms); if (g_orders.together) wai_men_apart(s, man, mp); continue; }
         if (man->hide) wai_man_unhides(man, mp, now_ms);
 
         int target_ci = -1;
@@ -3085,7 +3105,8 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
             }
         }
 
-        if (target_ci < 0) { mp->in_fwd = 0.0f; man->men_last_target_pid = -1; continue; }
+        if (target_ci < 0) { mp->in_fwd = 0.0f; man->men_last_target_pid = -1; if (g_orders_on && hero_live && !mp->in_vehicle) wai_man_leaves(s, man, mp, now_ms); continue; }
+        man->idle_ms = 0;
 
         /* REFLUX_ACTION_MEN_DISPATCHED -- fired once on the real edge where this Man acquires a
            NEW hunt target (no target before, or a different citizen than last tick), not every
@@ -3411,8 +3432,7 @@ void witness_ai_zombies_tick(ServerState *s, unsigned int now_ms) {
     for (int i = 0; g_orders_on && i < WITNESS_AI_MAX_CITIZENS && nm > want_m; i++) {   /* stood down: out of sight only */
         if (!g_citizens[i].active || g_citizens[i].dead_ms || g_citizens[i].brain.archetype != NPC_ARCHETYPE_THE_MEN) continue;
         PlayerState *mp = &s->players[g_citizens[i].player_id];
-        float dx = mp->x - hero->x, dz = mp->z - hero->z;
-        if (!mp->in_vehicle && dx * dx + dz * dz > 70.0f * 70.0f) { deactivate_managed_player(s, g_citizens[i].player_id); nm--; }
+        if (!mp->in_vehicle && wai_man_unseen(hero, mp, g_citizens[i].idle_ms, now_ms)) { deactivate_managed_player(s, g_citizens[i].player_id); nm--; }
     }
 
     /* zombies on the director's own pace; citizens and The Men on their own 2.5 s clock, so a refilling horde

@@ -200,6 +200,33 @@ static int loses(int n, int hour, int stars) {
     return got;
 }
 
+/* The Men are in the street because of you, or not at all: nobody has called them, none; they have just lost you, they look round and go */
+typedef struct { int before, left, secs, popped, still; } Street;
+static Street street(unsigned seed, int stars) {
+    Street q; memset(&q, 0, sizeof q); char saved[96]; snprintf(saved, sizeof saved, "story 1\nmoney 120\nday 3\nminute %d\n", 23 * 60);
+    begin(seed, saved); t0 = t; g_hp = 200; g_fwd = 0; g_yaw = ME->yaw; walk(J.who_x, J.who_z, 14, 1, 20000, 0);
+    #define SAFE() (ME->health = 100, ME->shield = 100, ME->state = STATE_ALIVE)
+    #define MEN(I) (bigo_run_target_kind(&local_state, I) == 4 && !local_state.players[I].in_vehicle)
+    for (int k = 0; k < 60 * 40; k++) { SAFE(); go(0); int n = 0; for (int i = 1; i < MAX_CLIENTS; i++) n += MEN(i); if (n > q.before && !T.stars) q.before = n; }
+    bigo_story_wanted(&R, ME->x, ME->y, ME->z, stars, t);
+    for (int k = 0; k < 60 * 40; k++) { SAFE(); go(0); }
+    T.heat = 0;      /* and they have lost you */
+    float x[MAX_CLIENTS], z[MAX_CLIENTS], dist[MAX_CLIENTS]; int was[MAX_CLIENTS], still[MAX_CLIENTS]; memset(was, 0, sizeof was); memset(still, 0, sizeof still);
+    for (int k = 0; k < 60 * 90; k++) {
+        SAFE(); go(0); T.heat = 0; int n = 0;
+        for (int i = 1; i < MAX_CLIENTS; i++) {
+            const PlayerState *p = &local_state.players[i]; int is = MEN(i);
+            if (was[i] && !is && p->state != STATE_DEAD && dist[i] < 60.0f) q.popped++;
+            if (is) { still[i] = was[i] && hyp(x[i], z[i], p->x, p->z) < 0.02f ? still[i] + 1 : 0; if (still[i] > q.still) q.still = still[i]; x[i] = p->x; z[i] = p->z; dist[i] = hyp(p->x, p->z, ME->x, ME->z); n++; }
+            was[i] = is;
+        }
+        if (k == 0) q.left = n;
+        if (n) q.secs = k / 60 + 1;
+    }
+    if (say) printf("  seed %u, %d wrenches: %d before; %d when they lost you, gone in %d s, %d before your eyes, stood %d s at most\n", seed, stars, q.before, q.left, q.secs, q.popped, q.still / 60);
+    return q;
+}
+
 /* ---- who notices you: a street, one of the dead so far off, and you: walking by, crouched, firing --------------------------------------------- */
 static int notices(int hour, float far_, int walks, int low, int shot, int away) {
     char saved[96]; snprintf(saved, sizeof saved, "story 1\nmoney 120\nday 2\nminute %d\n", hour * 60);
@@ -248,6 +275,7 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (argc > 1 && !strcmp(argv[1], "stroll")) { for (int k = 0; k < 6; k++) strolls(8, k / 2 == 0 ? 11 : k / 2 == 1 ? 19 : 23, k & 1); return 0; }
+    if (argc > 1 && !strcmp(argv[1], "street")) { say = 1; for (int k = 1; k <= 4; k++) for (int w = 1; w <= 3; w += 2) street((unsigned)k, w); return 0; }
     if (argc > 1 && !strcmp(argv[1], "lose")) { for (int k = 1; k <= 4; k++) loses(8, 11, k); loses(8, 23, 2); return 0; }
     static const struct { int hour; float far_; int walks, low, shot, away, want; const char *say; } q[] = {
         { 10, 20, 1, 0, 0, 0, 0, "by day you walk past" }, { 10, 11, 1, 0, 0, 0, 1, "but not under its nose" }, { 10, 11, 1, 0, 0, 1, 0, "behind its back, you do" }, { 10, 11, 1, 1, 0, 0, 0, "and crouched" }, { 10, 40, 0, 0, 1, 0, 1, "a shot it hears" },
@@ -257,6 +285,12 @@ int main(int argc, char **argv) {
     CHECK(row("day 2, by car", 4, 2, 9, 0, 12) == 4, "by day");
     CHECK(row("day 2, on foot", 4, 2, 9, FOOT, 15) >= 3, "on foot"); CHECK(row("night, by car", 4, 2, 23, 0, 18) >= 3, "even by night");
     CHECK(strolls(4, 11, 0) < 60, "you can be about by day without a gun"); CHECK(loses(4, 11, 1) == 4, "one wrench is lost by walking away from it"); CHECK(loses(4, 11, 2) >= 2, "two take some doing");
+    {   int before = 0, left = 0, late = 0, popped = 0, still = 0;
+        for (int k = 1; k <= 3; k++) { Street a = street((unsigned)k, k == 2 ? 3 : 1); before += a.before; left += a.left; if (a.secs > late) late = a.secs; popped += a.popped; if (a.still > still) still = a.still; }
+        printf("  The Men: %d in the street before anybody called; %d when they lost you, the last gone after %d s; stood %d s at most\n", before, left, late, still / 60);
+        CHECK(before == 0, "none of The Men stands in the street before he is called (%d)", before); CHECK(left > 2, "they had come (%d)", left);
+        CHECK(late < 60 && still < 60 * 16, "they look round and go: the last after %d s, stood %d s at most", late, still / 60); CHECK(!popped, "and not before your eyes (%d)", popped);
+    }
     printf("\n%d checks, %d failures\n", g_checks, g_fail);
     return g_fail != 0;
 }

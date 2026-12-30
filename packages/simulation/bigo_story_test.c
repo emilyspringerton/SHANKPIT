@@ -127,7 +127,7 @@ int main(void) {
     CHECK(R.phase == BIGO_PHASE_PLAY && !R.level && !R.xp && !R.flow, "nothing counts and nobody asks: level %d xp %d", R.level, R.xp);
     CHECK(R.shots[0] + R.shots[1] + R.shots[2] == 0, "no pack fires for you");
     CHECK(day_z <= story_zombies(1, 2) + 1 && day_c >= 5, "by day %d of the dead, %d of the living", day_z, day_c);
-    CHECK(T.stars == 0 && R.men_level == 0 && count(4) <= story_men_idle(1), "nobody is after you: %d stars, %d of The Men on their round", T.stars, count(4));
+    CHECK(T.stars == 0 && R.men_level == 0 && count(4) == 0, "nobody is after you: %d stars, %d of The Men in the street", T.stars, count(4));
     hour(23);
     for (int k = 0; k < 60 * 30; k++) { H->health = 100; H->state = STATE_ALIVE; tick(); }
     CHECK(count(1) > day_z + 5, "by night %d of the dead", count(1));

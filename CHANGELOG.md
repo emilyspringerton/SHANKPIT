@@ -1,5 +1,9 @@
 ## 2026-12-30
 
+- fix(bigo): **The Men are not in the street until somebody has called them.** Founder: "why do the men just randomly stand in the street they shouldnt appear until they appear", "they
+  shouldnt really just be standing in the street unless they just lost you". STORY kept one of them by day and two by night on "their round", and a round was standing still. Now there are
+  none until there is a wrench, and then they drive up. When they have lost you they look round for 7 to 10 seconds, walk off, and are taken away where you do not see it: in
+  `make test-bigo-story-play` the last is gone within half a minute (before, they never went). The outpost on its island keeps its guards.
 - fix(snugpit): **catching a fish no longer closes the game.** Founder: "SNUGPIT crashes when you try to fish". The line that says what you got ("+ BASS") was given a number where it wants
   a word whenever you got exactly one: every fish, and any single shell or lump of clay. The compiler had warned; `-Werror=format` in the Makefile makes that an error. The rod fits
   the smaller hands. Debug views: `SHANKPIT_COZY_AT=7` (the end of the jetty), `SHANKPIT_COZY_FISH=1` (it fishes by itself).

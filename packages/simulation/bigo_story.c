@@ -11,7 +11,7 @@
 #include <string.h>
 
 int story_home_block_x(void); int story_home_block_z(void); int story_home_house(void); int story_first_hour(void); int story_wake_hour(void); int story_sleep_to(int);
-int story_has(int, int, int); int story_secs(int); int story_zombies(int, int); int story_citizens(int); int story_men_idle(int);
+int story_has(int, int, int); int story_secs(int); int story_zombies(int, int); int story_citizens(int);
 int story_crime(int); int story_heat_max(void); int story_nose(int, int); int story_men_eyes(int, int); int story_told_heat(int); int story_shot_excuse_u(void); int story_stars(int); int story_star_at(int); int story_cool(int); int story_cool_after_ms(void); int story_blind_after_ms(void);
 int story_purse(void); int story_fare_cash(int); int story_crate_cash(void); int story_shrine_cash(void); int story_wallet_cash(int); int story_boss_cash(void); int story_bill(int); int story_owned(int);
 int job_count(void); int story_good_price(int); int story_shelf(int, int); int story_shop_sells(int); int story_paint_next(int); int story_guns(void); int story_car_kind(void); int story_car_paint(void); int story_car_near(void); int traffic_parked(void); int street_car_kinds(void); int story_gun_order(int); int story_heal(void);

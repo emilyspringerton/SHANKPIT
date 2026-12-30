@@ -170,7 +170,7 @@ int bigo_public_beams(int);
 int bigo_citizens(void);
 int bigo_zombie_tough_pct(int);
 int bigo_car_soak_pct(void);
-int ride_again_ms(void); int bigo_men_cars(int); int story_citizens(int); int story_men_idle(int); int story_men_eyes(int, int); int story_men_most(int); int squad_blades(int); int story_men_squad(int); int story_men_blades(int); int story_blade_pct(void); int story_car_pct(int); int story_bugs_most(int); int story_bug_nose(void);   /* story_rules.c */
+int ride_again_ms(void); int bigo_men_cars(int); int story_citizens(int); int story_men_eyes(int, int); int story_men_most(int); int squad_blades(int); int story_men_squad(int); int story_men_blades(int); int story_blade_pct(void); int story_car_pct(int); int story_bugs_most(int); int story_bug_nose(void);   /* story_rules.c */
 int rig_hit_cap(void);   /* bigo_rig_rules.c */
 int rig_score(void); int heli_score(void); int heli_hit_cap(void);
 int duck_hit_cap(void);   /* bigo_duck_rules.c */
@@ -1199,7 +1199,7 @@ static void men_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned 
     memset(&o, 0, sizeof o);
     o.citizens = r->story.on ? story_citizens((int)day_night_clock_phase(&s->story_clock)) : bigo_citizens();
     o.men = r->men_on + r->men_due + bigo_rides_aboard(r); o.by_car = by_car && r->men_level > 0 && !guards;   /* nobody replaces the fallen before the next squad */
-    if (r->story.on && !r->men_level) o.men = story_men_idle((int)day_night_clock_phase(&s->story_clock));      /* on their round: the dead are a mess in the street */
+    if (r->story.on && !r->men_level) o.men = 0;      /* nobody has called them: there are none in the street. (Until 2026-12-30 one or two stood there on "their round", story_men_idle.) Whoever has just lost you looks round, and goes: wai_man_leaves */
     if (r->isles.at) { o.citizens = isle_folk(r->isles.kind); if (r->story.on && !r->men_level) o.men = 0; if (o.men < guards) o.men = guards; }      /* out on an island: whoever is at home there */
     o.blind = r->story.on && r->story.blind; o.last_x = r->story.last_x; o.last_z = r->story.last_z;
     int seats = r->men_level > 0 && !o.blind ? bigo_men_cars(r->men_level) - bigo_cars_hunters(r) : 0; if (seats < 0) seats = 0;      /* (and a driver for each car of theirs that is still to come) */
