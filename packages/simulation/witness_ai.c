@@ -2663,12 +2663,19 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
             continue;
         }
 
+        /* right over you, or under you, a storey off: that is not there yet (test-bigo-campus-life, 2026-12-30: it stood on the floor above the vault for ever). If the host knows a
+           way round, by the stairs, it is still on it. And a CLIMBER, who goes straight at you and up what is in between, has the stairs too when you are below it */
+        int storey = 0, down = wai_climbs(z) && hero_p->y < zp->y + 1.5f && (hero_p->y < zp->y - 7.0f || (g_known_ms[z->player_id] && now_ms - g_known_ms[z->player_id] < 200u));      /* (and all the way down: half way it turned round and went up again) */
+        if (wander_mode && targeting_hero && has_target && (down || (!wai_climbs(z) && hdist <= WITNESS_AI_ZOMBIE_MELEE_RANGE && fabsf(hero_p->y - zp->y) >= 7.0f))) {
+            (void)wai_chase_bearing(zp, hdx, hdz); storey = g_way_known;
+        }
+
         /* Chase via the SAME generic accelerate() pipeline story_ai.c's own bots already move
            through -- local_game.h's per-player loop applies p->in_fwd/p->yaw for any active i>0
            player in MODE_STORY, no separate movement system needed here. */
         if (has_target && (z->zstate.mood == ZOMBIE_MOOD_HUNTING || z->zstate.mood == ZOMBIE_MOOD_FRENZIED ||
                            brain.attack) &&
-            hdist > WITNESS_AI_ZOMBIE_MELEE_RANGE) {
+            (hdist > WITNESS_AI_ZOMBIE_MELEE_RANGE || storey)) {
             /* A RUNNER closes faster than a WALKER and a BRUTE lumbers -- the class's own pace
                (move_permille, 1000 = the old single zombie's speed). */
             float class_speed = (float)brain_prof.move_permille / 1000.0f;
@@ -2695,13 +2702,14 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
                 zp->yaw = wai_chase_bearing(zp, hdx, hdz);
                 zp->in_fwd = ((z->zstate.mood == ZOMBIE_MOOD_FRENZIED) ? 1.0f : 0.7f) * class_speed;
             }
+            if (storey && zp->in_fwd < 0.55f * class_speed) zp->in_fwd = 0.55f * class_speed;
             g_known_ms[z->player_id] = g_way_known ? now_ms : 0u;
             if (g_way_known || (!targeting_hero && hdist < 11.0f)) {      /* a runner went round and round whoever stood still, or a doorway, four units off, and never got there: what is not the way it faces goes out of its stride */
                 float nx = sinf(zp->yaw * 0.0174533f), nz = cosf(zp->yaw * 0.0174533f), on = zp->vx * nx + zp->vz * nz, sx = zp->vx - nx * on, sz = zp->vz - nz * on;
                 zp->vx -= sx * 0.35f; zp->vz -= sz * 0.35f; if (on < 0) { zp->vx -= nx * on * 0.35f; zp->vz -= nz * on * 0.35f; }
             }
             if (g_noses_on && targeting_hero && !wai_climbs(z)) { zp->in_fwd *= (float)g_noses.pace_pct * 0.01f; zp->in_strafe *= (float)g_noses.pace_pct * 0.01f; }
-            if (wai_climbs(z) && targeting_hero) { wai_climb(s, z, zp, hero_p, hdx, hdz, now_ms); continue; }
+            if (wai_climbs(z) && targeting_hero && !storey) { wai_climb(s, z, zp, hero_p, hdx, hdz, now_ms); continue; }
             g_wai_breach[z->player_id] = (unsigned char)wai_zombie_breach(s, zp, z->player_id, now_ms);
             if (!g_wai_breach[z->player_id] && zp->anim_override == 1) zp->anim_override = 0;
         } else {

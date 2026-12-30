@@ -117,8 +117,8 @@ static void guards(void) {
 }
 #define HUNT 1
 static void hunted(void) {
-    printf("== they find you ==\n"); static const struct { const char *what; float u, v, y, fu, fv; } AT[6] = { { "the lobby", 300, 160, 0, 208, 300 }, { "the third floor", 336, 122, 42, 312, 210 }, { "the refectory's gallery", 560, 330, 14, 430, 330 }, { "the library's stacks", 130, 350, 14, 208, 416 }, { "the vault", 380, 150, -14, 312, 210 }, { "behind the counter of the union", 580, 482, 0, 420, 480 } };
-    for (int a = 0; a < 6; a++) {
+    printf("== they find you ==\n"); static const struct { const char *what; float u, v, y, fu, fv; } AT[7] = { { "the lobby", 300, 160, 0, 208, 300 }, { "the third floor", 336, 122, 42, 312, 210 }, { "the refectory's gallery", 560, 330, 14, 430, 330 }, { "the library's stacks", 130, 350, 14, 208, 416 }, { "the vault", 380, 150, -14, 312, 210 }, { "behind the counter of the union", 580, 482, 0, 420, 480 }, { "the vault, from the floor over it", 380, 150, -14, 380, 149 } };
+    for (int a = 0; a < 7; a++) {
         if (getenv("ONLY") && atoi(getenv("ONLY")) != a) continue;
         nobody(); memset(&O, 0, sizeof O); clock_to(1200); stand(AT[a].u, AT[a].v, AT[a].y, 0); float x, z; bigo_campus_at(Q, AT[a].fu, AT[a].fv, &x, &z); int zs[HUNT] = { 0 }, alive = 0; for (int k = 0; k < HUNT; k++) { zs[k] = witness_ai_spawn_zombie(&local_state, x + 5.0f * (float)k, G + 1.0f, z, t); alive += zs[k] > 0; }
         CHECK(alive == HUNT, "only %d of them", alive); float best = 1e9f, lx[HUNT], lz[HUNT]; int k = 0, when = 0, lost = 0; R.story.stars = 0; for (int i = 0; i < HUNT; i++) { lx[i] = P(zs[i])->x; lz[i] = P(zs[i])->z; }
