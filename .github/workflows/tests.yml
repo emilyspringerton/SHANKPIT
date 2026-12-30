@@ -169,9 +169,8 @@ jobs:
           # The Men's robot dogs: real servos, physics and trained policies in the real game code, in five kinds of city (ASan+UBSan)
           make check-bigo-hound-rules
           make test-bigo-hounds
-          # a controller in the menus, on the cards and in the shops: what each button is where, the D-pad held, and no jump out of a menu (ASan+UBSan)
+          # a controller in the menus: its rules, regenerated (the test itself needs SDL2, so it runs after Install Dependencies)
           make check-pad-rules
-          make test-pad-menu
           # raptors, once THE DUCK is down: when they come, how a pack hunts, over walls and up houses, in four kinds of city (ASan+UBSan)
           make check-bigo-raptor-rules
           make test-bigo-raptors
@@ -282,6 +281,8 @@ jobs:
           set -euo pipefail
           sudo apt-get install -y libsdl2-dev libgl1-mesa-dev
           make test-android-touch
+          # a controller in the menus, on the cards and in the shops: what each button is where, the D-pad held, and no jump out of a menu (ASan+UBSan)
+          make test-pad-menu
 
       - name: Build Windows Client
         shell: bash
