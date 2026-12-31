@@ -207,6 +207,13 @@ int pad_arrow(int b __attribute__((unused))) {
 }
 
 int pad_key_play(int b __attribute__((unused)), int snug __attribute__((unused))) {
+    if ((b == 2)) {
+    if ((snug == 1)) {
+    return 51;
+    } else {
+    return 0;
+    }
+    } else {
     if ((b == 3)) {
     return pad_code_do();
     } else {
@@ -234,19 +241,20 @@ int pad_key_play(int b __attribute__((unused)), int snug __attribute__((unused))
     } else {
     if ((b == 13)) {
     if ((snug == 1)) {
-    return 0;
+    return 49;
     } else {
     return pad_code_last_gun();
     }
     } else {
     if ((b == 14)) {
     if ((snug == 1)) {
-    return 0;
+    return 50;
     } else {
     return pad_code_next_gun();
     }
     } else {
     return 0;
+    }
     }
     }
     }

@@ -23,7 +23,7 @@ themselves. PlayStation controllers show their own signs.
 | Watching a run | left, right five seconds; down to the buttons, up to the star and the way out | play, or the lit button | off the buttons, then out | LB RB chapters, Y the list of them, X over the quiet, BACK the HUD, the sticks pressed: sound, camera |
 | Key bindings | the rows and columns | rebind | back | X clears, LB RB tabs |
 
-While you play: **D-pad left and right** the last and the next gun (in STORY only those you have), **up** the ultimate (in STORY the case, in SNUGPIT being kind),
+While you play: **D-pad left and right** the last and the next gun (in STORY only those you have; in SNUGPIT, with X, the three things you could say to a neighbour), **up** the ultimate (in STORY the case, in SNUGPIT being kind),
 **down** the scent (in SNUGPIT your bag), **BACK** the phone, **START** the menu, **right stick pressed** first or third person. **Y** does what the words on the
 screen offer, and gets you into a car if they offer nothing; RB is E, and raises the dead. The rest is as it was: sticks, triggers, A jump, B crouch, X reload, LB
 cover, left stick pressed to run.

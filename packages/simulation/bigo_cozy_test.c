@@ -2,11 +2,12 @@
  *
  * Founder 2026-12-28 (docs2/specs/BIGO_COZY.md). What PARENA's numbers promise; then you on the haven through the real local_update: every kind
  * of thing there is to do there, once; weeks of it, played by somebody diligent, to see that the village gets built; what is kept; and that
- * nobody and nothing gets hurt. `./bin/bigo_cozy_test say` tells how the weeks went. */
+ * nobody and nothing gets hurt; and the neighbours, left alone and not. `./bin/bigo_cozy_test say` tells how the weeks went, `say 4` the neighbours'. */
 #include "../common/physics.h"
 #include "rally_rules_host.h"
 #include "local_game.h"
 #include "bigo_run.h"
+#include "bigo_cozy_host.h"
 #include "../world/bigo_lots.h"
 #include "../world/bigo_ground.h"
 #include "../world/bigo_water.h"
@@ -21,7 +22,7 @@ int story_city(void); int bigo_director_kill_memory_ms(void);
 int snug_goods(void); int snug_first_made(void); char *snug_good_name(int); int snug_good_price(int); int snug_recipe(int, int); int snug_try_pct(int, int, int); int snug_fine_pct(int, int, int, int, int); int snug_may_try(int, int); int snug_day_craft(int);
 int snug_rock(int, int); int snug_fish(int, int, int); int snug_tree_gives(int, int); int snug_rock_pct(int, int, int); int snug_sell(int, int, int, int, int); int snug_buys(void); int snug_buy_good(int); int snug_buy_price(int); int snug_want(int, int, int); int snug_thanks(int, int);
 int snug_project_needs(int, int); int snug_project_friends(int); int snug_favourite(int, int); int snug_order_pay(int, int, int); int snug_crop_good(int); int snug_lies(int, int); char *snug_line(int, int); int snug_lines(void); char *snug_folk_name(int);
-static int g_fail, g_checks, g_say;
+static int g_fail, g_checks, g_say, g_awake;      /* g_awake: the neighbours go about their own business. Otherwise they stand where they are, so that a test can find them */
 #define CHECK(c, ...) do { g_checks++; if (!(c)) { printf("FAIL %s:%d  ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); g_fail++; } } while (0)
 
 static CustomLevelData L; static BigoCity C; static BigoRun R; static unsigned t = 1000;
@@ -52,7 +53,7 @@ static void begin(const char *saved) {
     BigoIsle q; CHECK(bigo_cozy_home(&C, &q), "STORY's city has no haven at (0, 0)"); at(q.x, q.z);
     local_state.scene_id = ME->scene_id = SCENE_CUSTOM_LEVEL; ME->in_vehicle = 0; ME->vehicle_type = VEH_NONE; local_state.story_phase = STORY_PHASE_PLAYING; phys_respawn(ME, t);
     witness_ai_reset(5u, t); witness_ai_set_map_hook(map_cb); witness_ai_set_floor_hook(floor_cb); witness_ai_set_route_hook(route_cb); witness_ai_set_kill_memory_ms((unsigned)bigo_director_kill_memory_ms());
-    bigo_run_start(&R, C.seed, t, 0, damage_hook); CHECK(bigo_cozy_start(&R, &local_state, &C, saved, t), "it did not start"); at(ME->x, ME->z);
+    bigo_run_start(&R, C.seed, t, 0, damage_hook); CHECK(bigo_cozy_start(&R, &local_state, &C, saved, t), "it did not start"); Z.minds.still = !g_awake; at(ME->x, ME->z);
     bigo_sea_begin(&R, &C); phys_set_water_hook(bigo_sea_body); phys_set_boat_hook(bigo_sea_boat); phys_set_vessel_hooks(bigo_fleet_door, bigo_fleet_seat, bigo_fleet_step_out, bigo_fleet_hull);
 }
 static void tick(float fwd, float yaw) {
@@ -245,11 +246,85 @@ static void gentle(void) {
 }
 
 /* `say`: tells; `1`, `2`, `3`: a third of it (they do not need each other) */
+/* ---- the neighbours (bigo_cozy_folk.c) ------------------------------------------------------------------------------------------------------------------ */
+int snug_m_trait(int, int); int snug_m_easy(int, int); int snug_m_kind(int); int snug_m_good(int); char *snug_t_name(int); char *snug_t_story(int, int); char *snug_t_did(int, int); char *snug_t_on(int, int); char *snug_t_mad(int); char *snug_t_verb(int, int); char *snug_t_hello(int, int); char *snug_t_hail(int, int); char *snug_t_given(int, int); char *snug_t_mood(int, int); char *snug_t_choice(int); char *snug_t_doing(int, int);
+#define F(I) Z.minds.of[I]
+static void live(int seconds) {      /* the mode itself, without the rest of the city: a day of it takes a moment */
+    for (int k = 0; k < seconds; k++) { for (int j = 0; j < 62; j++) { t += 16; bigo_cozy_tick(&R, &local_state, &C, t, 0.016f); Z.heard = 0; } day_night_clock_tick(&local_state.story_clock, 1); }
+}
+static int clock_is(void) { return day_night_clock_minute_of_day(&local_state.story_clock); }
+static void night_falls(void) { float x, y, z; int m = clock_is(); if (m >= 360 && m < 1200) day_night_clock_tick(&local_state.story_clock, 1200 - m); bigo_cozy_spot(&Z.home, SNUG_SPOT_BED, &x, &y, &z); put(x, y, z, x + 1, z); Z.asleep_ms = t; Z.turned = 0; live(4); }
+static void by_fire(void) { float x, z; bigo_isle_at(&Z.home, 6, -20, &x, &z); put(x, Z.home.pad[0].y, z, x, z + 1); }
+static void stand_by(int i) { Z.words_until = 0; put(Z.folk[i].x + 3.6f, Z.folk[i].y, Z.folk[i].z, Z.folk[i].x, Z.folk[i].z); t += 16; bigo_cozy_tick(&R, &local_state, &C, t, 0.016f); }
+static int e_talk(int i) { stand_by(i); if ((Z.act != SNUG_DO_TALK && Z.act != SNUG_DO_GIVE) || Z.act_k != i) { Z.act = SNUG_DO_TALK; Z.act_k = i; } return bigo_cozy_use(&R, &local_state, t); }
+static int say(int i, int what) {      /* it comes up sooner or later */
+    for (int k = 0; k < 40; k++) { stand_by(i); if (Z.minds.pick_of == 1 + i) for (int q = 0; q < 3; q++) if (Z.minds.pick[q] == what) { t += 16; Z.speaker = 1 + i; Z.words_until = t + 2000u; return bigo_cozy_choose(&R, ME, q, t); } t += 16; e_talk(i); } return 0;
+}
+static int holed(const char *b) { return !b[0] || strchr(b, '*') || strchr(b, '^') || strstr(b, "(null)"); }
+static void folk(void) {
+    static BigoCozy was; static char a[16384], b[16384]; g_awake = 1;
+    {   /* left alone for ten days. You stand by the fire and say nothing */
+        begin(NULL); for (int i = 0; i < SNUG_FOLK; i++) Z.met[i] = 1; int acts[5] = { 0 }, seen[5][SNUG_GOODS] = { { 0 } }, crazes[5] = { 0 }, sea = 0, off = 0, starved[5] = { 0 }, stuck[5] = { 0 }, talks = 0, lines = 0, bad = 0, sang = 0, feasts = 0, inside = 0; unsigned last = 0;
+        for (int d = 0; d < 10; d++) {
+            by_fire(); for (int s = 0; s < 1000 && clock_is() != 90; s++) {
+                live(1); if (Z.minds.heard_ms != last) { last = Z.minds.heard_ms; lines++; if (holed(Z.minds.heard)) { bad++; printf("a hole: %s\n", Z.minds.heard); } if (g_say && d < 2) printf("    %02d:%02d %s\n", clock_is() / 60, clock_is() % 60, Z.minds.heard); }
+                for (int i = 0; i < 5; i++) { acts[i] |= 1 << F(i).act; talks += F(i).phase == SNUG_TALKS; starved[i] += F(i).need[0] >= 1000; stuck[i] += F(i).trips >= 7; sea += Z.folk[i].y < 0.0f; off += hypotf(Z.folk[i].x - Z.home.x, Z.folk[i].z - Z.home.z) > Z.home.reach; inside += Z.folk[i].x != Z.folk[i].x; }
+            }
+            sang += Z.minds.sang == Z.day; feasts += Z.minds.feast == Z.day; for (int i = 0; i < 5; i++) if (!seen[i][F(i).craze]++) crazes[i]++;
+            if (g_say) { printf("  day %d:", Z.day); for (int i = 0; i < 5; i++) printf(" %s %s %d,", snug_t_name(i), snug_good_name(F(i).craze), F(i).mad); printf(" sang %d, soup for all %d, village %s\n", Z.minds.sang == Z.day, Z.minds.feast == Z.day, Z.minds.fad ? snug_good_name(Z.minds.fad - 1) : "-"); }
+            night_falls(); CHECK(Z.day == d + 2, "day %d", Z.day);
+        }
+        for (int i = 0; i < 5; i++) { int n = 0; for (int k = 0; k < 16; k++) n += acts[i] >> k & 1; CHECK(n >= 9, "%s did %d different things in ten days", snug_t_name(i), n); CHECK(crazes[i] >= 2, "%s was mad about the same thing for ten days", snug_t_name(i)); CHECK(starved[i] < 400, "%s is left hungry (%d s)", snug_t_name(i), starved[i]); CHECK(stuck[i] < 200, "%s is stuck (%d s)", snug_t_name(i), stuck[i]); }
+        CHECK(!sea && !off && !inside, "%d s in the sea, %d off the island", sea, off); CHECK(talks > 1500 && lines > 300 && !bad, "%d s of talk, %d lines", talks, lines); CHECK(sang < 10 && feasts < 10, "sang %d, feasts %d: every day is not an occasion", sang, feasts);
+        int lo = 100, hi = 0; for (int i = 0; i < 5; i++) for (int j = 0; j < 5; j++) if (i != j) { if (F(i).likes[j] < lo) lo = F(i).likes[j]; if (F(i).likes[j] > hi) hi = F(i).likes[j]; } CHECK(hi - lo > 40, "all equally fond of each other (%d..%d)", lo, hi);
+        if (g_say) { printf("  in ten days: %d s of talk, %d lines overheard, sang %d, feasts %d, hungry", talks, lines, sang, feasts); for (int i = 0; i < 5; i++) printf(" %d", starved[i]); printf(", stuck"); for (int i = 0; i < 5; i++) printf(" %d", stuck[i]); printf("\n"); }
+    }
+    {   /* everything you can say or do comes up, and does what it says */
+        begin(NULL); by_fire(); live(3); for (int i = 0; i < 5; i++) { Z.met[i] = 1; F(i).bond = 300; F(i).tune = i == 1 ? 0 : 2; F(i).tune_on = 60; F(i).was[0] = SNUG_ACT_WORK; F(i).away = 0; } memset(Z.have, 0, sizeof Z.have); Z.have[62][0] = 2;
+        e_talk(2); { const int was = Z.minds.of[2].bond; Z.speaker = 1; CHECK(!bigo_cozy_choose(&R, ME, 0, t) && !bigo_cozy_choose(&R, ME, 1, t) && !bigo_cozy_choose(&R, ME, 2, t) && Z.minds.of[2].bond == was, "somebody else cut in: nothing is chosen that you cannot see"); Z.speaker = 3; }
+        CHECK(Z.minds.pick_of == 3 && Z.minds.pick[0] && Z.minds.pick[1] && Z.minds.pick[2], "three things to say to Pebble: %d %d %d", Z.minds.pick[0], Z.minds.pick[1], Z.minds.pick[2]); for (int k = 0; k < 3; k++) { bigo_cozy_choice(&Z.minds, k, b, 64); CHECK(!holed(b), "choice %d: %s", k, b); }
+        F(2).mad = 30; F(2).craze = 0; int f = F(2).bond; CHECK(say(2, SNUG_C_GIVE), "nothing to give"); CHECK(bigo_cozy_total(&Z, 62) == 1 && F(2).craze == 62 && F(2).mad >= 58 && F(2).bond > f && strstr(Z.words, "KITE"), "a kite for Pebble: %d left, mad about %s %d: %s", bigo_cozy_total(&Z, 62), snug_good_name(F(2).craze), F(2).mad, Z.words);
+        CHECK(!say(2, SNUG_C_GIVE), "two presents in a day"); CHECK(say(3, SNUG_C_HUM) && Z.minds.tune == 2, "Mabel's tune"); CHECK(say(1, SNUG_C_HUM) && F(1).tune == 2, "Clover did not catch it");
+        f = F(4).bond; F(4).bond_today = 0; CHECK(say(4, SNUG_C_HUG) && F(4).bond > f, "no hug"); live(3); CHECK(!say(4, SNUG_C_HUG), "two hugs in a day"); { int who = 0; for (int j = 1; j < 5; j++) if (F(0).likes[j] < F(0).likes[who ? who : 1]) who = j; if (!who) who = 1; int l = F(0).likes[who]; CHECK(say(0, SNUG_C_WORD) && F(0).likes[who] > l, "a good word for %s", snug_t_name(who)); }
+        F(3).was[0] = SNUG_ACT_WORK; int bowls = Z.minds.soup; CHECK(say(3, SNUG_C_HELP) && Z.minds.soup > bowls, "lending Mabel a hand: %d bowls", Z.minds.soup); CHECK(say(0, SNUG_C_FIVE) && say(0, SNUG_C_HOW) && say(1, SNUG_C_NEWS) && !holed(Z.words), "%s", Z.words);
+        /* and by morning he asks you for it, if you know how to get it */
+        F(0).craze = 1; F(0).mad = 90; F(0).craze_days = 0; night_falls(); CHECK(Z.want[0] == 1 && Z.want_n[0] >= 1, "Barnaby would like %s", snug_good_name(Z.want[0]));
+    }
+    {   /* news goes round, and grows; what you did comes back to you */
+        begin(NULL); by_fire(); live(3); for (int i = 0; i < 5; i++) Z.met[i] = 1; for (int j = 0; j < 5; j++) { Z.folk[j].x += 400; } bigo_cozy_take(&Z, 0, 0); 
+        SnugNews w = { 500, 5, -1, SNUG_V_CAUGHT, 21, 2, 5, 0, 0, 1 }; Z.minds.seq = 501; Z.minds.news[5][0] = w; Z.folk_there = 0; live(1); CHECK(say(4, SNUG_C_TELL), "you cannot tell Fidget"); CHECK(!holed(Z.words), "%s", Z.words);
+        int n[6] = { 0 }, all = 0; by_fire(); for (int s = 0; s < 900 && all < 4; s += 5) { live(5); all = 0; for (int m = 0; m < 5; m++) { for (int k = 0; k < SNUG_NEWS; k++) if (Z.minds.news[m][k].id == 500) n[m] = Z.minds.news[m][k].n; all += n[m] > 0; } }
+        int most = 0; for (int m = 0; m < 5; m++) if (n[m] > most) most = n[m]; CHECK(all >= 4, "it has not gone round: %d %d %d %d %d", n[0], n[1], n[2], n[3], n[4]); CHECK(most > 2, "nobody made more of it"); if (g_say) printf("  your two bass are now %d %d %d %d %d\n", n[0], n[1], n[2], n[3], n[4]);
+        int came = 0; for (int i = 0; i < 5 && !came; i++) for (int k = 0; k < 6 && !came; k++) if (say(i, SNUG_C_NEWS) && strstr(Z.words, "(It was 2 BASS.)")) came = 1; CHECK(came, "nobody tells you your own story"); if (g_say) printf("  %s\n", Z.words);
+    }
+    {   /* out with a friend: he keeps up, and comes along to another island */
+        begin(NULL); by_fire(); live(3); Z.met[2] = 1; F(2).bond = 300; CHECK(say(2, SNUG_C_ALONG) && Z.minds.along == 3, "Pebble does not come along"); float worst = 0, x, z; static const float W[6][2] = { { 10, -14 }, { 30, 0 }, { 24, 8 }, { -20, 10 }, { -28, -6 }, { 0, -16 } };
+        for (int k = 0; k < 6; k++) { bigo_isle_at(&Z.home, W[k][0], W[k][1], &x, &z); put(x, Z.home.pad[0].y, z, x, z - 1); live(8); float d = hypotf(Z.folk[2].x - x, Z.folk[2].z - z); if (d > worst) worst = d; } CHECK(worst < 14.0f, "she is %.0f behind", worst);
+        int a_ = 0, b_ = 0; for (int i = 1; i < 4 && !a_; i++) for (int j = -2; j < 3 && !a_; j++) if (bigo_isle(&C, i, j)) { a_ = i; b_ = j; } const BigoIsle q = *bigo_isle(&C, a_, b_); at(q.x, q.z); put(q.x, bigo_isle_land(&C, q.x, q.z), q.z, q.x, q.z - 1); F(2).bond_today = 0; int f = F(2).bond; for (int k = 0; k < 300; k++) tick(0, 0);
+        CHECK(R.isles.at && hypotf(Z.folk[2].x - ME->x, Z.folk[2].z - ME->z) < 14.0f, "she is not on the other island (%.0f)", hypotf(Z.folk[2].x - ME->x, Z.folk[2].z - ME->z)); CHECK(F(2).bond > f && Z.speaker == 3 && !holed(Z.words), "she has nothing to say about it: %s", Z.words); if (g_say) printf("  %s\n", Z.words); at(Z.home.x, Z.home.z); night_falls(); CHECK(!Z.minds.along, "in the morning she is at home");
+    }
+    {   /* fondness takes days; there are four chapters; he brings you things */
+        begin(NULL); by_fire(); live(3); int days = 0, told = 0, gifts = 0; for (; days < 14 && F(0).bond < 1000; days++) { Z.met[0] = 1; int f = F(0).bond; Z.have[Z.want[0]][0] += Z.want_n[0]; for (int k = 0; k < 12; k++) { F(0).away = 0; e_talk(0); } CHECK(F(0).bond - f <= 95, "%d fonder in a day", F(0).bond - f); told = F(0).told; night_falls(); by_fire(); live(3); } CHECK(days >= 9 && told == 4, "%d days, %d chapters", days, told);
+        for (int i = 0; i < 5; i++) { F(i).bond = 900; F(i).has[1] = 4; Z.met[i] = 1; } for (int d = 0; d < 3; d++) { for (int k = 0; k < 30; k++) { by_fire(); live(20); for (int i = 0; i < 5; i++) gifts += F(i).brought == Z.day; } night_falls(); } CHECK(gifts > 0, "nobody ever brings you anything");
+    }
+    {   /* kept to the word; and a game from before there was any of this keeps its friends */
+        begin(NULL); for (int i = 0; i < 5; i++) { Z.met[i] = 1; Z.hearts[i] = 6; } by_fire(); live(300); int n = bigo_cozy_save(&Z, &local_state.story_clock, a, (int)sizeof a); CHECK(n > 200 && strstr(a, "\nnews "), "%d bytes", n); was = Z; begin(a); int m = bigo_cozy_save(&Z, &local_state.story_clock, b, (int)sizeof b); CHECK(n == m && !memcmp(a, b, (size_t)n), "what is in their heads is not what was (%d, %d)", n, m); CHECK(!memcmp(Z.minds.of[1].likes, was.minds.of[1].likes, sizeof was.minds.of[1].likes) && Z.minds.seq == was.minds.seq, "something is missing");
+        char *cut = strstr(a, "minds "); CHECK(cut != NULL, "no minds in the file"); if (cut) *cut = 0; begin(a); CHECK(Z.minds.alive && F(1).bond >= 250 && Z.hearts[1] == 6, "an old friend is a stranger (%d)", F(1).bond);
+        unsigned h = 41; for (int k = 0; k < 300; k++) { memcpy(a, b, (size_t)m + 1); for (int j = 0; j < 14; j++) { h = h * 1664525u + 1013904223u; a[8 + (h >> 8) % (unsigned)(m - 8)] = (char)(32 + (h >> 24) % 90u); } memset(&R, 0, sizeof R); bigo_run_start(&R, C.seed, t, 0, damage_hook); bigo_cozy_start(&R, &local_state, &C, a, t); live(2); for (int i = 0; i < 5; i++) { e_talk(i); CHECK(F(i).bond >= 0 && F(i).bond <= 1000 && F(i).craze >= 0 && F(i).craze < SNUG_GOODS && Z.folk[i].x == Z.folk[i].x, "a broken neighbour"); } }
+    }
+    {   /* words for all of it, that fit */
+        for (int i = 0; i < 5; i++) { for (int k = 0; k < 4; k++) { CHECK(strlen(snug_t_story(i, k)) > 40 && strlen(snug_t_story(i, k)) < 250, "%s, chapter %d: %d letters", snug_t_name(i), k, (int)strlen(snug_t_story(i, k))); CHECK(snug_t_hello(i, k)[0], "hello"); for (int j = 0; j < k; j++) CHECK(strcmp(snug_t_story(i, k), snug_t_story(i, j)), "a chapter twice"); } for (int j = 0; j < 5; j++) if (i != j) CHECK(strstr(snug_t_on(i, j), " ") != NULL, "%s has nothing to say of %s", snug_t_name(i), snug_t_name(j)); for (int k = 0; k < 15; k++) CHECK(strlen(snug_t_did(i, k)) > 10 && snug_t_doing(i, k)[0], "%s did %d", snug_t_name(i), k); for (int k = 0; k < 7; k++) CHECK(snug_t_mood(i, k)[0], "mood"); CHECK(strchr(snug_t_mad(i), '*') && strchr(snug_t_given(i, 0), '*') && strchr(snug_t_given(i, 1), '*'), "%s does not say what", snug_t_name(i)); }
+        for (int g = 0; g < SNUG_GOODS; g++) { int k = snug_m_kind(g); CHECK(k >= -1 && k < SNUG_KINDS, "%s is of kind %d", snug_good_name(g), k); } for (int k = 0; k < SNUG_KINDS; k++) CHECK(snug_m_kind(snug_m_good(k)) == k, "kind %d", k);
+    }
+    g_awake = 0;
+}
+
 int main(int argc, char **argv) {
     int part = 0; for (int k = 1; k < argc; k++) if (!strcmp(argv[k], "say")) g_say = 1; else part = atoi(argv[k]);
     if (!part || part == 1) { rules(); once(); bench(); }
     if (!part || part == 2) { int built = weeks(42, 1); CHECK(built == SNUG_PROJECTS, "six weeks and the village has %d of %d", built, SNUG_PROJECTS); kept(); int second = weeks(5, 2); CHECK(second <= 3, "everything in five days (%d)", second); }
     if (!part || part == 3) gentle();
+    if (!part || part == 4) folk();
     printf("%s: %d checks, %d failed\n", g_fail ? "FAIL" : "ok", g_checks, g_fail);
     return g_fail != 0;
 }

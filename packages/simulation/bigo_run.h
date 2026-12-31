@@ -501,6 +501,7 @@ int  bigo_cozy_home(const BigoCity *city, BigoIsle *out);                       
 void bigo_cozy_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms, float dt);        /* by bigo_run_tick */
 int  bigo_cozy_use(BigoRun *r, ServerState *s, unsigned now_ms);                                   /* E: 1 if it was for this */
 int  bigo_cozy_kind(BigoRun *r, ServerState *s, unsigned now_ms);                                  /* Q */
+int  bigo_cozy_choose(BigoRun *r, const PlayerState *you, int k, unsigned now_ms);                 /* 1, 2, 3 while a neighbour talks to you (k 0..2): 1 if there was such a thing to say */
 void bigo_cozy_dug(BigoRun *r, unsigned now_ms);                                                   /* by bigo_treasure.c: you have dug it out */
 void bigo_cozy_bag(BigoRun *r, unsigned now_ms);                                                   /* B: opens it, or closes what is open */
 void bigo_cozy_close(BigoRun *r, unsigned now_ms);

@@ -1,3 +1,16 @@
+## 2026-12-31
+
+- feat(bigo): **SNUGPIT's five neighbours have lives of their own.** Founder: "make it really robust", "a lot of different interactions", "emergent behavior", "give them each their own
+  personalities", "Give them some life."
+  - **Seven small rules and no scripts**: needs, things they make and carry, news that grows as it is told, crazes and tunes that go round, fondness for each other, and you.
+    Ten days left alone in the test: about 900 lines overheard, four evenings of singing. In six other villages a craze took hold of everybody by day 3 or 4 in three of them
+    and then broke up; the others stayed split. Best friends differ from village to village.
+  - **Talk with E, answer with 1, 2 or 3** (D-pad left, right and X; or a finger): eleven things to say, three at a time. Presents, hugs, news, a hand with the work, and "come along":
+    then he keeps up with you, and gets into the boat.
+  - They hesitate, change their minds, stare into nothing and give you room, after MISHRI's bots. Your bag has a third page, NEIGHBOURS. What they say to each other stands at the top left.
+  - Saves from before go on as they were. `bigo_cozy_folk.{h,c}`, PARENA `bigo_cozy_mind.prn`, `bigo_cozy_talk.prn`; `make test-bigo-cozy`, `check-bigo-cozy-rules`. `docs2/specs/BIGO_COZY.md`.
+    Seen in the Linux client only; not tried with a controller or a phone, and nobody has listened to the tunes.
+
 ## 2026-12-30
 
 - feat(bigo): **BELOW THE VAULT: a laboratory under the university, four floors of it, and a mission to sneak in.** Founder: "can we add a high security lab mission?", "make a whole lab facility underground",

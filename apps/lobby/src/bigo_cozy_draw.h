@@ -10,4 +10,5 @@ void bigo_cozy_draw_hud(const BigoRun *r, const BigoCity *c, const ServerState *
 /* what of the open menu is at (x, y), 1280x720, y up: 100 + a line of it, 50 + a page, or one of these */
 enum { BIGO_COZY_AT_NOTHING = 0, BIGO_COZY_AT_DO, BIGO_COZY_AT_ALL, BIGO_COZY_AT_CLOSE };
 int  bigo_cozy_menu_at(const BigoRun *r, float x, float y);
+int bigo_cozy_says_at(const BigoRun *r, float x, float y, unsigned now);      /* 1..3: which of the things you could say is there, 0 none */
 #endif

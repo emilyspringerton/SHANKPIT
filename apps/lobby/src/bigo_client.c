@@ -706,6 +706,7 @@ static void draw_dig(const BigoRun *r, unsigned now_ms) {
 int bigo_client_key_at(const BigoRun *r, float x, float y) {
     if (r && r->cozy.on) {
         if (r->phase != BIGO_PHASE_PLAY) return 0; if (bigo_story_prompt_at(x, y, SDL_GetTicks())) return 'e';
+        { const int k = bigo_cozy_says_at(r, x, y, SDL_GetTicks()); if (k) return '0' + k; }      /* what you could say to whoever is talking */
         for (int k = 0; k < 3; k++) if (near_box(x, y, gh_slots_x(3) + (float)k * 54.0f + GH_SLOT * 0.5f, GH_SLOT_Y, GH_SLOT, GH_SLOT, 4.0f, 7.0f)) return "beq"[k];
         return 0;
     }

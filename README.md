@@ -234,11 +234,13 @@ The haven isle off STORY's city with five neighbours, a garden and nobody bad on
 
 - 84 goods: 33 to gather, mine, fish and grow, 51 to make, in ten trades that you get better at. Sell them, send them off on orders, give them away.
 - Six things to build with the neighbours, from a string of lanterns to a balloon. Nothing can be lost and nobody can be hurt.
+- **The neighbours have lives of their own**: needs, work, news that grows as it is told, crazes and tunes that go round, friendships that differ from game to
+  game. Talk with E, answer with 1 2 3; one of them may come along with you. No scripts: seven small rules, `packages/simulation/bigo_cozy_folk.c`.
 - E does what the prompt says, Q the other thing, B the bag. Saved in `var/bigo_cozy.txt`.
 - The game from GF's `cozy` branch and GoblinFoxDragon's trades, on ARCADE's own `bigo_run_tick`: `packages/simulation/bigo_cozy.c`,
   `apps/lobby/src/bigo_cozy_draw.c`, `cozy_host.h`; numbers in PARENA `bigo_cozy_rules.prn`; `make test-bigo-cozy`. All of it: `docs2/specs/BIGO_COZY.md`.
 - **Status:** plays from start to end in the headless test, and the village and its menus were looked at in the real client on Windows by script. **Not yet:** played by
-  hand, balanced for people (money has little to go on once the village is built), translated, or tried on a phone. The test ran without sanitizers.
+  hand, balanced for people (money has little to go on once the village is built), translated, or tried on a phone. The neighbours were looked at in the Linux client only.
 
 ## BIG_O: an arcade roguelike in an endless generated city (2026-12-21)
 

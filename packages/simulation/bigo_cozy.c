@@ -1,5 +1,6 @@
 /* bigo_cozy.c -- see bigo_cozy.h. */
 #include "bigo_run.h"
+#include "bigo_cozy_host.h"
 #include "witness_ai.h"
 #include "../world/bigo_water.h"
 #include "../common/shared_movement.h"
@@ -39,8 +40,8 @@ int bigo_cozy_total(const BigoCozy *c, int g) { return g < 0 || g >= SNUG_GOODS 
 int bigo_cozy_pick(const BigoCozy *c) { return bigo_cozy_total(c, 47) ? 2 : bigo_cozy_total(c, 46) ? 1 : 0; }
 int bigo_cozy_rod(const BigoCozy *c) { return bigo_cozy_total(c, 49) ? 2 : bigo_cozy_total(c, 48) ? 1 : 0; }
 int bigo_cozy_friends(const BigoCozy *c) { int n = 0; for (int i = 0; i < SNUG_FOLK; i++) n += c->hearts[i]; return n; }
-static void take(BigoCozy *c, int g, int n) { int p = n < c->have[g][0] ? n : c->have[g][0]; c->have[g][0] -= p; c->have[g][1] -= n - p; if (c->have[g][1] < 0) c->have[g][1] = 0; }      /* the plain ones first */
-static void come_by(BigoCozy *c, int g, int n, int fine, unsigned now) {
+void bigo_cozy_take(BigoCozy *c, int g, int n) { int p = n < c->have[g][0] ? n : c->have[g][0]; c->have[g][0] -= p; c->have[g][1] -= n - p; if (c->have[g][1] < 0) c->have[g][1] = 0; }      /* the plain ones first */
+void bigo_cozy_come_by(BigoCozy *c, int g, int n, int fine, unsigned now) {
     if (g < 0 || g >= SNUG_GOODS || n <= 0) return;
     int most = 9999; c->have[g][fine != 0] = clampi(c->have[g][fine != 0] + n, 0, most);
     if (c->got == g && c->got_fine == fine && c->got_ms && now - c->got_ms < 1200u) c->got_n += n; else c->got_n = n;
@@ -57,11 +58,11 @@ static int fine_one(BigoRun *r, int k, int hard) {
     BigoCozy *c = &r->cozy; return roll(c, r->seed, 100) < snug_fine_pct(c->skill[k], hard, snug_day_craft(c->day) == k, c->hearts[snug_folk_trade(k)], c->snug);
 }
 static int used(const BigoCozy *c, unsigned id) { for (int k = 0; k < c->used_n; k++) if (c->used[k].id == id) return c->used[k].n; return 0; }
-static void use(BigoCozy *c, unsigned id) {
+void bigo_cozy_spend(BigoCozy *c, unsigned id) {
     for (int k = 0; k < c->used_n; k++) if (c->used[k].id == id) { c->used[k].n++; return; }
     if (c->used_n < SNUG_USED_MAX) { c->used[c->used_n].id = id; c->used[c->used_n++].n = 1; }
 }
-static void says(BigoCozy *c, int who, const char *t, unsigned now) {
+void bigo_cozy_says(BigoCozy *c, int who, const char *t, unsigned now) {
     c->speaker = 1 + who; snprintf(c->words, sizeof c->words, "%s", t); c->words_ms = now ? now : 1u; c->words_until = now + 3600u + 48u * (unsigned)strlen(c->words);
 }
 static void note(BigoCozy *c, int good, const char *t, unsigned now) { snprintf(c->note, sizeof c->note, "%s", t); c->note_good = good; c->note_ms = now ? now : 1u; }
@@ -73,7 +74,7 @@ void bigo_cozy_spot(const BigoIsle *q, int spot, float *x, float *y, float *z) {
     bigo_isle_at(q, at[spot][0], at[spot][1], x, z); *y = q->pad[0].y + at[spot][2];
 }
 void bigo_cozy_bed(const BigoIsle *q, int k, float *x, float *y, float *z) { bigo_isle_at(q, -7.5f + 6.0f * (float)(k & 3), k < 4 ? -30.0f : -37.5f, x, z); *y = q->pad[0].y; }
-static float floor_at(const BigoCity *city, const BigoIsle *q, float x, float z) {
+float bigo_cozy_floor(const BigoCity *city, const BigoIsle *q, float x, float z) {
     if (x > q->jx0 && x < q->jx1 + 2.0f && fabsf(z - q->jz) < q->jwide * 0.5f + 0.5f) return q->jy;
     float y = bigo_isle_land(city, x, z); return bigo_isle_hall(q, x, q->pad[0].y + 1.0f, z) ? q->pad[0].y + 0.3f : y;
 }
@@ -111,7 +112,7 @@ static void settle(BigoRun *r, const BigoCity *city) {
     }
 }
 
-/* ---- the neighbours ---------------------------------------------------------------------------------------------------------------------------- */
+/* ---- the neighbours, standing where they always stood: tests and debug views (minds.still). Otherwise bigo_cozy_folk.c ---------------------------------------------------------------------------------------------------------------------------- */
 static void folk_goes(const BigoIsle *q, int i, int m, int day, float *x, float *z) {
     int hour = m / 40; float turn = (float)((mix((unsigned)(i * 91 + day), (unsigned)hour) >> 3) % 200u) * 0.01f - 1.0f;      /* they move about a little */
     if (late(m)) { float a = 0.9f + 1.02f * (float)i; bigo_isle_at(q, 13.5f * cosf(a), 13.5f * sinf(a), x, z); return; }
@@ -123,12 +124,12 @@ static void folk_goes(const BigoIsle *q, int i, int m, int day, float *x, float 
     default: bigo_isle_at(q, 21.0f + 2.0f * turn, -11.0f, x, z); break;
     }
 }
-static void folk_tick(BigoRun *r, const BigoCity *city, const PlayerState *h, int m, float dt) {
+static void folk_still(BigoRun *r, const BigoCity *city, const PlayerState *h, int m, float dt) {
     static const float SPEED[SNUG_FOLK] = { 5, 10, 7, 7, 10 };
     BigoCozy *c = &r->cozy; const BigoIsle *q = &c->home; float cx, cz, ux, uz, vx, vz; bigo_isle_at(q, 0, 0, &cx, &cz); bigo_isle_at(q, 1, 0, &ux, &uz); bigo_isle_at(q, 0, 1, &vx, &vz); ux -= cx; uz -= cz; vx -= cx; vz -= cz;
     for (int i = 0; i < SNUG_FOLK; i++) {
         float tx, tz, x = c->folk[i].x, z = c->folk[i].z; folk_goes(q, i, m, c->day, &tx, &tz);
-        if (!c->folk_there) { c->folk[i].x = tx; c->folk[i].z = tz; c->folk[i].y = floor_at(city, q, tx, tz); c->folk[i].yaw = 0; continue; }
+        if (!c->folk_there) { c->folk[i].x = tx; c->folk[i].z = tz; c->folk[i].y = bigo_cozy_floor(city, q, tx, tz); c->folk[i].yaw = 0; continue; }
         float near_ = len(h->x - x, h->z - z), gx = tx, gz = tz;
         /* the hall has one side open: through there. The jetty has one end on the land */
         float v = (x - cx) * vx + (z - cz) * vz, tv = (tx - cx) * vx + (tz - cz) * vz; int in = v > 24.0f && fabsf((x - cx) * ux + (z - cz) * uz) < 20.0f;
@@ -145,7 +146,7 @@ static void folk_tick(BigoRun *r, const BigoCity *city, const PlayerState *h, in
         else if (late(m)) c->folk[i].yaw = atan2f(x - cx, z - cz) * DEG;
         else if (i == 0) c->folk[i].yaw = q->jway > 0 ? 0.0f : 180.0f;      /* he fishes */
         c->folk[i].v = step; c->folk[i].step += step; c->folk[i].x = x; c->folk[i].z = z;
-        float y = floor_at(city, q, x, z); c->folk[i].y += (y - c->folk[i].y) * (dt * 14.0f > 1.0f ? 1.0f : dt * 14.0f);
+        float y = bigo_cozy_floor(city, q, x, z); c->folk[i].y += (y - c->folk[i].y) * (dt * 14.0f > 1.0f ? 1.0f : dt * 14.0f);
     }
     c->folk_there = 1;
 }
@@ -155,13 +156,14 @@ static void talk(BigoRun *r, int i, unsigned now) {
     BigoCozy *c = &r->cozy; char b[256], w[64];
     c->heard = 1;
     if (can_give(c, i)) {
-        int g = snug_thanks(i, roll(c, r->seed, 30)), n = snug_thanks_n(g); take(c, c->want[i], c->want_n[i]); c->want_done[i] = 1; c->hearts[i]++; snugger(c, 60);
-        come_by(c, g, n, 0, now); plural(w, sizeof w, n, g); snprintf(b, sizeof b, "%s (%s gives you %s.)", snug_glad(i), snug_folk_name(i), w); says(c, i, b, now); c->heard = 2; c->keep = 1; return;
+        int g = snug_thanks(i, roll(c, r->seed, 30)), n = snug_thanks_n(g); bigo_cozy_take(c, c->want[i], c->want_n[i]); c->want_done[i] = 1; c->hearts[i]++; snugger(c, 60);
+        bigo_cozy_come_by(c, g, n, 0, now); plural(w, sizeof w, n, g); snprintf(b, sizeof b, "%s (%s gives you %s.)", snug_glad(i), snug_folk_name(i), w); bigo_cozy_says(c, i, b, now); bigo_cozy_minds_gave(r, i, c->want[i], c->want_n[i], now); c->heard = 2; c->keep = 1; return;
     }
-    if (!c->met[i]) { c->met[i] = 1; says(c, i, snug_first(i), now); c->keep = 1; return; }
-    if (c->want_done[i]) { says(c, i, roll(c, r->seed, 3) ? snug_line(i, roll(c, r->seed, snug_lines())) : snug_done(i, roll(c, r->seed, 2)), now); return; }
-    if (c->speaker == 1 + i && now - c->words_ms < 12000u && strstr(c->words, snug_asks(i))) { says(c, i, snug_line(i, roll(c, r->seed, snug_lines())), now); return; }      /* he has just said */
-    plural(w, sizeof w, c->want_n[i], c->want[i]); snprintf(b, sizeof b, "%s %s.", snug_asks(i), w); says(c, i, b, now);
+    if (!c->met[i]) { c->met[i] = 1; bigo_cozy_says(c, i, snug_first(i), now); bigo_cozy_minds_met(r, i, now); c->keep = 1; return; }
+    if (bigo_cozy_minds_talk(r, i, now)) return;
+    if (c->want_done[i]) { bigo_cozy_says(c, i, c->minds.still && roll(c, r->seed, 3) ? snug_line(i, roll(c, r->seed, snug_lines())) : snug_done(i, roll(c, r->seed, 2)), now); return; }
+    if (c->speaker == 1 + i && now - c->words_ms < 12000u && strstr(c->words, snug_asks(i))) { bigo_cozy_says(c, i, snug_line(i, roll(c, r->seed, snug_lines())), now); return; }      /* he has just said */
+    plural(w, sizeof w, c->want_n[i], c->want[i]); snprintf(b, sizeof b, "%s %s.", snug_asks(i), w); bigo_cozy_says(c, i, b, now);
 }
 
 /* ---- a new day ------------------------------------------------------------------------------------------------------------------------------------ */
@@ -193,9 +195,9 @@ static void morning(BigoRun *r, ServerState *s, BigoCity *city, unsigned now) {
     for (int k = 0; k < SNUG_BEDS; k++) if (c->bed[k].crop) { if (c->bed[k].wet && c->bed[k].nights < snug_crop_nights(c->bed[k].crop - 1)) c->bed[k].nights++; c->bed[k].wet = wet || c->built >= 5; }
     r->isles.dug_n = c->dug_n = 0;           /* somebody has buried something again; and there is something in the crates */
     city->taken_count = 0; for (int k = 0; k < city->pickup_count; k++) city->pickups[k].taken = 0;
-    wants(r); orders(r, city);
-    if (c->built >= 2) come_by(c, 30, 1, 0, now);
-    if (c->built >= 4) come_by(c, 31, 2, 0, now);
+    wants(r); orders(r, city); bigo_cozy_minds_dawn(r, now);
+    if (c->built >= 2) bigo_cozy_come_by(c, 30, 1, 0, now);
+    if (c->built >= 4) bigo_cozy_come_by(c, 31, 2, 0, now);
     int fav = snug_day_craft(c->day); snprintf(b, sizeof b, fav >= 0 ? "MORNING. DAY %d: A GOOD DAY FOR %s" : "MORNING. DAY %d: A DAY FOR SITTING DOWN", c->day, fav >= 0 ? snug_skill_name(fav) : ""); bigo_run_toast(r, now, b);
     c->heard = 5; c->keep = 1;
 }
@@ -219,6 +221,7 @@ int bigo_cozy_save(const BigoCozy *c, const DayNightClock *clock, char *out, int
     for (int k = 0; k < SNUG_BEDS; k++) if (c->bed[k].crop) W("bed %d %d %d %d\n", k, c->bed[k].crop, c->bed[k].nights, c->bed[k].wet);
     for (int k = 0; k < c->dug_n; k++) W("dug %u\n", c->dug[k]);
     for (int k = 0; k < c->used_n; k++) W("used %u %d\n", c->used[k].id, c->used[k].n);
+    { int m = bigo_cozy_minds_save(c, out + n, size - n); if (m < 0) return 0; n += m; }
     #undef W
     return n;
 }
@@ -226,6 +229,7 @@ static void load(BigoCozy *c, const char *t, int *min, int *weather) {
     int at_built = SNUG_PROJECTS;
     for (const char *p = t; p && *p; p = strchr(p, '\n') ? strchr(p, '\n') + 1 : NULL) {
         int a, b, d, e, f, g; unsigned u;
+        if (bigo_cozy_minds_load(c, p)) continue;
         if (sscanf(p, "day %d", &a) == 1) c->day = clampi(a, 1, 1000000); else if (sscanf(p, "money %d", &a) == 1) c->money = clampi(a, 0, 99999999); else if (sscanf(p, "snug %d", &a) == 1) c->snug = clampi(a, 0, 1000);
         else if (sscanf(p, "minute %d", &a) == 1) *min = clampi(a, 0, 1439); else if (sscanf(p, "weather %d", &a) == 1) *weather = clampi(a, 0, 3); else if (sscanf(p, "dice %u", &u) == 1) c->dice = u;
         else if (sscanf(p, "built %d %d %d %d %d", &a, &b, &d, &e, &f) == 5) { c->built = clampi(a, 0, at_built); c->raising = b != 0 && c->built < at_built; c->put[0] = clampi(d, 0, 999); c->put[1] = clampi(e, 0, 999); c->put[2] = clampi(f, 0, 999); }
@@ -245,6 +249,7 @@ int bigo_cozy_start(BigoRun *r, ServerState *s, const BigoCity *city, const char
     c->has_home = bigo_cozy_home(city, &c->home); if (!c->has_home) return 0;
     c->on = 1;
     if (old) load(c, saved, &min, &weather); else { wants(r); orders(r, city); }
+    if (!c->minds.alive) bigo_cozy_minds_fresh(r);
     for (int k = 0; k < c->dug_n; k++) r->isles.dug[r->isles.dug_n++] = c->dug[k];
     day_night_clock_init(&s->story_clock, r->seed ^ (unsigned)c->day, 0); s->story_clock.start_minute = min; day_night_clock_force_weather(&s->story_clock, (DncWeather)weather);
     r->phase = BIGO_PHASE_PLAY; r->start_ms = r->last_tick_ms = now; r->choice_count = 0; r->ult = 0; r->launcher = 0; memset(r->part, 0, sizeof r->part);
@@ -343,12 +348,12 @@ int bigo_cozy_use(BigoRun *r, ServerState *s, unsigned now) {
     case SNUG_DO_PLANT: c->bed[k].crop = 1 + c->seed_pick; c->bed[k].nights = 0; c->bed[k].wet = 0; c->heard = 1; c->keep = 1; return 1;
     case SNUG_DO_WATER: begin(c, h, SNUG_DO_WATER, k, snug_work_ms(3), now); return 1;
     case SNUG_DO_PICK: {
-        int g = snug_crop_good(c->bed[k].crop - 1); come_by(c, g, snug_bed_gives(c->skill[SNUG_GARDENING], roll(c, r->seed, 100)), fine_one(r, SNUG_GARDENING, 0), now);
+        int g = snug_crop_good(c->bed[k].crop - 1); bigo_cozy_come_by(c, g, snug_bed_gives(c->skill[SNUG_GARDENING], roll(c, r->seed, 100)), fine_one(r, SNUG_GARDENING, 0), now); bigo_cozy_you_did(r, h, SNUG_V_PICKED, g, 1, now);
         learn(r, SNUG_GARDENING, 6 * c->bed[k].crop, 1, now); memset(&c->bed[k], 0, sizeof c->bed[k]); c->heard = 2; c->keep = 1; return 1;
     }
     case SNUG_DO_TAKE: {
-        SnugThing *t = &c->lie[k]; int more = bigo_cozy_total(c, 51) && roll(c, r->seed, 100) < 50; use(c, t->id); t->gone = 1;
-        come_by(c, t->good, 1 + more, t->kind >= 4 && fine_one(r, SNUG_FORAGING, 0), now); if (t->kind == 5 || t->kind == 6 || roll(c, r->seed, 3) == 0) learn(r, SNUG_FORAGING, t->kind == 5 || t->kind == 6 ? 12 : 4, 1, now);
+        SnugThing *t = &c->lie[k]; int more = bigo_cozy_total(c, 51) && roll(c, r->seed, 100) < 50; bigo_cozy_spend(c, t->id); t->gone = 1;
+        bigo_cozy_come_by(c, t->good, 1 + more, t->kind >= 4 && fine_one(r, SNUG_FORAGING, 0), now); if (t->kind) bigo_cozy_you_did(r, h, SNUG_V_FOUND, t->good, 1 + more, now); if (t->kind == 5 || t->kind == 6 || roll(c, r->seed, 3) == 0) learn(r, SNUG_FORAGING, t->kind == 5 || t->kind == 6 ? 12 : 4, 1, now);
         c->heard = 1; return 1;
     }
     case SNUG_DO_TREE: begin(c, h, SNUG_DO_TREE, k, snug_work_ms(0), now); return 1;
@@ -361,7 +366,7 @@ int bigo_cozy_use(BigoRun *r, ServerState *s, unsigned now) {
     case SNUG_DO_PACK: c->line = 0; return 1;
     case SNUG_DO_PULL: {
         int g = c->line_good, hard = snug_fish_hard(g); c->line = 0;
-        if (roll(c, r->seed, 100) < snug_try_pct(c->skill[SNUG_FISHING], hard, bigo_cozy_rod(c))) { come_by(c, g, 1, fine_one(r, SNUG_FISHING, hard), now); learn(r, SNUG_FISHING, hard, 1, now); c->caught_ms = now ? now : 1u; c->heard = 2; }
+        if (roll(c, r->seed, 100) < snug_try_pct(c->skill[SNUG_FISHING], hard, bigo_cozy_rod(c))) { bigo_cozy_come_by(c, g, 1, fine_one(r, SNUG_FISHING, hard), now); bigo_cozy_you_did(r, h, SNUG_V_CAUGHT, g, 1, now); learn(r, SNUG_FISHING, hard, 1, now); c->caught_ms = now ? now : 1u; c->heard = 2; }
         else { learn(r, SNUG_FISHING, hard, 0, now); bigo_run_toast(r, now, "IT GOT AWAY. THERE'S ALWAYS ANOTHER"); c->heard = 3; }
         return 1;
     }
@@ -374,19 +379,19 @@ int bigo_cozy_kind(BigoRun *r, ServerState *s, unsigned now) {
     if (!c->on || r->phase != BIGO_PHASE_PLAY || c->asleep_ms) return 0;
     if (c->kindly == SNUG_KIND_CROP) { c->seed_pick = (c->seed_pick + 1) % snug_crops(); c->heard = 1; return 1; }
     if (c->kindly == SNUG_KIND_KICK) {
-        SnugThing *t = &c->lie[c->kindly_k]; use(c, t->id); t->gone = 1; snugger(c, snug_kick_snug()); bigo_run_toast(r, now, snug_kicked(roll(c, r->seed, 6)));
-        bigo_run_fx(r, BIGO_FX_PICKUP, t->x, t->y + 2.0f, t->z, t->x, t->y + 9.0f, t->z, 2.0f, now, 600u); if (roll(c, r->seed, 2)) come_by(c, 1, 1, 0, now); c->heard = 1; return 1;
+        SnugThing *t = &c->lie[c->kindly_k]; bigo_cozy_spend(c, t->id); t->gone = 1; snugger(c, snug_kick_snug()); bigo_run_toast(r, now, snug_kicked(roll(c, r->seed, 6)));
+        bigo_run_fx(r, BIGO_FX_PICKUP, t->x, t->y + 2.0f, t->z, t->x, t->y + 9.0f, t->z, 2.0f, now, 600u); bigo_cozy_you_did(r, h, SNUG_V_KICKED, 1, 1, now); if (roll(c, r->seed, 2)) bigo_cozy_come_by(c, 1, 1, 0, now); c->heard = 1; return 1;
     }
     if (c->kindly == SNUG_KIND_HUG) {
         const SnugThing *t = &c->tree[c->kindly_k]; if (c->hug_ms && now - c->hug_ms < (unsigned)snug_hug_gap_ms()) { bigo_run_toast(r, now, "GIVE IT A MINUTE. IT'S STILL BLUSHING"); return 1; }
-        c->hug_ms = now ? now : 1u; snugger(c, snug_hug_snug(c->hugs++)); bigo_run_toast(r, now, snug_hugged(roll(c, r->seed, 6))); bigo_run_fx(r, BIGO_FX_PICKUP, t->x, t->y + 4.0f, t->z, h->x, h->y + 9.0f, h->z, 2.0f, now, 800u); c->heard = 2; return 1;
+        c->hug_ms = now ? now : 1u; snugger(c, snug_hug_snug(c->hugs++)); bigo_run_toast(r, now, snug_hugged(roll(c, r->seed, 6))); bigo_run_fx(r, BIGO_FX_PICKUP, t->x, t->y + 4.0f, t->z, h->x, h->y + 9.0f, h->z, 2.0f, now, 800u); bigo_cozy_you_did(r, h, SNUG_V_HUGGED, 0, 1, now); c->heard = 2; return 1;
     }
     return 0;
 }
 /* the X: no crew, no gun */
 void bigo_cozy_dug(BigoRun *r, unsigned now) {
     BigoCozy *c = &r->cozy; if (c->dug_n < 16) c->dug[c->dug_n++] = r->isles.at; int ring = clampi(r->isles.ring, 0, 6), cash = 12 + 9 * ring + roll(c, r->seed, 10); char b[96];
-    come_by(c, roll(c, r->seed, 100) < 20 + 10 * ring ? 18 : 20, 1, 0, now); come_by(c, 32, 1 + (ring > 1), 0, now + 1300u); c->money += cash; c->earned += cash; snugger(c, 40); c->heard = 2; c->keep = 1;
+    bigo_cozy_come_by(c, roll(c, r->seed, 100) < 20 + 10 * ring ? 18 : 20, 1, 0, now); bigo_cozy_come_by(c, 32, 1 + (ring > 1), 0, now + 1300u); c->money += cash; c->earned += cash; snugger(c, 40); bigo_cozy_you_did(r, NULL, SNUG_V_DUG, 0, 1, now); c->heard = 2; c->keep = 1;
     snprintf(b, sizeof b, "SOMEBODY BURIED THIS AND FORGOT: $%d AND A TRINKET", cash); bigo_run_toast(r, now, b);
 }
 
@@ -401,12 +406,12 @@ static void work_tick(BigoRun *r, const PlayerState *h, unsigned now) {
         learn(r, SNUG_GARDENING, 4, 1, now); c->heard = 1; c->keep = 1; return;
     }
     if (what == SNUG_DO_TREE && k < c->trees) {
-        SnugThing *t = &c->tree[k]; int g = snug_tree_gives(t->kind, roll(c, r->seed, 100)); use(c, t->id); t->gone = used(c, t->id) >= snug_node_goes(0);
-        come_by(c, g, 1 + (roll(c, r->seed, 100) < 35 + level(c, SNUG_FORAGING)), fine_one(r, SNUG_FORAGING, 0), now); learn(r, SNUG_FORAGING, 8, 1, now); c->heard = 1; return;
+        SnugThing *t = &c->tree[k]; int g = snug_tree_gives(t->kind, roll(c, r->seed, 100)); bigo_cozy_spend(c, t->id); t->gone = used(c, t->id) >= snug_node_goes(0);
+        bigo_cozy_come_by(c, g, 1 + (roll(c, r->seed, 100) < 35 + level(c, SNUG_FORAGING)), fine_one(r, SNUG_FORAGING, 0), now); learn(r, SNUG_FORAGING, 8, 1, now); c->heard = 1; return;
     }
     if (what == SNUG_DO_STONE && k < c->stones) {
-        SnugThing *t = &c->stone[k]; int hard = snug_rock_hard(t->good), right = roll(c, r->seed, 100) < snug_rock_pct(c->skill[SNUG_MINING], bigo_cozy_pick(c), hard); use(c, t->id); t->gone = used(c, t->id) >= snug_node_goes(1);
-        if (right) come_by(c, t->good, 1 + (roll(c, r->seed, 100) < 20 * bigo_cozy_pick(c)), fine_one(r, SNUG_MINING, hard), now); else come_by(c, 12, 1, 0, now);      /* clay, then */
+        SnugThing *t = &c->stone[k]; int hard = snug_rock_hard(t->good), right = roll(c, r->seed, 100) < snug_rock_pct(c->skill[SNUG_MINING], bigo_cozy_pick(c), hard); bigo_cozy_spend(c, t->id); t->gone = used(c, t->id) >= snug_node_goes(1);
+        if (right) bigo_cozy_come_by(c, t->good, 1 + (roll(c, r->seed, 100) < 20 * bigo_cozy_pick(c)), fine_one(r, SNUG_MINING, hard), now); else bigo_cozy_come_by(c, 12, 1, 0, now);      /* clay, then */
         learn(r, SNUG_MINING, hard, right, now); c->heard = right ? 2 : 1; bigo_run_fx(r, BIGO_FX_PICKUP, t->x, t->y + 1.0f, t->z, t->x, t->y + 6.0f, t->z, 1.6f, now, 450u);
     }
 }
@@ -425,7 +430,8 @@ void bigo_cozy_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now, fl
     {   int m = minute(s), h2 = snug_late_hour() * 60; if (m > h2 && m < snug_wake_hour() * 60 - 1) s->story_clock.minutes -= m - h2; }      /* it stays late until you sleep */
     settle(r, city);
     const int home = c->here == c->home.id && len(h->x - c->home.x, h->z - c->home.z) < c->home.reach;
-    if (c->has_home && len(h->x - c->home.x, h->z - c->home.z) < c->home.reach + 260.0f) folk_tick(r, city, h, minute(s), dt); else c->folk_there = 0;
+    if (!c->minds.still) { if (c->has_home) bigo_cozy_minds_tick(r, city, h, minute(s), dt, now); }
+    else if (c->has_home && len(h->x - c->home.x, h->z - c->home.z) < c->home.reach + 260.0f) folk_still(r, city, h, minute(s), dt); else c->folk_there = 0;
     if (home && !h->in_vehicle) for (int k = 0; k < SNUG_SPOTS; k++) {      /* the bench, the pot and the boards are not boxes of the level: you go round them */
         float x, y, z, d, in = k == SNUG_SPOT_BENCH ? 3.0f : k == SNUG_SPOT_POT ? 2.0f : k == SNUG_SPOT_ORDERS || k == SNUG_SPOT_PLANS ? 1.7f : 0; if (in <= 0) continue;
         bigo_cozy_spot(&c->home, k, &x, &y, &z); d = len(h->x - x, h->z - z); if (d < in && d > 0.01f && fabsf(h->y - y) < 6.0f) { h->x = x + (h->x - x) / d * in; h->z = z + (h->z - z) / d * in; }
@@ -450,16 +456,16 @@ void bigo_cozy_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now, fl
         if (used(c, p->id)) { bigo_city_take(city, k); continue; }
         if (len(p->x - h->x, p->z - h->z) > 4.5f || fabsf(p->y - h->y) > 6.0f) continue;
         static const int HOLDS[8] = { 33, 42, 15, 31, 16, 13, 41, 44 }; int g = p->kind == BIGO_PICKUP_SHRINE ? 32 : p->kind == BIGO_PICKUP_SHIELD ? 20 : HOLDS[roll(c, r->seed, 8)];
-        use(c, p->id); bigo_city_take(city, k); come_by(c, g, p->kind == BIGO_PICKUP_CRATE ? 1 + roll(c, r->seed, 2) : 1, 0, now); c->heard = 2; bigo_run_fx(r, BIGO_FX_PICKUP, p->x, p->y, p->z, p->x, p->y + 9.0f, p->z, 2.0f, now, 500u);
+        bigo_cozy_spend(c, p->id); bigo_city_take(city, k); bigo_cozy_come_by(c, g, p->kind == BIGO_PICKUP_CRATE ? 1 + roll(c, r->seed, 2) : 1, 0, now); c->heard = 2; bigo_run_fx(r, BIGO_FX_PICKUP, p->x, p->y, p->z, p->x, p->y + 9.0f, p->z, 2.0f, now, 500u);
     }
     look(r, s, city);
 }
 
 /* ---- the bench, the pot, the counter, the boards, the bag ---------------------------------------------------------------------------------------------------- */
 static const int BENCH_AT[4] = { SNUG_WOODWORK, SNUG_SMITHING, SNUG_CLOTH, SNUG_JEWELLERY }, POT_AT[2] = { SNUG_COOKING, SNUG_APOTHECARY };
-int bigo_cozy_pages(int menu) { return menu == SNUG_MENU_BENCH ? 4 : menu == SNUG_MENU_POT || menu == SNUG_MENU_COUNTER || menu == SNUG_MENU_BAG ? 2 : 1; }
+int bigo_cozy_pages(int menu) { return menu == SNUG_MENU_BENCH ? 4 : menu == SNUG_MENU_BAG ? 3 : menu == SNUG_MENU_POT || menu == SNUG_MENU_COUNTER ? 2 : 1; }
 const char *bigo_cozy_page_name(const BigoCozy *c, int menu, int page) {
-    (void)c; return menu == SNUG_MENU_BENCH ? snug_skill_name(BENCH_AT[page & 3]) : menu == SNUG_MENU_POT ? snug_skill_name(POT_AT[page & 1]) : menu == SNUG_MENU_COUNTER ? (page ? "BUY" : "SELL") : menu == SNUG_MENU_BAG ? (page ? "TRADES" : "GOODS") : menu == SNUG_MENU_ORDERS ? "ORDERS" : "THE PILE";
+    (void)c; return menu == SNUG_MENU_BENCH ? snug_skill_name(BENCH_AT[page & 3]) : menu == SNUG_MENU_POT ? snug_skill_name(POT_AT[page & 1]) : menu == SNUG_MENU_COUNTER ? (page ? "BUY" : "SELL") : menu == SNUG_MENU_BAG ? (page == 2 ? "NEIGHBOURS" : page ? "TRADES" : "GOODS") : menu == SNUG_MENU_ORDERS ? "ORDERS" : "THE PILE";
 }
 int bigo_cozy_can(const BigoCozy *c, int q) { int n = 999; for (int k = 0; k < 3; k++) { int g = snug_recipe(q, 3 + 2 * k), need = snug_recipe(q, 4 + 2 * k); if (g < 0 || need <= 0) continue; int has = bigo_cozy_total(c, g) / need; if (has < n) n = has; } return n; }
 int bigo_cozy_rows(const BigoCozy *c, SnugRow *out, int max) {
@@ -470,6 +476,7 @@ int bigo_cozy_rows(const BigoCozy *c, SnugRow *out, int max) {
         for (int hard = 0; hard <= 100; hard++) for (int q = 0; q < SNUG_GOODS - SNUG_MADE; q++) if (snug_recipe(q, 0) == trade && snug_recipe(q, 1) == hard) ROW(0, q, !snug_may_try(c->skill[trade], hard));      /* easy ones first; fine: not yet */
     } else if (c->menu == SNUG_MENU_COUNTER && c->page == 1) { if (!c->shop) for (int k = 0; k < snug_buys(); k++) ROW(1, snug_buy_good(k), k); }
     else if (c->menu == SNUG_MENU_COUNTER || (c->menu == SNUG_MENU_BAG && !c->page)) { for (int g = SNUG_GOODS - 1; g >= 0; g--) for (int f = 1; f >= 0; f--) if (c->have[g][f] > 0) ROW(0, g, f); }      /* what is made comes first */
+    else if (c->menu == SNUG_MENU_BAG && c->page == 2) { for (int i = 0; i < SNUG_FOLK; i++) ROW(2, i, !c->met[i]); }
     else if (c->menu == SNUG_MENU_BAG) { for (int k = 0; k < SNUG_SKILLS; k++) ROW(1, k, 0); }
     else if (c->menu == SNUG_MENU_ORDERS) { for (int k = 0; k < SNUG_ORDERS; k++) if (c->order[k].n > 0) ROW(0, k, 0); }
     else if (c->menu == SNUG_MENU_PLANS && c->built < SNUG_PROJECTS && !c->raising) { for (int k = 0; k < 3; k++) if (snug_project_needs(c->built, 2 * k + 1) > 0) ROW(0, k, 0); }
@@ -495,8 +502,8 @@ static int craft(BigoRun *r, ServerState *s, int q, unsigned now) {
     int today = snug_day_craft(c->day) == trade, right = roll(c, r->seed, 100) < snug_try_pct(c->skill[trade], hard, today), m = minute(s), late_ = snug_late_hour() * 60;
     if (m >= snug_wake_hour() * 60 || m + snug_craft_min(hard) < late_) day_night_clock_tick(&s->story_clock, snug_craft_min(hard));      /* it takes a little of the day, and never the night */
     if (!right) { learn(r, trade, hard, 0, now); note(c, -1, "NOT QUITE. EVERYTHING GOES BACK IN THE BOWL", now); return 0; }
-    for (int k = 0; k < 3; k++) if (snug_recipe(q, 3 + 2 * k) >= 0) take(c, snug_recipe(q, 3 + 2 * k), snug_recipe(q, 4 + 2 * k));
-    int fine = fine_one(r, trade, hard), n = snug_recipe(q, 2); come_by(c, g, n, fine, now); c->made += n; learn(r, trade, hard, 1, now); snugger(c, 6); c->keep = 1;
+    for (int k = 0; k < 3; k++) if (snug_recipe(q, 3 + 2 * k) >= 0) bigo_cozy_take(c, snug_recipe(q, 3 + 2 * k), snug_recipe(q, 4 + 2 * k));
+    int fine = fine_one(r, trade, hard), n = snug_recipe(q, 2); bigo_cozy_come_by(c, g, n, fine, now); c->made += n; learn(r, trade, hard, 1, now); bigo_cozy_you_did(r, &s->players[0], SNUG_V_MADE, g, n, now); snugger(c, 6); c->keep = 1;
     if (n > 1) snprintf(b, sizeof b, "%s%d %s", fine ? "FINE WORK: " : "", n, snug_good_name(g)); else snprintf(b, sizeof b, "%s%s", fine ? "FINE WORK: " : "", snug_good_name(g));
     note(c, g, b, now); return 1;
 }
@@ -512,14 +519,14 @@ int bigo_cozy_do(BigoRun *r, ServerState *s, int all, unsigned now) {
         int pay = 0, sold = 0; while (c->have[q.id][q.fine] > 0) { pay += bigo_cozy_price(r, q.id, q.fine); c->have[q.id][q.fine]--; c->sold[q.id]++; sold++; if (!all) break; }
         c->money += pay; c->earned += pay; snprintf(b, sizeof b, sold > 1 ? "%d %s: $%d" : "%d %s: $%d", sold, snug_good_name(q.id), pay); note(c, q.id, b, now); got = 1;
     } else if (c->menu == SNUG_MENU_COUNTER) {
-        int cost = snug_buy_price(q.fine), k = 0; for (; k < (all ? 5 : 1) && c->money >= cost; k++) { c->money -= cost; come_by(c, q.id, 1, 0, now); }
+        int cost = snug_buy_price(q.fine), k = 0; for (; k < (all ? 5 : 1) && c->money >= cost; k++) { c->money -= cost; bigo_cozy_come_by(c, q.id, 1, 0, now); }
         if (!k) note(c, -1, "YOU CANNOT PAY FOR THAT YET", now); else { snprintf(b, sizeof b, "%d %s FOR $%d", k, snug_good_name(q.id), k * cost); note(c, q.id, b, now); got = 1; }
     } else if (c->menu == SNUG_MENU_ORDERS) {
         SnugOrder *o = &c->order[q.id]; if (bigo_cozy_total(c, o->good) < o->n) note(c, o->good, "NOT YET. IT WILL WAIT", now);
-        else { take(c, o->good, o->n); c->money += o->pay; c->earned += o->pay; c->orders_done++; snugger(c, 30); snprintf(b, sizeof b, "OFF IT GOES ON THE NEXT BOAT: $%d", o->pay); note(c, o->good, b, now); memset(o, 0, sizeof *o); got = 1; }
+        else { bigo_cozy_take(c, o->good, o->n); c->money += o->pay; c->earned += o->pay; c->orders_done++; snugger(c, 30); snprintf(b, sizeof b, "OFF IT GOES ON THE NEXT BOAT: $%d", o->pay); note(c, o->good, b, now); bigo_cozy_you_did(r, &s->players[0], SNUG_V_ORDER, o->good, o->n, now); memset(o, 0, sizeof *o); got = 1; }
     } else if (c->menu == SNUG_MENU_PLANS) {
         int g = snug_project_needs(c->built, 2 * q.id), need = snug_project_needs(c->built, 2 * q.id + 1) - c->put[q.id], has = bigo_cozy_total(c, g), give = has < need ? has : need;
-        if (need <= 0) note(c, g, "THERE IS ENOUGH OF THAT", now); else if (give <= 0) note(c, g, "YOU HAVE NONE TO GIVE", now); else { if (!all) give = 1; take(c, g, give); c->put[q.id] += give; snprintf(b, sizeof b, "%d %s ON THE PILE", give, snug_good_name(g)); note(c, g, b, now); snugger(c, 4 * give); got = 1; }
+        if (need <= 0) note(c, g, "THERE IS ENOUGH OF THAT", now); else if (give <= 0) note(c, g, "YOU HAVE NONE TO GIVE", now); else { if (!all) give = 1; bigo_cozy_take(c, g, give); c->put[q.id] += give; snprintf(b, sizeof b, "%d %s ON THE PILE", give, snug_good_name(g)); note(c, g, b, now); snugger(c, 4 * give); got = 1; }
         int full = 1; for (int k = 0; k < 3; k++) full &= c->put[k] >= snug_project_needs(c->built, 2 * k + 1);
         if (full && bigo_cozy_friends(c) < snug_project_friends(c->built)) { note(c, -1, "IT IS ALL HERE. FIDGET WAITS UNTIL THE VILLAGE KNOWS YOU BETTER", now); }
         else if (full) { c->raising = 1; note(c, -1, "THAT IS ALL OF IT. FIDGET WILL BE UP ALL NIGHT", now); }

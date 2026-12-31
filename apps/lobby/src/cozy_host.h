@@ -8,7 +8,7 @@
 #define COZY_FILE "var/bigo_cozy.txt"
 #define COZY_TAP 0x31000000                /* a finger on the open menu, as a key nobody has: + what bigo_cozy_menu_at says */
 static int g_cozy_kept = 1;                /* what is on disk is what there is */
-static int cozy_show(void) { return getenv("SHANKPIT_COZY_FRESH") || getenv("SHANKPIT_COZY_RICH") || getenv("SHANKPIT_COZY_HOUR"); }      /* a debug view: never written over the game you have */
+static int cozy_show(void) { return getenv("SHANKPIT_COZY_FRESH") || getenv("SHANKPIT_COZY_RICH") || getenv("SHANKPIT_COZY_HOUR") || getenv("SHANKPIT_COZY_FRIENDS") || getenv("SHANKPIT_COZY_STILL"); }      /* a debug view: never written over the game you have */
 static int cozy_on(void) { return g_bigo_active && g_bigo.cozy.on; }
 
 static void cozy_keep(void) {
@@ -31,6 +31,8 @@ static int cozy_begin(unsigned now_ms) {
         if (ea && atoi(ea) == SNUG_SPOTS) { const BigoIsle *q = &g_bigo.cozy.home; hero->x = q->jx0 + 2.0f; hero->z = q->jz; hero->y = q->jy + 0.5f; hero->yaw = 90.0f; }      /* =7: the end of the jetty, looking out: to fish */
         if (sp && sscanf(sp, "%f,%f,%f,%f", &x, &y, &z, &yaw) == 4) { hero->x = x; hero->y = y; hero->z = z; hero->yaw = yaw; bigo_city_apply(x, z, 1); }
         if (er) { BigoCozy *c = &g_bigo.cozy; c->built = atoi(er) < 0 ? 0 : atoi(er) > SNUG_PROJECTS ? SNUG_PROJECTS : atoi(er); c->money = 500; for (int g = 0; g < SNUG_GOODS; g++) c->have[g][0] = g < SNUG_MADE ? 12 : 1; for (int k = 0; k < SNUG_SKILLS; k++) c->skill[k] = 300; for (int i = 0; i < SNUG_FOLK; i++) c->met[i] = 1; }
+        g_bigo.cozy.minds.still = getenv("SHANKPIT_COZY_STILL") != NULL;      /* the neighbours stand where they always stood */
+        if (getenv("SHANKPIT_COZY_FRIENDS")) for (int i = 0; i < SNUG_FOLK; i++) { g_bigo.cozy.met[i] = 1; g_bigo.cozy.minds.of[i].bond = atoi(getenv("SHANKPIT_COZY_FRIENDS")); }      /* =0..1000: so fond of you are they */
         if (eh) day_night_clock_tick(&local_state.story_clock, ((atoi(eh) * 60 - day_night_clock_minute_of_day(&local_state.story_clock)) % 1440 + 1440) % 1440);
     }
     hero->current_weapon = wpn_req = WPN_KNIFE; cam_yaw = norm_yaw_deg(hero->yaw); cam_pitch = 0.0f; g_cozy_kept = 0;
@@ -51,6 +53,11 @@ static void cozy_frame(unsigned now_ms) {
     default: break;
     }
     c->heard = 0;
+    {   /* a tune, hummed: seven notes, half steps up from where it begins; and the quieter the further off he is (bigo_cozy_folk.c, hum) */
+        static const char *const TUNE[6] = { "0402457", "7752420", "0077997", "024579c", "c975420", "0303757" }; static const float FROM[6] = { 330, 294, 262, 349, 220, 247 }; static int tune, note_; static unsigned next_; static float vol;
+        if (c->minds.hum > 0 && c->minds.hum <= 6) { if (!tune || c->minds.hum_vol > vol) { tune = c->minds.hum; note_ = 0; next_ = now_ms; vol = c->minds.hum_vol; } c->minds.hum = 0; }
+        if (tune && !g_paused && now_ms >= next_) { const char q = TUNE[tune - 1][note_]; const int up = q >= 'a' ? q - 'a' + 10 : q - '0'; audio_play_tone((int)(FROM[tune - 1] * powf(2.0f, (float)up / 12.0f)), note_ == 6 ? 520 : 230, 0.10f * vol); next_ = now_ms + 260u; if (++note_ > 6) { tune = 0; vol = 0; } }
+    }
     if (getenv("SHANKPIT_COZY_FISH") && !g_paused && g_bigo.phase != BIGO_PHASE_SNUG && (c->act == SNUG_DO_CAST || c->act == SNUG_DO_PULL)) bigo_cozy_use(&g_bigo, &local_state, now_ms);      /* debug: it fishes by itself */
     if (c->speaker && c->words_ms != (unsigned)spoke) { static const int hz[SNUG_FOLK] = { 147, 440, 587, 220, 349 }; spoke = (int)c->words_ms; audio_play_tone(hz[(c->speaker - 1) % SNUG_FOLK], 120, 0.14f); }
     if (c->keep || now_ms - keep_ms > 15000u) { if (c->keep || !g_paused) cozy_keep(); c->keep = 0; keep_ms = now_ms; }
@@ -79,6 +86,7 @@ static int cozy_key(SDL_Keycode k) {
     if (k == SDLK_e) { g_story_e = 1; bigo_cozy_use(&g_bigo, &local_state, now); return 1; }
     if (k == SDLK_q) { bigo_cozy_kind(&g_bigo, &local_state, now); return 1; }
     if (k == SDLK_b) { bigo_cozy_bag(&g_bigo, now); return 1; }
+    { const int s = k >= SDLK_1 && k <= SDLK_3 ? (int)(k - SDLK_1) : k >= SDLK_KP_1 && k <= SDLK_KP_3 ? (int)(k - SDLK_KP_1) : -1; if (s >= 0) { bigo_cozy_choose(&g_bigo, &local_state.players[0], s, now); return 1; } }      /* what you could say */
     return 0;
 }
 /* the menu is up, or another city comes: what you had when you left it */

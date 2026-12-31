@@ -16,6 +16,7 @@
 #define SHANKPIT_BIGO_COZY_H
 #include "../common/protocol.h"
 #include "../world/bigo_isles.h"
+#include "bigo_cozy_folk.h"
 
 #define SNUG_GOODS 84
 #define SNUG_MADE 33                /* the first that is made: good SNUG_MADE + r comes of recipe r */
@@ -72,6 +73,7 @@ typedef struct {
     int sitting; unsigned hug_ms, second_ms, minute_ms;
     int shop;                                   /* you stand in a shop of the city's */
     struct { float x, y, z, yaw, step, v; } folk[SNUG_FOLK]; int folk_there;
+    SnugMinds minds;                            /* bigo_cozy_folk.h: what they want, know and like, and what you could say to them */
     int speaker; char words[256]; unsigned words_ms, words_until;                 /* somebody says so. speaker: 1 + who */
     int got, got_n, got_fine; unsigned got_ms;                                    /* the last thing you came by */
     /* what is open */
