@@ -13,7 +13,7 @@ or on a real graphics card by whoever wrote this.
 
 | House | Storeys | What is in it |
 | --- | --- | --- |
-| THE HELIX | 9 and the vault | The big one, behind a lake with a bridge. An atrium up all of it with a DNA helix that turns, in an aquarium as high as the house; two banks of four glass lifts. LOBBY, GALLERY, LABORATORIES, LECTURES, FACULTY, GAMING LOUNGE, THE RING (an accelerator), SKY ROOM, GLASS ROOM |
+| THE HELIX | 9, the vault, and four under it (`BIGO_BELOW_THE_VAULT.md`) | The big one, behind a lake with a bridge. An atrium up all of it with a DNA helix that turns, in an aquarium as high as the house; two banks of four glass lifts. LOBBY, GALLERY, LABORATORIES, LECTURES, FACULTY, GAMING LOUNGE, THE RING (an accelerator), SKY ROOM, GLASS ROOM |
 | THE LIBRARY | 3 | Reading room with a globe, stacks round a well, rare books |
 | THE REFECTORY | 2 | Long tables under a roof of beams, five counters, a bar on the gallery |
 | THE HALL OF LIFE | 2 | A forest and a sea two storeys high with a glass tunnel through it; tea in the trees |
@@ -80,7 +80,7 @@ through the doors and up the stairs: under half a minute from the lawn to the th
 - **Numbers and names:** `bigo_campus_rules.prn`, `bigo_campus_folk_rules.prn`; `scripts/gen_bigo_campus_rules.sh`.
 - `packages/world/bigo_campus.{h,c}`: where it lies, its boxes. An engine level has 2,048 at most, so only the storey you are on has furniture and
   breaking glass; the ones over and under it have walls, every one below you a floor, stairs and its outer walls. It is built again when you
-  change storeys. `bigo_campus_nav.c`: 44,828 nodes, a field of distances to one of them, `bigo_campus_route`.
+  change storeys. `bigo_campus_nav.c`: 49,948 nodes, a field of distances to one of them, `bigo_campus_route`.
 - `packages/simulation/bigo_barista.{h,c}`, `apps/lobby/src/barista_mesh.c`, `barista_draw.h`: the robot; `barista` in `BigoRun`.
 - `packages/simulation/bigo_campus_life.{h,c}`: people, lifts, counters, gold; `campus` in `BigoRun`.
 - `apps/lobby/src/campus_{art,mesh,front}.c`, `campus_draw.h`: 130,000 to 330,000 triangles in vertex buffers where there are any

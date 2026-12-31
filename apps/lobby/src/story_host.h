@@ -46,7 +46,7 @@ static void story_begin(unsigned now_ms) {
         if (ec) g_bigo.story.money = atoi(ec);
         if (eh) { g_bigo.story.heat = atoi(eh); g_bigo.story.seen_ms = now_ms; g_bigo.story.last_x = hero->x; g_bigo.story.last_y = hero->y; g_bigo.story.last_z = hero->z; }
     }
-    if (g_bigo.story.job.next > BIGO_COUNSEL_JOB) {      /* what he wrote is still there, and read */
+    if (g_bigo.story.job.done >> BIGO_COUNSEL_JOB & 1u) {      /* what he wrote is still there, and read */
         Phone *p = &g_story_phone; int have = 0; for (int k = 0; k < p->message_count; k++) have |= p->messages[k] == PHONE_MSG_GUNN || p->messages[k] == PHONE_MSG_GUNN_PAID;
         if (!have && p->message_count < BP_MAX_MESSAGES) p->messages[p->message_count++] = PHONE_MSG_GUNN;
     }

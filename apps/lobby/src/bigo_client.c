@@ -1080,7 +1080,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
     int why = bigo_run_raise_check(r, s, &rise);
     if (r->isles.on_x && r->phase == BIGO_PHASE_PLAY) { draw_dig(r, now_ms); hammer = 0; }
     const char *campus_say = bigo_campus_prompt(r, s, now_ms); if (campus_say && !(r->story.on && r->story.at != BIGO_AT_NOWHERE)) { g_campus_at = SDL_GetTicks() | 1u; bigo_story_prompt(campus_say, now_ms); bigo_campus_draw_counter(r, bigo_client_touch ? 300.0f : 214.0f, now_ms); hammer = 0; }
-    bigo_barista_draw_line(r, bigo_client_touch ? 306.0f : 220.0f); bigo_campus_draw_panel(r, now_ms); if (c && !campus_say && !r->barista.at) bigo_campus_draw_plate(r, s, c, bigo_client_touch ? 330.0f : 250.0f, now_ms);
+    bigo_barista_draw_line(r, bigo_client_touch ? 306.0f : 220.0f); bigo_campus_draw_panel(r, now_ms); bigo_lab_draw_hud(r, hero, now_ms); if (c && !campus_say && !r->barista.at) bigo_campus_draw_plate(r, s, c, bigo_client_touch ? 330.0f : 250.0f, now_ms);
     if (hammer) draw_raise(r, why, rise);
     if (r->phase == BIGO_PHASE_PLAY && r->launcher && hero->current_weapon == WPN_MISSILE && !hero->in_vehicle && hero->state != STATE_DEAD) {   /* the jets' tank, beside the crosshair; the mark is where Pharah's would end */
         float left = bigo_run_jet_left(r), low = left < 0.2f ? 1.0f : 0.0f;

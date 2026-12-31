@@ -219,7 +219,7 @@ static const TapeField STORY[] = {
     I(on), I(day), I(money), I(money_plus), MS(money_ms), I(owns), I(heat), I(stars), MS(star_ms), I(blind), PUT(last_x), PUT(last_z),
     I(at), I(sign), I(open), I(what), INTS(shelf, BIGO_SHELF), I(no_ms_good), MS(no_ms), I(car), I(fares), I(deaths), I(did),
     I(job.next), I(job.on), I(job.state), I(job.say), I(job.say_n), MS(job.say_ms), MS(job.ask_ms), MS(job.flash_ms), MS(job.open_ms), MS(job.end_ms), I(job.end), I(job.end_job), I(job.end_pay),
-    I(job.who), PUT(job.way_x), PUT(job.way_z), I(job.way_side),
+    I(lab), I(job.who), PUT(job.way_x), PUT(job.way_z), I(job.way_side),
     I(counsel.open), I(counsel.stage), I(counsel.shown), I(counsel.had), MS(counsel.shell_ms), MS(counsel.paid_ms), MS(counsel.shot_ms),
     AT(counsel.him.wx), AT(counsel.him.wy), AT(counsel.him.wz), ANG(counsel.him.yaw), I(counsel.him.foe),
     HIM("him_look", sex_bias, TAPE_I32, 8), HIM("him_coat", coat, TAPE_U8, 3), HIM("him_pants", pants, TAPE_U8, 3), HIM("him_accent", accent, TAPE_U8, 3), HIM("him_dress", tone, TAPE_I32, 8),

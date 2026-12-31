@@ -19,7 +19,7 @@ int bigo_job_case(const BigoRun *r) { return r->story.on && r->story.job.on; }
 const char *bigo_job_todo(const BigoRun *r, const char **title) {
     const BigoJob *j = &r->story.job;
     if (!r->story.on || j->state < 0 || j->next >= job_count()) return NULL;
-    *title = j->on || (r->story.counsel.open && j->state > 0) ? job_name(j->next) : NULL;
+    *title = j->on || r->story.lab || (r->story.counsel.open && j->state > 0) ? job_name(j->next) : NULL;
     return job_goal(j->next, j->state);
 }
 
@@ -43,7 +43,7 @@ void bigo_job_draw_world(const BigoRun *r, const BigoCity *c, unsigned now_ms) {
         }
     }
     int shell = r->story.counsel.open && r->story.counsel.stage == BIGO_GUNN_SHELL; const float *ink = shell ? bigo_counsel_ink : INK;
-    if (j->on || shell) {
+    if ((j->on && !r->lab.depth) || shell) {
         float dx = r->hx - j->door_x, dz = r->hz - j->door_z, far_ = (sqrtf(dx * dx + dz * dz) - 14.0f) / 30.0f; far_ = far_ < 0 ? 0 : far_ > 1 ? 1 : far_;      /* and none of it when you are there */
         bigo_mark_ring(j->door_x, j->door_y, j->door_z, 4.0f, 2.5f, ink, 0.25f + 0.50f * far_, turn);
         if (far_ > 0) bigo_mark_column(j->door_x, j->door_y + 13.0f, j->door_z, 1.4f, 170.0f, ink, 0.36f * far_);
@@ -59,6 +59,7 @@ void bigo_job_draw_map(const BigoRun *r, const BigoCity *c, unsigned now_ms) {
         float px[BIGO_TAXI_WAY], pz[BIGO_TAXI_WAY]; int n = c && c->built ? bigo_taxi_way(c, r->hx, r->hz, r->taxi.at_wheel ? r->taxi.yaw : 999.0f, j->way_x, j->way_z, px, pz, BIGO_TAXI_WAY, NULL) : 0;
         gh_map_way(px, pz, n, 7.0f, 0, 0, 0); gh_map_way(px, pz, n, 4.0f, INK[0], INK[1], INK[2]);
         gh_map_dot(j->door_x, j->door_z, 6.0f + beat, INK[0], INK[1], INK[2], 1); gh_map_dot(j->door_x, j->door_z, 2.6f, 1, 1, 1, 1);
+    } else if (r->story.lab) { float x, y, z; if (bigo_lab_where(r, c, &x, &y, &z)) { gh_map_dot(x, z, 6.0f + beat, INK[0], INK[1], INK[2], 1); gh_map_dot(x, z, 2.6f, 1, 1, 1, 1); }
     } else if (j->state == 0 && j->who) { gh_map_dot(j->who_x, j->who_z, 6.0f + beat, INK[0], INK[1], INK[2], 1); gh_map_dot(j->who_x, j->who_z, 2.6f, 1, 1, 1, 1); }
 }
 
@@ -68,7 +69,9 @@ void bigo_job_draw_hud(const BigoRun *r, const BigoCity *c, const GLdouble mv[16
     if (r->story.counsel.open) bigo_counsel_draw_hud(r, c, mv, pr, now_ms);
     else if (r->phase == BIGO_PHASE_PLAY && !r->taxi.riding) {
         float far_ = sqrtf((r->hx - j->who_x) * (r->hx - j->who_x) + (r->hz - j->who_z) * (r->hz - j->who_z));      /* (from farther off she is only a dot on the map) */
-        if (j->on && (r->hx - j->door_x) * (r->hx - j->door_x) + (r->hz - j->door_z) * (r->hz - j->door_z) > 14.0f * 14.0f) bigo_mark_way(c, mv, pr, r->hx, r->hz, r->taxi.at_wheel ? r->taxi.yaw : 999.0f, j->way_x, j->door_y + 12.0f, j->way_z, INK, now_ms);
+        float lx, ly, lz; int lab = r->story.lab && (!j->on || r->lab.depth) && bigo_lab_where(r, c, &lx, &ly, &lz);
+        if (lab) { if (hypotf(r->hx - lx, r->hz - lz) > 9.0f) bigo_mark_way(c, mv, pr, r->hx, r->hz, 999.0f, lx, ly, lz, INK, now_ms); }
+        else if (j->on && (r->hx - j->door_x) * (r->hx - j->door_x) + (r->hz - j->door_z) * (r->hz - j->door_z) > 14.0f * 14.0f) bigo_mark_way(c, mv, pr, r->hx, r->hz, r->taxi.at_wheel ? r->taxi.yaw : 999.0f, j->way_x, j->door_y + 12.0f, j->way_z, INK, now_ms);
         else if (!j->on && j->state == 0 && j->who && far_ > 26.0f && far_ < 170.0f) bigo_mark_way(c, mv, pr, r->hx, r->hz, 999.0f, j->who_x, j->who_y + 14.0f, j->who_z, INK, now_ms);
     }
     /* you looked: everything goes white, and comes back */

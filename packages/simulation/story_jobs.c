@@ -6,10 +6,13 @@
 #include <math.h>
 
 int job_count();
+int job_order(int);
 char * job_name(int);
 int job_num(int, int);
 char * job_goal(int, int);
 char * job_say(int);
+int lab_line(int);
+int lab_lines(int);
 int job_who(int);
 char * job_who_name(int);
 int job_talk_u();
@@ -29,7 +32,23 @@ int shell_again_ms();
 int shell_crowd();
 
 int job_count(void) {
+    return 3;
+}
+
+int job_order(int k __attribute__((unused))) {
+    if ((k == 0)) {
+    return 0;
+    } else {
+    if ((k == 1)) {
     return 2;
+    } else {
+    if ((k == 2)) {
+    return 1;
+    } else {
+    return 3;
+    }
+    }
+    }
 }
 
 char * job_name(int j __attribute__((unused))) {
@@ -39,7 +58,11 @@ char * job_name(int j __attribute__((unused))) {
     if ((j == 1)) {
     return "BLACK DUCK";
     } else {
+    if ((j == 2)) {
+    return "BELOW THE VAULT";
+    } else {
     return "";
+    }
     }
     }
 }
@@ -100,7 +123,63 @@ int job_num(int j __attribute__((unused)), int what __attribute__((unused))) {
     }
     }
     } else {
+    if ((j == 2)) {
+    if ((what == 0)) {
+    return 27;
+    } else {
+    if ((what == 1)) {
+    return 4;
+    } else {
+    if ((what == 2)) {
+    return 37;
+    } else {
+    if ((what == 3)) {
+    return 1;
+    } else {
+    if ((what == 4)) {
+    return 45;
+    } else {
+    if ((what == 5)) {
     return 0;
+    } else {
+    if ((what == 6)) {
+    return 6;
+    } else {
+    if ((what == 7)) {
+    return 38;
+    } else {
+    if ((what == 8)) {
+    return 3;
+    } else {
+    if ((what == 9)) {
+    return 2500;
+    } else {
+    if ((what == 10)) {
+    return 41;
+    } else {
+    if ((what == 11)) {
+    return 2;
+    } else {
+    if ((what == 12)) {
+    return 4;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    return 0;
+    }
     }
 }
 
@@ -167,7 +246,51 @@ char * job_goal(int j __attribute__((unused)), int state __attribute__((unused))
     }
     }
     } else {
+    if ((j == 2)) {
+    if ((state == 0)) {
+    return "SOMEBODY IS WAITING FOR YOU";
+    } else {
+    if ((state == 1)) {
+    return "TAKE THE BOX TO THE DOOR";
+    } else {
+    if ((state == 2)) {
+    return "LOSE THE MEN FIRST";
+    } else {
+    if ((state == 3)) {
+    return "KNOCK";
+    } else {
+    if ((state == 4)) {
+    return "FIND A PASS IN LABORATORIES";
+    } else {
+    if ((state == 5)) {
+    return "GO DOWN THROUGH THE VAULT";
+    } else {
+    if ((state == 6)) {
+    return "GET THE PASS ON B3";
+    } else {
+    if ((state == 7)) {
+    return "GET THE PASS ON B4";
+    } else {
+    if ((state == 8)) {
+    return "GET THE BOX FROM B5";
+    } else {
+    if ((state == 9)) {
+    return "GET OUT OF THE UNIVERSITY";
+    } else {
     return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
+    return "";
+    }
     }
     }
 }
@@ -254,7 +377,71 @@ char * job_say(int i __attribute__((unused))) {
     if ((i == 26)) {
     return "YOU HAVE TO FIGURE IT OUT.";
     } else {
+    if ((i == 27)) {
+    return "THE UNIVERSITY HAS A VAULT.";
+    } else {
+    if ((i == 28)) {
+    return "THE FLOOR OF IT IS SOMEBODY'S CEILING.";
+    } else {
+    if ((i == 29)) {
+    return "IN THE LAST ROOM THERE IS A BOX. IT IS COLD. BRING IT.";
+    } else {
+    if ((i == 30)) {
+    return "DRESS LIKE YOU WORK THERE.";
+    } else {
+    if ((i == 31)) {
+    return "THAT IS NOT MY NAME ON IT. GOOD.";
+    } else {
+    if ((i == 32)) {
+    return "THEY COUNT WHO GOES DOWN.";
+    } else {
+    if ((i == 33)) {
+    return "NOBODY COUNTS WHO COMES UP.";
+    } else {
+    if ((i == 34)) {
+    return "IT'S WARM.";
+    } else {
+    if ((i == 35)) {
+    return "SHE SAID COLD.";
+    } else {
+    if ((i == 36)) {
+    return "ONE BOX SHORT. CLOSE THE STAIRS.";
+    } else {
+    if ((i == 37)) {
+    return "YOU ARE NOT ON THE LIST. YOU ARE ON THE OTHER LIST.";
+    } else {
+    if ((i == 38)) {
+    return "IT IS WARM.";
+    } else {
+    if ((i == 39)) {
+    return "THEN IT HAS NOTICED YOU.";
+    } else {
+    if ((i == 40)) {
+    return "THERE IS NO FLOOR UNDER THE VAULT.";
+    } else {
+    if ((i == 41)) {
+    return "THERE'S NOTHING IN IT.";
+    } else {
+    if ((i == 42)) {
+    return "IT'S STILL WARM.";
+    } else {
     return "";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }
@@ -284,7 +471,98 @@ char * job_say(int i __attribute__((unused))) {
     }
 }
 
+int lab_line(int when __attribute__((unused))) {
+    if ((when == 0)) {
+    return 31;
+    } else {
+    if ((when == 1)) {
+    return 32;
+    } else {
+    if ((when == 2)) {
+    return 34;
+    } else {
+    if ((when == 3)) {
+    return 36;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+}
+
+int lab_lines(int when __attribute__((unused))) {
+    if ((when == 0)) {
+    return 1;
+    } else {
+    if ((when == 1)) {
+    return 2;
+    } else {
+    if ((when == 2)) {
+    return 2;
+    } else {
+    if ((when == 3)) {
+    return 1;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+}
+
 int job_who(int i __attribute__((unused))) {
+    if ((i > 26)) {
+    if ((i == 31)) {
+    return 1;
+    } else {
+    if ((i == 32)) {
+    return 1;
+    } else {
+    if ((i == 33)) {
+    return 1;
+    } else {
+    if ((i == 34)) {
+    return 1;
+    } else {
+    if ((i == 35)) {
+    return 1;
+    } else {
+    if ((i == 36)) {
+    return 2;
+    } else {
+    if ((i == 37)) {
+    return 2;
+    } else {
+    if ((i == 38)) {
+    return 3;
+    } else {
+    if ((i == 39)) {
+    return 3;
+    } else {
+    if ((i == 40)) {
+    return 3;
+    } else {
+    if ((i == 41)) {
+    return 1;
+    } else {
+    if ((i == 42)) {
+    return 1;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
     if ((i > 12)) {
     return 4;
     } else {
@@ -319,6 +597,7 @@ int job_who(int i __attribute__((unused))) {
     return 2;
     } else {
     return 0;
+    }
     }
     }
     }

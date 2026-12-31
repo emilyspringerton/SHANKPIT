@@ -5613,6 +5613,14 @@ static void bigo_frame(unsigned now_ms) {
     int shots_were = g_bigo.men_shots, crashes_were = g_bigo.cars.crashes, wrecks_were = g_bigo.cars.wrecked;
     if (!bigo_run_paused(&g_bigo)) bigo_projectiles_meet_cars(now_ms);
     int packs_were = g_bigo.packs_taken;
+    {   /* the lab's: a door slides, somebody has begun to look at you, they know, you have a pass */
+        static int raised, by; static unsigned passes; static float seal[CAMPUS_SEALS]; const BigoLab *l = &g_bigo.lab;
+        if (l->raised > raised) { audio_play_tone(880, 260, 0.30f); audio_play_tone(622, 520, 0.26f); } raised = l->raised;
+        if (l->by && !by) audio_play_tone(l->by == 2 ? 1480 : 392, 70, 0.14f); by = l->by;
+        if (l->passes & ~passes && g_bigo.campus.on) audio_play_tone(988, 120, 0.16f); passes = l->passes;
+        for (int k = 0; k < CAMPUS_SEALS; k++) { float o = g_bigo.campus.seal[k]; if (l->depth && ((o > 0.05f && seal[k] <= 0.05f) || (o < 0.95f && seal[k] >= 0.95f))) audio_play_tone(o > seal[k] ? 164 : 123, 180, 0.12f); seal[k] = o; } }
+    {   static int done; const char *e = getenv("SHANKPIT_STORY_JOB");      /* debug view: that mission is the next one, and she has asked already; SHANKPIT_STORY_PASSES: with those of the lab's (a bit each) */
+        if (e && g_bigo.story.on && !done && g_bigo.story.job.placed) { const char *w = getenv("SHANKPIT_STORY_PASSES"); done = 1; g_bigo.story.job.next = atoi(e); g_bigo.story.job.day = 0; g_bigo.story.lab = g_bigo.story.job.next == BIGO_LAB_JOB && w; if (w) g_bigo.lab.passes = (unsigned)atoi(w) & 7u; } }
     {   static unsigned due = 0; const char *e = getenv("SHANKPIT_STORY_STARS");      /* debug view: so many wrenches, five seconds in, from here */
         if (e && g_bigo.story.on && due != 1u) { if (!due) due = (now_ms + 5000u) | 2u; else if ((int)(now_ms - due) >= 0) { const PlayerState *h = &local_state.players[0]; bigo_story_wanted(&g_bigo, h->x, h->y, h->z, atoi(e), now_ms); due = 1u; } } }
     if (!g_tape.on && wardrobe_shows() == 2) bigo_clothes_tick(&g_bigo, g_story_phone.costume, now_ms);      /* who knows him in it */

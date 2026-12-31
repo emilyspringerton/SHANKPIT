@@ -1,4 +1,4 @@
-/* bigo_counsel.h -- STORY's second mission, BLACK DUCK (bigo_job.h has the first): GUNN, of PLANK LEGAL, and what he wants.
+/* bigo_counsel.h -- STORY's last mission, BLACK DUCK (number 1; PARENA job-order says which comes when): GUNN, of PLANK LEGAL, and what he wants.
  *
  * Founder 2026-12-25: "one of the lawyer pirates recruits you ... figure out who is the one that is always shooting at the zombies and
  * sometimes the crew ... have him take you to eat noodle shop you should have to drive him there and he tells you that he needs you to

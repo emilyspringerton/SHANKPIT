@@ -285,9 +285,9 @@ int main(void) {
       for (int k = 0; k < 40; k++) { S.players[m1].x = ax; S.players[m1].z = az; stand(J.door_x, J.door_y, J.door_z); H->health = 100; T.heat = 100; T.seen_ms = t + 16; tick(); }
       CHECK(!T.blind && J.state == 2 && T.at == BIGO_AT_JOB && bigo_story_use(&R, &S, t) && J.on && J.say == job_num(0, 6), "it stays shut with one of Them behind you: %d, at %d, blind %d", J.state, T.at, T.blind);
       S.players[m1].x += 400.0f; H->health = 100; tick(); CHECK(T.stars == 1 && J.state == 3 && T.at == BIGO_AT_JOB, "nobody behind you: %d %d", T.stars, J.state); }
-    int purse = T.money; CHECK(bigo_story_use(&R, &S, t) && !J.on && J.end == BIGO_JOB_PAID && J.next == 1 && T.money == purse + job_num(0, 9) && J.open_ms && J.say == job_num(0, 7) && !T.heat, "delivered: $%d, and it is seen to: %d", T.money - purse, T.heat);
+    int purse = T.money; CHECK(bigo_story_use(&R, &S, t) && !J.on && J.end == BIGO_JOB_PAID && J.next == BIGO_LAB_JOB && T.money == purse + job_num(0, 9) && J.open_ms && J.say == job_num(0, 7) && !T.heat, "delivered: $%d, and it is seen to: %d", T.money - purse, T.heat);
     live(60 * 16); CHECK(J.say_n == 0 && J.state == -1 && !bigo_job_use(&R, t), "and that was that");
-    { char b[512]; bigo_story_save(&R, &S, b, sizeof b); fresh(b); live(3); CHECK(J.next == 1 && !J.who && J.state == -1, "she is not there again: %d %d", J.next, J.who); }
+    { char b[512]; bigo_story_save(&R, &S, b, sizeof b); fresh(b); live(3); CHECK(J.next == BIGO_LAB_JOB && !J.who && J.state == -1, "she is not there again: %d %d", J.next, J.who); }
     /* looking */
     fresh(NULL); live(2); CHECK(!bigo_job_check(&R, &S, t), "nothing to look into");
     stand(J.who_x + 6.0f, J.who_y, J.who_z); tick(); CHECK(J.on, "again");

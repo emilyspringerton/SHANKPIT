@@ -176,14 +176,14 @@ static void floors(void) {
     for (int j = 0; j < q->d; j++) for (int i = 0; i < q->w; i++) {
         char c = bigo_campus_cell(g_h, g_s, i, j); int up = bigo_campus_cell(g_h, g_s + 1, i, j) == 'o' || (bigo_campus_cell(g_h, g_s + 1, i, j) == 'L' && c == 'L'), v[4];
         if (c != 'o' && c != ' ' && !(c == 'L' && g_s > 0)) {
-            int k = campus_floor_kind(g_h, floor_at(i, j)); if (g_s < 0) k = 1; if (c == 'G') k = 6; float rgb[3] = { FLOOR[k].r, FLOOR[k].g, FLOOR[k].b }; if (k == 2 && g_h == 0 && g_s == 5) { rgb[0] = 0.22f; rgb[1] = 0.12f; rgb[2] = 0.34f; } else if (k == 2 && g_h == 6) { rgb[0] = 0.16f; rgb[1] = 0.24f; rgb[2] = 0.38f; } if (g_s < 0) { rgb[0] = 0.40f; rgb[1] = 0.42f; rgb[2] = 0.46f; }
+            int k = campus_floor_kind(g_h, floor_at(i, j)); if (g_s == -1) k = 1; if (c == 'G') k = 6; float rgb[3] = { FLOOR[k].r, FLOOR[k].g, FLOOR[k].b }; if (k == 2 && g_h == 0 && g_s == 5) { rgb[0] = 0.22f; rgb[1] = 0.12f; rgb[2] = 0.34f; } else if (k == 2 && g_h == 6) { rgb[0] = 0.16f; rgb[1] = 0.24f; rgb[2] = 0.38f; } if (g_s == -1) { rgb[0] = 0.40f; rgb[1] = 0.42f; rgb[2] = 0.46f; } else if (g_s == -4) { rgb[0] = 0.40f; rgb[1] = 0.47f; rgb[2] = 0.45f; }
             float bright = cb.bright; int kind = cb.kind; if (k == 4) cb.bright = 1.3f; if (k == 6) { cb.kind = 2; }
             for (int e = 0; e < 4; e++) { light_corner(i + DI[e], j + DJ[e], k == 0 ? 1.15f : 1.0f); float a = (float)(i + DI[e]) * C, b = (float)(j + DJ[e]) * C; const float g[3] = { 0.10f, 0.55f, 0.62f }; v[e] = cb_vert(a, 0.05f, b, k == 6 ? 0 : (q->u0 + a) * FLOOR[k].per, k == 6 ? 0 : (q->v0 + b) * FLOOR[k].per, k == 6 ? g : rgb, 0, 1, 0); }
             int tex = k == 6 ? CTEX_PLAIN : FLOOR[k].tex; cb_tri(tex, v[0], v[1], v[2]); cb_tri(tex, v[0], v[2], v[3]); cb.bright = bright; cb.kind = kind;
             if (k == 0) { int part = cb.part; cb.part = CAMPUS_PART_SHINE; cb_tri(CTEX_PLAIN, v[0], v[1], v[2]); cb_tri(CTEX_PLAIN, v[0], v[2], v[3]); cb.part = part; }
         }
         if (!up && c != ' ') {      /* the ceiling */
-            int dark = (g_h == 0 && (g_s == 5 || g_s == 6 || g_s < 0)) || (g_h == 4 && g_s == 0) || (g_h == 6 && g_s == 1); const float *rgb = dark ? RGB(0.20f, 0.20f, 0.24f) : g_h == 1 || g_h == 2 ? RGB(0.62f, 0.50f, 0.36f) : RGB(0.90f, 0.88f, 0.84f); int tex = g_h == 1 || g_h == 2 ? CTEX_PANEL : CTEX_PLASTER; float per = tex == CTEX_PANEL ? 1.0f / 16 : 1.0f / 20;
+            int dark = (g_h == 0 && (g_s == 5 || g_s == 6 || g_s == -1 || g_s < -3)) || (g_h == 4 && g_s == 0) || (g_h == 6 && g_s == 1); const float *rgb = dark ? RGB(0.20f, 0.20f, 0.24f) : g_h == 1 || g_h == 2 ? RGB(0.62f, 0.50f, 0.36f) : RGB(0.90f, 0.88f, 0.84f); int tex = g_h == 1 || g_h == 2 ? CTEX_PANEL : CTEX_PLASTER; float per = tex == CTEX_PANEL ? 1.0f / 16 : 1.0f / 20;
             if (g_s == q->hi - 1 && g_h == CAMPUS_HELIX) continue;      /* glass, and the sky */
             if (g_h == CAMPUS_LIFE && g_s == q->hi - 1 && j > 11) continue;
             if (g_h == CAMPUS_OBSERVATORY && g_s == q->hi - 1 && hypotf((float)i + 0.5f - 17.5f, (float)j + 0.5f - 11.5f) < 10.0f) continue;      /* the dome */
@@ -208,7 +208,7 @@ static void lit_box(int tex, float x0, float y0, float z0, float x1, float y1, f
 static void walls(void) {
     static CampusWall w[CAMPUS_WALLS_MAX]; int n = bigo_campus_walls(g_h, g_s, w, CAMPUS_WALLS_MAX); const CampusHouse *q = bigo_campus_house(g_h); const float T = CAMPUS_WALL * 0.5f;
     int fine = g_h != CAMPUS_LIFE && !(g_h == 0 && (g_s < 0 || g_s == 2 || g_s == 6 || g_s == 8)) && g_h != CAMPUS_ARTS && g_h < 7; int wtex = fine ? CTEX_PANEL : CTEX_PLASTER; const float *wrgb = !fine ? g_wall : g_h == 0 && g_s == 5 ? RGB(0.32f, 0.26f, 0.40f) : g_h == 0 || g_h == 4 ? RGB(0.62f, 0.60f, 0.66f) : RGB(0.95f, 0.92f, 0.88f);
-    const float *trim = g_h == 0 || g_h == 4 ? C_BRASS : g_h == CAMPUS_LIFE || g_h >= 7 ? C_WHITE : g_h == CAMPUS_ARTS ? RGB(0.16f, 0.16f, 0.17f) : C_WOOD; int utex = g_s < 0 ? CTEX_SLATE : g_h == 0 && g_s == 3 ? CTEX_PANEL : CTEX_PLASTER;
+    const float *trim = g_s < -1 ? C_STEEL : g_h == 0 || g_h == 4 ? C_BRASS : g_h == CAMPUS_LIFE || g_h >= 7 ? C_WHITE : g_h == CAMPUS_ARTS ? RGB(0.16f, 0.16f, 0.17f) : C_WOOD; int utex = g_s < 0 && g_s != -2 && g_s != -3 ? CTEX_SLATE : g_h == 0 && g_s == 3 ? CTEX_PANEL : CTEX_PLASTER;
     for (int k = 0; k < n; k++) {
         const CampusWall *t = &w[k]; int line = t->axis ? t->i : t->j; float a0 = t->a0, a1 = t->a1, thick = g_s < 0 && t->outer ? C * 0.5f : T;
         #define BOTH(Y0, Y1, TEX, RGB_, PER, K0, K1) do { for (int e_ = -1; e_ <= 1; e_ += 2) { if (t->outer && (line == 0) == (e_ < 0)) continue; wall_side(t->axis, line, t->at + (float)e_ * thick, a0, a1, e_, Y0, Y1, TEX, RGB_, PER, K0, K1); } } while (0)
@@ -221,7 +221,7 @@ static void walls(void) {
         } else if (t->what == '~') {
             float g = (float)campus_gap_pm() * 0.01f; BOTH(g + 0.5f, TOP, CTEX_PLAIN, RGB(0.36f, 0.38f, 0.42f), 0, 1.0f, 0.8f); BOTH(g, g + 0.5f, CTEX_PLAIN, RGB(0.95f, 0.72f, 0.10f), 0, 1.0f, 1.0f); BAR(a0, a1, g, g + 0.02f, T, CTEX_PLAIN, C_DARK); for (int e = 0; e <= t->n; e++) BAR(a0 + (a1 - a0) * (float)e / (float)t->n - 0.12f, a0 + (a1 - a0) * (float)e / (float)t->n + 0.12f, g, TOP, T + 0.12f, CTEX_PLAIN, C_STEEL);
         } else if (t->what == '=' || t->what == '%') {      /* glass in a frame: posts at every cell and a half, a rail at the height of a door */
-            const float *fr = t->what == '=' ? (g_h == 0 || g_h == 4 ? RGB(0.42f, 0.32f, 0.18f) : g_h == CAMPUS_LIFE || g_h >= 7 ? C_WHITE : RGB(0.20f, 0.18f, 0.17f)) : g_h == 0 ? C_BRASS : C_STEEL; int m = (t->n + 1) / 2; if (m < 1) m = 1;
+            const float *fr = t->what == '=' ? (g_h == 0 || g_h == 4 ? RGB(0.42f, 0.32f, 0.18f) : g_h == CAMPUS_LIFE || g_h >= 7 ? C_WHITE : RGB(0.20f, 0.18f, 0.17f)) : g_h == 0 && g_s >= -1 ? C_BRASS : C_STEEL; int m = (t->n + 1) / 2; if (m < 1) m = 1;
             for (int e = 0; e <= m; e++) { float a = a0 + (a1 - a0) * (float)e / (float)m; BAR(a - 0.16f, a + 0.16f, 0, TOP, 0.30f, CTEX_PLAIN, fr); } BAR(a0, a1, 0, 0.4f, 0.32f, CTEX_PLAIN, fr); BAR(a0, a1, TOP - 0.45f, TOP, 0.32f, CTEX_PLAIN, fr); BAR(a0, a1, CAMPUS_DOOR, CAMPUS_DOOR + 0.25f, 0.28f, CTEX_PLAIN, fr);
         }
     }
@@ -287,6 +287,15 @@ static void shop_sign(int shop, float b, float wide) {
     for (int e = -1; e <= 1; e += 2) cb_cyl(CTEX_PLAIN, (float)e * (a - 0.6f), b, y1, CAMPUS_STOREY - CAMPUS_SLAB, 0.05f, 0.05f, 4, C_BRASS, 0);
     CB_GLOW({ cb_text(w, 0, y0 + 0.55f, b + 0.19f, size, ink, 0); }); cb.s = -S; cb.c = -Co; CB_GLOW({ cb_text(w, 0, y0 + 0.55f, -b + 0.19f, size, ink, 0); }); cb.s = S; cb.c = Co; cb.x = X; cb.z = Z;
 }
+/* under the vault: which floor this is, as tall as a man, where the stair lets you out and where it takes you on, and a line on the floor from the one to the other */
+static void lab_signs(void) {
+    if (g_h != CAMPUS_HELIX || g_s > -2) return; const CampusHouse *q = bigo_campus_house(g_h); char b[8]; snprintf(b, sizeof b, "B%d", -g_s); float X = cb.x, Y = cb.y, Z = cb.z; int sw = !(g_s & 1);
+    const float *ink = g_s == -2 ? RGB(0.10f, 0.42f, 0.78f) : g_s == -3 ? RGB(0.05f, 0.52f, 0.36f) : g_s == -4 ? RGB(0.40f, 1.0f, 0.66f) : RGB(0.70f, 0.56f, 1.0f); int bright = g_s < -3;
+    #define SIGN(I, J, DEG, W, SIZE, UP) do { light_at(I, J); cb_at(q->u0 + ((float)(I) + 0.5f) * C, Y, q->v0 + ((float)(J) + 0.5f) * C, DEG); if (bright) CB_GLOW({ cb_text(W, 0, UP, -C * 0.5f + 0.07f, SIZE, ink, 0); }); else cb_text(W, 0, UP, -C * 0.5f + 0.07f, SIZE, ink, 0); } while (0)
+    if (sw) { SIGN(1, 24, 90, b, 4.2f, 4.6f); SIGN(20, 30, 180, b, 5.0f, 4.0f); SIGN(38, 14, 270, b, 5.0f, 4.0f); } else { SIGN(38, 7, 270, b, 4.2f, 4.6f); SIGN(20, 1, 0, b, 5.0f, 4.0f); SIGN(1, 18, 90, b, 5.0f, 4.0f); }
+    #undef SIGN
+    cb_at(X, Y, Z, 0);
+}
 /* over each gate of the two lifts: which storey this is */
 int campus_lift(int, int); int campus_lifts(void);
 static void lift_names(void) {      /* one board to a bank, over the middle of it, as long as the bank */
@@ -308,7 +317,11 @@ static void thing(const CampusThing *t) {
     const int posh = g_h == 0 || g_h == 4, spring = g_h == CAMPUS_LIFE || g_h >= 7 || g_h == CAMPUS_ARTS; const float *soft = g_h == 0 ? (g_s == 5 ? RGB(0.34f, 0.14f, 0.46f) : g_s == 7 ? RGB(0.46f, 0.08f, 0.10f) : RGB(0.14f, 0.26f, 0.24f)) : g_h == 1 ? RGB(0.20f, 0.32f, 0.22f) : g_h == 2 ? RGB(0.52f, 0.26f, 0.14f) : g_h == 4 ? RGB(0.14f, 0.18f, 0.38f) : g_h == 6 ? RGB(0.86f, 0.46f, 0.20f) : RGB(0.24f, 0.52f, 0.52f); const float *wood = posh ? RGB(0.30f, 0.17f, 0.11f) : spring ? RGB(0.76f, 0.62f, 0.44f) : C_WOOD, *leg = posh ? C_BRASS : C_DARK;
     switch (t->what) {
     case 'a': { cb_box(CTEX_STONE, -1.7f, 0, -1.7f, 1.7f, 2.3f, 1.7f, g_h == CAMPUS_ARTS || g_s == 1 ? RGB(0.95f, 0.95f, 0.94f) : RGB(0.42f, 0.41f, 0.40f), 0.06f); cb_box(CTEX_PLAIN, 0.6f, 1.7f, 1.7f, 1.4f, 2.05f, 1.75f, C_BRASS, 0); cb.y = y + 2.3f; for (int e = 0; e < 3; e++) cb.lamp[e] = cb.lamp[e] * 1.15f + 0.12f; cb_sculpture((int)(h % CB_SCULPTURES), 2.5f, h); } break;
-    case 'b': { float a = W * 0.5f - 0.1f; if (D < 5.0f) books_box(-a, 0, -D * 0.5f + 0.7f, a, 10.0f, D * 0.5f - 1.0f, 1); else books_box(-a, 0, -D * 0.5f + 0.4f, a, 10.0f, D * 0.5f - 0.4f, 1); } break;
+    case 'b': if (g_h == CAMPUS_HELIX && g_s < -1) {      /* under the vault: a rack of steel, with what they do not want lying about */
+            float a = W * 0.5f - 0.15f, b = D * 0.5f - 0.55f; if (W < D) { a = D * 0.5f - 0.15f; b = W * 0.5f - 0.55f; cb_at(q->u0 + cx, y, q->v0 + cz, cb.s > 0.5f || cb.s < -0.5f ? 0.0f : 90.0f); } int n = (int)(a * 2.0f / 3.8f) + 1;
+            cb_box(CTEX_PLAIN, -a, 0, -0.08f, a, 10.0f, 0.08f, RGB(0.30f, 0.33f, 0.36f), 0); for (int k = 0; k <= n; k++) { float x = -a + 2 * a * (float)k / (float)n; for (int e = -1; e <= 1; e += 2) cb_box(CTEX_PLAIN, x - 0.1f, 0, (float)e * b - 0.1f, x + 0.1f, 10.0f, (float)e * b + 0.1f, C_STEEL, 0); }
+            for (int r = 0; r < 4; r++) { float f = 0.4f + 2.45f * (float)r; cb_box(CTEX_PLAIN, -a, f, -b, a, f + 0.14f, b, C_STEEL, 0); for (int k = 0; k < n * 2; k++) for (int e = -1; e <= 1; e += 2) { unsigned z = cb_hash((int)h, r, k, e); if (z % 5u == 0) continue; float x = -a + a * ((float)k + 0.5f) / (float)n, s = 0.55f + 0.25f * cb_deal(z, 1), tall = 0.9f + 0.9f * cb_deal(z, 2); const float *c = z % 7u < 3u ? RGB(0.84f, 0.86f, 0.88f) : z % 7u < 5u ? RGB(0.22f, 0.34f, 0.46f) : z % 7u < 6u ? RGB(0.86f, 0.62f, 0.10f) : RGB(0.16f, 0.17f, 0.19f); cb_box(CTEX_PLAIN, x - s, f + 0.14f, e < 0 ? -b + 0.05f : 0.12f, x + s, f + 0.14f + tall, e < 0 ? -0.12f : b - 0.05f, c, 0); if (z & 64u) { float zf = (float)e * (b - 0.03f); CB_GLOW({ cb_box(CTEX_PLAIN, x - s * 0.5f, f + 0.4f, zf - 0.03f, x - s * 0.2f, f + 0.52f, zf + 0.03f, RGB(0.3f, 1.0f, 0.6f), 0); }); } } }
+        } else { float a = W * 0.5f - 0.1f; if (D < 5.0f) books_box(-a, 0, -D * 0.5f + 0.7f, a, 10.0f, D * 0.5f - 1.0f, 1); else books_box(-a, 0, -D * 0.5f + 0.4f, a, 10.0f, D * 0.5f - 0.4f, 1); } break;
     case 'c': if (posh && g_s != 2 && g_s != 3 && g_s != 6) { chair(soft, leg); cb_box(CTEX_PLAIN, -0.80f, 1.45f, -0.80f, 0.80f, 1.85f, 0.80f, soft, 0); } else chair(g_h == CAMPUS_ARTS ? RGB(0.90f, 0.32f, 0.20f) : wood, leg); break;
     case 'd': { float a = W * 0.5f - 0.3f, b = D * 0.5f - 0.7f; cb_box(CTEX_PLAIN, -a, 2.55f, -b, a, 2.8f, b, g_s == 6 ? C_STEEL : wood, 0); for (int e = -1; e <= 1; e += 2) cb_box(CTEX_PLAIN, (float)e * (a - 0.2f) - 0.1f, 0, -b + 0.1f, (float)e * (a - 0.2f) + 0.1f, 2.55f, b - 0.1f, g_s == 6 ? C_DARK : wood, 0); for (int k = 0; k < (W > 6 ? 2 : 1); k++) { float x = W > 6 ? -W * 0.25f + W * 0.5f * (float)k : 0; cb_box(CTEX_PLAIN, x - 1.05f, 3.1f, -0.42f, x + 1.05f, 4.6f, -0.28f, C_DARK, 0); cb_box(CTEX_PLAIN, x - 0.12f, 2.8f, -0.45f, x + 0.12f, 3.2f, -0.3f, C_DARK, 0); screen(x - 0.97f, 3.17f, x + 0.97f, 4.52f, -0.26f, h + (unsigned)k * 5u); cb_box(CTEX_PLAIN, x - 0.7f, 2.8f, 0.25f, x + 0.7f, 2.88f, 0.70f, RGB(0.22f, 0.22f, 0.24f), 0); } if (h & 16u) { cup(a - 0.4f, 2.8f, 0.4f, C_WHITE); } if (h & 32u) cb_box(CTEX_PLAIN, -a + 0.2f, 2.8f, 0.0f, -a + 1.0f, 2.8f + 0.12f * (float)(1 + (h >> 9 & 3u)), 0.7f, C_WHITE, 0); } break;
     case 'e': { float a = W * 0.5f - 0.3f, b = D > 5 && D > W ? D * 0.5f - 0.3f : 0.7f; if (D > W) a = 0.7f; cb_box(CTEX_BOARDS, -a, 1.35f, -b, a, 1.6f, b, wood[0] > 0.6f ? RGB(1.1f, 1.05f, 0.95f) : RGB(0.7f, 0.55f, 0.42f), 0.1f); int n = (int)(fmaxf(a, b) / 3.0f) + 1; for (int k = 0; k <= n; k++) { float s = -1 + 2 * (float)k / (float)n, x = D > W ? 0 : s * (a - 0.4f), z = D > W ? s * (b - 0.4f) : 0; cb_box(CTEX_PLAIN, x - (D > W ? 0.55f : 0.12f), 0, z - (D > W ? 0.12f : 0.55f), x + (D > W ? 0.55f : 0.12f), 1.35f, z + (D > W ? 0.12f : 0.55f), leg, 0); } } break;
@@ -375,7 +388,7 @@ static void lamps(void) {
     for (int j = 0; j < q->d; j++) for (int i = 0; i < q->w; i++) if (bigo_campus_cell(g_h, g_s, i, j) == '*' && !(bigo_campus_cell(g_h, g_s, i, j - 2) == 'Q' && bigo_campus_cell(g_h, g_s, i, j + 2) == 'Q') /* (nothing hangs in the tunnel under the sea: its light is the water's) */) {
         int open = bigo_campus_cell(g_h, g_s + 1, i, j) == 'o'; light_at(i, j); cb_at(q->u0 + ((float)i + 0.5f) * C, y, q->v0 + ((float)j + 0.5f) * C, 0);
         if (g_h == 2 && open && i % 5 != 0) continue;
-        if (g_h == 0 && g_s < 0) { int cold = i > 21; const float *c = cold ? RGB(0.72f, 0.84f, 1.0f) : RGB(1.0f, 0.62f, 0.22f); cb_box(CTEX_PLAIN, -1.5f, TOP - 0.7f, -0.7f, 1.5f, TOP - 0.3f, 0.7f, C_DARK, 0); CB_GLOW({ cb_box(CTEX_PLAIN, -1.3f, TOP - 0.78f, -0.5f, 1.3f, TOP - 0.7f, 0.5f, c, 0); }); continue; }      /* one side of the vault is sodium, the other is not */
+        if (g_h == 0 && g_s < 0) { int cold = i > 21 || g_s < -1; const float *c = g_s == -4 ? RGB(0.46f, 1.0f, 0.72f) : g_s == -5 ? RGB(0.66f, 0.58f, 1.0f) : cold ? RGB(0.80f, 0.92f, 1.0f) : RGB(1.0f, 0.62f, 0.22f); cb_box(CTEX_PLAIN, -1.5f, TOP - 0.7f, -0.7f, 1.5f, TOP - 0.3f, 0.7f, C_DARK, 0); CB_GLOW({ cb_box(CTEX_PLAIN, -1.3f, TOP - 0.78f, -0.5f, 1.3f, TOP - 0.7f, 0.5f, c, 0); }); continue; }      /* one side of the vault is sodium, the other is not */
         if (open || g_h == 1 || g_h == 2) {      /* it hangs */
             float top = open ? CAMPUS_STOREY * (float)(g_h == 1 ? 3 - g_s : 2 - g_s) - 1.0f : TOP, at = open && g_h == 2 ? 15.0f : open ? 12.0f : 10.6f; cb_cyl(CTEX_PLAIN, 0, 0, at, top, 0.05f, 0.05f, 4, C_BRASS, 0);
             if (open && g_h == 2) { float p[3 * 24]; for (int k = 0; k < 24; k++) { float a = 6.2832f * (float)k / 24.0f; p[k * 3] = 3.0f * cosf(a); p[k * 3 + 1] = at; p[k * 3 + 2] = 3.0f * sinf(a); } cb_tube(p, 24, 1, 0.14f, 5, C_BRASS, NULL); for (int k = 0; k < 6; k++) { float a = 1.0472f * (float)k; cb_rod(0, at + 2.4f, 0, 3.0f * cosf(a), at, 3.0f * sinf(a), 0.05f, 4, C_BRASS); CB_GLOW({ cb_ball(3.0f * cosf(a), at + 0.5f, 3.0f * sinf(a), 0.32f, 1.3f, 7, col); }); } }
@@ -387,7 +400,7 @@ static void lamps(void) {
 }
 int campus_mesh_storey(CampusMesh *t, int h, int s) {
     const CampusHouse *q = bigo_campus_house(h); static CampusThing th[CAMPUS_THINGS_MAX]; g_h = h; g_s = s; for (int e = 0; e < 3; e++) g_wall[e] = (float)campus_wall_pm(h, s, e) * 0.001f;
-    cb_begin(); light_storey(h, s); cb_at(q->u0, CAMPUS_STOREY * (float)s, q->v0, 0); cb.part = CAMPUS_PART_ROOM; floors(); walls(); stairs(); lamps(); lift_names(); int n = bigo_campus_things(h, s, th, CAMPUS_THINGS_MAX);
+    cb_begin(); light_storey(h, s); cb_at(q->u0, CAMPUS_STOREY * (float)s, q->v0, 0); cb.part = CAMPUS_PART_ROOM; floors(); walls(); stairs(); lamps(); lift_names(); lab_signs(); int n = bigo_campus_things(h, s, th, CAMPUS_THINGS_MAX);
     for (int k = 0; k < n; k++) if (strchr("HISCKbIEZV", th[k].what)) thing(&th[k]);
     cb.part = CAMPUS_PART_THINGS; for (int k = 0; k < n; k++) if (!strchr("HISCKbIEZV", th[k].what)) thing(&th[k]);
     return cb_end(t);

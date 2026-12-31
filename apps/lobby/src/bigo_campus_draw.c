@@ -69,11 +69,31 @@ void bigo_campus_draw_panel(const BigoRun *r, unsigned now_ms) {
 /* what E gives you here, or NULL */
 const char *bigo_campus_prompt(const BigoRun *r, const ServerState *s, unsigned now_ms) {
     static char b[96]; const BigoCampusLife *o = &r->campus; if (!o->on || s->players[0].in_vehicle || r->phase != BIGO_PHASE_PLAY) return NULL;
+    if (r->lab.at) return r->lab.at == 4 ? "TAKE THE BOX" : "TAKE THE PASS";
     if (o->gold_at) return !bigo_clothes_works_there(r) ? "TAKE THE GOLD" : o->watched ? "A GUARD IS LOOKING. WAIT" : "TAKE THE GOLD: NOBODY LOOKS";      /* (in a smock or overalls: bigo_clothes.h) */
     if (r->barista.at) { if (r->barista.ordered && r->barista.cup != BARISTA_CUP_OUT) return NULL; if (r->story.on) snprintf(b, sizeof b, "%s  $%d", campus_shop_dish(1), campus_shop_price(1)); else snprintf(b, sizeof b, "%s", campus_shop_dish(1)); return b; }
     if (!o->shop || !bigo_campus_open_now(r)) return NULL;
     int n = o->shop, price = campus_shop_price(n); if (r->story.on) snprintf(b, sizeof b, "%s  $%d", campus_shop_dish(n), price); else if ((int)(o->served_ms[n] - now_ms) > 0) snprintf(b, sizeof b, "%s", "YOU JUST HAD ONE"); else snprintf(b, sizeof b, "%s", campus_shop_dish(n));
     return b;
+}
+/* the lab: how much of you they have seen, who it is and from where; and what a shut door wants. Over the prompt's place, under the crosshair */
+char *lab_hint(int); int lab_door(int, int); int lab_full(void);
+void bigo_lab_draw_hud(const BigoRun *r, const PlayerState *h, unsigned now_ms) {
+    const BigoLab *l = &r->lab; if (r->phase != BIGO_PHASE_PLAY || !r->campus.on || h->in_vehicle) return;
+    int hot = r->campus.cross_ms && (int)(r->campus.cross_ms - now_ms) > 0, in = l->depth != 0; float part = l->eye / (float)lab_full(); if (part > 1) part = 1;
+    if (in && (part > 0.01f || l->by || hot)) {
+        float x = 640.0f, y = 470.0f, red = hot ? 1.0f : part, beat = hot ? 0.6f + 0.4f * sinf((float)now_ms * 0.012f) : 1.0f, c[3] = { 0.95f, 0.92f - 0.70f * red, 0.85f - 0.70f * red };
+        for (int k = -9; k <= 9; k++) { float t = (float)k / 9.5f, tall = 13.0f * (1.0f - t * t) * (l->by || hot ? 1.0f : 0.35f) + 1.5f; gh_rect(x + (float)k * 3.4f - 1.7f, y - tall, 3.6f, tall * 2.0f, 0.02f, 0.02f, 0.03f, 0.75f); if (((float)k + 9.5f) / 19.0f <= part || hot) gh_rect(x + (float)k * 3.4f - 1.7f, y - tall + 1.5f, 3.6f, tall * 2.0f - 3.0f, c[0], c[1], c[2], 0.85f * beat); }
+        gh_rect(x - 4.0f, y - 4.0f, 8, 8, 0.02f, 0.02f, 0.03f, 1.0f);
+        const char *say = hot ? "HIDE, OR CHANGE YOUR CLOTHES" : l->by == 1 ? "A GUARD IS LOOKING AT YOU" : l->by == 2 ? "A CAMERA SEES YOU" : ""; if (*say) gh_text_c(say, x, y - 34.0f, 1.7f, c[0], c[1], c[2]);
+        if (l->by && !hot) {      /* from where: a mark on the ring round the crosshair, up is ahead */
+            float a = atan2f(l->by_x - h->x, -(l->by_z - h->z)) + h->yaw * 0.0174533f; float mx = x + 108.0f * sinf(a), my = 360.0f + 108.0f * cosf(a); for (int k = 0; k < 4; k++) gh_rect(mx - 7.0f + 1.8f * (float)k, my - 7.0f + 1.8f * (float)k, 14.0f - 3.6f * (float)k, 14.0f - 3.6f * (float)k, c[0], c[1], c[2], 0.5f);
+        }
+    }
+    if (l->shut) { const char *say = tr(lab_hint(lab_door(l->shut - 1, 4))); float a = (float)(now_ms - l->shut_ms) / 200.0f, size = gh_fit(say, 2.2f, 640.0f), w = gh_text_w(say, size); if (a > 1) a = 1; gh_rect(622.0f - w * 0.5f, 172, w + 36.0f, 36, 0.05f, 0.01f, 0.02f, 0.80f * a); gh_rect(622.0f - w * 0.5f, 172, 4, 36, 1.0f, 0.36f, 0.30f, a); gh_text_c(say, 640, 183, size, 1.0f, 0.80f * a, 0.74f * a); }
+    /* the passes you have, over your card while you are down there */
+    static const float INK[3][3] = { { 0.40f, 0.95f, 0.60f }, { 0.35f, 0.75f, 1.0f }, { 1.0f, 0.36f, 0.30f } };
+    if (in || l->shut) for (int n = 0; n < 3; n++) { float x = 300.0f + 36.0f * (float)n, y = 352.0f; int has = (int)(l->passes >> n & 1u); char b[4]; snprintf(b, sizeof b, "%d", n + 1); gh_rect(x, y, 28, 18, 0.03f, 0.03f, 0.04f, 0.75f); if (has) gh_rect(x + 1.5f, y + 1.5f, 25, 15, INK[n][0], INK[n][1], INK[n][2], 0.9f); gh_text_c(b, x + 14.0f, y + 4.0f, 1.5f, has ? 0.03f : 0.4f, has ? 0.03f : 0.4f, has ? 0.05f : 0.44f); }
 }
 /* whose counter it is, over the prompt; and what it does for you */
 void bigo_campus_draw_counter(const BigoRun *r, float y, unsigned now_ms) {

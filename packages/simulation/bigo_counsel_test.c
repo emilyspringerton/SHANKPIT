@@ -151,7 +151,7 @@ static void put(float x, float z) { if (bigo_city_needs_refresh(&C, x, z)) { big
 static int a_car_at(float x, float y, float z, float yaw) { y = bigo_city_ground_y(&C, x, z); for (int k = 0; k < MAX_BUGGIES; k++) if (S.buggies[k].active && k != T.car - 1 && hyp(S.buggies[k].x, S.buggies[k].z, x, z) < 14) S.buggies[k].active = 0; return bigo_cars_put(&R, &S, 4242u, 1, 15, x, y, z, yaw); }
 static int egg(int black) { for (int k = 0; k < BIGO_EGGS_MAX; k++) if (D.eggs[k].state == BIGO_EGG_SITS && !D.eggs[k].black == !black) return k + 1; return 0; }
 static int breaks(int black, int weapon) { for (int n = 0; n < 60 * 150 && !egg(black); n++) { D.hp = S.players[D.slot].health = D.max_hp; go(); } int e = egg(black); if (e) bigo_duck_hit_egg(&R, e, 100, weapon, t); return e; }
-static const char *const AGAIN = "story 1\nmoney 500\nowns 1\nday 3\nminute 600\njob 1\njobday 2\n";
+static const char *const AGAIN = "story 1\nmoney 500\nowns 1\nday 3\nminute 600\njob 1\njobs 5\njobday 2\n";
 static void reload(void) { char b[2560]; CHECK(bigo_story_save(&R, &S, b, sizeof b) > 0, "saved"); int keep = G.stage, next = J.next; begin(3, b); for (int k = 0; k < 4; k++) tick(); CHECK(J.next == next && (next != BIGO_COUNSEL_JOB || G.stage == (keep < BIGO_GUNN_WANTS ? 0 : keep)), "and read again: job %d stage %d, it was %d", J.next, G.stage, keep); }
 
 int main(int argc, char **argv) {
@@ -160,7 +160,7 @@ int main(int argc, char **argv) {
 
     printf("== the lobby ==\n");
     begin(1, "story 1\nmoney 500\nday 3\nminute 600\njob 0\n"); idle(300); CHECK(!G.open && J.state == 0 && J.who, "first things first: she waits, and nobody asks for you at the office");
-    begin(1, "story 1\nmoney 500\nday 3\nminute 600\njob 1\njobday 4\n"); idle(300); CHECK(!G.open && J.state == -1 && J.next == 1, "not before tomorrow");
+    begin(1, "story 1\nmoney 500\nday 3\nminute 600\njob 1\njobs 5\njobday 4\n"); idle(300); CHECK(!G.open && J.state == -1 && J.next == 1, "not before tomorrow");
     begin(1, AGAIN); idle(300); CHECK(G.open && G.placed == 1 && G.stage == BIGO_GUNN_WAITS && J.state == 0 && !strcmp(job_goal(1, 0), "PLANK LEGAL WANTS A WORD"), "today: placed %d, stage %d", G.placed, G.stage);
     float x, y, z; CHECK(bigo_counsel_where(&R, &x, &y, &z) && hyp(x, z, G.door[0], G.door[2]) < 1, "and where: the office's door");
     CHECK(G.bx == 0 && G.bz == -2 && !strcmp(bigo_shop_name(G.shop.what), "NOODLES") && G.drop[2] - G.ring[2] < -2.3f * (float)C.pitch && G.drop[2] - G.ring[2] > -3.7f * (float)C.pitch, "noodles, three streets north (%.0f %.0f from the office's kerb)", G.drop[0] - G.ring[0], G.drop[2] - G.ring[2]);
@@ -238,9 +238,9 @@ int main(int argc, char **argv) {
 
     printf("== your own bed ==\n");
     { int day = T.day, had = bigo_story_owns(&R, WPN_MISSILE), money = T.money; CHECK(!had, "no launcher so far"); ME->x = T.home_x; ME->z = T.home_z; ME->y = T.home_y; T.next_look_ms = 0; idle(300);
-      CHECK(T.at == BIGO_AT_BED && bigo_story_use(&R, &S, t), "good night"); CHECK(!bigo_counsel_cargo(&R) && J.next == 2 && J.end == BIGO_JOB_SLEPT && G.paid_ms && !G.had, "it is gone, and it is done: job %d", J.next);
-      CHECK(bigo_story_owns(&R, WPN_MISSILE) && R.launcher && ME->ammo[WPN_MISSILE] == WPN_STATS[WPN_MISSILE].ammo_max && T.money == money, "a rocket launcher, loaded"); go(); CHECK(J.state == -1 && !G.open, "nothing more to do on day %d", day); reload(); CHECK(bigo_story_owns(&R, WPN_MISSILE) && J.next == 2 && !G.open, "for good"); }
-    begin(4, "story 1\nmoney 100\nowns 64\nday 5\nminute 1200\njob 1\njobday 2\ngunn 9\n"); idle(300); CHECK(G.stage == BIGO_GUNN_NO && T.at == BIGO_AT_BED && bigo_story_use(&R, &S, t) && G.had && T.money == 100 + story_good_price(16), "you had one: money, $%d", T.money);
+      CHECK(T.at == BIGO_AT_BED && bigo_story_use(&R, &S, t), "good night"); CHECK(!bigo_counsel_cargo(&R) && J.next == 3 && J.end == BIGO_JOB_SLEPT && G.paid_ms && !G.had, "it is gone, and it is done: job %d", J.next);
+      CHECK(bigo_story_owns(&R, WPN_MISSILE) && R.launcher && ME->ammo[WPN_MISSILE] == WPN_STATS[WPN_MISSILE].ammo_max && T.money == money, "a rocket launcher, loaded"); go(); CHECK(J.state == -1 && !G.open, "nothing more to do on day %d", day); reload(); CHECK(bigo_story_owns(&R, WPN_MISSILE) && J.next == 3 && !G.open, "for good"); }
+    begin(4, "story 1\nmoney 100\nowns 64\nday 5\nminute 1200\njob 1\njobs 5\njobday 2\ngunn 9\n"); idle(300); CHECK(G.stage == BIGO_GUNN_NO && T.at == BIGO_AT_BED && bigo_story_use(&R, &S, t) && G.had && T.money == 100 + story_good_price(16), "you had one: money, $%d", T.money);
     CHECK(T.heat == 0 && J.end_pay == story_good_price(16), "as much as one costs");
 
     printf("== it goes wrong ==\n");

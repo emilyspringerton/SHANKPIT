@@ -51,6 +51,7 @@ typedef struct {
     unsigned gold; int gold_day;                       /* the stacks you have had out of the university's vault, and the day of the last: they fill it up again (PARENA campus-gold-days) */
     BigoTraffic traffic;                               /* people driving about (bigo_traffic.h) */
     BigoJob job;                                       /* the mission there is (bigo_job.h) */
+    int lab;                                           /* the third one: Hana has told you about the box (bigo_lab.h) */
     BigoCounsel counsel;                               /* the second one's man (bigo_counsel.h) */
     unsigned next_look_ms;
     int min_was;                                       /* the minute of the day at the last look: past midnight it is another day */

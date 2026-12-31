@@ -12,6 +12,7 @@
 enum { BIGO_JOB_PAID = 1, BIGO_JOB_CHECKED, BIGO_JOB_TAKEN, BIGO_JOB_SLEPT /* the second one's */ };                    /* how the last one ended */
 typedef struct {
     int next, day;                             /* the one that waits, and not before this day; job_count() = there is none */
+    unsigned done;                             /* those that are, a bit each; what comes next is the first of PARENA's job-order that is not */
     int on;                                    /* you have the case */
     int state;                                 /* job-goal's: 0 she waits, 1 bring it, 2 They are after you, 3 you are at the door; -1 nothing to do */
     int sprung; unsigned since_ms;             /* They have been told; when you got it */

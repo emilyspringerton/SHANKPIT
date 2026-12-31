@@ -44,7 +44,7 @@ static void plans(void) {
             for (int j = 0; j < q->d; j++) for (int i = 0; i < q->w; i++) {
                 char c = bigo_campus_cell(h, s, i, j); CHECK(c != ' ', "%s %d has no letter at %d, %d", q->name, s, i, j);
                 if (c >= '1' && c <= '9' && s >= 0) { sold[c - '0']++; shops++; }
-                int n = bigo_campus_node_of(h, s, i, j); if (n < 0 || (s < 0 && i > 11 && i < 28 && j > 9 && j < 20)) continue; all++;      /* (in the middle of the vault only somebody who slides, or falls) */ if (bigo_campus_far(&F, n) == 65535) { lost++; if (lost < 4) printf("   %s %d: nobody gets to %d, %d (%c)\n", q->name, s, i, j, c); }
+                int n = bigo_campus_node_of(h, s, i, j); if (n < 0 || (s == -1 && i > 11 && i < 28 && j > 9 && j < 20)) continue; all++;      /* (in the middle of the vault only somebody who slides, or falls) */ if (bigo_campus_far(&F, n) == 65535) { lost++; if (lost < 4) printf("   %s %d: nobody gets to %d, %d (%c)\n", q->name, s, i, j, c); }
                 if (c == 'c' || c == 'u' || (c >= '1' && c <= '9')) { seats++; }
             }
             stood += all; shut += lost; CHECK(lost == 0, "%s, storey %d: %d of %d cells cannot be reached", q->name, s, lost, all);
@@ -88,10 +88,10 @@ static void where(void) {
 
 static void boxes(void) {
     printf("== the level ==\n"); int most = 0, bare = 0, campus = 0;
-    static const float at[14][3] = { { 312, 300, 0 }, { 312, 590, 0 }, { 312, 110, 0 }, { 250, 110, 28 }, { 250, 110, 70 }, { 250, 110, 112 }, { 250, 130, -14 }, { 110, 310, 0 }, { 520, 310, 14 }, { 520, 110, 0 }, { 110, 110, 14 }, { 100, 490, 0 }, { 510, 500, 14 }, { 416, 416, 0 } };
+    static const float at[18][3] = { { 240, 150, -28 }, { 380, 60, -42 }, { 300, 100, -56 }, { 312, 110, -70 }, { 312, 300, 0 }, { 312, 590, 0 }, { 312, 110, 0 }, { 250, 110, 28 }, { 250, 110, 70 }, { 250, 110, 112 }, { 250, 130, -14 }, { 110, 310, 0 }, { 520, 310, 14 }, { 520, 110, 0 }, { 110, 110, 14 }, { 100, 490, 0 }, { 510, 500, 14 }, { 416, 416, 0 } };
     for (int kind = 0; kind < bigo_kinds(); kind++) for (unsigned s = 1; s <= (kind ? 5u : 1u); s++) {
         bigo_city_init_kind(&C, kind ? s * 7919u : 18520u, kind); const BigoCampus *q = bigo_campus(&C); if (!q) continue;
-        for (int k = 0; k < 14; k++) { float x, z; bigo_campus_at(q, at[k][0], at[k][1], &x, &z); C.fy = bigo_campus_y(&C) + at[k][2]; bigo_city_build_at(&C, &L, x, z); int own = 0; for (int i = 0; i < L.count; i++) own += !strcmp(L.materials[L.boxes[i].material_idx].name, "campus") || !strcmp(L.materials[L.boxes[i].material_idx].name, "pane");
+        for (int k = 0; k < 18; k++) { float x, z; bigo_campus_at(q, at[k][0], at[k][1], &x, &z); C.fy = bigo_campus_y(&C) + at[k][2]; bigo_city_build_at(&C, &L, x, z); int own = 0; for (int i = 0; i < L.count; i++) own += !strcmp(L.materials[L.boxes[i].material_idx].name, "campus") || !strcmp(L.materials[L.boxes[i].material_idx].name, "pane");
             if (kind == 0) { int by[12] = { 0 }; for (int i = 0; i < L.count; i++) { if (strcmp(L.materials[L.boxes[i].material_idx].name, "campus") && strcmp(L.materials[L.boxes[i].material_idx].name, "pane")) continue; float u, v; bigo_campus_uv(q, L.boxes[i].x, L.boxes[i].z, &u, &v); by[1 + bigo_campus_near(u, v, 0, NULL)]++; } printf("   at %.0f, %.0f, %.0f: %d boxes, %d needed, %d ours:", at[k][0], at[k][1], at[k][2], L.count, C.bare, own); for (int i = 0; i < 10; i++) printf(" %d", by[i]); printf("\n"); }
             if (C.bare > bare) bare = C.bare; if (own > campus) campus = own; if (C.over > most) most = C.over; CHECK(C.over < 90, "kind %d seed %u at %.0f, %.0f, %.0f: no room for %d boxes that have to be there", kind, C.seed, at[k][0], at[k][1], at[k][2], C.over); }
     }
@@ -117,8 +117,8 @@ static void walks(void) {
         if (which) { for (unsigned s = 1; s < 40; s++) { bigo_city_init_kind(&C, s * 104729u, which == 1 ? 1 : 3); if (bigo_campus(&C) && bigo_campus(&C)->turn == which) break; } } else bigo_city_init_kind(&C, 18520u, 0);
         const BigoCampus *q = bigo_campus(&C); if (!q) { CHECK(0, "no city to walk in"); continue; } g_y = bigo_campus_y(&C); PlayerState p; memset(&p, 0, sizeof p); p.active = 1; p.scene_id = SCENE_CUSTOM_LEVEL; p.health = 100;
         bigo_campus_at(q, 312, 606, &p.x, &p.z); p.y = g_y + 0.5f; build(p.x, p.y, p.z);
-        static const signed char to[14][4] = { { 3, 0, 8, 20 }, { 0, 0, 19, 30 }, { 0, 8, 19, 23 }, { 0, -1, 14, 21 }, { 1, 2, 24, 20 }, { 2, 1, 23, 12 }, { 3, 1, 17, 25 }, { 3, 0, 28, 10 }, { 4, 1, 5, 14 }, { 5, 1, 14, 24 }, { 6, 1, 26, 25 }, { 7, 0, 3, 4 }, { 8, 0, 3, 4 }, { 6, 0, 27, 14 } };
-        for (int k = 0; k < 14; k++) { int n = bigo_campus_node_of(to[k][0], to[k][1], to[k][2], to[k][3]); CHECK(n >= 0, "nobody stands at stop %d", k); if (n < 0) continue; want++; int ok = walk(&p, n, 60000, &flips); got += ok; CHECK(ok, "city %d: they never got to %s, storey %d (%d, %d)", which, bigo_campus_house(to[k][0])->name, to[k][1], to[k][2], to[k][3]); if (!ok) { bigo_campus_node_at(n, &p.x, &p.z, &p.y); float u = p.x, v = p.z; bigo_campus_at(q, u, v, &p.x, &p.z); p.y += g_y + 0.3f; p.vy = 0; build(p.x, p.y, p.z); } }
+        static const signed char to[18][4] = { { 0, -3, 34, 28 }, { 0, -5, 20, 16 }, { 0, -2, 1, 24 }, { 0, -4, 19, 14 }, { 3, 0, 8, 20 }, { 0, 0, 19, 30 }, { 0, 8, 19, 23 }, { 0, -1, 14, 21 }, { 1, 2, 24, 20 }, { 2, 1, 23, 12 }, { 3, 1, 17, 25 }, { 3, 0, 28, 10 }, { 4, 1, 5, 14 }, { 5, 1, 14, 24 }, { 6, 1, 26, 25 }, { 7, 0, 3, 4 }, { 8, 0, 3, 4 }, { 6, 0, 27, 14 } };
+        for (int k = 0; k < 18; k++) { int n = bigo_campus_node_of(to[k][0], to[k][1], to[k][2], to[k][3]); CHECK(n >= 0, "nobody stands at stop %d", k); if (n < 0) continue; want++; int ok = walk(&p, n, 60000, &flips); got += ok; CHECK(ok, "city %d: they never got to %s, storey %d (%d, %d)", which, bigo_campus_house(to[k][0])->name, to[k][1], to[k][2], to[k][3]); if (!ok) { bigo_campus_node_at(n, &p.x, &p.z, &p.y); float u = p.x, v = p.z; bigo_campus_at(q, u, v, &p.x, &p.z); p.y += g_y + 0.3f; p.vy = 0; build(p.x, p.y, p.z); } }
     }
     {   /* the aquariums hold: whoever jumps at one over the rail, from any side and at any height somebody can get to, stays out of it */
         bigo_city_init_kind(&C, 18520u, 0); const BigoCampus *q = bigo_campus(&C); g_y = bigo_campus_y(&C); const CampusTank *t; int nt = bigo_campus_tanks(&t), in = 0, tries = 0; CHECK(nt == 4, "%d aquariums", nt);

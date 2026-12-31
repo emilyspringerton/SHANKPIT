@@ -192,9 +192,12 @@ The same engine, city and fighting as ARCADE below, without the run: no draft, n
   knife or hammer out raises your horde, as in ARCADE.
 - **Death** is a morning: 08:00, at home, a tenth of your money gone. The street outside is clear.
 - **Saved** in `var/bigo_story.txt`: money, guns, the car, the day and the hour, every few seconds and whenever you leave.
-- **Missions:** one so far, THE BLACK CASE. Hana waits near your house (violet on the map) and gives you a case for the door with ARCHIVIST
+- **Missions:** three: THE BLACK CASE, BELOW THE VAULT and BLACK DUCK, in that order. The first: Hana waits near your house (violet on the map) and gives you a case for the door with ARCHIVIST
   on it, downtown; the violet line leads to where the yard behind the shops opens. The Men hear of it on the way. Knock (E): the door opens
   unless one of them is close behind you and looking. $600. Q, twice, looks into the case, and she said not to.
+  BELOW THE VAULT (2026-12-30; founder: "a high security lab mission", "make a whole lab facility underground"): four floors under the university's vault, B2 to B5, with sealed
+  doors, passes to find, cameras and guards on their rounds; an eye on the screen says how much they have seen of you, a lab smock or overalls get you past the upper two. A box from the last room, to the same door; $2,500.
+  The floors are open without the mission too, and in ARCADE. `docs2/specs/BIGO_BELOW_THE_VAULT.md`, `make test-bigo-lab`. BLACK DUCK is GUNN's (`docs2/specs/BIGO_BLACK_DUCK.md`).
   A mission is data: `story_jobs.prn` (`scripts/gen_story_jobs.sh`), run by `packages/simulation/bigo_job.c`.
 - **The office:** PLANK LEGAL, over the crossing from your own block. Walk in and watch: fourteen people (front desk, two guards by day and
   one by night, six desks, an assistant, the chief, visitors) come to work, type, fetch coffee, walk up to each other's desks and talk,
@@ -210,7 +213,7 @@ The same engine, city and fighting as ARCADE below, without the run: no draft, n
   treasure ($420 to $1,310, often with a gun) is the sixth thing to do. On The Men's own island being seen is two stars.
 - **NEWELL UNIVERSITY** (2026-12-26), two blocks north of your house, a gold ring on the map: a science facility that is run like a grand hotel, with
   a campus round it. Founder: "make it even better more art, more dining facilities, coffee shops, basically like a university campus". Nine houses,
-  25 floors, all of them open: the HELIX (nine storeys round an atrium with a turning DNA helix, two banks of four glass lifts, laboratories, offices, a gaming
+  29 floors, all of them open: the HELIX (nine storeys round an atrium with a turning DNA helix, two banks of four glass lifts, laboratories, offices, a gaming
   lounge, a gallery, a room of glass), a library, a refectory, a hall with a forest and a sea in it, an observatory, a house for the arts, a student
   union. 22 counters where you can eat and drink (**E**), 25 pictures and 14 sculptures the game draws itself, students who go to lectures and to lunch by the
   clock and run from the dead, and something under the Helix that is guarded. Two lifts in every other house with a stair: twenty in all. A robot barista in the lobby, a six-axis arm that GOLDEN BAND's physics drives, makes your coffee while you watch. Four giant aquariums: one ten storeys high round the helix, one you walk through in a glass tunnel. In one: **1** to **9**, or tap the panel. Lunch there is the seventh of the

@@ -192,6 +192,50 @@ int campus_floor_kind(int house __attribute__((unused)), int which __attribute__
 
 int campus_wall_pm(int house __attribute__((unused)), int storey __attribute__((unused)), int ch __attribute__((unused))) {
     if ((house == 0)) {
+    if ((storey == -5)) {
+    if ((ch == 0)) {
+    return 330;
+    } else {
+    if ((ch == 1)) {
+    return 320;
+    } else {
+    return 420;
+    }
+    }
+    } else {
+    if ((storey == -4)) {
+    if ((ch == 0)) {
+    return 150;
+    } else {
+    if ((ch == 1)) {
+    return 196;
+    } else {
+    return 200;
+    }
+    }
+    } else {
+    if ((storey == -3)) {
+    if ((ch == 0)) {
+    return 800;
+    } else {
+    if ((ch == 1)) {
+    return 850;
+    } else {
+    return 860;
+    }
+    }
+    } else {
+    if ((storey == -2)) {
+    if ((ch == 0)) {
+    return 640;
+    } else {
+    if ((ch == 1)) {
+    return 690;
+    } else {
+    return 720;
+    }
+    }
+    } else {
     if ((storey == -1)) {
     if ((ch == 0)) {
     return 250;
@@ -309,6 +353,10 @@ int campus_wall_pm(int house __attribute__((unused)), int storey __attribute__((
     }
     }
     }
+    }
+    }
+    }
+    }
     } else {
     if ((house == 1)) {
     if ((ch == 0)) {
@@ -408,6 +456,66 @@ int campus_wall_pm(int house __attribute__((unused)), int storey __attribute__((
 
 int campus_lamp_pm(int house __attribute__((unused)), int storey __attribute__((unused)), int ch __attribute__((unused))) {
     if ((house == 0)) {
+    if ((storey == -5)) {
+    if ((ch == 0)) {
+    return 760;
+    } else {
+    if ((ch == 1)) {
+    return 700;
+    } else {
+    if ((ch == 2)) {
+    return 1000;
+    } else {
+    return 330;
+    }
+    }
+    }
+    } else {
+    if ((storey == -4)) {
+    if ((ch == 0)) {
+    return 360;
+    } else {
+    if ((ch == 1)) {
+    return 900;
+    } else {
+    if ((ch == 2)) {
+    return 700;
+    } else {
+    return 180;
+    }
+    }
+    }
+    } else {
+    if ((storey == -3)) {
+    if ((ch == 0)) {
+    return 820;
+    } else {
+    if ((ch == 1)) {
+    return 980;
+    } else {
+    if ((ch == 2)) {
+    return 1000;
+    } else {
+    return 420;
+    }
+    }
+    }
+    } else {
+    if ((storey == -2)) {
+    if ((ch == 0)) {
+    return 900;
+    } else {
+    if ((ch == 1)) {
+    return 960;
+    } else {
+    if ((ch == 2)) {
+    return 1000;
+    } else {
+    return 340;
+    }
+    }
+    }
+    } else {
     if ((storey == -1)) {
     if ((ch == 0)) {
     return 620;
@@ -517,6 +625,10 @@ int campus_lamp_pm(int house __attribute__((unused)), int storey __attribute__((
     }
     }
     }
+    }
+    }
+    }
+    }
     } else {
     if ((house == 3)) {
     if ((ch == 0)) {
@@ -616,6 +728,18 @@ int campus_lamp_pm(int house __attribute__((unused)), int storey __attribute__((
 
 char * campus_storey_name(int house __attribute__((unused)), int storey __attribute__((unused))) {
     if ((house == 0)) {
+    if ((storey == -5)) {
+    return "B5 THE QUIET ROOM";
+    } else {
+    if ((storey == -4)) {
+    return "B4 THE VATS";
+    } else {
+    if ((storey == -3)) {
+    return "B3 WET LABORATORIES";
+    } else {
+    if ((storey == -2)) {
+    return "B2 SECURITY";
+    } else {
     if ((storey == -1)) {
     return "THE VAULT";
     } else {
@@ -647,6 +771,10 @@ char * campus_storey_name(int house __attribute__((unused)), int storey __attrib
     return "THE GLASS ROOM";
     } else {
     return "";
+    }
+    }
+    }
+    }
     }
     }
     }

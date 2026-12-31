@@ -27,6 +27,9 @@ extern "C" {
 #define CAMPUS_WALL 1.0f
 #define CAMPUS_DOOR 9.2f
 #define CAMPUS_HOUSES_MAX 12
+#define CAMPUS_SEALS 5                   /* doors that are shut (PARENA lab-doors) */
+#define CAMPUS_BELOW 5                    /* storeys below the ground, at most: the vault is -1, the laboratory under it goes on to -5 */
+#define CAMPUS_STOREYS (CAMPUS_BELOW + 10) /* and with those above it: storey s is number s + CAMPUS_BELOW */
 enum { CAMPUS_HELIX = 0, CAMPUS_LIBRARY, CAMPUS_REFECTORY, CAMPUS_LIFE, CAMPUS_OBSERVATORY, CAMPUS_ARTS, CAMPUS_UNION, CAMPUS_KIOSK, CAMPUS_ICE };
 
 typedef struct { unsigned key; int is, cx, cz, turn; float x0, z0; } BigoCampus;      /* its patch; which way round; its corner that is nearest -x -z */
@@ -100,6 +103,8 @@ void  bigo_campus_flow(CampusFlow *f, int target);              /* (allocates it
 int   bigo_campus_next(const CampusFlow *f, int node);          /* the neighbour that is nearer; the node itself when it is there, or there is no way */
 int   bigo_campus_far(const CampusFlow *f, int node);           /* steps, or 65535 */
 int   bigo_campus_looks(float u0, float v0, float u1, float v1, float y);      /* somebody on the storey at height y at the one sees somebody at the other: no wall, window or shelf between them */
+int   bigo_campus_hides(float u0, float v0, float u1, float v1, float y, int low);      /* and the same, about what stands on the floor there: tall things, and low ones if he keeps low */
+void  bigo_campus_shut(int h, int s, int i, int j, int slot, int shut);      /* cell (i, j), a door, is shut (or not): bigo_lab.c */
 int   bigo_campus_sees(int a, int b);                           /* straight from one to the other over open floor, same storey, no stairs */
 /* bigo_city_route's part of it, in the city's own places: 1 and where to go next, 0 straight on, -1 it is not for the university to say. ty 1e9: on the floor of whoever asks */
 int   bigo_campus_route(const BigoCity *c, float fx, float fy, float fz, float tx, float ty, float tz, float *wx, float *wz);

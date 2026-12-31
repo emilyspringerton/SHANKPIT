@@ -6,8 +6,8 @@
 #include <stdio.h>
 #include <string.h>
 
-int job_count(void); int job_num(int, int); char *job_say(int); char *job_goal(int, int);
-int gunn_line(int); int gunn_lines(int); int job_talk_u(void); int job_here_u(void); int job_line_ms(int); int job_ask_ms(void); int job_vanish_u(void); int job_spring_ms(void);
+int job_count(void); int job_order(int); int job_num(int, int); char *job_say(int); char *job_goal(int, int);
+int lab_line(int); int lab_lines(int); int gunn_line(int); int gunn_lines(int); int job_talk_u(void); int job_here_u(void); int job_line_ms(int); int job_ask_ms(void); int job_vanish_u(void); int job_spring_ms(void);
 int story_home_block_x(void); int story_home_block_z(void); int story_star_at(int); int story_quiet_u(void); int story_door_men_u(void);
 
 int bigo_job_door(const BigoCity *c, BigoFrame *f, float *u, float *v) {
@@ -38,15 +38,19 @@ static void place(BigoStory *t, const BigoCity *c) {
     b->who_y = bigo_city_ground_y(c, b->who_x, b->who_z); b->who_yaw = bigo_frame_out(&h.at);
 }
 
+void bigo_job_pick(BigoJob *b) { b->next = job_count(); for (int k = job_count() - 1; k >= 0; k--) if (!(b->done >> job_order(k) & 1u)) b->next = job_order(k); }
+void bigo_job_done(BigoJob *b) { if (b->next < job_count()) b->done |= 1u << b->next; bigo_job_pick(b); }
 static void speak(BigoJob *b, int from, int n, unsigned now_ms) {
     b->say = from; b->say_n = n; b->say_ms = now_ms; b->say_for = n > 0 ? (unsigned)job_line_ms((int)strlen(job_say(from))) : 0u;
 }
 void bigo_job_says(BigoRun *r, int when, unsigned now_ms) { speak(&r->story.job, gunn_line(when), gunn_lines(when), now_ms); }
+void bigo_lab_says(BigoRun *r, int when, unsigned now_ms) { speak(&r->story.job, lab_line(when), lab_lines(when), now_ms); }
 static void ends(BigoRun *r, int how, int pay, unsigned now_ms) {
     BigoStory *t = &r->story; BigoJob *b = &t->job;
     b->end = how; b->end_job = b->next; b->end_pay = pay; b->end_ms = now_ms ? now_ms : 1u;
     b->on = b->sprung = 0; b->ask_ms = 0;
-    if (how == BIGO_JOB_PAID) b->next++;
+    if (b->next == BIGO_LAB_JOB) { bigo_lab_lost(r); if (how != BIGO_JOB_TAKEN) t->lab = 0; }      /* (you woke up without it: you know where it is) */
+    if (how == BIGO_JOB_PAID) bigo_job_done(b);
     b->day = t->day + (how == BIGO_JOB_TAKEN ? 0 : 1);
 }
 
@@ -111,6 +115,10 @@ static void way(BigoJob *b, const BigoCity *c, const PlayerState *h) {
     int k = d[1] < d[0]; b->way_x = x[k]; b->way_z = z[k]; b->way_side = k + 1;
 }
 
+/* the box is in your hands. They do not hear of it on the way down the street, as with the first: only once you are well away */
+void bigo_lab_carry(BigoRun *r, unsigned now_ms) {
+    BigoJob *b = &r->story.job; b->on = 1; b->sprung = 0; b->since_ms = now_ms; b->end = 0; b->ask_ms = 0; b->flash_ms = 0; b->open_ms = 0; b->way_side = 0; b->way_ms = 0; bigo_lab_says(r, 2, now_ms);
+}
 void bigo_job_stage(BigoStory *t, const BigoCity *city) { if (!t->job.placed) place(t, city); }
 void bigo_job_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms) {
     BigoStory *t = &r->story; BigoJob *b = &t->job; const PlayerState *h = &s->players[0];
@@ -124,7 +132,7 @@ void bigo_job_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned no
     float dx = h->x - b->who_x, dz = h->z - b->who_z, d2 = dx * dx + dz * dz;
     b->state = -1;
     if (!b->on) {
-        int waits = j < job_count() && j != BIGO_COUNSEL_JOB && t->day >= b->day;
+        int waits = j < job_count() && j != BIGO_COUNSEL_JOB && t->day >= b->day && !(j == BIGO_LAB_JOB && t->lab);
         /* she is not one to be seen with The Men about, and nobody sees her come or go */
         if (!b->who) { if (waits && !t->stars && d2 > 30.0f * 30.0f) b->who = 1; }
         else if (!waits && d2 > (float)(job_vanish_u() * job_vanish_u())) {
@@ -139,9 +147,11 @@ void bigo_job_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned no
             if (alive && !h->in_vehicle && dx * dx + dz * dz < (float)(job_here_u() * job_here_u()) && fabsf(h->y - b->door_y) < 8.0f) t->at = BIGO_AT_JOB; else if (t->at == BIGO_AT_JOB) t->at = BIGO_AT_NOWHERE;
             return;
         }
+        if (j == BIGO_LAB_JOB && t->lab) { b->state = bigo_lab_goal(r); return; }
         if (!waits) return;
         b->state = 0;
         if (!b->who || !alive || h->in_vehicle || t->stars > 0 || d2 > (float)(job_talk_u() * job_talk_u()) || fabsf(h->y - b->who_y) > 8.0f) return;
+        if (j == BIGO_LAB_JOB) { t->lab = 1; r->lab.been = 0; b->end = 0; b->state = bigo_lab_goal(r); speak(b, job_num(j, 0), job_num(j, 1), now_ms); return; }      /* she has nothing to give you: you are to get it */
         b->on = 1; b->sprung = 0; b->since_ms = now_ms; b->end = 0; b->ask_ms = 0; b->flash_ms = 0; b->open_ms = 0; b->way_side = 0; way(b, city, h);
         speak(b, job_num(j, 0), job_num(j, 1), now_ms);
         return;
@@ -150,7 +160,7 @@ void bigo_job_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned no
     dx = h->x - b->door_x; dz = h->z - b->door_z; d2 = dx * dx + dz * dz;
     if (!b->sprung) {
         float ax = b->door_x - b->who_x, az = b->door_z - b->who_z, left = 1.0f - (float)job_num(j, 4) * 0.01f;
-        if (d2 < (ax * ax + az * az) * left * left || now_ms - b->since_ms > (unsigned)job_spring_ms()) {
+        if (d2 < (ax * ax + az * az) * left * left || (j != BIGO_LAB_JOB && now_ms - b->since_ms > (unsigned)job_spring_ms())) {
             b->sprung = 1;
             if (job_num(j, 5) > 0) bigo_story_told(r, h->x, h->y, h->z, job_num(j, 5), now_ms);
             speak(b, job_num(j, 2), job_num(j, 3), now_ms);
@@ -158,5 +168,5 @@ void bigo_job_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned no
     }
     int here = alive && !h->in_vehicle && d2 < (float)(job_here_u() * job_here_u()) && fabsf(h->y - b->door_y) < 8.0f;
     if (here) t->at = BIGO_AT_JOB; else if (t->at == BIGO_AT_JOB) t->at = BIGO_AT_NOWHERE;
-    b->state = here && shut(r, s) ? 2 : here ? 3 : 1;
+    b->state = here && shut(r, s) ? 2 : here ? 3 : j == BIGO_LAB_JOB && r->lab.depth ? BIGO_LAB_OUT : 1;
 }

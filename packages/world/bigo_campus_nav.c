@@ -10,8 +10,8 @@ int campus_lake(int);
 #define MOST 90000
 
 /* the ground is the first N x N nodes; then every other storey of every house, w x d each */
-static int g_first[CAMPUS_HOUSES_MAX][11], g_nodes; static unsigned char g_ok[MOST]; static short g_house_at[N][N];      /* house + 1 */
-static struct { short h, s; int first; } g_level[CAMPUS_HOUSES_MAX * 11]; static int g_levels;
+static int g_first[CAMPUS_HOUSES_MAX][CAMPUS_STOREYS], g_nodes; static unsigned char g_ok[MOST]; static short g_house_at[N][N];      /* house + 1 */
+static struct { short h, s; int first; } g_level[CAMPUS_HOUSES_MAX * CAMPUS_STOREYS]; static int g_levels;
 static const signed char DI[4] = { 0, 1, 0, -1 }, DJ[4] = { 1, 0, -1, 0 };
 
 static int stair_way(char c) { return c == 'v' ? 0 : c == '>' ? 1 : c == '^' ? 2 : c == '<' ? 3 : -1; }
@@ -21,7 +21,7 @@ static void make(void) {
     for (int h = 0; h < bigo_campus_houses(); h++) {
         const CampusHouse *q = bigo_campus_house(h);
         for (int j = 0; j < q->d; j++) for (int i = 0; i < q->w; i++) g_house_at[q->j + j][q->i + i] = (short)(h + 1);
-        for (int s = q->lo; s < q->hi; s++) { g_first[h][s + 1] = s ? n : 0; if (!s) continue; g_level[g_levels].h = (short)h; g_level[g_levels].s = (short)s; g_level[g_levels++].first = n; n += q->w * q->d; }
+        for (int s = q->lo; s < q->hi; s++) { g_first[h][s + CAMPUS_BELOW] = s ? n : 0; if (!s) continue; g_level[g_levels].h = (short)h; g_level[g_levels].s = (short)s; g_level[g_levels++].first = n; n += q->w * q->d; }
     }
     if (n > MOST) n = MOST;
     static unsigned char shut[N][N]; const CampusOut *o; int m = bigo_campus_out(&o);
@@ -52,7 +52,7 @@ static int node_in(int h, int s, int i, int j) {      /* by its place in the hou
     const CampusHouse *q = bigo_campus_house(h);
     if (s == 0) { i += q->i; j += q->j; return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i; }
     if (s < q->lo || s >= q->hi || i < 0 || j < 0 || i >= q->w || j >= q->d) return -1;
-    return g_first[h][s + 1] + j * q->w + i;
+    return g_first[h][s + CAMPUS_BELOW] + j * q->w + i;
 }
 int bigo_campus_node_of(int h, int s, int i, int j) { make(); int n = node_in(h, s, i, j); return n >= 0 && g_ok[n] ? n : -1; }
 
@@ -120,9 +120,19 @@ static int clear_way(int a, float u0, float v0, float u1, float v1, float wide) 
     }
     return 1;
 }
+/* a door that is shut: nobody sees through it (whoever has business there walks through all the same: bigo_lab.c opens it for him) */
+static struct { short h, s, i, j; unsigned char shut; } g_seal[CAMPUS_SEALS * 2];
+void bigo_campus_shut(int h, int s, int i, int j, int slot, int shut) { if (slot < 0 || slot >= CAMPUS_SEALS * 2) return; g_seal[slot].h = (short)h; g_seal[slot].s = (short)s; g_seal[slot].i = (short)i; g_seal[slot].j = (short)j; g_seal[slot].shut = (unsigned char)shut; }
+static int sealed(int h, int s, int i, int j) { for (int k = 0; k < CAMPUS_SEALS * 2; k++) if (g_seal[k].shut && g_seal[k].h == h && g_seal[k].s == s && g_seal[k].i == i && g_seal[k].j == j) return 1; return 0; }
+/* what stands between them hides him: what is tall whoever he is, what is low if he crouches */
+int bigo_campus_hides(float u0, float v0, float u1, float v1, float y, int low) {
+    float l = hypotf(u1 - u0, v1 - v0); int n = (int)l + 1;
+    for (int k = 2; k < n; k++) { float t = (float)k / (float)n; int s, i, j, h = bigo_campus_in(u0 + (u1 - u0) * t, v0 + (v1 - v0) * t, y, &s, &i, &j); if (h < 0) continue; char c = bigo_campus_cell(h, s, i, j); if (c && (strchr("CMVHRaI", c) || (low && strchr("dkqtTxBKn", c)))) return 1; }
+    return 0;
+}
 int bigo_campus_looks(float u0, float v0, float u1, float v1, float y) {
     float l = hypotf(u1 - u0, v1 - v0); int n = (int)l + 1;
-    for (int k = 1; k < n; k++) { float t = (float)k / (float)n; int s, i, j, h = bigo_campus_in(u0 + (u1 - u0) * t, v0 + (v1 - v0) * t, y, &s, &i, &j); if (h < 0) continue; char c = bigo_campus_cell(h, s, i, j); if (c && strchr("#=%~Xb", c)) return 0; }
+    for (int k = 1; k < n; k++) { float t = (float)k / (float)n; int s, i, j, h = bigo_campus_in(u0 + (u1 - u0) * t, v0 + (v1 - v0) * t, y, &s, &i, &j); if (h < 0) continue; char c = bigo_campus_cell(h, s, i, j); if (c && strchr("#=%~Xb", c)) return 0; if (c == 'D' && s < 0 && sealed(h, s, i, j)) return 0; }
     return 1;
 }
 int bigo_campus_sees(int a, int b) {

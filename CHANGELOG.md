@@ -1,5 +1,15 @@
 ## 2026-12-30
 
+- feat(bigo): **BELOW THE VAULT: a laboratory under the university, four floors of it, and a mission to sneak in.** Founder: "can we add a high security lab mission?", "make a whole lab facility underground",
+  "there should be multiple underground floors".
+  - **B2 SECURITY, B3 WET LABORATORIES, B4 THE VATS, B5 THE QUIET ROOM**, dug out under the vault of THE HELIX. The stair down is always at the far end. In STORY and in ARCADE, with the mission or without.
+  - **Sealed doors and three passes**: the first lies up in LABORATORIES, the next two on B3 and B4. Whoever works there opens a door as he walks through: go in behind him.
+  - **An eye on the screen** fills while a guard or one of eleven cameras has you in view, and says which, and from where. Your own coat: a second. A lab smock or overalls: nobody on the upper two minds
+    unless you stand right before him; further down they look twice. Racks and tanks hide you, desks if you crouch; a blade from behind nobody hears. Full: they shoot, two wrenches, and they know those clothes.
+  - **The mission** is STORY's second now, Hana's: the box from the last room, to the ARCHIVIST's door. $2,500. BLACK DUCK comes after it, so that nothing waits behind a riddle; whoever had begun with GUNN goes on with him, and whoever had
+    finished gets the lab next.
+  - 41 new phrases in all thirteen languages. `docs2/specs/BIGO_BELOW_THE_VAULT.md`; `packages/simulation/bigo_lab.{h,c}`, `apps/lobby/src/campus_lab.h`, PARENA `lab_rules.prn` (`make check-lab-rules`, in CI); `make test-bigo-lab`
+    plays the mission on foot, down and up again. Seen in the Linux client only.
 - feat(bigo): **your clothes do something.** Founder, to "do you want the clothes to do something? changing outfits where The Men can't see you could make them lose you, or the lab smock could get
   you past the guards at the university": "yes".
   - **The Men look for the clothes they saw.** Two seconds out of everybody's sight, then something they have not seen you in today: they have lost you, whatever the wrenches say. If they see you change it is

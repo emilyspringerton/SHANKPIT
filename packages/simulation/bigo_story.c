@@ -303,7 +303,7 @@ void bigo_story_start(BigoRun *r, ServerState *s, const BigoCity *city, const ch
     t->on = 1; t->day = 1; t->money = story_purse(); t->own_kind = story_car_kind(); t->own_livery = 2 + story_car_paint(); r->cars.most = traffic_parked();
     for (int w = 0; w < MAX_WEAPONS; w++) if (story_owned(w)) t->owns |= 1u << w;
     r->part[BIGO_PART_LASER] = 0; r->choice_count = 0; r->ult = -1;
-    int minutes = story_first_hour() * 60;
+    int minutes = story_first_hour() * 60, jobs = -1;
     for (const char *p = saved; p && *p; ) {           /* lines of "word number"; what it does not know it passes over */
         char key[16]; int n = 0; unsigned v = 0;
         if (sscanf(p, "%15s %u%n", key, &v, &n) == 2) {
@@ -321,8 +321,10 @@ void bigo_story_start(BigoRun *r, ServerState *s, const BigoCity *city, const ch
             else if (!strcmp(key, "known")) r->clothes.known = (unsigned)i & 31u;      /* what The Men have seen him in, today */
             else if (!strcmp(key, "dug")) { if (r->isles.dug_n < BIGO_DUG_MAX) r->isles.dug[r->isles.dug_n++] = v; }
             else if (!strcmp(key, "job")) t->job.next = i < job_count() ? i : job_count();
+            else if (!strcmp(key, "jobs")) jobs = i & ((1 << job_count()) - 1);
             else if (!strcmp(key, "jobday")) t->job.day = i > 99999 ? 0 : i;
             else if (!strcmp(key, "gunn")) t->counsel.stage = i >= BIGO_GUNN_WANTS && i < BIGO_GUNN_STAGES ? i : BIGO_GUNN_WAITS;
+            else if (!strcmp(key, "lab")) { t->lab = i >> 3 & 1; r->lab.passes = (unsigned)i & 7u; }      /* the passes, and whether you have been asked */
             else if (!strcmp(key, "car")) t->own_kind = i < street_car_kinds() ? i : 0;
             else if (!strcmp(key, "paint")) t->own_livery = i == 1 || i > 40 ? 2 : i;
             else if (!strcmp(key, "raptors")) { r->raptors.loose = i > 0; r->raptors.packs = i > 0 ? (i > 1000 ? 999 : i - 1) : 0; }      /* THE DUCK is down, and what hatched is out there */
@@ -330,6 +332,8 @@ void bigo_story_start(BigoRun *r, ServerState *s, const BigoCity *city, const ch
         }
         p = strchr(p, '\n'); if (p) p++;
     }
+    /* a save from before there was an order to them: they came by number. Whoever has begun with GUNN goes on with him */
+    if (jobs >= 0) t->job.done = (unsigned)jobs; else { t->job.done = (1u << t->job.next) - 1u; if (t->job.next != BIGO_COUNSEL_JOB || t->counsel.stage < BIGO_GUNN_WANTS) bigo_job_pick(&t->job); }
     if (t->owns >> WPN_MISSILE & 1u) r->launcher = 1;
     r->clothes.day = t->day; r->clothes.deaths = t->deaths;
     int at = day_night_clock_minute_of_day(&s->story_clock);
@@ -341,10 +345,11 @@ void bigo_story_start(BigoRun *r, ServerState *s, const BigoCity *city, const ch
 
 int bigo_story_save(const BigoRun *r, const ServerState *s, char *out, int n) {
     const BigoStory *t = &r->story;
-    int w = snprintf(out, (size_t)n, "story 1\nmoney %d\nowns %u\nday %d\nminute %d\nfares %d\ndeaths %d\nhunted %d\nlegend %d\ndid %d\ngold %u\ngoldday %d\ncar %d\npaint %d\njob %d\njobday %d\n", t->money, t->owns, t->day,
-                     day_night_clock_minute_of_day(&s->story_clock), t->fares, t->deaths, t->hunted, r->legend, t->did, t->gold, t->gold_day, t->own_kind, t->own_livery, t->job.next, t->job.day);
+    int w = snprintf(out, (size_t)n, "story 1\nmoney %d\nowns %u\nday %d\nminute %d\nfares %d\ndeaths %d\nhunted %d\nlegend %d\ndid %d\ngold %u\ngoldday %d\ncar %d\npaint %d\njob %d\njobs %u\njobday %d\n", t->money, t->owns, t->day,
+                     day_night_clock_minute_of_day(&s->story_clock), t->fares, t->deaths, t->hunted, r->legend, t->did, t->gold, t->gold_day, t->own_kind, t->own_livery, t->job.next, t->job.done, t->job.day);
     for (int k = 0; k < r->isles.dug_n && k < BIGO_DUG_MAX && w > 0 && w < n; k++) w += snprintf(out + w, (size_t)(n - w), "dug %u\n", r->isles.dug[k]);
     if (t->job.next == BIGO_COUNSEL_JOB && t->counsel.stage >= BIGO_GUNN_WANTS && w > 0 && w < n) w += snprintf(out + w, (size_t)(n - w), "gunn %d\n", t->counsel.stage);
+    if ((r->lab.passes || t->lab) && w > 0 && w < n) w += snprintf(out + w, (size_t)(n - w), "lab %u\n", (r->lab.passes & 7u) | (t->lab ? 8u : 0u));
     if (r->clothes.known && w > 0 && w < n) w += snprintf(out + w, (size_t)(n - w), "known %u\n", r->clothes.known);
     if (r->raptors.loose && w > 0 && w < n) w += snprintf(out + w, (size_t)(n - w), "raptors %d\n", r->raptors.packs + 1);
     return w > 0 && w < n ? w : 0;

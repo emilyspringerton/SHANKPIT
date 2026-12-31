@@ -53,7 +53,7 @@ float bigo_campus_turn(const BigoCampus *q, float own) { return own - 90.0f * (f
 /* turn 1 takes +v (0) to -x (270) and +u (90) to +z (0) */
 
 /* ---- the plans, read once ------------------------------------------------------------------------------------------------------------------------ */
-#define STOREYS 11
+#define STOREYS CAMPUS_STOREYS
 static char g_cell[CAMPUS_HOUSES_MAX][STOREYS][CAMPUS_W][CAMPUS_W]; static CampusHouse g_house[CAMPUS_HOUSES_MAX]; static int g_houses;
 static void read_plans(void) {
     if (g_houses) return;
@@ -62,15 +62,15 @@ static void read_plans(void) {
     for (int h = 0; h < n; h++) {
         CampusHouse *q = &g_house[h]; q->i = campus_house(h, 0); q->j = campus_house(h, 1); q->w = campus_house(h, 2); q->d = campus_house(h, 3); q->lo = campus_house(h, 4); q->hi = campus_house(h, 5); q->front = campus_house(h, 6); q->name = campus_house_name(h);
         q->u0 = (float)q->i * CAMPUS_CELL; q->v0 = (float)q->j * CAMPUS_CELL; q->u1 = q->u0 + (float)q->w * CAMPUS_CELL; q->v1 = q->v0 + (float)q->d * CAMPUS_CELL;
-        for (int s = q->lo; s < q->hi; s++) for (int j = 0; j < q->d && j < CAMPUS_W; j++) { const char *r = campus_row(h, s, j); for (int i = 0; i < q->w && i < CAMPUS_W && r[i]; i++) g_cell[h][s + 1][j][i] = r[i]; }
+        for (int s = q->lo; s < q->hi; s++) for (int j = 0; j < q->d && j < CAMPUS_W; j++) { const char *r = campus_row(h, s, j); for (int i = 0; i < q->w && i < CAMPUS_W && r[i]; i++) g_cell[h][s + CAMPUS_BELOW][j][i] = r[i]; }
     }
     g_houses = n;
 }
 int bigo_campus_houses(void) { read_plans(); return g_houses; }
 const CampusHouse *bigo_campus_house(int h) { read_plans(); return &g_house[h < 0 || h >= g_houses ? 0 : h]; }
 char bigo_campus_cell(int h, int s, int i, int j) {
-    read_plans(); if (h < 0 || h >= g_houses || s < -1 || s >= STOREYS - 1 || i < 0 || j < 0 || i >= CAMPUS_W || j >= CAMPUS_W) return ' ';
-    return g_cell[h][s + 1][j][i];
+    read_plans(); if (h < 0 || h >= g_houses || s < -CAMPUS_BELOW || s >= STOREYS - CAMPUS_BELOW || i < 0 || j < 0 || i >= CAMPUS_W || j >= CAMPUS_W) return ' ';
+    return g_cell[h][s + CAMPUS_BELOW][j][i];
 }
 int bigo_campus_near(float u, float v, float within, float *dist) {
     int best = -1; float d = within; read_plans();
@@ -230,7 +230,7 @@ int bigo_campus_rails(int h, int s, CampusWall *out, int max) {
 /* ---- what is dug ----------------------------------------------------------------------------------------------------------------------------------------------- */
 float bigo_campus_dug(const BigoCampus *q, float x, float z) {
     float u, v; bigo_campus_uv(q, x, z, &u, &v); u /= CAMPUS_CELL; v /= CAMPUS_CELL; const float e = 0.01f;
-    for (int h = 0; h < bigo_campus_houses(); h++) { const CampusHouse *t = &g_house[h]; if (t->lo < 0 && u > (float)t->i + 1 - e && u < (float)(t->i + t->w) - 1 + e && v > (float)t->j + 1 - e && v < (float)(t->j + t->d) - 1 + e) return (float)campus_vault_deep(); }
+    for (int h = 0; h < bigo_campus_houses(); h++) { const CampusHouse *t = &g_house[h]; if (t->lo < 0 && u > (float)t->i + 1 - e && u < (float)(t->i + t->w) - 1 + e && v > (float)t->j + 1 - e && v < (float)(t->j + t->d) - 1 + e) return (float)(campus_vault_deep() * -t->lo); }
     float a = (float)campus_lake(0), b = (float)campus_lake(1), w = (float)campus_lake(2), d = (float)campus_lake(3);
     if (u > a + 1 - e && u < a + w - 1 + e && v > b + 1 - e && v < b + d - 1 + e) return (float)campus_lake_deep_pm() * 0.01f;
     return 0.0f;
@@ -297,7 +297,7 @@ static void climb(const Put *p, float u0, float v0, float u1, float v1, float y0
     city_box(p->e, (ax + bx) * 0.5f, p->y + y0 + rise * 0.5f, (az + bz) * 0.5f, across, rise, along, 0.8f, 0.8f, 0.8f, p->e->mat_campus, 1, (float)dir * 90.0f);
 }
 static unsigned char g_open[CAMPUS_HOUSES_MAX][STOREYS];
-int bigo_campus_open(int h, int s) { return h >= 0 && h < CAMPUS_HOUSES_MAX && s >= -1 && s < STOREYS - 1 && g_open[h][s + 1]; }
+int bigo_campus_open(int h, int s) { return h >= 0 && h < CAMPUS_HOUSES_MAX && s >= -CAMPUS_BELOW && s < STOREYS - CAMPUS_BELOW && g_open[h][s + CAMPUS_BELOW]; }
 
 /* where the last build was seen from decides which storeys are there in full */
 static int storey_of(const CampusHouse *t, float y) { int s = (int)floorf((y + 1.5f) / CAMPUS_STOREY); return s < t->lo ? t->lo : s >= t->hi ? t->hi - 1 : s; }
@@ -322,6 +322,7 @@ static void outer_walls(const Put *p, const CampusHouse *t, int s, const CampusW
 static void emit_storey(const Put *p, int h, int s, int vs, int in) {      /* in: you are inside. The storeys over and under yours have their walls, yours has all that is in it */
     const CampusHouse *t = &g_house[h]; static CampusWall w[CAMPUS_WALLS_MAX]; static CampusThing th[CAMPUS_THINGS_MAX]; static CampusRect r[200]; const float C = CAMPUS_CELL, U = t->u0, V = t->v0, H = CAMPUS_STOREY - CAMPUS_SLAB, Y = CAMPUS_STOREY * (float)s;
     int solid = p->e->mat_campus, clear = p->e->mat_pane, full = abs(s - vs) <= in, panes = s == vs, n;
+    if (vs >= 0 && s < -1) return;                                /* (from upstairs what is under the vault is no use to anybody) */
     if (s > t->lo && (s <= vs || (in && s - vs <= 1))) {      /* every floor there is under you: whoever comes after you comes up over them */
         n = bigo_campus_floor(h, s, r, 200); for (int k = 0; k < n; k++) put(p, U + (float)r[k].i * C, V + (float)r[k].j * C, U + (float)(r[k].i + r[k].w) * C, V + (float)(r[k].j + r[k].d) * C, Y - CAMPUS_SLAB, Y, solid); }
     for (int j = 0; j < t->d; j++) for (int i = 0; i < t->w; i++) {      /* its stairs, whole flights */
@@ -334,7 +335,7 @@ static void emit_storey(const Put *p, int h, int s, int vs, int in) {      /* in
         outer_walls(p, t, s, w, bigo_campus_walls(h, s, w, CAMPUS_WALLS_MAX));
         return;
     }
-    g_open[h][s + 1] = (unsigned char)panes;
+    g_open[h][s + CAMPUS_BELOW] = (unsigned char)panes;
     n = bigo_campus_walls(h, s, w, CAMPUS_WALLS_MAX); if (!panes) outer_walls(p, t, s, w, n);
     for (int k = 0; k < n; k++) {
         const CampusWall *q = &w[k]; float T = CAMPUS_WALL * 0.5f, y0 = 0, y1 = H; if (!panes && q->outer) continue; int m = solid;

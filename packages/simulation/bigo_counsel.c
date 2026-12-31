@@ -128,7 +128,7 @@ void bigo_counsel_slept(BigoRun *r, ServerState *s, unsigned now) {
     g->had = bigo_story_owns(r, WPN_MISSILE); g->paid_ms = now ? now : 1u; g->shell_ms = 0;
     t->owns |= 1u << WPN_MISSILE; r->launcher = 1; s->players[0].ammo[WPN_MISSILE] = WPN_STATS[WPN_MISSILE].ammo_max;
     int money = g->had ? story_good_price(BIGO_GOOD_GUN + WPN_MISSILE) : 0; bigo_story_earn(r, money, now);
-    BigoJob *b = &t->job; b->end = BIGO_JOB_SLEPT; b->end_job = b->next; b->end_pay = money; b->end_ms = now ? now : 1u; b->next++; b->day = t->day + 1;
+    BigoJob *b = &t->job; b->end = BIGO_JOB_SLEPT; b->end_job = b->next; b->end_pay = money; b->end_ms = now ? now : 1u; bigo_job_done(b); b->day = t->day + 1;
     b->state = -1; b->say_n = 0; g->open = 0; g->shown = 0; to(g, BIGO_GUNN_WAITS, now);
 }
 /* you woke up at home, and did not mean to. What you have you still have */
@@ -161,7 +161,7 @@ void bigo_counsel_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsigned n
     BigoStory *t = &r->story; BigoJob *b = &t->job; BigoCounsel *g = &t->counsel; const PlayerState *h = &s->players[0]; BigoFolk *f = &g->him;
     float dt = g->last_ms ? (float)(now - g->last_ms) * 0.001f : 0.0f; if (dt > 0.1f || dt < 0.0f) dt = 0.1f; g->last_ms = now;
     if (!g->placed) place(g, c);
-    if (g->placed < 0) { b->next = BIGO_COUNSEL_JOB + 1; g->open = 0; return; }      /* (another city, in a test: he is not in it) */
+    if (g->placed < 0) { bigo_job_done(b); g->open = 0; return; }      /* (another city, in a test: he is not in it) */
     g->open = 1;
     int alive = h->state != STATE_DEAD && h->health > 0, afoot = alive && !h->in_vehicle, car = bigo_cars_driven(s); float lost = (float)gunn_num(3);
     if (car >= 0 && (!r->cars.mine[car] || s->buggies[car].health <= 0 || s->buggies[car].boat)) car = -1;

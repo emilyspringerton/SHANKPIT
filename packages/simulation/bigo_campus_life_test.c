@@ -62,7 +62,7 @@ static void hours(void) {
             if (f % 30 == 0) day_night_clock_tick(&local_state.story_clock, 1); clock_t c0 = clock(); people_only(33); double ms = (double)(clock() - c0) * 1000.0 / CLOCKS_PER_SEC; if (ms > worst) worst = ms; if (f == 60) count[a][w] = O.here; if (O.here > most) most = O.here; if (f % 15) continue;
             for (int k = 0; k < CAMPUS_FOLK; k++) {
                 const CampusFolk *q = &O.folk[k]; if (q->state == CAMPUS_GONE) continue; for (int j = k + 1; j < CAMPUS_FOLK; j++) if (O.folk[j].state == CAMPUS_STAYS && q->state == CAMPUS_STAYS && O.folk[j].place == q->place) twice++;
-                if (q->u < 0 || q->v < 0 || q->u > CAMPUS_SIZE || q->v > CAMPUS_SIZE || q->y < -15 || q->y > 126) out++;
+                if (q->u < 0 || q->v < 0 || q->u > CAMPUS_SIZE || q->v > CAMPUS_SIZE || q->y < -72 || q->y > 126) out++;
                 if (q->state == CAMPUS_WALKS) { int s, i, j, h = bigo_campus_in(q->u, q->v, q->y, &s, &i, &j); if (h >= 0 && strchr("#=%~X", bigo_campus_cell(h, s, i, j)) && bigo_campus_node(q->u, q->v, q->y) < 0) wall++; if (hypotf(q->u - lu[k], q->v - lv[k]) < 0.4f) { if (++still[k] > 24) { stuck++; still[k] = 0; } } else still[k] = 0; } else still[k] = 0;
                 lu[k] = q->u; lv[k] = q->v;
             }

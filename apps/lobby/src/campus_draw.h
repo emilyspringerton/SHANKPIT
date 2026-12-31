@@ -12,7 +12,7 @@
 
 #define CAMPUS_SEEN 1500.0f                /* from how far off there is anything of it */
 #define CAMPUS_ROOMS 176.0f                /* from how near the windows begin to clear */
-static CampusMesh g_cd_front[CAMPUS_HOUSES_MAX], g_cd_room[CAMPUS_HOUSES_MAX][11], g_cd_ground[CAMPUS_GROUNDS], g_cd_move[CAMPUS_MOVES];
+static CampusMesh g_cd_front[CAMPUS_HOUSES_MAX], g_cd_room[CAMPUS_HOUSES_MAX][CAMPUS_STOREYS], g_cd_ground[CAMPUS_GROUNDS], g_cd_move[CAMPUS_MOVES];
 static float g_cd_clear[CAMPUS_HOUSES_MAX]; static int g_cd_storey[CAMPUS_HOUSES_MAX];      /* what the panes of a front were last told: how clear, and from which storey */
 static ProcTexture g_cd_tex[CTEX_ART]; static GLuint g_cd_sheet; static int g_cd_pictures, g_cd_tex_ready[CTEX_ART];
 static int g_cd_tris;                       /* drawn last frame (SHANKPIT_CAMPUS_STATS=1 prints them) */
@@ -74,7 +74,7 @@ static int campus_eye(const float *cam, CampusEye *e) {
 /* how much of storey s of house h is wanted: 0 nothing, 1 its walls, 2 all of it */
 static int cd_wanted(const CampusEye *e, int h, int s) {
     const CampusHouse *t = bigo_campus_house(h); if (s < t->lo || s >= t->hi || e->dist[h] > CAMPUS_ROOMS) return 0;
-    if (e->in == h) { int d = abs(s - e->storey); return d == 0 ? 2 : d == 1 ? (s < 0 && e->storey == 0 ? 1 : 2) : h == CAMPUS_HELIX && d <= CAMPUS_UP ? 1 : 0; }
+    if (e->in == h) { int d = abs(s - e->storey); return d == 0 ? 2 : d == 1 ? (s < 0 && e->storey == 0 ? 1 : 2) : h == CAMPUS_HELIX && d <= CAMPUS_UP && s >= -1 && e->storey >= -1 ? 1 : 0; }
     if (e->in >= 0) return s == e->storey && e->dist[h] < 60.0f && s >= 0 ? 1 : 0;
     if (s < 0) return 0;
     int at = e->storey < 0 ? 0 : e->storey; return abs(s - at) <= 1 && !GEOMETRY_SIMPLE ? (e->dist[h] < 90.0f && s == at ? 2 : 1) : s == at ? 1 : 0;
@@ -101,7 +101,7 @@ static void cd_moving(const CampusEye *e, const CityLookLight *L, float night, f
     for (int k = 0; k < CAMPUS_LIFTS; k++) { int lh = bigo_campus_lift_house(k), gate; float lu, lv, ly = g_bigo.campus.lift[k].y; if (lh == e->in ? fabsf(ly - CAMPUS_STOREY * (float)e->storey) > CAMPUS_STOREY * ((float)CAMPUS_UP + 0.5f) : lh != CAMPUS_HELIX || e->dist[lh] > 90.0f) continue; bigo_campus_lift_at(k, &lu, &lv, &gate); MOVE(CAMPUS_MOVE_CAR, lu, ly, lv, gate < 0 ? 180.0f : 0.0f, 0, 0); }
     if (e->dist[CAMPUS_HELIX] < 90.0f) {
         const BigoCampusLife *o = &g_bigo.campus; float u, v;
-        if (e->in == CAMPUS_HELIX && e->storey <= 0) for (int k = 0; k < bigo_campus_golds(); k++) if (!(o->gold_bits >> k & 1u)) { bigo_campus_gold_at(k, &u, &v); MOVE(CAMPUS_MOVE_GOLD, u, -CAMPUS_STOREY, v, 0, 0, 0); }
+        if (e->in == CAMPUS_HELIX && e->storey <= 0 && e->storey > -3) for (int k = 0; k < bigo_campus_golds(); k++) if (!(o->gold_bits >> k & 1u)) { bigo_campus_gold_at(k, &u, &v); MOVE(CAMPUS_MOVE_GOLD, u, -CAMPUS_STOREY, v, 0, 0, 0); }
     }
     const CampusTank *t; int nt = bigo_campus_tanks(&t); for (int k = 0; k < nt; k++, t++) if (campus_sea_seen(e, t)) MOVE(CAMPUS_MOVE_TANK + k, (t->u0 + t->u1) * 0.5f, t->y0, (t->v0 + t->v1) * 0.5f, 0, 0, 0);
     #undef MOVE
@@ -110,6 +110,7 @@ static void cd_moving(const CampusEye *e, const CityLookLight *L, float night, f
 static void cd_box(const CampusEye *e, float u, float y, float v, float w, float h, float d, float r, float g, float b, int lit) { float x, z; bigo_campus_at(e->q, u, v, &x, &z); if (e->q->turn & 1) { float t = w; w = d; d = t; } prop_box(x, e->G + y, z, w, h, d, 0, 1, r, g, b, lit); }
 #include "campus_sea.h"
 #include "barista_draw.h"
+#include "campus_lab.h"
 /* water that jumps, gates that slide, fish. In the city's own places, after the meshes */
 static void cd_alive(const CampusEye *e, float s, unsigned now_ms) {
     if (e->in < 0 && hypotf(e->u - 312.0f, e->v - 296.0f) < 260.0f) for (int k = 0; k < 96; k++) {      /* the fountain: sixteen jets in, one up */
@@ -122,7 +123,7 @@ static void cd_alive(const CampusEye *e, float s, unsigned now_ms) {
             for (int side = -1; side <= 1; side += 2) { float mid = v + (float)side * (4.0f - 2.0f * shut); for (int b = 0; b < 5; b++) cd_box(e, u, y + 5.0f, mid + (float)(b - 2) * 0.95f * shut, 0.22f, 9.9f, 0.16f, 0.76f, 0.62f, 0.36f, 1); for (int b = 0; b < 3; b++) cd_box(e, u, y + 0.3f + 4.7f * (float)b, mid, 0.26f, 0.30f, 4.0f * shut, 0.76f, 0.62f, 0.36f, 1); }
             cd_box(e, u, y + 12.1f, v, 0.5f, 0.9f, 1.6f, 0.10f, 0.10f, 0.11f, 1); int lit = l->at == st; for (int o_ = -1; o_ <= 1; o_ += 2) cd_box(e, u + 0.3f * (float)o_, y + 12.1f, v, 0.1f, 0.5f, 0.5f, lit ? 0.40f : 1.0f, lit ? 1.0f : 0.66f, lit ? 0.52f : 0.24f, 0); }
     }
-    campus_sea_alive(e, s, now_ms);
+    campus_sea_alive(e, s, now_ms); lab_alive(e, s);
     prop_flush(1.5f);
 }
 /* The Helix' black marble is polished: the storey you stand on, the one over it and the helix once more, upside down under the floor, wherever that is what you see
@@ -132,7 +133,7 @@ typedef void (APIENTRY *CdBlendColor)(GLfloat, GLfloat, GLfloat, GLfloat);
 static void cd_shine(const CampusEye *e, const CityLookLight *L, float night, float s) {
     static int bits = -1; static CdBlendColor blend; if (bits < 0) { GLint n = 0; glGetIntegerv(GL_STENCIL_BITS, &n); bits = n; if (getenv("SHANKPIT_CAMPUS_STATS")) printf("[campus] %d bits of stencil\n", n); { void *p = SDL_GL_GetProcAddress("glBlendColor"); memcpy(&blend, &p, sizeof blend); } if (getenv("SHANKPIT_CAMPUS_NO_SHINE")) bits = 0; }
     if (bits < 1 || !blend || GEOMETRY_SIMPLE || e->in != CAMPUS_HELIX || e->storey < 0) return;
-    CampusMesh *t = &g_cd_room[CAMPUS_HELIX][e->storey + 1], *over = e->storey < 8 ? &g_cd_room[CAMPUS_HELIX][e->storey + 2] : NULL; float y0 = CAMPUS_STOREY * (float)e->storey + 0.05f; if (!t->ok || t->at[CAMPUS_PART_SHINE][CTEX_KINDS] <= t->at[CAMPUS_PART_SHINE][0]) return;
+    CampusMesh *t = &g_cd_room[CAMPUS_HELIX][e->storey + CAMPUS_BELOW], *over = e->storey < 8 ? &g_cd_room[CAMPUS_HELIX][e->storey + CAMPUS_BELOW + 1] : NULL; float y0 = CAMPUS_STOREY * (float)e->storey + 0.05f; if (!t->ok || t->at[CAMPUS_PART_SHINE][CTEX_KINDS] <= t->at[CAMPUS_PART_SHINE][0]) return;
     glPushAttrib(GL_ALL_ATTRIB_BITS); glDisable(GL_BLEND); glEnable(GL_STENCIL_TEST); glStencilMask(0xFF); glClearStencil(0); glClear(GL_STENCIL_BUFFER_BIT);
     glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(-0.6f, -1.2f); glColorMask(0, 0, 0, 0);
     glStencilFunc(GL_ALWAYS, 1, 0xFF); glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE); glDepthFunc(GL_LEQUAL); glDepthMask(GL_FALSE); cd_part(t, CAMPUS_PART_SHINE, 0);      /* where it is seen */
@@ -153,11 +154,11 @@ static void campus_draw(const RetroLightingState *lighting, const float *cam) {
     /* a few milliseconds a frame for what is not made yet: the rooms you are about to be in first */
     #define TIME (cd_now() - t0 < 6.0)
     int nh = bigo_campus_houses(), first = 1;
-    for (int d = 0; d < 11 && (first || TIME); d++) for (int h = 0; h < nh; h++) for (int side = 0; side < 2; side++) { const CampusHouse *t = bigo_campus_house(h); int st = (e.storey < 0 && e.in != h ? 0 : e.storey) + (side ? -d : d); if (st < t->lo || st >= t->hi || g_cd_room[h][st + 1].ok || !cd_wanted(&e, h, st)) continue; if (first || TIME) { campus_mesh_storey(&g_cd_room[h][st + 1], h, st); first = 0; } }
+    for (int d = 0; d < CAMPUS_STOREYS && (first || TIME); d++) for (int h = 0; h < nh; h++) for (int side = 0; side < 2; side++) { const CampusHouse *t = bigo_campus_house(h); int st = (e.storey < 0 && e.in != h ? 0 : e.storey) + (side ? -d : d); if (st < t->lo || st >= t->hi || g_cd_room[h][st + CAMPUS_BELOW].ok || !cd_wanted(&e, h, st)) continue; if (first || TIME) { campus_mesh_storey(&g_cd_room[h][st + CAMPUS_BELOW], h, st); first = 0; } }
     for (int k = 0; k < CAMPUS_GROUNDS; k++) if (!g_cd_ground[k].ok && (first || TIME)) { campus_mesh_grounds(&g_cd_ground[k], k); first = 0; }
     for (int h = 0; h < nh; h++) if (!g_cd_front[h].ok && (first || TIME)) { campus_mesh_front(&g_cd_front[h], h); g_cd_clear[h] = -1; first = 0; }
     if (first || TIME) cd_make_texture();
-    for (int h = 0; h < nh; h++) if (e.dist[h] > 700.0f) for (int k = 0; k < 11; k++) if (g_cd_room[h][k].ok) cd_free(&g_cd_room[h][k]);      /* and put away again */
+    for (int h = 0; h < nh; h++) if (e.dist[h] > 700.0f) for (int k = 0; k < CAMPUS_STOREYS; k++) if (g_cd_room[h][k].ok) cd_free(&g_cd_room[h][k]);      /* and put away again */
     /* the panes of the fronts: like a mirror from afar, nothing at all from near by, where there is a room behind them */
     int lit = 0;
     for (int h = 0; h < nh; h++) {
@@ -172,7 +173,7 @@ static void campus_draw(const RetroLightingState *lighting, const float *cam) {
     if (g_cd_ground[1].ok) { if (lit < 3 || g_cd_ground[1].lit[0] < 0) lit += campus_mesh_light(&g_cd_ground[1], L.lit, e.q->turn, night); if (e.y > -4.0f) cd_part(&g_cd_ground[1], 0, 0); }
     for (int h = 0; h < nh; h++) { const CampusHouse *t = bigo_campus_house(h); float r = hypotf(t->u1 - t->u0, t->v1 - t->v0) * 0.5f + CAMPUS_STOREY * (float)t->hi * 0.5f + 30.0f; if (g_cd_front[h].ok && cd_see(&e, (t->u0 + t->u1) * 0.5f, CAMPUS_STOREY * (float)t->hi * 0.5f, (t->v0 + t->v1) * 0.5f, r)) cd_part(&g_cd_front[h], 0, 0); }
     static struct { short h, k, all; } show[60]; int n = 0;
-    for (int h = 0; h < nh; h++) for (int st = -1; st < 10; st++) { int w = cd_wanted(&e, h, st); CampusMesh *t = &g_cd_room[h][st + 1]; if (!w || !t->ok || n >= 60) continue; const CampusHouse *q = bigo_campus_house(h); if (e.in != h && !cd_see(&e, (q->u0 + q->u1) * 0.5f, CAMPUS_STOREY * (float)st, (q->v0 + q->v1) * 0.5f, 118.0f)) continue; if (lit < 3 || t->lit[0] < 0) lit += campus_mesh_light(t, L.lit, e.q->turn, night); show[n].h = (short)h; show[n].k = (short)(st + 1); show[n++].all = (short)w; }
+    for (int h = 0; h < nh; h++) for (int st = -CAMPUS_BELOW; st < CAMPUS_STOREYS - CAMPUS_BELOW; st++) { int w = cd_wanted(&e, h, st); CampusMesh *t = &g_cd_room[h][st + CAMPUS_BELOW]; if (!w || !t->ok || n >= 60) continue; const CampusHouse *q = bigo_campus_house(h); if (e.in != h && !cd_see(&e, (q->u0 + q->u1) * 0.5f, CAMPUS_STOREY * (float)st, (q->v0 + q->v1) * 0.5f, 118.0f)) continue; if (lit < 3 || t->lit[0] < 0) lit += campus_mesh_light(t, L.lit, e.q->turn, night); show[n].h = (short)h; show[n].k = (short)(st + CAMPUS_BELOW); show[n++].all = (short)w; }
     glEnable(GL_POLYGON_OFFSET_FILL); glPolygonOffset(-0.6f, -1.2f); for (int k = 0; k < n; k++) { cd_part(&g_cd_room[show[k].h][show[k].k], CAMPUS_PART_ROOM, 0); if (show[k].all > 1) cd_part(&g_cd_room[show[k].h][show[k].k], CAMPUS_PART_THINGS, 0); } glDisable(GL_POLYGON_OFFSET_FILL);
     cd_moving(&e, &L, night, s); barista_solid(&e);
 #ifndef __ANDROID__
@@ -185,7 +186,7 @@ static void campus_draw(const RetroLightingState *lighting, const float *cam) {
     if (g_cd_ground[0].ok) cd_part(&g_cd_ground[0], 0, 1); if (g_cd_ground[1].ok) cd_part(&g_cd_ground[1], 0, 1);
     for (int h = 0; h < nh; h++) { const CampusHouse *t = bigo_campus_house(h); if (g_cd_front[h].ok && cd_see(&e, (t->u0 + t->u1) * 0.5f, CAMPUS_STOREY * (float)t->hi * 0.5f, (t->v0 + t->v1) * 0.5f, 170.0f)) cd_part(&g_cd_front[h], 0, 1); }
     for (int k = 0; k < n; k++) { cd_part(&g_cd_room[show[k].h][show[k].k], CAMPUS_PART_THINGS, 1); cd_part(&g_cd_room[show[k].h][show[k].k], CAMPUS_PART_ROOM, 1); }
-    campus_sea_water(&e, s); barista_soft(&e, s); glPopMatrix(); glDisableClientState(GL_TEXTURE_COORD_ARRAY); glDisableClientState(GL_COLOR_ARRAY); glDisableClientState(GL_VERTEX_ARRAY); glBindTexture(GL_TEXTURE_2D, 0); glPopAttrib();
+    campus_sea_water(&e, s); barista_soft(&e, s); lab_soft(&e); glPopMatrix(); glDisableClientState(GL_TEXTURE_COORD_ARRAY); glDisableClientState(GL_COLOR_ARRAY); glDisableClientState(GL_VERTEX_ARRAY); glBindTexture(GL_TEXTURE_2D, 0); glPopAttrib();
     { static int say = -1; static unsigned at; if (say < 0) say = getenv("SHANKPIT_CAMPUS_STATS") != NULL; if (say && SDL_GetTicks() - at > 1000u) { at = SDL_GetTicks(); printf("[campus] %d triangles, %d storeys, %.1f ms, at %.0f %.0f %.0f in %d storey %d\n", g_cd_tris, n, cd_now() - t0, e.u, e.v, e.y, e.in, e.storey); } }
     #undef TIME
 }

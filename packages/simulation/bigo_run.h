@@ -50,6 +50,7 @@
 #include "bigo_office.h"
 #include "bigo_campus_life.h"
 #include "bigo_clothes.h"
+#include "bigo_lab.h"
 #include "bigo_barista.h"
 #include "bigo_sea.h"
 #include "bigo_treasure.h"
@@ -320,6 +321,7 @@ typedef struct BigoRun {
     BigoOfficeLife office;                     /* the people of the office you are near (bigo_office.h) */
     BigoCampusLife campus;                     /* and of the university (bigo_campus_life.h) */
     BigoBarista barista;                       /* and who makes the coffee there (bigo_barista.h) */
+    BigoLab lab;                               /* under the university (bigo_lab.h) */
     BigoClothes clothes;                       /* what he has on, and who knows him in it (bigo_clothes.h) */
     BigoSea sea;                               /* the water, if this city has any (bigo_sea.h) */
     BigoIsles isles;                           /* the island you are on, and what is buried (bigo_treasure.h) */
@@ -472,6 +474,9 @@ void bigo_job_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned no
 int  bigo_job_use(BigoRun *r, unsigned now_ms);
 int  bigo_job_check(BigoRun *r, ServerState *s, unsigned now_ms);                                  /* Q: look into the case. The first time only asks */
 void bigo_job_woke(BigoRun *r, unsigned now_ms);
+void bigo_job_done(BigoJob *b); void bigo_job_pick(BigoJob *b);                                       /* that one is; which is next */
+void bigo_lab_says(BigoRun *r, int when, unsigned now_ms);                                         /* the third mission: PARENA lab-line */
+void bigo_lab_carry(BigoRun *r, unsigned now_ms);                                                  /* you have the box: from here on it is a case like the first one */
 void bigo_job_says(BigoRun *r, int when, unsigned now_ms);                                         /* GUNN: PARENA gunn-line */
 /* the second mission (bigo_counsel.h) */
 void bigo_counsel_tick(BigoRun *r, ServerState *s, const BigoCity *city, unsigned now_ms);         /* by bigo_job_tick, once it is his turn */
