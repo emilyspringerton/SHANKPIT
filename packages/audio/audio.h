@@ -57,7 +57,7 @@ void audio_play_cover(int kind, float gain, float sx, float sy, float sz, float 
 void audio_play_barista(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);      /* 0 grinder 1 pump 2 steam 3 china 4 the filter 5 a chirp 6 servos 7 a blow 8 milk */
 void audio_play_hound(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
 void audio_play_taxi(int kind, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
-void audio_play_water(int kind, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);      /* 0 a big splash, 1 a small one, 2 a stroke, 3 a wave on the beach */
+void audio_play_water(int kind, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);      /* 0 a big splash, 1 a small one, 2 a stroke, 3 a wave on the beach, 4 a stroke under water */
 void audio_play_ship(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);      /* 0 a big ship's horn, 1 a small one's, 2 a bell, 3 a hull that groans */
 void audio_play_rig(int kind, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
 

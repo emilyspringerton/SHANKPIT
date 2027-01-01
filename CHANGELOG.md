@@ -1,5 +1,12 @@
 ## 2026-12-31
 
+- fix(water): **you can swim.** Founder: "There's no way to swim forward. It like either makes you swim up or down. If you like stop, you like kind of float back up. There's no way to just stay underwater."
+  - **On the sea bed you hardly moved** (6.8 units in 200 ticks instead of 88): the friction of feet on the ground was applied to somebody swimming along it. Round the islands it is shallow, so a dive ended there.
+  - **Forward is straight ahead** unless you look more than 12 degrees up or down (32 at the top), and past that it comes on from nothing. At 18 degrees it used to turn into a dive at once.
+  - **Once you have dived you stay where you stop.** Near the top the water still brings your head out, and whoever falls in comes up by itself. C goes down too, in water. Said once a run: YOU SWIM WHERE YOU LOOK.
+  - **The sounds** ("very loud and sound like a crash kind of"): the big splash was as loud as an explosion (rms 0.58 and 0.64), nearly as bright, and clipped. Now 0.09, darker, with a swell instead of a crack; the small one, a stroke and the
+    waves likewise; a stroke under water is new; and bobbing at the top is not one splash after another. Measured, not listened to.
+  - `shankpit_water_step`, `synth_plunge`, PARENA `bigo_water_rules.prn`; `make test-bigo-water`. For every mode with a sea: SNUGPIT, ARCADE, STORY.
 - feat(bigo): **SNUGPIT's five neighbours have lives of their own.** Founder: "make it really robust", "a lot of different interactions", "emergent behavior", "give them each their own
   personalities", "Give them some life."
   - **Seven small rules and no scripts**: needs, things they make and carry, news that grows as it is told, crazes and tunes that go round, fondness for each other, and you.

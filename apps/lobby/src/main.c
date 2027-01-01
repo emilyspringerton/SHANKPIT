@@ -5556,12 +5556,14 @@ static void bigo_frame_heard(unsigned now_ms, int shots_were, int packs_were) {
         #undef TAXI
     }
     {   /* the water: somebody in, somebody out, a stroke, the wash on the beach */
-        static int splashes; static unsigned stroke, wash; const BigoSea *q = &g_bigo.sea; const PlayerState *lp = &local_state.players[0];
+        static int splashes; static unsigned stroke, wash, splashed; const BigoSea *q = &g_bigo.sea; const PlayerState *lp = &local_state.players[0];
         if (q->on) {
             #define WET(k, X, Z) audio_play_water(k, X, 0.0f, Z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f)
-            if (q->splashes > splashes && q->splashes - splashes < BIGO_SPLASHES) for (int k = splashes; k < q->splashes; k++) { const BigoSplash *p = &q->splash[k % BIGO_SPLASHES]; WET(p->size > 0.62f ? 0 : p->size > 0.3f ? 1 : 2, p->x, p->z); }
+            if (q->splashes > splashes && q->splashes - splashes < BIGO_SPLASHES) for (int k = splashes; k < q->splashes; k++) { const BigoSplash *p = &q->splash[k % BIGO_SPLASHES]; const int mine = (p->x - lp->x) * (p->x - lp->x) + (p->z - lp->z) * (p->z - lp->z) < 9.0f; if (mine && now_ms - splashed < 900u) continue; if (mine) splashed = now_ms;      /* (bobbing at the top is not one splash after another) */
+                WET(p->size > 0.62f ? 0 : p->size > 0.3f ? 1 : 2, p->x, p->z); }
             splashes = q->splashes;
-            if (lp->swims == 2 && !q->under && lp->vx * lp->vx + lp->vz * lp->vz > 0.05f && now_ms - stroke > 780u) { stroke = now_ms; WET(2, lp->x, lp->z); }
+            if (lp->swims == 2 && lp->vx * lp->vx + lp->vz * lp->vz + (q->under ? lp->vy * lp->vy : 0) > 0.05f && now_ms - stroke > (q->under ? 1250u : 980u)) { stroke = now_ms; audio_play_water(q->under ? 4 : 2, lp->x, lp->y, lp->z, lp->x, lp->y, lp->z, cam_yaw * 0.0174533f); }
+            if (lp->swims == 2 && !g_bigo.sea.told) { g_bigo.sea.told = 1; if (pad_menu_kind()) { char b[64]; snprintf(b, sizeof b, "YOU SWIM WHERE YOU LOOK. %s UP, %s DOWN", pad_sign(0), pad_sign(1)); bigo_run_toast(&g_bigo, now_ms, b); } else if (!bigo_client_touch) bigo_run_toast(&g_bigo, now_ms, "YOU SWIM WHERE YOU LOOK. SPACE UP, C DOWN"); }
             if (g_bigo_city.coast && now_ms - wash > 4300u + (now_ms * 2654435761u >> 21)) { float edge = (float)(g_bigo_city.coast * g_bigo_city.pitch) + 78.0f, off = lp->x - edge; wash = now_ms; if (off > -170.0f && off < 260.0f && !q->under) WET(3, off < -26.0f ? edge : lp->x + 24.0f, lp->z + ((now_ms >> 4) & 1u ? 14.0f : -14.0f)); }
             #undef WET
         }
@@ -6271,7 +6273,7 @@ static int cover_kit_has_c(void) {
     const CoverState *c = &local_state.players[0].cover; int item = kit_live_item(&g_story_phone.kit, KIT_SLOT_C);
     return kb_key_scan(kb_host_get(KB_COVER, 1)) == SDL_SCANCODE_C && item != KIT_ITEM_NONE && item != KIT_ITEM_PHEROMONE && !c->on && !c->near_kind;
 }
-static int cover_took_c(void) { return app_state == STATE_GAME_LOCAL && kb_key_scan(kb_host_get(KB_COVER, 1)) == SDL_SCANCODE_C && !cover_kit_has_c() && !local_state.players[0].in_vehicle; }
+static int cover_took_c(void) { return app_state == STATE_GAME_LOCAL && kb_key_scan(kb_host_get(KB_COVER, 1)) == SDL_SCANCODE_C && !cover_kit_has_c() && !local_state.players[0].in_vehicle && local_state.players[0].swims != 2; }
 #ifdef SHANKPIT_TOUCH
 #define COVER_THUMB 1
 #define COVER_HELD_KEY bigo_client_key_held
@@ -23084,7 +23086,7 @@ int main(int argc, char* argv[]) {
             if (level_shell_world_input()) android_touch_walk(&fwd, &str);   /* the way the thumb goes, not the nearest of eight */
 #endif
             int jump = kb_host_down(k, kb_m, kb_c, KB_JUMP) || kb_host_down(k, kb_m, kb_c, KB_THROTTLE_UP);
-            int crouch = kb_host_down(k, kb_m, kb_c, KB_CROUCH) || kb_host_down(k, kb_m, kb_c, KB_THROTTLE_DOWN);
+            int crouch = kb_host_down(k, kb_m, kb_c, KB_CROUCH) || kb_host_down(k, kb_m, kb_c, KB_THROTTLE_DOWN) || (local_state.players[0].swims == 2 && app_state == STATE_GAME_LOCAL && k[SDL_SCANCODE_C]);      /* (C is down, in water) */
             /* The rocket car's two nozzle keys, sampled here on the same frame-keyboard this block
                already reads. PlayerState.in_lift / in_boost are LOCAL, exactly like in_roll: what
                replicates is the attitude and the air the car ends up with, not the keypress. Written

@@ -228,7 +228,18 @@ static void you(void) {
     /* down, with the key; nothing pressed: up again; down, looking where you go */
     float y0 = ME->y; for (int k = 0; k < 90; k++) tick(0, 0, 270, 0, 0, 1);
     float y1 = ME->y; CHECK(y1 < y0 - 15.0f && Q.under, "diving: from %.1f to %.1f in a second and a half", y0, y1);
-    int up = 0; while (Q.deep > 2.6f && up < 900) { tick(0, 0, 270, 0, 0, 0); up++; } CHECK(up < 400, "and up again by itself: %d ticks", up);
+    /* let go: you stay there, for as long as you like */
+    for (int k = 0; k < 60; k++) tick(0, 0, 270, 0, 0, 0);
+    float h0 = ME->y; for (int k = 0; k < 1500; k++) tick(0, 0, 270, 0, 0, 0); CHECK(fabsf(ME->y - h0) < 0.05f && y1 - h0 < 3.5f && Q.under, "let go, you stay down: from %.2f, %.2f in 24 seconds", h0, ME->y);
+    /* straight ahead is straight ahead, looking a little down or up as one does; and as fast as at the top */
+    for (int e = -1; e <= 1; e++) { float yy = ME->y, xx = ME->x; for (int k = 0; k < 200; k++) tick(1, 0, 270, 10.0f * (float)e, 0, 0); CHECK(fabsf(ME->y - yy) < 0.1f && ME->x - xx > 75.0f, "under water, looking %d degrees: %.1f forward, %.2f up", 10 * e, ME->x - xx, ME->y - yy); for (int k = 0; k < 180; k++) tick(1, 0, 90, 0, 0, 0); }
+    /* to the side and backwards; and up or down with the keys on the way: still forward */
+    { float yy = ME->y, zz = ME->z; for (int k = 0; k < 100; k++) tick(0, 1, 270, 40, 0, 0); CHECK(fabsf(ME->y - yy) < 0.1f && fabsf(ME->z - zz) > 30.0f, "sideways: %.1f, %.2f up", ME->z - zz, ME->y - yy); float xx = ME->x; yy = ME->y; for (int k = 0; k < 30; k++) tick(1, 0, 270, 0, 1, 0); CHECK(ME->x - xx > 6.0f && ME->y > yy + 5.0f && Q.under, "forward and Space: %.1f and %.1f up", ME->x - xx, ME->y - yy); }
+    /* and it comes on from nothing: no angle at which forward turns into down */
+    { float last = 0, jump_ = 0; for (int a = 0; a <= 88; a += 2) { ShankpitWater w = { 0.4f, 2.2f, 0.8f, 1.9f, 0.95f, 0.46f, 0.44f, 0.034f, 0.33f, 0.30f, 0.62f, 0.012f, 0.9f, 0.955f, 32, 12, 0.5f, 1.3f }; float vx = 0, vy = 0, vz = 0; int stay = 1; MoveIntent in = { 1, 0, 0, 0, 0 }; for (int k = 0; k < 90; k++) shankpit_water_step(&w, 12.0f, SHANKPIT_SWIMS, in, (float)-a, 0, 0, 0, 0, &stay, &vx, &vy, &vz); jump_ = fmaxf(jump_, fabsf(vy - last)); last = vy; } CHECK(jump_ < 0.03f && last < -0.4f, "two degrees more make %.3f of difference at most; straight down %.2f", jump_, last); }
+    /* near the top the water has you up again, and there is no halfway: head out, or well under */
+    { begin(S + 220.0f, -1.9f, z, 270.0f); for (int k = 0; k < 100; k++) tick(0, 0, 270, 0, 0, 0); for (int k = 0; k < 4; k++) tick(0, 0, 270, 0, 0, 1); for (int k = 0; k < 400; k++) tick(0, 0, 270, 0, 0, 0); CHECK(!Q.under, "a dip, and your head is out again: %.1f deep", Q.deep); for (int k = 0; k < 400; k++) { tick(1, 0, 270, -25, 0, 0); } CHECK(!Q.under, "looking a little down at the top you still swim along it: %.1f deep", Q.deep); for (int k = 0; k < 90; k++) tick(0, 0, 270, 0, 0, 1); }
+    int up = 0; while (Q.deep > 2.6f && up < 900) { tick(1, 0, 270, 60, 0, 0); up++; } CHECK(up < 200, "looking up, and forward: %d ticks", up); y0 = ME->y;
     for (int k = 0; k < 90; k++) tick(1, 0, 270, -50, 0, 0); float y2 = ME->y; CHECK(y2 < y0 - 10.0f, "diving where you look: %.1f", y2);
     for (int k = 0; k < 90; k++) tick(1, 0, 270, 50, 0, 0); CHECK(ME->y > y2 + 10.0f, "and up: %.1f", ME->y);
     up = 0; while (Q.deep > 2.6f && up < 900) { tick(0, 0, 270, 0, 1, 0); up++; } CHECK(up < 60, "Space takes you up in %d ticks", up);
@@ -236,6 +247,7 @@ static void you(void) {
     /* to the bottom, and along it */
     for (int k = 0; k < 400; k++) tick(1, 0, 270, 0, 0, 1);
     float bed = bigo_city_ground_y(&C, ME->x, ME->z); CHECK(fabsf(ME->y - bed) < 0.6f && bed < -20.0f, "at the bottom: %.1f of %.1f", ME->y, bed);
+    { float xx = ME->x; for (int k = 0; k < 200; k++) tick(1, 0, 270, 0, 0, 1); CHECK(ME->x - xx > 75.0f, "along the bottom you swim as you do anywhere: %.1f in 200 ticks", ME->x - xx); }      /* (it was 6.8: the ground held your feet) */
     /* a jump off the bottom is no jump */
     tick(0, 0, 270, 0, 1, 0); CHECK(ME->vy < 0.5f, "Space on the bottom throws you up at %.2f", ME->vy);
     /* back to the beach: on your feet again, and out */

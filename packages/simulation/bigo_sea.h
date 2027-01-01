@@ -20,6 +20,7 @@ typedef struct {
     int on;                                    /* this city has water */
     double sec;                                /* the waves' clock */
     int swims, was, up_was, under;             /* you: SHANKPIT_*, the tick before, your jump key, your eyes are under */
+    int stay, told;                            /* you dived, and stay down there; you have been told how */
     float deep;                                /* how far under your feet are; below 0: over it */
     unsigned in_ms; float swum;                /* since when; how far you have swum, units */
     float dry_x[MAX_CLIENTS], dry_z[MAX_CLIENTS]; unsigned char dry[MAX_CLIENTS]; unsigned wet_ms[MAX_CLIENTS];

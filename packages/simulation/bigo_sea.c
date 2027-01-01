@@ -11,7 +11,7 @@
 
 int water_unit_mm(void); int water_sea_state(int);
 int water_wade_cu(void); int water_swim_cu(void); int water_stand_cu(void); int water_float_cu(void); int water_wade_pm(int); int water_swim_mu(void); int water_swim_gain_mu(void); int water_rise_mu(void); int water_dive_mu(void);
-int water_look_dive_deg(void); int water_leap_mu(void); int water_buoy_pm(void); int water_damp_pm(void); int water_coast_pm(void);
+int water_look_dive_deg(void); int water_look_level_deg(void); int water_lift_all_cu(void); int water_lift_none_cu(void); int water_leap_mu(void); int water_buoy_pm(void); int water_damp_pm(void); int water_coast_pm(void);
 int water_dead_cu(void); int water_drown_ms(void); int water_flood_cu(void); int water_flood_ms(void); int water_sunk_ms(void);
 int water_boat_reach_u(void); int water_boat_beach_pm(void);
 int fleet_drive(int, int); int fleet_float(int, int); int fleet_sail_pm(int); int fleet_heel_cdeg(int); int fleet_sink_ms(int);
@@ -31,7 +31,7 @@ static const ShankpitWater *how(void) {
     if (!ok) {
         w.wade = (float)water_wade_cu() * 0.01f; w.swim = (float)water_swim_cu() * 0.01f; w.stand = (float)water_stand_cu() * 0.01f; w.hang = (float)water_float_cu() * 0.01f;
         w.run = FULL_RUN; w.wade_least = mu(water_wade_pm(water_swim_cu())); w.speed = mu(water_swim_mu()); w.gain = mu(water_swim_gain_mu()); w.rise = mu(water_rise_mu()); w.dive = mu(water_dive_mu());
-        w.leap = mu(water_leap_mu()); w.buoy = mu(water_buoy_pm()); w.damp = mu(water_damp_pm()); w.coast = mu(water_coast_pm()); w.look_dive_deg = (float)water_look_dive_deg(); ok = 1;
+        w.leap = mu(water_leap_mu()); w.buoy = mu(water_buoy_pm()); w.damp = mu(water_damp_pm()); w.coast = mu(water_coast_pm()); w.look_dive_deg = (float)water_look_dive_deg(); w.look_level_deg = (float)water_look_level_deg(); w.lift_all = (float)water_lift_all_cu() * 0.01f; w.lift_none = (float)water_lift_none_cu() * 0.01f; ok = 1;
     }
     return &w;
 }
@@ -55,7 +55,7 @@ int bigo_sea_body(PlayerState *p) {
     q->up_was = p->in_jump; q->deep = top - p->y;
     if (top < -1e8f) return SHANKPIT_DRY;
     MoveIntent in = { p->in_fwd, p->in_strafe, p->yaw, p->in_jump, 0 }; float fell = -p->vy;
-    int now = shankpit_water_step(how(), q->deep, was, in, p->pitch, p->in_jump > 0, p->crouching > 0, up_now, p->on_ground, &p->vx, &p->vy, &p->vz);
+    int now = shankpit_water_step(how(), q->deep, was, in, p->pitch, p->in_jump > 0, p->crouching > 0, up_now, p->on_ground, &q->stay, &p->vx, &p->vy, &p->vz);
     if (now == SHANKPIT_SWIMS) {
         if (was != SHANKPIT_SWIMS && fell > 0.25f) splash(g_run, p->x, p->z, fell > 1.2f ? 1.0f : 0.45f + fell * 0.45f);
         p->on_ground = 0;

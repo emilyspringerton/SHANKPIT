@@ -2401,7 +2401,7 @@ void update_entity(PlayerState *p, float dt, void *server_context, unsigned int 
         return;
     }
 
-    apply_friction(p);
+    if (p->swims < 2) apply_friction(p);      /* (along the sea bed you swim: what your feet would do there held you to a crawl) */
     /* A crouch-slide on a hillside gains speed down its gradient (PARENA slide_rules.prn): the surface
        normal was read for friction above, and this is the same slope pulling the slide along. No-op on
        flat ground, standing up, in a vehicle, or in the air, so nothing else moves. */

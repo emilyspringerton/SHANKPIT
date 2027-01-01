@@ -29,8 +29,11 @@ int water_swim_gain_mu();
 int water_rise_mu();
 int water_dive_mu();
 int water_look_dive_deg();
+int water_look_level_deg();
 int water_leap_mu();
 int water_buoy_pm();
+int water_lift_all_cu();
+int water_lift_none_cu();
 int water_damp_pm();
 int water_coast_pm();
 int water_dead_cu();
@@ -174,7 +177,7 @@ int water_wade_pm(int deep_cu __attribute__((unused))) {
 }
 
 int water_swim_mu(void) {
-    return 400;
+    return 440;
 }
 
 int water_swim_gain_mu(void) {
@@ -190,7 +193,11 @@ int water_dive_mu(void) {
 }
 
 int water_look_dive_deg(void) {
-    return 18;
+    return 32;
+}
+
+int water_look_level_deg(void) {
+    return 12;
 }
 
 int water_leap_mu(void) {
@@ -199,6 +206,14 @@ int water_leap_mu(void) {
 
 int water_buoy_pm(void) {
     return 12;
+}
+
+int water_lift_all_cu(void) {
+    return 50;
+}
+
+int water_lift_none_cu(void) {
+    return 130;
 }
 
 int water_damp_pm(void) {

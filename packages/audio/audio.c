@@ -22,7 +22,7 @@
 #define NUM_CHANNELS   2        /* stereo */
 #define BUFFER_FRAMES  512
 
-#define MAX_SOUNDS     114      /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
+#define MAX_SOUNDS     115      /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
 #define MAX_MIX        16       /* simultaneous effect voices */
 #define MAX_CLIP_VOICES 4       /* spoken clips (TYLER VO) have their own pool, never stolen by effects */
 #define NUM_VOICES     (MAX_MIX + MAX_CLIP_VOICES)
@@ -655,6 +655,26 @@ static SoundBuf synth_water(float dur, float amp, float bright, int bubbles, int
     }
     return b;
 }
+/* somebody in the water, softly (founder 2026-12-31: "very loud and sound like a crash kind of"). No crack at the start of it and nothing bright: a swell
+ * of water that darkens as it closes, a second one falling back into it, and drops. rise: seconds until it is at its fullest; hz0, hz1: how bright, then and
+ * at the end; peak: how loud it is at its loudest, for good */
+static SoundBuf synth_plunge(float dur, float rise, float hz0, float hz1, int drops, float drop_amp, float peak) {
+    const int n = (int)(SAMPLE_RATE * dur); SoundBuf b = buf_alloc(n); float *o = (float *)calloc((size_t)n, sizeof *o), most = 0; if (!o) return b;
+    uint32_t rng = 0x5EA17u; float l[3] = { 0, 0, 0 }, low = 0;
+    for (int i = 0; i < n; i++) {
+        const float s = (float)i / SAMPLE_RATE, t = s / dur, in = s < rise ? 0.5f - 0.5f * cosf(3.14159f * s / rise) : 1.0f, late = s - rise * 2.2f - 0.10f, hz = hz1 + (hz0 - hz1) * expf(-3.2f * t), k = 1.0f - expf(-6.2831853f * hz / SAMPLE_RATE);
+        rng = rng * 1664525u + 1013904223u; l[0] += k * ((float)(int32_t)rng / 2147483648.0f - l[0]); l[1] += k * (l[0] - l[1]); l[2] += k * (l[1] - l[2]); low += 0.011f * (l[2] - low);      /* (nothing under 80 Hz: that is a thud) */
+        float env = in * expf(-4.6f * (s > rise ? s - rise : 0) / (dur - rise)); if (late > 0) env += 0.42f * (1.0f - expf(-late * 26.0f)) * expf(-7.0f * late / dur);
+        o[i] = (l[2] - low) * env * sqrtf(900.0f / hz) * (t > 0.85f ? (1.0f - t) / 0.15f : 1.0f); if (fabsf(o[i]) > most) most = fabsf(o[i]);
+    }
+    for (int i = 0; i < n; i++) o[i] = most > 1e-6f ? o[i] / most * peak : 0;
+    for (int q = 0; q < drops; q++) {      /* a drop: a small round note that goes up */
+        const float at = rise + 0.13f + (dur - rise - 0.25f) * ((float)q + 0.4f * (float)(q * 7 % 3)) / (float)(drops + 1), f = 420.0f + 110.0f * (float)(q * 5 % 4); float ph = 0;
+        for (int i = (int)(at * SAMPLE_RATE); i < n; i++) { const float u = (float)i / SAMPLE_RATE - at; if (u > 0.075f) break; ph += 6.2831853f * (f + 3600.0f * u) / SAMPLE_RATE; o[i] += sinf(ph) * sinf(3.14159f * u / 0.075f) * expf(-u * 22.0f) * drop_amp; }
+    }
+    for (int i = 0; i < n; i++) buf_write(&b, i, fclampf(o[i], -1, 1), fclampf(o[i], -1, 1));
+    free(o); return b;
+}
 /* a ship's horn: reeds a few hertz apart under one bell, that take a moment to speak and die away over the water. lo: the lowest of them */
 static SoundBuf synth_horn(float dur, float lo, float amp) {
     int n = (int)(SAMPLE_RATE * dur); SoundBuf b = buf_alloc(n); float ph[5] = { 0 }, f1 = 0, f2 = 0, e1 = 0, e2 = 0; static const float R[5] = { 1.0f, 1.006f, 1.26f, 1.498f, 2.004f }, A[5] = { 1.0f, 0.8f, 0.55f, 0.6f, 0.25f }; uint32_t rng = 0x40124u;
@@ -944,13 +964,13 @@ void audio_init(void) {
         g_snd[54] = synth_layer(&a, &b); free(a.buf); free(b.buf);
     }
 
-    /* 55-58: water. In with a crash; a small one; a stroke; a wave on the beach */
+    /* 55-58: water. In, from high up; a small one; a stroke; a wave on the beach. 114: a stroke under water */
     {
-        SoundBuf a = synth_water(1.05f, 0.95f, 0.62f, 5, 0), b = synth_kick(130.0f, 38.0f, 0.22f, 0.70f);
-        g_snd[55] = synth_layer(&a, &b); free(a.buf); free(b.buf);
-        g_snd[56] = synth_water(0.55f, 0.62f, 0.55f, 3, 0);
-        g_snd[57] = synth_water(0.50f, 0.26f, 0.22f, 2, 0);
-        g_snd[58] = synth_water(3.4f, 0.50f, 0.0f, 0, 1);
+        g_snd[55] = synth_plunge(1.30f, 0.045f, 1500.0f, 260.0f, 5, 0.040f, 0.30f);
+        g_snd[56] = synth_plunge(0.80f, 0.040f, 1300.0f, 320.0f, 3, 0.030f, 0.17f);
+        g_snd[57] = synth_plunge(0.75f, 0.190f, 900.0f, 380.0f, 1, 0.016f, 0.085f);
+        g_snd[58] = synth_plunge(3.60f, 1.300f, 620.0f, 300.0f, 0, 0.0f, 0.11f);
+        g_snd[114] = synth_plunge(1.00f, 0.300f, 330.0f, 190.0f, 4, 0.014f, 0.10f);
         /* The Men's robot dogs: two barks, a yelp, a forefoot, a leap, the jaws, a hind foot, and one going to pieces */
         g_snd[59] = synth_bark(0.19f, 255.0f, 130.0f, 560.0f, 0.75f, 0.92f);
         g_snd[60] = synth_bark(0.24f, 190.0f, 92.0f, 430.0f, 0.90f, 0.95f);
@@ -1163,10 +1183,11 @@ void audio_play_duck(int kind, float sx, float sy, float sz, float lx, float ly,
 }
 
 void audio_play_water(int kind, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {
-    if (!g_dev || !g_mutex || kind < 0 || kind > 3) return;
+    if (!g_dev || !g_mutex || kind < 0 || kind > 4) return;
     float lgain, rgain;
-    spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
-    play_sound(55 + kind, lgain, rgain);
+    const float k = 2.2f;      /* a splash does not carry as a shot does: a street away you hardly hear it */
+    spatial_gains(lx + (sx - lx) * k, ly + (sy - ly) * k, lz + (sz - lz) * k, lx, ly, lz, lyaw, &lgain, &rgain);
+    play_sound(kind == 4 ? 114 : 55 + kind, lgain, rgain);
 }
 
 void audio_play_hound(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {

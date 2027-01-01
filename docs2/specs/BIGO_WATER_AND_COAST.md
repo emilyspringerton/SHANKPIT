@@ -11,7 +11,7 @@ inland cities, water you can see that is driven by `ocean.h`, and swimming. This
 | **The way down to it** | No crossing is higher over the quay than 20 units for every street it is away from it, so the city slopes to the harbour and you see the water from up the hill. |
 | **Piers** | One to every other block: planks on legs, steps into the water, two boats, crates that went over the side on the bottom, a hut or (every third) a lighthouse with a beam at night. |
 | **Canals** | MILL TOWN, GARDEN CITY, LONG BLOCKS and CITY OF TOWERS, about half of those that would have had a highway: the same cutting, 9 units of water in it, every street over it on a bridge 14 units up, no exits, steps down, a boat at the steps. |
-| **You** | Wade, swim, dive (look down and go forward, or crouch), rise (Space), leap out on to a pier (Space at the top). |
+| **You** | Wade, swim, dive (look down and go forward, or C, or crouch), rise (Space), leap out on to a pier (Space at the top). Forward is straight ahead unless you look well up or down. Once you have dived you stay where you stop; near the top, or if you fell in, the water brings you up. |
 | **Boats** | F, like a car. 72 units a second flat out (you run 42). They can be shot, crashed and blown up. |
 | **Everybody else** | The dead and The Men stop where it is 2.6 deep. Whoever is thrown in deeper drowns in 2.6 s. A car floods, puts you out after 1.5 s, and lies there half a minute. Under water The Men do not see you (STORY). |
 
