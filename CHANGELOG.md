@@ -6,7 +6,7 @@
     controller) steps back, E goes on where you were. In STORY and in ARCADE. The city stands still meanwhile: no clock, no Men.
   - The three new ones are T0 levels from PARENA and GF. A level may now take the whole mouse and a controller (five optional exports; BRAWLPIT and the forest are as they were).
   - **Levels run as C**: `scripts/wasm_aot.py` translates a module, `wasm_host.c` uses that for exactly those bytes. 4 to 7 ms a picture where the interpreter takes 31 to 58, and after every second
-    of 20 the memory of both is the same byte for byte. BRAWLPIT gets it too. The lobby's binary grows by about 4 MB.
+    of 20 the memory of both is the same byte for byte. BRAWLPIT gets it too. The download grows by about 2 MB.
   - `docs2/specs/BIGO_ARCADE.md`; `make test-bigo-arcade`, `test-arcade-aot`, `check-arcade-aot`. The machines are silent. Seen in the Linux client only, with a virtual controller.
 
 - fix(water): **you can swim.** Founder: "There's no way to swim forward. It like either makes you swim up or down. If you like stop, you like kind of float back up. There's no way to just stay underwater."
