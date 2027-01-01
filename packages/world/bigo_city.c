@@ -122,11 +122,12 @@ int bigo_city_kind_of(unsigned seed) { return bigo_kind_pick((int)(h32((seed ? s
 void bigo_city_init_kind(BigoCity *c, unsigned seed, int kind) {
     memset(c, 0, sizeof *c);
     c->seed = seed ? seed : 1u;
-    int dry = kind >= 0 && (kind & BIGO_KIND_DRY), bald = kind >= 0 && (kind & BIGO_KIND_NO_ISLES), bare = kind >= 0 && (kind & BIGO_KIND_BARE), plain = kind >= 0 && (kind & BIGO_KIND_NO_CAMPUS); if (dry || bald || bare || plain) kind = (kind & 0xFF) == 0xFF ? -1 : kind & 0xFF;
+    int dry = kind >= 0 && (kind & BIGO_KIND_DRY), bald = kind >= 0 && (kind & BIGO_KIND_NO_ISLES), bare = kind >= 0 && (kind & BIGO_KIND_BARE), plain = kind >= 0 && (kind & BIGO_KIND_NO_CAMPUS), slab = kind >= 0 && (kind & BIGO_KIND_SLAB); if (dry || bald || bare || plain || slab) kind = (kind & 0xFF) == 0xFF ? -1 : kind & 0xFF;
     c->kind = kind >= 0 && kind < bigo_kinds() ? kind : bigo_city_kind_of(seed);
-    c->key = h32(c->seed) ^ (unsigned)c->kind * 0x9E3779B1u ^ (dry ? 0x0D21u : bald ? 0x0B1Du : bare ? 0x0BA3u : plain ? 0x0CA4u : 0u);
+    c->key = h32(c->seed) ^ (unsigned)c->kind * 0x9E3779B1u ^ (dry ? 0x0D21u : bald ? 0x0B1Du : bare ? 0x0BA3u : plain ? 0x0CA4u : 0u) ^ (slab ? 0x51AB0u : 0u);
     c->campus = !(dry || bald || bare || plain);
     c->no_low = dry || bald || bare;
+    c->slab = slab;
     if (!dry) c->coast = water_coast_at(c->kind, roll100(c->seed, 2, 3, 0xC0A5u));
     c->isles = c->coast > 0 && !bald;
     if (!dry && !c->coast) { c->canal = bigo_has_highway(c) && roll100(c->seed, 4, 1, 0xCA9Au) < water_canal_pct(c->kind); }

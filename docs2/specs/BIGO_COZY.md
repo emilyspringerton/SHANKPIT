@@ -63,7 +63,7 @@ the hour, your bag and what has happened: ask for news, tell some, give somethin
 ## Keys
 
 
-E does what the prompt says, Q the other thing, B your bag. In a menu: W S up and down, A D pages, E one, R all of it, ESC closes. F is a boat or a
+E does what the prompt says, Q the other thing, B your bag, **H your skateboard** (`BIGO_SKATE.md`). In a menu: W S up and down, A D pages, E one, R all of it, ESC closes. F is a boat or a
 car, as always. There are no weapons: the bar, the gun and the horde's keys are away.
 
 ## Where it lives
@@ -74,12 +74,13 @@ car, as always. There are no weapons: the bar, the gun and the horde's keys are 
 | the mode | `packages/simulation/bigo_cozy.{h,c}`; `bigo_run_tick` hands over to `cozy_tick` |
 | the neighbours' minds | `packages/simulation/bigo_cozy_folk.{h,c}`; `bigo_cozy_host.h` is what the two share |
 | its look | `apps/lobby/src/bigo_cozy_draw.{h,c}` |
+| the skateboard, and the slab behind the village | `packages/simulation/bigo_skate.{h,c}`, `docs2/specs/BIGO_SKATE.md` |
 | the lobby's side | `apps/lobby/src/cozy_host.h`: start, keys, sounds, `var/bigo_cozy.txt` |
 | test | `packages/simulation/bigo_cozy_test.c`, `make test-bigo-cozy`, `make check-bigo-cozy-rules` |
 
 To look at things: `bin/shank_lobby --snugpit`, with `SHANKPIT_COZY_FRESH=1`, `SHANKPIT_COZY_RICH=0..6` (projects that stand, and some of
 everything), `SHANKPIT_COZY_HOUR=hour`, `SHANKPIT_COZY_AT=0..7` (bench, pot, counter, orders, pile, bed, seat, the end of the jetty),
-`SHANKPIT_COZY_FISH=1` (it fishes by itself), `SHANKPIT_COZY_FRIENDS=0..1000` (how fond of you they are), `SHANKPIT_COZY_STILL=1` (they stand where they stood before), `SHANKPIT_START_POS`. With the first
+`SHANKPIT_COZY_FISH=1` (it fishes by itself), `SHANKPIT_COZY_FRIENDS=0..1000` (how fond of you they are), `SHANKPIT_COZY_STILL=1` (they stand where they stood before), `SHANKPIT_START_POS`, `SHANKPIT_COZY_SLAB=x,z,yaw` (on the skate slab, units from its middle). With the first
 three set, nothing is written over your saved game.
 
 ## What was checked

@@ -51,6 +51,8 @@ typedef struct {
     int blade;                 /* a katana in both hands (main.c draws it): the arms go to */
     float grip[3], along[3];   /* its guard, and the way the blade points, in the body's own frame (feet at the origin, +z forward) */
     float drop, bend, roll;    /* the hips come down this far, over bent knees; the back bends forward and tips to its left, degrees (bend and roll: with drop, hands or fold) */
+    float splay;               /* with drop: his feet that much apart, degrees a leg */
+    int feet; float foot[2][2];        /* with drop: 1 the right foot is foot[0], 2 the left one foot[1]: how much lower than where he stands, how far ahead */
     float fold;                /* 0..1: the legs drawn up, swinging over something */
     int ease;                  /* one of The Men on a door: his pistol is put away, his hands are one over the other before him */
     int kit;                   /* The Men in a squad: SQUAD_* (bigo_squad.h), what he carries; 0 = the pistol */

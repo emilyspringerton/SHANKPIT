@@ -327,6 +327,7 @@ typedef struct BigoRun {
     BigoIsles isles;                           /* the island you are on, and what is buried (bigo_treasure.h) */
     BigoStory story;                           /* STORY (bigo_story.h); .on is 0 in ARCADE */
     BigoCozy cozy;                             /* SNUGPIT (bigo_cozy.h); .on is 0 in both */
+    BigoSkate skate;                           /* and its skateboard (bigo_skate.h) */
 } BigoRun;
 /* how far the run has got, which is how hard it is */
 static inline int bigo_run_secs(const BigoRun *r, unsigned now_ms) { return r->story.on ? r->story.secs : (int)((now_ms - r->start_ms) / 1000u); }

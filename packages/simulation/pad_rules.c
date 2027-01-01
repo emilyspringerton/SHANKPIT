@@ -228,7 +228,11 @@ int pad_key_play(int b __attribute__((unused)), int snug __attribute__((unused))
     return pad_code_camera();
     } else {
     if ((b == 10)) {
+    if ((snug == 1)) {
+    return 104;
+    } else {
     return 101;
+    }
     } else {
     if ((b == 11)) {
     return 113;

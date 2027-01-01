@@ -127,7 +127,7 @@ static void leg(int body, const Build *b, const BigoBodyPose *p, float side, flo
     if (suit) shoe[0] = shoe[1] = shoe[2] = 0.07f;
     glPushMatrix();
     glTranslatef(side * (b->waist_w * 0.5f - tw * 0.45f), b->hip, 0.0f);
-    glRotatef(side * (suit ? 0.0f : 4.0f), 0, 0, 1);
+    glRotatef(side * ((suit ? 0.0f : 4.0f) + p->splay), 0, 0, 1);
     glRotatef(-swing - (86.0f - swing) * p->sit, 1, 0, 0); if (p->sit > 0) knee += (86.0f - knee) * p->sit;
     if (hole) bar(0, 0, -up, 0, tw * 0.80f, tw * 0.80f, tw * 0.94f, tw * 0.94f, 0, 0.45f, INK_SKIN, INK_SKIN, INK_SKIN, b->skin, 0.92f);
     bar(0, 0, -up - 0.04f, 0.10f, tw * 0.92f, tw * 0.94f, tw * 1.12f, tw * 1.14f, 0, 0.45f, INK_PANTS, hole ? INK_PANTS_HOLE : INK_PANTS, INK_CLOTH_BACK, b->legs, 1.0f);
@@ -684,7 +684,8 @@ static void body_once(int body, const Build *b, const BigoBodyPose *p, const Leg
     else if (p->drop > 0.02f && !p->dead) {      /* down, and it can walk like that: each foot comes up and goes ahead in turn */
         float far_ = p->drop > b->hip - 0.5f ? b->hip - 0.5f : p->drop, h = b->hip - far_, st = 0.55f * pace, wide = far_ / b->hip;
         glTranslatef(0, -far_, 0);
-        leg_to(body, b, p, 1, h - 0.30f * (c > 0 ? c : 0) * pace, 0.42f * wide + st * s); leg_to(body, b, p, -1, h - 0.30f * (c < 0 ? -c : 0) * pace, -0.30f * wide - st * s);
+        if (p->feet || p->splay > 0.0f) { const float o = 1.0f / cosf(p->splay * 0.0174533f); leg_to(body, b, p, 1, (h + (p->feet & 2 ? p->foot[1][0] : 0)) * o, p->feet & 2 ? p->foot[1][1] : 0.0f); leg_to(body, b, p, -1, (h + (p->feet & 1 ? p->foot[0][0] : 0)) * o, p->feet & 1 ? p->foot[0][1] : 0.0f); }
+        else { leg_to(body, b, p, 1, h - 0.30f * (c > 0 ? c : 0) * pace, 0.42f * wide + st * s); leg_to(body, b, p, -1, h - 0.30f * (c < 0 ? -c : 0) * pace, -0.30f * wide - st * s); }
     }
     else if (p->airborne && !p->dead) { leg(body, b, p, 1, 30.0f + 14.0f * s, 46); leg(body, b, p, -1, -8.0f - 14.0f * s, 34); }
     else {

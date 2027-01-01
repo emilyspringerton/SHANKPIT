@@ -22,7 +22,7 @@
 #define NUM_CHANNELS   2        /* stereo */
 #define BUFFER_FRAMES  512
 
-#define MAX_SOUNDS     115      /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
+#define MAX_SOUNDS     123      /* 0-5 weapons, 6-10 footstep pentatonic notes, 11-13 shield hit/break/pickup (#539-541), 14-15 the civic boss's verdict read/served, 16-19 thunder (one per variant), 20-29 the shield regen tick, one buffer per ramp step, 30 a car blowing up, 31 the rocket launcher, 32-34 BIG RIG: a step, a stomp, the horn, 35-41 the sword: swing, cut, guarded, parried, a wall, on the beat, the guard breaks */
 #define MAX_MIX        16       /* simultaneous effect voices */
 #define MAX_CLIP_VOICES 4       /* spoken clips (TYLER VO) have their own pool, never stolen by effects */
 #define NUM_VOICES     (MAX_MIX + MAX_CLIP_VOICES)
@@ -715,6 +715,19 @@ static SoundBuf synth_plunge(float dur, float rise, float hz0, float hz1, int dr
     for (int i = 0; i < n; i++) buf_write(&b, i, fclampf(o[i], -1, 1), fclampf(o[i], -1, 1));
     free(o); return b;
 }
+/* a bit of something that goes on: noise between lo and hi, with `ring` of two metal notes in it, swelling and fading so that one laid half over the next
+ * makes one sound of them (a skateboard's wheels, its trucks along an edge). peak: how loud it is at its loudest, for good */
+static SoundBuf synth_grain(float dur, float lo, float hi, float ring, float ring_hz, float peak, uint32_t seed) {
+    const int n = (int)(SAMPLE_RATE * dur); SoundBuf b = buf_alloc(n); float *o = (float *)calloc((size_t)n, sizeof *o), most = 0, l1 = 0, l2 = 0, h1 = 0, am = 0; if (!o) return b;
+    const float kh = 1.0f - expf(-6.2831853f * hi / SAMPLE_RATE), kl = 1.0f - expf(-6.2831853f * lo / SAMPLE_RATE); uint32_t rng = seed;
+    for (int i = 0; i < n; i++) {
+        const float s = (float)i / SAMPLE_RATE, w = 0.5f - 0.5f * cosf(6.2831853f * (float)i / (float)n); rng = rng * 1664525u + 1013904223u; const float x = (float)(int32_t)rng / 2147483648.0f;
+        l1 += kh * (x - l1); l2 += kh * (l1 - l2); h1 += kl * (l2 - h1); am += 0.004f * (fabsf(x) - am);
+        o[i] = ((l2 - h1) + ring * (sinf(6.2831853f * ring_hz * s) + 0.6f * sinf(6.2831853f * ring_hz * 1.47f * s + 1.0f)) * (0.35f + am) * 0.2f) * w; if (fabsf(o[i]) > most) most = fabsf(o[i]);
+    }
+    for (int i = 0; i < n; i++) { const float q = most > 1e-6f ? o[i] / most * peak : 0; buf_write(&b, i, q, q); }
+    free(o); return b;
+}
 /* a ship's horn: reeds a few hertz apart under one bell, that take a moment to speak and die away over the water. lo: the lowest of them */
 static SoundBuf synth_horn(float dur, float lo, float amp) {
     int n = (int)(SAMPLE_RATE * dur); SoundBuf b = buf_alloc(n); float ph[5] = { 0 }, f1 = 0, f2 = 0, e1 = 0, e2 = 0; static const float R[5] = { 1.0f, 1.006f, 1.26f, 1.498f, 2.004f }, A[5] = { 1.0f, 0.8f, 0.55f, 0.6f, 0.25f }; uint32_t rng = 0x40124u;
@@ -1011,6 +1024,10 @@ void audio_init(void) {
         g_snd[57] = synth_plunge(0.75f, 0.190f, 900.0f, 380.0f, 1, 0.016f, 0.085f);
         g_snd[58] = synth_plunge(3.60f, 1.300f, 620.0f, 300.0f, 0, 0.0f, 0.11f);
         g_snd[114] = synth_plunge(1.00f, 0.300f, 330.0f, 190.0f, 4, 0.014f, 0.10f);
+        /* 115-122: a skateboard. Its wheels on something hard, and on earth; its trucks along an edge; a foot; the tail on the ground; four wheels down; a shoe along the grip, and the board going round; steel on to an edge */
+        g_snd[115] = synth_grain(0.30f, 140.0f, 1500.0f, 0.0f, 0, 0.16f, 0x51A7Eu); g_snd[116] = synth_grain(0.30f, 90.0f, 420.0f, 0.0f, 0, 0.14f, 0x0DD5u); g_snd[117] = synth_grain(0.26f, 1300.0f, 4200.0f, 0.9f, 2150.0f, 0.15f, 0x6417Du);
+        { SoundBuf e = synth_kick(150.0f, 70.0f, 0.07f, 0.16f), f = synth_noise(0.10f, 0.10f, 32.0f); g_snd[118] = synth_layer(&e, &f); free(e.buf); free(f.buf); e = synth_kick(520.0f, 190.0f, 0.05f, 0.42f); f = synth_tone(1050.0f, 0.06f, 0.18f, 60.0f); g_snd[119] = synth_layer(&e, &f); free(e.buf); free(f.buf);
+          e = synth_kick(260.0f, 82.0f, 0.10f, 0.40f); f = synth_noise(0.07f, 0.16f, 44.0f); g_snd[120] = synth_layer(&e, &f); free(e.buf); free(f.buf); g_snd[121] = synth_swish(0.26f, 0.22f); g_snd[122] = synth_servo(0.16f, 0, 0, 0, 0.9f, 1720.0f, 0.34f); }
         /* The Men's robot dogs: two barks, a yelp, a forefoot, a leap, the jaws, a hind foot, and one going to pieces */
         g_snd[59] = synth_bark(0.19f, 255.0f, 130.0f, 560.0f, 0.75f, 0.92f);
         g_snd[60] = synth_bark(0.24f, 190.0f, 92.0f, 430.0f, 0.90f, 0.95f);
@@ -1256,6 +1273,13 @@ void audio_play_cover(int kind, float gain, float sx, float sy, float sz, float 
     float lgain, rgain;
     spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
     play_sound(67 + kind, lgain * gain, rgain * gain);
+}
+
+void audio_play_skate(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {
+    if (!g_dev || !g_mutex || kind < 0 || kind > 7) return;
+    float lgain, rgain;
+    spatial_gains(sx, sy, sz, lx, ly, lz, lyaw, &lgain, &rgain);
+    play_sound(115 + kind, lgain * gain, rgain * gain);
 }
 
 void audio_play_raptor(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw) {

@@ -23,6 +23,7 @@ int snug_project_needs(int, int); int snug_project_friends(int); char *snug_proj
 int snug_hug_snug(int); int snug_hug_gap_ms(void); int snug_kick_snug(void); int snug_sit_snug(void); int snug_snug_target(int, int); int snug_snug_step(int, int);
 int snug_wake_hour(void); int snug_late_hour(void); int snug_evening_min(void); int snug_bed_from_hour(void); int snug_use(int); int snug_use_snug(int, int); int snug_craft_min(int);
 char *snug_first(int); int snug_lines(void); char *snug_line(int, int); char *snug_done(int, int); char *snug_asks(int); char *snug_glad(int); char *snug_kicked(int); char *snug_hugged(int); char *snug_built(int);
+int skate_snug(int); int skate_hints(void);      /* bigo_skate_rules.c */
 int bigo_shop_at(const BigoCity *city, float x, float y, float z, int *what);      /* bigo_story.c */
 
 #define DEG 57.29578f
@@ -76,7 +77,8 @@ void bigo_cozy_spot(const BigoIsle *q, int spot, float *x, float *y, float *z) {
 void bigo_cozy_bed(const BigoIsle *q, int k, float *x, float *y, float *z) { bigo_isle_at(q, -7.5f + 6.0f * (float)(k & 3), k < 4 ? -30.0f : -37.5f, x, z); *y = q->pad[0].y; }
 float bigo_cozy_floor(const BigoCity *city, const BigoIsle *q, float x, float z) {
     if (x > q->jx0 && x < q->jx1 + 2.0f && fabsf(z - q->jz) < q->jwide * 0.5f + 0.5f) return q->jy;
-    float y = bigo_isle_land(city, x, z); return bigo_isle_hall(q, x, q->pad[0].y + 1.0f, z) ? q->pad[0].y + 0.3f : y;
+    float y; if (bigo_isle_slab_y(q, x, z, &y)) return y;
+    y = bigo_isle_land(city, x, z); return bigo_isle_hall(q, x, q->pad[0].y + 1.0f, z) ? q->pad[0].y + 0.3f : y;
 }
 
 /* the island under your feet, as it lies this morning: what grows, what stands, what the tide has left */
@@ -209,7 +211,7 @@ static void at_home(BigoRun *r, ServerState *s) {
 
 /* ---- starting, and what is kept ------------------------------------------------------------------------------------------------------------------ */
 int bigo_cozy_home(const BigoCity *city, BigoIsle *out) { const BigoIsle *q = city ? bigo_isle(city, 0, 0) : NULL; if (!q || q->kind != BIGO_ISLE_HAVEN || !q->pads) return 0; *out = *q; return 1; }
-int bigo_cozy_save(const BigoCozy *c, const DayNightClock *clock, char *out, int size) {
+int bigo_cozy_save(const BigoCozy *c, const BigoSkate *k_, const DayNightClock *clock, char *out, int size) {
     int n = 0;
     #define W(...) do { n += snprintf(out + n, n < size ? (size_t)(size - n) : 0, __VA_ARGS__); if (n >= size) return 0; } while (0)
     W("snugpit 1\nday %d\nmoney %d\nsnug %d\nminute %d\nweather %d\ndice %u\n", c->day, c->money, c->snug, day_night_clock_minute_of_day(clock), (int)clock->weather, c->dice);
@@ -221,11 +223,12 @@ int bigo_cozy_save(const BigoCozy *c, const DayNightClock *clock, char *out, int
     for (int k = 0; k < SNUG_BEDS; k++) if (c->bed[k].crop) W("bed %d %d %d %d\n", k, c->bed[k].crop, c->bed[k].nights, c->bed[k].wet);
     for (int k = 0; k < c->dug_n; k++) W("dug %u\n", c->dug[k]);
     for (int k = 0; k < c->used_n; k++) W("used %u %d\n", c->used[k].id, c->used[k].n);
+    if (k_->ollies || k_->did) W("skate %d %d %d %d %d\n", k_->ollies, k_->flips, k_->grinds, k_->best_cm, k_->did);
     { int m = bigo_cozy_minds_save(c, out + n, size - n); if (m < 0) return 0; n += m; }
     #undef W
     return n;
 }
-static void load(BigoCozy *c, const char *t, int *min, int *weather) {
+static void load(BigoCozy *c, BigoSkate *k, const char *t, int *min, int *weather) {
     int at_built = SNUG_PROJECTS;
     for (const char *p = t; p && *p; p = strchr(p, '\n') ? strchr(p, '\n') + 1 : NULL) {
         int a, b, d, e, f, g; unsigned u;
@@ -239,6 +242,7 @@ static void load(BigoCozy *c, const char *t, int *min, int *weather) {
         else if (sscanf(p, "folk %d %d %d %d %d %d", &a, &b, &d, &e, &f, &g) == 6) { if (a >= 0 && a < SNUG_FOLK) { c->hearts[a] = clampi(b, 0, 9999); c->met[a] = d != 0; c->want[a] = clampi(e, 0, SNUG_GOODS - 1); c->want_n[a] = clampi(f, 1, 99); c->want_done[a] = g != 0; } }
         else if (sscanf(p, "order %d %d %d %d %d %d", &a, &b, &d, &e, &f, &g) == 6) { if (a >= 0 && a < SNUG_ORDERS && b >= 0 && b < SNUG_GOODS) c->order[a] = (SnugOrder){ b, clampi(d, 1, 99), clampi(e, 0, 9), clampi(f, -9, 9), clampi(g, 0, 99999) }; }
         else if (sscanf(p, "bed %d %d %d %d", &a, &b, &d, &e) == 4) { if (a >= 0 && a < SNUG_BEDS) { c->bed[a].crop = clampi(b, 0, snug_crops()); c->bed[a].nights = clampi(d, 0, 99); c->bed[a].wet = e != 0; } }
+        else if (sscanf(p, "skate %d %d %d %d %d", &a, &b, &d, &e, &f) == 5) { k->ollies = clampi(a, 0, 9999999); k->flips = clampi(b, 0, 9999999); k->grinds = clampi(d, 0, 9999999); k->best_cm = clampi(e, 0, 9999999); k->did = f & 15; }
         else if (sscanf(p, "dug %u", &u) == 1) { if (c->dug_n < 16) c->dug[c->dug_n++] = u; }
         else if (sscanf(p, "used %u %d", &u, &a) == 2 && c->used_n < SNUG_USED_MAX) { c->used[c->used_n].id = u; c->used[c->used_n++].n = clampi(a, 1, 99); }
     }
@@ -248,7 +252,8 @@ int bigo_cozy_start(BigoRun *r, ServerState *s, const BigoCity *city, const char
     memset(c, 0, sizeof *c); c->got = c->note_good = -1; c->day = 1; c->money = snug_purse(); c->snug = 300;
     c->has_home = bigo_cozy_home(city, &c->home); if (!c->has_home) return 0;
     c->on = 1;
-    if (old) load(c, saved, &min, &weather); else { wants(r); orders(r, city); }
+    memset(&r->skate, 0, sizeof r->skate);
+    if (old) load(c, &r->skate, saved, &min, &weather); else { wants(r); orders(r, city); }
     if (!c->minds.alive) bigo_cozy_minds_fresh(r);
     for (int k = 0; k < c->dug_n; k++) r->isles.dug[r->isles.dug_n++] = c->dug[k];
     day_night_clock_init(&s->story_clock, r->seed ^ (unsigned)c->day, 0); s->story_clock.start_minute = min; day_night_clock_force_weather(&s->story_clock, (DncWeather)weather);
@@ -276,6 +281,7 @@ static void look(BigoRun *r, const ServerState *s, const BigoCity *city) {
     BigoCozy *c = &r->cozy; const PlayerState *h = &s->players[0]; Near n = { 1e9f, 0, 0 }, q = { 1e9f, 0, 0 }; float x, y, z; char w[64]; int m = minute(s);
     c->act = c->kindly = 0; c->say[0] = c->kind_say[0] = 0; c->shop = 0;
     if (h->in_vehicle || c->asleep_ms || c->work) return;
+    if (r->skate.on && (r->skate.air || r->skate.grind || fabsf(r->skate.v) > 0.55f)) return;      /* (rolling by, it would only flicker) */
     if (c->line) { c->act = c->line == SNUG_FLOAT_BITES ? SNUG_DO_PULL : SNUG_DO_PACK; snprintf(c->say, sizeof c->say, c->line == SNUG_FLOAT_BITES ? "PULL!" : "PACK UP THE ROD"); return; }
     if (c->sitting) { c->act = SNUG_DO_RISE; snprintf(c->say, sizeof c->say, "GET UP"); return; }
     if (h->swims != SHANKPIT_SWIMS) {
@@ -335,6 +341,7 @@ static void begin(BigoCozy *c, const PlayerState *h, int what, int k, int ms, un
 int bigo_cozy_use(BigoRun *r, ServerState *s, unsigned now) {
     BigoCozy *c = &r->cozy; PlayerState *h = &s->players[0]; int k = c->act_k, m = minute(s);
     if (!c->on || r->phase != BIGO_PHASE_PLAY || c->asleep_ms) return 0;
+    if (c->act && c->act != SNUG_DO_TALK && c->act != SNUG_DO_GIVE && c->act != SNUG_DO_TAKE && c->act != SNUG_DO_PICK) bigo_skate_off(r, h);      /* for the rest you step down */
     switch (c->act) {
     case SNUG_DO_TALK: case SNUG_DO_GIVE: talk(r, k, now); return 1;
     case SNUG_DO_SLEEP: if (m >= snug_bed_from_hour() * 60 || m < snug_wake_hour() * 60) { c->asleep_ms = now ? now : 1u; c->turned = 0; c->heard = 1; } else bigo_run_toast(r, now, "YOU ARE NOT TIRED YET"); return 1;
@@ -443,10 +450,11 @@ void bigo_cozy_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now, fl
     if (c->asleep_ms) {
         if (!c->turned && now - c->asleep_ms >= 1400u) { c->turned = 1; morning(r, s, city, now); at_home(r, s); }
         if (now - c->asleep_ms >= 2600u) c->asleep_ms = 0;
-        h->vx = h->vz = 0;
+        h->vx = h->vz = 0; bigo_skate_off(r, h);
     }
     if (c->sitting && len(h->x - c->work_x, h->z - c->work_z) > 2.5f) c->sitting = 0;
     work_tick(r, h, now); line_tick(r, s, now);
+    if (r->skate.landed) { snugger(c, skate_snug(r->skate.landed)); r->skate.landed = 0; }
     if (now - c->second_ms >= 1000u) {
         c->second_ms = now; if (c->sitting) snugger(c, snug_sit_snug());
         else if (now - c->minute_ms >= 4000u) { c->minute_ms = now; int t = snug_snug_target(c->built, dark(s)); for (int k = 0; k < 4; k++) c->snug = snug_snug_step(c->snug, t); }      /* slowly back to what the place is */

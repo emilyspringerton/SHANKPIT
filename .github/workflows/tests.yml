@@ -180,6 +180,9 @@ jobs:
           make check-bigo-raptor-rules
           make test-bigo-raptors
           make test-bigo-cozy
+          # SNUGPIT's skateboard: rolling, hills, the ollie, the kickflip, a grind on every edge, random keys, and walking as it was (ASan+UBSan)
+          make check-bigo-skate-rules
+          make test-bigo-skate
           # the scientists' tigersharks: whose they are, how one fights, in the sea, up the beach, and THE CRATER (ASan+UBSan)
           make check-bigo-shark-rules
           make test-bigo-shark

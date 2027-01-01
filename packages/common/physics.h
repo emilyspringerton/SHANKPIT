@@ -2093,6 +2093,12 @@ static inline void phys_gun_at(const PlayerState *p, float at[3]) { at[0] = p->x
 typedef int (*PhysWaterHook)(PlayerState *p);
 static PhysWaterHook g_phys_water_hook = NULL;
 static inline void phys_set_water_hook(PhysWaterHook fn) { g_phys_water_hook = fn; }
+/* A board under them (BIG_O's SNUGPIT, bigo_skate.c): called for every player on foot before anything else moves them. 0: they are on their feet, and nothing
+ * here is any different. 1: it has set their velocity, gravity and all; they still meet what is there. 2: it has put them where they are, on an edge */
+enum { PHYS_RIDES_NOT = 0, PHYS_RIDES, PHYS_RIDES_AN_EDGE };
+typedef int (*PhysBoardHook)(PlayerState *p, unsigned int now_ms);
+static PhysBoardHook g_phys_board_hook = NULL;
+static inline void phys_set_board_hook(PhysBoardHook fn) { g_phys_board_hook = fn; }
 typedef void (*PhysBoatHook)(BuggyState *b, float throttle, float steer);
 static PhysBoatHook g_phys_boat_hook = NULL;
 static inline void phys_set_boat_hook(PhysBoatHook fn) { g_phys_boat_hook = fn; }
@@ -3575,6 +3581,65 @@ static inline int trace_map_boxes(float x1, float y1, float z1, float x2, float 
 int trace_map(float x1, float y1, float z1, float x2, float y2, float z2,
               float *out_x, float *out_y, float *out_z, float *nx, float *ny, float *nz) {
     return trace_map_boxes(x1, y1, z1, x2, y2, z2, out_x, out_y, out_z, nx, ny, nz);
+}
+
+/* ---- what somebody on wheels asks of a level (bigo_skate.c) ------------------------------------------------------------------------------------
+ * The highest thing to stand on under (x, y, z), no more than `down` below it: how high, and its face. 0 nothing, 1 the ground, 2 a box. (Not static:
+ * nor is phys_solid_ray) */
+int phys_under(float x, float y, float z, float down, float *at, float n[3]) {
+    int got = 0; float best = y - down; n[0] = n[2] = 0.0f; n[1] = 1.0f;
+    if (g_scene_terrain.active && g_scene_terrain.heights && terrain_contains_world(&g_scene_terrain, x, z)) {
+        float h = terrain_sample_height(&g_scene_terrain, x, z); if (h < phys_floor_y()) h = phys_floor_y();
+        if (h >= best && h <= y + 0.01f) { best = h; got = 1; terrain_sample_normal(&g_scene_terrain, x, z, &n[0], &n[1], &n[2]); }
+    }
+    for (int i = 1; i < map_count; i++) {
+        const Box *b = &map_geo[i]; const BoxOrient *o = phys_box_orient(i); float t, m[3], top;
+        if (!o) {
+            if (fabsf(x - b->x) > b->w * 0.5f || fabsf(z - b->z) > b->d * 0.5f) continue;
+            top = b->y + b->h * 0.5f; if (top < best || top > y) continue;
+            best = top; got = 2; n[0] = n[2] = 0.0f; n[1] = 1.0f; continue;
+        }
+        float r = obb_bound_radius(b->w, b->h, b->d); if (fabsf(x - b->x) > r || fabsf(z - b->z) > r || b->y - r > y || b->y + r < best) continue;
+        if (!obb_segment_hit(b->x, b->y, b->z, b->w, b->h, b->d, o, x, y, z, 0.0f, -down, 0.0f, 1.0f, &t, m)) continue;
+        top = y - down * t; if (top < best) continue;
+        best = top; got = 2; n[0] = m[0]; n[1] = m[1]; n[2] = m[2];
+    }
+    *at = best; return got;
+}
+/* An edge that something ends in, near p and along the unit way (wx, wz): the side of a ledge's top, of a ramp, a whole rail if it is a thin one. No more than
+ * `reach` to the side, lo..hi over p; cs: how much along it (a cosine); at least `longest` long, with nothing for `drop` below it on one side, and room over it.
+ * a, b: its ends, b the way you go. 1 = there is one; the nearest */
+int phys_edge_near(const float p[3], float wx, float wz, float reach, float lo, float hi, float cs, float longest, float drop, float a[3], float b[3]) {
+    float best = 1e9f;
+    for (int i = 1; i < map_count; i++) {
+        const Box *q = &map_geo[i]; const BoxOrient *o = phys_box_orient(i); float R = obb_bound_radius(q->w, q->h, q->d) + reach;
+        if (fabsf(p[0] - q->x) > R || fabsf(p[2] - q->z) > R || q->y + R < p[1] + lo || q->y - R > p[1] + hi) continue;
+        BoxOrient flat; if (!o) { orient_identity(&flat); o = &flat; }
+        const float half[3] = { q->w * 0.5f, q->h * 0.5f, q->d * 0.5f }; int up = 1, n = 0; float seg[4][2][3], side[4][3];
+        if (!o->ramp) for (int k = 0; k < 3; k++) if (fabsf(o->m[3 + k]) > fabsf(o->m[3 + up]) + 1e-4f) up = k;
+        const int u = (up + 1) % 3, v = (up + 2) % 3; const float s = o->ramp || o->m[3 + up] > 0.0f ? 1.0f : -1.0f;
+        for (int e = 0; e < 4; e++) {      /* each side of its top: along u or v, the other one at its end */
+            const int l = e < 2 ? u : v, c = e < 2 ? v : u; const float w = e & 1 ? 1.0f : -1.0f; float end[3] = { 0, 0, 0 }, m[3] = { 0, 0, 0 };
+            if (o->ramp && e < 2 ? u == 0 && w < 0 : o->ramp && v == 0 && w < 0) continue;      /* (the foot of a ramp is no edge) */
+            if (half[l] * 2.0f < longest) continue;
+            const int thin = half[c] < 0.6f; if (thin && (e & 1)) continue;      /* (a rail: down the middle of it) */
+            end[up] = half[up] * s; end[c] = thin ? 0.0f : half[c] * w; m[c] = w;
+            for (int k = 0; k < 2; k++) { end[l] = half[l] * (k ? 1.0f : -1.0f); float at[3] = { end[0], end[1], end[2] }; if (o->ramp) at[1] = at[2] / half[2] * half[1]; orient_vec_to_world(o, at, seg[n][k]); seg[n][k][0] += q->x; seg[n][k][1] += q->y; seg[n][k][2] += q->z; }
+            orient_vec_to_world(o, m, side[n]); side[n][1] = thin ? 1.0f : 0.0f; n++;
+        }
+        for (int e = 0; e < n; e++) {
+            const float *s0 = seg[e][0], *s1 = seg[e][1]; float dx = s1[0] - s0[0], dz = s1[2] - s0[2], dy = s1[1] - s0[1], l = sqrtf(dx * dx + dz * dz); if (l < longest * 0.8f || fabsf(dy) > l) continue;
+            dx /= l; dz /= l; const float c = dx * wx + dz * wz; if (fabsf(c) < cs) continue;
+            float t = (p[0] - s0[0]) * dx + (p[2] - s0[2]) * dz; if (t < 0.0f || t > l) continue;
+            const float ex = s0[0] + dx * t, ez = s0[2] + dz * t, ey = s0[1] + dy * t / l, off = sqrtf((p[0] - ex) * (p[0] - ex) + (p[2] - ez) * (p[2] - ez)), h = ey - p[1];
+            if (off > reach || h < lo || h > hi || off + 0.5f * fabsf(h) >= best) continue;
+            float at, nn[3], ox = side[e][0], oz = side[e][2], ol = sqrtf(ox * ox + oz * oz); if (ol < 1e-4f) { ox = -dz; oz = dx; ol = 1.0f; } ox /= ol; oz /= ol;
+            int open = !phys_under(ex + ox * 0.65f, ey + 0.3f, ez + oz * 0.65f, 0.3f + drop, &at, nn) || (side[e][1] > 0.5f && !phys_under(ex - ox * 0.65f, ey + 0.3f, ez - oz * 0.65f, 0.3f + drop, &at, nn));
+            if (!open || phys_under(ex - ox * 0.06f, ey + 2.6f, ez - oz * 0.06f, 2.3f, &at, nn)) continue;
+            best = off + 0.5f * fabsf(h); for (int k = 0; k < 3; k++) { a[k] = c > 0 ? s0[k] : s1[k]; b[k] = c > 0 ? s1[k] : s0[k]; }
+        }
+    }
+    return best < 1e8f;
 }
 
 static inline float phys_sample_ground_height(float x, float z, int *out_source_terrain) {

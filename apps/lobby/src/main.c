@@ -5285,7 +5285,7 @@ static void bigo_leave(void) {
     g_vehicle_blast_hook = NULL; g_phys_body_ray_hook = NULL;
     g_sword_world.hurt = NULL; g_sword_world.generator = NULL; g_sword_world.floor_ = NULL;
     witness_ai_set_city_orders(NULL);
-    bigo_sea_begin(NULL, NULL); phys_set_water_hook(NULL); phys_set_boat_hook(NULL); phys_set_vessel_hooks(NULL, NULL, NULL, NULL); g_tp_hull_ray = NULL; g_bigo.sea.on = 0;
+    bigo_skate_begin(NULL, NULL, NULL, NULL); phys_set_board_hook(NULL); bigo_sea_begin(NULL, NULL); phys_set_water_hook(NULL); phys_set_boat_hook(NULL); phys_set_vessel_hooks(NULL, NULL, NULL, NULL); g_tp_hull_ray = NULL; g_bigo.sea.on = 0;
     phys_set_solid_hooks(NULL, NULL); witness_ai_set_solid_hook(NULL); witness_ai_set_hide(NULL); bigo_cars_solid(NULL, NULL); bigo_campus_solid(NULL, NULL);
     phys_set_vehicle_bump_fn(NULL);
     race_client_street_audio(NULL, 0);
@@ -5314,7 +5314,7 @@ static int lobby_start_bigo_city(unsigned seed, int story) {
     if (!story) {   const char *es = getenv("SHANKPIT_BIGO_SEED"), *ek = getenv("SHANKPIT_BIGO_KIND"); if (es && *es && !g_tape.on) seed = (unsigned)strtoul(es, NULL, 0); if (ek && *ek) want = atoi(ek); }
     local_init_match(1, MODE_ZOMBIES);
     g_bigo_from_hub = 0;
-    bigo_city_init_kind(&g_bigo_city, seed, story ? BIGO_KIND_CLASSIC : g_tape.on ? bigo_tape_kind() : want);      /* STORY's city is the one it always was, and so is a recorded run's */
+    bigo_city_init_kind(&g_bigo_city, seed, story == 2 ? BIGO_KIND_CLASSIC | BIGO_KIND_SLAB : story ? BIGO_KIND_CLASSIC : g_tape.on ? bigo_tape_kind() : want);      /* STORY's city is the one it always was, and so is a recorded run's */
     if (!story && !g_tape.on) { g_kinds_had[2] = g_kinds_had[1]; g_kinds_had[1] = g_kinds_had[0]; g_kinds_had[0] = g_bigo_city.kind; }
     g_bigo_refreshes = 0; g_bigo_refresh_ms = g_bigo_refresh_worst_ms = 0.0;
     BigoStory home; memset(&home, 0, sizeof home);
@@ -5347,6 +5347,7 @@ static int lobby_start_bigo_city(unsigned seed, int story) {
     g_sword_world.hurt = &g_bigo.blade_hurt; g_sword_world.generator = bigo_generator_level; g_sword_world.floor_ = bigo_floor_slot;
     g_bigo_active = 1;
     phys_set_vehicle_bump_fn(bigo_bump_hook);     /* the cars ride over what they knocked down */
+    if (story == 2) { bigo_skate_begin(&g_bigo, &g_bigo_city, phys_under, phys_edge_near); phys_set_board_hook(bigo_skate_body); } else { bigo_skate_begin(NULL, NULL, NULL, NULL); phys_set_board_hook(NULL); }
     bigo_sea_begin(&g_bigo, &g_bigo_city); phys_set_water_hook(bigo_sea_body); phys_set_boat_hook(bigo_sea_boat); phys_set_vessel_hooks(bigo_fleet_door, bigo_fleet_seat, bigo_fleet_step_out, bigo_fleet_hull); g_tp_hull_ray = bigo_fleet_view_ray;
     bigo_cars_solid(&g_bigo, &local_state); bigo_campus_solid(&g_bigo.campus, &g_bigo_city); phys_set_solid_hooks(bigo_cars_solid_ray, bigo_solid_push); witness_ai_set_solid_hook(bigo_cars_solid_ray); witness_ai_set_hide(cover_for_men()); bigo_raptors_feel(phys_solid_ray); bigo_sharks_feel(phys_solid_ray); bigo_squad_feel(phys_solid_ray); bigo_heli_feel(phys_solid_ray);      /* a parked car is a thing like any other */
     witness_ai_set_floor_hook(bigo_floor_hook);   /* the director spawns on the terraced streets, not at y = 0 */
@@ -6269,6 +6270,7 @@ static float lobby_cam_view_pitch(const PlayerState *p, float pitch) {
 /* Shift is a run too: a second page with nothing on it does not come up, and the keys go on choosing guns */
 static int bar_has_shift(void) { for (int i = 1; i <= 10; i++) if (abh_resolve(2, i)) return 1; return 0; }
 #include "cover_view.h"
+#include "skate_view.h"   /* SNUGPIT's skateboard */
 /* The kit's fourth gadget is on C too. The one it comes with is the scent, which has a key of its own (G): C is cover's then. Another one you put there
    keeps it, but for where there is something to get behind, and behind it */
 static int cover_kit_has_c(void) {
@@ -6329,7 +6331,7 @@ static void lobby_third_person_arm(const PlayerState *p, float yaw, float pitch,
     if (cover_view_on() && p->id == local_state.players[lobby_cv_pid()].id) {
         if (g_cov.fp) { ax = az = 0.0f; ay = EYE_HEIGHT; }      /* it comes out of your eyes, and goes back into them */
         cover_view_mix(p, yaw, lobby_cam_view_pitch(p, pitch), &ax, &ay, &az);
-    }
+    } else if (skate_view_on() && p->id == local_state.players[lobby_cv_pid()].id) skate_view_mix(p, yaw, lobby_cam_view_pitch(p, pitch), &ax, &ay, &az);
     *cx = -ax; *cz = -az; *cam_y = ay;
 }
 
@@ -10438,7 +10440,7 @@ static PlayerAnimPose compute_player_anim_pose(const PlayerState *p) {
     pose.locomotion = clamp01f(speed / run_speed);
     pose.grounded_locomotion = p->on_ground ? pose.locomotion : pose.locomotion * 0.35f;
 
-    if (p->state != STATE_DEAD && p->on_ground && pose.locomotion > 0.03f) {
+    if (p->state != STATE_DEAD && p->on_ground && !p->rides && pose.locomotion > 0.03f) {
         float cycle_hz = lerpf(0.9f, 3.2f, pose.locomotion);
         float prev_phase = g_player_run_phase[anim_idx];
         g_player_run_phase[anim_idx] += dt * (cycle_hz * 6.2831853f);
@@ -12326,6 +12328,7 @@ void draw_player_3rd(PlayerState *p) {
     if (rd_draw_corpse(p)) return; /* rigid-body ragdoll corpse of a citizen / the men / a zombie */
     float draw_yaw = norm_yaw_deg(witness_ai_move_yaw(p->id, p->yaw));   /* it faces where it walks */
     if (hero_is_tall(p) && p->state != STATE_DEAD) draw_yaw = you_yaw(p);
+    else if (p->rides && g_drawing_local_third_person) draw_yaw = g_bigo.skate.head;
     float draw_pitch = clamp_pitch_deg(p->pitch);
     float draw_recoil = (p->is_shooting > 0) ? 1.0f : p->recoil_anim;
     g_bow_held = bow_drawn(p);
@@ -12339,6 +12342,7 @@ void draw_player_3rd(PlayerState *p) {
     // 180 - yaw only agrees at yaw 0/180 -- every earlier "verified" screenshot was at yaw 0 -- so a model walking
     // along X faced the opposite way to its motion.
     glRotatef(180.0f + draw_yaw, 0, 1, 0);
+    if (p->rides && g_drawing_local_third_person && p->state != STATE_DEAD && !hero_is_tall(p)) { skate_draw_under(p); glTranslatef(0, SKATE_DECK, 0); glRotatef(-64.0f, 0, 1, 0); }
     if (p->state == STATE_DEAD) {
         float nx = p->death_dir_x;
         float nz = p->death_dir_z;
@@ -19160,7 +19164,7 @@ void draw_scene(PlayerState *render_p) {
     /* The one draw_player_3rd call for "me" -- the imported-skin choice is per-client, so the skin
        code must not apply it to the other bodies this same loop draws. */
     g_drawing_local_third_person = 1;
-    if ((render_p->in_vehicle && render_p->vehicle_type != VEH_BUGGY) || (render_p->third_person && !cover_view_hides_you()) || g_cam_override.active) draw_player_3rd(render_p);
+    if ((render_p->in_vehicle && render_p->vehicle_type != VEH_BUGGY) || (render_p->third_person && !cover_view_hides_you() && !skate_view_hides_you()) || g_cam_override.active) draw_player_3rd(render_p);
     if (g_bigo_active) for (int bk = 0; bk < MAX_BUGGIES; bk++) {      /* a boat has no roof: there you stand, at the wheel, or sit; and so does whoever is after you in one */
         const BuggyState *b = &local_state.buggies[bk]; if (!b->active || !b->boat || b->occupant_player_id < 0 || b->occupant_player_id >= MAX_CLIENTS || b->scene_id != render_p->scene_id) continue;
         const PlayerState *who = b->occupant_player_id == render_p->id ? render_p : &local_state.players[b->occupant_player_id]; if (!who->active || who->state == STATE_DEAD) continue; PlayerState at = *who; float o[3]; bigo_fleet_seat(b, o);
@@ -19202,6 +19206,7 @@ void draw_scene(PlayerState *render_p) {
     vip_cabinet_hud(now_ms);     /* PROTECT THE VIP: the prompt at the machine */
     bigo_cabinet_hud();          /* BIG_O: the prompt at its machine */
     level_shell_quiet(hud_own());
+    if (cozy_on()) skate_hud(render_p, COVER_THUMB);
     if (hud_own() && !cozy_on()) {   /* what the portrait and the buttons need from here */
         static char note[24];
         int tenths = render_p->shield < shield_max() ? shield_regen_counter_tenths(render_p, now_ms) : 0;
@@ -21394,6 +21399,7 @@ static void lobby_cv_frame(double frame_time, float *fwd, float *str) {
     PlayerState *lp = &local_state.players[pid];
     if (pid != g_cv_cam_pid) { g_cv_cam_pid = pid; g_cv.synced = 0; camview_cancel_dest(&g_cv); g_cv_smooth_valid = 0; }
     int elig = lobby_cv_eligible();
+    if (g_skv.forced) { lp->third_person = g_skv.base_tp; g_skv.forced = 0; }
     if (g_cov.forced) { lp->third_person = g_cov.base_tp; g_cov.forced = 0; }      /* (cover's, below: not the wheel's) */
     int flag = lp->third_person ? 1 : 0;
     if (!g_cv.synced || flag != g_cv.written_flag) camview_sync_flag(&g_cv, flag);
@@ -21469,6 +21475,7 @@ static void lobby_cv_frame(double frame_time, float *fwd, float *str) {
     cover_view_frame(lp, cam_yaw, (float)frame_time);
     if (cover_view_on()) { g_cov.base_tp = lp->third_person; g_cov.forced = 1; lp->third_person = 1; }
     cover_heard(lp, cam_yaw);
+    skate_view_frame(lp, (float)frame_time); skate_heard(lp);
 }
 
 /* A still click (not a drag) while the cursor is free. CLICK TO MOVE on: the ground is somewhere to walk, with either button. A left
@@ -23286,6 +23293,7 @@ int main(int argc, char* argv[]) {
                 }
                 if (g_bigo_active && g_bigo.story.on && !sc && g_bigo.story.at != BIGO_AT_NOWHERE) ability = 0;       /* E is the bed's here, or the counter's */
                 if (cozy_on() && !g_tape.on) {      /* SNUGPIT: hands, not weapons. (E and Q are keys of its own: cozy_host.h) */
+                    { static int held; if (shoot && !held && g_bigo.skate.on && g_bigo.skate.air) g_bigo.skate.want_flip = 1; held = shoot; }      /* on the board a click is a kickflip */
                     shoot = secondary = ability = reload = pheromone = 0; if (g_bigo.cozy.asleep_ms) { fwd = str = 0; jump = crouch = 0; }
                 } else if (g_bigo_active) {   /* E with the knife or the hammer raises your horde here (not the storm charges, not the mini tower) */
                     static int held = 0; if (!sc && g_bigo.isles.on_x) { if (ability && !held) bigo_treasure_use(&g_bigo, &local_state, SDL_GetTicks()); held = ability; ability = 0; }      /* on an X E digs */
@@ -23342,7 +23350,7 @@ int main(int argc, char* argv[]) {
             int fov_pid = (app_state == STATE_GAME_NET && net_local_pid > 0 && local_state.players[net_local_pid].active)
                 ? net_local_pid
                 : 0;
-            float target_fov = (!g_paused && level_shell_world_input() && local_state.players[fov_pid].current_weapon == WPN_SNIPER && (g_tape.on ? g_tape.h.buttons & 64 : mouse_rmb)) && !cover_view_on() ? 20.0f : (float)cover_view_fov_now(75);
+            float target_fov = (!g_paused && level_shell_world_input() && local_state.players[fov_pid].current_weapon == WPN_SNIPER && (g_tape.on ? g_tape.h.buttons & 64 : mouse_rmb)) && !cover_view_on() ? 20.0f : (float)skate_view_fov(cover_view_fov_now(75));
             current_fov += (target_fov - current_fov) * 0.2f;
             glViewport(g_vp_x, g_vp_y, g_vp_w, g_vp_h);
             glMatrixMode(GL_PROJECTION); glLoadIdentity(); gluPerspective(current_fov, (float)VIRTUAL_W/(float)VIRTUAL_H, 0.1, Z_FAR);

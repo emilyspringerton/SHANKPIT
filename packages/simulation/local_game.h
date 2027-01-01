@@ -2389,9 +2389,11 @@ void update_entity(PlayerState *p, float dt, void *server_context, unsigned int 
         p->vz = 0.0f;
     }
 
+    /* on a board (bigo_skate.c): there is no getting behind anything, nor climbing, and it is no crouch-slide */
+    p->rides = g_phys_board_hook && p->dash_timer <= 0 ? g_phys_board_hook(p, cmd_time) : 0;
     /* behind something, or on the way over it (cover.c) */
-    int held = g_phys_cover_hook && p->dash_timer <= 0 ? g_phys_cover_hook(p, cmd_time) : 0;
-    if (held == 2) {
+    int held = g_phys_cover_hook && p->dash_timer <= 0 && !p->rides ? g_phys_cover_hook(p, cmd_time) : 0;
+    if (held == 2 || p->rides == PHYS_RIDES_AN_EDGE) {
         if (p->recoil_anim > 0) p->recoil_anim -= 0.1f;
         if (p->recoil_anim < 0) p->recoil_anim = 0;
         if (p->hit_feedback > 0) p->hit_feedback--;
@@ -2401,17 +2403,17 @@ void update_entity(PlayerState *p, float dt, void *server_context, unsigned int 
         return;
     }
 
-    if (p->swims < 2) apply_friction(p);      /* (along the sea bed you swim: what your feet would do there held you to a crawl) */
+    if (p->swims < 2 && !p->rides) apply_friction(p);      /* (along the sea bed you swim: what your feet would do there held you to a crawl) */
     /* A crouch-slide on a hillside gains speed down its gradient (PARENA slide_rules.prn): the surface
        normal was read for friction above, and this is the same slope pulling the slide along. No-op on
        flat ground, standing up, in a vehicle, or in the air, so nothing else moves. */
-    phys_slide_slope_tick(p);
+    if (!p->rides) phys_slide_slope_tick(p);
     float g = (p->in_jump) ? GRAVITY_FLOAT : GRAVITY_DROP;
     /* Wall ride (phys_wall_ride_tick): airborne + crouch held against a wall magnets you to it and
        replaces this tick's gravity; every other state falls through to the original line. */
-    int wall_riding = (p->dash_timer <= 0 && !held && p->state == STATE_ALIVE) ? phys_wall_ride_tick(p) : 0;
+    int wall_riding = (p->dash_timer <= 0 && !held && !p->rides && p->state == STATE_ALIVE) ? phys_wall_ride_tick(p) : 0;
     p->swims = g_phys_water_hook && !p->in_vehicle && p->state == STATE_ALIVE ? g_phys_water_hook(p) : 0;
-    if (p->dash_timer <= 0 && !wall_riding && p->swims < 2) p->vy -= g; 
+    if (p->dash_timer <= 0 && !wall_riding && p->swims < 2 && !p->rides) p->vy -= g; 
     p->y += p->vy;
     
     float was_y = p->y - p->vy;
@@ -2750,13 +2752,13 @@ void local_update(float fwd, float str, float yaw, float pitch, int shoot, int w
             };
             MoveWish move_wish = shankpit_move_wish_from_intent(move_intent);
             float pace = g_phys_run_hook ? g_phys_run_hook(p0, fwd, shoot || ability2 || crouch) : 1.0f;
-            if (p0->swims < 2 && !phys_held(p0)) accelerate(p0, move_wish.dir_x, move_wish.dir_z, move_wish.magnitude * MAX_SPEED * pace, ACCEL * pace);      /* (a swimmer's way: the water hook) */
+            if (p0->swims < 2 && !phys_held(p0) && !p0->rides) accelerate(p0, move_wish.dir_x, move_wish.dir_z, move_wish.magnitude * MAX_SPEED * pace, ACCEL * pace);      /* (a swimmer's way: the water hook) */
         }
     }
     
     int fresh_jump_press = (jump && !was_holding_jump);
     // --- PHASE 485: TUNED SLIDE JUMP ---
-    if (p0->state != STATE_DEAD && jump && p0->on_ground && p0->swims < 2 && !phys_held(p0)) {
+    if (p0->state != STATE_DEAD && jump && p0->on_ground && p0->swims < 2 && !phys_held(p0) && !p0->rides) {
         float speed = sqrtf(p0->vx*p0->vx + p0->vz*p0->vz);
         if (p0->crouching && speed > 0.5f && fresh_jump_press) {
             float boost_mult = 1.0f + (0.25f / speed);

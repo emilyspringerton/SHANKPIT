@@ -1,5 +1,14 @@
 ## 2027-01-01
 
+- feat(bigo): **a skateboard in SNUGPIT.** Founder: "can we bring skateboarding to SHANKPIT? there is an implementation in GF; we can add it to snugpit or something", "the GF implementation is
+  limited no ollie or grinding yet", "ollie grind kickflip is enough".
+  - **H gets you on it, and off** (RB, or its button beside the bag). W pushes, A and D steer, S brakes. SPACE is an ollie, SPACE again in the air (or Q, or a click) a kickflip, and if you come down
+    along an edge you grind it. Three tricks, no score.
+  - **The board moves you**: hills pull, ramps throw you the way they slope, sand is slow and concrete is fast. GF's is a walk with a board drawn under it; its shape is what came over.
+  - **Any edge will do**: the rail and the ledge on the new slab behind the village, the jetty, a bench. Land half a flip or sideways and it is SKETCHY: it costs speed, never health.
+  - ARCADE's and STORY's cities are what they were, and so is walking; older SNUGPIT saves load.
+  - `bigo_skate.{h,c}`, `skate_view.h`, PARENA `bigo_skate_rules.prn`, `pad_rules.prn`; `make test-bigo-skate`, `check-bigo-skate-rules`; `docs2/specs/BIGO_SKATE.md`.
+    Seen in the Linux client only, by script; not tried with a controller, a phone or by hand, and nobody has listened to it.
 - feat(bigo): **the gaps in the arcade, filled.** Founder: "ok fill in the gaps".
   - **Every machine has its sound.** The modules make it themselves (PARENA `stdlib/arcade/cab_sound.prn`, a new optional export `level_audio`): SHANKPIT 460 and GF as on the web, BRAWLPIT and
     BEDROCK RACERS for the first time anywhere. GF has its soundtrack. `audio.c` plays a cabinet while the city is held, which used to stop the device. Under 1 ms of work for a second of it.

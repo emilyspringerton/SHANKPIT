@@ -25,7 +25,7 @@ themselves. PlayStation controllers show their own signs.
 
 While you play: **D-pad left and right** the last and the next gun (in STORY only those you have; in SNUGPIT, with X, the three things you could say to a neighbour), **up** the ultimate (in STORY the case, in SNUGPIT being kind),
 **down** the scent (in SNUGPIT your bag), **BACK** the phone, **START** the menu, **right stick pressed** first or third person. **Y** does what the words on the
-screen offer, and gets you into a car if they offer nothing; RB is E, and raises the dead. The rest is as it was: sticks, triggers, A jump, B crouch, X reload, LB
+screen offer, and gets you into a car if they offer nothing; RB is E, and raises the dead (in SNUGPIT it is the skateboard, on and off). The rest is as it was: sticks, triggers, A jump, B crouch, X reload, LB
 cover, left stick pressed to run.
 
 Whatever was touched last decides what the words say: "E", "F DRIVE" and the numbers on the cards become the controller's buttons, in every language, and

@@ -54,6 +54,7 @@ void audio_play_heli(int kind, float gain, float sx, float sy, float sz, float l
 /* a raptor: 0 the call, 1 an answer, 2 a snarl, 3 hurt, 4 the leap, 5 the teeth, 6 a foot, 7 the end of it */
 void audio_play_shark(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);      /* a tigershark: 0 its voice, 1 hurt, 2 its jaws, 3 claws, 4 a foot, 5 the kick comes down, 6 the end of it, 7 it goes under */
 void audio_play_raptor(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
+void audio_play_skate(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);      /* a skateboard: 0 wheels on stone, 1 on earth, 2 trucks along an edge (these three over and over, each half over the last), 3 a foot, 4 the tail, 5 down again, 6 it goes round, 7 steel on an edge */
 void audio_play_cover(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);
 void audio_play_barista(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);      /* 0 grinder 1 pump 2 steam 3 china 4 the filter 5 a chirp 6 servos 7 a blow 8 milk */
 void audio_play_hound(int kind, float gain, float sx, float sy, float sz, float lx, float ly, float lz, float lyaw);

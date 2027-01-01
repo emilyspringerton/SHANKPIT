@@ -1212,6 +1212,7 @@ typedef struct {
     SwordState sword;           /* the katana: not on the wire but for NetPlayer.sword, what others see of it */
     int bow_draw, bow_pulled;   /* the bow: ticks drawn, and was the trigger held last tick. sword.seen carries the draw to the others */
     int swims;                  /* 0 dry, 1 wading, 2 swimming (physics.h g_phys_water_hook); local sim only */
+    int rides;                  /* a skateboard: 0 none, 1 it rolls or is in the air, 2 on an edge (physics.h g_phys_board_hook); local sim only */
     int in_cover;               /* the cover key; local sim only */
     CoverState cover;
 } PlayerState;

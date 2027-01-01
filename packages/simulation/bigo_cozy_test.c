@@ -48,7 +48,7 @@ static void at(float x, float z) {
     phys_set_scene(SCENE_CUSTOM_LEVEL);
 }
 static void begin(const char *saved) {
-    t += 200000u; srand(3); local_init_match(1, MODE_ZOMBIES); bigo_city_init_kind(&C, (unsigned)story_city(), BIGO_KIND_CLASSIC);
+    t += 200000u; srand(3); local_init_match(1, MODE_ZOMBIES); bigo_city_init_kind(&C, (unsigned)story_city(), BIGO_KIND_CLASSIC | BIGO_KIND_SLAB);
     g_level_no_auto_traffic = 1; for (int i = 0; i < MAX_BUGGIES; i++) local_state.buggies[i].active = 0;
     BigoIsle q; CHECK(bigo_cozy_home(&C, &q), "STORY's city has no haven at (0, 0)"); at(q.x, q.z);
     local_state.scene_id = ME->scene_id = SCENE_CUSTOM_LEVEL; ME->in_vehicle = 0; ME->vehicle_type = VEH_NONE; local_state.story_phase = STORY_PHASE_PLAYING; phys_respawn(ME, t);
@@ -222,10 +222,10 @@ static int weeks(int days, int seed_day) {
 
 /* ---- what is kept ------------------------------------------------------------------------------------------------------------------------------------------ */
 static void kept(void) {      /* (after weeks(): there is something to keep) */
-    static char a[16384], b[16384]; static BigoCozy was; int n = bigo_cozy_save(&Z, &local_state.story_clock, a, (int)sizeof a); CHECK(n > 200, "%d bytes", n); was = Z;
-    begin(a); int m = bigo_cozy_save(&Z, &local_state.story_clock, b, (int)sizeof b); CHECK(n == m && !memcmp(a, b, (size_t)n), "kept and read again it is something else (%d, %d)", n, m);
+    static char a[16384], b[16384]; static BigoCozy was; int n = bigo_cozy_save(&Z, &R.skate, &local_state.story_clock, a, (int)sizeof a); CHECK(n > 200, "%d bytes", n); was = Z;
+    begin(a); int m = bigo_cozy_save(&Z, &R.skate, &local_state.story_clock, b, (int)sizeof b); CHECK(n == m && !memcmp(a, b, (size_t)n), "kept and read again it is something else (%d, %d)", n, m);
     CHECK(Z.day == was.day && Z.money == was.money && Z.built == was.built && !memcmp(Z.have, was.have, sizeof was.have) && !memcmp(Z.skill, was.skill, sizeof was.skill) && !memcmp(Z.order, was.order, sizeof was.order), "something is missing"); idle(300);
-    CHECK(bigo_cozy_save(&Z, &local_state.story_clock, b, 100) == 0, "it does not fit and says it does");
+    CHECK(bigo_cozy_save(&Z, &R.skate, &local_state.story_clock, b, 100) == 0, "it does not fit and says it does");
     /* a file somebody sat on */
     unsigned h = 77; for (int k = 0; k < 400; k++) { memcpy(b, a, (size_t)n + 1); for (int j = 0; j < 12; j++) { h = h * 1664525u + 1013904223u; b[8 + (h >> 8) % (unsigned)(n - 8)] = (char)(32 + (h >> 24) % 90u); } if (k % 5 == 0) b[(h >> 9) % (unsigned)n] = 0;
         memset(&R, 0, sizeof R); bigo_run_start(&R, C.seed, t, 0, damage_hook); bigo_cozy_start(&R, &local_state, &C, b, t); tick(0, 0); CHECK(Z.day >= 1 && Z.built >= 0 && Z.built <= SNUG_PROJECTS && Z.money >= 0, "a broken file: day %d, built %d", Z.day, Z.built); for (int i = 0; i < SNUG_FOLK; i++) CHECK(Z.want[i] >= 0 && Z.want[i] < SNUG_GOODS, "a broken want"); for (int menu = 1; menu <= SNUG_MENU_BAG; menu++) { SnugRow q[SNUG_ROWS_MAX]; Z.menu = menu; bigo_cozy_rows(&Z, q, SNUG_ROWS_MAX); } }
@@ -308,7 +308,7 @@ static void folk(void) {
         for (int i = 0; i < 5; i++) { F(i).bond = 900; F(i).has[1] = 4; Z.met[i] = 1; } for (int d = 0; d < 3; d++) { for (int k = 0; k < 30; k++) { by_fire(); live(20); for (int i = 0; i < 5; i++) gifts += F(i).brought == Z.day; } night_falls(); } CHECK(gifts > 0, "nobody ever brings you anything");
     }
     {   /* kept to the word; and a game from before there was any of this keeps its friends */
-        begin(NULL); for (int i = 0; i < 5; i++) { Z.met[i] = 1; Z.hearts[i] = 6; } by_fire(); live(300); int n = bigo_cozy_save(&Z, &local_state.story_clock, a, (int)sizeof a); CHECK(n > 200 && strstr(a, "\nnews "), "%d bytes", n); was = Z; begin(a); int m = bigo_cozy_save(&Z, &local_state.story_clock, b, (int)sizeof b); CHECK(n == m && !memcmp(a, b, (size_t)n), "what is in their heads is not what was (%d, %d)", n, m); CHECK(!memcmp(Z.minds.of[1].likes, was.minds.of[1].likes, sizeof was.minds.of[1].likes) && Z.minds.seq == was.minds.seq, "something is missing");
+        begin(NULL); for (int i = 0; i < 5; i++) { Z.met[i] = 1; Z.hearts[i] = 6; } by_fire(); live(300); int n = bigo_cozy_save(&Z, &R.skate, &local_state.story_clock, a, (int)sizeof a); CHECK(n > 200 && strstr(a, "\nnews "), "%d bytes", n); was = Z; begin(a); int m = bigo_cozy_save(&Z, &R.skate, &local_state.story_clock, b, (int)sizeof b); CHECK(n == m && !memcmp(a, b, (size_t)n), "what is in their heads is not what was (%d, %d)", n, m); CHECK(!memcmp(Z.minds.of[1].likes, was.minds.of[1].likes, sizeof was.minds.of[1].likes) && Z.minds.seq == was.minds.seq, "something is missing");
         char *cut = strstr(a, "minds "); CHECK(cut != NULL, "no minds in the file"); if (cut) *cut = 0; begin(a); CHECK(Z.minds.alive && F(1).bond >= 250 && Z.hearts[1] == 6, "an old friend is a stranger (%d)", F(1).bond);
         unsigned h = 41; for (int k = 0; k < 300; k++) { memcpy(a, b, (size_t)m + 1); for (int j = 0; j < 14; j++) { h = h * 1664525u + 1013904223u; a[8 + (h >> 8) % (unsigned)(m - 8)] = (char)(32 + (h >> 24) % 90u); } memset(&R, 0, sizeof R); bigo_run_start(&R, C.seed, t, 0, damage_hook); bigo_cozy_start(&R, &local_state, &C, a, t); live(2); for (int i = 0; i < 5; i++) { e_talk(i); CHECK(F(i).bond >= 0 && F(i).bond <= 1000 && F(i).craze >= 0 && F(i).craze < SNUG_GOODS && Z.folk[i].x == Z.folk[i].x, "a broken neighbour"); } }
     }

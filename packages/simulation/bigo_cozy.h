@@ -17,6 +17,7 @@
 #include "../common/protocol.h"
 #include "../world/bigo_isles.h"
 #include "bigo_cozy_folk.h"
+#include "bigo_skate.h"
 
 #define SNUG_GOODS 84
 #define SNUG_MADE 33                /* the first that is made: good SNUG_MADE + r comes of recipe r */
@@ -93,5 +94,5 @@ int  bigo_cozy_pages(int menu);
 const char *bigo_cozy_page_name(const BigoCozy *c, int menu, int page);
 int  bigo_cozy_can(const BigoCozy *c, int recipe);                                       /* how many times you have what it takes */
 int  bigo_cozy_friends(const BigoCozy *c);
-int  bigo_cozy_save(const BigoCozy *c, const DayNightClock *clock, char *out, int n);    /* bytes, 0 if it did not fit */
+int  bigo_cozy_save(const BigoCozy *c, const BigoSkate *k, const DayNightClock *clock, char *out, int n);    /* bytes, 0 if it did not fit */
 #endif

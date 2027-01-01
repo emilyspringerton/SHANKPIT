@@ -33,6 +33,7 @@ typedef struct {
     float sx, sz, sy; int sway;        /* WRECK: the ship's middle, its keel; +1 its bow is toward +z, -1 toward -z */
     float fx, fy, fz;                  /* HAVEN: the fire */
     float bx, by, bz;                  /* a bottle with a map in it floats here; by 0 = there is none */
+    int slab; float skx, sky, skz;     /* HAVEN, where you live (BIGO_KIND_SLAB): a slab to skate on; its middle, the top of it. It is as long as it is along x */
 } BigoIsle;
 
 /* the one of cell (a, b), or NULL. Good until a few hundred others have been asked for */
@@ -63,6 +64,8 @@ void bigo_isle_name(const BigoIsle *q, char *out, int size);
 const char *bigo_isle_label(int kind);
 /* is (x, y, z) inside the haven's hall? */
 int bigo_isle_hall(const BigoIsle *q, float x, float y, float z);
+/* how high what somebody walks on is at (x, z), if that is on the slab: its banks and its box too. 0 = it is not */
+int bigo_isle_slab_y(const BigoIsle *q, float x, float z, float *y);
 /* (u, v) of what stands on it, turned: v is away from the way in */
 void bigo_isle_at(const BigoIsle *q, float u, float v, float *x, float *z);
 

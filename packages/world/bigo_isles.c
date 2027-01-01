@@ -11,6 +11,7 @@ int isle_cell_blocks(void); int isle_first_block(void); int isle_pct(int); int i
 int isle_jitter_u(void); int isle_beach_cu(int, int); int isle_shelf_cu(int); int isle_shelf_len_u(void); int isle_trees(int); int isle_tree_kind(int, int); int isle_rocks(int); int isle_jetty_deck_cu(void); int isle_jetty_wide_u(void);
 int isle_boats(int); int isle_bottle_pct(void); char *isle_label(int); int isle_name_firsts(void); char *isle_name_first(int); char *isle_name_last(int, int);
 int water_bed_cu(void);
+int skate_slab_off_u(void); int skate_slab_long_u(void); int skate_slab_wide_u(void); int skate_slab_pad_u(void); int skate_slab_pad_off_u(void); int skate_pieces(void); int skate_piece(int, int);      /* bigo_skate_rules.c */
 
 #define TAU 6.2831853f
 static float cu(int v) { return (float)v * 0.01f; }
@@ -96,6 +97,29 @@ static int taken(const BigoIsle *q, float x, float z, float room) {
     if (q->kind == BIGO_ISLE_WRECK && fabsf(x - q->sx) < 18.0f + room && fabsf(z - q->sz) < 66.0f + room) return 1;
     return 0;
 }
+/* where the slab goes: behind the huts, on whichever side the ground is the flattest for it */
+#define SLAB_UP 0.25f                    /* its top, over the ground: a sill, so that one rolls on to it from any side */
+static void slab_lies(const BigoCity *c, BigoIsle *q) {
+    const float off = (float)skate_slab_off_u(), L = (float)skate_slab_long_u() * 0.5f + 8.0f, W = (float)skate_slab_wide_u() * 0.5f + 8.0f; float best = 1e9f, x = 0, z = 0, y = 0; if (q->pads != 1) return;
+    for (int k = 0; k < 10; k++) {
+        const float px = q->pad[0].x + 16.0f * (float)(k % 5 - 2), pz = q->pad[0].z + (k < 5 ? off : -off); float lo = 1e9f, hi = -1e9f, sum = 0, d; int ok = 1;
+        for (int i = 0; i < 15; i++) { const float sx = px + L * (float)(i % 5 - 2) * 0.5f, sz = pz + W * (float)(i / 5 - 1), h = wild(c, q, sx, sz); if (inland(q, sx, sz, &d) < 24.0f) ok = 0; lo = h < lo ? h : lo; hi = h > hi ? h : hi; sum += h; }
+        if (ok && hi - lo < best) { best = hi - lo; x = px; z = pz; y = sum / 15.0f; }
+    }
+    if (best > 1e8f) return;
+    for (int s = -1; s <= 1; s += 2) { q->pad[q->pads].x = x + (float)(s * skate_slab_pad_off_u()); q->pad[q->pads].z = z; q->pad[q->pads].r = (float)skate_slab_pad_u(); q->pad[q->pads].y = y; q->pads++; }
+    q->slab = 1; q->skx = x; q->skz = z; q->sky = y + SLAB_UP;
+}
+int bigo_isle_slab_y(const BigoIsle *q, float x, float z, float *y) {
+    if (!q || !q->slab) return 0;
+    float dx = x - q->skx, dz = z - q->skz, up = -1.0f; if (fabsf(dx) > (float)skate_slab_long_u() * 0.5f || fabsf(dz) > (float)skate_slab_wide_u() * 0.5f) return 0;
+    for (int k = 0; k < skate_pieces(); k++) {
+        const float cx = cu(skate_piece(k, 1)), cz = cu(skate_piece(k, 3)), l = cu(skate_piece(k, 4)) * 0.5f, w = cu(skate_piece(k, 6)) * 0.5f, h = cu(skate_piece(k, 5)), t = (dx - cx) / l; const int is = skate_piece(k, 0);
+        if (fabsf(dx - cx) > l || fabsf(dz - cz) > w) continue;
+        const float at = cu(skate_piece(k, 2)) + (is == 1 ? h * (0.5f + 0.5f * t) : is == 2 ? h * (0.5f - 0.5f * t) : h); if (at > up) up = at;
+    }
+    *y = q->sky + (up > 0 ? up : 0); return 1;
+}
 static void deal(const BigoCity *c, BigoIsle *q, int a, int b) {
     memset(q, 0, sizeof *q); q->key = c->key; q->a = a; q->b = b;
     int home = a == 0 && b == 0, ring = a > (b < 0 ? -b : b) ? a : (b < 0 ? -b : b);
@@ -113,6 +137,7 @@ static void deal(const BigoCity *c, BigoIsle *q, int a, int b) {
     #define PAD(X, Z, R, UP) do { float px = (X), pz = (Z), py = wild(c, q, px, pz) + (UP); q->pad[q->pads].x = px; q->pad[q->pads].z = pz; q->pad[q->pads].r = (R); q->pad[q->pads].y = py; q->pads++; } while (0)
     float w = TAU * frac(h, 7);
     if (q->kind == BIGO_ISLE_HAVEN) PAD(q->x, q->z, 62.0f, 0.0f);
+    if (q->kind == BIGO_ISLE_HAVEN && home && c->slab) slab_lies(c, q);
     if (q->kind == BIGO_ISLE_POST) PAD(q->x, q->z, 72.0f, 0.0f);
     if (q->kind == BIGO_ISLE_ROCK) PAD(q->x + 8.0f * cosf(w), q->z + 8.0f * sinf(w), 21.0f, 1.0f);
     if (q->kind == BIGO_ISLE_WOOD) PAD(q->x + q->r * 0.16f * cosf(w), q->z + q->r * 0.16f * sinf(w), 19.0f, 1.0f);
@@ -179,6 +204,10 @@ int bigo_isle_skin(const BigoCity *c, const BigoIsle *q, float x, float z, float
     if (q->kind == BIGO_ISLE_CRATER) return y < 2.6f + n ? BIGO_SKIN_SAND : steep < 0.55f && n > 0.35f && y < q->high * 0.8f ? BIGO_SKIN_GREEN : BIGO_SKIN_STONE;
     if (steep > (q->kind == BIGO_ISLE_ROCK ? 0.52f : 0.78f)) return BIGO_SKIN_STONE;
     if (q->kind == BIGO_ISLE_HAVEN && q->pads) { float dx = x - q->pad[0].x, dz = z - q->pad[0].z; if (dx * dx + dz * dz < (30.0f + 9.0f * n) * (30.0f + 9.0f * n)) return BIGO_SKIN_PATH; }      /* trodden bare */
+    if (q->slab) {      /* round the slab, and the way there from the fire */
+        const float dx = fabsf(x - q->skx) - (float)skate_slab_long_u() * 0.5f, dz = fabsf(z - q->skz) - (float)skate_slab_wide_u() * 0.5f; if (dx < 4.0f + 2.0f * n && dz < 4.0f + 2.0f * n) return BIGO_SKIN_PATH;
+        const float t = (z - q->pad[0].z) / (q->skz - q->pad[0].z); if (t > 0 && t < 1 && fabsf(x - (q->pad[0].x + (q->skx - q->pad[0].x) * t + 5.0f * sinf(t * 6.2f))) < 4.4f + n) return BIGO_SKIN_PATH;
+    }
     if (y < (q->kind == BIGO_ISLE_CAY ? 5.3f : q->kind == BIGO_ISLE_ROCK ? 2.0f : 4.3f) + 0.9f * n) return BIGO_SKIN_SAND;
     return BIGO_SKIN_GREEN;
 }
@@ -269,6 +298,14 @@ static void haven(Out o) {
     for (int i = 0; i < 9; i++) put(o, 180.0f, at[i][0], i == 6 ? 3.4f : 0, at[i][1], at[i][2], at[i][3], at[i][2], 0.52f, 0.38f, 0.24f, PLANK);
     put(o, 0, 18.0f, 0, -18.0f, 1.1f, 34.0f, 1.1f, 0.44f, 0.34f, 0.24f, PLANK);
 }
+/* somewhere to skate (bigo_skate.h): what PARENA's skate-piece says, along x */
+static void slab(Out o) {
+    Emit *e = o.e; const BigoIsle *q = o.q; static const float C[6][3] = { { 0.64f, 0.63f, 0.60f }, { 0.78f, 0.47f, 0.38f }, { 0.36f, 0.58f, 0.56f }, { 0.90f, 0.84f, 0.68f }, { 0.86f, 0.36f, 0.20f }, { 0.58f, 0.43f, 0.28f } };
+    for (int k = 0; k < skate_pieces(); k++) {
+        const int is = skate_piece(k, 0), t = skate_piece(k, 7), mat = t == 5 ? e->mat_planks : t ? e->mat_stucco /* paint */ : e->mat_deck; const float l = cu(skate_piece(k, 4)), h = cu(skate_piece(k, 5)), w = cu(skate_piece(k, 6)), x = q->skx + cu(skate_piece(k, 1)), z = q->skz + cu(skate_piece(k, 3)), y = q->sky + cu(skate_piece(k, 2)) + h * 0.5f;
+        if (is) city_box(e, x, y, z, w, h, l, C[t][0], C[t][1], C[t][2], mat, 1, is == 1 ? 90.0f : 270.0f); else city_box(e, x, y, z, l, h, w, C[t][0], C[t][1], C[t][2], mat, 0, 0.0f);
+    }
+}
 static void post(Out o) {      /* The Men's: a wall, a gate, containers, a barrack, a tower to see the sea from */
     Emit *e = o.e; const float U = 54.0f, V = 44.0f; static const float C[3] = { 0.62f, 0.62f, 0.60f };
     /* (turn 0: u is x, and the jetty is on the -x side, where the gate is) */
@@ -338,7 +375,7 @@ void bigo_emit_isles(Emit *e, int bx, int bz) {
     #define LOOT(K, X, Y, Z, WHAT) city_pickup(c, id, q->kind, K, X, Y, Z, WHAT)
     float x, z;
     switch (q->kind) {
-    case BIGO_ISLE_HAVEN: haven(o); bigo_isle_at(q, -14.0f, HALL_V + 4.0f, &x, &z); LOOT(1, x, q->pad[0].y + 1.3f, z, BIGO_PICKUP_CRATE); bigo_isle_at(q, 43.0f, 17.0f, &x, &z); LOOT(2, x, q->pad[0].y + 1.3f, z, BIGO_PICKUP_SHIELD); bigo_isle_at(q, -24.0f, -42.0f, &x, &z); LOOT(3, x, q->pad[0].y + 1.3f, z, BIGO_PICKUP_CRATE); break;
+    case BIGO_ISLE_HAVEN: haven(o); if (q->slab) slab(o); bigo_isle_at(q, -14.0f, HALL_V + 4.0f, &x, &z); LOOT(1, x, q->pad[0].y + 1.3f, z, BIGO_PICKUP_CRATE); bigo_isle_at(q, 43.0f, 17.0f, &x, &z); LOOT(2, x, q->pad[0].y + 1.3f, z, BIGO_PICKUP_SHIELD); bigo_isle_at(q, -24.0f, -42.0f, &x, &z); LOOT(3, x, q->pad[0].y + 1.3f, z, BIGO_PICKUP_CRATE); break;
     case BIGO_ISLE_POST: post(o);
         bigo_isle_at(q, -44.0f, 34.0f, &x, &z); LOOT(1, x, q->pad[0].y + 20.8f, z, BIGO_PICKUP_LAUNCHER); bigo_isle_at(q, 34.0f, -29.0f, &x, &z); LOOT(2, x, q->pad[0].y + 1.3f, z, BIGO_PICKUP_SHIELD);
         bigo_isle_at(q, 24.0f, -26.0f, &x, &z); LOOT(3, x, q->pad[0].y + 1.3f, z, BIGO_PICKUP_CRATE); bigo_isle_at(q, 40.0f, 20.0f, &x, &z); LOOT(4, x, q->pad[0].y + 1.0f, z, BIGO_PICKUP_CRATE); bigo_isle_at(q, 14.0f, 34.0f, &x, &z); LOOT(5, x, q->pad[0].y + 18.6f, z, BIGO_PICKUP_SHRINE); break;

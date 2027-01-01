@@ -32,7 +32,8 @@ static void wardrobe_says(int wears, float x, float y) {
 /* where his body faces (degrees, as PlayerState.yaw): the way he looks; with his back to a wall, away from it; over a wall, over it */
 static float you_yaw(const PlayerState *p) {
     static float at; static unsigned ms; const CoverState *c = &p->cover; float want = p->yaw, dt; unsigned now = SDL_GetTicks();
-    if (c->climb) want = c->climb_yaw;
+    if (p->rides) want = g_bigo.skate.head;      /* where the board goes (skate_view.h) */
+    else if (c->climb) want = c->climb_yaw;
     else if (c->on == COVER_COMING) want = atan2f(c->nx, c->nz) * 57.29578f;
     else if (c->on && !c->outward) want = you_turn(atan2f(-c->nx, -c->nz) * 57.29578f + (c->kind == 2 && c->way ? -35.0f * (float)c->way : 0.0f), p->yaw, clamp01f(c->out * 1.6f));
     dt = (float)(now - ms) * 0.001f; ms = now;
@@ -46,6 +47,7 @@ static void you_in(const PlayerState *p, float yaw, const float w[3], float o[3]
 static float out_of(const CoverState *c) { return c->outward ? 1.0f : c->out; }
 static void draw_player_skin_you(PlayerState *p, float yaw, float draw_pitch, float draw_recoil) {
     const CoverState *c = &p->cover; int dead = p->state == STATE_DEAD, w = p->current_weapon, two = w == WPN_AR || w == WPN_SHOTGUN || w == WPN_SNIPER || w == WPN_MISSILE || w == WPN_HAMMER;
+    if (p->rides && !dead) { skate_draw_you(p, yaw, draw_pitch); return; }
     BigoBodyPose b; memset(&b, 0, sizeof b); b.framed = 1; g_you_up = 0.0f;
     if (c->on && !dead) { float gun_y = EYE_HEIGHT + c->reach[1] - HU(5.05f); if (gun_y > 0.0f) g_you_up = gun_y * out_of(c); }
     b.id = p->id; b.x = p->x; b.y = p->y; b.z = p->z; b.now_ms = SDL_GetTicks(); b.pitch = draw_pitch; b.dead = dead; b.airborne = !p->on_ground && !dead && !c->on; b.scale = 1.0f; b.light = 0.95f; b.look = you_wear();
