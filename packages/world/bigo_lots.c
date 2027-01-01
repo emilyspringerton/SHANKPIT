@@ -268,6 +268,35 @@ static void loot_in(Emit *e, int bx, int bz, int idx, int k, const BigoShop *q, 
 /* what a shop has on its floor between u0..u1 and v0..v1, which is empty down the middle: that is the way in, and out */
 #define NOODLES 11      /* bigo-shop-name */
 float bigo_noodle_stool_v(const BigoShop *q) { float T = 1.4f; return q->v + T + (q->d - 2.0f * T) * 0.66f - 1.2f - 1.9f; }      /* before the counter of style 2 */
+int bigo_arcade_game(int row, int side, int k, int turn); int bigo_arcade_near(int across, int out);
+#define MACHINE_D 3.4f
+int bigo_arcade_machines(const BigoShop *q, BigoMachine *out) {
+    const float T = 1.4f, w = q->w - 2.0f * T, d = q->d - 2.0f * T; int n = 0;
+    if ((q->sign != BIGO_SIGN_ROW && q->sign != BIGO_SIGN_PLAZA) || bigo_shop_style(q->what) != 4) return 0;
+    for (int r = 0; r < 2; r++) for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 3; k++) {      /* back to back, and none in the way through */
+        float across = 8.0f + 4.4f * (float)k; if (across > w * 0.5f - 2.5f) continue;
+        out[n].u = q->u + (float)s * across; out[n].v = q->v + T + d * (r ? 0.72f : 0.36f) - MACHINE_D * 0.5f; out[n++].game = bigo_arcade_game(r, s > 0, k, (int)(q->h_ & 1023u));
+    }
+    return n;
+}
+static int machine_in(const BigoShop *q, float x, float y, float z, BigoShop *shop, BigoMachine *m) {
+    BigoMachine a[BIGO_MACHINES_MAX]; int n = bigo_arcade_machines(q, a); if (!n || fabsf(y - q->at.oy) > 8.0f) return -1;
+    for (int k = 0; k < n; k++) {
+        float px, pz, ux, uz, vx, vz; bigo_frame_at(&q->at, a[k].u, a[k].v, &px, &pz); bigo_frame_at(&q->at, a[k].u + 1.0f, a[k].v, &ux, &uz); bigo_frame_at(&q->at, a[k].u, a[k].v - 1.0f, &vx, &vz);
+        float dx = x - px, dz = z - pz; if (fabsf(dx) > 20.0f || fabsf(dz) > 20.0f) continue;
+        if (!bigo_arcade_near((int)(100.0f * (dx * (ux - px) + dz * (uz - pz))), (int)(100.0f * (dx * (vx - px) + dz * (vz - pz))))) continue;
+        if (shop) *shop = *q;
+        if (m) *m = a[k];
+        return a[k].game;
+    }
+    return -1;
+}
+int bigo_arcade_at(const BigoCity *c, float x, float y, float z, BigoShop *shop, BigoMachine *m) {
+    int bx = bigo_city_block_of(c, x), bz = bigo_city_block_of(c, z), plan = bigo_block_plan_of(c, bx, bz), g = -1;
+    if (plan == BIGO_PLAN_PLAZA) { BigoStrip s; if (bigo_block_strip(c, bx, bz, &s)) for (int k = 0; k < s.shops && g < 0; k++) if (s.shop[k].open) g = machine_in(&s.shop[k], x, y, z, shop, m); }
+    if (plan == BIGO_PLAN_ROWS) { BigoRowUnit u[BIGO_ROWS_MAX]; int n = bigo_block_rows(c, bx, bz, u); for (int k = 0; k < n && g < 0; k++) if (u[k].open) g = machine_in(&u[k].s, x, y, z, shop, m); }
+    return g;
+}
 static void inside(Emit *e, const BigoShop *q, int style, float u0, float u1, float v0, float v1) {
     static const float WHITE[3] = { 0.90f, 0.91f, 0.92f }, STEEL[3] = { 0.62f, 0.64f, 0.66f }, WOOD[3] = { 0.48f, 0.34f, 0.22f }, SEAT[3] = { 0.74f, 0.20f, 0.18f }, BLACK[3] = { 0.10f, 0.10f, 0.13f }, GLASS[3] = { 0.55f, 0.72f, 0.80f };
     const BigoFrame *f = &q->at; float w = u1 - u0, d = v1 - v0, u = q->u;
@@ -285,9 +314,9 @@ static void inside(Emit *e, const BigoShop *q, int style, float u0, float u1, fl
             float at = u + (float)s * (8.4f + 9.4f * (float)k); if (fabsf(at - u) > w * 0.5f - 3.5f) continue;
             THING(at, v0 + 5.0f, 0, 3.6f, 2.7f, 4.6f, WHITE, 0.95f, e->mat_pump); for (int b = -1; b <= 1; b += 2) THING(at + (float)b * 3.1f, v0 + 5.0f, 0, 1.4f, 3.8f, 4.6f, SEAT, 1, e->mat_pump);
         } break;
-    case 4: for (int r = 0; r < 2; r++) for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 3; k++) {      /* cabinets, back to back */
-            float at = u + (float)s * (8.0f + 4.4f * (float)k); if (fabsf(at - u) > w * 0.5f - 2.5f) continue;
-            THING(at, v0 + d * (r ? 0.72f : 0.36f), 0, 2.8f, 6.4f, 3.4f, BLACK, 1.0f + 0.5f * (float)((k + r) & 1), e->mat_pump);
+    case 4: {       /* the machines: what they are, and that they can be played, is city_arcade.h's */
+            BigoMachine m[BIGO_MACHINES_MAX]; int n = bigo_arcade_machines(q, m);
+            for (int k = 0; k < n; k++) THING(m[k].u, m[k].v + MACHINE_D * 0.5f, 0, 2.8f, 6.4f, MACHINE_D, BLACK, 1.0f + 0.5f * (float)(k & 1), e->mat_pump);
         } break;
     case 5: for (int s = -1; s <= 1; s += 2) { THING(s < 0 ? u0 + 5.4f : u1 - 5.4f, v0 + d * 0.52f, 0, 2.6f, 3.6f, d * 0.62f, GLASS, 0.9f, e->mat_pump); THING(s < 0 ? u0 + 0.9f : u1 - 0.9f, v0 + d * 0.52f, 0, 1.6f, 7.6f, d * 0.72f, WOOD, 1, e->mat_wood); }
         THING(u, v1 - 6.0f, 0, w * 0.5f, 3.6f, 2.6f, GLASS, 0.9f, e->mat_pump); THING(u, v1 - 1.0f, 0, w - 8.0f, 8.0f, 1.6f, WOOD, 1, e->mat_wood); break;

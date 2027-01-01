@@ -9,6 +9,7 @@
  * more than WH_MAX_BINDS distinct imports.
  */
 #include "wasm_host.h"
+#include "wasm_aot.h"
 #include "wasm_surface.h"
 #include "../../third_party/wasm3/source/wasm3.h" /* relative: CI compiles LOBBY_SRC with a fixed -I list */
 
@@ -36,7 +37,36 @@ struct wh_instance {
     int dead;
     int nbinds;
     wh_bind binds[WH_MAX_BINDS];
+    /* a module that was translated ahead of time (wasm_aot.h): none of the runtime's above, but these */
+    const wh_aot_module *aot;
+    void *aot_w;
+    uint8_t *aot_mem;
+    wh_import aot_imports[WH_MAX_BINDS];
+    wh_aot_trap aot_trap;
 };
+
+/* ---- modules translated ahead of time ------------------------------------------------------------- */
+#define WH_MAX_AOT 16
+static const wh_aot_module *g_aot[WH_MAX_AOT];
+static int g_aots = 0;
+
+void wh_aot_register(const wh_aot_module *m) {
+    int k;
+    for (k = 0; k < g_aots; k++) if (g_aot[k] == m) return;
+    if (m && g_aots < WH_MAX_AOT) g_aot[g_aots++] = m;
+}
+int wh_is_translated(const wh_instance *inst) { return inst && inst->aot; }
+
+static const wh_aot_module *aot_of(const uint8_t *bytes, size_t n) {
+    uint64_t h = 0xcbf29ce484222325u;
+    size_t i;
+    int k;
+    for (k = 0; k < g_aots && g_aot[k]->len != n; k++) { }
+    if (k >= g_aots) return NULL; /* nothing of that length: no need to read it all */
+    for (i = 0; i < n; i++) h = (h ^ bytes[i]) * 0x100000001b3u;
+    for (k = 0; k < g_aots; k++) if (g_aot[k]->len == n && g_aot[k]->fnv == h) return g_aot[k];
+    return NULL;
+}
 
 static void say(char *msg, size_t msglen, const char *text) {
     if (!msg || msglen == 0) return;
@@ -205,7 +235,23 @@ wh_status wh_instantiate(const uint8_t *bytes, size_t n, const wh_import *import
         }
     }
 
-    /* 2. the runtime */
+    /* 2. the very bytes somebody translated: that, with the memory and the imports the module asks for */
+    inst->aot = aot_of(inst->bytes, n);
+    if (inst->aot && inst->aot->n_needs <= WH_MAX_BINDS) {
+        const wh_aot_data *seg;
+        for (i = 0; i < inst->aot->n_needs; i++)
+            inst->aot_imports[i] = *find_offer(imports, n_imports, inst->aot->needs[i].module, inst->aot->needs[i].field);
+        inst->aot_mem = (uint8_t *)calloc(1, inst->aot->mem);
+        inst->aot_w = inst->aot_mem ? inst->aot->make(inst->aot_mem, inst->aot->mem, inst->aot_imports, &inst->aot_trap) : NULL;
+        if (!inst->aot_w) { wh_destroy(inst); return WH_ERR_NOMEM; }
+        for (seg = inst->aot->data; seg->n; seg++) memcpy(inst->aot_mem + seg->at, inst->bytes + seg->from, seg->n);
+        *out = inst;
+        say(msg, msglen, "ok");
+        return WH_OK;
+    }
+    inst->aot = NULL;
+
+    /* 3. or the runtime */
     inst->env = m3_NewEnvironment();
     if (!inst->env) { wh_destroy(inst); return WH_ERR_NOMEM; }
     inst->rt = m3_NewRuntime(inst->env, stack_bytes ? stack_bytes : 64u * 1024u, NULL);
@@ -227,7 +273,7 @@ wh_status wh_instantiate(const uint8_t *bytes, size_t n, const wh_import *import
         return WH_ERR_LOAD;
     }
 
-    /* 3. link exactly what was checked */
+    /* 4. link exactly what was checked */
     for (i = 0; i < ni; i++) {
         char mod[WH_NAME_MAX], field[WH_NAME_MAX];
         const wh_import *offer;
@@ -269,6 +315,8 @@ void wh_destroy(wh_instance *inst) {
     if (inst->rt) m3_FreeRuntime(inst->rt);          /* frees a loaded module too */
     else if (inst->mod) m3_FreeModule(inst->mod);
     if (inst->env) m3_FreeEnvironment(inst->env);
+    free(inst->aot_w);
+    free(inst->aot_mem);
     free(inst->bytes);
     free(inst);
 }
@@ -284,6 +332,21 @@ wh_status wh_lookup(wh_instance *inst, const char *name, const char *sig, wh_fun
     if (!inst || !name || !sig || !out || strlen(sig) >= sizeof out->sig) return WH_ERR_ARGS;
     memset(out, 0, sizeof *out);
     if (inst->dead) { say(msg, msglen, "instance is dead (an earlier call trapped)"); return WH_ERR_TRAP; }
+    if (inst->aot) {
+        const wh_aot_export *x = inst->aot->exports;
+        while (x->name && strcmp(x->name, name) != 0) x++;
+        if (!x->name || strcmp(x->sig, sig) != 0) {
+            if (x->name) snprintf(text, sizeof text, "module exports %s as %s, expected %s", name, x->sig, sig);
+            else snprintf(text, sizeof text, "module does not export %s", name);
+            say(msg, msglen, text);
+            return x->name ? WH_ERR_EXPORT_SIG : WH_ERR_EXPORT_MISSING;
+        }
+        out->inst = inst;
+        memcpy(&out->impl, &x, sizeof x);
+        strcpy(out->sig, sig);
+        out->nargs = (int)strlen(sig) - 3;
+        return WH_OK;
+    }
     r = m3_FindFunctionIn(&f, inst->mod, name);
     if (r || !f) {
         snprintf(text, sizeof text, "module does not export %s", name);
@@ -303,6 +366,31 @@ wh_status wh_lookup(wh_instance *inst, const char *name, const char *sig, wh_fun
     return WH_OK;
 }
 
+/* 1: it came back; 0: it trapped. (By itself: nothing of its caller's is in a register when setjmp returns twice.) */
+static int aot_run(wh_instance *inst, const wh_aot_export *x, const int32_t *args, int32_t *ret) {
+    if (setjmp(inst->aot_trap.back)) return 0;
+    *ret = x->fn(inst->aot_w, args);
+    return 1;
+}
+static wh_status aot_call(wh_func *fn, const wh_val *args, int nargs, wh_val *ret, char *msg, size_t msglen) {
+    const wh_aot_export *x = (const wh_aot_export *)fn->impl;
+    int32_t a[16] = {0}, r = 0;
+    char text[200];
+    int k;
+    for (k = 0; k < nargs; k++) {
+        if (args[k].kind != 'i') return WH_ERR_ARGS;
+        a[k] = args[k].i32;
+    }
+    if (!aot_run(fn->inst, x, a, &r)) {
+        snprintf(text, sizeof text, "%s: %s", x->name, fn->inst->aot_trap.why);
+        say(msg, msglen, text);
+        fn->inst->dead = 1;
+        return WH_ERR_TRAP;
+    }
+    if (fn->sig[0] == 'i' && ret) { ret->kind = 'i'; ret->i32 = r; ret->f64 = 0.0; }
+    return WH_OK;
+}
+
 wh_status wh_call(wh_func *fn, const wh_val *args, int nargs, wh_val *ret, char *msg, size_t msglen) {
     const void *argp[16];
     int32_t ri = 0;
@@ -313,6 +401,7 @@ wh_status wh_call(wh_func *fn, const wh_val *args, int nargs, wh_val *ret, char 
     char text[256];
     if (!fn || !fn->inst || !fn->impl || nargs != fn->nargs || nargs > 16 || (nargs > 0 && !args)) return WH_ERR_ARGS;
     if (fn->inst->dead) { say(msg, msglen, "instance is dead (an earlier call trapped)"); return WH_ERR_TRAP; }
+    if (fn->inst->aot) return aot_call(fn, args, nargs, ret, msg, msglen);
     for (k = 0; k < nargs; k++) {
         char want = fn->sig[2 + k];
         if (args[k].kind != want || (want != 'i' && want != 'F')) return WH_ERR_ARGS;
@@ -359,6 +448,10 @@ uint8_t *wh_memory(wh_instance *inst, uint32_t *size_out) {
     size_t sz = 0;
     uint8_t *p;
     if (size_out) *size_out = 0;
+    if (inst && inst->aot) {
+        if (size_out) *size_out = inst->aot->mem;
+        return inst->aot_mem;
+    }
     if (!inst || !inst->mod) return NULL;
     p = m3_GetMemory(inst->mod, &sz, 0);
     if (size_out) *size_out = (sz > 0xffffffffu) ? 0xffffffffu : (uint32_t)sz;

@@ -1,5 +1,14 @@
 ## 2026-12-31
 
+- feat(bigo): **the machines in the city's arcades play.** Founder: "there's already cabinets in there, but we can make it so that the games actually work", "make sure ShankPit GF is in there too.
+  It'll be like the same game itself as in itself."
+  - **Four games**: BRAWLPIT, BEDROCK RACERS, SHANKPIT 460 and SHANKPIT GF, every one of them in every arcade, its name and a picture of it on the machine. E or F plays, Shift+M (BACK on a
+    controller) steps back, E goes on where you were. In STORY and in ARCADE. The city stands still meanwhile: no clock, no Men.
+  - The three new ones are T0 levels from PARENA and GF. A level may now take the whole mouse and a controller (five optional exports; BRAWLPIT and the forest are as they were).
+  - **Levels run as C**: `scripts/wasm_aot.py` translates a module, `wasm_host.c` uses that for exactly those bytes. 4 to 7 ms a picture where the interpreter takes 31 to 58, and after every second
+    of 20 the memory of both is the same byte for byte. BRAWLPIT gets it too. The lobby's binary grows by about 4 MB.
+  - `docs2/specs/BIGO_ARCADE.md`; `make test-bigo-arcade`, `test-arcade-aot`, `check-arcade-aot`. The machines are silent. Seen in the Linux client only, with a virtual controller.
+
 - fix(water): **you can swim.** Founder: "There's no way to swim forward. It like either makes you swim up or down. If you like stop, you like kind of float back up. There's no way to just stay underwater."
   - **On the sea bed you hardly moved** (6.8 units in 200 ticks instead of 88): the friction of feet on the ground was applied to somebody swimming along it. Round the islands it is shallow, so a dive ended there.
   - **Forward is straight ahead** unless you look more than 12 degrees up or down (32 at the top), and past that it comes on from nothing. At 18 degrees it used to turn into a dive at once.

@@ -6099,9 +6099,11 @@ static int campus_key(SDL_Keycode k) {
     if (k != SDLK_e) return 0;
     int got = bigo_campus_use(&g_bigo, &local_state, now); if (got) { g_story_e = 1; if (got != 2) audio_play_taxi(got > 0 ? 2 : 4, lp->x, lp->y, lp->z, lp->x, lp->y, lp->z, 0.0f); } return got != 0;
 }
+#include "city_arcade.h"  /* the arcade: its machines play */
 static int bigo_key(SDL_Keycode k) {
     if (!g_bigo_active) return 0;
     if (g_tape.on) return tape_play_key(k);
+    if (city_arcade_key(k)) return 1;
     if (g_bigo.cozy.on) return cozy_key(k);
     if (campus_key(k)) return 1;
     if (g_bigo.story.on) return story_key(k);
@@ -19229,6 +19231,7 @@ void draw_scene(PlayerState *render_p) {
     }
     if (apoc_on()) apoc_client_hud(&g_apoc, &local_state, APOC_ME, SDL_GetTicks());
     if (g_bigo_active && !g_tape.on) { gh_begin(); draw_phone_hud(); gh_end(); }
+    city_arcade_hud();           /* the prompt at a machine in the city's arcade */
     race_menu_hud(now_ms);       /* BEDROCK RACERS: the cabinet prompt and its race setup */
     draw_widget_affordances(render_p);
     draw_garage_overlay(render_p);
@@ -22140,7 +22143,7 @@ int main(int argc, char* argv[]) {
         dq_lobby_tick();   /* DEVQUEST: REFLUX -> quest completions, and the quests/ rescan */
         prev_app_state = app_state;
         accumulator += frame_time;
-        game_hold(g_paused && app_state == STATE_GAME_LOCAL && local_state.game_mode == MODE_ZOMBIES && !g_tape.on);
+        game_hold((g_paused || city_arcade_playing()) && app_state == STATE_GAME_LOCAL && local_state.game_mode == MODE_ZOMBIES && !g_tape.on);
         if (g_clock_from) accumulator = 0.0;      /* the city holds still behind the menu */
 
         if (app_state == STATE_HAMR_WORLD) {   /* Hamr World polls, steps, draws and swaps its own frame */

@@ -68,3 +68,5 @@ done
 rev="$(git -C "$PARENA_DIR" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 [ -n "$(git -C "$PARENA_DIR" status --porcelain -- stdlib scripts 2>/dev/null)" ] && rev="$rev+dirty"
 echo "built assets/levels/brawlpit/brawlpit_level.wasm ($(wc -c < "$DEST/brawlpit_level.wasm") bytes) from PARENA $rev"
+# the city's arcade plays it translated (mk/t0_level.mk, arcade-aot): of other bytes the translation would just not be used
+make --no-print-directory -s arcade-aot

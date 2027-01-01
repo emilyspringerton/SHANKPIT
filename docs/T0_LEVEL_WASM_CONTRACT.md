@@ -69,7 +69,11 @@ list, entry file, output name) = the web build's sources + `bp_level.prn` + `std
 | `level-lost-rows` | `level_lost_rows` | `() -> I32` | introspection: REFLUX rows that were overtaken before the level could read them |
 | `memory` | `memory` | exported, 8 MB fixed | |
 
-Gamepad (`bp_pad`, F32 sticks): **deferred by name** for T0. Hats (browser-rasterized emoji): deferred.
+**Optional exports (2026-12-31, the cabinets in the city's arcade, `docs2/specs/BIGO_ARCADE.md`):** `level_mouse(dx, dy)`, `level_button(button, down)` (0 left,
+1 middle, 2 right), `level_wheel(dir)` and `level_wants_lock() -> 1` while the level wants the mouse's movement and no pointer: all four or none.
+`level_pad(lx, ly, rx, ry, lt, rt, buttons)`: sticks and triggers in thousandths, the Gamepad API's buttons, once a display frame. `LEVEL_ABI_API` stays 1.
+
+Gamepad for BRAWLPIT (`bp_pad`, F32 sticks): **deferred by name** for T0. Hats (browser-rasterized emoji): deferred.
 
 ### Imports (module `env`; exactly these, enforced by `--allow-undefined-file=reflux.syms` + the PARENA surface checker)
 

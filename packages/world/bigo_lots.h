@@ -53,6 +53,12 @@ int bigo_block_houses(const BigoCity *c, int bx, int bz, BigoHouse *out);
 typedef struct { BigoFrame at; float u, v, w, d, h; int side, sign; float r, g, b; int brick; unsigned h_; int what, open; } BigoShop;      /* what: PARENA's bigo-shop-name. open: you can go in */   /* side: which way its front looks: 0 out to the street, 1 along +u, 3 along -u */
 enum { BIGO_SIGN_PETROL = 1, BIGO_SIGN_PARTY, BIGO_SIGN_FOOD, BIGO_SIGN_ROW, BIGO_SIGN_PLAZA };
 float bigo_noodle_stool_v(const BigoShop *q);      /* how far in the stools of a noodle shop are */
+/* an arcade's machines: u is a machine's middle, v its screen, which looks to the door; game: PARENA's bigo-arcade-game */
+typedef struct { float u, v; int game; } BigoMachine;
+#define BIGO_MACHINES_MAX 12
+int bigo_arcade_machines(const BigoShop *q, BigoMachine *out);                      /* how many: 0 when it is no arcade */
+/* the machine somebody at x, y, z stands before: its game, and the shop and the machine if they are wanted; -1 none */
+int bigo_arcade_at(const BigoCity *c, float x, float y, float z, BigoShop *shop, BigoMachine *m);
 #define BIGO_SHOPS_MAX 8                /* to a block that is one */
 #define BIGO_BAYS_MAX 60
 typedef struct {

@@ -79,6 +79,15 @@ void level_host_frame(level_host *h, int dt_us);
 void level_host_key(level_host *h, int sdl_sym, int down);
 void level_host_pointer(level_host *h, int fb_x, int fb_y, int buttons);
 void level_host_blur(level_host *h);
+/* For a level that takes the mouse whole (level_exports.has_mouse; the others ignore these). captive: it wants the mouse's movement now, and no
+ * pointer. Buttons as a browser numbers them: 0 left, 1 middle, 2 right. pad: sticks and triggers in thousandths, buttons in the Gamepad API's order. */
+int level_host_captive(level_host *h);
+int level_host_takes_buttons(const level_host *h);
+void level_host_mouse(level_host *h, int dx, int dy);
+void level_host_button(level_host *h, int button, int down);
+void level_host_wheel(level_host *h, int dir);
+int level_host_takes_pad(const level_host *h);
+void level_host_pad(level_host *h, const int32_t v[7]);
 
 int level_host_state(const level_host *h);
 int level_host_owns_input(const level_host *h);

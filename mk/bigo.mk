@@ -211,6 +211,10 @@ regen-apoc-rules:
 test-bigo-doors: | $(BIN_DIR)
 	$(CC) -O2 -g -w $(INCLUDES) packages/world/bigo_doors_test.c $(filter-out apps/server/src/main.c,$(SERVER_SRC)) $(filter-out $(SERVER_SRC),$(BIGO_RUN_SRC) $(BIGO_CITY_SRC) $(GROOVE_RULES)) -o $(BIN_DIR)/bigo_doors_test $(LIBS_M)
 	./$(BIN_DIR)/bigo_doors_test
+.PHONY: test-bigo-arcade
+test-bigo-arcade: | $(BIN_DIR)
+	$(CC) -O2 -g -w $(INCLUDES) packages/world/bigo_arcade_test.c $(filter-out apps/server/src/main.c,$(SERVER_SRC)) $(filter-out $(SERVER_SRC),$(BIGO_RUN_SRC) $(BIGO_CITY_SRC) $(GROOVE_RULES)) -o $(BIN_DIR)/bigo_arcade_test $(LIBS_M)
+	./$(BIN_DIR)/bigo_arcade_test
 .PHONY: test-bigo-story-play sim-bigo-story-play
 STORY_PLAY_SRC = packages/simulation/bigo_story_play_test.c $(filter-out apps/server/src/main.c,$(SERVER_SRC)) $(filter-out $(SERVER_SRC),$(BIGO_RUN_SRC) $(BIGO_CITY_SRC) $(GROOVE_RULES))
 test-bigo-story-play: | $(BIN_DIR)

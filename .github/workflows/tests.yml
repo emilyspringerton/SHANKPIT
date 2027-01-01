@@ -195,6 +195,9 @@ jobs:
           make test-bigo-heli
           # STORY's second mission, BLACK DUCK: the lawyer who is always shooting, the drive to the noodle shop, black eggs, the door, your bed (ASan+UBSan)
           make test-bigo-counsel
+          make test-bigo-arcade
+          make check-arcade-aot
+          make test-arcade-aot
           # taking cover, shooting from behind it, climbing: walls, cars, The Men, random keys in every kind of city
           make check-cover-rules
           make test-cover

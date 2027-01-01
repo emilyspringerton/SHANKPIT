@@ -59,7 +59,11 @@ void level_shell_arcade_command(int cmd);
 
 /* The levels the shell hosts, one at a time in the same slot. BRAWLPIT boots by default, minimized; the lab's FOREST GATE
  * opens the forest (quest bigo.200). */
-enum { LS_LEVEL_BRAWLPIT = 0, LS_LEVEL_FOREST = 1, LS_LEVEL_COUNT = 2 };
+enum { LS_LEVEL_BRAWLPIT = 0, LS_LEVEL_FOREST = 1,
+       LS_LEVEL_SHANKPIT460, LS_LEVEL_BEDROCK_RACERS, LS_LEVEL_GF_ARCADE, /* the cabinets in the city's arcade (city_arcade.h) */
+       LS_LEVEL_COUNT };
+const char *level_shell_name(int which);
+void level_shell_say(const char *text); /* a line for a few seconds, over the level or the world */
 /* Bring `which` to the front: another level in the slot is closed first (LEVEL_CLOSED), then `which` loads
  * (LEVEL_LOADED, LEVEL_SHOWN). Already there and suspended: it resumes. 1 = it is (or is becoming) the front. */
 int level_shell_open(int which);

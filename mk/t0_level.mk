@@ -21,7 +21,7 @@
 #                             without ../PARENA or the toolchain)
 
 STRICT_CFLAGS := -std=c99 -Wall -Wextra -pedantic -Werror
-T0_STRICT_FILES := $(T0_HOST_SRC) packages/wasm_host/wasm_host_test.c packages/wasm_host/level_abi_test.c packages/wasm_host/level_host_test.c packages/simulation/level_manager_test.c
+T0_STRICT_FILES := $(T0_HOST_SRC) packages/wasm_host/wasm_aot_games.c packages/wasm_host/wasm_aot_test.c packages/wasm_host/wasm_host_test.c packages/wasm_host/level_abi_test.c packages/wasm_host/level_host_test.c packages/simulation/level_manager_test.c
 WASM3_CFLAGS := -std=c99 -O2 -w
 T0_BIN := $(BIN_DIR)/t0
 WASM3_OBJS := $(patsubst third_party/wasm3/source/%.c,$(T0_BIN)/wasm3/%.o,$(WASM3_SRC))
@@ -175,3 +175,31 @@ check-brawlpit-fighters: test-brawlpit-fighters
 	node $(PARENA_DIR)/tests/brawlpit_fighters_test.mjs $(BP_FIGHTERS_WEB)/brawlpit.wasm | tail -1
 	@node $(PARENA_DIR)/tests/brawlpit_fighters_test.mjs $(BP_FIGHTERS_WEB)/brawlpit.wasm >/dev/null && \
 	  echo "check-brawlpit-fighters: OK -- the shipped module and every move slot agree"
+
+# The cabinets in the city's arcade (apps/lobby/src/city_arcade.h): BRAWLPIT, BEDROCK RACERS, SHANKPIT 460 and SHANKPIT GF.
+#   make arcade-levels      rebuild the three 3D games' modules from ../PARENA and ../GF (LLVM 18), and then
+#   make arcade-aot         translate every cabinet's module to C again (scripts/wasm_aot.py; python3 only). After ANY change of a module:
+#                           a translation of other bytes is not used, and the game goes back to being interpreted, which is too slow for 3D
+#   make check-arcade-aot   fail if a committed translation is not what the committed module gives
+#   make test-arcade-aot    each game interpreted and translated side by side, the same keys: the whole memory the same after every second
+GF_DIR ?= ../GF
+ARCADE_GAMES := brawlpit shankpit460 bedrockracers gf_arcade
+.PHONY: arcade-levels arcade-aot check-arcade-aot test-arcade-aot
+arcade-levels:
+	$(PARENA_DIR)/scripts/build_level_wasm.sh $(PARENA_DIR)/stdlib/shankpit460/level.manifest $(CURDIR)/assets/levels/shankpit460/shankpit460_level.wasm
+	$(PARENA_DIR)/scripts/build_level_wasm.sh $(PARENA_DIR)/stdlib/bedrockracers/web/level.manifest $(CURDIR)/assets/levels/bedrockracers/bedrockracers_level.wasm
+	$(PARENA_DIR)/scripts/build_level_wasm.sh $(abspath $(GF_DIR))/gf/level/level.manifest $(CURDIR)/assets/levels/gf_arcade/gf_arcade_level.wasm
+	$(MAKE) --no-print-directory arcade-aot
+arcade-aot:
+	@for g in $(ARCADE_GAMES); do python3 -I scripts/wasm_aot.py assets/levels/$$g/$${g}_level.wasm wh_aot_$$g packages/wasm_host/aot/$$g.inc || exit 1; done
+check-arcade-aot:
+	@for g in $(ARCADE_GAMES); do python3 -I scripts/wasm_aot.py assets/levels/$$g/$${g}_level.wasm wh_aot_$$g /tmp/arcade_aot.$$g.inc >/dev/null && \
+	  cmp /tmp/arcade_aot.$$g.inc packages/wasm_host/aot/$$g.inc || { echo "check-arcade-aot: $$g is stale: make arcade-aot"; exit 1; }; done; echo "check-arcade-aot: the translations are of the modules that ship"
+AOT_OBJS := $(patsubst packages/wasm_host/%.c,$(T0_BIN)/%.o,$(filter-out packages/wasm_host/wasm_aot_games.c,$(ARCADE_AOT_SRC)))
+$(T0_BIN)/wasm_aot_%.o: packages/wasm_host/wasm_aot_%.c packages/wasm_host/aot/%.inc packages/wasm_host/wasm_aot_ops.h packages/wasm_host/wasm_aot_unit.h packages/wasm_host/wasm_aot.h
+	@mkdir -p $(dir $@)
+	$(CC) -O2 -Wall -c $< -o $@
+test-arcade-aot: $(WASM3_OBJS) $(AOT_OBJS)
+	$(CC) $(STRICT_CFLAGS) -O2 -Ipackages/world packages/wasm_host/wasm_aot_test.c packages/wasm_host/wasm_aot_games.c packages/wasm_host/wasm_host.c \
+		packages/wasm_host/wasm_surface_gen.c packages/world/parena_runtime.c $(AOT_OBJS) $(WASM3_OBJS) -o $(T0_BIN)/wasm_aot_test -lm
+	for k in 0 1 2 3; do ./$(T0_BIN)/wasm_aot_test $$k || exit 1; done

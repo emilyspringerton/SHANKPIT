@@ -119,6 +119,8 @@ int bigo_shops();
 char * bigo_shop_name(int);
 int bigo_shop_style(int);
 int bigo_shop_pick(int, int);
+int bigo_arcade_game(int, int, int, int);
+int bigo_arcade_near(int, int);
 int bigo_plaza_open();
 int bigo_plaza_diner_pct();
 int bigo_shop_loot(int, int);
@@ -2438,6 +2440,18 @@ int bigo_shop_pick(int kind __attribute__((unused)), int roll __attribute__((unu
     }
     }
     }
+    }
+}
+
+int bigo_arcade_game(int row __attribute__((unused)), int side __attribute__((unused)), int k __attribute__((unused)), int turn __attribute__((unused))) {
+    return ((((row * 2) + side) + (k + (turn % 4))) % 4);
+}
+
+int bigo_arcade_near(int across __attribute__((unused)), int out __attribute__((unused))) {
+    if ((((across > -215) && (across < 215)) && ((out > -60) && (out < 520)))) {
+    return 1;
+    } else {
+    return 0;
     }
 }
 

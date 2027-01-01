@@ -46,9 +46,12 @@ int level_reflux_imports(level_reflux_bridge *b, wh_import out[LEVEL_ABI_N_IMPOR
 typedef struct {
     wh_func api, enter, poll, tick, render, exit, seed, key, pointer, blur;
     wh_func fb_addr, fb_w, fb_h, asset_addr, asset_set, lost_rows;
+    /* and what a module may have besides (the cabinets' 3D games, PARENA stdlib/arcade/cab_level.prn): the mouse to itself, and a controller */
+    int has_mouse, has_pad;
+    wh_func mouse, button, wheel, wants_lock, pad;
 } level_exports;
 
-/* Binds all LEVEL_ABI_N_EXPORTS by exact name and signature. On failure the first export that did not
+/* Binds all LEVEL_ABI_N_EXPORTS by exact name and signature, and the optional ones if they are there. On failure the first export that did not
  * bind is named in msg (WH_ERR_EXPORT_MISSING / WH_ERR_EXPORT_SIG). */
 wh_status level_exports_bind(wh_instance *inst, level_exports *x, char *msg, size_t msglen);
 

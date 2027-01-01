@@ -11,9 +11,11 @@
 
 #include "arcade_cabinet.h"
 #include "editor_widget_bridge.h"
+#include "pad_menu.h"
 #include "../../../packages/reflux/reflux_runtime.h"
 #include "../../../packages/simulation/level_manager_rules.h"
 #include "../../../packages/wasm_host/level_host.h"
+#include "../../../packages/wasm_host/wasm_aot.h"
 
 #ifndef _WIN32
 #include <signal.h>
@@ -37,16 +39,33 @@ void draw_string(const char *str, float x, float y, float size);
  * whose `entry` line is the file view-source opens (contract D11; decision B: source and compile are dev-box
  * features), and where a save -> compile writes its module, log and exit code. */
 static const char *const LS_MANIFESTS[LS_LEVEL_COUNT] = {"stdlib/brawlpit/level.manifest",
-                                                         "stdlib/big_o/forest/level.manifest"};
+                                                         "stdlib/big_o/forest/level.manifest",
+                                                         "stdlib/shankpit460/level.manifest",
+                                                         "stdlib/bedrockracers/web/level.manifest",
+                                                         "../GF/gf/level/level.manifest"}; /* GF's own repo, beside PARENA */
 static const char *const LS_BUILD_OUTS[LS_LEVEL_COUNT] = {"var/levels/brawlpit_level.wasm",
-                                                          "var/levels/forest_level.wasm"};
+                                                          "var/levels/forest_level.wasm",
+                                                          "var/levels/shankpit460_level.wasm",
+                                                          "var/levels/bedrockracers_level.wasm",
+                                                          "var/levels/gf_arcade_level.wasm"};
 static const char *const LS_BUILD_LOGS[LS_LEVEL_COUNT] = {"var/levels/brawlpit_build.log",
-                                                          "var/levels/forest_build.log"};
+                                                          "var/levels/forest_build.log",
+                                                          "var/levels/shankpit460_build.log",
+                                                          "var/levels/bedrockracers_build.log",
+                                                          "var/levels/gf_arcade_build.log"};
 static const char *const LS_BUILD_STATUSES[LS_LEVEL_COUNT] = {"var/levels/brawlpit_build.status",
-                                                              "var/levels/forest_build.status"};
+                                                              "var/levels/forest_build.status",
+                                                              "var/levels/shankpit460_build.status",
+                                                              "var/levels/bedrockracers_build.status",
+                                                              "var/levels/gf_arcade_build.status"};
 static int g_cur = LS_LEVEL_BRAWLPIT;      /* which level the slot holds */
 static unsigned int g_seed = 0;            /* level_shell_init's, for the next level put in the slot */
 #define LS_MANIFEST (LS_MANIFESTS[g_cur])
+/* a path in the manifest, from the PARENA checkout; GF's are from GF's (its `root`), but for those that start with @ */
+static void ls_source(char *out, size_t n, const char *root, const char *val) {
+    if (val[0] == '@') snprintf(out, n, "%s/%s", root, val + 1);
+    else snprintf(out, n, "%s/%s%s", root, g_cur == LS_LEVEL_GF_ARCADE ? "../GF/" : "", val);
+}
 
 static level_host g_lh;
 static int g_inited = 0;
@@ -69,7 +88,7 @@ static Uint32 g_notice_until = 0;
  * (lm-swap-on); this file watches the manifest's sources, runs PARENA/scripts/build_level_wasm.sh on a thread, and
  * hands the result to level_host_swap. The build writes var/levels/brawlpit_level.wasm (a build output, not a user
  * file: the INV-4.4.1 reading in the contract) and refuses to overwrite it on failure. */
-#define LS_MAX_WATCH 48
+#define LS_MAX_WATCH 128
 #define LS_BUILD_OUT (LS_BUILD_OUTS[g_cur])
 #define LS_BUILD_LOG (LS_BUILD_LOGS[g_cur])
 #define LS_BUILD_STATUS (LS_BUILD_STATUSES[g_cur]) /* the build's own exit code, written by its shell */
@@ -139,6 +158,11 @@ static int is_mac(void) {
 #endif
 }
 
+static int says_nothing(int action_type) { (void)action_type; return 0; }
+const char *level_shell_name(int which) {
+    static const char *const names[LS_LEVEL_COUNT] = {"BRAWLPIT", "THE FOREST", "SHANKPIT 460", "BEDROCK RACERS", "SHANKPIT GF"};
+    return which >= 0 && which < LS_LEVEL_COUNT ? names[which] : "";
+}
 static level_desc desc_for(int which) {
     level_desc d;
     memset(&d, 0, sizeof d);
@@ -147,6 +171,15 @@ static level_desc desc_for(int which) {
         d.module_path = "assets/levels/forest/forest_level.wasm"; /* PARENA stdlib/big_o/forest, drawn in code */
         d.level_id = REFLUX_LEVEL_FOREST;
         d.accepts = reflux_action_is_forest;                      /* 3300-3319 only */
+        return d;
+    }
+    if (which >= LS_LEVEL_SHANKPIT460) {
+        static const char *const paths[3] = {"assets/levels/shankpit460/shankpit460_level.wasm", "assets/levels/bedrockracers/bedrockracers_level.wasm",
+                                             "assets/levels/gf_arcade/gf_arcade_level.wasm"};
+        d.name = level_shell_name(which);
+        d.module_path = paths[which - LS_LEVEL_SHANKPIT460];
+        d.level_id = which == LS_LEVEL_SHANKPIT460 ? REFLUX_LEVEL_SHANKPIT460 : which == LS_LEVEL_BEDROCK_RACERS ? REFLUX_LEVEL_BEDROCK_RACERS : REFLUX_LEVEL_GF_ARCADE;
+        d.accepts = says_nothing;
         return d;
     }
     d.name = "BRAWLPIT";
@@ -173,6 +206,7 @@ static void slot_init(int which, int boot_state) {
 
 void level_shell_init(int boot_level, unsigned int seed) {
     g_seed = seed;
+    wh_aot_games(); /* the cabinets' games, translated: packages/wasm_host/wasm_aot.h */
     slot_init(LS_LEVEL_BRAWLPIT, boot_level ? lm_st_loading_min() : lm_st_none());
     g_inited = 1;
     g_last_msg[0] = 0;
@@ -201,7 +235,7 @@ static int source_entry(char *out, size_t n) {
     if (!f) return 0;
     while (fgets(line, sizeof line, f))
         if (sscanf(line, "%15s %399s", key, val) == 2 && strcmp(key, "entry") == 0) {
-            snprintf(out, n, "%s/%s", root, val);
+            ls_source(out, n, root, val);
             break;
         }
     fclose(f);
@@ -227,7 +261,8 @@ static void switch_to(int which, int boot_state); /* defined below */
 void level_shell_arcade_command(int cmd) {
     int old;
     if (!g_inited || !cmd) return;
-    if (g_cur != LS_LEVEL_BRAWLPIT) switch_to(LS_LEVEL_BRAWLPIT, lm_st_none()); /* the cabinet is BRAWLPIT's */
+    /* the CONSTRUCT's cabinet is BRAWLPIT's; stepping back is from whatever is in front */
+    if (g_cur != LS_LEVEL_BRAWLPIT && (cmd == lm_cmd_arcade_play() || cmd == lm_cmd_arcade_enter())) switch_to(LS_LEVEL_BRAWLPIT, lm_st_none()); /* the cabinet is BRAWLPIT's */
     old = level_host_state(&g_lh);
     if (level_host_command(&g_lh, cmd)) {
         after_transition(old);
@@ -276,7 +311,7 @@ static void watch_init(void) {
     snprintf(g_watch[g_nwatch++], sizeof g_watch[0], "%s", path);
     while (fgets(line, sizeof line, f) && g_nwatch < LS_MAX_WATCH)
         if (sscanf(line, "%15s %399s", key, val) == 2 && strcmp(key, "src") == 0)
-            snprintf(g_watch[g_nwatch++], sizeof g_watch[0], "%s/%s", parena_root(), val);
+            ls_source(g_watch[g_nwatch++], sizeof g_watch[0], parena_root(), val);
     fclose(f);
     for (i = 0; i < g_nwatch; i++) g_watch_mtime[i] = file_mtime(g_watch[i]);
     g_watch_hash = hash_files();
@@ -503,6 +538,7 @@ int level_shell_event(const SDL_Event *e, int text_focus, const level_shell_view
         return was_fg; /* the level reads key codes; the world must not get the text */
     case SDL_MOUSEMOTION:
         if (!was_fg || !v) return 0;
+        if (level_host_captive(&g_lh)) { level_host_mouse(&g_lh, e->motion.xrel, e->motion.yrel); return 1; }
         map_pointer(v, e->motion.x, e->motion.y, &fx, &fy);
         level_host_pointer(&g_lh, fx, fy, g_buttons);
         return 1;
@@ -512,13 +548,16 @@ int level_shell_event(const SDL_Event *e, int text_focus, const level_shell_view
         if (e->button.button == SDL_BUTTON_LEFT) g_buttons = (e->type == SDL_MOUSEBUTTONDOWN) ? 1 : 0;
         map_pointer(v, e->button.x, e->button.y, &fx, &fy);
         level_host_pointer(&g_lh, fx, fy, g_buttons);
+        if (level_host_takes_buttons(&g_lh) && e->button.button >= SDL_BUTTON_LEFT && e->button.button <= SDL_BUTTON_RIGHT)
+            level_host_button(&g_lh, e->button.button - SDL_BUTTON_LEFT, e->type == SDL_MOUSEBUTTONDOWN);
         return 1;
     case SDL_MOUSEWHEEL:
+        if (was_fg && e->wheel.y) level_host_wheel(&g_lh, e->wheel.y > 0 ? -1 : 1); /* as a browser has it: down is 1 */
         return was_fg;
     case SDL_CONTROLLERBUTTONDOWN:
     case SDL_CONTROLLERBUTTONUP:
     case SDL_CONTROLLERAXISMOTION:
-        return was_fg; /* gamepad is deferred for levels (contract); the world must not get it either */
+        return was_fg; /* read where it stands, once a frame (pad_frame); the world must not get it */
     case SDL_WINDOWEVENT:
         if (e->window.event == SDL_WINDOWEVENT_FOCUS_LOST) { level_host_blur(&g_lh); g_buttons = 0; }
         return 0;
@@ -540,6 +579,29 @@ void level_shell_leave_world(void) {
     g_chord_sym = 0;
 }
 
+/* the controller is the level's while it is in front: BACK steps back from any of them, the rest is for those that take one. What was held
+ * when it came to the front (the button that started it) is nothing until it has been let go of */
+static int g_pad_wait = 1;
+static void pad_frame(void) {
+    static const SDL_GameControllerButton order[16] = {SDL_CONTROLLER_BUTTON_A, SDL_CONTROLLER_BUTTON_B, SDL_CONTROLLER_BUTTON_X, SDL_CONTROLLER_BUTTON_Y,
+        SDL_CONTROLLER_BUTTON_LEFTSHOULDER, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, SDL_CONTROLLER_BUTTON_INVALID, SDL_CONTROLLER_BUTTON_INVALID, SDL_CONTROLLER_BUTTON_BACK,
+        SDL_CONTROLLER_BUTTON_START, SDL_CONTROLLER_BUTTON_LEFTSTICK, SDL_CONTROLLER_BUTTON_RIGHTSTICK, SDL_CONTROLLER_BUTTON_DPAD_UP, SDL_CONTROLLER_BUTTON_DPAD_DOWN,
+        SDL_CONTROLLER_BUTTON_DPAD_LEFT, SDL_CONTROLLER_BUTTON_DPAD_RIGHT};
+    static const SDL_GameControllerAxis axes[6] = {SDL_CONTROLLER_AXIS_LEFTX, SDL_CONTROLLER_AXIS_LEFTY, SDL_CONTROLLER_AXIS_RIGHTX, SDL_CONTROLLER_AXIS_RIGHTY,
+        SDL_CONTROLLER_AXIS_TRIGGERLEFT, SDL_CONTROLLER_AXIS_TRIGGERRIGHT};
+    SDL_GameController *pad = pad_menu_pad();
+    int32_t v[7] = {0, 0, 0, 0, 0, 0, 0};
+    int k;
+    if (!pad) return;
+    if (!level_host_owns_input(&g_lh)) { g_pad_wait = 1; return; }
+    for (k = 0; k < 16; k++) if (order[k] != SDL_CONTROLLER_BUTTON_INVALID && SDL_GameControllerGetButton(pad, order[k])) v[6] |= 1 << k;
+    if (g_pad_wait) { if (v[6]) return; g_pad_wait = 0; }
+    if (v[6] & 256) { level_shell_arcade_command(lm_cmd_suspend()); return; }
+    if (!level_host_takes_pad(&g_lh)) return;
+    for (k = 0; k < 6; k++) v[k] = SDL_GameControllerGetAxis(pad, axes[k]) * 1000 / 32767;
+    level_host_pad(&g_lh, v);
+}
+
 void level_shell_frame(double frame_seconds) {
     int old, dt_us;
     const char *msg;
@@ -554,6 +616,7 @@ void level_shell_frame(double frame_seconds) {
         old = level_host_state(&g_lh);
     }
     watch_tick();
+    pad_frame();
     dt_us = frame_seconds <= 0.0 ? 0 : frame_seconds >= 1.0 ? 1000000 : (int)(frame_seconds * 1.0e6);
     if (lm_loading(old)) g_have_frame = 0;
     level_host_frame(&g_lh, dt_us);
@@ -561,7 +624,10 @@ void level_shell_frame(double frame_seconds) {
     note();
     /* whoever grabbed the mouse meanwhile (a mode start, a menu), it is not the world's while something is in
      * front of it */
-    if (!lm_world_input(level_host_state(&g_lh)) && SDL_GetRelativeMouseMode()) SDL_SetRelativeMouseMode(SDL_FALSE);
+    if (!lm_world_input(level_host_state(&g_lh))) {
+        SDL_bool want = level_host_captive(&g_lh) ? SDL_TRUE : SDL_FALSE; /* a 3D game at a cabinet takes the mouse itself while it is played */
+        if (SDL_GetRelativeMouseMode() != want) SDL_SetRelativeMouseMode(want);
+    }
     msg = level_host_message(&g_lh);
     if (msg[0] && strcmp(msg, g_last_msg) != 0) fprintf(stderr, "[level] %s\n", msg);
     snprintf(g_last_msg, sizeof g_last_msg, "%s", msg);
@@ -736,6 +802,7 @@ int level_shell_open(int which) {
 }
 
 int level_shell_current(void) { return g_cur; }
+void level_shell_say(const char *text) { notice(text); }
 
 void level_shell_shutdown(void) {
     if (!g_inited) return;

@@ -59,10 +59,7 @@ static void hood_shop(const BigoShop *s, int open, int alone, float night) {
         float a = s->v + 1.4f + (dd - 2.8f) * 0.20f, b = s->v + 1.4f + (dd - 2.8f) * 0.90f, u = e ? u1 - 1.4f - 3.45f : u0 + 1.4f + 3.45f; int n = (int)((b - a) / 3.1f);
         for (int row = 0; row <= e; row++) for (int k = 0; k < n; k++) { float m = a + 3.1f * ((float)k + 0.5f), y = 2.3f + 4.0f * (float)row; lot_rect_side(f, u, m - 1.45f, m + 1.45f, y - 1.9f, y + 1.8f, !e, rim, 1); lot_rect_side(f, u + (e ? -0.05f : 0.05f), m - 1.0f, m + 1.0f, y - 0.7f, y + 0.7f, !e, port, 1); lot_rect_side(f, u + (e ? -0.05f : 0.05f), m - 0.7f, m + 0.7f, y - 1.0f, y + 1.0f, !e, port, 1); }
     }
-    if (style == 4) for (int r = 0; r < 2; r++) for (int e = -1; e <= 1; e += 2) for (int k = 0; k < 3; k++) {      /* what is on the machines' screens */
-        float u = s->u + (float)e * (8.0f + 4.4f * (float)k), at = s->v + 1.4f + (dd - 2.8f) * (r ? 0.72f : 0.36f) - 1.75f; if (fabsf(u - s->u) > (s->w - 2.8f) * 0.5f - 2.5f) continue;
-        const float *c = HOOD_NEON[(r * 3 + k + (e > 0 ? 2 : 0) + (int)(SDL_GetTicks() / 900u)) % 6]; lot_rect(f, at, u - 1.1f, u + 1.1f, 3.4f, 5.2f, c, 0); lot_rect(f, at, u - 1.2f, u + 1.2f, 5.5f, 6.2f, HOOD_NEON[(k + r) % 6], 0);
-    }
+    if (style == 4) lot_machines(s);
     if (style == 0 || style == 5 || style == 6) for (int k = 0; k < 14; k++) {      /* boxes and bottles against the back wall */
         static const float goods[6][3] = { { 0.80f, 0.22f, 0.18f }, { 0.20f, 0.46f, 0.72f }, { 0.90f, 0.76f, 0.24f }, { 0.26f, 0.58f, 0.34f }, { 0.88f, 0.86f, 0.80f }, { 0.52f, 0.28f, 0.56f } };
         float u = s->u + ((float)k - 6.5f) * (s->w - 14.0f) / 14.0f, back = s->v + dd - 1.4f - (style == 0 ? 3.1f : 1.9f); for (int y = 0; y < 3; y++) lot_rect(f, back, u - 1.0f, u + 0.9f, 1.2f + 2.4f * (float)y, 2.7f + 2.4f * (float)y, goods[(s->h_ + (unsigned)(k * 5 + y * 3)) % 6u], 1);
@@ -70,6 +67,7 @@ static void hood_shop(const BigoShop *s, int open, int alone, float night) {
     #undef BAND
 }
 static void hood_shop_name(const BigoShop *s, int alone) {
+    if (s->open) lot_machine_names(s);
     if (lot_far(&s->at, s->u, s->v) > 400.0f) return;
     const char *name = bigo_shop_name(s->what); const float *c = hood_neon(s); float size = alone ? 0.52f : 0.34f, most = (s->w - 5.0f) / ((float)strlen(name) * 6.0f), y; if (size > most) size = most;
     y = alone ? s->h + (s->what == 21 ? 0.7f : 2.6f) + size * 7.0f : (11.6f + s->h - 0.5f) * 0.5f + size * 3.5f;

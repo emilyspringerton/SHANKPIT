@@ -10,7 +10,7 @@
 int bigo_roof_tank_pct(void);
 #include "city_door.h"
 #include "../../../packages/world/bigo_hoods.h"
-char *bigo_shop_name(int);
+char *bigo_shop_name(int); int bigo_shop_style(int);
 
 /* one side of box b as part of `whole`, which stands on `foot`: u in bays from whole's corner, v in storeys from the foot */
 static void tall_face(const Box *b, const Box *whole, int face, float foot, float from, float o, float bay) {
@@ -102,8 +102,10 @@ static void tall_shop(const BigoRowUnit *q, int open, float night) {
         const float *c = TALL_NEON[(q->h >> 13) % 6u]; float u = u0 + 2.0f; lot_rect_side(f, u + 0.25f, v - 5.5f, v - 0.6f, 14.5f, 22.0f, 1, sign, 1); lot_rect_side(f, u - 0.25f, v - 5.5f, v - 0.6f, 14.5f, 22.0f, 0, sign, 1);
         for (int e = 0; e < 2; e++) { float w = u + (e ? 0.33f : -0.33f); lot_rect_side(f, w, v - 5.3f, v - 0.8f, 21.4f, 21.8f, e, c, 0); lot_rect_side(f, w, v - 5.3f, v - 0.8f, 14.7f, 15.1f, e, c, 0); lot_rect_side(f, w, v - 3.9f, v - 2.2f, 17.4f, 19.1f, e, c, 0); }
     }
+    if (open && d < 110.0f && bigo_shop_style(s->what) == 4) lot_machines(s);
 }
 static void tall_name(const BigoRowUnit *q) {
+    if (q->open) lot_machine_names(&q->s);
     const BigoShop *s = &q->s; if (lot_far(&s->at, s->u, s->v) > 330.0f) return;
     const char *name = bigo_shop_name(s->what); const float *c = TALL_NEON[(q->h >> 13) % 6u]; float size = 0.27f, most = (s->w - 6.0f) / ((float)strlen(name) * 6.0f); if (size > most) size = most;
     lot_sign(&s->at, s->u, s->v - 0.42f, 11.55f + size * 3.5f, size, name, c[0], c[1], c[2]);

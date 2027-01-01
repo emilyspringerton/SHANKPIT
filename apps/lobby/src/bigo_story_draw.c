@@ -92,8 +92,9 @@ float bigo_story_draw_track(const BigoRun *r, unsigned now_ms, float y) {
 /* where it is on the screen, and when it was: a finger on it presses it. On a tablet it is higher, clear of the shield button */
 static struct { float x, y, w, h; unsigned at; } g_prompt;
 int bigo_story_prompt_at(float x, float y, unsigned now_ms) { return g_prompt.at && now_ms - g_prompt.at < 250u && x >= g_prompt.x - 14.0f && x <= g_prompt.x + g_prompt.w + 14.0f && y >= g_prompt.y - 14.0f && y <= g_prompt.y + g_prompt.h + 14.0f; }
+int bigo_story_at_machine = 0;      /* city_arcade.h: you stand at a machine in an arcade, and E is for that */
 void bigo_story_draw_prompt(const BigoRun *r, const ServerState *s, unsigned now_ms) {
-    const BigoStory *t = &r->story; char b[64];
+    const BigoStory *t = &r->story; char b[64]; if (bigo_story_at_machine) return;
     if (t->at == BIGO_AT_NOWHERE || s->players[0].in_vehicle) return;
     if (t->at == BIGO_AT_BED) { if (t->stars) snprintf(b, sizeof b, "NOT WHILE THEY ARE LOOKING FOR YOU"); else snprintf(b, sizeof b, "SLEEP UNTIL %02d:00", bigo_story_sleep_to(s)); }
     else if (t->at == BIGO_AT_JOB) snprintf(b, sizeof b, "%s", "KNOCK");

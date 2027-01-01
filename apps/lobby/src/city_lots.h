@@ -159,6 +159,44 @@ static void lot_sign(const BigoFrame *f, float u, float v, float y, float size, 
     glTranslatef(0, 0, 0.12f); glColor3f(r, g, b); draw_string(s, -w * 0.5f, 0, size);
     glPopMatrix();
 }
+
+/* ---- an arcade's machines (bigo_arcade_machines; played in city_arcade.h) ---------------------------------------------------------
+ * Founder 2026-12-31: "there's already cabinets in there, but we can make it so that the games actually work". Each has its own game's
+ * colours, a name over the screen, and on the screen what the game looks like from across the room. */
+static const char *const LOT_GAMES[4] = { "BRAWLPIT", "BEDROCK RACERS", "SHANKPIT 460", "SHANKPIT GF" };
+static const float LOT_GAME_RGB[4][3] = { { 0.95f, 0.25f, 0.55f }, { 1.0f, 0.74f, 0.24f }, { 0.55f, 0.72f, 0.88f }, { 0.42f, 0.90f, 0.40f } };
+static void lot_machines(const BigoShop *s) {
+    BigoMachine m[BIGO_MACHINES_MAX]; int n = bigo_arcade_machines(s, m); const BigoFrame *f = &s->at; unsigned t = SDL_GetTicks();
+    static const float glass[3] = { 0.05f, 0.05f, 0.09f }, deck[3] = { 0.26f, 0.25f, 0.32f }, red[3] = { 0.95f, 0.20f, 0.18f }, white[3] = { 0.96f, 0.95f, 0.90f }, dark[3] = { 0.10f, 0.10f, 0.14f };
+    if (lot_far(f, s->u, s->v) > 110.0f) return;
+    for (int k = 0; k < n; k++) {
+        float u = m[k].u, v = m[k].v - 0.05f, p = 0.5f + 0.5f * sinf((float)t * 0.0021f + (float)k), x, z; const float *c = LOT_GAME_RGB[m[k].game & 3], dim[3] = { c[0] * 0.45f, c[1] * 0.45f, c[2] * 0.45f };
+        lot_rect(f, v, u - 1.4f, u - 1.25f, 0, 6.4f, c, 0); lot_rect(f, v, u + 1.25f, u + 1.4f, 0, 6.4f, c, 0);      /* its edges */
+        lot_rect(f, v - 0.02f, u - 1.22f, u + 1.22f, 5.45f, 6.25f, dim, 0);                                           /* where the name is */
+        lot_rect(f, v - 0.02f, u - 1.2f, u + 1.2f, 2.3f, 5.2f, glass, 0);
+        bigo_frame_at(f, u, v - 0.35f, &x, &z); prop_box(x, f->oy + 1.75f, z, f->face & 1 ? 0.8f : 2.6f, 0.3f, f->face & 1 ? 2.6f : 0.8f, 0, 1, deck[0], deck[1], deck[2], 1);
+        bigo_frame_at(f, u - 0.6f, v - 0.35f, &x, &z); prop_box(x, f->oy + 2.1f, z, 0.1f, 0.5f, 0.1f, 0, 1, 0.7f, 0.7f, 0.74f, 1); prop_box(x, f->oy + 2.4f, z, 0.24f, 0.24f, 0.24f, 0, 1, red[0], red[1], red[2], 0);
+        for (int b = 0; b < 2; b++) { bigo_frame_at(f, u + 0.35f + 0.42f * (float)b, v - 0.35f, &x, &z); prop_box(x, f->oy + 1.94f, z, 0.24f, 0.1f, 0.24f, 0, 1, b ? 1.0f : red[0], b ? 0.84f : red[1], 0.2f, 0); }
+        #define PIC(U0, U1, Y0, Y1, C) lot_rect(f, v - 0.06f, u + (U0), u + (U1), (Y0), (Y1), (C), 0)
+        #define OVER(U0, U1, Y0, Y1, C) lot_rect(f, v - 0.10f, u + (U0), u + (U1), (Y0), (Y1), (C), 0)
+        switch (m[k].game & 3) {
+        case 0: { float a = 0.55f * sinf((float)t * 0.0013f), b = 0.5f * sinf((float)t * 0.0017f + 2.0f), h = 0.5f * fabsf(sinf((float)t * 0.0031f)); PIC(-0.9f, 0.9f, 2.9f, 3.05f, c); PIC(-0.5f, 0.1f, 3.9f, 4.0f, dim); OVER(a - 0.35f, a - 0.1f, 3.05f + h, 3.55f + h, white); OVER(b + 0.1f, b + 0.35f, 3.05f, 3.55f, c); } break;
+        case 1: for (int i = 0; i < 4; i++) { float q = fmodf((float)t * 0.0006f + 0.25f * (float)i, 1.0f), w = 0.15f + 0.9f * q * q; PIC(-w, -w + 0.06f + 0.1f * q, 2.4f + 1.4f * (1.0f - q), 2.5f + 1.5f * (1.0f - q), white); PIC(w - 0.06f - 0.1f * q, w, 2.4f + 1.4f * (1.0f - q), 2.5f + 1.5f * (1.0f - q), white); }
+            OVER(-0.35f + 0.15f * sinf((float)t * 0.0019f), 0.35f + 0.15f * sinf((float)t * 0.0019f), 2.55f, 2.95f, c); OVER(-0.12f, 0.12f, 4.4f, 4.64f, white); break;
+        case 2: { static const float sand[3] = { 0.78f, 0.74f, 0.66f }, air[3] = { 0.50f, 0.60f, 0.74f }; float a = 0.7f * sinf((float)t * 0.0009f); PIC(-1.1f, 1.1f, 2.4f, 3.6f, sand); PIC(-1.1f, 1.1f, 3.6f, 5.1f, air); OVER(a - 0.16f, a + 0.16f, 3.4f, 4.0f, dark); OVER(-0.25f, 0.25f, 3.73f, 3.77f, white); OVER(-0.02f, 0.02f, 3.5f, 4.0f, white); } break;
+        default: { static const float road[3] = { 0.24f, 0.24f, 0.28f }, dusk[3] = { 0.58f, 0.34f, 0.50f }; PIC(-1.1f, 1.1f, 3.5f, 5.1f, dusk); PIC(-1.1f, 1.1f, 2.4f, 3.5f, road); for (int i = 0; i < 5; i++) OVER(-1.1f + 0.44f * (float)i, -0.75f + 0.44f * (float)i, 3.5f, 4.0f + 0.25f * (float)((i * 7 + 2) % 4), dark);
+            float h = 0.12f * fabsf(sinf((float)t * 0.006f)); lot_rect(f, v - 0.14f, u - 0.35f, u + 0.25f, 2.75f + h, 3.1f + h, c, 0); lot_rect(f, v - 0.14f, u + 0.15f, u + 0.45f, 3.0f + h, 3.35f + h, c, 0); lot_rect(f, v - 0.14f, u - 0.1f, u, 2.45f, 2.8f + h, c, 0); } break;
+        }
+        if ((t / 600u + (unsigned)k) & 1u) OVER(-0.3f - 0.1f * p, 0.3f + 0.1f * p, 2.34f, 2.4f, c);
+        #undef PIC
+        #undef OVER
+    }
+}
+static void lot_machine_names(const BigoShop *s) {      /* (words are drawn after the boxes) */
+    BigoMachine m[BIGO_MACHINES_MAX]; int n; if (lot_far(&s->at, s->u, s->v) > 90.0f) return;
+    n = bigo_arcade_machines(s, m);
+    for (int k = 0; k < n; k++) { const char *name = LOT_GAMES[m[k].game & 3]; float size = 2.2f / ((float)strlen(name) * 6.0f); lot_sign(&s->at, m[k].u, m[k].v - 0.16f, 5.85f + size * 3.5f, size, name, 1.0f, 0.98f, 0.92f); }
+}
 static void hood_plaza(const BigoStrip *q, int near_, float night); static void hood_plaza_names(const BigoStrip *q);      /* city_hoods.h */
 static void city_strip(const BigoStrip *q, float night) {
     static const float red[3] = { 0.82f, 0.20f, 0.13f }, cream[3] = { 0.95f, 0.93f, 0.86f }, glow[3] = { 1.0f, 0.97f, 0.85f }, dark[3] = { 0.12f, 0.15f, 0.18f }, sky[3] = { 0.34f, 0.44f, 0.50f }, steel[3] = { 0.62f, 0.64f, 0.66f };

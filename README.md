@@ -60,6 +60,8 @@ The modes below are the older list, kept for reference:
 - **TRAIN** — local training-oriented flow
 - **TDMB** — local team deathmatch with bots
 - **CTFB** — local capture the flag with bots. :contentReference[oaicite:5]{index=5}
+- **THE ARCADES IN THE CITY** — in STORY and ARCADE, any shop called ARCADE: its machines play BRAWLPIT, BEDROCK RACERS (the rocket cars), SHANKPIT 460 and
+  SHANKPIT GF, and the city waits. E plays, Shift+M steps back. `docs2/specs/BIGO_ARCADE.md` (silent so far; tried on Linux only).
 - **BEDROCK RACERS** — rally racing (`MODE_RACE`), started from the arcade cabinet in the CONSTRUCT hub; see below.
 - **PROTECT THE VIP** — 6v6 rounds on destructible maps (`MODE_VIP`), from its cabinet in the CONSTRUCT hub; see below.
 

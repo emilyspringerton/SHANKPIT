@@ -395,6 +395,10 @@ static inline int reflux_action_is_devquest(int action_type) {
 
 /* forest level id: lifecycle payload a (LOADED/SHOWN/HIDDEN/CLOSED), next to REFLUX_LEVEL_BRAWLPIT (1) */
 #define REFLUX_LEVEL_FOREST 2
+/* the games of the city's arcade (level_shell.h LS_LEVEL_*): they are shown, hidden and closed like the others, and say nothing themselves */
+#define REFLUX_LEVEL_SHANKPIT460 3
+#define REFLUX_LEVEL_BEDROCK_RACERS 4
+#define REFLUX_LEVEL_GF_ARCADE 5
 
 static inline int reflux_action_is_bigo(int action_type) {
     return action_type >= REFLUX_ACTION_BIGO_FIRST && action_type <= REFLUX_ACTION_BIGO_LAST;

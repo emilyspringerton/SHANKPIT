@@ -127,6 +127,14 @@ wh_status level_exports_bind(wh_instance *inst, level_exports *x, char *msg, siz
         wh_status s = wh_lookup(inst, k_exports[i].name, k_exports[i].sig, f, msg, msglen);
         if (s != WH_OK) return s;
     }
+    {
+        char none[200];
+        x->has_mouse = wh_lookup(inst, "level_mouse", "v(ii)", &x->mouse, none, sizeof none) == WH_OK &&
+                       wh_lookup(inst, "level_button", "v(ii)", &x->button, none, sizeof none) == WH_OK &&
+                       wh_lookup(inst, "level_wheel", "v(i)", &x->wheel, none, sizeof none) == WH_OK &&
+                       wh_lookup(inst, "level_wants_lock", "i()", &x->wants_lock, none, sizeof none) == WH_OK;
+        x->has_pad = wh_lookup(inst, "level_pad", "v(iiiiiii)", &x->pad, none, sizeof none) == WH_OK;
+    }
     return WH_OK;
 }
 

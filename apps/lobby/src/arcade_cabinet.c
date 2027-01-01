@@ -21,6 +21,10 @@ void draw_string(const char *str, float x, float y, float size); /* main.c: the 
 #define CAB_Z 1.0f
 #define CAB_FACE_YAW (-90.0f) /* local +z (the front) -> world -x, toward the spawn */
 
+/* the slot may hold another cabinet's game (city_arcade.h): to this machine that is none */
+static int bp_state(void) { return level_shell_current() == LS_LEVEL_BRAWLPIT ? level_shell_state() : lm_st_none(); }
+static int bp_failed(void) { return level_shell_current() == LS_LEVEL_BRAWLPIT && level_shell_load_failed(); }
+
 static int g_in_hub = 0;
 static int g_anchored = 0;
 static float g_floor_y = 0.0f;
@@ -51,13 +55,13 @@ void arcade_cabinet_hub_entered(void) {
 }
 
 int arcade_cabinet_prompt(void) {
-    return lm_arcade_prompt(g_in_hub, g_near, level_shell_state(), level_shell_load_failed());
+    return lm_arcade_prompt(g_in_hub, g_near, bp_state(), bp_failed());
 }
 
 int arcade_cabinet_use(int in_hub, float hx, float hy, float hz) {
     int cmd;
     if (!in_hub || !g_anchored) return 0;
-    cmd = lm_arcade_use_cmd(1, near_cabinet(hx, hy, hz), level_shell_state(), level_shell_load_failed());
+    cmd = lm_arcade_use_cmd(1, near_cabinet(hx, hy, hz), bp_state(), bp_failed());
     if (!cmd) return 0;
     level_shell_arcade_command(cmd);
     return 1;
@@ -132,7 +136,7 @@ static void draw_screen(int screen, unsigned int t) {
 }
 
 static void draw_model(unsigned int t) {
-    int state = level_shell_state(), failed = level_shell_load_failed();
+    int state = bp_state(), failed = bp_failed();
     int screen = lm_arcade_screen(state, failed), light = lm_arcade_light(state, failed);
     float p = (float)lm_arcade_pulse((int)t) / 255.0f, lr, lg, lb;
     int ph = lm_arcade_attract_phase((int)t);
@@ -167,7 +171,7 @@ static void draw_model(unsigned int t) {
 
 /* additive glow: the screen's light spilling on the floor and a halo round the status light */
 static void draw_glow(unsigned int t) {
-    int state = level_shell_state(), failed = level_shell_load_failed();
+    int state = bp_state(), failed = bp_failed();
     int screen = lm_arcade_screen(state, failed);
     float p = (float)lm_arcade_pulse((int)t) / 255.0f, a = 0.10f + 0.12f * p;
     const float *c = ATTRACT[lm_arcade_attract_phase((int)t)];

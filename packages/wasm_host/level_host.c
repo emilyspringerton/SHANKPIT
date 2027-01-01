@@ -322,6 +322,35 @@ void level_host_blur(level_host *h) {
     if (h->inst && lm_loaded(h->state) && lh_call(h, &h->x.blur, NULL, 0, NULL) != WH_OK) trapped(h);
 }
 
+int level_host_takes_buttons(const level_host *h) { return h->inst && h->x.has_mouse; }
+int level_host_takes_pad(const level_host *h) { return h->inst && h->x.has_pad; }
+static void send(level_host *h, int has, wh_func *f, const int32_t *a, int n) {
+    if (h->inst && has && lm_owns_input(h->state) && lh_call(h, f, a, n, NULL) != WH_OK) trapped(h);
+}
+int level_host_captive(level_host *h) {
+    int32_t r = 0;
+    if (!h->inst || !h->x.has_mouse || !lm_owns_input(h->state)) return 0;
+    if (lh_call(h, &h->x.wants_lock, NULL, 0, &r) != WH_OK) { trapped(h); return 0; }
+    return r != 0;
+}
+void level_host_mouse(level_host *h, int dx, int dy) {
+    int32_t a[2];
+    a[0] = dx;
+    a[1] = dy;
+    send(h, h->x.has_mouse, &h->x.mouse, a, 2);
+}
+void level_host_button(level_host *h, int button, int down) {
+    int32_t a[2];
+    a[0] = button;
+    a[1] = down ? 1 : 0;
+    send(h, h->x.has_mouse, &h->x.button, a, 2);
+}
+void level_host_wheel(level_host *h, int dir) {
+    int32_t a = dir;
+    send(h, h->x.has_mouse, &h->x.wheel, &a, 1);
+}
+void level_host_pad(level_host *h, const int32_t v[7]) { send(h, h->x.has_pad, &h->x.pad, v, 7); }
+
 int level_host_state(const level_host *h) { return h->state; }
 int level_host_owns_input(const level_host *h) { return lm_owns_input(h->state); }
 int level_host_banner(const level_host *h) { return lm_banner(h->state); }
