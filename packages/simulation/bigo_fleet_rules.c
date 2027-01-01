@@ -1786,19 +1786,19 @@ int fleet_lane_u(void) {
 }
 
 int fleet_lane_bow_u(void) {
-    return 96;
+    return 133;
 }
 
 int fleet_lane_bow_past_u(void) {
-    return 20;
+    return 40;
 }
 
 int fleet_lane_bend_u(void) {
-    return 330;
+    return 440;
 }
 
 int fleet_road_park_u(void) {
-    return 613;
+    return 1029;
 }
 
 int fleet_road_park_in_u(void) {

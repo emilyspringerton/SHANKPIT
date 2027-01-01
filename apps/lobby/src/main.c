@@ -12358,7 +12358,7 @@ void draw_player_3rd(PlayerState *p) {
     // 180 - yaw only agrees at yaw 0/180 -- every earlier "verified" screenshot was at yaw 0 -- so a model walking
     // along X faced the opposite way to its motion.
     glRotatef(180.0f + draw_yaw, 0, 1, 0);
-    if (p->rides && g_drawing_local_third_person && p->state != STATE_DEAD && !hero_is_tall(p)) { skate_draw_under(p); glTranslatef(0, SKATE_DECK, 0); glRotatef(-64.0f, 0, 1, 0); }
+    if (p->rides && g_drawing_local_third_person && p->state != STATE_DEAD && !hero_is_tall(p)) { skate_draw_under(p); glTranslatef(0, SKATE_DECK, 0); glRotatef(g_bigo.skate.sw ? 64.0f : -64.0f, 0, 1, 0); }
     if (p->state == STATE_DEAD) {
         float nx = p->death_dir_x;
         float nz = p->death_dir_z;

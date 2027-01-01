@@ -97,7 +97,7 @@ int bigo_moorings(const BigoCity *c, int bx, int bz, BigoMooring *out, int max) 
     } else if (c->isles && bx > c->coast) {      /* at a jetty, noses out toward the city */
         int a, b; float P = (float)c->pitch; bigo_isle_cell(c, ((float)bx + 0.5f) * P, ((float)bz + 0.5f) * P, &a, &b); 
         for (int e = 0; e < 2; e++) {      /* (its jetty may reach into the cell before) */
-        const BigoIsle *q = bigo_isle(c, a + e, b); if (!q) continue;
+        const BigoIsle *q = bigo_isle(c, a + e, a + e < 0 ? 0 : b); if (!q) continue;
         for (int k = 0; k < isle_boats(q->kind) && n < max; k++) {
             int kind = fleet_isle_berth(q->kind, k, (int)((q->h >> (2 + 5 * k)) % 100u)); float hl = (float)fleet_size(kind, 0) * 0.01f, x = q->jx0 + 3.0f + hl, z = q->jz + (float)(k & 1 ? -q->jway : q->jway) * (q->jwide * 0.5f + 4.6f), yaw = 90.0f;      /* one on either side of it, where it is deep */
             if (fleet_size(kind, 6)) { x = q->jx0 - (float)fleet_size(kind, 1) * 0.01f - 1.2f; z = q->jz; yaw = q->h & 64u ? 0.0f : 180.0f; }      /* (one that is more than a boat lies across the end of it) */

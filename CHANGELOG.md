@@ -1,5 +1,12 @@
 ## 2027-01-01
 
+- feat(bigo): **the skate park is four times as big, with real vert.** Founder, having ridden it: "the skate park is too small", "the ramps at the edge of the park need to be real vert ramps like a half pipe",
+  "turning around and starting to ride switch", "the windup needs to happen faster".
+  - **164 by 69 m of concrete**, 4.3 times what it was, things further apart and more of them: a big table, a plaza with steps, a 28 m rail, a hump between the far walls. The bowl is wider.
+  - **Seven vert walls**, all round the edge and a half pipe in the far half: quarters of a circle, so you go straight up and come down where you left, not off the island. Pushing in the curve pumps.
+  - **Switch**: off a wall or back down a bank he turns round and rides on, other foot first. He rolled backwards before, and W pushed him into the same wall again.
+  - **The wind-up is twice as fast**: all of it in 0.35 seconds.
+  - PARENA `bigo_skate_rules` (`park-piece`, `park-vert`), `bigo_isle_rules`, `bigo_fleet_rules`; `docs2/specs/BIGO_SKATE.md`. Seen in the Linux client by script; not ridden by hand, no controller or phone tried.
 - feat(bigo): **the skateboard has a push button**, as in the SKATE games (founder brought notes on theirs). A click, or a controller's X, pushes on the ground and is still the kickflip in the air. Three
   pushes and you are flat out; W alone takes you to 70% of that. At full speed or over it nobody kicks: faster is for hills. `make test-bigo-skate`; the click seen in the Linux client, no controller tried.
 - feat(bigo): **a skate park island, and a better board.** Founder, having ridden it: "it doesn't jump right away. It does a wind up", "if we're jumping off of a ramp, we can lower the gravity

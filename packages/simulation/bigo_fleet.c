@@ -83,7 +83,7 @@ int bigo_boat_paint(int kind, unsigned h) { (void)kind; return (int)((h >> 9) & 
 /* how far out from the promenade they pass at z: round the skate park, if there is one. slope: how much that changes a unit */
 static float lane_at(const BigoCity *c, float z, float *slope) {
     const BigoIsle *q = c->park ? bigo_isle(c, -1, 0) : NULL; *slope = 0; if (!q) return (float)fleet_lane_u();
-    const float bend = (float)fleet_lane_bend_u(), dz = z - q->z, t = 1.0f - (fabsf(dz) - q->r * 1.2f - (float)fleet_lane_bow_past_u()) / bend, bow = (float)fleet_lane_bow_u();
+    const float bend = (float)fleet_lane_bend_u(), dz = z - q->z, t = 1.0f - (fabsf(dz) - bigo_isle_rim(q, 0, 1) - (float)fleet_lane_bow_past_u()) / bend, bow = (float)fleet_lane_bow_u();
     if (t <= 0) return (float)fleet_lane_u(); if (t >= 1.0f) return (float)fleet_lane_u() - bow;
     *slope = bow * 6.0f * t * (1.0f - t) / bend * (dz > 0 ? 1.0f : -1.0f); return (float)fleet_lane_u() - bow * t * t * (3.0f - 2.0f * t);
 }
@@ -91,7 +91,7 @@ int bigo_ships(const BigoCity *c, double sec, float z, float reach, BigoShip *ou
     int n = 0; if (c->coast <= 0) return 0;
     float P = (float)c->pitch, X = (float)c->coast * P, span = P * (float)fleet_road_blocks();
     for (int k = (int)floorf((z - reach) / span); k <= (int)floorf((z + reach) / span) + 1 && n < max; k++) {      /* at anchor, off a pier */
-        BigoPier p; int bz = k * fleet_road_blocks(); if (!bigo_pier(c, bz, &p) && !bigo_pier(c, bz + 1, &p)) continue;
+        BigoPier p; int bz = k * fleet_road_blocks(); if (k == 1 && c->park) continue; if (!bigo_pier(c, bz, &p) && !bigo_pier(c, bz + 1, &p)) continue;
         unsigned h = city_hash(c->seed, k, 77, 0xF1EE7u); float at = p.z + (float)(k == 0 && c->park ? fleet_road_park_u() : fleet_road_aside_u()); if (fabsf(at - z) > reach) continue;      /* (not across the way out from the pier) */
         int kind = fleet_road_kind((int)(h % 100u), k == 0); if (!kind) continue;
         BigoShip *q = &out[n++]; q->key = ROAD | ((unsigned)k & 0xFFFFu); q->h = h; q->kind = kind; q->sails = 0; q->x = X + (float)(fleet_road_u() - (k == 0 && c->park ? fleet_road_park_in_u() : 0)); q->z = at; q->yaw = k == 0 || (h & 0x4000u) ? 0.0f : 180.0f; q->name = bigo_ship_name(q->key ^ c->seed); q->paint = bigo_boat_paint(kind, h);
@@ -120,7 +120,7 @@ static int berth(const BigoCity *c, float x, float z) {      /* a pier, a jetty 
     if (bigo_pier(c, (int)floorf(z / P), &p) && x > p.x0 - 1.0f && x < p.x1 + 0.6f && fabsf(z - p.z) < p.wide * 0.5f + 0.4f) return 1;
     if (!c->isles) return 0;
     int a, b; bigo_isle_cell(c, x, z, &a, &b);
-    for (int e = 0; e < 2; e++) { const BigoIsle *q = bigo_isle(c, a + e, b); if (q && x > q->jx0 - 0.6f && x < q->jx1 && fabsf(z - q->jz) < q->jwide * 0.5f + 0.4f) return 1; }
+    for (int e = 0; e < 2; e++) { const BigoIsle *q = bigo_isle(c, a + e, a + e < 0 ? 0 : b); if (q && x > q->jx0 - 0.6f && x < q->jx1 && fabsf(z - q->jz) < q->jwide * 0.5f + 0.4f) return 1; }
     return 0;
 }
 int bigo_fleet_shut(const BigoCity *c, const FleetKind *k, float x, float z, float yaw) {
@@ -269,7 +269,7 @@ int bigo_fleet_step_out(PlayerState *p, const BuggyState *b) {
         BigoPier q; float P = (float)c->pitch;
         if (bigo_pier(c, (int)floorf(b->z / P), &q) && b->x > q.x0 && b->x < q.x1 + 5.0f && fabsf(b->z - q.z) < q.wide * 0.5f + 8.5f) { p->x = b->x < q.x1 - 1.5f ? b->x : q.x1 - 1.5f; p->z = q.z + (b->z > q.z ? 1.0f : -1.0f) * (q.wide * 0.5f - 1.6f); p->y = q.y + 0.05f; p->vx = p->vy = p->vz = 0; return 1; }
         int a, e; bigo_isle_cell(c, b->x, b->z, &a, &e);
-        for (int i = 0; c->isles && i < 2; i++) { const BigoIsle *j = bigo_isle(c, a + i, e); if (j && b->x > j->jx0 - 5.0f && b->x < j->jx1 && fabsf(b->z - j->jz) < j->jwide * 0.5f + 8.5f) { p->x = b->x > j->jx0 + 1.5f ? b->x : j->jx0 + 1.5f; p->z = j->jz + (b->z > j->jz ? 1.0f : -1.0f) * (j->jwide * 0.5f - 1.6f); p->y = j->jy + 0.05f; p->vx = p->vy = p->vz = 0; return 1; } }
+        for (int i = 0; c->isles && i < 2; i++) { const BigoIsle *j = bigo_isle(c, a + i, a + i < 0 ? 0 : e); if (j && b->x > j->jx0 - 5.0f && b->x < j->jx1 && fabsf(b->z - j->jz) < j->jwide * 0.5f + 8.5f) { p->x = b->x > j->jx0 + 1.5f ? b->x : j->jx0 + 1.5f; p->z = j->jz + (b->z > j->jz ? 1.0f : -1.0f) * (j->jwide * 0.5f - 1.6f); p->y = j->jy + 0.05f; p->vx = p->vy = p->vz = 0; return 1; } }
     }
     for (int i = 0; i < MAX_BUGGIES; i++) {
         const BuggyState *o = &g_s->buggies[i]; if (!there(o) || o == b) continue;

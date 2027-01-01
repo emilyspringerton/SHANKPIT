@@ -8,6 +8,8 @@
  *   HILLS     it runs down them and slows up them; off the end of a ramp you fly the way you were going
  *   OLLIE     the jump key, when you let go of it. Held, you wind up, and it is a higher one
  *   KICKFLIP  the jump key again in the air, or a click
+ *   VERT      a wall that is a quarter of a circle (the park's). Up it, straight up into the air, round, and down it again. A foot down in the curve is a pump
+ *   SWITCH    off a wall, or back down a bank, it does not roll backwards: you turn round and ride the other way, other foot first
  *   SLIDE     pull back while you steer, and it comes round across the way you go, like a car on its handbrake. Let go, and it goes where its nose points
  *   GRIND     come down along an edge. Any edge of anything: the slab's ledge and rail, the jetty, a bench, a wall in town
  * H gets you on and off it. Only SNUGPIT lets you (bigo_cozy.c). Nobody is hurt on it: what goes wrong is SKETCHY, and costs you your way.
@@ -36,6 +38,10 @@ typedef struct {
     float sx, sz, y, climb;                    /* the way we sent it last tick; how high it was then, and how much that was up */
     int foot, foot_was, foot_on, foot_next;    /* the host: the push button is down. It was; it went down on the ground; and a press that waits for its push, ticks */
     int strong;                                /* this push is the button's */
+    int sw, bumped;                            /* the other foot is in front; ticks since you ran into something, downwards */
+    int vert, vair; float arc, along, va, vs, over, most, nose;      /* on wall vert - 1 (0: none), and over the top of it. How far round the curve (radians), along it; how fast, along and
+                                                * up; how high over the lip, and the most of that; where the nose points on it, degrees round from straight up, to the right */
+    float spin;                                /* which way round it turns up there */
     int push, kick;                            /* ticks into a push (0: none); the foot is off the board */
     int flip, flipped;                         /* ticks into a kickflip (0: none); how many since you left the ground */
     int want_flip;                             /* the host: a click */

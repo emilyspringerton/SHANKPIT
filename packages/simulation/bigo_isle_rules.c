@@ -83,11 +83,11 @@ int isle_home_kind(int city __attribute__((unused)), int roll __attribute__((unu
 }
 
 int isle_park_out_u(void) {
-    return 470;
+    return 474;
 }
 
 int isle_park_aside_u(void) {
-    return 200;
+    return 340;
 }
 
 int isle_park_at(int k __attribute__((unused))) {
@@ -98,25 +98,25 @@ int isle_park_at(int k __attribute__((unused))) {
     return 0;
     } else {
     if ((k == 2)) {
-    return -6000;
+    return -6800;
     } else {
     if ((k == 3)) {
-    return 2600;
+    return 2000;
     } else {
     if ((k == 4)) {
-    return 8000;
+    return 17000;
     } else {
     if ((k == 5)) {
-    return 1400;
+    return 1900;
     } else {
     if ((k == 6)) {
-    return 3900;
+    return 5000;
     } else {
     if ((k == 7)) {
     return 240;
     } else {
     if ((k == 8)) {
-    return 900;
+    return 1050;
     } else {
     if ((k == 9)) {
     return 17;
@@ -125,10 +125,10 @@ int isle_park_at(int k __attribute__((unused))) {
     return 24;
     } else {
     if ((k == 11)) {
-    return 32;
+    return 30;
     } else {
     if ((k == 12)) {
-    return 90;
+    return 95;
     } else {
     if ((k == 13)) {
     return 2200;
@@ -178,7 +178,7 @@ int isle_radius_u(int kind __attribute__((unused)), int roll __attribute__((unus
     return (168 + ((roll * 34) / 100));
     } else {
     if ((kind == 7)) {
-    return 130;
+    return 210;
     } else {
     return (196 + ((roll * 34) / 100));
     }
@@ -330,7 +330,7 @@ int isle_trees(int kind __attribute__((unused))) {
     return 16;
     } else {
     if ((kind == 7)) {
-    return 60;
+    return 90;
     } else {
     return 12;
     }

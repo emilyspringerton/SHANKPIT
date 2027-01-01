@@ -65,9 +65,10 @@ static void far_build(FarIsle *t, const BigoIsle *q) {
     if (q->kind == BIGO_ISLE_ROCK) { ON(0, 6, 12, 50, 12, 0, 0.88f, 0.86f, 0.82f); for (int k = 0; k < 3; k++) ON(0, 6, 12.6f, 7, 12.6f, 10.0f + 14.0f * (float)k, 0.72f, 0.18f, 0.14f); ON(0, 6, 7, 6, 7, 50, 0.72f, 0.70f, 0.58f); ON(0, 6, 9, 3, 9, 56, 0.72f, 0.18f, 0.14f); ON(0, -11, 17, 13, 12, 0, 0.84f, 0.82f, 0.78f); }
     if (q->kind == BIGO_ISLE_PARK) for (int k = 0; k < park_pieces(); k++) {      /* what of it one sees from the other beach */
         static const float C[6][3] = { { 0.66f, 0.65f, 0.62f }, { 0.80f, 0.46f, 0.36f }, { 0.34f, 0.58f, 0.58f }, { 0.92f, 0.85f, 0.66f }, { 0.88f, 0.36f, 0.18f }, { 0.58f, 0.43f, 0.28f } }; const int is = park_piece(k, 0), t = park_piece(k, 7); const float h = (float)park_piece(k, 5) * 0.01f, l = (float)park_piece(k, 4) * 0.01f, w = (float)park_piece(k, 6) * 0.01f, foot = q->sky + (float)park_piece(k, 2) * 0.01f; if (k && h < 0.9f) continue;
-        const float x = q->skx - (float)park_piece(k, 3) * 0.01f, z = q->skz + 5.0f + (float)park_piece(k, 1) * 0.01f; if (!is || is > 2) { far_box(x, foot, foot + h * (is ? 0.5f : 1.0f), z, w, l, C[t][0], C[t][1], C[t][2]); continue; }
+        const float x = q->skx - (float)park_piece(k, 3) * 0.01f, z = q->skz + (float)park_piece(k, 1) * 0.01f; if (!is || is > 2) { far_box(x, foot, foot + h * (is ? 0.5f : 1.0f), z, w, l, C[t][0], C[t][1], C[t][2]); continue; }
         for (int e = 0; e < 3; e++) { const float u = ((float)e - 1.0f) / 3.0f * l; far_box(x, foot, foot + h * ((float)(is == 1 ? e : 2 - e) + 0.5f) / 3.0f, z + u, w, l / 3.0f, C[t][0], C[t][1], C[t][2]); }
     }
+    if (q->kind == BIGO_ISLE_PARK) { BigoVert v; for (int k = 0; bigo_isle_vert(q, k, &v); k++) for (int e = 0; e < 3; e++) { static const float AT[3][3] = { { -6.0f, 0.1f, 1.0f }, { 0.1f, 2.6f, 0.45f }, { 2.6f, 5.4f, 0.14f } }; const float m = 0.5f * (AT[e][0] + AT[e][1]), w = AT[e][1] - AT[e][0]; const int side = fabsf(v.nx) > 0.5f; far_box(v.x + v.nx * m, v.foot, v.foot + v.r * AT[e][2], v.z + v.nz * m, side ? w : 2.0f * v.half, side ? 2.0f * v.half : w, 0.70f, 0.65f, 0.56f); } }
     if (q->kind == BIGO_ISLE_WOOD) for (int k = 0; k < 9; k++) { float a = 6.2832f * (float)k / 9.0f; ON(14.0f * cosf(a), 14.0f * sinf(a), 3, 9, 3, 0, 0.42f, 0.43f, 0.40f); }
     #undef ON
     if (q->kind == BIGO_ISLE_WRECK) { float w = (float)q->sway; far_box(q->sx, q->sy, q->sy + 18.0f, q->sz - w * 36.0f, 26, 46, 0.36f, 0.28f, 0.21f); far_box(q->sx, q->sy, q->sy + 25.0f, q->sz - w * 58.0f, 21, 14, 0.36f, 0.28f, 0.21f); far_box(q->sx, q->sy, q->sy + 17.0f, q->sz + w * 28.0f, 25, 40, 0.36f, 0.28f, 0.21f); far_box(q->sx, q->sy, q->sy + 19.0f, q->sz + w * 56.0f, 13, 18, 0.36f, 0.28f, 0.21f); far_box(q->sx, q->sy + 10.0f, q->sy + 36.0f, q->sz + w * 10.0f, 2.2f, 2.2f, 0.40f, 0.32f, 0.24f); }
@@ -284,8 +285,19 @@ static void city_isles_things(const RetroLightingState *lighting, const float *c
         case BIGO_ISLE_ROCK: { BigoPier p; memset(&p, 0, sizeof p); float x, z; bigo_isle_at(q, 0, 6.0f, &x, &z); p.x1 = x + 9.0f; p.z = z; p.y = q->pad[0].y; water_lighthouse(&p, night); break; }
         case BIGO_ISLE_CAY: if (d < 420.0f) { if (q->h >> 26 & 1u) isle_sos(q); else isle_bones(q->x, q->z + 10.0f, 0.7f, 0.62f); } break;
         case BIGO_ISLE_PARK: if (d < 420.0f) {      /* a line of paint along the lip of the bowl, and a thin one half way up: one sees where it turns */
-            static const float CREAM[3] = { 0.94f, 0.88f, 0.72f }, CORAL[3] = { 0.86f, 0.42f, 0.30f }; const float R[2] = { 40.4f, 29.0f };
+            static const float CREAM[3] = { 0.94f, 0.88f, 0.72f }, CORAL[3] = { 0.86f, 0.42f, 0.30f }; const float R[2] = { 51.4f, 38.0f };
             for (int e = 0; e < 2; e++) for (int k = 0; k < 90; k++) { const float a0 = 0.72f + 4.8432f * (float)k / 90.0f, a1 = 0.72f + 4.8432f * ((float)k + 1.04f) / 90.0f; isle_strip(q->bowx + cosf(a0) * R[e], q->bowz + sinf(a0) * R[e], q->bowx + cosf(a1) * R[e], q->bowz + sinf(a1) * R[e], e ? 0.35f : 0.9f, 0.09f, e ? CORAL : CREAM); }
+            /* the walls: the curve itself, and the pipe along the top of it */
+            static const float SKIN[4][3] = { { 0.66f, 0.65f, 0.62f }, { 0.84f, 0.50f, 0.39f }, { 0.38f, 0.62f, 0.62f }, { 0.94f, 0.87f, 0.68f } }, PIPE[3] = { 0.80f, 0.30f, 0.16f }; BigoVert v;
+            for (int i = 0; bigo_isle_vert(q, i, &v); i++) {
+                const int along = (int)(v.half / 9.0f) + 1; const float *rgb = SKIN[v.paint & 3];
+                for (int u = 0; u < along; u++) {
+                    const float u0 = -v.half + 2.0f * v.half * (float)u / (float)along, u1 = -v.half + 2.0f * v.half * (float)(u + 1) / (float)along; float c[2][11][3];
+                    for (int e = 0; e < 2; e++) for (int a = 0; a <= 10; a++) { const float w = 0.1570796f * (float)a, o = v.r * (1.0f - sinf(w)), t = e ? u1 : u0; c[e][a][0] = v.x + v.nx * o + v.ax * t; c[e][a][1] = v.foot + v.r * (1.0f - cosf(w)) + 0.03f; c[e][a][2] = v.z + v.nz * o + v.az * t; }
+                    for (int a = 0; a < 10; a++) { const float s = ((u + a / 2) & 1 ? 0.90f : 1.0f) * (1.04f - 0.016f * (float)a), sheet[3] = { rgb[0] * s, rgb[1] * s, rgb[2] * s }; prop_quad(c[0][a], c[1][a], c[1][a + 1], c[0][a + 1], sheet, 1); }      /* (in sheets, or one does not see that it curves) */
+                    for (int a = 0; a < 6; a++) { float g[4][3]; for (int e = 0; e < 4; e++) { const float w = 1.0471976f * (float)(a + (e == 1 || e == 2)), t = e >= 2 ? u1 : u0; g[e][0] = v.x + v.nx * (0.02f + 0.16f * cosf(w)) + v.ax * t; g[e][1] = v.foot + v.r + 0.02f + 0.16f * sinf(w); g[e][2] = v.z + v.nz * (0.02f + 0.16f * cosf(w)) + v.az * t; } prop_quad(g[0], g[1], g[2], g[3], PIPE, 1); }
+                }
+            }
         } break;
         case BIGO_ISLE_CRATER: if (d < 520.0f) isle_bones(q->x - q->gap_z * q->r * 0.62f, q->z + q->gap_x * q->r * 0.62f, atan2f(q->gap_x, -q->gap_z) + 1.2f, 1.0f); break;
         default: break;

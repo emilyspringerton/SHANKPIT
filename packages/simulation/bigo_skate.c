@@ -12,6 +12,7 @@
 int skate_top_mu(int); int skate_push_mu(int); int skate_push_ms(void); int skate_kick_ms(void); int skate_shove_pm(int); int skate_push_from_pct(void); int skate_along_pct(void); int skate_foot_pct(void); int skate_push_soon_ms(void); int skate_drag_pt(int); int skate_brake_pt(void); int skate_hill_mu(void); int skate_most_mu(void); int skate_turn_cdeg(int); int skate_air_turn_cdeg(void);
 int skate_pop_mu(void); int skate_pop_most_mu(void); int skate_wind_ticks(void); int skate_wind_mu(int); int skate_late_ticks(void); int skate_ramp_drop_mu(void);  int skate_drop_mu(void); int skate_lip_mu(void); int skate_flip_ticks(void); int skate_flip_safe_pct(void); int skate_askew_deg(void); int skate_sketchy_pct(void); int skate_sketchy_ticks(void); int skate_bump_mu(void);
 int skate_slide_from_mu(void); int skate_slide_least_mu(void); int skate_slide_deg(void); int skate_slide_swing_cdeg(void); int skate_slide_bend_cdeg(void); int skate_slide_drag_pt(void); int skate_slide_grip_pct(void);
+int skate_vert_drop_mu(void); int skate_vert_air_mu(void); int skate_vert_drag_pt(void); int skate_pump_mu(void); int skate_pump_most_mu(void); int skate_vert_pop_pct(void); int skate_vert_carve_cdeg(void); int skate_coping_slide_mu(void);
 int skate_edge_reach_cu(void); int skate_edge_deg(void); int skate_edge_long_cu(void); int skate_edge_drop_cu(void); int skate_grind_drag_pt(void); int skate_grind_least_mu(void); int skate_grind_again_ticks(void); int skate_hop_mu(void); char *skate_word(int);
 int water_unit_mm(void);
 
@@ -66,7 +67,7 @@ int bigo_skate_says(const BigoSkate *k, unsigned now, char *out, int size, float
 /* ---- on and off ------------------------------------------------------------------------------------------------------------------------------- */
 void bigo_skate_off(void *run, PlayerState *p) {
     BigoSkate *k = &((BigoRun *)run)->skate; if (!k->on) return;
-    k->on = k->grind = k->air = k->flip = k->push = k->kick = k->sketchy = k->wind = k->slide = k->foot = k->foot_was = k->foot_on = k->foot_next = 0; k->slip = 0; k->heard |= SKATE_HEARD_OFF; line_end(k, 1, ((BigoRun *)run)->now_ms); if (k->done == 2) k->lines = 0; if (p) p->rides = 0;
+    k->on = k->grind = k->air = k->flip = k->push = k->kick = k->sketchy = k->wind = k->slide = k->foot = k->foot_was = k->foot_on = k->foot_next = k->vert = k->vair = k->bumped = 0; k->slip = 0; k->heard |= SKATE_HEARD_OFF; line_end(k, 1, ((BigoRun *)run)->now_ms); if (k->done == 2) k->lines = 0; if (p) p->rides = 0;
 }
 int bigo_skate_toggle(void *run, PlayerState *p, unsigned now) {
     BigoSkate *k = &((BigoRun *)run)->skate; if (k->on) { bigo_skate_off(run, p); return 0; }
@@ -136,7 +137,7 @@ static void roll_tick(BigoSkate *k, PlayerState *p, int let_go, unsigned now) {
         if (dx * dx + dz * dz > 0.0025f) {
             const float s = k->v < 0 ? -1.0f : 1.0f, off = w > 0.04f ? turned(way_of(p->vx * s, p->vz * s) - (k->head - k->slip)) : 180.0f;
             if (fabsf(off) < 52.0f) { k->head += off * 0.5f; k->v = s * w * 0.97f; }
-            else { if (fabsf(k->v) > 0.16f) k->heard |= SKATE_HEARD_BUMP; k->v = -s * fminf(fabsf(k->v) * 0.2f, mu(skate_bump_mu())); k->push = k->kick = k->slide = 0; k->slip = 0; }
+            else { if (fabsf(k->v) > 0.16f) k->heard |= SKATE_HEARD_BUMP; k->v = -s * fminf(fabsf(k->v) * 0.2f + 0.02f, mu(skate_bump_mu())); k->bumped = 24; k->push = k->kick = k->slide = 0; k->slip = 0; }
         }
     }
     const int kind = g_under(p->x, p->y + 1.2f, p->z, 1.2f + DROPS, &at, n); const float fx0 = way_x(k->head - k->slip), fz0 = way_z(k->head - k->slip);
@@ -169,6 +170,9 @@ static void roll_tick(BigoSkate *k, PlayerState *p, int let_go, unsigned now) {
     k->v -= mu(skate_hill_mu()) * k->tilt / sqrtf(1.0f + k->tilt * k->tilt); k->v *= 1.0f - pt(skate_drag_pt(k->ground));
     if (fabsf(k->tilt) < 0.03f && fwd < 0.1f && fwd > -0.1f) { if (fabsf(k->v) < 0.004f) k->v = 0; else k->v -= k->v > 0 ? 0.0006f : -0.0006f; }
     k->v = clampf(k->v, -mu(skate_most_mu()), mu(skate_most_mu()));
+    /* nobody rides backwards: he turns round, and the other foot is in front. (Not while he holds it back; nor for a yard lost pushing up a hill) */
+    if (k->bumped) k->bumped--;
+    if (!k->slide && fwd > -0.1f && k->v < -(k->bumped ? 0.015f : fwd > 0.1f && k->tilt > 0.03f && k->tilt < 0.25f ? 0.14f : 0.045f)) { k->head = turned(k->head + 180.0f); k->v = -k->v; k->tilt = -k->tilt; k->bank = -k->bank; k->steer = -k->steer; k->sw = !k->sw; k->push = k->kick = 0; k->slip = 0; k->bumped = 0; }
     const float fx = way_x(k->head - k->slip), fz = way_z(k->head - k->slip), nx = p->x + fx * k->v, nz = p->z + fz * k->v; p->vx = fx * k->v; p->vz = fz * k->v;
     if (let_go) { const float rise = k->climb > 0 ? k->climb : 0; pop(k, p, wound(k) + 0.4f * fminf(rise, mu(skate_lip_mu())), now); k->ramp = rise > RAMP; return; }
     /* the ground ahead: it goes along it, down as well; where it falls away under something that was on its way up, you fly */
@@ -189,19 +193,78 @@ static void air_tick(BigoSkate *k, PlayerState *p, int jump_now, int let_go, uns
     else if (k->flip && ++k->flip > skate_flip_ticks()) { k->flip = 0; k->flips++; k->heard |= SKATE_HEARD_CATCH; }
 }
 
+/* ---- a wall that is a quarter of a circle ------------------------------------------------------------------------------------------------------------ */
+static int the_vert(int k, BigoVert *v) { const BigoIsle *q = g_city && g_city->park ? bigo_isle(g_city, -1, 0) : NULL; return q && bigo_isle_vert(q, k, v); }
+/* where he goes next, is that on one? Then it has him: how far round, and how fast, along it and up it */
+static int vert_in(BigoSkate *k, PlayerState *p, unsigned now) {
+    BigoVert v; const float x = p->x + p->vx, y = p->y + p->vy, z = p->z + p->vz;
+    for (int i = 0; the_vert(i, &v); i++) {
+        const float rx = x - v.x, rz = z - v.z, d = rx * v.nx + rz * v.nz, u = rx * v.ax + rz * v.az, h = y - v.foot; if (d >= v.r || d < -0.05f || fabsf(u) > v.half - 0.4f || h < -1.2f || h > v.r + 0.4f) continue;
+        const float a = v.r - d, b = fmaxf(v.r - h, 0); if (a * a + b * b < (v.r - 1.1f) * (v.r - 1.1f)) continue;      /* over it, and in the air */
+        const float arc = clampf(atan2f(a, b), 0, 1.5708f), vn = p->vx * v.nx + p->vz * v.nz; float vs = -vn * cosf(arc) + (k->air ? p->vy * sinf(arc) : 0); if (h > v.r - 0.6f && vn > 0) vs -= 0.6f * vn + 0.05f;      /* (over the edge of the platform: he drops in) */
+        if (arc < 0.08f && vs < 0.01f) continue;      /* rolling away from it */
+        if (k->air > 2) { const int nearly = k->flip && k->flip * 100 < skate_flip_ticks() * skate_flip_safe_pct(); if (nearly) { vs *= (float)skate_sketchy_pct() * 0.01f; k->sketchy = skate_sketchy_ticks(); k->heard |= SKATE_HEARD_SKETCHY; } k->heard |= SKATE_HEARD_LAND; if (k->lines && !k->done) line_end(k, nearly, now); }
+        k->vert = i + 1; k->vair = 0; k->va = p->vx * v.ax + p->vz * v.az; k->vs = vs; k->arc = arc - vs / v.r; k->along = u - k->va;      /* (that is where this tick takes him: it is taken now) */
+        k->over = k->most = 0; k->nose = atan2f(k->va, vs) / RAD; k->air = k->flip = k->flipped = k->popped = k->ramp = k->slide = k->push = k->kick = 0; k->slip = k->climb = 0; return 1;
+    }
+    return 0;
+}
+static float round_to(float nose, float to, float rate, float spin) { float d = turned(to - nose); if (fabsf(d) > 165.0f) d = spin * fabsf(d); return turned(nose + clampf(d, -rate, rate)); }
+static int vert_tick(BigoSkate *k, PlayerState *p, int jump_now, int let_go, unsigned now) {
+    BigoVert v; if (!the_vert(k->vert - 1, &v)) { k->vert = k->vair = 0; return 0; }
+    const float str = clampf(p->in_strafe, -1, 1), fwd = clampf(p->in_fwd, -1, 1); k->steer += (str - k->steer) * 0.22f; k->ground = SKATE_ON_HARD; k->tilt = k->bank = 0; k->slip = 0; k->push = k->kick = 0; if (k->sketchy) k->sketchy--;
+    if (!k->vair) {
+        const float c = k->steer * (float)skate_vert_carve_cdeg() * 0.01f * RAD, va = k->va * cosf(c) + k->vs * sinf(c), vs = k->vs * cosf(c) - k->va * sinf(c); k->va = va; k->vs = vs;
+        float w = sqrtf(va * va + vs * vs), to = w * (1.0f - pt(skate_vert_drag_pt())); if (w > 0.15f && k->arc > 0.15f && k->arc < 1.4f && (fwd > 0.1f || k->foot) && w < mu(skate_pump_most_mu())) to += mu(skate_pump_mu()); if (fwd < -0.1f || p->crouching) to *= 0.975f;
+        if (w > 1e-4f) { k->va *= to / w; k->vs *= to / w; }
+        if (let_go && k->vs > 0.05f) { k->vs += wound(k) * 0.01f * (float)skate_vert_pop_pct(); k->popped = 1; k->ollies++; k->did |= 2; k->heard |= SKATE_HEARD_POP; k->flipped = 0; line_add(k, SKATE_OLLIE, now); }
+        k->vs = fminf(k->vs - mu(skate_vert_drop_mu()) * sinf(k->arc), mu(skate_most_mu())); k->arc += k->vs / v.r; k->along += k->va;
+        k->nose = round_to(k->nose, atan2f(k->va, k->vs) / RAD, 11.0f, k->va + 0.2f * str >= 0 ? 1.0f : -1.0f);
+        if (k->arc >= 1.5708f && k->vs > 0) {      /* over the lip, and there is only up */
+            k->vair = 1; k->over = (k->arc - 1.5708f) * v.r; k->most = k->over; k->arc = 1.5708f; k->air = 1; k->flip = k->flipped = 0; k->spin = k->va + 0.25f * str >= 0 ? 1.0f : -1.0f; k->heard |= SKATE_HEARD_LEAVE;
+        }
+    } else {
+        k->air++; k->va = clampf(k->va + 0.006f * str, -1.2f, 1.2f); k->vs -= mu(skate_vert_air_mu()); k->over += k->vs; k->along += k->va; if (k->over > k->most) k->most = k->over;
+        const float top = sqrtf(k->vs * k->vs + 2.0f * mu(skate_vert_air_mu()) * fmaxf(k->over, 0)), all = 2.0f * top / mu(skate_vert_air_mu());      /* (how long all of it takes) */
+        k->nose = round_to(k->nose, atan2f(k->va, -top) / RAD, clampf(190.0f / (0.70f * all + 1.0f), 5.0f, 30.0f), k->spin);
+        if ((jump_now || k->want_flip) && !k->flip) { k->flip = 1; k->flipped++; k->did |= 4; k->heard |= SKATE_HEARD_FLIP; line_add(k, SKATE_KICKFLIP, now); }
+        else if (k->flip && ++k->flip > skate_flip_ticks()) { k->flip = 0; k->flips++; k->heard |= SKATE_HEARD_CATCH; }
+        if (k->over <= 0) {
+            const int nearly = k->flip && k->flip * 100 < skate_flip_ticks() * skate_flip_safe_pct(); k->vair = 0; k->arc = 1.5707f; k->air = k->popped = k->flip = 0; k->over = 0;
+            if (!nearly && k->most < 1.6f && fabsf(k->va) > mu(skate_coping_slide_mu()) && fabsf(k->along) < v.half - 3.0f) {      /* hardly over it, and fast along it: it sits on the lip */
+                const float s = k->va > 0 ? 1.0f : -1.0f, y = v.foot + v.r; for (int e = 0; e < 2; e++) { float *q = e ? k->b : k->a; const float u = (e ? s : -s) * (v.half - 0.5f); q[0] = v.x + v.ax * u; q[1] = y; q[2] = v.z + v.az * u; }
+                k->at = k->along * s + v.half - 0.5f; k->side = s * (v.nx * -v.az + v.nz * v.ax) > 0 ? 1.0f : -1.0f; k->v = fabsf(k->va); k->head = way_of(v.ax * s, v.az * s); k->grind = 1; k->metres = 0; k->vert = 0; k->flipped = 0; k->grinds++; k->did |= 8; k->heard |= SKATE_HEARD_GRIND; line_add(k, SKATE_GRIND, now); return grind_tick(k, p, 0, now) ? 2 : 1;
+            }
+            if (nearly) { k->vs *= 0.7f; k->sketchy = skate_sketchy_ticks(); k->heard |= SKATE_HEARD_SKETCHY; } k->flipped = 0; k->heard |= SKATE_HEARD_LAND; if (k->lines && !k->done) line_end(k, nearly, now);
+        }
+    }
+    /* the ends of it: low down you ride off it; higher up there is no leaving it that way */
+    if (fabsf(k->along) > v.half - 0.5f) {
+        if (!k->vair && k->arc < 0.55f) { const float in = k->vs * cosf(k->arc); p->vx = v.ax * k->va - v.nx * in; p->vz = v.az * k->va - v.nz * in; p->vy = k->vs * sinf(k->arc); k->head = way_of(p->vx, p->vz); k->v = sqrtf(p->vx * p->vx + p->vz * p->vz); k->vert = 0; k->air = 1; k->popped = k->ramp = 0; p->on_ground = 0; return 1; }
+        k->along = k->along > 0 ? v.half - 0.5f : 0.5f - v.half; k->va *= -0.35f;
+    }
+    k->v = sqrtf(k->va * k->va + k->vs * k->vs); p->on_ground = 1; p->vy = 0;
+    if (!k->vair && k->arc <= 0) {      /* down on the flat, and away */
+        const float d = v.r + 0.35f - k->arc * v.r; p->x = v.x + v.nx * d + v.ax * k->along; p->z = v.z + v.nz * d + v.az * k->along; p->y = v.foot + 0.02f; p->vx = v.ax * k->va - v.nx * k->vs; p->vz = v.az * k->va - v.nz * k->vs; p->x -= p->vx; p->z -= p->vz; p->vy = -0.02f;      /* (the tick moves him yet) */ k->head = way_of(p->vx, p->vz); k->v = sqrtf(p->vx * p->vx + p->vz * p->vz); k->vert = 0; k->arc = 0; k->climb = 0; return 1;
+    }
+    const float d = k->vair ? 0.05f : v.r * (1.0f - sinf(k->arc)) + 0.05f; p->x = v.x + v.nx * d + v.ax * k->along; p->z = v.z + v.nz * d + v.az * k->along; p->y = v.foot + (k->vair ? v.r + k->over : v.r * (1.0f - cosf(k->arc)));
+    p->vx = v.ax * k->va; p->vz = v.az * k->va; k->head = way_of(-v.nx, -v.nz); return 2;
+}
+
 int bigo_skate_body(PlayerState *p, unsigned now) {
     if (!g_run || !g_under || !g_edge || p->id != 0) return 0;
     BigoSkate *k = &g_run->skate; if (!k->on) return 0;
     if (p->in_vehicle || p->state != STATE_ALIVE || p->swims == 2) { bigo_skate_off(g_run, p); return 0; }
     const int jump_now = p->in_jump && !k->jump_was; k->jump_was = p->in_jump; if (k->again) k->again--;
     /* the jump key goes off when you let go of it. Pressed on the ground, that is: in the air it is a flip, at once */
-    const int firm = k->grind || (p->on_ground && !(k->air && p->vy > 0)), let_go = k->wind && !p->in_jump; if (k->wind && p->in_jump && k->wind < skate_wind_ticks()) k->wind++; else if (firm && jump_now) k->wind = 1;
+    const int firm = k->grind || (k->vert ? !k->vair : p->on_ground && !(k->air && p->vy > 0)), let_go = k->wind && !p->in_jump; if (k->wind && p->in_jump && k->wind < skate_wind_ticks()) k->wind++; else if (firm && jump_now) k->wind = 1;
     /* the push button. In the air it was a flip, and it is none of a push's until it has been let go of */
     if (!k->foot) k->foot_on = 0; else if (!k->foot_was && firm && !k->grind) { k->foot_on = 1; k->foot_next = skate_push_ms() / TICK_MS; } k->foot_was = k->foot; if (!firm || k->grind) k->foot_next = 0;
     const float moved = fabsf(p->y - k->y);
-    if (moved > 40.0f) { k->grind = 0; k->climb = 0; }      /* somebody put us somewhere else */
+    if (moved > 40.0f) { k->grind = k->vert = k->vair = 0; k->climb = 0; }      /* somebody put us somewhere else */
     if (k->grind) { const float ex = p->x - k->a[0], ez = p->z - k->a[2], l = edge_len(k); if (ex * ex + ez * ez > (l + 9.0f) * (l + 9.0f)) k->grind = 0; }
     if (k->grind && grind_tick(k, p, let_go, now)) { k->y = p->y; k->want_flip = 0; k->sx = p->vx; k->sz = p->vz; return 2; }
+    if (k->vert) { const int is = vert_tick(k, p, jump_now, let_go, now); if (is) { k->y = p->y; if (let_go) k->wind = 0; k->want_flip = 0; k->sx = p->vx; k->sz = p->vz; return is; } }
     if (!k->grind) {
         if (p->on_ground && !(k->air && p->vy > 0)) { k->climb = k->air ? 0 : 0.5f * k->climb + 0.5f * (p->y - k->y); k->y = p->y; roll_tick(k, p, let_go, now); }
         else {
@@ -211,5 +274,6 @@ int bigo_skate_body(PlayerState *p, unsigned now) {
         }
     }
     if (let_go) k->wind = 0;
+    if (!k->grind && vert_in(k, p, now)) { k->want_flip = 0; const int is = vert_tick(k, p, 0, 0, now); k->y = p->y; k->sx = p->vx; k->sz = p->vz; return is ? is : 1; }
     k->want_flip = 0; k->sx = p->vx; k->sz = p->vz; return 1;
 }

@@ -44,6 +44,11 @@ const BigoIsle *bigo_isle_near(const BigoCity *c, float x, float z);
 /* the one you stand on at (x, z): its dry land, or its jetty */
 const BigoIsle *bigo_isle_on(const BigoCity *c, float x, float z);
 /* the cell (x, z) is in; for a < 0 there is only the park */
+/* the walls round the skate park: quarters of a circle, straight up at the top. (x, z) the middle of that top line, (nx, nz) the way one comes down off it,
+ * (ax, az) along it; half: half as long; r; foot: the height of the flat; deep: of the platform behind */
+typedef struct { float x, z, nx, nz, ax, az, half, r, foot, deep; int paint; } BigoVert;
+int  bigo_isle_verts(const BigoIsle *q);
+int  bigo_isle_vert(const BigoIsle *q, int k, BigoVert *out);
 void bigo_isle_cell(const BigoCity *c, float x, float z, int *a, int *b);
 /* how high the ground is there, of whatever island that is: the sea's bed where there is none */
 float bigo_isle_land(const BigoCity *c, float x, float z);
