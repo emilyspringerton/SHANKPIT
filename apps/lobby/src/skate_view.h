@@ -134,7 +134,7 @@ static void skate_hud(const PlayerState *p, int touch) {
     if (how) { const float z = gh_fit(b, how == 2 ? 3.0f : 2.6f, 760), w = gh_text_w(b, z); gh_rect(640 - w * 0.5f - 14, 592, w + 28, 38, 0.06f, 0.05f, 0.04f, 0.50f * fade); gh_text(b, 640 - w * 0.5f, 604, z, how == 3 ? 0.95f : how == 2 ? 1.0f : 0.98f, how == 3 ? 0.45f : how == 2 ? 0.80f : 0.95f, how == 3 ? 0.35f : how == 2 ? 0.38f : 0.88f); }
     if (!touch) {      /* what you have not done yet, and how to get off it */
         const int pad = pad_menu_kind() != 0; CovHint h[3]; int n = 0;
-        if (!(k->did & 1)) h[n++] = (CovHint){ pad ? "STICK" : "W", skate_hint(0) }; else if (!(k->did & 2)) h[n++] = (CovHint){ pad ? pad_sign(0) : "SPACE", skate_hint(1) }; else if (!(k->did & 4)) h[n++] = (CovHint){ pad ? pad_sign(0) : "SPACE", skate_hint(2) }; else if (!(k->did & 8)) h[n++] = (CovHint){ pad ? "STICK" : "A D", skate_hint(3) }; else if (!(k->did & 16)) h[n++] = (CovHint){ pad ? "STICK" : "S + A D", skate_hint(4) };
+        if (!(k->did & 1)) h[n++] = (CovHint){ pad ? "STICK" : "W", skate_hint(0) }; else if (!(k->did & 32)) h[n++] = (CovHint){ pad ? pad_sign(2) : "CLICK", skate_hint(5) }; else if (!(k->did & 2)) h[n++] = (CovHint){ pad ? pad_sign(0) : "SPACE", skate_hint(1) }; else if (!(k->did & 4)) h[n++] = (CovHint){ pad ? pad_sign(0) : "SPACE", skate_hint(2) }; else if (!(k->did & 8)) h[n++] = (CovHint){ pad ? "STICK" : "A D", skate_hint(3) }; else if (!(k->did & 16)) h[n++] = (CovHint){ pad ? "STICK" : "S + A D", skate_hint(4) };
         if (n) { h[n++] = (CovHint){ pad ? pad_sign(10) : "H", "STEP OFF" }; cov_hints(h, n, g_bigo.isles.at && SDL_GetTicks() - g_bigo.isles.at_ms < 3500u ? 505.0f : 560.0f); }
     }
     gh_end();

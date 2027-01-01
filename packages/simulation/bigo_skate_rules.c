@@ -11,6 +11,9 @@ int skate_push_ms();
 int skate_kick_ms();
 int skate_shove_pm(int);
 int skate_push_from_pct();
+int skate_along_pct();
+int skate_foot_pct();
+int skate_push_soon_ms();
 int skate_drag_pt(int);
 int skate_brake_pt();
 int skate_hill_mu();
@@ -116,6 +119,18 @@ int skate_shove_pm(int pm __attribute__((unused))) {
 
 int skate_push_from_pct(void) {
     return 94;
+}
+
+int skate_along_pct(void) {
+    return 70;
+}
+
+int skate_foot_pct(void) {
+    return 182;
+}
+
+int skate_push_soon_ms(void) {
+    return 600;
 }
 
 int skate_drag_pt(int on __attribute__((unused))) {
@@ -327,7 +342,7 @@ char * skate_word(int k __attribute__((unused))) {
 }
 
 int skate_hints(void) {
-    return 5;
+    return 6;
 }
 
 char * skate_hint(int k __attribute__((unused))) {
@@ -346,7 +361,11 @@ char * skate_hint(int k __attribute__((unused))) {
     if ((k == 4)) {
     return "PULL BACK IN A TURN: POWER SLIDE";
     } else {
+    if ((k == 5)) {
+    return "PUSH HARDER";
+    } else {
     return "";
+    }
     }
     }
     }

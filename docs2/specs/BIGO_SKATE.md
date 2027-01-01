@@ -17,7 +17,8 @@ Three tricks and no more: **ollie, kickflip, grind**. No score, no combos to lea
 | | Keys | Controller |
 |---|---|---|
 | on and off it | H | RB |
-| push | W | stick up |
+| push along | W: to 70% of what the ground lets you | stick up |
+| **push** | a click on the ground: a push each, or hold it | X, or the right trigger |
 | a foot on the ground | S | stick down |
 | steer | A D, or look where you want to go | stick |
 | **ollie** | SPACE: it goes when you let go. Hold it to wind up, and it is higher (up to 0.7 s) | A |
@@ -39,8 +40,10 @@ is as it was: in the test 1,500 random ticks on foot end in the same spot with t
 
 - **Rolling.** A heading and a speed. What it stands on says how fast pushing gets you (sand, grass, rock, path, concrete) and what it costs to roll. Hills pull.
   It turns slower the faster it goes, and a wall ends it with a bump.
-- **Pushing.** A push is a kick of 450 ms, every 740 ms: the foot goes down ahead, sweeps back, comes up. Only the sweep gives speed, so you go in steps: four to
-  get going on concrete, two and a half seconds. At the speed the ground allows nobody kicks.
+- **Pushing.** A push is a kick of 450 ms, every 740 ms: the foot goes down ahead, sweeps back, comes up. Only the sweep gives speed, so you go in steps: W takes
+  four of them to an easy pace. The push button (as in the SKATE games: the founder brought notes on them) gives 1.8 times as much: three and you are flat out.
+  Pressed again in time the next comes after 600 ms; held, every 740. It is the kickflip's button, and a press in the air is never a push, also not held down to the ground.
+  Within 6% of the speed the ground allows, or over it, nobody kicks. Faster than that is for hills, banks and the bowl (up to 1.9 a tick; concrete allows 1.18).
 - **The jump key** goes off when you let go. A tap is 5.7 units high, all the way wound up is 10.1. Wound up and over the end of something, you have 9 ticks to let go.
 - **The air.** The slope it left from is the way it flies, so a bank at speed throws you. Popping off a ramp adds the two, up to a limit. Leaving the ground while going up
   0.08 a tick or more is leaving a ramp: gravity is 35 then and not 50, until you are down.

@@ -4,6 +4,7 @@
  * implementation is limited no ollie or grinding yet", "ollie grind kickflip is enough". GF's board (gf/tools/skater.py) is what this one looks like; GF's
  * shark only looks as if he rode it, and walks. Here the board is what moves you:
  *   PUSH      W, and it rolls on. S is a foot on the ground. A and D steer, as they steer a car: the board goes where its nose points
+ *             The push button (a click, a controller's X; in the air it is the kickflip): a push each, and only that gets you flat out
  *   HILLS     it runs down them and slows up them; off the end of a ramp you fly the way you were going
  *   OLLIE     the jump key, when you let go of it. Held, you wind up, and it is a higher one
  *   KICKFLIP  the jump key again in the air, or a click
@@ -33,6 +34,8 @@ typedef struct {
     int wind;                                  /* ticks the jump key has been down, on the ground (0: it is not) */
     int slide; float slip;                     /* ticks into a power slide (0: none); how far round from the way it goes its nose is, degrees */
     float sx, sz, y, climb;                    /* the way we sent it last tick; how high it was then, and how much that was up */
+    int foot, foot_was, foot_on, foot_next;    /* the host: the push button is down. It was; it went down on the ground; and a press that waits for its push, ticks */
+    int strong;                                /* this push is the button's */
     int push, kick;                            /* ticks into a push (0: none); the foot is off the board */
     int flip, flipped;                         /* ticks into a kickflip (0: none); how many since you left the ground */
     int want_flip;                             /* the host: a click */
@@ -42,7 +45,7 @@ typedef struct {
     unsigned line_ms, done_ms; int done;       /* since when; and it has been landed (1), or nearly (2), then */
     int ollies, flips, grinds, best_cm;        /* kept: how often, and the longest grind, hundredths of a metre */
     int landed;                                /* for the mode: how many tricks that was; it sets it back to 0 */
-    int did;                                   /* bits: you have pushed, popped, flipped, ground, slid. What is not done yet is still explained */
+    int did;                                   /* bits: you have pushed, popped, flipped, ground, slid, pushed with the button. What is not done yet is still explained */
     int heard; unsigned on_ms;
 } BigoSkate;
 

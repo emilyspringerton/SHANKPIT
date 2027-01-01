@@ -23309,7 +23309,7 @@ int main(int argc, char* argv[]) {
                 }
                 if (g_bigo_active && g_bigo.story.on && !sc && g_bigo.story.at != BIGO_AT_NOWHERE) ability = 0;       /* E is the bed's here, or the counter's */
                 if (cozy_on() && !g_tape.on) {      /* SNUGPIT: hands, not weapons. (E and Q are keys of its own: cozy_host.h) */
-                    { static int held; if (shoot && !held && g_bigo.skate.on && g_bigo.skate.air) g_bigo.skate.want_flip = 1; held = shoot; }      /* on the board a click is a kickflip */
+                    { static int held; if (shoot && !held && g_bigo.skate.on && g_bigo.skate.air) g_bigo.skate.want_flip = 1; held = shoot; g_bigo.skate.foot = g_bigo.skate.on && (shoot || reload); }      /* on the board a click is a kickflip in the air, and a push on the ground. So is a controller's X */
                     shoot = secondary = ability = reload = pheromone = 0; if (g_bigo.cozy.asleep_ms) { fwd = str = 0; jump = crouch = 0; }
                 } else if (g_bigo_active) {   /* E with the knife or the hammer raises your horde here (not the storm charges, not the mini tower) */
                     static int held = 0; if (!sc && g_bigo.isles.on_x) { if (ability && !held) bigo_treasure_use(&g_bigo, &local_state, SDL_GetTicks()); held = ability; ability = 0; }      /* on an X E digs */

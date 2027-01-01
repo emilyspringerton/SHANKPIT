@@ -1,5 +1,7 @@
 ## 2027-01-01
 
+- feat(bigo): **the skateboard has a push button**, as in the SKATE games (founder brought notes on theirs). A click, or a controller's X, pushes on the ground and is still the kickflip in the air. Three
+  pushes and you are flat out; W alone takes you to 70% of that. At full speed or over it nobody kicks: faster is for hills. `make test-bigo-skate`; the click seen in the Linux client, no controller tried.
 - feat(bigo): **a skate park island, and a better board.** Founder, having ridden it: "it doesn't jump right away. It does a wind up", "if we're jumping off of a ramp, we can lower the gravity
   a bit", "the same physics as a handbrake ... a power slide", "can we add push animations", "it looks like he's accelerating via pushing", "fuck it make an entire skatepark island in the
   middle", "make sure there is a terrain based bowl to scate in that reminds me of the cove".

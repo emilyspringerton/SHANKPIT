@@ -9,7 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 
-int skate_top_mu(int); int skate_push_mu(int); int skate_push_ms(void); int skate_kick_ms(void); int skate_shove_pm(int); int skate_push_from_pct(void); int skate_drag_pt(int); int skate_brake_pt(void); int skate_hill_mu(void); int skate_most_mu(void); int skate_turn_cdeg(int); int skate_air_turn_cdeg(void);
+int skate_top_mu(int); int skate_push_mu(int); int skate_push_ms(void); int skate_kick_ms(void); int skate_shove_pm(int); int skate_push_from_pct(void); int skate_along_pct(void); int skate_foot_pct(void); int skate_push_soon_ms(void); int skate_drag_pt(int); int skate_brake_pt(void); int skate_hill_mu(void); int skate_most_mu(void); int skate_turn_cdeg(int); int skate_air_turn_cdeg(void);
 int skate_pop_mu(void); int skate_pop_most_mu(void); int skate_wind_ticks(void); int skate_wind_mu(int); int skate_late_ticks(void); int skate_ramp_drop_mu(void);  int skate_drop_mu(void); int skate_lip_mu(void); int skate_flip_ticks(void); int skate_flip_safe_pct(void); int skate_askew_deg(void); int skate_sketchy_pct(void); int skate_sketchy_ticks(void); int skate_bump_mu(void);
 int skate_slide_from_mu(void); int skate_slide_least_mu(void); int skate_slide_deg(void); int skate_slide_swing_cdeg(void); int skate_slide_bend_cdeg(void); int skate_slide_drag_pt(void); int skate_slide_grip_pct(void);
 int skate_edge_reach_cu(void); int skate_edge_deg(void); int skate_edge_long_cu(void); int skate_edge_drop_cu(void); int skate_grind_drag_pt(void); int skate_grind_least_mu(void); int skate_grind_again_ticks(void); int skate_hop_mu(void); char *skate_word(int);
@@ -66,7 +66,7 @@ int bigo_skate_says(const BigoSkate *k, unsigned now, char *out, int size, float
 /* ---- on and off ------------------------------------------------------------------------------------------------------------------------------- */
 void bigo_skate_off(void *run, PlayerState *p) {
     BigoSkate *k = &((BigoRun *)run)->skate; if (!k->on) return;
-    k->on = k->grind = k->air = k->flip = k->push = k->kick = k->sketchy = k->wind = k->slide = 0; k->slip = 0; k->heard |= SKATE_HEARD_OFF; line_end(k, 1, ((BigoRun *)run)->now_ms); if (k->done == 2) k->lines = 0; if (p) p->rides = 0;
+    k->on = k->grind = k->air = k->flip = k->push = k->kick = k->sketchy = k->wind = k->slide = k->foot = k->foot_was = k->foot_on = k->foot_next = 0; k->slip = 0; k->heard |= SKATE_HEARD_OFF; line_end(k, 1, ((BigoRun *)run)->now_ms); if (k->done == 2) k->lines = 0; if (p) p->rides = 0;
 }
 int bigo_skate_toggle(void *run, PlayerState *p, unsigned now) {
     BigoSkate *k = &((BigoRun *)run)->skate; if (k->on) { bigo_skate_off(run, p); return 0; }
@@ -157,9 +157,11 @@ static void roll_tick(BigoSkate *k, PlayerState *p, int let_go, unsigned now) {
     /* a foot on the ground: to push, or to stop. It is the sweep that gives you speed */
     const float top = mu(skate_top_mu(k->ground)); const int ticks = skate_push_ms() / TICK_MS, down = skate_kick_ms() / TICK_MS;
     if (k->sketchy) k->sketchy--;
-    if (fwd > 0.1f && !k->sketchy && !k->push && k->wind < 8 && k->v < top * 0.01f * (float)skate_push_from_pct()) { k->push = 1; k->did |= 1; k->heard |= SKATE_HEARD_PUSH; }
+    const int may = !k->sketchy && !k->slide && k->wind < 8 && fwd > -0.1f && !p->crouching && k->v < top * 0.01f * (float)skate_push_from_pct(), foot = may && (k->foot_on || k->foot_next);
+    if (foot ? !k->push || (k->foot_next && k->push > skate_push_soon_ms() / TICK_MS) : may && fwd > 0.1f && !k->push && k->v < top * 0.01f * (float)skate_along_pct()) { k->push = 1; k->strong = foot; k->foot_next = 0; k->did |= foot ? 33 : 1; k->heard |= SKATE_HEARD_PUSH; }
+    if (k->foot_next) k->foot_next--;
     k->kick = k->push > 0 && k->push <= down;
-    if (k->kick && fwd > 0.1f && k->v < top) { const int hard = k->v < 0.35f && (k->ground <= SKATE_ON_GRASS || k->tilt > 0.05f); k->v = fminf(top, k->v + mu(skate_push_mu(k->ground)) * 0.001f * (float)skate_shove_pm(1000 * k->push / down) * fwd * (hard ? 1.5f : 1.0f)); }
+    if (k->kick && (k->strong || fwd > 0.1f) && k->v < top) { const int hard = k->v < 0.35f && (k->ground <= SKATE_ON_GRASS || k->tilt > 0.05f); k->v = fminf(top, k->v + mu(skate_push_mu(k->ground)) * 0.001f * (float)skate_shove_pm(1000 * k->push / down) * (k->strong ? 0.01f * (float)skate_foot_pct() : fwd) * (hard ? 1.5f : 1.0f)); }
     if (k->push && ++k->push > ticks) k->push = 0;
     if (!k->slide && (fwd < -0.1f || p->crouching)) { const float b = pt(skate_brake_pt()), less = fabsf(k->v) * b + 0.006f; k->v = fabsf(k->v) <= less ? 0 : k->v - (k->v > 0 ? less : -less); k->push = k->kick = 0; }
     if (fwd < -0.1f && fabsf(k->v) < 0.012f && fabsf(k->tilt) < 0.2f) k->v = -0.10f;      /* and out of a corner backwards */
@@ -194,6 +196,8 @@ int bigo_skate_body(PlayerState *p, unsigned now) {
     const int jump_now = p->in_jump && !k->jump_was; k->jump_was = p->in_jump; if (k->again) k->again--;
     /* the jump key goes off when you let go of it. Pressed on the ground, that is: in the air it is a flip, at once */
     const int firm = k->grind || (p->on_ground && !(k->air && p->vy > 0)), let_go = k->wind && !p->in_jump; if (k->wind && p->in_jump && k->wind < skate_wind_ticks()) k->wind++; else if (firm && jump_now) k->wind = 1;
+    /* the push button. In the air it was a flip, and it is none of a push's until it has been let go of */
+    if (!k->foot) k->foot_on = 0; else if (!k->foot_was && firm && !k->grind) { k->foot_on = 1; k->foot_next = skate_push_ms() / TICK_MS; } k->foot_was = k->foot; if (!firm || k->grind) k->foot_next = 0;
     const float moved = fabsf(p->y - k->y);
     if (moved > 40.0f) { k->grind = 0; k->climb = 0; }      /* somebody put us somewhere else */
     if (k->grind) { const float ex = p->x - k->a[0], ez = p->z - k->a[2], l = edge_len(k); if (ex * ex + ez * ez > (l + 9.0f) * (l + 9.0f)) k->grind = 0; }

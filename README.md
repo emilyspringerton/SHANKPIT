@@ -240,7 +240,7 @@ The haven isle off STORY's city with five neighbours, a garden and nobody bad on
 - Six things to build with the neighbours, from a string of lanterns to a balloon. Nothing can be lost and nobody can be hurt.
 - **The neighbours have lives of their own**: needs, work, news that grows as it is told, crazes and tunes that go round, friendships that differ from game to
   game. Talk with E, answer with 1 2 3; one of them may come along with you. No scripts: seven small rules, `packages/simulation/bigo_cozy_folk.c`.
-- **A skateboard** (since 2027-01-01): H gets you on it. W pushes, SPACE ollies (hold it to wind up), SPACE again in the air is a kickflip, S in a turn is a power slide, and coming down along an
+- **A skateboard** (since 2027-01-01): H gets you on it. W pushes along, a click (a controller's X) pushes hard, SPACE ollies (hold it to wind up), SPACE again in the air is a kickflip, S in a turn is a power slide, and coming down along an
   edge is a grind. There is a **skate park island** in the strait, with a bowl made of ground (it is in ARCADE and STORY too, without the board). Real physics, three tricks, no score. `packages/simulation/bigo_skate.c`, `make test-bigo-skate`, `docs2/specs/BIGO_SKATE.md`. Seen in the Linux client
   by script; nobody has played it by hand or listened to it yet.
 - E does what the prompt says, Q the other thing, B the bag. Saved in `var/bigo_cozy.txt`.

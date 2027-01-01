@@ -89,6 +89,7 @@ static int cozy_key(SDL_Keycode k) {
         BigoSkate *q = &g_bigo.skate; PlayerState *hero = &local_state.players[0];
         if (k == SDLK_h) { if (g_bigo.cozy.asleep_ms || g_bigo.phase != BIGO_PHASE_PLAY) return 1; g_bigo.cozy.sitting = 0; const int is = bigo_skate_toggle(&g_bigo, hero, now); if (is < 0 && hero->swims == 2) bigo_run_toast(&g_bigo, now, skate_word(7)); return 1; }
         if (q->on && q->air && (k == SDLK_q || k == SDLK_3)) { q->want_flip = 1; return 1; }
+        if (q->on && k == SDLK_3 && fabsf(q->v) > 0.1f) return 1;      /* (X rolling along is a push, and not the third thing one could say) */
     }
     if (k == SDLK_e) { g_story_e = 1; bigo_cozy_use(&g_bigo, &local_state, now); return 1; }
     if (k == SDLK_q) { bigo_cozy_kind(&g_bigo, &local_state, now); return 1; }
