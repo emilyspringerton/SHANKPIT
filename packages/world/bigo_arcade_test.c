@@ -13,7 +13,7 @@
 #include <stdio.h>
 
 int g_shankpit_is_server = 0, g_story_cutscene_done = 0, g_story_outro_requested = 0;
-int story_city(void); int bigo_shop_style(int); int bigo_arcade_near(int, int); int bigo_arcade_game(int, int, int, int);
+int story_city(void); int bigo_kinds(void); int bigo_shop_style(int); int bigo_arcade_near(int, int); int bigo_arcade_game(int, int, int, int);
 static int g_fail, g_checks;
 #define CHECK(c, ...) do { g_checks++; if (!(c)) { printf("FAIL %s:%d  ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); g_fail++; } } while (0)
 static BigoCity C; static CustomLevelData L;

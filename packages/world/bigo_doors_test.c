@@ -11,6 +11,7 @@
 #include "bigo_lots.h"
 #include "../simulation/bigo_run.h"
 #include <stdio.h>
+int bigo_kinds(void);      /* bigo_city_rules.c */
 
 int g_shankpit_is_server = 0, g_story_cutscene_done = 0, g_story_outro_requested = 0;
 int story_city(void); int bigo_shop_style(int);
