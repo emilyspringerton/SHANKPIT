@@ -729,6 +729,20 @@ static void body_once(int body, const Build *b, const BigoBodyPose *p, const Leg
         glPushMatrix(); glRotatef(-(b->lean * (0.6f + 0.4f * pace) + idle * 1.5f), 1, 0, 0); glTranslatef(0, -b->hip, 0);
         arm_to(b, -1, far_, b->hip); arm_to(b, 1, near_, b->hip);
         glPopMatrix();
+    } else if (body == BIGO_BODY_CITIZEN && p->holds >= BIGO_HOLDS_TRAY && !p->dead && p->cower <= 0) {      /* a tray before them; a bowl, and a spoon between it and the mouth; a phone */
+        float hip = b->hip, up = hip + b->torso_h * 0.40f, mouth = hip + b->torso_h + 0.52f, bob = 0.03f * s * pace, beat = fmodf(t * 0.31f, 1.0f), k = beat < 0.34f ? 0 : beat < 0.48f ? (beat - 0.34f) / 0.14f : beat < 0.62f ? 1 : beat < 0.76f ? (0.76f - beat) / 0.14f : 0; k = k * k * (3.0f - 2.0f * k); unsigned dish = p->id % 4u;
+        static const float SOUP[4][3] = { { 0.86f, 0.62f, 0.24f }, { 0.74f, 0.24f, 0.13f }, { 0.44f, 0.60f, 0.22f }, { 0.93f, 0.82f, 0.50f } };
+        glPushMatrix(); glRotatef(-(b->lean * (0.6f + 0.4f * pace) + idle * 1.5f + 9.0f * pace * pace), 1, 0, 0); glTranslatef(0, -hip, 0);
+        if (p->holds == BIGO_HOLDS_TRAY) {
+            const float l_[3] = { 0.72f, up + bob, 1.02f }, r_[3] = { -0.72f, up + bob, 1.02f }; arm_to(b, 1, l_, hip); arm_to(b, -1, r_, hip);
+            box(0, up + 0.10f + bob, 1.20f, 1.70f, 0.07f, 1.10f, 0.62f, 0.34f, 0.18f); box(-0.25f, up + 0.28f + bob, 1.22f, 0.66f, 0.28f, 0.66f, 0.95f, 0.94f, 0.90f); box(-0.25f, up + 0.43f + bob, 1.22f, 0.54f, 0.04f, 0.54f, SOUP[dish][0], SOUP[dish][1], SOUP[dish][2]); box(0.48f, up + 0.33f + bob, 1.05f, 0.28f, 0.40f, 0.28f, 0.30f, 0.56f, 0.72f); box(0.44f, up + 0.16f + bob, 1.48f, 0.40f, 0.06f, 0.26f, 0.96f, 0.95f, 0.90f);
+        } else if (p->holds == BIGO_HOLDS_FOOD) {
+            const float l_[3] = { 0.34f, up - 0.02f, 0.92f }, r_[3] = { -0.10f + 0.02f * k, up + 0.34f + (mouth - up - 0.52f) * k, 1.02f - 0.30f * k }; arm_to(b, 1, l_, hip); arm_to(b, -1, r_, hip);
+            box(0.06f, up + 0.14f, 1.02f, 0.72f, 0.30f, 0.72f, 0.95f, 0.94f, 0.90f); box(0.06f, up + 0.30f, 1.02f, 0.60f, 0.04f, 0.60f, SOUP[dish][0], SOUP[dish][1], SOUP[dish][2]); box(r_[0] + 0.05f, r_[1] + 0.02f, r_[2] - 0.20f, 0.07f, 0.07f, 0.46f, 0.80f, 0.82f, 0.86f); if (k > 0.05f) box(r_[0] + 0.05f, r_[1] + 0.06f, r_[2] - 0.42f, 0.16f, 0.08f, 0.16f, SOUP[dish][0], SOUP[dish][1], SOUP[dish][2]);
+        } else {
+            const float r_[3] = { -0.16f, up + 0.66f, 0.98f }; arm_to(b, -1, r_, hip); box(r_[0], r_[1] + 0.28f, r_[2], 0.34f, 0.62f, 0.07f, 0.05f, 0.05f, 0.07f); lit(r_[0], r_[1] + 0.29f, r_[2] - 0.045f, 0.28f, 0.52f, 0.02f, 0.62f, 0.80f, 1.0f);
+        }
+        glPopMatrix(); if (p->holds == BIGO_HOLDS_PHONE) arm(body, b, p, 1, al, el);
     } else if (p->hands && !p->dead) {                                         /* each where it has something to hold; one that has nothing hangs */
         float hip = b->hip - (p->fold > 0 ? 0.0f : p->drop > b->hip - 0.5f ? b->hip - 0.5f : p->drop);
         glPushMatrix(); if (p->roll != 0.0f) glRotatef(-p->roll, 0, 0, 1);

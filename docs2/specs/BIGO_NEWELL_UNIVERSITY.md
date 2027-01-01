@@ -67,10 +67,28 @@ to see somebody through, or not to.
 
 ## The people
 
-Forty at most, dealt out over 1,602 places to sit, stand or work by the hour: a lecture every hour from nine to five, lunch from a quarter to twelve, the library
+**Whoever fills a seat near you:** forty at most, dealt out over 1,602 places to sit, stand or work by the hour: a lecture every hour from nine to five, lunch from a quarter to twelve, the library
 and the lounge in the evening, hardly anybody at night but the guards. They are the city's own citizens (`bigo_people`), they walk by the floor
 plans, on stairs too, and two never take one chair. They run from the dead and from shots, are bitten, and get up again. The dead come after you
 through the doors and up the stairs: under half a minute from the lawn to the third floor of the Helix.
+
+**The students** (2027-01-01) are somebody, wherever you are. Founder: "can we add more students walking around the university? use MISHRI to add some
+humanness to them", "they should use the elevator, play games, eat etc just like the sims". 72 are enrolled, the same ones each time in the same city, each with a name,
+a subject and one of eight characters (keen, always at the machines, hungry, knows everybody, half asleep, looks at things, late, keeps to themselves).
+
+- **Six needs** grow by the minute: FOOD, FRIENDS, FUN, REST, WORK, WONDER. What they do next is whatever scores best for who they are, the hour and how far it is:
+  a lecture, studying, food, coffee, a game, a dance, a picture or a tank to look at, the shelves, a sofa, a friend, home.
+- **They go all the way there.** Out of the house, over the lawn, to the lifts: they wait at the gate, let the others out first, four fit in one, and it holds its doors for
+  them. One floor is mostly the stairs, and so is a lift that does not come. **You share them:** get in and it goes where you say too.
+- **Food is a queue, a tray and a seat.** Whoever serves takes them one at a time, you count as one in the line, and with no seat free they look for another.
+- **Friends:** who likes whom starts at a few and grows with talking, playing and eating together. Who likes you enough comes along. They say some eighty things in all.
+- **What makes them people** is after MISHRI, the founder's Minecraft bot (`HumannessLayer.ts`, `BehaviorOrchestrator.ts`), with its numbers where it has one: a moment before they start,
+  slower when tired; a stop for no reason; eyes that go to each other, to you, to nothing; a head that turns too far and comes back; six moods; on the phone now and
+  then. They wave at who they know, step to one side for each other, and cheer at the machines.
+- **Look at one from near by** and a card says who it is, what they are doing and with whom, how the six needs are, and what they say. A cloud over a head is what they have just thought of.
+- Needs, scores and friendship are after SNUGPIT's neighbours, and those are after GF's cozy game: both had this already, and nothing in them was changed.
+- A shot sends whoever is near running; they calm down. One who is killed is not seen again for hours. When you leave the block they stop, and when you come back (or have slept) everybody
+  is in the middle of something that suits the hour. Nobody appears or goes before your eyes: whoever is at the edge of the campus waits, on the phone, until you look away.
 
 ## How it is made
 
@@ -83,6 +101,8 @@ through the doors and up the stairs: under half a minute from the lawn to the th
   change storeys. `bigo_campus_nav.c`: 49,948 nodes, a field of distances to one of them, `bigo_campus_route`.
 - `packages/simulation/bigo_barista.{h,c}`, `apps/lobby/src/barista_mesh.c`, `barista_draw.h`: the robot; `barista` in `BigoRun`.
 - `packages/simulation/bigo_campus_life.{h,c}`: people, lifts, counters, gold; `campus` in `BigoRun`.
+- `packages/simulation/bigo_campus_minds.c`: the students; `bigo_campus_host.h` is what the two share. Numbers and words in PARENA: `bigo_campus_mind_rules.prn`,
+  `bigo_campus_mind_words.prn`. 0.3 ms a frame for all 72; ways are found one at a time, and only as far as they go (`bigo_campus_flow_to`).
 - `apps/lobby/src/campus_{art,mesh,front}.c`, `campus_draw.h`: 130,000 to 330,000 triangles in vertex buffers where there are any
   (`SHANKPIT_CAMPUS_ARRAYS=1` does without), the storey you are on and the ones beside it. **GEOMETRY: SIMPLE** draws only yours.
   `bigo_campus_draw.c`: the lift's panel, the counters. The black marble mirrors the storey you are on, the one over it and the helix (`cd_shine`): it needs
@@ -95,11 +115,14 @@ through the doors and up the stairs: under half a minute from the lawn to the th
 ## Checks
 
 `make test-bigo-campus` (418,451: every place to stand can be reached, level ground, room for the boxes in 480 cities, 39 ways walked with the real
-physics) and `make test-bigo-campus-life` (the hours, every lift to every storey, every counter, the gold, the robot barista, and that the dead find you in six places).
+physics) and `make test-bigo-campus-life` (the hours, every lift to every storey, every counter, the gold, the robot barista, and that the dead find you in six places;
+a whole day of the students, seven to midnight: everybody eats, everybody rides, nobody is stuck, no two on one chair; eight lifts shared with you; a shot; one hurt; you gone and back; a night slept through).
+`STUDENTS=1 bin/bigo_campus_life_test` is their day alone, `FOLLOW=3` prints one student's. `SHANKPIT_CAMPUS_WATCH="3;6;0,9"` with `SHANKPIT_BIGO_HOUR=12` stands you beside somebody who is eating, dancing, in a lift.
 To look at it: `SHANKPIT_CAMPUS_TOUR="u,v,y,yaw[,pitch];..."` puts you in one place after another (`SHANKPIT_CAMPUS_TOUR_MS` each),
 `SHANKPIT_CAMPUS_STATS=1` says what it drew.
 
 ## Not there
 
-The people at the university are not on a run's tape: in a recording you see the place, and people of its own in it. Nobody plays the machines with
-you. Nothing is taught that you can learn.
+The people at the university are not on a run's tape: in a recording you see the place, and people of its own in it. The students play the
+machines and dance, but not with you, and you cannot talk to them. Who likes whom is not saved with the game. They do not use the robot barista; whoever fills the other seats does.
+The card and what they say are in English only. Nothing is taught that you can learn.

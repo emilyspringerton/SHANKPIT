@@ -93,14 +93,15 @@ int bigo_campus_node(float u, float v, float y) {
     }
     return bd < 26.0f ? best : -1;
 }
-void bigo_campus_flow(CampusFlow *f, int target) {
+void bigo_campus_flow(CampusFlow *f, int target) { bigo_campus_flow_to(f, target, -1); }
+void bigo_campus_flow_to(CampusFlow *f, int target, int from) {
     static int *line; make();
     if (!f->dist || f->nodes != g_nodes) { free(f->dist); f->dist = malloc((size_t)g_nodes * sizeof *f->dist); f->nodes = g_nodes; }
     if (!line) line = malloc((size_t)g_nodes * sizeof *line);
     if (!f->dist || !line) { f->target = -1; return; }
-    memset(f->dist, 0xFF, (size_t)g_nodes * sizeof *f->dist); f->target = target; if (target < 0 || target >= g_nodes) return;
+    memset(f->dist, 0xFF, (size_t)g_nodes * sizeof *f->dist); f->target = target; f->part = 0; if (target < 0 || target >= g_nodes) return;
     int a = 0, b = 0, to[4]; line[b++] = target; f->dist[target] = 0;
-    while (a < b) { int n = line[a++], d = f->dist[n] + 1, k = next_to(n, to); if (d > 65000) break; while (k-- > 0) if (f->dist[to[k]] == 65535) { f->dist[to[k]] = (unsigned short)d; line[b++] = to[k]; } }      /* (stairs go both ways, so the wave may run backwards) */
+    while (a < b) { int n = line[a++], d = f->dist[n] + 1, k; if (n == from) { f->part = 1; break; } k = next_to(n, to); if (d > 65000) break; while (k-- > 0) if (f->dist[to[k]] == 65535) { f->dist[to[k]] = (unsigned short)d; line[b++] = to[k]; } }      /* (stairs go both ways, so the wave may run backwards) */
 }
 int bigo_campus_far(const CampusFlow *f, int n) { return f->dist && n >= 0 && n < f->nodes ? f->dist[n] : 65535; }
 int bigo_campus_next(const CampusFlow *f, int n) {
@@ -127,7 +128,7 @@ static int sealed(int h, int s, int i, int j) { for (int k = 0; k < CAMPUS_SEALS
 /* what stands between them hides him: what is tall whoever he is, what is low if he crouches */
 int bigo_campus_hides(float u0, float v0, float u1, float v1, float y, int low) {
     float l = hypotf(u1 - u0, v1 - v0); int n = (int)l + 1;
-    for (int k = 2; k < n; k++) { float t = (float)k / (float)n; int s, i, j, h = bigo_campus_in(u0 + (u1 - u0) * t, v0 + (v1 - v0) * t, y, &s, &i, &j); if (h < 0) continue; char c = bigo_campus_cell(h, s, i, j); if (c && (strchr("CMVHRaI", c) || (low && strchr("dkqtTxBKn", c)))) return 1; }
+    for (int k = 2; k < n; k++) { float t = (float)k / (float)n; int s, i, j, h = bigo_campus_in(u0 + (u1 - u0) * t, v0 + (v1 - v0) * t, y, &s, &i, &j); if (h < 0) continue; char c = bigo_campus_cell(h, s, i, j); if (c && (strchr("CMVHRaIm", c) || (low && strchr("dkqtTxBKn", c)))) return 1; }
     return 0;
 }
 int bigo_campus_looks(float u0, float v0, float u1, float v1, float y) {

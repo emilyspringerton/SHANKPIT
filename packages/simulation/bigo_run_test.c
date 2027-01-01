@@ -146,7 +146,7 @@ int main(void) {
         S.players[0].ammo[S.players[0].current_weapon]--; bigo_run_tick(&(r), &S, NULL, (ms) + 1u); } while (0)
     printf("== each weapon fires on its own ==\n");
     {
-        BigoRun W;
+        static BigoRun W;
         play_run(&W, 21u, t);
         W.part[BIGO_PART_LASER] = 5;   /* three beams */
         int a = zombie_at(20.0f, 0.0f, t), b = zombie_at(-25.0f, 0.0f, t), c = zombie_at(0.0f, 30.0f, t), d = zombie_at(0.0f, -60.0f, t);
@@ -156,7 +156,7 @@ int main(void) {
               "laser lv5: the three nearest, one beam each (%d %d %d / %d)", S.players[a].health, S.players[b].health,
               S.players[c].health, S.players[d].health);
 
-        BigoRun Q;   /* a railgun alone: a line of them, each taking less */
+        static BigoRun Q;   /* a railgun alone: a line of them, each taking less */
         play_run(&Q, 22u, t);
         Q.part[BIGO_PART_LASER] = 0; Q.part[BIGO_PART_RAIL] = 1;
         int r1 = zombie_at(30.0f, 0.0f, t), r2 = zombie_at(50.0f, 1.0f, t), r3 = zombie_at(70.0f, -1.0f, t), off = zombie_at(50.0f, 20.0f, t);
@@ -170,7 +170,7 @@ int main(void) {
         bigo_run_tick(&Q, &S, NULL, t + 4000);
         CHECK(Q.shots[BIGO_PART_RAIL] == 2, "... and again at 4 s");
 
-        BigoRun C;   /* a cannon alone: into the crowd, not the lone one */
+        static BigoRun C;   /* a cannon alone: into the crowd, not the lone one */
         play_run(&C, 23u, t);
         C.part[BIGO_PART_LASER] = 0; C.part[BIGO_PART_CANNON] = 1;
         int lone = zombie_at(15.0f, 0.0f, t), m1 = zombie_at(-60.0f, 0.0f, t), m2 = zombie_at(-62.0f, 3.0f, t), m3 = zombie_at(-70.0f, -4.0f, t);
@@ -183,7 +183,7 @@ int main(void) {
 
     printf("== the power-ups do what the cards say ==\n");
     {
-        BigoRun G;
+        static BigoRun G;
         play_run(&G, 31u, t);
         G.part[BIGO_PART_GENERATOR] = 2;   /* +24% */
         int z = zombie_at(20.0f, 0.0f, t);
@@ -191,7 +191,7 @@ int main(void) {
         bigo_run_tick(&G, &S, NULL, t + 1000);
         CHECK(1000 - S.players[z].health == 130, "Generator lv2: the laser hits 130 (%d)", 1000 - S.players[z].health);
 
-        BigoRun A;   /* Amplifier lv2: the laser's 1 s clock is 840 ms */
+        static BigoRun A;   /* Amplifier lv2: the laser's 1 s clock is 840 ms */
         play_run(&A, 32u, t);
         A.part[BIGO_PART_AMPLIFIER] = 2;
         z = zombie_at(20.0f, 0.0f, t);
@@ -199,7 +199,7 @@ int main(void) {
         for (unsigned ms = 0; ms <= 10000; ms += 10) bigo_run_tick(&A, &S, NULL, t + ms);
         CHECK(A.shots[BIGO_PART_LASER] == 11, "Amplifier lv2: 11 pulses in 10 s, not 10 (%d)", A.shots[BIGO_PART_LASER]);
 
-        BigoRun T;   /* Titanium Beam lv1: 110% reach, 121 m */
+        static BigoRun T;   /* Titanium Beam lv1: 110% reach, 121 m */
         play_run(&T, 33u, t);
         T.part[BIGO_PART_TITANIUM] = 1;
         z = zombie_at(118.0f, 0.0f, t);
@@ -207,7 +207,7 @@ int main(void) {
         bigo_run_tick(&T, &S, NULL, t + 1000);
         CHECK(S.players[z].health < 1000, "Titanium: a zombie 118 m out is in reach");
 
-        BigoRun B;   /* Bulwark lv2: 24% of a hit turned aside */
+        static BigoRun B;   /* Bulwark lv2: 24% of a hit turned aside */
         play_run(&B, 34u, t);
         B.part[BIGO_PART_BULWARK] = 2;
         S.players[0].health = 100; B.hero_hp_last = 100;
@@ -216,14 +216,14 @@ int main(void) {
         bigo_run_tick(&B, &S, NULL, t + 200);
         CHECK(S.players[0].health == 81, "Bulwark: a 25 hit costs 19 (%d)", 100 - S.players[0].health);
 
-        BigoRun M;   /* Mender lv3: 3 a second */
+        static BigoRun M;   /* Mender lv3: 3 a second */
         play_run(&M, 35u, t);
         M.part[BIGO_PART_MENDER] = 3;
         S.players[0].health = 50; M.hero_hp_last = 50;
         for (unsigned ms = 0; ms <= 5000; ms += 50) bigo_run_tick(&M, &S, NULL, t + ms);
         CHECK(S.players[0].health == 65, "Mender lv3: +15 in 5 s (%d)", S.players[0].health);
 
-        BigoRun K;   /* Cryo-Vent: what the laser hits walks slower */
+        static BigoRun K;   /* Cryo-Vent: what the laser hits walks slower */
         play_run(&K, 36u, t);
         K.part[BIGO_PART_CRYO] = 2;   /* 20% slower */
         z = zombie_at(40.0f, 0.0f, t);
@@ -234,7 +234,7 @@ int main(void) {
         bigo_run_tick(&K, &S, NULL, t + 1050);
         CHECK(fabsf((x0 - S.players[z].x) - 4.0f) < 0.01f, "Cryo-Vent lv2: 5 m walked, 4 m covered (%.2f)", (double)(x0 - S.players[z].x));
 
-        BigoRun Y;   /* Battery lv2 + Aether lv1: a shambler kill gives 1.5x Flow and 1.15x XP, the fractions carried */
+        static BigoRun Y;   /* Battery lv2 + Aether lv1: a shambler kill gives 1.5x Flow and 1.15x XP, the fractions carried */
         play_run(&Y, 37u, t);
         Y.part[BIGO_PART_BATTERY] = 2; Y.part[BIGO_PART_AETHER] = 1;
         for (int k = 0; k < 5; k++) {
@@ -248,7 +248,7 @@ int main(void) {
 
     printf("== the Clone Vat: a zombie of yours walks with you and bites ==\n");
     {
-        BigoRun V;
+        static BigoRun V;
         play_run(&V, 41u, t);
         V.part[BIGO_PART_LASER] = 0;   /* only the clone fights */
         V.part[BIGO_PART_CLONE_VAT] = 1;
@@ -271,7 +271,7 @@ int main(void) {
 
     printf("== the Crypt: the dead rise, yours; the horde bites back ==\n");
     {
-        BigoRun Y;
+        static BigoRun Y;
         play_run(&Y, 61u, t);
         Y.part[BIGO_PART_CRYPT] = 5;   /* 50%, ten at once */
         Y.xp = -1000000;                /* no level-up offers pausing the run mid-test */
@@ -295,7 +295,7 @@ int main(void) {
         for (int k = 0; k < BIGO_CLONES_MAX; k++) left += Y.clones[k].active;
         CHECK(left == 0, "the risen crumble after their time (%d left)", left);
 
-        BigoRun V;   /* a clone in a crowd is bitten down, and the vat grows it back */
+        static BigoRun V;   /* a clone in a crowd is bitten down, and the vat grows it back */
         play_run(&V, 62u, t);
         V.part[BIGO_PART_LASER] = 0; V.part[BIGO_PART_CLONE_VAT] = 1;
         bigo_run_tick(&V, &S, NULL, t + 10);
@@ -315,7 +315,7 @@ int main(void) {
     printf("== how you FIGHT ==\n");
     {
         PlayerState *h = &S.players[0];
-        BigoRun Q;   /* LAST ROUND */
+        static BigoRun Q;   /* LAST ROUND */
         play_run(&Q, 23u, t);
         h->current_weapon = WPN_MAGNUM; h->ammo[WPN_MAGNUM] = 3; h->yaw = 0.0f;   /* looking down -z */
         bigo_run_give(&Q, BIGO_CARD_LAST_ROUND);
@@ -327,7 +327,7 @@ int main(void) {
         CHECK(Q.shots[BIGO_SHOT_SHELL] == 1 && S.players[m1].health <= 740 && S.players[m2].health < 1000 && S.players[lone].health == 1000,
               "the last one is a shell, where you aim (%d %d, behind you %d)", S.players[m1].health, S.players[m2].health, S.players[lone].health);
 
-        BigoRun D;   /* DEADEYE */
+        static BigoRun D;   /* DEADEYE */
         play_run(&D, 24u, t);
         h->current_weapon = WPN_MAGNUM; h->ammo[WPN_MAGNUM] = 8; h->yaw = 0.0f; h->in_shoot = 0;
         bigo_run_give(&D, BIGO_CARD_DEADEYE);
@@ -359,7 +359,7 @@ int main(void) {
         h->vx = 0.0f; bigo_run_tick(&Q, &S, NULL, t + 1600);
         CHECK(S.players[m1].health == 760, "...and speaks when you stand");
 
-        BigoRun K;   /* SHARK */
+        static BigoRun K;   /* SHARK */
         play_run(&K, 25u, t);
         bigo_run_give(&K, BIGO_CARD_SHARK);
         CHECK(!K.have[BIGO_CARD_DEADEYE] && bigo_run_fight_card(&K) == BIGO_CARD_SHARK, "holding it");
@@ -374,7 +374,7 @@ int main(void) {
         bigo_run_give(&K, BIGO_CARD_BUTCHER);
         CHECK(!K.have[BIGO_CARD_SHARK], "you fight one way at a time: the new one replaces it");
 
-        BigoRun B;   /* BUTCHER */
+        static BigoRun B;   /* BUTCHER */
         play_run(&B, 26u, t);
         bigo_run_give(&B, BIGO_CARD_BUTCHER);
         h->health = 50; h->current_weapon = WPN_MAGNUM; h->ammo[WPN_MAGNUM] = 1; h->reload_timer = 20;
@@ -394,7 +394,7 @@ int main(void) {
     printf("== how you SURVIVE ==\n");
     {
         PlayerState *h = &S.players[0];
-        BigoRun B;   /* BORROWED TIME */
+        static BigoRun B;   /* BORROWED TIME */
         for (int win = 1; win >= 0; win--) {
             play_run(&B, 31u, t);
             h->in_shoot = 0;
@@ -419,7 +419,7 @@ int main(void) {
             }
         }
 
-        BigoRun K;   /* BREAKER */
+        static BigoRun K;   /* BREAKER */
         play_run(&K, 32u, t);
         h->in_shoot = 0; h->shield = 40;
         bigo_run_give(&K, BIGO_CARD_BREAKER);
@@ -435,7 +435,7 @@ int main(void) {
         bigo_run_tick(&K, &S, NULL, t + 9100);
         CHECK(h->shield == 100, "ten kills bring it back (%d)", h->shield);
 
-        BigoRun P;   /* BLOOD PRICE */
+        static BigoRun P;   /* BLOOD PRICE */
         play_run(&P, 33u, t);
         CHECK(!bigo_run_fire_ultimate(&P, &S, 0.0f, t + 2000), "no Flow, no card: nothing");
         bigo_run_give(&P, BIGO_CARD_BLOOD_PRICE);
@@ -445,7 +445,7 @@ int main(void) {
         h->health = 30;
         CHECK(!bigo_run_fire_ultimate(&P, &S, 0.0f, t + 9000) && h->health == 30, "never the last of it");
 
-        BigoRun C;   /* COLD BLOOD */
+        static BigoRun C;   /* COLD BLOOD */
         play_run(&C, 34u, t);
         h->in_shoot = 0;
         bigo_run_give(&C, BIGO_CARD_COLD_BLOOD);
@@ -479,7 +479,7 @@ int main(void) {
     printf("== what you ARE to the city ==\n");
     {
         PlayerState *h = &S.players[0];
-        BigoRun G;   /* GRAVEDIGGER */
+        static BigoRun G;   /* GRAVEDIGGER */
         play_run(&G, 41u, t);
         h->in_shoot = 0; G.xp = -1000000;
         bigo_run_give(&G, BIGO_CARD_GRAVEDIGGER);
@@ -506,7 +506,7 @@ int main(void) {
         }
         CHECK(!up, "a crowd bites them down (%u ms)", ms);
 
-        BigoRun P;   /* PUBLIC ENEMY */
+        static BigoRun P;   /* PUBLIC ENEMY */
         play_run(&P, 42u, t);
         bigo_run_give(&P, BIGO_CARD_PUBLIC_ENEMY);
         for (int k = 0; k < 2; k++) witness_ai_spawn_the_men(&S, ZONE_PUBLIC, 85, 15, -40.0f, 0.0f, (float)k * 6.0f, t);
@@ -519,7 +519,7 @@ int main(void) {
         for (int k = 0; k < 4; k++) hit += S.players[zz[k]].health < 5000;
         CHECK(P.men_on == 2 && hit == 2, "two of The Men, two beams of its own (%d, %d)", P.men_on, hit);
 
-        BigoRun W;   /* GETAWAY, on foot */
+        static BigoRun W;   /* GETAWAY, on foot */
         play_run(&W, 43u, t);
         h->in_shoot = 0;
         bigo_run_give(&W, BIGO_CARD_GETAWAY);
@@ -530,7 +530,7 @@ int main(void) {
         for (unsigned q = 20200; q <= 40100; q += 50) bigo_run_tick(&W, &S, NULL, t + q);
         CHECK(h->health == 25, "down to 25, never the rest (%d)", h->health);
 
-        BigoRun M;   /* METEOR */
+        static BigoRun M;   /* METEOR */
         play_run(&M, 44u, t);
         bigo_run_give(&M, BIGO_CARD_METEOR);
         int near = zombie_at(10.0f, 0.0f, t), far = zombie_at(70.0f, 0.0f, t); SETHP(5000);
@@ -547,7 +547,7 @@ int main(void) {
     printf("== the strains ==\n");
     {
         PlayerState *h = &S.players[0];
-        BigoRun Z;
+        static BigoRun Z;
         play_run(&Z, 51u, t);
         h->in_shoot = 0; Z.start_ms = t - 100000u;   /* 100 s in: 40% of them */
         bigo_run_tick(&Z, &S, NULL, t);
@@ -598,7 +598,7 @@ int main(void) {
     printf("== the harvest ==\n");
     {
         PlayerState *h = &S.players[0];
-        BigoRun H;
+        static BigoRun H;
         for (int k = 1; k < BIGO_STRAINS; k++) {
             play_run(&H, 53u, t);
             h->in_shoot = 0;
@@ -648,7 +648,7 @@ int main(void) {
     printf("== a climber comes up after you ==\n");
     {
         PlayerState *h = &S.players[0];
-        BigoRun Z;
+        static BigoRun Z;
         play_run(&Z, 55u, t);
         h->in_shoot = 0; Z.start_ms = t - 200000u;
         bigo_run_tick(&Z, &S, NULL, t);
@@ -686,7 +686,7 @@ int main(void) {
     {
         static BigoCity C;
         PlayerState *h = &S.players[0];
-        BigoRun L;
+        static BigoRun L;
         play_run(&L, 56u, t);
         h->in_shoot = 0; h->current_weapon = WPN_MISSILE;
         bigo_run_tick(&L, &S, NULL, t + 16);
@@ -719,7 +719,7 @@ int main(void) {
 
     printf("== the Giant Zombie Bugs: they come, hunt, eat, molt, and pay ==\n");
     {
-        BigoRun B;
+        static BigoRun B;
         fresh_world(10);
         t = 900000;
         bigo_run_start(&B, 71u, t, 0, NULL);
@@ -787,7 +787,7 @@ int main(void) {
 
     printf("== a level pauses on an offer: three parts; the fifth: two powers beside a part ==\n");
     {
-        BigoRun O;
+        static BigoRun O;
         play_run(&O, 51u, t);
         CHECK(bigo_run_xp_needed(&O) == 20, "the first level comes early again (%d XP)", bigo_run_xp_needed(&O));
         S.players[0].health = 50;
@@ -831,7 +831,7 @@ int main(void) {
     printf("== a shrine offers powers, and the part is how you say no ==\n");
     {
         static BigoCity C;
-        BigoRun O;
+        static BigoRun O;
         play_run(&O, 52u, t);
         S.players[0].in_shoot = 0;
         C.pickup_count = 1;
@@ -847,7 +847,7 @@ int main(void) {
 
     printf("== the ultimates ==\n");
     for (int u = 0; u < BIGO_ULT_COUNT; u++) {
-        BigoRun U;
+        static BigoRun U;
         fresh_world(10);
         bigo_run_start(&U, 5u, t, 0, NULL);
         bigo_run_choose(&U, 0, t);
@@ -888,7 +888,7 @@ int main(void) {
 
     printf("== the sandbox: the director's zombies come, the starting laser kills them ==\n");
     {
-        BigoRun P;
+        static BigoRun P;
         fresh_world(23);
         t = 2000;
         bigo_run_start(&P, 77u, t, 0, NULL);
@@ -921,7 +921,7 @@ int main(void) {
 
     printf("== the pack is loud: 100 s in, a zombie out of sense range comes ==\n");
     {
-        BigoRun L;
+        static BigoRun L;
         fresh_world(10);
         t = 500000;
         bigo_run_start(&L, 3u, t, 0, NULL);

@@ -1,5 +1,5 @@
 /* bigo_campus_life.c -- see bigo_campus_life.h. Numbers: PARENA bigo_campus_folk_rules.prn, bigo_campus_rules.prn. */
-#include "bigo_run.h"
+#include "bigo_campus_host.h"
 #include "witness_ai.h"
 #include "day_night_clock.h"
 
@@ -17,6 +17,7 @@ static unsigned mix(unsigned a, unsigned k) { a ^= k * 0x9E3779B1u; a ^= a >> 15
 static unsigned next_(BigoCampusLife *o) { unsigned r = o->rng ? o->rng : 1u; r ^= r << 13; r ^= r >> 17; r ^= r << 5; return o->rng = r ? r : 1u; }
 static int until(unsigned ms, unsigned now) { return (int)(ms - now) > 0; }
 static float wrap(float a) { while (a > 180.0f) a -= 360.0f; while (a < -180.0f) a += 360.0f; return a; }
+unsigned campus_mix(unsigned a, unsigned k) { return mix(a, k); } float campus_wrap(float a) { return wrap(a); }
 
 /* ---- places: all there are, once ------------------------------------------------------------------------------------------------------------------- */
 static CampusPlace g_place[CAMPUS_PLACES_MAX]; static int g_places;
@@ -50,6 +51,9 @@ static void places(void) {
             }
         }
     } }
+    /* the two floors one dances on: every other tile */
+    static const int FLOOR[2][2] = { { CAMPUS_UNION, 1 }, { CAMPUS_HELIX, 5 } };
+    for (int k = 0; k < 2; k++) { const CampusHouse *q = bigo_campus_house(FLOOR[k][0]); for (int j = 0; j < q->d; j++) for (int i = 0; i < q->w; i++) if (bigo_campus_cell(FLOOR[k][0], FLOOR[k][1], i, j) == ';' && ((i + j) & 1) == 0) put(CAMPUS_AT_FLOOR, FLOOR[k][0], FLOOR[k][1], q->u0 + ((float)i + 0.5f) * CAMPUS_CELL, q->v0 + ((float)j + 0.5f) * CAMPUS_CELL, (float)((i * 7 + j * 13) % 8) * 45.0f, 0, 0, 0); }
     static const float POST[7][5] = { { 0, -1, 29.5f, 9.5f, 0 }, { 0, -1, 28.5f, 18.5f, 270 }, { 0, -1, 9.5f, 9.5f, 90 }, { 0, -1, 33.5f, 3.5f, 180 }, { 0, 0, 34.0f, 4.0f, 270 }, { 0, 0, 16.6f, 27.0f, 0 }, { 0, 0, 23.4f, 27.0f, 0 } };      /* The Men: four below, one at the head of the stair, two at the door */
     for (int k = 0; k < 7; k++) { const CampusHouse *q = bigo_campus_house((int)POST[k][0]); put(CAMPUS_AT_POST, (int)POST[k][0], (int)POST[k][1], q->u0 + POST[k][2] * CAMPUS_CELL, q->v0 + POST[k][3] * CAMPUS_CELL, POST[k][4], 0, 0, 0); }
     for (int k = 0; k < lab_posts(); k++) { const CampusHouse *q = bigo_campus_house(CAMPUS_HELIX); put(CAMPUS_AT_POST, CAMPUS_HELIX, lab_post(k, 0), q->u0 + ((float)lab_post(k, 1) + 0.5f) * CAMPUS_CELL, q->v0 + ((float)lab_post(k, 2) + 0.5f) * CAMPUS_CELL, (float)lab_post(k, 3), 0, 0, lab_post(k, 4)); }      /* and those under the vault. digit: 1 he goes from this one to the next and back */
@@ -71,7 +75,7 @@ static int busy(const BigoCampusLife *o, unsigned seed, int k) {
 static int job_of(const CampusPlace *p, unsigned who) { return p->h == CAMPUS_HELIX && p->s < -1 && p->kind != CAMPUS_AT_POST ? CAMPUS_SCIENTIST : p->kind == CAMPUS_AT_COUNTER ? CAMPUS_SERVES : p->kind == CAMPUS_AT_POST ? CAMPUS_GUARD : p->kind == CAMPUS_AT_BOARD ? CAMPUS_SCIENTIST : (p->kind == CAMPUS_AT_LAB || (p->kind == CAMPUS_AT_DESK && p->h == CAMPUS_HELIX)) && who % 100u < 62u ? CAMPUS_SCIENTIST : who % 100u < 7u ? CAMPUS_SCIENTIST : CAMPUS_STUDENT; }
 
 /* ---- one of them ----------------------------------------------------------------------------------------------------------------------------------------- */
-static void at_world(const BigoCampus *q, float G, CampusFolk *f) { bigo_campus_at(q, f->u, f->v, &f->wx, &f->wz); f->wy = G + f->y; f->wyaw = bigo_campus_turn(q, f->yaw); }
+static void at_world(const BigoCampus *q, float G, CampusFolk *f) { float a = f->yaw * 0.0174533f; bigo_campus_at(q, f->u + f->side * cosf(a), f->v - f->side * sinf(a), &f->wx, &f->wz); f->wy = G + f->y; f->wyaw = bigo_campus_turn(q, f->yaw); }
 static void born(CampusFolk *f, unsigned who, int job, unsigned now) {
     memset(f, 0, sizeof *f); f->who = who; f->job = job; f->place = f->goal = -1; f->hp = campus_folk_hp() * (job == CAMPUS_GUARD ? 3 : 1); f->since_ms = now; f->pace = (float)campus_walk_cu((int)(who / 100u % 100u)) * 0.01f;
     witness_ai_person(who, job == CAMPUS_SERVES ? CITIZEN_JOB_RECEPTION : job == CAMPUS_SCIENTIST ? CITIZEN_JOB_ASSISTANT : CITIZEN_JOB_NONE, &f->look);
@@ -80,10 +84,11 @@ static void settle(BigoCampusLife *o, CampusFolk *f, int place, unsigned now) {
     const CampusPlace *p = &g_place[place]; f->state = CAMPUS_STAYS; f->place = place; f->goal = -1; f->u = p->u; f->v = p->v; f->y = p->y + (p->kind == CAMPUS_AT_BOARD ? p->up : 0); f->yaw = p->yaw; f->since_ms = now;
     f->until_ms = now + (unsigned)campus_stay_min(p->kind, (int)(next_(o) % 100u)) * 1000u; o->sat++; if (p->kind == CAMPUS_AT_POST && p->digit) f->until_ms = now + (unsigned)lab_post_ms((int)(next_(o) % 100u));
 }
+void campus_born(CampusFolk *f, unsigned who, int job, unsigned now) { born(f, who, job, now); }
 static CampusFlow g_flow;      /* for finding ways: one at a time */
 static int sent(CampusFolk *f, int node) {      /* on their way there; 0: there is none */
     int from = bigo_campus_node(f->u, f->v, f->y), at = from, n = 0; if (from < 0 || node < 0) return 0;
-    if (g_flow.target != node || !g_flow.dist) bigo_campus_flow(&g_flow, node);
+    if (g_flow.target != node || !g_flow.dist || (g_flow.part && bigo_campus_far(&g_flow, from) == 65535)) bigo_campus_flow_to(&g_flow, node, from);
     if (bigo_campus_far(&g_flow, from) == 65535) return 0;
     while (at != node && n < CAMPUS_WAY - 1) {      /* as the crow flies, as far as one sees */
         int look = at, best = -1; for (int k = 0; k < 14; k++) { int m = bigo_campus_next(&g_flow, look); if (m == look) break; look = m; if (k < 1 || bigo_campus_sees(at, look)) best = look; }
@@ -92,16 +97,23 @@ static int sent(CampusFolk *f, int node) {      /* on their way there; 0: there 
     }
     f->n = n; f->at = 0; f->state = CAMPUS_WALKS; f->wait_ms = 0; f->speaks = 0; return n > 0;
 }
+int campus_sent(CampusFolk *f, int node) { return sent(f, node); }
 static int goes(CampusFolk *f, int place) { if (!sent(f, g_place[place].node)) return 0; f->goal = place; f->place = -1; return 1; }
+/* like somebody with a neck: slowly at first, then quickly, and three times in ten (stu-over-pct) a little too far and back */
+void campus_turns(CampusFolk *f, float want, float dt) {
+    if (dt > 0.1f) dt = 0.1f;
+    for (; dt > 0.0001f; dt -= 0.016f) { float h = dt > 0.016f ? 0.016f : dt, d = wrap(want - f->yaw); f->w += (110.0f * d - (f->hm.over ? 11.0f : 21.0f) * f->w) * h; if (f->w > 430.0f) f->w = 430.0f; if (f->w < -430.0f) f->w = -430.0f; f->yaw = wrap(f->yaw + f->w * h); }
+}
 static int walk(CampusFolk *f, float speed, float dt) {      /* 1: there */
     float left = speed * dt;
     while (f->at < f->n && left > 0) {
         float du = f->way[f->at][0] - f->u, dv = f->way[f->at][1] - f->v, dy = f->way[f->at][2] - f->y, d = hypotf(du, dv);
         if (d <= left) { f->u = f->way[f->at][0]; f->v = f->way[f->at][1]; f->y = f->way[f->at][2]; left -= d + 0.01f; f->at++; continue; }
-        f->u += du / d * left; f->v += dv / d * left; f->y += dy / d * left; float want = atan2f(du, dv) * 57.29578f, k = dt * 8.0f; f->yaw = wrap(f->yaw + wrap(want - f->yaw) * (k > 1 ? 1 : k)); left = 0;
+        f->u += du / d * left; f->v += dv / d * left; f->y += dy / d * left; if (f->job == CAMPUS_GUARD) { float want = atan2f(du, dv) * 57.29578f, k = dt * 8.0f; f->yaw = wrap(f->yaw + wrap(want - f->yaw) * (k > 1 ? 1 : k)); } else campus_turns(f, atan2f(du, dv) * 57.29578f, dt); left = 0;
     }
     return f->at >= f->n;
 }
+int campus_walks(CampusFolk *f, float speed, float dt) { return walk(f, speed, dt); }
 /* the other end of a guard's round; -1 he stands where he stands */
 static int round_of(int place) { const CampusPlace *p = &g_place[place]; return p->kind != CAMPUS_AT_POST || !p->digit ? -1 : p->digit == 1 ? place + 1 : place - 1; }
 static int manned(const BigoCampusLife *o, int place) {      /* down there nobody takes over from a man who lies there still */
@@ -109,15 +121,16 @@ static int manned(const BigoCampusLife *o, int place) {      /* down there nobod
     for (int k = 0; k < CAMPUS_FOLK; k++) { const CampusFolk *f = &o->folk[k]; if (f->state != CAMPUS_GONE && f->job == CAMPUS_GUARD && ((f->place >= 0 && (f->place == place || f->place == b)) || (f->goal >= 0 && (f->goal == place || f->goal == b)))) return 1; }
     return 0;
 }
-static int taken(const BigoCampusLife *o, int place) { for (int k = 0; k < CAMPUS_FOLK; k++) if (o->folk[k].state != CAMPUS_GONE && o->folk[k].state != CAMPUS_DOWN && (o->folk[k].place == place || o->folk[k].goal == place)) return 1; return 0; }
+static int taken(const BigoCampusLife *o, int place) { for (int k = 0; k < CAMPUS_FOLK; k++) if (o->folk[k].state != CAMPUS_GONE && o->folk[k].state != CAMPUS_DOWN && (o->folk[k].place == place || o->folk[k].goal == place || o->folk[k].fetch == 1 + place)) return 1; return 0; }      /* (whoever is up for a coffee keeps their chair) */
 
 /* ---- who is about -------------------------------------------------------------------------------------------------------------------------------------------- */
-typedef struct { float u, v, y, fu, fv; int h, s; } You;      /* where you are, which way you look, in which house and on which storey */
+typedef CampusYou You;
 static int storey_seen(const You *y, int h, int s) {      /* could you be looking at that storey now? */
     if (h < 0) return y->h < 0 || y->s <= 2;
     if (y->h == h) return s == y->s || (h == CAMPUS_HELIX && abs(s - y->s) <= 1) || (h != CAMPUS_HELIX && abs(s - y->s) <= 1);
     return y->h < 0 ? s == 0 || s == 1 : 0;
 }
+int campus_seen_from(const CampusYou *y, int h, int s) { return storey_seen(y, h, s); }
 static int in_sight(const You *y, float u, float v, int h, int s) { float du = u - y->u, dv = v - y->v, d = hypotf(du, dv); if (!storey_seen(y, h, s)) return 0; if (h >= 0 && h == y->h && s != y->s) return d < 40.0f && du * y->fu + dv * y->fv > 0.3f * d; return d < 24.0f || (d < 170.0f && du * y->fu + dv * y->fv > 0.35f * d); }
 static float want(const You *y, const CampusPlace *p) {      /* how much one would like somebody there; less is more, 1e9 not at all */
     float d = hypotf(p->u - y->u, p->v - y->v);
@@ -128,7 +141,7 @@ static float want(const You *y, const CampusPlace *p) {      /* how much one wou
 }
 static CampusFolk *free_one(BigoCampusLife *o, const You *y, float than) {      /* or the one that matters least, if nobody sees them go */
     CampusFolk *worst = NULL; float w = than;
-    for (int k = 0; k < CAMPUS_FOLK; k++) { CampusFolk *f = &o->folk[k]; if (f->state == CAMPUS_GONE) return f; if (f->state != CAMPUS_STAYS) continue; const CampusPlace *p = &g_place[f->place]; float d = want(y, p); if (d > w && !in_sight(y, f->u, f->v, p->h, p->s)) { w = d; worst = f; } }
+    for (int k = 0; k < CAMPUS_EXTRAS; k++) { CampusFolk *f = &o->folk[k]; if (f->state == CAMPUS_GONE) return f; if (f->state != CAMPUS_STAYS) continue; const CampusPlace *p = &g_place[f->place]; float d = want(y, p); if (d > w && !in_sight(y, f->u, f->v, p->h, p->s)) { w = d; worst = f; } }
     if (worst) o->left++;
     return worst;
 }
@@ -140,8 +153,8 @@ static int any_node(BigoCampusLife *o, const You *y, float near_, float far_) { 
     return -1;
 }
 static void population(BigoCampusLife *o, unsigned seed, const You *y, int first, unsigned now) {
-    /* whoever is nowhere near you any more is nowhere */
-    for (int k = 0; k < CAMPUS_FOLK; k++) {
+    /* whoever is nowhere near you any more is nowhere (unless they are somebody) */
+    for (int k = 0; k < CAMPUS_EXTRAS; k++) {
         CampusFolk *f = &o->folk[k]; if (f->state == CAMPUS_GONE || f->state == CAMPUS_DOWN) continue; float d = hypotf(f->u - y->u, f->v - y->v); int h = f->state == CAMPUS_STAYS ? g_place[f->place].h : bigo_campus_in(f->u, f->v, f->y, NULL, NULL, NULL), s = f->state == CAMPUS_STAYS ? g_place[f->place].s : (int)floorf((f->y + 1.5f) / CAMPUS_STOREY);
         if (d > 205.0f || (h >= 0 && h == y->h && abs(s - y->s) > 2) || (h >= 0 && h != y->h && (y->h >= 0 || s > 1) && d > 40.0f)) { f->state = CAMPUS_GONE; o->left++; }
     }
@@ -152,10 +165,10 @@ static void population(BigoCampusLife *o, unsigned seed, const You *y, int first
         float w = want(y, &g_place[k]); if (w > 1e8f || (n == N && w >= score[N - 1]) || !busy(o, seed, k)) continue;
         int i = n < N ? n++ : N - 1; while (i > 0 && score[i - 1] > w) { score[i] = score[i - 1]; best[i] = best[i - 1]; i--; } score[i] = w; best[i] = k;
     }
-    int keep = campus_outside(o->minute), out = 0, room = 0; for (int k = 0; k < CAMPUS_FOLK; k++) { out += o->folk[k].state == CAMPUS_WALKS && o->folk[k].goal < 0; room += o->folk[k].state == CAMPUS_GONE; }
+    int keep = campus_outside(o->minute), out = 0, room = 0; for (int k = 0; k < CAMPUS_EXTRAS; k++) { out += o->folk[k].state == CAMPUS_WALKS && o->folk[k].goal < 0; room += o->folk[k].state == CAMPUS_GONE; }
     if (y->h >= 0) keep = keep / 3;
     int done = 0;
-    for (int i = 0; i < n && done < (first ? CAMPUS_FOLK : 6) && i < CAMPUS_FOLK - keep; i++) {
+    for (int i = 0; i < n && done < (first ? CAMPUS_EXTRAS : 6) && i < CAMPUS_EXTRAS - keep; i++) {
         int k = best[i]; const CampusPlace *p = &g_place[k]; if (taken(o, k) || (p->kind == CAMPUS_AT_POST && manned(o, k))) continue;
         int seen = !first && in_sight(y, p->u, p->v, p->h, p->s); if (seen && (next_(o) % 100u) > 22u) continue;      /* (not all at once through the door) */
         CampusFolk *f = free_one(o, y, score[i] + 45.0f); if (!f) break;
@@ -167,7 +180,7 @@ static void population(BigoCampusLife *o, unsigned seed, const You *y, int first
     }
     /* and some who are only crossing */
     for (int t = 0; t < 2 && out < keep; t++) {
-        CampusFolk *f = NULL; for (int k = 0; k < CAMPUS_FOLK && !f; k++) if (o->folk[k].state == CAMPUS_GONE) f = &o->folk[k];
+        CampusFolk *f = NULL; for (int k = 0; k < CAMPUS_EXTRAS && !f; k++) if (o->folk[k].state == CAMPUS_GONE) f = &o->folk[k];
         if (!f) break;
         int from = any_node(o, y, first ? 20.0f : 95.0f, 165.0f), to = any_node(o, y, 60.0f, 260.0f); if (from < 0 || to < 0 || from == to) continue; unsigned who = next_(o); born(f, who, who % 100u < 9u ? CAMPUS_SCIENTIST : CAMPUS_STUDENT, now); bigo_campus_node_at(from, &f->u, &f->v, &f->y); if (!sent(f, to)) { f->state = CAMPUS_GONE; continue; } f->goal = -1; f->late = who / 100u % 100u < 8u; out++; o->came++;
     }
@@ -177,6 +190,7 @@ static void population(BigoCampusLife *o, unsigned seed, const You *y, int first
 static int here(const CampusFolk *f) { return f->state != CAMPUS_GONE && f->state != CAMPUS_DOWN; }
 static void flee(BigoCampusLife *o, CampusFolk *f, float u, float v, unsigned now) {      /* away from (u, v): the far end of wherever that way leads */
     if ((f->state == CAMPUS_RUNS || f->state == CAMPUS_COWERS) && until(f->until_ms, now)) return;
+    { int m = (int)(f - o->folk) - CAMPUS_EXTRAS; if (m >= 0 && o->mind[m].lift) return; }      /* in a lift there is nowhere to run to */
     float du = f->u - u, dv = f->v - v, d = hypotf(du, dv) + 0.01f; int best = -1; float bs = -1e9f;
     for (int t = 0; t < 7; t++) { float a = ((float)t - 3.0f) * 0.55f, c = cosf(a), s = sinf(a), gu = f->u + (du * c - dv * s) / d * 120.0f, gv = f->v + (du * s + dv * c) / d * 120.0f; if (gu < 32 || gv < 32 || gu > 592 || gv > 592) continue; int n = bigo_campus_node(gu, gv, 0); if (n < 0) continue; float w = -fabsf(a) + (float)(next_(o) % 100u) * 0.004f; if (w > bs) { bs = w; best = n; } }
     f->until_ms = now + 3500u; f->place = f->goal = -1;
@@ -261,12 +275,13 @@ static int watched(BigoCampusLife *o, const You *y, int low) {
 /* ---- lifts --------------------------------------------------------------------------------------------------------------------------------------------------------- */
 /* in banks: two rows of four either side of the Helix' court, two in every other house with a stair. Where: PARENA bigo_campus_plans, campus-lift, out of the same
  * drawings as the shafts */
-typedef struct { int h, gate, bank; float u, v; } Shaft;
+typedef CampusShaft Shaft;
 static const Shaft *shaft_of(int k) {
     static Shaft t[CAMPUS_LIFTS]; static int made;
     if (!made) { made = 1; for (int m = 0; m < CAMPUS_LIFTS; m++) { const CampusHouse *h = bigo_campus_house(campus_lift(m, 0)); t[m] = (Shaft){ campus_lift(m, 0), campus_lift(m, 3), campus_lift(m, 4), h->u0 + (float)campus_lift(m, 1) * CAMPUS_CELL, h->v0 + (float)campus_lift(m, 2) * CAMPUS_CELL }; } }
     return &t[k];
 }
+const CampusShaft *campus_shaft(int k) { return shaft_of(k); }
 #define LIFT_HALF 3.9f
 static const BigoCampusLife *g_lift_life; static const BigoCity *g_lift_city;
 void bigo_campus_solid(const BigoCampusLife *o, const BigoCity *c) { g_lift_life = o; g_lift_city = c; }
@@ -310,24 +325,26 @@ int bigo_campus_lift_go(BigoRun *r, int k, int storey, unsigned now) {
 static void lifts(BigoRun *r, const PlayerState *p, const You *y, unsigned now, float dt) {
     BigoCampusLife *o = &r->campus; float near_ = (float)campus_lift_near_cu() * 0.01f, top = CAMPUS_STOREY * 1000.0f / (float)campus_lift_ms() * 1.7f, door = dt * 1000.0f / (float)campus_lift_door_ms(); o->riding = 0;
     for (int k = 0; k < CAMPUS_LIFTS; k++) if (p->state != STATE_DEAD && y->h == shaft_of(k)->h && in_shaft(k, y->u, y->v, 0.0f) && nearest(k, y->v) && fabsf(y->y - o->lift[k].y) < 4.0f) o->riding = k + 1;
+    int riders[CAMPUS_LIFTS] = { 0 }, moving[CAMPUS_LIFTS] = { 0 }; campus_minds_lifts(o, y, riders, moving, now);
     /* you are at the gates of a bank: the nearest free one of it comes, unless one is there or on its way */
     int calls = -1, idle = 0;
     if (!o->riding && y->h >= 0 && y->s >= 0) for (int k = 0; k < CAMPUS_LIFTS; k++) { const Shaft *q = shaft_of(k); float gu = q->u + (float)q->gate * 6.0f; if (q->h == y->h && (y->u - gu) * (float)q->gate > -1.0f && hypotf(y->u - gu, y->v - q->v) < near_) calls = q->bank; }
     if (calls >= 0) {
         int best = -1, comes = 0; float bd = 1e9f;
-        for (int k = 0; k < CAMPUS_LIFTS; k++) if (shaft_of(k)->bank == calls) { const CampusLift *l = &o->lift[k]; if (l->to == y->s) comes = 1; float d = fabsf(l->y - y->y) + 0.1f * fabsf(shaft_of(k)->v - y->v); if (l->at >= 0 && l->to == l->at && d < bd) { bd = d; best = k; } }
+        for (int k = 0; k < CAMPUS_LIFTS; k++) if (shaft_of(k)->bank == calls) { const CampusLift *l = &o->lift[k]; if (l->to == y->s) comes = 1; float d = fabsf(l->y - y->y) + 0.1f * fabsf(shaft_of(k)->v - y->v) + (riders[k] || moving[k] ? 500.0f : 0.0f); if (l->at >= 0 && l->to == l->at && d < bd) { bd = d; best = k; } }
         if (!comes && best >= 0) o->lift[best].to = y->s;
     }
     /* and now and then one goes by itself. Never yours, and never the last that stands open where you wait */
     if (y->h >= 0 && !until(o->idle_ms, now)) {
         o->idle_ms = now + (unsigned)campus_lift_idle_ms((int)(next_(o) % 100u)); int k = (int)(next_(o) % CAMPUS_LIFTS); const Shaft *q = shaft_of(k); CampusLift *l = &o->lift[k];
         for (int m = 0; m < CAMPUS_LIFTS; m++) idle += shaft_of(m)->bank == q->bank && o->lift[m].to == l->at && o->lift[m].at == l->at;
-        int near_it = hypotf(y->u - q->u, y->v - q->v) < 13.0f && fabsf(y->y - l->y) < 8.0f; if (q->h == y->h && o->riding != k + 1 && l->at >= 0 && l->to == l->at && !near_it && (l->at != y->s || calls != q->bank || idle > 1)) l->to = (int)(next_(o) % (unsigned)bigo_campus_house(q->h)->hi);
+        int near_it = hypotf(y->u - q->u, y->v - q->v) < 13.0f && fabsf(y->y - l->y) < 8.0f; if (q->h == y->h && !riders[k] && !moving[k] && o->riding != k + 1 && l->at >= 0 && l->to == l->at && !near_it && (l->at != y->s || calls != q->bank || idle > 1)) l->to = (int)(next_(o) % (unsigned)bigo_campus_house(q->h)->hi);
     }
     for (int k = 0; k < CAMPUS_LIFTS; k++) {
         CampusLift *l = &o->lift[k];
         float want_ = CAMPUS_STOREY * (float)l->to;
-        if (l->at >= 0 && l->to != l->at) { l->open -= door; if (l->open <= 0) { l->open = 0; l->at = -99; } l->v = 0; }
+        if (l->at >= 0 && l->to != l->at && moving[k]) { l->v = 0; l->open += door; if (l->open > 1) l->open = 1; }      /* not in somebody's face */
+        else if (l->at >= 0 && l->to != l->at) { l->open -= door; if (l->open <= 0) { l->open = 0; l->at = -99; } l->v = 0; }
         else if (l->at < 0) {                                                                             /* on its way: gently off, gently in */
             float d = want_ - l->y, far_ = fabsf(d), v = sqrtf(2.0f * 26.0f * far_); if (v > top) v = top; if (v < 1.2f) v = 1.2f; float w = d > 0 ? v : -v, dv = 26.0f * dt; l->v += w - l->v > dv ? dv : w - l->v < -dv ? -dv : w - l->v;
             if (fabsf(l->v * dt) >= far_) { l->y = want_; l->v = 0; l->at = l->to; l->left_ms = now; } else l->y += l->v * dt;
@@ -377,7 +394,7 @@ float bigo_campus_pace(const BigoRun *r, unsigned now) { return r->campus.awake_
 
 /* ---- the robot's guests: whoever sits in the lobby would like a coffee now and then, and gets up for it when it stands there ---- */
 int barista_guest_u(void); int barista_guest_ms(int); int barista_home(int);
-static int would_like(const CampusFolk *f) { if (f->state != CAMPUS_STAYS || f->cup || f->job == CAMPUS_GUARD || f->job == CAMPUS_SERVES) return 0; const CampusPlace *p = &g_place[f->place]; return p->sit && p->h == barista_home(0) && p->s == barista_home(1); }
+static int would_like(const CampusFolk *f) { if (f->state != CAMPUS_STAYS || f->cup || f->holds || f->job == CAMPUS_GUARD || f->job == CAMPUS_SERVES) return 0; const CampusPlace *p = &g_place[f->place]; return p->sit && p->h == barista_home(0) && p->s == barista_home(1); }
 static void robot(BigoRun *r, const You *y, int alive, unsigned now, float dt) {
     BigoCampusLife *o = &r->campus; BigoBarista *b = &r->barista; float m[3] = { 1.33f, 0, 0 }, u, v, up; bigo_barista_spot(m, &u, &v, &up); int best = -1; float bd = (float)barista_guest_u();
     for (int k = 0; k < CAMPUS_FOLK; k++) if (would_like(&o->folk[k])) { float d = hypotf(o->folk[k].u - u, o->folk[k].v - v); if (d < bd) { bd = d; best = k; } }
@@ -391,12 +408,12 @@ static void robot(BigoRun *r, const You *y, int alive, unsigned now, float dt) {
 
 /* ---- every frame --------------------------------------------------------------------------------------------------------------------------------------------------------- */
 static void live(BigoRun *r, ServerState *s, const You *y, CampusFolk *f, unsigned now, float dt) {
-    BigoCampusLife *o = &r->campus; int me = (int)(f - o->folk); float look = 0; f->speaks = 0;
+    BigoCampusLife *o = &r->campus; int me = (int)(f - o->folk); float look = 0; f->speaks = 0; int idles = f->job != CAMPUS_GUARD; if (idles) campus_human(o, f, y, 15, 100, &look, now);
     switch (f->state) {
     case CAMPUS_WALKS: {
         float du = y->u - f->u, dv = y->v - f->v, d = hypotf(du, dv), a = f->yaw * 0.0174533f;
         if (d < 4.6f && fabsf(y->y - f->y) < 5.0f && du * sinf(a) + dv * cosf(a) > 0.5f) { if (!f->wait_ms) f->wait_ms = now ? now : 1u; if (now - f->wait_ms < 1800u) { look = wrap(atan2f(du, dv) * 57.29578f - f->yaw); break; } } else if (d > 8.0f) f->wait_ms = 0;
-        if (f->foe) break;                                                   /* a guard who has somebody in his sights stands */
+        if (f->foe || (idles && !f->fetch && until(f->hm.still_ms, now))) break;                                                   /* a guard who has somebody in his sights stands; and anybody stops now and then */
         if (!walk(f, f->pace * (f->late ? 2.0f : 1.0f), dt)) break;
         if (f->fetch) {      /* at the bar: their cup, a moment, and back to where they sat */
             BigoBarista *b = &r->barista; f->wait_ms = now ? now : 1u; f->yaw = wrap(f->yaw + wrap(180.0f - f->yaw) * (dt * 8.0f > 1 ? 1 : dt * 8.0f)); if (!f->fetch_ms) f->fetch_ms = now ? now : 1u; if (now - f->fetch_ms < 1100u) break;
@@ -412,10 +429,12 @@ static void live(BigoRun *r, ServerState *s, const You *y, CampusFolk *f, unsign
         else if (!f->down_ms && !until(f->until_ms, now)) f->state = CAMPUS_GONE;
         return;
     case CAMPUS_STAYS: {
-        const CampusPlace *p = &g_place[f->place]; if (!f->foe) f->yaw = wrap(f->yaw + wrap(p->yaw + (p->kind == CAMPUS_AT_POST && p->s < 0 && !p->digit ? (float)clothes_turned((int)(now & 0x3fffffffu), f->place) : 0.0f) - f->yaw) * (dt * 6.0f > 1 ? 1 : dt * 6.0f));
+        const CampusPlace *p = &g_place[f->place]; if (p->kind == CAMPUS_AT_FLOOR) { campus_turns(f, p->yaw + 70.0f * sinf((float)now * 0.0011f + (float)(f->who % 7u)), dt); look = 0; } else if (!f->foe) f->yaw = wrap(f->yaw + wrap(p->yaw + (p->kind == CAMPUS_AT_POST && p->s < 0 && !p->digit ? (float)clothes_turned((int)(now & 0x3fffffffu), f->place) : 0.0f) - f->yaw) * (dt * 6.0f > 1 ? 1 : dt * 6.0f));
         /* whoever is by them: they take turns */
         int with = -1; float bd = p->kind == CAMPUS_AT_HALL ? 0 : 7.4f; for (int k = 0; k < CAMPUS_FOLK; k++) { const CampusFolk *q = &o->folk[k]; if (k == me || q->state != CAMPUS_STAYS || fabsf(q->y - f->y) > 1.5f) continue; float d = hypotf(q->u - f->u, q->v - f->v); if (d < bd) { bd = d; with = k; } }
         if (p->kind == CAMPUS_AT_BOARD) { f->speaks = now / 5200u % 3u != 2u; look = f->speaks ? 26.0f * sinf((float)now * 0.0007f) : 0; }
+        else if (p->kind == CAMPUS_AT_FLOOR) ;
+        else if (p->kind == CAMPUS_AT_COUNTER && f->greet_ms && now - f->greet_ms < 1500u) { f->speaks = 1; look = 0; }
         else if (p->kind == CAMPUS_AT_COUNTER && o->shop && o->shop_place == f->place) { look = wrap(atan2f(y->u - f->u, y->v - f->v) * 57.29578f - f->yaw); f->speaks = o->bought && now / 900u % 4u == 0u; }
         else if (with >= 0 && p->kind != CAMPUS_AT_DESK && p->kind != CAMPUS_AT_POST) { unsigned lo = (unsigned)(me < with ? me : with), t = now / (unsigned)campus_word_ms(); f->speaks = ((t + lo) & 1u) == (me < with ? 0u : 1u) && mix(f->who, t / 5u) % 100u < 74u; look = wrap(atan2f(o->folk[with].u - f->u, o->folk[with].v - f->v) * 57.29578f - f->yaw); }
         else if (hypotf(y->u - f->u, y->v - f->v) < 13.0f && fabsf(y->y - f->y) < 6.0f && p->kind != CAMPUS_AT_HALL && f->who / 7u % 100u < 45u) look = wrap(atan2f(y->u - f->u, y->v - f->v) * 57.29578f - f->yaw);
@@ -438,9 +457,12 @@ void bigo_campus_life_tick(BigoRun *r, ServerState *s, const BigoCity *c, unsign
     { float x0, z0; bigo_campus_at(q, y.u, y.v, &x0, &z0); bigo_campus_uv(q, x0 - sinf(a), z0 - cosf(a), &au, &av); y.fu = au - y.u; y.fv = av - y.v; }
     o->on = 1; o->minute = day_night_clock_minute_of_day(&s->story_clock); { static int last; if (was && o->minute + 600 < last) o->day++; last = o->minute; }
     if (!was) { o->rng = c->seed * 2654435761u ^ now; o->look_ms = 0; for (int k = 0; k < CAMPUS_LIFTS; k++) { CampusLift *l = &o->lift[k]; if (l->at == 0 && l->open == 0 && l->y == 0) { l->to = l->at = 0; l->open = 1; } } }
-    if (!o->look_ms || now - o->look_ms > 260u) { int first = !was || !o->look_ms || hypotf(y.u - o->look_u, y.v - o->look_v) > 60.0f; o->look_ms = now ? now : 1u; o->look_u = y.u; o->look_v = y.v; if (first && was) for (int k = 0; k < CAMPUS_FOLK; k++) if (o->folk[k].state != CAMPUS_DOWN) o->folk[k].state = CAMPUS_GONE; population(o, c->seed ^ 0xCA3Bu, &y, first, now); }
-    lifts(r, h, &y, now, dt); trouble(r, s, q, G, now); o->here = 0;
-    for (int k = 0; k < CAMPUS_FOLK; k++) { CampusFolk *f = &o->folk[k]; if (f->state == CAMPUS_GONE) continue; if (f->job == CAMPUS_GUARD && (f->state == CAMPUS_STAYS || f->state == CAMPUS_WALKS)) guard(r, s, q, G, f, now, dt); else f->foe = 0; live(r, s, &y, f, now, dt); if (f->state != CAMPUS_GONE) { o->here++; at_world(q, G, f); } }
+    if (!o->look_ms || now - o->look_ms > 260u) { int first = !was || !o->look_ms || hypotf(y.u - o->look_u, y.v - o->look_v) > 60.0f; o->look_ms = now ? now : 1u; o->look_u = y.u; o->look_v = y.v; if (first && was) for (int k = 0; k < CAMPUS_EXTRAS; k++) if (o->folk[k].state != CAMPUS_DOWN) o->folk[k].state = CAMPUS_GONE; population(o, c->seed ^ 0xCA3Bu, &y, first, now); }
+    if (!was) o->minds_on = 0;
+    lifts(r, h, &y, now, dt); trouble(r, s, q, G, now); o->here = 0; campus_sides(o, &y, dt);
+    for (int k = 0; k < CAMPUS_EXTRAS; k++) { CampusFolk *f = &o->folk[k]; if (f->state == CAMPUS_GONE) continue; if (f->job == CAMPUS_GUARD && (f->state == CAMPUS_STAYS || f->state == CAMPUS_WALKS)) guard(r, s, q, G, f, now, dt); else f->foe = 0; live(r, s, &y, f, now, dt); if (f->state != CAMPUS_GONE) { o->here++; at_world(q, G, f); } }
+    campus_minds_tick(r, &y, now, dt);
+    for (int k = CAMPUS_EXTRAS; k < CAMPUS_FOLK; k++) { CampusFolk *f = &o->folk[k]; if (f->state == CAMPUS_GONE) continue; if (f->state == CAMPUS_DOWN) live(r, s, &y, f, now, dt); if (f->state != CAMPUS_GONE) { at_world(q, G, f); if (!f->hid && hypotf(f->u - y.u, f->v - y.v) < 120.0f) o->here++; } }
     if (h->state != STATE_DEAD && !h->in_vehicle) stand_by(r, &y);
     o->watched = watched(o, &y, h->crouching);
     bigo_lab_tick(r, s, c, now, dt);

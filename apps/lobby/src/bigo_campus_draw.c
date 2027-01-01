@@ -16,10 +16,36 @@
 
 char *campus_storey_name(int, int); char *campus_shop_name(int); char *campus_shop_dish(int); char *campus_picture_name(int); char *campus_house_name(int); int campus_shop_price(int); int campus_shop_heal(int); int campus_shop_shield(int); int campus_shop_awake_s(int); int barista_awake_s(void); char *barista_word(int, int);
 
+_Static_assert(BIGO_BODY_MIRROR - BIGO_BODY_CAMPUS >= CAMPUS_FOLK, "a walk for each of them");
+_Static_assert(BIGO_HOLDS_TRAY == 5 && BIGO_HOLDS_FOOD == 6 && BIGO_HOLDS_PHONE == 7, "as bigo_campus_minds.c has them, and one more");
+/* what one of the students has just thought of: a cloud, and the thing in it. act: STU_* */
+static void tri(float ax, float ay, float bx, float by, float cx, float cy) { glBegin(GL_TRIANGLES); glVertex3f(ax, ay, 0.03f); glVertex3f(bx, by, 0.03f); glVertex3f(cx, cy, 0.03f); glEnd(); }
+static void quad(float x, float y, float w, float h) { glBegin(GL_QUADS); glVertex3f(x - w, y - h, 0.03f); glVertex3f(x + w, y - h, 0.03f); glVertex3f(x + w, y + h, 0.03f); glVertex3f(x - w, y + h, 0.03f); glEnd(); }
+static void disc(float x, float y, float r, float z) { glBegin(GL_TRIANGLE_FAN); glVertex3f(x, y, z); for (int k = 0; k <= 14; k++) { float t = (float)k * 0.4487990f; glVertex3f(x + r * cosf(t), y + r * sinf(t), z); } glEnd(); }
+static void thought(float x, float y, float z, float ex, float ez, int act, unsigned now_ms, float a) {
+    float yaw = atan2f(ex - x, ez - z) * 57.29578f; glPushMatrix(); glTranslatef(x, y + 0.10f * sinf((float)now_ms * 0.003f), z); glRotatef(yaw, 0, 1, 0); glScalef(0.62f, 0.62f, 0.62f);
+    glColor4f(0.97f, 0.97f, 0.95f, 0.94f * a); disc(-0.55f, 0, 0.62f, 0); disc(0.55f, 0, 0.62f, 0); disc(0, 0.28f, 0.74f, 0); disc(0, -0.20f, 0.66f, 0); disc(-0.50f, -1.00f, 0.17f, 0); disc(-0.66f, -1.32f, 0.10f, 0);
+    #define INK(r, g, b) glColor4f(r, g, b, a)
+    switch (act) {
+    case STU_LECTURE: INK(0.10f, 0.24f, 0.17f); quad(0, 0.08f, 0.62f, 0.40f); INK(0.95f, 0.95f, 0.90f); quad(-0.18f, 0.22f, 0.30f, 0.035f); quad(0.02f, 0.06f, 0.44f, 0.035f); quad(-0.10f, -0.10f, 0.36f, 0.035f); break;
+    case STU_STUDY: case STU_SHELVES: INK(0.72f, 0.16f, 0.14f); quad(-0.30f, 0.05f, 0.28f, 0.38f); INK(0.84f, 0.24f, 0.18f); quad(0.30f, 0.05f, 0.28f, 0.38f); INK(0.98f, 0.97f, 0.92f); quad(-0.28f, 0.07f, 0.21f, 0.30f); quad(0.28f, 0.07f, 0.21f, 0.30f); INK(0.45f, 0.45f, 0.48f); for (int k = 0; k < 3; k++) { quad(-0.28f, 0.22f - 0.14f * (float)k, 0.15f, 0.02f); quad(0.28f, 0.22f - 0.14f * (float)k, 0.15f, 0.02f); } break;
+    case STU_EAT: INK(0.86f, 0.33f, 0.16f); glBegin(GL_TRIANGLE_FAN); glVertex3f(0, 0.05f, 0.03f); for (int k = 0; k <= 10; k++) { float t = 3.14159f + (float)k * 0.314159f; glVertex3f(0.58f * cosf(t), 0.05f + 0.48f * sinf(t), 0.03f); } glEnd(); INK(0.98f, 0.84f, 0.42f); quad(0, 0.08f, 0.50f, 0.07f); INK(0.35f, 0.20f, 0.10f); quad(0.20f, 0.38f, 0.03f, 0.28f); quad(0.34f, 0.38f, 0.03f, 0.28f); break;
+    case STU_COFFEE: INK(0.20f, 0.42f, 0.62f); quad(-0.06f, -0.04f, 0.34f, 0.32f); quad(0.38f, 0.0f, 0.10f, 0.16f); INK(0.97f, 0.97f, 0.95f); quad(0.36f, 0.0f, 0.05f, 0.09f); INK(0.55f, 0.55f, 0.58f); for (int k = 0; k < 3; k++) quad(-0.24f + 0.18f * (float)k + 0.04f * sinf((float)now_ms * 0.005f + (float)k), 0.48f, 0.03f, 0.12f); break;
+    case STU_PLAY: INK(0.24f, 0.24f, 0.30f); disc(-0.34f, 0.0f, 0.30f, 0.02f); disc(0.34f, 0.0f, 0.30f, 0.02f); quad(0, 0.06f, 0.36f, 0.22f); INK(0.95f, 0.95f, 0.95f); quad(-0.34f, 0.04f, 0.15f, 0.045f); quad(-0.34f, 0.04f, 0.045f, 0.15f); INK(0.95f, 0.28f, 0.28f); disc(0.26f, -0.02f, 0.08f, 0.04f); INK(0.30f, 0.80f, 0.42f); disc(0.43f, 0.11f, 0.08f, 0.04f); break;
+    case STU_DANCE: INK(0.62f, 0.20f, 0.72f); disc(-0.28f, -0.20f, 0.17f, 0.03f); disc(0.30f, -0.08f, 0.17f, 0.03f); quad(-0.14f, 0.14f, 0.035f, 0.34f); quad(0.44f, 0.26f, 0.035f, 0.34f); tri(-0.175f, 0.48f, 0.475f, 0.60f, 0.475f, 0.44f); tri(-0.175f, 0.48f, 0.475f, 0.44f, -0.175f, 0.32f); break;
+    case STU_LOOK: INK(0.66f, 0.46f, 0.16f); quad(0, 0.06f, 0.56f, 0.44f); INK(0.55f, 0.80f, 0.95f); quad(0, 0.06f, 0.46f, 0.34f); INK(0.30f, 0.58f, 0.30f); tri(-0.46f, -0.28f, -0.14f, 0.16f, 0.18f, -0.28f); INK(0.22f, 0.46f, 0.26f); tri(-0.06f, -0.28f, 0.22f, 0.04f, 0.46f, -0.28f); INK(1.0f, 0.86f, 0.30f); disc(0.26f, 0.24f, 0.09f, 0.04f); break;
+    case STU_REST: INK(0.24f, 0.34f, 0.72f); for (int k = 0; k < 3; k++) { float s = 0.14f + 0.07f * (float)k, cx = -0.38f + 0.34f * (float)k, cy = -0.18f + 0.20f * (float)k; quad(cx, cy + s, s, 0.04f); quad(cx, cy - s, s, 0.04f); tri(cx + s, cy + s, cx + s - 0.10f, cy + s, cx - s, cy - s); tri(cx + s, cy + s, cx - s, cy - s, cx - s + 0.10f, cy - s); } break;
+    case STU_FRIEND: INK(0.92f, 0.24f, 0.34f); disc(-0.18f, 0.16f, 0.23f, 0.03f); disc(0.18f, 0.16f, 0.23f, 0.03f); tri(-0.39f, 0.07f, 0.39f, 0.07f, 0, -0.42f); break;
+    case STU_HOME: INK(0.70f, 0.30f, 0.20f); tri(-0.56f, 0.12f, 0.56f, 0.12f, 0, 0.60f); INK(0.90f, 0.80f, 0.60f); quad(0, -0.12f, 0.40f, 0.26f); INK(0.35f, 0.22f, 0.14f); quad(0, -0.20f, 0.10f, 0.18f); break;
+    default: break;
+    }
+    #undef INK
+    glPopMatrix();
+}
 void bigo_campus_folk_draw(const BigoRun *r, float ex, float ey, float ez, unsigned now_ms) {
     const BigoCampusLife *o = &r->campus; const CampusPlace *all; if (!o->on) return; bigo_campus_places(&all);
     for (int k = 0; k < CAMPUS_FOLK && k < BIGO_BODY_IDS - BIGO_BODY_CAMPUS; k++) {
-        const CampusFolk *f = &o->folk[k]; if (f->state == CAMPUS_GONE) continue;
+        const CampusFolk *f = &o->folk[k]; if (f->state == CAMPUS_GONE || f->hid) continue;
         float d = hypotf(f->wx - ex, f->wz - ez); if (d > 230.0f || fabsf(f->wy - ey) > 34.0f) continue;
         const CampusPlace *p = f->state == CAMPUS_STAYS ? &all[f->place] : NULL; float up = p ? p->up : 0.0f; if (p && p->kind == CAMPUS_AT_BOARD) up = 0;
         if (f->job == CAMPUS_SCIENTIST && !(p && p->sit) && f->state != CAMPUS_DOWN && f->state != CAMPUS_COWERS) { float pace = f->state == CAMPUS_WALKS && !f->wait_ms ? f->pace : f->state == CAMPUS_RUNS ? 30.0f : 0.0f; if (bigo_scientist_stands(k, f->wx, f->wy + up, f->wz, f->wyaw, pace, f->speaks || (p && p->kind == CAMPUS_AT_LAB && (now_ms / 4100u + (unsigned)k) % 3u == 0u), f->turn, now_ms)) continue; }
@@ -27,14 +53,24 @@ void bigo_campus_folk_draw(const BigoRun *r, float ex, float ey, float ez, unsig
         q.id = BIGO_BODY_CAMPUS + k; q.x = f->wx; q.y = f->wy; q.z = f->wz; q.now_ms = now_ms; q.scale = 1.0f; q.light = 1.0f; q.who = &f->look; q.turn = f->turn;
         q.sit = p && p->sit ? 1.0f : 0.0f; q.talk = f->speaks ? 1.0f : 0.0f; q.type = p && !f->speaks && (p->kind == CAMPUS_AT_DESK || p->kind == CAMPUS_AT_GAME || p->kind == CAMPUS_AT_LAB || (p->kind == CAMPUS_AT_COUNTER && (now_ms / 3300u + (unsigned)k) % 3u)) ? 1.0f : 0.0f;
         if (p && !q.type) { int eats = p->h == CAMPUS_REFECTORY || p->h == CAMPUS_UNION || p->h == CAMPUS_LIBRARY || p->h < 0 || (p->h == CAMPUS_HELIX && (p->s == 7 || p->s == 0)); q.holds = p->kind == CAMPUS_AT_BOOKS || (p->kind == CAMPUS_AT_TABLE && !eats) || (p->kind == CAMPUS_AT_HALL && f->who % 3u == 0u && p->h == CAMPUS_HELIX) ? BIGO_HOLDS_PAPERS : (eats && p->sit && f->who % 3u) || p->kind == CAMPUS_AT_STOOL ? BIGO_HOLDS_CUP : 0; }
-        if (f->state == CAMPUS_WALKS) q.holds = f->who % 5u == 0u ? BIGO_HOLDS_CUP : f->who % 5u < 3u ? BIGO_HOLDS_PAPERS : 0;
+        if (p && p->kind == CAMPUS_AT_FLOOR) {      /* each in their own way, and not quite in time */
+            float b = (float)now_ms * (0.0085f + 0.0008f * (float)(f->who % 5u)) + (float)(f->who % 17u), s = sinf(b); unsigned how = (now_ms / 5200u + f->who) % 4u; q.type = 0; q.holds = 0; up += 0.16f * fabsf(s); q.lift = how == 0u ? 0.55f + 0.35f * s : 0; q.wave = how == 1u ? 1.0f : 0; q.talk = how == 2u ? 1.0f : 0; q.type = how == 3u ? 0.8f : 0; q.turn = 16.0f * sinf(b * 0.5f); q.roll = 7.0f * s;
+        }
+        if (f->holds) { q.holds = f->holds - 1; if (q.holds == BIGO_HOLDS_PAPERS && q.type > 0) q.holds = 0; if (q.holds >= BIGO_HOLDS_TRAY) q.type = 0; if (q.holds == BIGO_HOLDS_PHONE) q.bend = p ? 6.0f : 4.0f; }
+        if (f->wave_ms && now_ms - f->wave_ms < 1300u && q.holds < BIGO_HOLDS_TRAY) q.wave = 1.0f;
+        if (f->cheer_ms && now_ms - f->cheer_ms < 1100u) { q.type = 0; q.lift = 1.0f; up += 0.35f * fabsf(sinf((float)(now_ms - f->cheer_ms) * 0.0086f)); }
+        if (!f->holds && f->state == CAMPUS_WALKS) q.holds = f->who % 5u == 0u ? BIGO_HOLDS_CUP : f->who % 5u < 3u ? BIGO_HOLDS_PAPERS : 0;
         if (f->job == CAMPUS_GUARD && f->state == CAMPUS_STAYS) { q.ease = !f->foe; q.attack = f->foe && now_ms - f->shot_ms < 120u ? 1.0f : 0.0f; }
         if (p && p->kind == CAMPUS_AT_COUNTER) { q.crate = 1; q.up = HUMANOID_CRATE; }
         q.cower = f->state == CAMPUS_COWERS ? 1.0f : 0.0f; q.dead = f->state == CAMPUS_DOWN; if (q.dead) { float u = (float)(now_ms - f->since_ms) / 450.0f; q.tumble = -86.0f * (u > 1 ? 1 : u); }
         glPushMatrix(); glTranslatef(f->wx, f->wy + up, f->wz); glRotatef(f->wyaw, 0, 1, 0); bigo_body_draw(f->job == CAMPUS_GUARD ? BIGO_BODY_MEN : BIGO_BODY_CITIZEN, &q); glPopMatrix();
     }
     glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT | GL_DEPTH_BUFFER_BIT); glDisable(GL_TEXTURE_2D); glDisable(GL_LIGHTING); glDisable(GL_CULL_FACE); glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(GL_FALSE);
-    for (int k = 0; k < CAMPUS_FOLK; k++) { const CampusFolk *f = &o->folk[k]; if (!f->speaks || f->state != CAMPUS_STAYS) continue; float d = hypotf(f->wx - ex, f->wz - ez), a = d > 62.0f || fabsf(f->wy - ey) > 9.0f ? 0.0f : d > 44.0f ? (62.0f - d) / 18.0f : 1.0f; if (a > 0) bigo_office_bubble(f->wx, f->wy + (all[f->place].sit ? HUMANOID_SEAT + HUMANOID_MARK(7.4f) : HUMANOID_MARK(9.0f)) + all[f->place].up, f->wz, ex, ez, now_ms, a); }
+    for (int i = 0; i < CAMPUS_MINDS; i++) {
+        const CampusMind *m = &o->mind[i]; const CampusFolk *f = &o->folk[CAMPUS_EXTRAS + i]; unsigned at = now_ms - m->icon_ms; if (!m->icon || m->icon == 1 + STU_STANDS || at > 3200u || f->hid || f->state == CAMPUS_GONE || f->state == CAMPUS_DOWN) continue;
+        float d = hypotf(f->wx - ex, f->wz - ez), a = d > 70.0f || fabsf(f->wy - ey) > 9.0f ? 0.0f : d > 50.0f ? (70.0f - d) / 20.0f : 1.0f; if (at < 250u) a *= (float)at / 250.0f; if (at > 2700u) a *= (3200.0f - (float)at) / 500.0f; if (a > 0) thought(f->wx, f->wy + (f->state == CAMPUS_STAYS && all[f->place].sit ? HUMANOID_SEAT + HUMANOID_MARK(7.9f) + all[f->place].up : HUMANOID_MARK(9.7f)), f->wz, ex, ez, m->icon - 1, now_ms, a);
+    }
+    for (int k = 0; k < CAMPUS_FOLK; k++) { const CampusFolk *f = &o->folk[k]; if (f->hid || (k >= CAMPUS_EXTRAS && o->mind[k - CAMPUS_EXTRAS].icon && now_ms - o->mind[k - CAMPUS_EXTRAS].icon_ms < 3200u)) continue; if (f->speaks && f->state == CAMPUS_STANDS) { float d = hypotf(f->wx - ex, f->wz - ez), a = d > 62.0f || fabsf(f->wy - ey) > 9.0f ? 0.0f : d > 44.0f ? (62.0f - d) / 18.0f : 1.0f; if (a > 0) bigo_office_bubble(f->wx, f->wy + HUMANOID_MARK(9.0f), f->wz, ex, ez, now_ms, a); continue; } if (!f->speaks || f->state != CAMPUS_STAYS) continue; float d = hypotf(f->wx - ex, f->wz - ez), a = d > 62.0f || fabsf(f->wy - ey) > 9.0f ? 0.0f : d > 44.0f ? (62.0f - d) / 18.0f : 1.0f; if (a > 0) bigo_office_bubble(f->wx, f->wy + (all[f->place].sit ? HUMANOID_SEAT + HUMANOID_MARK(7.4f) : HUMANOID_MARK(9.0f)) + all[f->place].up, f->wz, ex, ez, now_ms, a); }
     glPopAttrib();
 }
 
@@ -110,6 +146,20 @@ void bigo_barista_draw_line(const BigoRun *r, float y) {
     int mine = b->clip == BARISTA_BREW && b->busy; float part = mine ? (float)b->tick / (float)bigo_barista_brew_ticks() : 0.0f; if (part > 1) part = 1;
     gh_text_c(barista_word(mine ? b->step : 0, b->waits), 640.0f, y + 16.0f, 1.9f, b->waits ? 1.0f : GOLD_[0], b->waits ? 0.42f : GOLD_[1], b->waits ? 0.32f : GOLD_[2]);
     gh_rect(520.0f, y, 240.0f, 6.0f, 0.05f, 0.04f, 0.03f, 0.75f); gh_rect(521.0f, y + 1.0f, 238.0f * part, 4.0f, 0.35f, 0.92f, 0.84f, 0.95f);
+}
+/* a student you look at from near by: who it is, what they are up to, and how they are: six needs, green when there is nothing wanting */
+char *stu_name(int); char *stu_subject(int); char *stu_need_word(int);
+int bigo_campus_draw_student(const BigoRun *r, const ServerState *s, const BigoCity *c, float y, unsigned now_ms) {
+    static int was; static unsigned since, last; static float shown; const PlayerState *h = &s->players[0]; const BigoCampus *q = r->campus.on ? bigo_campus(c) : NULL; if (!q || h->in_vehicle || r->phase != BIGO_PHASE_PLAY) { was = 0; return 0; }
+    float u, v, au, av, a = h->yaw * 0.0174533f; bigo_campus_uv(q, h->x, h->z, &u, &v); bigo_campus_uv(q, h->x - sinf(a), h->z - cosf(a), &au, &av); int at = bigo_campus_gaze(&r->campus, u, v, h->y - bigo_campus_y(c), au - u, av - v);
+    float dt = (float)(now_ms - last) * 0.001f; last = now_ms; if (dt > 0.1f) dt = 0.1f; if (at && at != was) { was = at; since = now_ms; } shown += (at && now_ms - since > 220u ? dt * 5.0f : -dt * 2.5f); shown = shown < 0 ? 0 : shown > 1 ? 1 : shown; if (!was || shown <= 0.01f) return 0;
+    const CampusMind *m = &r->campus.mind[was - 1]; const CampusFolk *f = &r->campus.folk[CAMPUS_EXTRAS + was - 1]; if (f->state == CAMPUS_GONE) { was = 0; return 0; } float k = shown; char b[96], w[64]; const float W = 360.0f, x0 = 460.0f; const char *say = bigo_campus_says(&r->campus, was - 1, now_ms);
+    gh_rect(x0, y - 8.0f, W, 88.0f, 0.03f, 0.03f, 0.045f, 0.72f * k); gh_rect(x0, y + 78.0f, W, 2.0f, GOLD_[0], GOLD_[1], GOLD_[2], 0.8f * k);
+    snprintf(b, sizeof b, "%s", stu_name(m->name)); gh_text(b, x0 + 14.0f, y + 56.0f, 2.3f, GOLD_[0] * k, GOLD_[1] * k, GOLD_[2] * k); const char *sub = tr(stu_subject(m->subject)); gh_text(sub, x0 + W - 14.0f - gh_text_w(sub, 1.4f), y + 59.0f, 1.4f, 0.62f * k, 0.64f * k, 0.68f * k);
+    const char *doing = tr(bigo_campus_doing(&r->campus, was - 1)); if (m->with) { snprintf(w, sizeof w, "%s, WITH %s", doing, stu_name(r->campus.mind[m->with - 1].name)); doing = w; } gh_text(doing, x0 + 14.0f, y + 36.0f, gh_fit(doing, 1.6f, W - 28.0f), 0.94f * k, 0.94f * k, 0.92f * k);
+    for (int e = 0; e < STU_NEEDS; e++) { float x = x0 + 14.0f + 56.0f * (float)e, full = 1.0f - (float)m->need[e] * 0.001f; gh_rect(x, y + 16.0f, 50.0f, 7.0f, 0.16f, 0.16f, 0.19f, 0.95f * k); gh_rect(x + 1.0f, y + 17.0f, 48.0f * full, 5.0f, full > 0.5f ? 2.0f * (1.0f - full) * 0.95f + 0.1f : 0.95f, full > 0.5f ? 0.80f : 0.25f + 1.1f * full, 0.24f, k); const char *n = tr(stu_need_word(e)); gh_text_c(n, x + 25.0f, y + 1.0f, gh_fit(n, 1.1f, 52.0f), 0.60f * k, 0.62f * k, 0.66f * k); }
+    if (say) { say = tr(say); float size = gh_fit(say, 1.7f, 520.0f), tw = gh_text_w(say, size); gh_rect(x0, y + 86.0f, tw + 24.0f, 28.0f, 0.97f, 0.97f, 0.94f, 0.92f * k); gh_text(say, x0 + 12.0f, y + 93.0f, size, 0.08f, 0.08f, 0.10f); }
+    return 1;
 }
 /* the university on the map: a gold ring with a dot in it, before the HELIX' doors. On the rim until you have eaten there (STORY) */
 void bigo_campus_draw_map(const BigoRun *r, const BigoCity *c) {

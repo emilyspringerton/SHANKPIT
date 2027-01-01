@@ -11,6 +11,18 @@
   - Ships go round it. Runs on tape from before it are played in a city without it (`BIGO_KIND_NO_PARK`).
   - fix: the foot of a ramp on concrete stopped the board dead once in a while.
   - PARENA `bigo_skate_rules`, `bigo_isle_rules`, `bigo_fleet_rules`, `bigo_cozy_rules`; `docs2/specs/BIGO_SKATE.md`. Seen in the Linux client by script; this version not ridden by hand, nor listened to.
+- feat(bigo): **72 students live at NEWELL UNIVERSITY.** Founder: "can we add more students walking around the university? use MISHRI to add some humanness to them", "they should use the elevator,
+  play games, eat etc just like the sims".
+  - **Each is somebody**: a name, a subject, a character, and six needs that decide what they do next. They go to lectures, queue for lunch and carry a tray to a seat, play, dance, study, look at pictures,
+    meet friends and go home at night. There were forty people there before, and nobody in particular; those are still there as well.
+  - **They take the lifts**, four at a time, and you can ride with them. One floor is mostly the stairs.
+  - **MISHRI's humanness**: they hesitate, stop, look at each other and at you, turn too far, have moods and get their phones out.
+  - **Look at one** and a card shows who it is, what they are doing and how the six needs are. A cloud over a head is what they have just thought of.
+  - GF's cozy game and SNUGPIT had needs and friendships already; these are after theirs, and nothing there was changed.
+  - 0.3 ms a frame for all of them. Seen in the Linux client by script at noon and in the evening; not played by hand, and not on Windows or a tablet.
+- fix(bigo): whoever gets up for the robot's coffee keeps their chair. Somebody new sat down on it half of the time, and they vanished with the cup in their hand.
+- fix(bigo): one of The Men who has lost you and walks up against a ledge tries another way. He stood at it for half a minute and went before your eyes.
+- test(bigo): the lobby's guards get fresh men for each of the dead; with two for all four the check failed by chance about once in thirteen.
 - feat(brawlpit): **BRAWLPIT has sixteen fighters, and no two are the same.** Founder: "we need to work on BRAWLPIT its pretty rough", "the characters are all the same duck doesnt make sense", "check
   TYLER repo hero bible for some characters to add".
   - **Everybody has a body**, moving: the original character art cut into parts, or drawn for this. Before, ten of eleven were one duck in other colours.

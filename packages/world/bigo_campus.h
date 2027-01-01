@@ -94,12 +94,13 @@ int   bigo_campus_open(int h, int s);
 int   bigo_campus_needs(const BigoCity *c, float x, float y, float z);
 
 /* ---- ways ---- bigo_campus_nav.c. A node is a cell of a storey; the ground's go on out of doors, to the edge of it all */
-typedef struct { int target, nodes; unsigned short *dist; } CampusFlow;          /* how far every node is from the target: a wave from it */
+typedef struct { int target, nodes; unsigned short *dist; int part; } CampusFlow;          /* how far every node is from the target: a wave from it. part: it stopped early, and knows only the nearer ones */
 int   bigo_campus_nodes(void);
 int   bigo_campus_node(float u, float v, float y);              /* the one you are at, or right next to; -1 there is none */
 void  bigo_campus_node_at(int node, float *u, float *v, float *y);
 int   bigo_campus_node_of(int h, int s, int i, int j);          /* a cell of a house; -1 nobody stands there */
 void  bigo_campus_flow(CampusFlow *f, int target);              /* (allocates its field the first time) */
+void  bigo_campus_flow_to(CampusFlow *f, int target, int from); /* the same, but no further than `from`: enough to get from there to the target, and a tenth of the work when it is near */
 int   bigo_campus_next(const CampusFlow *f, int node);          /* the neighbour that is nearer; the node itself when it is there, or there is no way */
 int   bigo_campus_far(const CampusFlow *f, int node);           /* steps, or 65535 */
 int   bigo_campus_looks(float u0, float v0, float u1, float v1, float y);      /* somebody on the storey at height y at the one sees somebody at the other: no wall, window or shelf between them */

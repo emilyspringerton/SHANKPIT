@@ -5871,7 +5871,7 @@ static void bigo_frame(unsigned now_ms) {
     }
     {   /* SHANKPIT_BIGO_HOUR=0..23 (a debug view): the hour the run starts at */
         const char *eh = getenv("SHANKPIT_BIGO_HOUR");
-        if (eh && *eh) local_state.story_clock.start_minute = (atoi(eh) % 24 + 24) % 24 * 60;
+        static int set = 0; if (eh && *eh && (!set || g_bigo.phase != BIGO_PHASE_PLAY)) { set = g_bigo.phase == BIGO_PHASE_PLAY; local_state.story_clock.start_minute = (((atoi(eh) % 24 + 24) % 24 * 60 - local_state.story_clock.minutes) % 1440 + 1440) % 1440; }
     }
     {   /* SHANKPIT_BIGO_WEATHER=0..3 (a debug view): clear, overcast, rain, a storm, and it stays */
         const char *ew = getenv("SHANKPIT_BIGO_WEATHER");
@@ -5931,6 +5931,22 @@ static void bigo_frame(unsigned now_ms) {
         if (cq && g_bigo.phase == BIGO_PHASE_PLAY) {
             if (!from) from = now_ms; int stop = (int)((now_ms - from) / (unsigned)(each ? atoi(each) : 1500)); const char *w = want; for (int k = 0; k < stop && w; k++) { w = strchr(w, ';'); if (w) w++; } float tu, tv, ty, tyaw, tp = 0;
             if (w && stop != at_was && sscanf(w, "%f,%f,%f,%f,%f", &tu, &tv, &ty, &tyaw, &tp) >= 4) { PlayerState *tpl = &local_state.players[0]; float x, z; at_was = stop; bigo_campus_at(cq, tu, tv, &x, &z); tpl->x = x; tpl->z = z; tpl->y = bigo_campus_y(&g_bigo_city) + ty + 0.3f; tpl->vx = tpl->vy = tpl->vz = 0; tpl->yaw = cam_yaw = norm_yaw_deg(tyaw + 90.0f * (float)cq->turn); cam_pitch = tpl->pitch = tp; }
+        }
+    }
+    {   /* SHANKPIT_CAMPUS_WATCH="act[,phase];..." (a debug view): beside one of the students of Newell University who is doing that (STU_* in bigo_campus_life.h; phase 3 at it, 1 on the way, 2 in a queue, 4 talking, 9 in a lift, 8 on the phone, 7 with a tray, 6 waving), SHANKPIT_CAMPUS_TOUR_MS each, and looking at them */
+        static unsigned from = 0; static int at_was = -1, whom = -1; const char *want = getenv("SHANKPIT_CAMPUS_WATCH"), *each = getenv("SHANKPIT_CAMPUS_TOUR_MS"); const BigoCampus *cq = want ? bigo_campus(&g_bigo_city) : NULL;
+        if (cq && g_bigo.phase == BIGO_PHASE_PLAY && !g_bigo.campus.minds_on) { float x, z; bigo_campus_at(cq, 300, 300, &x, &z); local_state.players[0].x = x; local_state.players[0].z = z; local_state.players[0].y = bigo_campus_y(&g_bigo_city) + 0.3f; }
+        if (cq && g_bigo.phase == BIGO_PHASE_PLAY && g_bigo.campus.minds_on) {
+            if (!from) from = now_ms; int stop = (int)((now_ms - from) / (unsigned)(each ? atoi(each) : 4000)), act = 0, phase = 3, best = -1; const char *w = want; for (int k = 0; k < stop && w; k++) { w = strchr(w, ';'); if (w) w++; } if (stop != at_was) whom = -1; float bd = 0;
+            if (w && whom < 0 && sscanf(w, "%d,%d", &act, &phase) >= 1) {
+                at_was = stop; float pu = 0, pv = 0, py = 0;
+                for (int i = 0; i < CAMPUS_MINDS; i++) {
+                    const CampusMind *m = &g_bigo.campus.mind[i]; const CampusFolk *f = &g_bigo.campus.folk[CAMPUS_EXTRAS + i]; if (f->state == CAMPUS_GONE || (phase == 9 ? !m->lift : phase == 8 ? f->holds != 8 : phase == 7 ? f->holds != 6 : phase == 6 ? !f->wave_ms || now_ms - f->wave_ms > 300u : m->act != act || m->phase != phase)) continue;
+                    for (int k = 0; k < 48; k++) { float a = (float)(k % 16) * 0.3927f + 0.2f, d = 7.5f + 3.5f * (float)(k / 16), u = f->u + sinf(a) * d, v = f->v + cosf(a) * d, nu, nv, ny; int nd = bigo_campus_node(u, v, f->y + 0.5f); if (nd < 0) continue; bigo_campus_node_at(nd, &nu, &nv, &ny); if (fabsf(ny - f->y) > 1.0f || hypotf(nu - f->u, nv - f->v) < 5.0f || !bigo_campus_looks(nu, nv, f->u, f->v, f->y) || bigo_campus_hides(nu, nv, f->u, f->v, f->y, 1)) continue; float score = (float)(k % 3) + 6.0f * (sinf(f->yaw * 0.0174533f) * (nu - f->u) + cosf(f->yaw * 0.0174533f) * (nv - f->v)) / (hypotf(nu - f->u, nv - f->v) + 0.1f) + 7.0f; for (int j = 0; j < CAMPUS_FOLK; j++) if (g_bigo.campus.folk[j].state != CAMPUS_GONE && fabsf(g_bigo.campus.folk[j].y - f->y) < 2.0f && hypotf(g_bigo.campus.folk[j].u - f->u, g_bigo.campus.folk[j].v - f->v) < 24.0f) score += 3.0f; if (best < 0 || score > bd) { best = i; bd = score; pu = nu; pv = nv; py = ny; } }
+                }
+                if (best >= 0) { PlayerState *tpl = &local_state.players[0]; float x, z; whom = best; bigo_campus_at(cq, pu, pv, &x, &z); tpl->x = x; tpl->z = z; tpl->y = bigo_campus_y(&g_bigo_city) + py + 0.3f; tpl->vx = tpl->vy = tpl->vz = 0; const CampusFolk *f = &g_bigo.campus.folk[CAMPUS_EXTRAS + best]; printf("[campus] %02d:%02d beside %d: %s at %.0f %.0f %.0f\n", g_bigo.campus.minute / 60, g_bigo.campus.minute % 60, best, bigo_campus_doing(&g_bigo.campus, best), f->u, f->v, f->y); fflush(stdout); }
+            }
+            if (whom >= 0) { PlayerState *tpl = &local_state.players[0]; const CampusFolk *f = &g_bigo.campus.folk[CAMPUS_EXTRAS + whom]; if (f->state != CAMPUS_GONE) { tpl->yaw = cam_yaw = norm_yaw_deg(atan2f(tpl->x - f->wx, tpl->z - f->wz) * 57.29578f); cam_pitch = tpl->pitch = -4.0f; } }
         }
     }
     {   /* SHANKPIT_SEA_TOUR="x,y,z,yaw,pitch[,kind];..." (a debug view): along the sea, SHANKPIT_CAMPUS_TOUR_MS each; x from the promenade, z from the first pier. kind: you have the wheel of one of those, there; below 0: one of them lies that far (the last number) before you */
