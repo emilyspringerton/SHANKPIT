@@ -209,8 +209,8 @@ static void new_leg(int i) {
     if (campus_sent(f, m->node)) { m->leg = STU_LEG_WALK; m->leg_ms = NOW; } else give_up(i);
 }
 static void through_gate(CampusFolk *f, const CampusShaft *q, int out, int slot) {      /* straight across its sill */
-    float g = (float)q->gate; static const float IN[4][2] = { { -1.5f, -1.7f }, { -1.5f, 1.7f }, { 1.1f, -1.7f }, { 1.1f, 1.7f } }; f->at = 0; f->n = 2; f->state = CAMPUS_WALKS; f->wait_ms = 0;
-    f->way[0][0] = q->u + g * 8.4f; f->way[0][1] = q->v; f->way[1][0] = out ? q->u + g * 11.5f : q->u + g * IN[slot & 3][0]; f->way[1][1] = out ? q->v + (float)(rnd(50) - 25) * 0.1f : q->v + IN[slot & 3][1]; f->way[0][2] = f->way[1][2] = f->y;
+    float g = (float)q->gate; static const float SPOT[4][2] = { { -1.5f, -1.7f }, { -1.5f, 1.7f }, { 1.1f, -1.7f }, { 1.1f, 1.7f } }; f->at = 0; f->n = 2; f->state = CAMPUS_WALKS; f->wait_ms = 0;
+    f->way[0][0] = q->u + g * 8.4f; f->way[0][1] = q->v; f->way[1][0] = out ? q->u + g * 11.5f : q->u + g * SPOT[slot & 3][0]; f->way[1][1] = out ? q->v + (float)(rnd(50) - 25) * 0.1f : q->v + SPOT[slot & 3][1]; f->way[0][2] = f->way[1][2] = f->y;
     if (out) { f->way[0][0] = q->u + g * 6.0f; }
 }
 static int slot_in(int k) { for (int s = 0; s < 4; s++) { int is = 0; for (int j = 0; j < CAMPUS_MINDS; j++) is |= O->mind[j].lift == k + 1 && O->mind[j].served == (unsigned)s; if (!is) return s; } return 0; }

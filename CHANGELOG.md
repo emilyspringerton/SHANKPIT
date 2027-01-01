@@ -20,6 +20,7 @@
   - **Look at one** and a card shows who it is, what they are doing and how the six needs are. A cloud over a head is what they have just thought of.
   - GF's cozy game and SNUGPIT had needs and friendships already; these are after theirs, and nothing there was changed.
   - 0.3 ms a frame for all of them. Seen in the Linux client by script at noon and in the evening; not played by hand, and not on Windows or a tablet.
+- fix(build): the Windows client builds again: `IN` is a word of Windows' own headers, and the students' lift used it as a name.
 - fix(bigo): whoever gets up for the robot's coffee keeps their chair. Somebody new sat down on it half of the time, and they vanished with the cup in their hand.
 - fix(bigo): one of The Men who has lost you and walks up against a ledge tries another way. He stood at it for half a minute and went before your eyes.
 - test(bigo): the lobby's guards get fresh men for each of the dead; with two for all four the check failed by chance about once in thirteen.
