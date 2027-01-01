@@ -87,6 +87,7 @@ typedef struct {
     int owner;                   /* whose horde it is in (witness_ai_order_horde), 0 = nobody's: wild */
     float climb_y;               /* a climber: how high it was when it last got higher... */
     unsigned int climb_ms;       /* ...and when */
+    unsigned int at_ms, other_ms, best_ms; float at_x, at_y, at_z, best;      /* ...where it last got anywhere, and until when it tries the other way (the stairs, or straight) */
     ZombieState zstate;
     unsigned int last_attack_ms; /* zombie perception/melee, see witness_ai.h's own doc comment */
     unsigned int last_tick_ms;   /* for zombie_tick_dt's real elapsed step (0 = first tick) */
@@ -1111,7 +1112,7 @@ int witness_ai_spawn_zombie(ServerState *s, float x, float y, float z, unsigned 
         zombie_taxonomy_roll(&prof, (uint32_t)(slot + 1) * 2654435761u ^ (uint32_t)now_ms, night);
         zc->cls = prof.cls;
         zc->level = prof.level;
-        zc->climb_ms = 0; zc->climb_y = y;
+        zc->climb_ms = 0; zc->climb_y = y; zc->at_ms = zc->other_ms = zc->best_ms = 0;
         int strain = g_strain_roll ? g_strain_roll((unsigned int)(slot + 1) * 40503u ^ now_ms * 2654435761u) : 0;
         wai_wear_strain(s, zc, strain);
     }
@@ -2669,6 +2670,18 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
         /* right over you, or under you, a storey off: that is not there yet (test-bigo-campus-life, 2026-12-30: it stood on the floor above the vault for ever). If the host knows a
            way round, by the stairs, it is still on it. And a CLIMBER, who goes straight at you and up what is in between, has the stairs too when you are below it */
         int storey = 0, down = wai_climbs(z) && hero_p->y < zp->y + 1.5f && (hero_p->y < zp->y - 7.0f || (g_known_ms[z->player_id] && now_ms - g_known_ms[z->player_id] < 200u));      /* (and all the way down: half way it turned round and went up again) */
+        /* (and under a ceiling it cannot go straight at you: 1 of them in 12 stood under your feet for ever, 2027-01-01.) Nowhere in two seconds: the other way for a while, the stairs or straight */
+        int round = 0;      /* it goes by the way there is, whether all of it is clear or not */
+        if (wander_mode && targeting_hero && has_target && wai_climbs(z)) {
+            float mx = zp->x - z->at_x, my = zp->y - z->at_y, mz = zp->z - z->at_z;
+            if (!z->at_ms || mx * mx + my * my + mz * mz > 2.0f * 2.0f || (hdist <= WITNESS_AI_ZOMBIE_MELEE_RANGE && fabsf(hero_p->y - zp->y) < 7.0f)) { z->at_ms = now_ms ? now_ms : 1u; z->at_x = zp->x; z->at_y = zp->y; z->at_z = zp->z; }
+            else if (now_ms - z->at_ms > 2000u) { z->other_ms = z->other_ms && (int)(z->other_ms - now_ms) > 0 ? 0u : (now_ms + 25000u) | 1u; z->at_ms = 0; z->best_ms = 0; }
+            /* ...nor any nearer in four (it went up a wall, over, down again under your feet, and up the same wall) */
+            float off = hdist + 3.0f * fabsf(hero_p->y - zp->y); if (z->other_ms && (int)(z->other_ms - now_ms) > 0) { down = !down; round = down; z->best_ms = 0; }
+            else if (!z->best_ms || off < z->best - 1.0f || off < 12.0f) { z->best_ms = now_ms ? now_ms : 1u; z->best = off; }
+            else if (!down && now_ms - z->best_ms > 4000u) { z->other_ms = (now_ms + 25000u) | 1u; z->best_ms = 0; }
+            if (z->at_ms && now_ms - z->at_ms > 1000u && zp->on_ground && fabsf(hero_p->y - zp->y) < 7.0f) zp->vy = 0.5f;      /* held up by a step: over it */
+        }
         if (wander_mode && targeting_hero && has_target && (down || (!wai_climbs(z) && hdist <= WITNESS_AI_ZOMBIE_MELEE_RANGE && fabsf(hero_p->y - zp->y) >= 7.0f))) {
             (void)wai_chase_bearing(zp, hdx, hdz); storey = g_way_known;
         }
@@ -2678,7 +2691,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
            player in MODE_STORY, no separate movement system needed here. */
         if (has_target && (z->zstate.mood == ZOMBIE_MOOD_HUNTING || z->zstate.mood == ZOMBIE_MOOD_FRENZIED ||
                            brain.attack) &&
-            (hdist > WITNESS_AI_ZOMBIE_MELEE_RANGE || storey)) {
+            (hdist > WITNESS_AI_ZOMBIE_MELEE_RANGE || storey || round)) {
             /* A RUNNER closes faster than a WALKER and a BRUTE lumbers -- the class's own pace
                (move_permille, 1000 = the old single zombie's speed). */
             float class_speed = (float)brain_prof.move_permille / 1000.0f;
@@ -2712,7 +2725,7 @@ void witness_ai_tick(ServerState *s, unsigned int now_ms) {
                 zp->vx -= sx * 0.35f; zp->vz -= sz * 0.35f; if (on < 0) { zp->vx -= nx * on * 0.35f; zp->vz -= nz * on * 0.35f; }
             }
             if (g_noses_on && targeting_hero && !wai_climbs(z)) { zp->in_fwd *= (float)g_noses.pace_pct * 0.01f; zp->in_strafe *= (float)g_noses.pace_pct * 0.01f; }
-            if (wai_climbs(z) && targeting_hero && !storey) { wai_climb(s, z, zp, hero_p, hdx, hdz, now_ms); continue; }
+            if (wai_climbs(z) && targeting_hero && !storey && !round) { wai_climb(s, z, zp, hero_p, hdx, hdz, now_ms); continue; }
             g_wai_breach[z->player_id] = (unsigned char)wai_zombie_breach(s, zp, z->player_id, now_ms);
             if (!g_wai_breach[z->player_id] && zp->anim_override == 1) zp->anim_override = 0;
         } else {

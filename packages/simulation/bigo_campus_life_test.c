@@ -137,6 +137,18 @@ static void smock(void) {
     printf("   in his coat they mind, in a smock only if they look\n");
 }
 #define HUNT 1
+/* one that climbs goes straight at you and up what is between: under a ceiling, or at a wall that leads nowhere, it has to think of the stairs (2027-01-01: 30 of 480 never did) */
+static void climber(void) {
+    static const struct { const char *what; float u, v, y, fu, fv; } AT[2] = { { "the third floor", 336, 122, 42, 312, 210 }, { "the library's stacks", 130, 350, 14, 208, 416 } };
+    for (int a = 0; a < 2; a++) { int found = 0, n = 8; for (int e = 0; e < n; e++) {
+        play(0, 0); nobody(); memset(&O, 0, sizeof O); clock_to(1200); t += 7919u; stand(AT[a].u, AT[a].v, AT[a].y, 0); float x, z; bigo_campus_at(Q, AT[a].fu, AT[a].fv, &x, &z); int i = witness_ai_spawn_zombie(&local_state, x, G + 1.0f, z, t); if (i > 0) witness_ai_set_zombie_strain(&local_state, i, BIGO_STRAIN_CLIMBER);
+        if (e == 0) CHECK(i > 0 && witness_ai_zombie_strain(i) == BIGO_STRAIN_CLIMBER, "no climber"); R.story.stars = 0; int k = 0;
+        for (; k < 60 * 60; k++) {
+            ME->health = ME->shield = 100; ME->state = STATE_ALIVE; for (int m = 0; m < CAMPUS_FOLK; m++) O.folk[m].state = CAMPUS_GONE; O.look_ms = t; witness_ai_alert_horde(&local_state, 0, 500.0f, t + 2000, t); play(0, 0); bigo_campus_at(Q, AT[a].u, AT[a].v, &ME->x, &ME->z);
+            if (k % 10 == 0) for (int o = 1; o < MAX_CLIENTS; o++) if (P(o)->active && o != i) witness_ai_despawn_body(&local_state, o);
+            if (!P(i)->active || P(i)->state == STATE_DEAD) break; if (hypotf(P(i)->x - ME->x, P(i)->z - ME->z) + 3.0f * fabsf(P(i)->y - ME->y) < 7.0f) { found++; break; }
+        } } /* (the director may take one back before it has set out) */ CHECK(found >= n - 1, "%s: a climber found you %d times of %d", AT[a].what, found, n); printf("   a climber, %-24s %d of %d\n", AT[a].what, found, n); }
+}
 static void hunted(void) {
     printf("== they find you ==\n"); static const struct { const char *what; float u, v, y, fu, fv; } AT[7] = { { "the lobby", 300, 160, 0, 208, 300 }, { "the third floor", 336, 122, 42, 312, 210 }, { "the refectory's gallery", 560, 330, 14, 430, 330 }, { "the library's stacks", 130, 350, 14, 208, 416 }, { "the vault", 380, 150, -14, 312, 210 }, { "behind the counter of the union", 580, 482, 0, 420, 480 }, { "the vault, from the floor over it", 380, 150, -14, 380, 149 } };
     for (int a = 0; a < 7; a++) {
@@ -153,7 +165,7 @@ static void hunted(void) {
         CHECK(when, "%s: the nearest of them got to %.0f", AT[a].what, best); printf("   %-32s %s after %.0f s (%d set out again)\n", AT[a].what, when ? "found" : "NOT FOUND", (double)k * 0.016, lost);
         if (!when) for (int i = 0; i < HUNT; i++) { float u, v; bigo_campus_uv(Q, P(zs[i])->x, P(zs[i])->z, &u, &v); float wx = 0, wz = 0, wu, wv; const PlayerState *w = P(zs[i]); int r = bigo_city_route(&C, w->x, w->y, w->z, ME->x, ME->y, ME->z, &wx, &wz); bigo_campus_uv(Q, wx, wz, &wu, &wv); printf("      it is at %.1f, %.1f, %.1f, going %d to %.1f, %.1f, facing %.0f, %.2f forward, %.2f %.2f fast; you are at %.1f\n", u, v, w->y - G, r, wu, wv, w->yaw, w->in_fwd, w->vx, w->vz, ME->y - G); }
     }
-    guards(); smock();
+    climber(); guards(); smock();
     /* and whoever they bite */
     nobody(); memset(&O, 0, sizeof O); clock_to(750); stand(480, 306, 0, 0); for (int f = 0; f < 60; f++) people_only(33); int were = O.here; float x, z; bigo_campus_at(Q, 500, 300, &x, &z); for (int k = 0; k < 6; k++) { int i = witness_ai_spawn_zombie(&local_state, x, G + 1.0f, z + 3.0f * (float)k, t); (void)i; }
     int ran = 0; for (int f = 0; f < 60 * 25; f++) { ME->health = 100; ME->state = STATE_ALIVE; play(0, 0); for (int k = 0; k < CAMPUS_FOLK; k++) ran += O.folk[k].state == CAMPUS_RUNS; }
@@ -245,7 +257,7 @@ static void between(void) {
 int main(void) {
     setvbuf(stdout, NULL, _IONBF, 0); begin(1, 0, 0); CHECK(Q != NULL, "STORY has no university"); if (!Q) return 1;
     if (getenv("STOPS")) { const CampusPlace *all; int n = bigo_campus_places(&all); for (int k = 0; k < n; k++) if (all[k].kind == CAMPUS_AT_COUNTER) { float a = all[k].yaw * 0.0174533f; printf("STOP %d %d %d %.0f,%.0f,%.0f,%.0f\n", all[k].h, all[k].s, all[k].digit, all[k].u + 21.0f * sinf(a), all[k].v + 21.0f * cosf(a), all[k].y, all[k].yaw); } return 0; }
-    if (getenv("TRACE") && !getenv("HUNTS")) { hunted(); return 0; } if (getenv("GOLD")) { counters(); return 0; } if (getenv("ARCADE")) goto arcade; if (getenv("BARISTA")) { barista(1); begin(0, 7919u, 4); if (Q) barista(0); printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail != 0; } if (getenv("LIFTS")) { lifts(); return 0; } if (getenv("STUDENTS") || getenv("FOLLOW")) { if (!getenv("BETWEEN")) students(); between(); printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail != 0; } if (getenv("GUARDS")) { guards(); return 0; } if (getenv("HUNTS")) { for (int k = atoi(getenv("HUNTS")); k > 0; k--) hunted(); return 0; } if (getenv("SIDE")) { float from[4][3] = { { 296, 148, 0 }, { 296, 156, 0 }, { 296, 136, 0 }, { 320, 140, 0 } }; g_alone = 1; for (int k = 0; k < 4; k++) { stand(from[k][0], from[k][1], 0, 0); float x, z, a, b; bigo_campus_at(Q, 308, from[k][1], &x, &z); for (int e = 0; e < 90; e++) { play(1, atan2f(-(x - ME->x), -(z - ME->z)) * 57.29578f); if (e % 15 == 0) { bigo_campus_uv(Q, ME->x, ME->z, &a, &b); printf("   from %.0f %.0f: at %.1f %.1f %.1f\n", from[k][0], from[k][1], a, b, ME->y - G); } } } return 0; }
+    if (getenv("CLIMBER")) { climber(); return 0; } if (getenv("TRACE") && !getenv("HUNTS")) { hunted(); return 0; } if (getenv("GOLD")) { counters(); return 0; } if (getenv("ARCADE")) goto arcade; if (getenv("BARISTA")) { barista(1); begin(0, 7919u, 4); if (Q) barista(0); printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail != 0; } if (getenv("LIFTS")) { lifts(); return 0; } if (getenv("STUDENTS") || getenv("FOLLOW")) { if (!getenv("BETWEEN")) students(); between(); printf("%d checks, %d failed\n", g_checks, g_fail); return g_fail != 0; } if (getenv("GUARDS")) { guards(); return 0; } if (getenv("HUNTS")) { for (int k = atoi(getenv("HUNTS")); k > 0; k--) hunted(); return 0; } if (getenv("SIDE")) { float from[4][3] = { { 296, 148, 0 }, { 296, 156, 0 }, { 296, 136, 0 }, { 320, 140, 0 } }; g_alone = 1; for (int k = 0; k < 4; k++) { stand(from[k][0], from[k][1], 0, 0); float x, z, a, b; bigo_campus_at(Q, 308, from[k][1], &x, &z); for (int e = 0; e < 90; e++) { play(1, atan2f(-(x - ME->x), -(z - ME->z)) * 57.29578f); if (e % 15 == 0) { bigo_campus_uv(Q, ME->x, ME->z, &a, &b); printf("   from %.0f %.0f: at %.1f %.1f %.1f\n", from[k][0], from[k][1], a, b, ME->y - G); } } } return 0; }
     if (!getenv("RIDE")) hours(); lifts(); counters(); barista(1); students(); between(); hunted();
     arcade: printf("== ARCADE ==\n"); for (unsigned s = 1; s < 30; s++) { begin(0, s * 7919u, 4); if (Q && Q->turn) break; } CHECK(Q != NULL, "no city with one"); if (Q) { printf("   it lies turned %d\n", Q->turn); lifts(); barista(0); }
     printf("bigo_campus_life_test: %d checks, %d failed\n", g_checks, g_fail); return g_fail != 0;

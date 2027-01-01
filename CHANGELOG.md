@@ -22,6 +22,8 @@
   - **Look at one** and a card shows who it is, what they are doing and how the six needs are. A cloud over a head is what they have just thought of.
   - GF's cozy game and SNUGPIT had needs and friendships already; these are after theirs, and nothing there was changed.
   - 0.3 ms a frame for all of them. Seen in the Linux client by script at noon and in the evening; not played by hand, and not on Windows or a tablet.
+- fix(bigo): **a climber under your feet finds the stairs.** It goes straight at you and up what is between; with a ceiling over it, or a wall that led back to where it was, it did that for ever: 30 of 480 hunts in
+  the university's library and on the third floor of the Helix. Nowhere in two seconds or no nearer in four, and it takes the way round for a while. None of 1,440 is lost now. Found by the students' test on the build machine; it was there before them.
 - fix(build): the Windows client builds again: `IN` is a word of Windows' own headers, and the students' lift used it as a name.
 - fix(bigo): whoever gets up for the robot's coffee keeps their chair. Somebody new sat down on it half of the time, and they vanished with the cup in their hand.
 - fix(bigo): one of The Men who has lost you and walks up against a ledge tries another way. He stood at it for half a minute and went before your eyes.
