@@ -5,8 +5,9 @@
  * shark only looks as if he rode it, and walks. Here the board is what moves you:
  *   PUSH      W, and it rolls on. S is a foot on the ground. A and D steer, as they steer a car: the board goes where its nose points
  *   HILLS     it runs down them and slows up them; off the end of a ramp you fly the way you were going
- *   OLLIE     the jump key. Held down it hangs a little longer
+ *   OLLIE     the jump key, when you let go of it. Held, you wind up, and it is a higher one
  *   KICKFLIP  the jump key again in the air, or a click
+ *   SLIDE     pull back while you steer, and it comes round across the way you go, like a car on its handbrake. Let go, and it goes where its nose points
  *   GRIND     come down along an edge. Any edge of anything: the slab's ledge and rail, the jetty, a bench, a wall in town
  * H gets you on and off it. Only SNUGPIT lets you (bigo_cozy.c). Nobody is hurt on it: what goes wrong is SKETCHY, and costs you your way.
  * docs2/specs/BIGO_SKATE.md is the whole of it. Numbers: PARENA bigo_skate_rules.prn. It asks physics.h for three things, so that whoever links a run without
@@ -19,7 +20,7 @@
 enum { SKATE_ON_SAND = 0, SKATE_ON_GRASS, SKATE_ON_ROCK, SKATE_ON_PATH, SKATE_ON_HARD };
 enum { SKATE_OLLIE = 0, SKATE_KICKFLIP, SKATE_GRIND, SKATE_SKETCHY, SKATE_DOUBLE };      /* skate-word's numbers */
 /* what has just happened, for the ears; the host sets heard back to 0 */
-enum { SKATE_HEARD_ON = 1, SKATE_HEARD_OFF = 2, SKATE_HEARD_PUSH = 4, SKATE_HEARD_POP = 8, SKATE_HEARD_FLIP = 16, SKATE_HEARD_CATCH = 32, SKATE_HEARD_LAND = 64, SKATE_HEARD_GRIND = 128, SKATE_HEARD_LEAVE = 256, SKATE_HEARD_BUMP = 512, SKATE_HEARD_SKETCHY = 1024 };
+enum { SKATE_HEARD_ON = 1, SKATE_HEARD_OFF = 2, SKATE_HEARD_PUSH = 4, SKATE_HEARD_POP = 8, SKATE_HEARD_FLIP = 16, SKATE_HEARD_CATCH = 32, SKATE_HEARD_LAND = 64, SKATE_HEARD_GRIND = 128, SKATE_HEARD_LEAVE = 256, SKATE_HEARD_BUMP = 512, SKATE_HEARD_SKETCHY = 1024, SKATE_HEARD_SLIDE = 2048 };
 #define SKATE_LINE 12
 
 typedef struct {
@@ -28,9 +29,11 @@ typedef struct {
     float steer;                               /* -1..1, eased: how far you lean into it */
     int ground;                                /* SKATE_ON_* */
     float tilt, bank;                          /* of what it stands on, along it and across (rise per unit) */
-    int air, popped, held, jump_was;           /* ticks since it was last on something; that was an ollie, and the key has been down since */
+    int air, popped, ramp, jump_was;           /* ticks since it was last on something; that was an ollie; and it was off a slope: less pulls at it */
+    int wind;                                  /* ticks the jump key has been down, on the ground (0: it is not) */
+    int slide; float slip;                     /* ticks into a power slide (0: none); how far round from the way it goes its nose is, degrees */
     float sx, sz, y, climb;                    /* the way we sent it last tick; how high it was then, and how much that was up */
-    int push, kick;                            /* ticks into a push (0: none); the foot is on the ground */
+    int push, kick;                            /* ticks into a push (0: none); the foot is off the board */
     int flip, flipped;                         /* ticks into a kickflip (0: none); how many since you left the ground */
     int want_flip;                             /* the host: a click */
     int sketchy;                               /* ticks left of it */
@@ -39,7 +42,7 @@ typedef struct {
     unsigned line_ms, done_ms; int done;       /* since when; and it has been landed (1), or nearly (2), then */
     int ollies, flips, grinds, best_cm;        /* kept: how often, and the longest grind, hundredths of a metre */
     int landed;                                /* for the mode: how many tricks that was; it sets it back to 0 */
-    int did;                                   /* bits: you have pushed, popped, flipped, ground. What is not done yet is still explained */
+    int did;                                   /* bits: you have pushed, popped, flipped, ground, slid. What is not done yet is still explained */
     int heard; unsigned on_ms;
 } BigoSkate;
 

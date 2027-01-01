@@ -9,6 +9,8 @@ int skate_top_mu(int);
 int skate_push_mu(int);
 int skate_push_ms();
 int skate_kick_ms();
+int skate_shove_pm(int);
+int skate_push_from_pct();
 int skate_drag_pt(int);
 int skate_brake_pt();
 int skate_hill_mu();
@@ -16,10 +18,20 @@ int skate_most_mu();
 int skate_turn_cdeg(int);
 int skate_air_turn_cdeg();
 int skate_pop_mu();
-int skate_hold_mu();
+int skate_wind_ticks();
+int skate_wind_mu(int);
+int skate_late_ticks();
 int skate_drop_mu();
+int skate_ramp_drop_mu();
 int skate_pop_most_mu();
 int skate_lip_mu();
+int skate_slide_from_mu();
+int skate_slide_least_mu();
+int skate_slide_deg();
+int skate_slide_swing_cdeg();
+int skate_slide_bend_cdeg();
+int skate_slide_drag_pt();
+int skate_slide_grip_pct();
 int skate_flip_ticks();
 int skate_flip_safe_pct();
 int skate_askew_deg();
@@ -47,6 +59,8 @@ int skate_slab_pad_off_u();
 int skate_pieces();
 int skate_p(int, int, int, int, int, int, int, int, int);
 int skate_piece(int, int);
+int park_pieces();
+int park_piece(int, int);
 
 int skate_top_mu(int on __attribute__((unused))) {
     if ((on == 0)) {
@@ -70,22 +84,38 @@ int skate_top_mu(int on __attribute__((unused))) {
 
 int skate_push_mu(int on __attribute__((unused))) {
     if ((on == 0)) {
-    return 14;
+    return 28;
     } else {
     if ((on == 1)) {
+    return 23;
+    } else {
+    if ((on == 2)) {
     return 20;
     } else {
-    return 23;
+    if ((on == 3)) {
+    return 18;
+    } else {
+    return 16;
+    }
+    }
     }
     }
 }
 
 int skate_push_ms(void) {
-    return 660;
+    return 740;
 }
 
 int skate_kick_ms(void) {
-    return 330;
+    return 450;
+}
+
+int skate_shove_pm(int pm __attribute__((unused))) {
+    return ((pm < 220) ? 0 : ((pm > 860) ? 0 : ((((pm - 220) * (860 - pm)) * 15) / 1000)));
+}
+
+int skate_push_from_pct(void) {
+    return 94;
 }
 
 int skate_drag_pt(int on __attribute__((unused))) {
@@ -132,20 +162,64 @@ int skate_pop_mu(void) {
     return 720;
 }
 
-int skate_hold_mu(void) {
-    return 34;
+int skate_wind_ticks(void) {
+    return 42;
+}
+
+int skate_wind_mu(int ticks __attribute__((unused))) {
+    if ((ticks > skate_wind_ticks())) {
+    return 260;
+    } else {
+    return ((260 * ticks) / skate_wind_ticks());
+    }
+}
+
+int skate_late_ticks(void) {
+    return 9;
 }
 
 int skate_drop_mu(void) {
     return 50;
 }
 
+int skate_ramp_drop_mu(void) {
+    return 35;
+}
+
 int skate_pop_most_mu(void) {
-    return 880;
+    return 1200;
 }
 
 int skate_lip_mu(void) {
     return 620;
+}
+
+int skate_slide_from_mu(void) {
+    return 340;
+}
+
+int skate_slide_least_mu(void) {
+    return 140;
+}
+
+int skate_slide_deg(void) {
+    return 78;
+}
+
+int skate_slide_swing_cdeg(void) {
+    return 760;
+}
+
+int skate_slide_bend_cdeg(void) {
+    return 130;
+}
+
+int skate_slide_drag_pt(void) {
+    return 130;
+}
+
+int skate_slide_grip_pct(void) {
+    return 20;
 }
 
 int skate_flip_ticks(void) {
@@ -253,7 +327,7 @@ char * skate_word(int k __attribute__((unused))) {
 }
 
 int skate_hints(void) {
-    return 4;
+    return 5;
 }
 
 char * skate_hint(int k __attribute__((unused))) {
@@ -261,7 +335,7 @@ char * skate_hint(int k __attribute__((unused))) {
     return "PUSH";
     } else {
     if ((k == 1)) {
-    return "OLLIE";
+    return "OLLIE. HOLD IT: A HIGHER ONE";
     } else {
     if ((k == 2)) {
     return "IN THE AIR: KICKFLIP";
@@ -269,7 +343,11 @@ char * skate_hint(int k __attribute__((unused))) {
     if ((k == 3)) {
     return "COME DOWN ALONG AN EDGE: GRIND";
     } else {
+    if ((k == 4)) {
+    return "PULL BACK IN A TURN: POWER SLIDE";
+    } else {
     return "";
+    }
     }
     }
     }
@@ -394,6 +472,218 @@ int skate_piece(int k __attribute__((unused)), int f __attribute__((unused))) {
     return skate_p(f, 0, 0, -60, 2500, 700, 80, 700, 0);
     } else {
     return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int park_pieces(void) {
+    return 51;
+}
+
+int park_piece(int k __attribute__((unused)), int f __attribute__((unused))) {
+    if ((k == 0)) {
+    return skate_p(f, 0, -500, -70, 0, 13000, 70, 7200, 0);
+    } else {
+    if ((k == 1)) {
+    return skate_p(f, 0, -6700, 0, 0, 600, 560, 7200, 1);
+    } else {
+    if ((k == 2)) {
+    return skate_p(f, 2, -5500, 0, 0, 1800, 560, 7200, 1);
+    } else {
+    if ((k == 3)) {
+    return skate_p(f, 1, -2900, 0, -700, 1200, 300, 1200, 2);
+    } else {
+    if ((k == 4)) {
+    return skate_p(f, 0, -1050, 0, -700, 300, 250, 1200, 3);
+    } else {
+    if ((k == 5)) {
+    return skate_p(f, 2, -200, 0, -700, 1400, 250, 1200, 2);
+    } else {
+    if ((k == 6)) {
+    return skate_p(f, 0, 2900, 0, -600, 1000, 220, 1000, 3);
+    } else {
+    if ((k == 7)) {
+    return skate_p(f, 1, 1950, 0, -600, 900, 220, 1000, 1);
+    } else {
+    if ((k == 8)) {
+    return skate_p(f, 2, 3850, 0, -600, 900, 220, 1000, 1);
+    } else {
+    if ((k == 9)) {
+    return skate_p(f, 3, 2900, 0, -1500, 1000, 220, 800, 1);
+    } else {
+    if ((k == 10)) {
+    return skate_p(f, 4, 2900, 0, 300, 1000, 220, 800, 1);
+    } else {
+    if ((k == 11)) {
+    return skate_p(f, 1, -2900, 0, -2800, 1000, 240, 1400, 0);
+    } else {
+    if ((k == 12)) {
+    return skate_p(f, 0, -900, 0, -2800, 3000, 240, 1400, 0);
+    } else {
+    if ((k == 13)) {
+    return skate_p(f, 0, 690, 0, -2800, 180, 192, 1400, 0);
+    } else {
+    if ((k == 14)) {
+    return skate_p(f, 0, 870, 0, -2800, 180, 144, 1400, 0);
+    } else {
+    if ((k == 15)) {
+    return skate_p(f, 0, 1050, 0, -2800, 180, 96, 1400, 0);
+    } else {
+    if ((k == 16)) {
+    return skate_p(f, 0, 1230, 0, -2800, 180, 48, 1400, 0);
+    } else {
+    if ((k == 17)) {
+    return skate_p(f, 0, 150, 0, -2010, 900, 340, 180, 1);
+    } else {
+    if ((k == 18)) {
+    return skate_p(f, 0, 1150, 0, -2010, 1100, 100, 180, 1);
+    } else {
+    if ((k == 19)) {
+    return skate_p(f, 2, 1150, 100, -2010, 1100, 240, 180, 1);
+    } else {
+    if ((k == 20)) {
+    return skate_p(f, 0, -1100, 240, -3440, 2200, 105, 120, 3);
+    } else {
+    if ((k == 21)) {
+    return skate_p(f, 0, -2600, 120, 850, 3600, 24, 24, 4);
+    } else {
+    if ((k == 22)) {
+    return skate_p(f, 0, -4200, 0, 850, 20, 120, 20, 4);
+    } else {
+    if ((k == 23)) {
+    return skate_p(f, 0, -3130, 0, 850, 20, 120, 20, 4);
+    } else {
+    if ((k == 24)) {
+    return skate_p(f, 0, -2070, 0, 850, 20, 120, 20, 4);
+    } else {
+    if ((k == 25)) {
+    return skate_p(f, 0, -1000, 0, 850, 20, 120, 20, 4);
+    } else {
+    if ((k == 26)) {
+    return skate_p(f, 0, 1800, 0, 1250, 4200, 100, 300, 0);
+    } else {
+    if ((k == 27)) {
+    return skate_p(f, 0, 1800, 100, 1250, 4240, 20, 330, 2);
+    } else {
+    if ((k == 28)) {
+    return skate_p(f, 0, -4300, 0, 2900, 600, 680, 1400, 2);
+    } else {
+    if ((k == 29)) {
+    return skate_p(f, 2, -2400, 0, 2900, 600, 140, 1400, 3);
+    } else {
+    if ((k == 30)) {
+    return skate_p(f, 0, -3050, 0, 2900, 700, 140, 1400, 2);
+    } else {
+    if ((k == 31)) {
+    return skate_p(f, 2, -3050, 140, 2900, 700, 260, 1400, 3);
+    } else {
+    if ((k == 32)) {
+    return skate_p(f, 0, -3700, 0, 2900, 600, 400, 1400, 2);
+    } else {
+    if ((k == 33)) {
+    return skate_p(f, 2, -3700, 400, 2900, 600, 280, 1400, 3);
+    } else {
+    if ((k == 34)) {
+    return skate_p(f, 0, 2100, 0, 2900, 600, 680, 1400, 2);
+    } else {
+    if ((k == 35)) {
+    return skate_p(f, 1, 200, 0, 2900, 600, 140, 1400, 3);
+    } else {
+    if ((k == 36)) {
+    return skate_p(f, 0, 850, 0, 2900, 700, 140, 1400, 2);
+    } else {
+    if ((k == 37)) {
+    return skate_p(f, 1, 850, 140, 2900, 700, 260, 1400, 3);
+    } else {
+    if ((k == 38)) {
+    return skate_p(f, 0, 1500, 0, 2900, 600, 400, 1400, 2);
+    } else {
+    if ((k == 39)) {
+    return skate_p(f, 1, 1500, 400, 2900, 600, 280, 1400, 3);
+    } else {
+    if ((k == 40)) {
+    return skate_p(f, 0, 4100, 0, 2850, 1800, 75, 1000, 3);
+    } else {
+    if ((k == 41)) {
+    return skate_p(f, 0, 4300, 60, -2300, 2400, 20, 22, 4);
+    } else {
+    if ((k == 42)) {
+    return skate_p(f, 0, 3300, 0, -2300, 20, 60, 20, 4);
+    } else {
+    if ((k == 43)) {
+    return skate_p(f, 0, 4300, 0, -2300, 20, 60, 20, 4);
+    } else {
+    if ((k == 44)) {
+    return skate_p(f, 0, 5300, 0, -2300, 20, 60, 20, 4);
+    } else {
+    if ((k == 45)) {
+    return skate_p(f, 0, 2700, 104, -3350, 900, 18, 170, 5);
+    } else {
+    if ((k == 46)) {
+    return skate_p(f, 0, 2700, 0, -3350, 640, 104, 60, 0);
+    } else {
+    if ((k == 47)) {
+    return skate_p(f, 0, 4300, 104, -3350, 900, 18, 170, 5);
+    } else {
+    if ((k == 48)) {
+    return skate_p(f, 0, 4300, 0, -3350, 640, 104, 60, 0);
+    } else {
+    if ((k == 49)) {
+    return skate_p(f, 0, 5200, 0, 1000, 90, 260, 90, 4);
+    } else {
+    if ((k == 50)) {
+    return skate_p(f, 0, 5200, 0, -3100, 90, 260, 90, 4);
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+    }
     }
     }
     }

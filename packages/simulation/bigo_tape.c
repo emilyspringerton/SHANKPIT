@@ -328,7 +328,7 @@ static int start(const char *dir, unsigned seed, int kind, const char *who, int 
     if (day > 0) { snprintf(mark, sizeof mark, DAY_MARK "%d", day % 100000); snprintf(story, sizeof story, "day %d\nminute %d\nhome %.1f %.1f\n", day, minute, x, z); }
     if (lt) strftime(when, sizeof when, "%Y%m%d_%H%M%S", lt);
     snprintf(R.path, sizeof R.path, "%.64s/%s_%08x%s.tape", dir, when, seed, mark);
-    snprintf(head, sizeof head, "game BIG_O\nseed %08x\nkind %d\nsea %u\nisles 1\nkerbs 1\ncampus 1\nbegan %lld\nwho %.32s\ntick_ms 16\n%s", seed, kind, now_ms % 3600000u, (long long)t, who, story);      /* sea: where in their hour the waves are */
+    snprintf(head, sizeof head, "game BIG_O\nseed %08x\nkind %d\nsea %u\nisles 1\nkerbs 1\ncampus 1\npark 1\nbegan %lld\nwho %.32s\ntick_ms 16\n%s", seed, kind, now_ms % 3600000u, (long long)t, who, story);      /* sea: where in their hour the waves are */
     if (!tape_out_open(&R.out, R.path, TABLES, T_ALL, EVENTS, E_ALL, head, now_ms)) { printf("[TAPE] cannot write %s: this run is not recorded\n", R.path); return 0; }
     R.on = 1; R.seed = seed; R.now_ms = now_ms; R.reflux = reflux_host_total_dispatched(); R.story = day > 0; R.minute = minute; R.note_ms = now_ms;
     reflux_host_dispatch(tape_act_started(), (int)seed, 0, 0);
@@ -447,7 +447,7 @@ int bigo_tape_open(const char *path, unsigned *seed) {
     reflux_host_dispatch(tape_act_played(), (int)*seed, 0, 0);
     return 1;
 }
-int bigo_tape_kind(void) { const char *k = g_open ? tape_in_head(&Q, "kind") : NULL, *w; int kind = k && *k ? atoi(k) : 0; w = g_open ? tape_in_head(&Q, "sea") : NULL; if (!w || !*w) return kind | BIGO_KIND_DRY; w = tape_in_head(&Q, "isles"); if (!w || !*w) return kind | BIGO_KIND_NO_ISLES; w = tape_in_head(&Q, "kerbs"); if (!w || !*w) return kind | BIGO_KIND_BARE; w = tape_in_head(&Q, "campus"); return kind | (w && *w ? 0 : BIGO_KIND_NO_CAMPUS); }      /* (one that does not say is from before there were kinds, or before there was water) */
+int bigo_tape_kind(void) { const char *k = g_open ? tape_in_head(&Q, "kind") : NULL, *w; int kind = k && *k ? atoi(k) : 0; w = g_open ? tape_in_head(&Q, "sea") : NULL; if (!w || !*w) return kind | BIGO_KIND_DRY; w = tape_in_head(&Q, "isles"); if (!w || !*w) return kind | BIGO_KIND_NO_ISLES; w = tape_in_head(&Q, "kerbs"); if (!w || !*w) return kind | BIGO_KIND_BARE; w = tape_in_head(&Q, "campus"); if (!w || !*w) return kind | BIGO_KIND_NO_CAMPUS; w = tape_in_head(&Q, "park"); return kind | (w && *w ? 0 : BIGO_KIND_NO_PARK); }      /* (one that does not say is from before there were kinds, or before there was water) */
 unsigned bigo_tape_sea_ms(int at_ms) { const char *w = g_open ? tape_in_head(&Q, "sea") : NULL; return ((w && *w ? (unsigned)strtoul(w, NULL, 10) : 0u) + (unsigned)(at_ms > 0 ? at_ms : 0)) % 3600000u; }
 int bigo_tape_day(float *x, float *z) {
     int day = g_open ? atoi(tape_in_head(&Q, "day")) : 0;
@@ -572,7 +572,7 @@ int bigo_tape_play(int at_ms, unsigned now_ms, ServerState *s, BigoRun *r, BigoC
     if (r->taxi.riding < 0 || r->taxi.riding > BIGO_FARES_MAX) r->taxi.riding = 0;
     for (int i = 0; i < BIGO_FARES_MAX; i++) { BigoFare *f = &r->taxi.fare[i]; ROW(T_FARE, i, f, NULL); if (f->state < 0 || f->state > BIGO_FARE_LEAVES) f->state = 0; if (f->tier < 1 || f->tier > 3) f->tier = 1; }
     ROW(T_ISLE, 0, &r->isles, NULL);
-    {   BigoIsles *t = &r->isles; if (t->kind < 0 || t->kind >= BIGO_ISLES || t->a < 0) t->at = 0; if (t->dug_n < 0) t->dug_n = 0; if (t->drunk_n < 0) t->drunk_n = 0; }
+    {   BigoIsles *t = &r->isles; if (t->kind < 0 || t->kind >= BIGO_ISLES || t->a < -1) t->at = 0; if (t->dug_n < 0) t->dug_n = 0; if (t->drunk_n < 0) t->drunk_n = 0; }
     for (int i = 0; i < BIGO_HOUNDS_MAX; i++) {
         BigoHound *d = &r->hounds.dog[i]; ROW(T_HOUND, i, d, NULL);
         if (d->state < 0 || d->state > BIGO_HOUND_WRECK) d->state = BIGO_HOUND_NONE;

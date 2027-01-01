@@ -225,7 +225,7 @@ static int land_isle(int bx, int bz, float ox, float oz, int fine) {
         float x = ox + step * (float)i, z = oz + step * (float)j, h = y[j][i]; sk[j][i] = BIGO_SKIN_SAND; if (h < -3.0f) continue;
         const BigoIsle *q = bigo_isle_near(city, x, z); if (!q) continue; whose = q; kind = q->kind; if (h < 0.5f) continue;
         float sx = (land_y(x + 3.0f, z) - land_y(x - 3.0f, z)) / 6.0f, sz = (land_y(x, z + 3.0f) - land_y(x, z - 3.0f)) / 6.0f; int skin = bigo_isle_skin(city, q, x, z, h, sqrtf(sx * sx + sz * sz));
-        if (skin == BIGO_SKIN_PATH && !(q->kind == BIGO_ISLE_HAVEN && hypotf(x - q->pad[0].x, z - q->pad[0].z) < 44.0f) && !(q->kind == BIGO_ISLE_POST && fabsf(x - q->pad[0].x) < 54.0f && fabsf(z - q->pad[0].z) < 44.0f)) skin = h < 4.4f ? BIGO_SKIN_SAND : q->kind == BIGO_ISLE_ROCK ? BIGO_SKIN_STONE : BIGO_SKIN_GREEN;      /* (the way up is laid over it, below) */
+        if (skin == BIGO_SKIN_PATH && q->kind != BIGO_ISLE_PARK && !(q->kind == BIGO_ISLE_HAVEN && hypotf(x - q->pad[0].x, z - q->pad[0].z) < 44.0f) && !(q->kind == BIGO_ISLE_POST && fabsf(x - q->pad[0].x) < 54.0f && fabsf(z - q->pad[0].z) < 44.0f)) skin = h < 4.4f ? BIGO_SKIN_SAND : q->kind == BIGO_ISLE_ROCK ? BIGO_SKIN_STONE : BIGO_SKIN_GREEN;      /* (the way up is laid over it, below) */
         sk[j][i] = (unsigned char)skin;
     }
     memset(seen, 0xFF, sizeof seen);

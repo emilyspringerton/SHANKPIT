@@ -85,14 +85,14 @@ static int in_box(float x, float y, float z, float r) { for (int i = 0; i < L.co
 static int g_seen[BIGO_ISLES], g_built[BIGO_ISLES];
 static void the_sea(unsigned seed, int kind, int say) {
     bigo_city_init_kind(&C, seed, kind); float P = (float)C.pitch; char name[48];
-    CHECK(C.isles && bigo_isle(&C, 0, 0) != NULL && bigo_isle(&C, -1, 0) == NULL, "seed %u: no island off the first pier", seed);
+    CHECK(C.isles && bigo_isle(&C, 0, 0) != NULL && bigo_isle(&C, -1, 0) != NULL && bigo_isle(&C, -1, 1) == NULL && bigo_isle(&C, -2, 0) == NULL, "seed %u: no island off the first pier", seed);
     int n = 0, cells = 0;
-    for (int a = 0; a < 7; a++) for (int b = -5; b <= 5; b++) {
-        cells++; const BigoIsle *w = bigo_isle(&C, a, b); if (!w) continue; BigoIsle q = *w; n++; g_seen[q.kind]++; bigo_isle_name(&q, name, (int)sizeof name);
+    for (int a = -1; a < 7; a++) for (int b = -5; b <= 5; b++) {      /* (-1, 0: the skate park) */
+        cells += a >= 0; const BigoIsle *w = bigo_isle(&C, a, b); if (!w) continue; BigoIsle q = *w; n += a >= 0; g_seen[q.kind]++; bigo_isle_name(&q, name, (int)sizeof name);
         if (say) printf("  %2d,%2d %-22s %-14s at (%5.0f, %5.0f), %3.0f across, %2.0f high, X at (%.0f, %.0f)\n", a, b, name, bigo_isle_label(q.kind), q.x, q.z, 2 * q.r, q.high, q.tx, q.tz);
         #define WHO "seed %u, %d,%d %s (%s)"
         #define IT seed, a, b, name, bigo_isle_label(q.kind)
-        CHECK(q.x - q.reach > ((float)C.coast + 1.0f) * P, WHO ": its shelf starts at %.0f, on the shore's own", IT, q.x - q.reach);
+        CHECK(q.x - (q.kind == BIGO_ISLE_PARK ? bigo_isle_rim(&q, -1, 0) + 112.0f : q.reach) > ((float)C.coast + 1.0f) * P, WHO ": its shelf starts at %.0f, on the shore's own", IT, q.x - q.reach);
         /* its outline: land inside of it, water outside, and nothing but the bed beyond its reach */
         int bad = 0, dry = 0; float steep = 0;
         for (int k = 0; k < 48; k++) {
@@ -195,7 +195,7 @@ static void who_is_there(void) {
 static void your_horde(void) {
     printf("== your horde ==\n"); bigo_city_init_kind(&C, 7919u, BIGO_KIND_PORT); float X = (float)C.coast * (float)C.pitch; const BigoIsle *w = bigo_isle(&C, 0, 0); BigoIsle q = *w; begin(0, X, 4.3f, 60.0f, 270.0f);
     for (int k = 0; k < 6; k++) bigo_run_raise(&R, BIGO_ALLY_BROOD, 0, X + 6.0f * (float)(k % 3), 4.0f, 70.0f + 5.0f * (float)k, t); for (int k = 0; k < 60; k++) tick(0, 0, 270, 0, 0);
-    int n = 0, wet = 0, jumps = 0; float px[BIGO_CLONES_MAX], pz[BIGO_CLONES_MAX]; ME->x = X + 420.0f; ME->y = -1.9f; ME->z = 60.0f; at(ME->x, ME->z); for (int i = 0; i < BIGO_CLONES_MAX; i++) { px[i] = R.clones[i].x; pz[i] = R.clones[i].z; }
+    int n = 0, wet = 0, jumps = 0; float px[BIGO_CLONES_MAX], pz[BIGO_CLONES_MAX]; ME->x = X + 420.0f; ME->y = -1.9f; ME->z = -260.0f; at(ME->x, ME->z); for (int i = 0; i < BIGO_CLONES_MAX; i++) { px[i] = R.clones[i].x; pz[i] = R.clones[i].z; }
     for (int k = 0; k < 900; k++) { tick(0, 0, 270, 0, 0); for (int i = 0; i < BIGO_CLONES_MAX; i++) if (R.clones[i].active) { const BigoClone *c = &R.clones[i]; wet += bigo_city_ground_y(&C, c->x, c->z) < -3.2f && c->y < 0.5f; jumps += hypotf(c->x - px[i], c->z - pz[i]) > 20.0f; px[i] = c->x; pz[i] = c->z; } }
     for (int i = 0; i < BIGO_CLONES_MAX; i++) n += R.clones[i].active; CHECK(n >= 5 && !wet && !jumps, "at sea: %d of them, %d looks at one in deep water, %d jumps", n, wet, jumps);
     ME->x = q.jx1 + 14.0f; ME->z = q.jz; ME->y = bigo_isle_land(&C, ME->x, ME->z) + 0.4f; ME->swims = 0; at(ME->x, ME->z); for (int k = 0; k < 300; k++) tick(0, 0, 270, 0, 0);

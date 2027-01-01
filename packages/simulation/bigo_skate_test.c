@@ -70,8 +70,7 @@ static void rules(void) {
 
 /* ---- rolling ------------------------------------------------------------------------------------------------------------------------------------- */
 static void rolls(void) {
-    begin(NULL); slab(-30, 19, -90, 0); CHECK(fabsf(K.head + 90) < 1, "it points %.0f", K.head); float x0 = ME->x; int n = 0; for (; n < 200 && K.v < 1.0f; n++) { tick(1, 0, 0); }
-    SAY("from a stand to %.2f in %d ticks and %.0f units", K.v, n, ME->x - x0); CHECK(K.v > 0.95f && n > 35 && n < 110 && ME->rides == 1, "%.2f after %d", K.v, n); CHECK(g_heard & SKATE_HEARD_PUSH, "a push is silent"); CHECK(fabsf(ME->z - Q.skz - 19) < 0.5f, "it does not roll straight: %.2f", ME->z - Q.skz);
+    begin(NULL); slab(-30, 19, -90, 0); CHECK(fabsf(K.head + 90) < 1, "it points %.0f", K.head); int n = 0; for (; n < 60; n++) tick(1, 0, 0); CHECK(K.v > 0.2f && K.v < 0.6f && ME->rides == 1, "%.2f after a push", K.v); CHECK(g_heard & SKATE_HEARD_PUSH, "a push is silent"); CHECK(fabsf(ME->z - Q.skz - 19) < 0.5f, "it does not roll straight: %.2f", ME->z - Q.skz);
     /* it rolls on, for a good while; and a foot down stops it */
     slab(-34, 19, -90, 1.0f); for (n = 0; n < 55; n++) tick(0, 0, 0); CHECK(K.v > 0.80f && K.ground == SKATE_ON_HARD, "it rolls badly: %.2f on %d", K.v, K.ground); for (n = 0; n < 60 && K.v > 0.01f; n++) tick(-1, 0, 0); CHECK(n < 45, "it does not stop"); SAY("stopped in %d", n);
     /* round: a whole turn, both ways */
@@ -85,7 +84,7 @@ static void rolls(void) {
     /* over the top of the box in the middle: off its ramp you fly */
     slab(-34, -5, -90, 1.15f); int air = 0; high = 0; for (n = 0; n < 60; n++) { tick(0, 0, 0); air += K.air > 0; high = fmaxf(high, ME->y - Q.sky); } SAY("up its ramp at 1.15: %.1f high, %d ticks in the air", high, air); CHECK(high > 2.9f && air > 8, "no flight: %.2f, %d", high, air); CHECK(!ME->rides || ME->on_ground || K.air, "where is it");
     /* the same slowly: it stays on it, up, along and down */
-    slab(-34, -5, -90, 0.72f); air = 0; for (n = 0; n < 130; n++) { tick(1, 0, 0); if (K.v > 0.62f) K.v = 0.62f; air = K.air > air ? K.air : air; if (ME->x > Q.skx + 24) break; } CHECK(air < 9 && ME->x > Q.skx + 20, "slowly over it: %d ticks up, at %.1f", air, ME->x - Q.skx);
+    slab(-34, -5, -90, 0.72f); air = 0; for (n = 0; n < 130; n++) { tick(1, 0, 0); if (K.v > 0.62f) K.v = 0.62f; air = K.air > air ? K.air : air; if (ME->x > Q.skx + 24) break; } CHECK(air < 14 && ME->x > Q.skx + 20, "slowly over it: %d ticks up, at %.1f", air, ME->x - Q.skx);
     /* into the ledge, head on: a bump, and nobody through it */
     slab(-4, 2, 180, 1.0f); g_heard = 0; for (n = 0; n < 40; n++) tick(0, 0, 0); CHECK(ME->z - Q.skz < 9.1f && (g_heard & SKATE_HEARD_BUMP) && fabsf(K.v) < 0.1f, "through a wall: %.1f, %.2f", ME->z - Q.skz, K.v); CHECK(K.on, "thrown off");
     /* along it, a little into it: it goes on */
@@ -93,17 +92,22 @@ static void rolls(void) {
 }
 
 /* ---- the three of them ------------------------------------------------------------------------------------------------------------------------------- */
-static int hop(int hold, int again, float *high) {      /* one ollie; again: the key a second time after so many ticks. How long it was in the air */
-    int n = 0; *high = 0; const float y0 = ME->y; tick(0, 0, 1); for (n = 1; n < 120; n++) { tick(0, 0, n < hold || (again && n >= again && n < again + 3)); *high = fmaxf(*high, ME->y - y0); if (n > 3 && !K.air) break; } return n;
+static int hop(int hold, int again, float *high) {      /* one ollie, the key held so many ticks; again: the key a second time after so many ticks. How long it was in the air */
+    int n = 0; *high = 0; const float y0 = ME->y; for (; n < hold; n++) { tick(0, 0, 1); CHECK(!K.air && ME->y < y0 + 0.3f, "it goes off before you let go (%d)", n); } tick(0, 0, 0); CHECK(K.air && !K.wind, "you let go, and nothing");
+    for (n = 1; n < 120; n++) { tick(0, 0, again && n >= again && n < again + 3); *high = fmaxf(*high, ME->y - y0); if (n > 3 && !K.air) break; } return n;
 }
 static void tricks(void) {
     float h, h2; slab(-34, 19, -90, 0.9f); g_heard = 0; int a = hop(2, 0, &h); CHECK((g_heard & SKATE_HEARD_POP) && (g_heard & SKATE_HEARD_LAND) && !(g_heard & SKATE_HEARD_SKETCHY), "%x", g_heard); CHECK(!strcmp(words(), "OLLIE"), "it says %s", words()); CHECK(K.v > 0.8f, "landing costs %.2f", K.v);
-    slab(-34, 19, -90, 0.9f); int b = hop(60, 0, &h2); SAY("an ollie: %.1f high and %d ticks; held, %.1f and %d", h, a, h2, b); CHECK(h > 4.5f && h < 7.0f && h2 > h + 1.5f && h2 < 10.0f && b > a + 4, "%.1f %.1f", h, h2); CHECK(K.ollies == 2, "%d", K.ollies);
-    for (int k = 0; k < 40; k++) tick(0, 0, 1); CHECK(!K.air && K.ollies == 2, "holding the key down it goes on hopping"); tick(0, 0, 0);
+    slab(-34, 19, -90, 0.9f); int b = hop(44, 0, &h2); SAY("an ollie: %.1f high and %d ticks; wound up, %.1f and %d", h, a, h2, b); CHECK(h > 4.5f && h < 7.0f && h2 > h + 2.5f && h2 < 11.0f && b > a + 5, "%.1f %.1f", h, h2); CHECK(K.ollies == 2, "%d", K.ollies);
+    { float was = 0; for (int w = 1; w < 60; w += 6) { slab(-34, 19, -90, 0.7f); hop(w, 0, &h); CHECK(w > 43 ? fabsf(h - was) < 0.3f : h > was, "%d ticks of it: %.2f after %.2f", w, h, was); was = h; } }
+    /* wound up and over the end of something: if you let go just then it still goes. Much later it does not, and that is no flip either */
+    for (int late = 3; late < 30; late += 20) { slab(-34, -5, -90, 1.15f); int n = 0, o = K.ollies, f = K.flips; for (; n < 60 && !K.air; n++) tick(0, 0, 1); CHECK(K.air && K.wind, "it does not leave the ramp"); for (n = 0; n < late && K.air; n++) tick(0, 0, 1); tick(0, 0, 0); tick(0, 0, 0); CHECK(late < 9 ? K.ollies == o + 1 : K.ollies <= o + 1, "%d late: %d", late, K.ollies - o); CHECK(!K.flip && K.flips == f && !K.wind, "a flip"); }
+    slab(-34, 19, -90, 0.9f);
+    { const int o = K.ollies; for (int k = 0; k < 30; k++) tick(0, 0, 1); CHECK(!K.air && K.ollies == o, "holding the key down it hops"); bigo_skate_off(&R, ME); tick(0, 0, 0); CHECK(!K.air && K.ollies == o && !K.wind, "off it, it still goes"); }
     /* once round, in time: and too late for it */
     slab(-34, 19, -90, 0.9f); int f = K.flips; R.cozy.snug = 300; g_heard = 0; hop(2, 4, &h); CHECK(K.flips == f + 1 && !strcmp(words(), "KICKFLIP") && K.done == 1, "%d, it says %s", K.flips - f, words()); CHECK((g_heard & SKATE_HEARD_FLIP) && (g_heard & SKATE_HEARD_CATCH), "%x", g_heard); tick(0, 0, 0); CHECK(R.cozy.snug > 300, "and nobody is any snugger");
-    slab(-34, 19, -90, 0.9f); hop(2, 20, &h); CHECK(K.sketchy && K.done == 2 && K.v < 0.5f && K.on && ME->health == 100, "too late, and it is landed: %s, %.2f", words(), K.v); for (int k = 0; k < 120; k++) tick(1, 0, 0); CHECK(K.v > 0.6f, "it never gets going again");
-    { slab(-34, 19, -90, 0.9f); K.want_flip = 0; tick(0, 0, 1); for (int k = 0; k < 5; k++) tick(0, 0, 0); K.want_flip = 1; tick(0, 0, 0); CHECK(K.flip == 1, "a click does not flip it"); for (int k = 0; k < 60; k++) tick(0, 0, 0); CHECK(K.done == 1, "%s", words()); }
+    slab(-34, 19, -90, 0.9f); hop(2, 20, &h); CHECK(K.sketchy && K.done == 2 && K.v < 0.5f && K.on && ME->health == 100, "too late, and it is landed: %s, %.2f", words(), K.v); for (int k = 0; k < 110; k++) tick(1, 0, 0); CHECK(K.v > 0.45f, "it never gets going again");
+    { slab(-34, 19, -90, 0.9f); K.want_flip = 0; tick(0, 0, 1); for (int k = 0; k < 6; k++) tick(0, 0, 0); K.want_flip = 1; tick(0, 0, 0); CHECK(K.flip == 1, "a click does not flip it"); for (int k = 0; k < 60; k++) tick(0, 0, 0); CHECK(K.done == 1, "%s", words()); }
     K.want_flip = 1; tick(0, 0, 0); tick(0, 0, 0); CHECK(!K.flip, "a flip on the ground");
 }
 /* along something `high` over where you roll, its line at z: an ollie so many units before it, and how far it slid */
@@ -112,13 +116,33 @@ static float slide(float x, float z, float v, float over, const char *what) {
     for (n = 0; n < 200 && !K.grind; n++) { if (!K.air) break; tick(0, 0, 0); } on = K.grind; float x0 = ME->x; for (n = 0; n < 400 && K.grind; n++) { tick(0, 0, 0); CHECK(ME->rides == 2 || !K.grind, "rides %d", ME->rides); }
     far_ = ME->x - x0; SAY("%s: %s, %.0f units of it, %.1f m. %s", what, on ? "on" : "NOT ON", far_, K.metres, words()); return on ? far_ : 0;
 }
+/* off a slope less pulls at you than off the flat: the same speed up takes you higher, and for longer */
+static void floats(void) {
+    float top[2]; int air[2]; for (int k = 0; k < 2; k++) { slab(-34, 19, -90, 0.9f); tick(0, 0, 1); tick(0, 0, 0); ME->vy = 0.6f; K.ramp = k; const float y0 = ME->y; top[k] = 0; for (air[k] = 0; air[k] < 200 && K.air; air[k]++) { tick(0, 0, 0); top[k] = fmaxf(top[k], ME->y - y0); } CHECK(!K.ramp, "down, and it still floats"); }
+    SAY("the same hop off the flat: %.1f high, %d ticks; off a ramp: %.1f, %d", top[0], air[0], top[1], air[1]); CHECK(top[1] > top[0] * 1.25f && air[1] > air[0] * 5 / 4, "a ramp gives nothing");
+    slab(-34, -5, -90, 1.15f); int n = 0; for (; n < 60 && !K.air; n++) tick(0, 0, 0); CHECK(K.ramp, "off a ramp's end, and it does not know"); slab(-34, -5, -90, 1.0f); for (n = 0; n < 60 && ME->y < Q.sky + 1.6f; n++) tick(0, 0, n > 2); tick(0, 0, 0); CHECK(K.popped && K.ramp, "an ollie off a ramp is off a ramp (%d %d)", K.popped, K.ramp);
+    slab(-34, 19, -90, 0.9f); tick(0, 0, 1); tick(0, 0, 0); CHECK(K.popped && !K.ramp, "an ollie off the flat is not");
+}
+/* pull back in a turn */
+static void slides(void) {
+    for (int s = -1; s <= 1; s += 2) {
+        slab(30, -20, 180, 1.0f); for (int n = 0; n < 3; n++) tick(1, (float)s, 0); const float v0 = K.v; g_heard = 0; float most = 0, go0 = K.head; int n = 0; for (; n < 24; n++) { tick(-1, (float)s, 0); CHECK(K.slide, "it is no slide after %d", n); most = fmaxf(most, fabsf(K.slip)); }
+        const float go = atan2f(-ME->vx, -ME->vz) * 57.29578f; float bent = go - go0; while (bent > 180) bent -= 360; while (bent < -180) bent += 360;
+        SAY("a power slide: %.0f round, the way it goes bent %.0f, %.2f to %.2f", most, bent, v0, K.v); CHECK(most > 60 && K.slip * (float)s < 0 && (g_heard & SKATE_HEARD_SLIDE) && (K.did & 16), "%.0f round", K.slip); CHECK(K.v > 0.4f * v0 && K.v < 0.92f * v0, "it costs %.2f of %.2f", v0 - K.v, v0); CHECK(bent * (float)s < -15 && fabsf(bent) < 70, "the way it goes bends %.0f", bent);
+        /* let go of back: it goes where its nose points, and not at a stand */
+        const float nose = K.head, v1 = K.v; for (n = 0; n < 9; n++) tick(0, 0, 0); float off = atan2f(-ME->vx, -ME->vz) * 57.29578f - K.head; while (off > 180) off -= 360; while (off < -180) off += 360; float round_ = K.head - nose; while (round_ > 180) round_ -= 360; while (round_ < -180) round_ += 360; CHECK(!K.slide && fabsf(off) < 12 && fabsf(round_) < 30, "after it: %.0f off, %.0f on", off, round_); CHECK(K.v > 0.55f * v1, "it stops: %.2f from %.2f", K.v, v1);
+    }
+    slab(-20, 2, -90, 1.0f); for (int n = 0; n < 90; n++) tick(-1, 1, 0); CHECK(!K.slide && fabsf(K.v) < 0.2f, "it slides for ever: %.2f", K.v);      /* held, it ends at a stand */
+    slab(-20, 2, -90, 1.0f); for (int n = 0; n < 10; n++) { tick(-1, 0, 0); CHECK(!K.slide, "straight back is the foot"); } slab(-20, 2, -90, 0.25f); tick(-1, 1, 0); CHECK(!K.slide, "a slide at a walk");
+    slab(-20, 2, -90, 1.0f); for (int n = 0; n < 20; n++) tick(-1, 1, n > 10); tick(-1, 1, 0); CHECK(K.air && K.popped && !K.slide, "no ollie out of it");
+}
 static void grinds(void) {
     /* the ledge from either side, the rail from either side, the box's edge */
     float d; slab(-28, 9, -90, 0.9f); int g0 = K.grinds; (void)g0;
     for (int s = -1; s <= 1; s += 2) { d = slide(-30, 11.5f + 2.95f * (float)s, 1.0f, 1.5f, s < 0 ? "the ledge, near side" : "the ledge, far side"); CHECK(d > 15, "%.1f", d); for (int k = 0; k < 60 && K.air; k++) tick(0, 0, 0); CHECK(!K.air && K.done == 1 && strstr(words(), "GRIND"), "after it: %s, %d", words(), K.done); }
     for (int s = -1; s <= 1; s += 2) { d = slide(-34, -16.5f + 1.3f * (float)s, 1.0f, 1.6f, s < 0 ? "the rail, from outside" : "the rail, from inside"); CHECK(d > 18, "%.1f", d); }
     /* ollie, flip, rail, flip out */
-    { slab(-35.5f, -15.4f, -90, 1.0f); tick(0, 0, 1); for (int k = 0; k < 3; k++) tick(0, 0, 0); tick(0, 0, 1); int n = 0; for (; n < 60 && !K.grind; n++) tick(0, 0, 0); CHECK(K.grind, "a flip on to the rail: %s", words()); for (n = 0; n < 12; n++) tick(0, 0, 0); tick(0, 0, 1); for (n = 0; n < 3; n++) tick(0, 0, 0); tick(0, 0, 1); for (n = 0; n < 80 && (K.air || K.grind); n++) tick(0, 0, 0);
+    { slab(-36.5f, -15.4f, -90, 1.0f); tick(0, 0, 1); for (int k = 0; k < 4; k++) tick(0, 0, 0); tick(0, 0, 1); int n = 0; for (; n < 60 && !K.grind; n++) tick(0, 0, 0); CHECK(K.grind, "a flip on to the rail: %s", words()); for (n = 0; n < 12; n++) tick(0, 0, 0); tick(0, 0, 1); for (n = 0; n < 4; n++) tick(0, 0, 0); tick(0, 0, 1); for (n = 0; n < 80 && (K.air || K.grind); n++) tick(0, 0, 0);
       SAY("%s", words()); CHECK(!strncmp(words(), "KICKFLIP + GRIND ", 17) && strstr(words(), " M + KICKFLIP") && K.done == 1, "it says: %s (%d)", words(), K.done); }
     /* crossing one is not grinding it: you land on top */
     slab(0, 1.0f, 180, 0.9f); { float h; hop(4, 0, &h); int g = 0; for (int k = 0; k < 20; k++) { tick(0, 0, 0); g |= K.grind; } CHECK(!g, "a grind across the ledge"); }
@@ -136,9 +160,46 @@ static void others(void) {
     /* on his feet nobody notices: the same walk with and without the hook */
     float end[2][3]; for (int k = 0; k < 2; k++) { t = 50000000u; begin(NULL); phys_set_board_hook(k ? bigo_skate_body : NULL); put(Q.fx + 20, Q.fy, Q.fz, 0); srand(11); for (int n = 0; n < 1500; n++) { if (n % 40 == 0) ME->yaw = (float)(rand() % 360); tick(rand() % 4 ? 1.0f : 0.0f, (float)(rand() % 3 - 1), rand() % 30 == 0); } end[k][0] = ME->x; end[k][1] = ME->y; end[k][2] = ME->z; } CHECK(!memcmp(end[0], end[1], sizeof end[0]), "walking is another thing now");
     /* kept: how often, the longest; and a game from before there was a board goes on */
-    begin(NULL); slab(-34, 19, -90, 0.9f); K.ollies = 41; K.flips = 12; K.grinds = 9; K.best_cm = 3350; K.did = 15; static char a[24576]; int n = bigo_cozy_save(&R.cozy, &K, &local_state.story_clock, a, (int)sizeof a); CHECK(n > 0 && strstr(a, "skate 41 12 9 3350 15"), "not kept"); begin(a); CHECK(K.ollies == 41 && K.flips == 12 && K.grinds == 9 && K.best_cm == 3350 && !K.on, "%d %d %d %d", K.ollies, K.flips, K.grinds, K.best_cm); begin("snugpit 1\nday 4\nmoney 77\n"); CHECK(R.cozy.day == 4 && !K.ollies, "an old game"); begin("snugpit 1\nday 4\nskate -4 99999999999 x\n"); CHECK(K.ollies >= 0 && K.flips >= 0, "a broken one");
+    begin(NULL); slab(-34, 19, -90, 0.9f); K.ollies = 41; K.flips = 12; K.grinds = 9; K.best_cm = 3350; K.did = 31; static char a[24576]; int n = bigo_cozy_save(&R.cozy, &K, &local_state.story_clock, a, (int)sizeof a); CHECK(n > 0 && strstr(a, "skate 41 12 9 3350 31"), "not kept"); begin(a); CHECK(K.ollies == 41 && K.flips == 12 && K.grinds == 9 && K.best_cm == 3350 && !K.on, "%d %d %d %d", K.ollies, K.flips, K.grinds, K.best_cm); begin("snugpit 1\nday 4\nmoney 77\n"); CHECK(R.cozy.day == 4 && !K.ollies, "an old game"); begin("snugpit 1\nday 4\nskate -4 99999999999 x\n"); CHECK(K.ollies >= 0 && K.flips >= 0, "a broken one");
     /* into bed, or at the bench, you are off it */
     begin(NULL); { float x, y, z; bigo_cozy_spot(&Q, SNUG_SPOT_BENCH, &x, &y, &z); float dx = Q.fx - x, dz = Q.fz - z, l = sqrtf(dx * dx + dz * dz); put(x + dx / l * 4, y, z + dz / l * 4, atan2f(dx, dz) * 57.29578f); mount(); tick(0, 0, 0); CHECK(R.cozy.act == SNUG_DO_BENCH, "at the bench: %d", R.cozy.act); bigo_cozy_use(&R, &local_state, t); CHECK(!K.on, "on a board at the bench"); bigo_cozy_close(&R, t); }
+}
+/* ---- the park on its island ---------------------------------------------------------------------------------------------------------------------- */
+static BigoIsle P;
+/* (x, z) as PARENA has them; deg: 0 along its +x */
+static void park(float x, float z, float deg, float v) { const float wx = P.skx - z, wz = P.skz + 5.0f + x; float y = P.sky; bigo_isle_slab_y(&P, wx, wz, &y); if (hypotf(ME->x - P.x, ME->z - P.z) > 150) at(P.x, P.z); put(wx, y, wz, 180.0f - deg); mount(); K.v = v; }
+static float px(void) { return ME->z - P.skz - 5.0f; }
+static void the_park(void) {
+    begin(NULL); const BigoIsle *w = bigo_isle(&C, -1, 0); CHECK(w && w->kind == BIGO_ISLE_PARK, "no park"); if (!w) return; P = *w; at(P.x, P.z); CHECK(L.count < 1900 && !C.over, "%d boxes", L.count);
+    /* on the concrete it is concrete; and it is level under it */
+    for (float x = P.skx - 34; x < P.skx + 35; x += 4) for (float z = P.skz - 63; z < P.skz + 64; z += 4) { const float y = bigo_isle_land(&C, x, z); CHECK(y < P.sky - 0.1f && y > P.sky - 0.7f, "the ground under it: %.2f", P.sky - y); }
+    float y; for (int k = 0; k < 400; k++) { const float x = P.skx - 35 + (float)(k % 20) * 3.6f, z = P.skz - 64 + (float)(k / 20) * 6.6f; float a, n[3]; CHECK(bigo_isle_slab_y(&P, x, z, &y), "off it"); if (phys_under(x, P.sky + 12, z, 20, &a, n)) CHECK(fabsf(a - y) < 0.35f, "at %.1f %.1f it is %.2f high, and stands %.2f", x - P.skx, z - P.skz, y - P.sky, a - P.sky); }
+    /* from a stand: a push at a time, and it is the foot that does it */
+    { park(-44, 18.5f, 0, 0); int n = 0, feet = 0, was = 0; float most = 0; const float x0 = px(); for (; n < 300 && K.v < 0.9f; n++) { const float v = K.v; tick(1, 0, 0); feet += K.kick && !was; was = K.kick; if (K.v > v + 0.0005f) { CHECK(was, "it gains with both feet on it"); most = fmaxf(most, K.v - v); } }
+      SAY("from a stand to %.2f in %d ticks, %d pushes and %.0f units", K.v, n, feet, px() - x0); CHECK(feet >= 3 && feet <= 6 && most < 0.03f && K.v > 0.85f && n > 120 && n < 200, "%d pushes, %.3f in a tick, %d ticks", feet, most, n); }
+    /* down the big bank without a push, and the whole length of it: over the end, up the lip, and into the bowl */
+    park(-65.5f, 18.5f, 0, 0.3f); float fast = 0, low = 99; int n = 0, in = 0; for (; n < 700 && !in; n++) { float to = atan2f(-(P.bowx - ME->x), -(P.bowz - ME->z)) * 57.29578f - K.head; while (to > 180) to -= 360; while (to < -180) to += 360; tick(1, px() < 50 || fabsf(to) < 3 ? 0 : to > 0 ? -1.0f : 1.0f, 0); fast = fmaxf(fast, K.v); in = hypotf(ME->x - P.bowx, ME->z - P.bowz) < 12; } SAY("down the big bank to %.2f, and %s the bowl after %d ticks, %d in the air", fast, in ? "in" : "NOT IN", n, K.air); CHECK(fast > 0.8f, "%.2f", fast); CHECK(in && K.on, "the way to the bowl ends at %.0f %.0f", ME->x - P.skx, ME->z - P.skz);
+    /* in the bowl: it carries you up the far side and back, and round */
+    put(P.bowx - 34, 0, P.bowz, 0); { float a, nn[3]; phys_under(ME->x, 30, ME->z, 40, &a, nn); put(P.bowx - 34, a, P.bowz + 4, -90); } mount(); K.v = 0.05f; for (n = 0; n < 130; n++) { tick(0, 0, 0); fast = fmaxf(0, K.v); low = fminf(low, ME->y); } CHECK(low < 2.8f, "it does not roll in: %.1f", low);
+    put(P.bowx, 2.5f, P.bowz + 3, 90); mount(); K.v = 0.95f; float high = 0; int back = 0; for (n = 0; n < 260; n++) { tick(0, 0, 0); high = fmaxf(high, ME->y); back |= K.v < -0.3f; } SAY("across the bowl at 0.95: up to %.1f of %.1f, and %s", high, 9.0f, back ? "back" : "NOT BACK"); CHECK(high > 5.0f && K.on, "%.1f", high); CHECK(back || high > 8.5f, "what goes up stays there");
+    /* straight across it with a foot down all the way, from the concrete: the far wall holds you, or sets you down behind it, but not in the sea */
+    { int wet = 0; float top = 0; for (int k = -3; k <= 3; k++) { float a = 0, nn[3]; const float x = P.bowx + 5.0f * (float)k, z = P.bowz - 30; phys_under(x, 30, z, 40, &a, nn); put(x, a, z, 180); mount(); K.v = 1.0f; for (n = 0; n < 130; n++) { tick(n < 40, 0, 0); top = fmaxf(top, ME->y); } wet += !K.on; } SAY("across it at full speed: up to %.1f, %d of 7 in the sea", top, wet); CHECK(!wet, "%d of 7 went over it into the sea", wet); }
+    { float round_ = 0, was = 0; int dry = 1; put(P.bowx - 22, 4.0f, P.bowz + 2, 180); mount(); K.v = 0.9f; was = atan2f(ME->z - P.bowz, ME->x - P.bowx); for (n = 0; n < 200; n++) { const float a = atan2f(ME->z - P.bowz, ME->x - P.bowx); float d = a - was; while (d > 3.14159f) d -= 6.28318f; while (d < -3.14159f) d += 6.28318f; round_ += d; was = a; tick(1, -0.55f, 0); dry &= K.on; } SAY("round the bowl: %.0f degrees of it in %d ticks", fabsf(round_) * 57.3f, n); CHECK(fabsf(round_) > 2.0f && dry, "%.1f", round_); }
+    /* the half pipe: to and fro */
+    park(-11, 29, 0, 0.62f); high = 0; int turns = 0; float was = 1; for (n = 0; n < 500; n++) { tick(0, 0, 0); high = fmaxf(high, ME->y - P.sky); if (fabsf(K.v) > 0.1f && K.v * was < 0) { turns++; was = K.v; } } SAY("the half pipe at 0.62: %.1f high, %d times to and fro", high, turns); CHECK(high > 2.0f && high < 7.6f && turns >= 2 && K.on, "%.1f, %d", high, turns);
+    /* no foot of a ramp stops anybody, however fast he comes to it, and wherever he was the tick before */
+    { static const float AT[7][2] = { { -11, 29 }, { -41, -7 }, { -41, -28 }, { 5, -6 }, { 26, 2000 }, { -11, 33 }, { -13, 29 } }; int stuck = 0; for (int a = 0; a < 7; a++) if (AT[a][1] < 1000) for (int v = 0; v < 14; v++) { park(AT[a][0] - 0.13f * (float)v, AT[a][1], a == 6 ? 180 : 0, 0.34f + 0.055f * (float)v); float up = 0; for (n = 0; n < 50 && up < 0.5f; n++) { tick(0, 0, 0); up = fmaxf(up, ME->y - P.sky); } stuck += up < 0.5f; } CHECK(!stuck, "%d times a ramp's foot stopped him", stuck); }
+    /* the gap: fast enough and it is cleared, more easily with an ollie off the end */
+    for (int o = 0; o < 2; o++) { park(-45, -7, 0, 1.1f); int hit = 0; g_heard = 0; for (n = 0; n < 200 && px() < 0; n++) { tick(1, 0, o && px() > -40 && px() < -24.5f); hit |= K.v < 0.2f; } SAY("the gap%s: %s", o ? ", with an ollie" : "", hit || px() < 0 ? "SHORT" : "cleared"); CHECK(!hit && px() >= 0, "short of it, at %.1f", px()); }
+    /* an edge here, an edge there. x, z, how fast, where it is */
+    static const float E[6][4] = { { -45, 8.0f, 0.75f, 13 }, { -9, 10.2f, 1.0f, 15 }, { -9, 15.0f, 1.0f, 15 }, { 14.5f, -23.5f, 0.9f, 9 }, { 25.5f, 23.2f, 0.5f, 8 }, { -29, -21.3f, 0.95f, 0 } }; static const char *const IS[6] = { "the rail", "the long ledge", "its other side", "the flat bar", "the low box", "down the steps" };
+    for (int k = 0; k < 5; k++) { int on = 0; float x0 = 0, x1 = 0; for (int wait = 0; wait < 14 && x1 - x0 < E[k][3]; wait += 2) { park(E[k][0], E[k][1], 0, E[k][2]); for (n = 0; n < wait; n++) tick(0, 0, 0); tick(0, 0, 1); for (n = 0; n < 60 && !K.grind; n++) tick(0, 0, 0); on |= K.grind; x0 = px(); for (n = 0; n < 200 && K.grind; n++) tick(0, 0, 0); x1 = px(); } SAY("%s: %.0f units of it", IS[k], x1 - x0); CHECK(on && x1 - x0 >= E[k][3], "%s: %.1f", IS[k], x1 - x0); }
+    /* it is there in every city by the sea, and in none of the old ones; and nobody's ships go through it */
+    static BigoCity c; static CustomLevelData l; int cities = 0; for (unsigned s = 0; s < 24; s++) { bigo_city_init_kind(&c, s ? s * 7919u : (unsigned)story_city(), s ? BIGO_KIND_PORT : 0); const BigoIsle *q = bigo_isle(&c, -1, 0); CHECK(q && q->kind == BIGO_ISLE_PARK, "city %u has none", s); if (!q) continue; const BigoIsle p = *q; const BigoIsle home = *bigo_isle(&c, 0, 0); cities++; CHECK(p.z > home.jz + 100 && p.x < home.jx0 + 60, "city %u: it is not to the left", s);
+        float shut = -99; for (int k = -7; k <= 7; k++) { float top = -99; for (float x = p.x + p.r * 0.8f; x < home.x; x += 4) { const float h = bigo_isle_land(&c, x, p.z + 22 * (float)k); if (h > top) top = h; if (h > 1 && x > p.x + p.r) break; } (void)top; float deep = 99; for (float x = p.x + p.r * 0.5f; x < home.x; x += 4) deep = fminf(deep, bigo_isle_land(&c, x, p.z + 22 * (float)k)); shut = fmaxf(shut, deep); } CHECK(shut < -2.5f, "city %u: a boat does not get between it and the first island (%.1f)", s, shut);
+        bigo_city_build_at(&c, &l, p.x, p.z); CHECK(!c.over && l.count < 1950, "city %u: %d boxes, no room for %d", s, l.count, c.over);
+        for (int k = 0; k < 400; k++) { BigoShip u[12]; const int m = bigo_ships(&c, (double)k * 9.0, p.z, 620, u, 12); for (int i = 0; i < m; i++) { const float a = u[i].yaw * 0.0174533f; for (int e = -1; e <= 1; e++) { const float x = u[i].x - sinf(a) * 34.0f * (float)e, z = u[i].z - cosf(a) * 34.0f * (float)e, h = bigo_city_ground_y(&c, x, z); CHECK(h < -6.0f, "city %u: a ship over %.1f at %.0f %.0f", s, h, x - p.x, z - p.z); } } } }
+    SAY("%d cities have it", cities); bigo_city_init_kind(&c, (unsigned)story_city(), BIGO_KIND_NO_PARK); CHECK(!bigo_isle(&c, -1, 0) && bigo_isle(&c, 0, 0), "an old tape's city has one"); bigo_city_init_kind(&c, 5, BIGO_KIND_HILLS); CHECK(!bigo_isle(&c, -1, 0), "a park without a sea");
 }
 static void monkey(int seeds, int ticks) {
     float fast = 0, high = 0; int ground_ = 0, air = 0, edge = 0, off = 0, sk = 0;
@@ -160,6 +221,6 @@ static void monkey(int seeds, int ticks) {
 }
 int main(int argc, char **argv) {
     g_say = argc > 1 && !strcmp(argv[1], "say"); setvbuf(stdout, NULL, _IOLBF, 0);
-    rules(); rolls(); tricks(); grinds(); others(); monkey(12, 4700);
+    rules(); rolls(); tricks(); floats(); slides(); grinds(); others(); the_park(); monkey(12, 4700);
     printf("%s: %d checks, %d failed\n", g_fail ? "FAILED" : "ok", g_checks, g_fail); return g_fail != 0;
 }

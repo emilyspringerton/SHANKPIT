@@ -4784,9 +4784,11 @@ void resolve_collision(PlayerState *p) {
         p->vy = 0.0f;
         p->on_ground = 1;
         g_last_ground_source_terrain = terrain_ok ? 1 : 0;
-    } else if (custom_level_floor_ok && terrain_ok && p->vy <= 0.0f) {
+    } else if (custom_level_floor_ok && terrain_ok && p->vy <= 0.0f && !p->rides) {
         /* Step-down snap: keep the player glued to downslopes without requiring
-           them to fall back through the surface after each horizontal step. */
+           them to fall back through the surface after each horizontal step. (Not
+           on a board: bigo_skate.c sees to that, and on concrete a hand's breadth
+           over the ground this put him down through it, against a ramp's foot.) */
         float above = p->y - ground_floor;
         if (above >= 0.0f && above < 0.55f) {
             p->y = ground_floor;

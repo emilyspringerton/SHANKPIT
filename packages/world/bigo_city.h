@@ -85,6 +85,7 @@ enum { BIGO_KIND_CLASSIC = 0 /* as it was until 2026-12-24: STORY's, and the old
 #define BIGO_KIND_BARE 0x400     /* with a kind: nothing along the kerbs to hide behind, as it was until the evening of 2026-12-25 (and with either of the other two) */
 #define BIGO_KIND_NO_CAMPUS 0x800 /* with a kind: without Newell University, as it was until 2026-12-26 (and with any of the other three) */
 #define BIGO_KIND_SLAB 0x1000    /* with a kind: a slab to skate on, on the first island out: SNUGPIT's (bigo_isles.h) */
+#define BIGO_KIND_NO_PARK 0x2000 /* with a kind: without the skate park in the strait, as it was until 2027-01-01 (and with any of the other four) */
 #define BIGO_KIND_DRY 0x100      /* with a kind: as it was before there was water (2026-12-25): the runs recorded until then, and APOCALYPSE */
 
 typedef struct {
@@ -96,6 +97,7 @@ typedef struct {
     int no_low;                         /* nothing waist-high along the kerbs */
     int isles;                          /* there are islands in its sea (bigo_isles.h) */
     int campus;                         /* it has a university, where there is room for one (bigo_campus.h) */
+    int park;                           /* there is a skate park between it and the first island out (bigo_isles.h) */
     int slab;                           /* and a slab to skate on, on the first island out */
     int cbx, cbz;                       /* the centre block of the last build */
     float fx, fz;                       /* where the last build was seen from */

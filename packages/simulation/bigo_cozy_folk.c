@@ -61,7 +61,7 @@ static void fill(char *out, int size, const char *t, const char *star, const cha
 }
 static const char *good(int g) { return g >= 0 && g < SNUG_GOODS ? snug_good_name(g) : "SOMETHING"; }
 static const char *many(int n, int g, char *b, int size) { if (n > 1) snprintf(b, (size_t)size, "%d %s", n, good(g)); else snprintf(b, (size_t)size, "%s", good(g)); return b; }
-static void isle_named(int k, char *b, int size) { const BigoIsle *p = CITY ? bigo_isle(CITY, k & 15, (k >> 4) - 8) : NULL; if (p) { BigoIsle q = *p; bigo_isle_name(&q, b, size); } else snprintf(b, (size_t)size, "somewhere"); }
+static void isle_named(int k, char *b, int size) { const BigoIsle *p = CITY ? bigo_isle(CITY, (k & 15) == 15 ? -1 : k & 15, (k >> 4) - 8) : NULL; if (p) { BigoIsle q = *p; bigo_isle_name(&q, b, size); } else snprintf(b, (size_t)size, "somewhere"); }
 static void news_says(const SnugNews *w, int me, int you, char *out, int size) {      /* 5: you, the player */
     char what[64], hat[64], b[160]; const char *who = w->who == me ? "I" : w->who == you ? "you" : snug_t_name(w->who); const int lots = w->n > 1;
     if (w->verb == SNUG_V_HUGGED || w->verb == SNUG_V_KICKED || w->verb == SNUG_V_BUILT) snprintf(what, sizeof what, "%d", w->n); else many(w->n, w->what, what, sizeof what);

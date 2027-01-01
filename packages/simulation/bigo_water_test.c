@@ -103,7 +103,7 @@ static void the_rules(void) {
     CHECK(!up && water_shore_cu(0) == water_quay_cu() && water_shore_cu(400) == water_bed_cu(), "the shore goes down all the way: %d places where it does not", up);
 }
 static void the_shore(unsigned seed, int kind, int say) {
-    bigo_city_init_kind(&C, seed, kind); float P = (float)C.pitch; char name[48]; snprintf(name, sizeof name, "seed %u (%s)", seed, bigo_city_kind_label(C.kind));
+    bigo_city_init_kind(&C, seed, (kind < 0 ? 0xFF : kind) | BIGO_KIND_NO_PARK); float P = (float)C.pitch; char name[48]; snprintf(name, sizeof name, "seed %u (%s)", seed, bigo_city_kind_label(C.kind));
     CHECK(C.coast >= 3 && C.coast % 3 == 0 && !C.canal, "%s: its last street is %d", name, C.coast);
     float X = (float)C.coast * P, S = shore_x(), quay = (float)water_quay_cu() * 0.01f, bed = (float)water_bed_cu() * 0.01f;
     /* the promenade is level, the land falls from it to the bed, never by a wall, and there is a waterline everywhere */

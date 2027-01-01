@@ -1,5 +1,16 @@
 ## 2027-01-01
 
+- feat(bigo): **a skate park island, and a better board.** Founder, having ridden it: "it doesn't jump right away. It does a wind up", "if we're jumping off of a ramp, we can lower the gravity
+  a bit", "the same physics as a handbrake ... a power slide", "can we add push animations", "it looks like he's accelerating via pushing", "fuck it make an entire skatepark island in the
+  middle", "make sure there is a terrain based bowl to scate in that reminds me of the cove".
+  - **The ollie goes when you let go of the key.** Tapped it is the one it was; held, he crouches and it is up to three quarters higher again.
+  - **Off a ramp you hang**: 30% less gravity until you are down. Off the flat nothing changed.
+  - **Power slide**: S while you hold A or D. The board comes round across the way you go, in a cloud of dust; let go and you go where it points.
+  - **Pushes are what speeds you up**, one at a time: about four to get going, 2.5 seconds where it was 1.4. The camera is further back: the row of keys was hiding his feet and the board.
+  - **The park**: an island in the strait, left of the way to the city, in SNUGPIT, STORY and ARCADE. A cove of ground to ride as a bowl, and 69 by 38 m of concrete. The board is SNUGPIT's only.
+  - Ships go round it. Runs on tape from before it are played in a city without it (`BIGO_KIND_NO_PARK`).
+  - fix: the foot of a ramp on concrete stopped the board dead once in a while.
+  - PARENA `bigo_skate_rules`, `bigo_isle_rules`, `bigo_fleet_rules`, `bigo_cozy_rules`; `docs2/specs/BIGO_SKATE.md`. Seen in the Linux client by script; this version not ridden by hand, nor listened to.
 - feat(brawlpit): **BRAWLPIT has sixteen fighters, and no two are the same.** Founder: "we need to work on BRAWLPIT its pretty rough", "the characters are all the same duck doesnt make sense", "check
   TYLER repo hero bible for some characters to add".
   - **Everybody has a body**, moving: the original character art cut into parts, or drawn for this. Before, ten of eleven were one duck in other colours.

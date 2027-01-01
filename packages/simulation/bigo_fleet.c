@@ -11,7 +11,7 @@
 #include <string.h>
 
 int fleet_size(int, int); char *fleet_name(int); int fleet_hull(int); char *fleet_outline(int); char *fleet_parts(int); int fleet_gate(int, int); int fleet_rail_dm(int); int fleet_stack(int, int); int fleet_stack_dm(int); int fleet_seat(int, int); int fleet_door(int, int);
-int fleet_road_u(void); int fleet_road_aside_u(void); int fleet_road_blocks(void); int fleet_road_kind(int, int); int fleet_lane_u(void); int fleet_lane_gap_u(void); int fleet_lane_ships(void); int fleet_lane_kind(int); int fleet_near_u(void); int fleet_ship_names(void);
+int fleet_road_u(void); int fleet_road_aside_u(void); int fleet_road_blocks(void); int fleet_road_kind(int, int); int fleet_lane_u(void); int fleet_lane_bow_u(void); int fleet_lane_bow_past_u(void); int fleet_lane_bend_u(void); int fleet_road_park_u(void); int fleet_road_park_in_u(void); int fleet_lane_gap_u(void); int fleet_lane_ships(void); int fleet_lane_kind(int); int fleet_near_u(void); int fleet_ship_names(void);
 int fleet_wind_from(int); int fleet_wind_swing_deg(void); int fleet_theft_stars(void); int fleet_blasts(int); int fleet_blast_gap_ms(int); int fleet_blast_u(int); int fleet_blast_damage(int); int fleet_sink_ms(int);
 int fleet_slick_u(int); int fleet_slick_ms(void); int fleet_slick_damage(void); int fleet_slick_gap_ms(void);
 
@@ -80,20 +80,27 @@ float bigo_fleet_off(const FleetKind *k, const FleetAt *f, float x, float z, flo
 int bigo_ship_key(unsigned key) { return (key & 0xF0000000u) == ROAD ? 1 : (key & 0xF0000000u) == LANE ? 2 : 0; }
 int bigo_ship_name(unsigned key) { key ^= key >> 15; key *= 2654435761u; key ^= key >> 13; key *= 0x85ebca6bu; key ^= key >> 16; return (int)((key >> 13) % (unsigned)fleet_ship_names()); }
 int bigo_boat_paint(int kind, unsigned h) { (void)kind; return (int)((h >> 9) & 7u); }
+/* how far out from the promenade they pass at z: round the skate park, if there is one. slope: how much that changes a unit */
+static float lane_at(const BigoCity *c, float z, float *slope) {
+    const BigoIsle *q = c->park ? bigo_isle(c, -1, 0) : NULL; *slope = 0; if (!q) return (float)fleet_lane_u();
+    const float bend = (float)fleet_lane_bend_u(), dz = z - q->z, t = 1.0f - (fabsf(dz) - q->r * 1.2f - (float)fleet_lane_bow_past_u()) / bend, bow = (float)fleet_lane_bow_u();
+    if (t <= 0) return (float)fleet_lane_u(); if (t >= 1.0f) return (float)fleet_lane_u() - bow;
+    *slope = bow * 6.0f * t * (1.0f - t) / bend * (dz > 0 ? 1.0f : -1.0f); return (float)fleet_lane_u() - bow * t * t * (3.0f - 2.0f * t);
+}
 int bigo_ships(const BigoCity *c, double sec, float z, float reach, BigoShip *out, int max) {
     int n = 0; if (c->coast <= 0) return 0;
     float P = (float)c->pitch, X = (float)c->coast * P, span = P * (float)fleet_road_blocks();
     for (int k = (int)floorf((z - reach) / span); k <= (int)floorf((z + reach) / span) + 1 && n < max; k++) {      /* at anchor, off a pier */
         BigoPier p; int bz = k * fleet_road_blocks(); if (!bigo_pier(c, bz, &p) && !bigo_pier(c, bz + 1, &p)) continue;
-        unsigned h = city_hash(c->seed, k, 77, 0xF1EE7u); float at = p.z + (float)fleet_road_aside_u(); if (fabsf(at - z) > reach) continue;      /* (not across the way out from the pier) */
+        unsigned h = city_hash(c->seed, k, 77, 0xF1EE7u); float at = p.z + (float)(k == 0 && c->park ? fleet_road_park_u() : fleet_road_aside_u()); if (fabsf(at - z) > reach) continue;      /* (not across the way out from the pier) */
         int kind = fleet_road_kind((int)(h % 100u), k == 0); if (!kind) continue;
-        BigoShip *q = &out[n++]; q->key = ROAD | ((unsigned)k & 0xFFFFu); q->h = h; q->kind = kind; q->sails = 0; q->x = X + (float)fleet_road_u(); q->z = at; q->yaw = k == 0 || (h & 0x4000u) ? 0.0f : 180.0f; q->name = bigo_ship_name(q->key ^ c->seed); q->paint = bigo_boat_paint(kind, h);
+        BigoShip *q = &out[n++]; q->key = ROAD | ((unsigned)k & 0xFFFFu); q->h = h; q->kind = kind; q->sails = 0; q->x = X + (float)(fleet_road_u() - (k == 0 && c->park ? fleet_road_park_in_u() : 0)); q->z = at; q->yaw = k == 0 || (h & 0x4000u) ? 0.0f : 180.0f; q->name = bigo_ship_name(q->key ^ c->seed); q->paint = bigo_boat_paint(kind, h);
     }
     double gap = (double)fleet_lane_gap_u(); int ships = fleet_lane_ships(), dir = city_hash(c->seed, 5, 78, 0xF1EE8u) & 1u ? 1 : -1; double run = gap * (double)ships / 3600.0 * sec * (double)dir + (double)(city_hash(c->seed, 6, 78, 0xF1EE8u) % 1300u);
     for (int i = (int)floor(((double)z - reach - run) / gap); i <= (int)ceil(((double)z + reach - run) / gap) && n < max; i++) {      /* and those that pass */
         float at = (float)((double)i * gap + run); if (fabsf(at - z) > reach) continue;
         int id = i % ships; if (id < 0) id += ships;
-        unsigned h = city_hash(c->seed, id, 79, 0xF1EE9u); BigoShip *q = &out[n++]; q->key = LANE | (unsigned)id; q->h = h; q->kind = fleet_lane_kind((int)(h % 100u)); q->sails = 1; q->x = X + (float)fleet_lane_u(); q->z = at; q->yaw = dir > 0 ? 180.0f : 0.0f; q->name = bigo_ship_name(q->key ^ c->seed); q->paint = bigo_boat_paint(q->kind, h);
+        unsigned h = city_hash(c->seed, id, 79, 0xF1EE9u); BigoShip *q = &out[n++]; q->key = LANE | (unsigned)id; q->h = h; q->kind = fleet_lane_kind((int)(h % 100u)); q->sails = 1; float slope; q->x = X + lane_at(c, at, &slope); q->z = at; q->yaw = (dir > 0 ? 180.0f : 0.0f) + atanf(slope) * 57.29578f; if (q->yaw < 0) q->yaw += 360.0f; q->name = bigo_ship_name(q->key ^ c->seed); q->paint = bigo_boat_paint(q->kind, h);
     }
     return n;
 }
@@ -285,7 +292,7 @@ int bigo_fleet_step_out(PlayerState *p, const BuggyState *b) {
 void bigo_fleet_sail(BigoRun *r, const BigoCity *c, BuggyState *b) {
     BigoShip q[6]; int k = b->id; double sec = r->sea.sec; int n = bigo_ships(c, sec, b->z, 90.0f, q, 6); const FleetKind *K = bigo_fleet_kind(b->boat);
     for (int i = 0; i < n; i++) if (q[i].key == r->cars.home[k]) {
-        float v = (float)(fleet_lane_gap_u() * fleet_lane_ships()) / 3600.0f * 0.016f; b->vx = 0; b->vz = q[i].yaw == 180.0f ? v : -v; b->x = q[i].x; b->z = q[i].z; b->yaw = q[i].yaw; b->rpm = 1800.0f; b->throttle = 1.0f; b->grounded = 1;
+        float v = (float)(fleet_lane_gap_u() * fleet_lane_ships()) / 3600.0f * 0.016f; const float yw = q[i].yaw * 0.0174533f; b->vz = cosf(yw) < 0 ? v : -v; b->vx = b->vz * tanf(yw); b->x = q[i].x; b->z = q[i].z; b->yaw = q[i].yaw; b->rpm = 1800.0f; b->throttle = 1.0f; b->grounded = 1;
         float y = K->big ? 0.0f : bigo_wave_y(0, b->x, b->z, sec) * 0.55f, p = K->big ? 0.0f : (bigo_wave_y(0, b->x + K->hl * 0.6f * (float)0, b->z - K->hl * 0.6f, sec) - bigo_wave_y(0, b->x, b->z + K->hl * 0.6f, sec)) / (K->hl * 1.2f) * 57.3f * 0.6f * (q[i].yaw == 180.0f ? -1.0f : 1.0f);
         b->y = RIDE + y; b->pitch = p; b->roll = K->big ? 0.0f : bigo_wave_y(0, b->x + 4.0f, b->z, sec) * 1.6f; return;
     }

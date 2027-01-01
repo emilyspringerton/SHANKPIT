@@ -35,6 +35,11 @@ int fleet_road_aside_u();
 int fleet_road_blocks();
 int fleet_road_kind(int, int);
 int fleet_lane_u();
+int fleet_lane_bow_u();
+int fleet_lane_bow_past_u();
+int fleet_lane_bend_u();
+int fleet_road_park_u();
+int fleet_road_park_in_u();
 int fleet_lane_gap_u();
 int fleet_lane_ships();
 int fleet_lane_kind(int);
@@ -1778,6 +1783,26 @@ int fleet_road_kind(int roll __attribute__((unused)), int first __attribute__((u
 
 int fleet_lane_u(void) {
     return 362;
+}
+
+int fleet_lane_bow_u(void) {
+    return 96;
+}
+
+int fleet_lane_bow_past_u(void) {
+    return 20;
+}
+
+int fleet_lane_bend_u(void) {
+    return 330;
+}
+
+int fleet_road_park_u(void) {
+    return 613;
+}
+
+int fleet_road_park_in_u(void) {
+    return 28;
 }
 
 int fleet_lane_gap_u(void) {

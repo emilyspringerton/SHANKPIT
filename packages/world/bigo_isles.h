@@ -16,7 +16,7 @@
 extern "C" {
 #endif
 
-enum { BIGO_ISLE_CAY = 0, BIGO_ISLE_HAVEN, BIGO_ISLE_WOOD, BIGO_ISLE_WRECK, BIGO_ISLE_ROCK, BIGO_ISLE_POST, BIGO_ISLE_CRATER, BIGO_ISLES };
+enum { BIGO_ISLE_CAY = 0, BIGO_ISLE_HAVEN, BIGO_ISLE_WOOD, BIGO_ISLE_WRECK, BIGO_ISLE_ROCK, BIGO_ISLE_POST, BIGO_ISLE_CRATER, BIGO_ISLE_PARK, BIGO_ISLES };
 enum { BIGO_SKIN_SAND = 0, BIGO_SKIN_GREEN, BIGO_SKIN_STONE, BIGO_SKIN_PATH };
 
 typedef struct {
@@ -33,16 +33,17 @@ typedef struct {
     float sx, sz, sy; int sway;        /* WRECK: the ship's middle, its keel; +1 its bow is toward +z, -1 toward -z */
     float fx, fy, fz;                  /* HAVEN: the fire */
     float bx, by, bz;                  /* a bottle with a map in it floats here; by 0 = there is none */
-    int slab; float skx, sky, skz;     /* HAVEN, where you live (BIGO_KIND_SLAB): a slab to skate on; its middle, the top of it. It is as long as it is along x */
+    int slab; float skx, sky, skz;     /* HAVEN, where you live (BIGO_KIND_SLAB): a slab to skate on; its middle, the top of it. It is as long as it is along x. PARK: the same of its concrete, which is as long as it is along z */
+    float bowx, bowz;                  /* PARK: the middle of its bowl; its mouth is toward +x */
 } BigoIsle;
 
-/* the one of cell (a, b), or NULL. Good until a few hundred others have been asked for */
+/* the one of cell (a, b), or NULL. (-1, 0) is the skate park in the strait, which is in none of the sea's own cells. Good until a few hundred others have been asked for */
 const BigoIsle *bigo_isle(const BigoCity *c, int a, int b);
 /* the one whose land or shelf (x, z) is, or NULL */
 const BigoIsle *bigo_isle_near(const BigoCity *c, float x, float z);
 /* the one you stand on at (x, z): its dry land, or its jetty */
 const BigoIsle *bigo_isle_on(const BigoCity *c, float x, float z);
-/* the cell (x, z) is in; there is nothing for a < 0 */
+/* the cell (x, z) is in; for a < 0 there is only the park */
 void bigo_isle_cell(const BigoCity *c, float x, float z, int *a, int *b);
 /* how high the ground is there, of whatever island that is: the sea's bed where there is none */
 float bigo_isle_land(const BigoCity *c, float x, float z);

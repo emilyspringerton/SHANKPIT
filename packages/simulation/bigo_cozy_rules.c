@@ -1587,6 +1587,17 @@ int snug_rock(int isle __attribute__((unused)), int roll __attribute__((unused))
     }
     }
     } else {
+    if ((isle == 7)) {
+    if ((roll < 45)) {
+    return 12;
+    } else {
+    if ((roll < 80)) {
+    return 14;
+    } else {
+    return 20;
+    }
+    }
+    } else {
     if ((roll < 28)) {
     return 18;
     } else {
@@ -1597,6 +1608,7 @@ int snug_rock(int isle __attribute__((unused)), int roll __attribute__((unused))
     return 17;
     } else {
     return 19;
+    }
     }
     }
     }
@@ -1907,6 +1919,33 @@ int snug_lies(int isle __attribute__((unused)), int k __attribute__((unused))) {
     }
     }
     } else {
+    if ((isle == 7)) {
+    if ((k == 0)) {
+    return 0;
+    } else {
+    if ((k == 1)) {
+    return 9;
+    } else {
+    if ((k == 2)) {
+    return 5;
+    } else {
+    if ((k == 3)) {
+    return 4;
+    } else {
+    if ((k == 4)) {
+    return 5;
+    } else {
+    if ((k == 5)) {
+    return 0;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
     if ((k == 0)) {
     return 0;
     } else {
@@ -1926,6 +1965,7 @@ int snug_lies(int isle __attribute__((unused)), int k __attribute__((unused))) {
     return 2;
     } else {
     return 6;
+    }
     }
     }
     }

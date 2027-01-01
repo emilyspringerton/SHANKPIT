@@ -486,6 +486,7 @@ void bigo_cozy_draw_hud(const BigoRun *r, const BigoCity *city, const ServerStat
         gh_map_begin(city, hero->x, hero->z, hero->yaw, reach);
         for (int k = 0; k < city->pickup_count; k++) if (!city->pickups[k].taken && city->pickups[k].kind != BIGO_PICKUP_LAUNCHER) gh_map_dot(city->pickups[k].x, city->pickups[k].z, 1.8f, 0.85f, 0.66f, 0.36f, 0);
         if (c->has_home) { static const float RGB_[SNUG_SPOTS][3] = { { 0.95f, 0.70f, 0.35f }, { 0.95f, 0.45f, 0.25f }, { 0.60f, 0.90f, 0.50f }, { 0.98f, 0.95f, 0.85f }, { 0.65f, 0.75f, 0.95f }, { 0.55f, 0.60f, 0.90f }, { 0, 0, 0 } }; if (home) for (int k = 0; k < SNUG_SPOT_SEAT; k++) { float x, y, z; bigo_cozy_spot(&c->home, k, &x, &y, &z); gh_map_dot(x, z, 3.4f, RGB_[k][0], RGB_[k][1], RGB_[k][2], 0); } else gh_map_dot(c->home.x, c->home.z, 5.0f, 1.0f, 0.72f, 0.38f, 1);      /* the way home */
+            { const BigoIsle *k = bigo_isle(city, -1, 0); if (k) gh_map_dot(k->x, k->z, 4.6f, 0.86f, 0.46f, 0.34f, 1); }      /* the skate park, from wherever you are */
             if (home && c->home.slab) gh_map_dot(c->home.skx, c->home.skz, 4.2f, 0.72f, 0.74f, 0.76f, 0);      /* the slab */
             if (c->folk_there) for (int i = 0; i < SNUG_FOLK; i++) gh_map_dot(c->folk[i].x, c->folk[i].z, 2.6f, 1.0f, 0.55f, 0.62f, 0); }
         for (int k = 0; k < r->isles.bottles; k++) gh_map_dot(r->isles.bottle[k].x, r->isles.bottle[k].z, 2.4f, 0.45f, 1.0f, 0.62f, 0);
