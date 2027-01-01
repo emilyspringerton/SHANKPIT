@@ -1,5 +1,15 @@
 ## 2027-01-01
 
+- feat(brawlpit): **BRAWLPIT has sixteen fighters, and no two are the same.** Founder: "we need to work on BRAWLPIT its pretty rough", "the characters are all the same duck doesnt make sense", "check
+  TYLER repo hero bible for some characters to add".
+  - **Everybody has a body**, moving: the original character art cut into parts, or drawn for this. Before, ten of eleven were one duck in other colours.
+  - **Everybody has four specials**: K alone, with a side, up, down. The card on the select screen names them, and the strip over it shows all sixteen.
+  - **Five are new**, from TYLER's hero bible: GARY, THE FROG, THE PIZZA, MNM and THE GHOST.
+  - **Places to fight in**: a ringed world, the works of a clock, the TIPJAR with its bottles. The camera is nearer; blows have sparks and rings where there were red boxes; each special has a sound.
+  - The computer falls off far less, finds its way between the TIPJAR's floors, and uses all four specials. A swing can no longer hold somebody for good at high damage, and a shot hits somebody point blank.
+  - The module is PARENA's (`stdlib/brawlpit/`), 225 KB with its pictures; `sprites.png` and `duck.png` are not loaded any more (only `test-level-host` reads them). The Add a Fighter quest credits the fifteen once.
+  - `make test-brawlpit-fighters`, `test-level-abi`, `test-level-host`, `test-arcade-aot`; PARENA's own suite. Balance is the computer playing itself (34% to 58% won), not people. Seen in the Linux
+    client by script; not played by hand, and nobody has listened to it.
 - feat(bigo): **a skateboard in SNUGPIT.** Founder: "can we bring skateboarding to SHANKPIT? there is an implementation in GF; we can add it to snugpit or something", "the GF implementation is
   limited no ollie or grinding yet", "ollie grind kickflip is enough".
   - **H gets you on it, and off** (RB, or its button beside the bag). W pushes, A and D steer, S brakes. SPACE is an ollie, SPACE again in the air (or Q, or a click) a kickflip, and if you come down

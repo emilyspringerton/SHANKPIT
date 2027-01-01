@@ -176,11 +176,11 @@ static void test_brawlpit_life(void) {
     {
         int ix = -1, n = 0;
         for (i = 0; i < reflux_host_log_size(); i++)
-            if (reflux_host_action_type_at(i) == REFLUX_ACTION_BP_CHARACTER_ADDED) { ix = i; n++; }
-        CHECK(n == 1 && reflux_host_action_a_at(ix) == 10 && reflux_host_action_b_at(ix) == 6 && reflux_host_action_c_at(ix) == 11,
-              "the first steps announce the roster: one BP_CHARACTER_ADDED, LAMPWING (10), 6 of 6 slots its own, 11 fighters");
+            if (reflux_host_action_type_at(i) == REFLUX_ACTION_BP_CHARACTER_ADDED) { n++; if (reflux_host_action_a_at(i) == 10) ix = i; }
+        CHECK(n == 16 && ix >= 0 && reflux_host_action_b_at(ix) == 6 && reflux_host_action_c_at(ix) == 16,
+              "the first steps announce the roster: sixteen BP_CHARACTER_ADDED, LAMPWING (10) among them with 6 of 6 slots its own");
         level_host_frame(&h, 16667);
-        CHECK(count_rows(REFLUX_ACTION_BP_CHARACTER_ADDED) == 1, "the roster is announced once, not every step");
+        CHECK(count_rows(REFLUX_ACTION_BP_CHARACTER_ADDED) == 16, "the roster is announced once, not every step");
     }
 
     /* keys, as SDL keycodes, reach BRAWLPIT as DOM keyCodes */

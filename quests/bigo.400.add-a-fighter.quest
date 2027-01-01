@@ -28,10 +28,12 @@ Done once (2026-12-18): LAMPWING, fighter 10, the night-shift moth courier (PARE
   shield special   CANDLE BLINK   a short teleport backward, invulnerable for a moment
   ground attack    WING STRING    jab, jab, SPIRAL LIFT launcher; TETHER into the string is a combo
   animation        MOTH RIG       13 poses drawn from code (wings, antennae, lantern), no atlas
-The other ten fighters keep the shared duck set.
+Done fifteen times more (2027-01-01): the other ten got a body and four specials each, and GARY, THE FROG,
+THE PIZZA, MNM and THE GHOST came in from TYLER's hero bible.
 
-Next fighter: add its row to bp_data.prn move-of (new move ids per slot), its specials in
-bp_phys2.prn, its pose set in bp_view.prn, and extend tests/brawlpit_fighters_test.mjs.
+Next fighter: an id, stats, name and blurb in bp_data.prn, its four specials in bp_kit.prn, its picture in
+tools/brawlpit_art (pack.py writes bp_art_data.prn) and its walk in bp_rig.prn rig-gait;
+tests/brawlpit_fighters_test.mjs then tries it with the rest.
 
 How it completes:
   event  REFLUX 1102 BP_CHARACTER_ADDED, dispatched by the BRAWLPIT level on its first tick for each

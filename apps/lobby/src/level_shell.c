@@ -189,12 +189,7 @@ static level_desc desc_for(int which) {
     d.module_path = "assets/levels/brawlpit/brawlpit_level.wasm";
     d.level_id = REFLUX_LEVEL_BRAWLPIT;
     d.accepts = reflux_action_is_brawlpit;
-    d.n_assets = 2;
-    d.assets[0].png_path = "assets/levels/brawlpit/sprites.png"; /* 8 portrait tiles, 128x128, 65536 B apart */
-    d.assets[0].tile_w = 128;
-    d.assets[0].tile_h = 128;
-    d.assets[0].stride = 65536;
-    d.assets[1].png_path = "assets/levels/brawlpit/duck.png";    /* the 640x340 duck atlas */
+    d.n_assets = 0; /* its fighters are in the module since 2027-01-01 (PARENA stdlib/brawlpit/bp_art_data.prn) */
     return d;
 }
 

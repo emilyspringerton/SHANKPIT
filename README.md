@@ -129,7 +129,8 @@ localisation plan needs.
 **DevQuests 13 and up (2026-12-18).** Fourteen more, `quests/bigo.400`-`bigo.530`: fighters, localisation, fonts,
 settings and saves, cosmetics, life quests, the procedural grove, the lab as the menu, runtime scenes, the shared PvP
 forest and its instances. Each file has a dev text (the body) and a `player_text:`, and a REFLUX id or a `check:`.
-Quest 13 is built: **LAMPWING**, BRAWLPIT's eleventh fighter and the first with its own move set and its own
+Quest 13 is built, and since 2027-01-01 every one of BRAWLPIT's sixteen fighters has moves and a body of their own (five are from TYLER's hero bible: GARY, THE FROG,
+THE PIZZA, MNM, THE GHOST). It began with **LAMPWING**, BRAWLPIT's eleventh fighter and the first with its own move set and its own
 animation set (a lantern mine, a silk tether that reels opponents in, a glide, a backward blink, a jab-jab-launcher
 string, and a moth drawn from code; source in `PARENA/stdlib/brawlpit/`). The BRAWLPIT level announces it as REFLUX
 1102 `BP_CHARACTER_ADDED`; `make check-brawlpit-fighters` is the quest's check (the committed module through the real
@@ -917,8 +918,8 @@ scripts/race_bot_pool.sh 6977 5
 ## BRAWLPIT runs inside the world as a WASM level (T0, 2026-11-08)
 
 Founder: *"Boot the SHANKPIT world plus BRAWLPIT as WASM, BRAWLPIT in the foreground. Shift+M toggles to the world
-view and pauses BRAWLPIT."* Since 2026-12-22 it starts minimized (*"can we start with brawlpit minimized"*). The same BRAWLPIT WOTAN serves on the web, compiled from PARENA to an 87 KB wasm32 module
-(`assets/levels/brawlpit/brawlpit_level.wasm`, with WOTAN's `sprites.png`/`duck.png`), runs inside the game process:
+view and pauses BRAWLPIT."* Since 2026-12-22 it starts minimized (*"can we start with brawlpit minimized"*). The same BRAWLPIT WOTAN serves on the web, compiled from PARENA to a 225 KB wasm32 module, its sixteen fighters' pictures included
+(`assets/levels/brawlpit/brawlpit_level.wasm`; the web page has the new fighters once it is rebuilt), runs inside the game process:
 
 | Keys | What happens |
 |---|---|

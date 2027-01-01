@@ -322,8 +322,8 @@ static void test_real_level(void) {
     key(&l, 16, 0);
     tick(&l);
     CHECK(gw(&l, G_PHASE) == 0, "so the dropped '1' does not fire when the level next ticks");
-    CHECK(count_rows(REFLUX_ACTION_BP_CHARACTER_ADDED) == 1 && br.accepted == 1,
-          "the first tick announces the roster: one BP_CHARACTER_ADDED (1102), through the bridge");
+    CHECK(count_rows(REFLUX_ACTION_BP_CHARACTER_ADDED) == 16 && br.accepted == 16,
+          "the first tick announces the roster: a BP_CHARACTER_ADDED (1102) for each of the sixteen, through the bridge");
 
     /* '1' = VS CPU straight from the title, then Enter (fighter) -> stage step, Enter again starts */
     press(&l, 49);
@@ -420,7 +420,7 @@ static void test_real_level(void) {
     render_ms = (now_ms() - t0) / 30.0;
     printf("  %.2f ms per level_render (960x540 software renderer, this box)\n", render_ms);
 
-    CHECK(br.rejected == 0 && br.accepted == 4,
+    CHECK(br.rejected == 0 && br.accepted == 19,
           "the real module dispatched only its own family: roster, start, end, rematch start (nothing refused)");
     CHECK(!l.dead && !wh_is_dead(inst), "no call trapped");
     call0(&l, &l.x.exit);

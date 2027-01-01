@@ -5,11 +5,11 @@
  * This half is about what SHIPS: the COMMITTED assets/levels/brawlpit/brawlpit_level.wasm, driven through level_host.h
  * the way the lobby's arcade cabinet drives it, keys and all.
  *   roster: the first steps dispatch BP_CHARACTER_ADDED (1102) once per fighter whose move set AND animation set
- *     differ from every other fighter's; at least one does (the shipping blocker: two different move sets), every
+ *     differ from every other fighter's; since 2027-01-01 all sixteen do, every
  *     announced fighter is a distinct id inside the roster, and LAMPWING (10) differs in all 6 slots.
  *   behaviour: pick LAMPWING on the real fighter-select screen (walking Left past the first fighter wraps), start
  *     a match, press special: a lantern (projectile style 13) is set down and no shotgun is raised. The same keys with
- *     the default fighter raise the QUACK SHOTGUN and set down no lantern. Same keys, different move. */
+ *     SEQUEL DUCK raise the QUACK SHOTGUN and set down no lantern. Same keys, different move. */
 #include "level_host.h"
 #include "../reflux/reflux_runtime.h"
 #include "../simulation/level_manager_rules.h"
@@ -22,8 +22,6 @@ static int failures = 0, checks = 0;
 #define CHECK(c, m) do { checks++; if (!(c)) { printf("FAIL: %s\n", m); failures++; } else printf("PASS: %s\n", m); } while (0)
 
 #define BRAWLPIT_WASM "assets/levels/brawlpit/brawlpit_level.wasm"
-#define SPRITES_PNG "assets/levels/brawlpit/sprites.png"
-#define DUCK_PNG "assets/levels/brawlpit/duck.png"
 /* PARENA stdlib/brawlpit/bp_mem.prn + bp_fields.prn (the fixed-address records) */
 #define G_BASE 135168u
 #define G_PHASE 8
@@ -67,12 +65,7 @@ static level_desc brawlpit_desc(void) {
     d.module_path = BRAWLPIT_WASM;
     d.level_id = REFLUX_LEVEL_BRAWLPIT;
     d.accepts = reflux_action_is_brawlpit;
-    d.n_assets = 2;
-    d.assets[0].png_path = SPRITES_PNG;
-    d.assets[0].tile_w = 128;
-    d.assets[0].tile_h = 128;
-    d.assets[0].stride = 65536;
-    d.assets[1].png_path = DUCK_PNG;
+    d.n_assets = 0; /* as level_shell.c: the fighters' pictures are in the module */
     return d;
 }
 
@@ -86,7 +79,8 @@ static int lanterns(level_host *h) {
 /* boot BRAWLPIT, walk the fighter select to `want` with Left (it opens on whatever fighter it remembers), start a VS
  * CPU match, wait out the countdown and the landing, then press special (K). Reports P1's fighter, the lanterns down
  * and the shotgun timer. */
-#define ROSTER 11
+#define ROSTER 16
+#define SEQUEL_DUCK 5
 static int special_with(int want, int *char_out, int *lanterns_out, int *shotgun_out) {
     level_host h;
     level_desc d = brawlpit_desc();
@@ -137,7 +131,7 @@ int main(void) {
     }
     printf("  roster %d fighters, %d with a move set of their own\n", roster, n);
     CHECK(n >= 1, "at least one fighter has a move set and animation set of its own (BP_CHARACTER_ADDED, 1102)");
-    CHECK(n + 1 <= roster, "so the roster holds at least two different move sets (the shared duck set + one more)");
+    CHECK(n == ROSTER && roster == ROSTER, "all sixteen have one: nobody shares another's (founder 2027-01-01: \"the characters are all the same duck\")");
     CHECK(distinct && inside, "every announced fighter is a distinct id inside the roster");
     CHECK(lamp_b == 6, "LAMPWING (10) is announced, differing from its nearest fighter in all 6 slots (5 moves + animation)");
     frames(&h, 30);
@@ -152,12 +146,12 @@ int main(void) {
     {
         int c = -1, l = -1, s = -1;
         CHECK(special_with(LAMPWING, &c, &l, &s), "a match picked through the real fighter select (Left, Enter, Enter)");
-        CHECK(c == LAMPWING, "the select reaches LAMPWING, the eleventh fighter (the roster wraps)");
+        CHECK(c == LAMPWING, "the select reaches LAMPWING, the eleventh fighter of sixteen (the roster wraps)");
         CHECK(l == 1 && s == 0, "LAMPWING's special sets down a lantern and raises no shotgun");
         printf("  LAMPWING: fighter %d, lanterns %d, shotgun %d\n", c, l, s);
-        CHECK(special_with(0, &c, &l, &s), "a match with the first fighter, PETALIA");
-        CHECK(c == 0 && l == 0 && s > 0, "the same keys with a duck-moveset fighter raise the QUACK SHOTGUN and set down no lantern");
-        printf("  fighter 0: lanterns %d, shotgun %d\n", l, s);
+        CHECK(special_with(SEQUEL_DUCK, &c, &l, &s), "a match with SEQUEL DUCK");
+        CHECK(c == SEQUEL_DUCK && l == 0 && s > 0, "the same keys with the duck raise the QUACK SHOTGUN and set down no lantern");
+        printf("  SEQUEL DUCK: lanterns %d, shotgun %d\n", l, s);
     }
 
     printf("\n%d checks, %d failures%s\n", checks, failures,

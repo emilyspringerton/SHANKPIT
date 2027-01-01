@@ -64,7 +64,7 @@ list, entry file, output name) = the web build's sources + `bp_level.prn` + `std
 | `level-pointer` | `level_pointer` | `(x : I32, y : I32, buttons : I32) -> Unit` | fb pixel coords; `buttons` bit 0 = primary |
 | `level-blur` | `level_blur` | `() -> Unit` | clear held keys; host calls on every Shift+M, overlay open, text focus (else the Shift of Shift+M leaves P1 shield held) |
 | `level-fb-addr/w/h` | `level_fb_addr/_w/_h` | `() -> I32` | 960×540, bytes R,G,B,A (`SDL_PIXELFORMAT_RGBA32` / GL `RGBA`), stride 3840 |
-| `level-asset-addr` | `level_asset_addr` | `(slot : I32) -> I32` | 0 = portraits: 8 tiles of 128×128 RGBA, 65536 B apart (the 512×256 `sprites.png` cut in 4×2 tiles, row-major), 1 = duck atlas, 640×340 RGBA (870400 B). Other slots: 0 |
+| `level-asset-addr` | `level_asset_addr` | `(slot : I32) -> I32` | 0 = portraits: 8 tiles of 128×128 RGBA, 65536 B apart (the 512×256 `sprites.png` cut in 4×2 tiles, row-major), 1 = duck atlas, 640×340 RGBA (870400 B). Other slots: 0. BRAWLPIT draws neither since 2027-01-01 (its fighters are module data) and the shell loads none for it; the slots stay |
 | `level-asset-set` | `level_asset_set` | `(slot : I32, loaded : I32) -> Unit` | host writes decoded RGBA then sets |
 | `level-lost-rows` | `level_lost_rows` | `() -> I32` | introspection: REFLUX rows that were overtaken before the level could read them |
 | `memory` | `memory` | exported, 8 MB fixed | |

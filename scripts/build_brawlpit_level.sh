@@ -17,7 +17,8 @@
 #
 # Art: sprites.png (512x256, 8 portrait tiles) and duck.png (640x340 atlas) are WOTAN's, the same files the
 # web build serves. The shell decodes them at load (packages/world/png_decode) and writes the RGBA into the
-# module's asset slots; without them BRAWLPIT draws its own shape fallbacks.
+# module's asset slots. Since 2027-01-01 the fighters' pictures are in the module and the shell loads neither; they are
+# kept for level_host_test, which checks the slots with them.
 #
 # Needs: ../PARENA (or $PARENA_DIR), the LLVM 18 toolchain (MONOREPO BOOTSTRAP.md), and for the art
 # ../WOTAN (or $WOTAN_DIR). Missing pieces skip loudly in --check mode (exit 0), fail in build mode.
