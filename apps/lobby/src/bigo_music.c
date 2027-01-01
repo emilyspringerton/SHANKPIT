@@ -9,6 +9,7 @@
 #ifndef KIKORYU_MUSIC   /* no object for this target: the game is as it was, without music */
 void bigo_music_frame(const BigoRun *r) { (void)r; }
 int  bigo_music_track(void) { return 0; }
+int  bigo_music_cabinet(int track, int near_, int percent, int16_t *lr, int frames) { (void)track; (void)near_; (void)percent; (void)lr; (void)frames; return 0; }
 void bigo_music_again(void) { }
 int  bigo_music_beat(unsigned now_ms, int *beat_ms, int *at_ms) { (void)now_ms; (void)beat_ms; (void)at_ms; return 0; }
 #else
@@ -32,6 +33,7 @@ static int on, volume = 50;
 static unsigned run_seed;
 static int want;
 
+static int cabinet;            /* the track a cabinet has the player for, 0: the run has it */
 int bigo_music_track(void) { return on ? km_now() : 0; }
 void bigo_music_again(void) { if (on) { on = 0; audio_stream_stop(); } }
 
@@ -57,7 +59,23 @@ static void beat_follow(int queued) {
     origin = origin <= 0.0 || fabs(o - origin) > 90.0 ? o : origin + (o - origin) * 0.04;
 }
 
+int bigo_music_cabinet(int track, int near_, int percent, int16_t *lr, int frames) {
+    if (!track || volume <= 0) { if (!track) cabinet = 0; return 0; }
+    if (km_rate() != AUDIO_CABINET_RATE) return 0;
+    if (!cabinet) { bigo_music_again(); km_volume(50); km_soon(1); km_restart(track); }
+    else if (track != cabinet) km_track(track);
+    cabinet = track; km_near(near_);
+    for (int done = 0; done < frames; ) {
+        int n = km_render(frames - done < BLOCK ? frames - done : BLOCK); const float *f = (const float *)(km_mem + km_addr());
+        if (n <= 0) return 0;
+        for (int i = 0; i < n * 2; i++) { float v = (float)lr[done * 2 + i] + f[i] * (float)percent * 327.67f; lr[done * 2 + i] = (int16_t)(v > 32767.0f ? 32767.0f : v < -32767.0f ? -32767.0f : v); }
+        done += n;
+    }
+    return 1;
+}
+
 void bigo_music_frame(const BigoRun *r) {
+    if (cabinet) return;
     if (!r) {
         if (on) { on = 0; audio_stream_stop(); }
         return;

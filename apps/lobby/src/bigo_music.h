@@ -8,6 +8,7 @@
  * only carries the one to the other and keeps the mixer's stream fed. SHANKPIT_MUSIC=0..100 sets its volume (50: under the guns), 0 is off. */
 #ifndef SHANKPIT_BIGO_MUSIC_H
 #define SHANKPIT_BIGO_MUSIC_H
+#include <stdint.h>
 #include "../../../packages/simulation/bigo_run.h"
 /* every frame; r = the run on screen, NULL when there is none (the music stops) */
 void bigo_music_frame(const BigoRun *r);
@@ -15,4 +16,7 @@ void bigo_music_again(void);       /* from the start of the right one: a recorde
 int  bigo_music_track(void);      /* what plays: 0 nothing, 2 Meadow, 6 Zombie Night */
 /* the beat you are hearing now: 1, how long one is, and how long since the track's first, both ms. 0: no music */
 int  bigo_music_beat(unsigned now_ms, int *beat_ms, int *at_ms);
+/* GF's ARCADE has the same soundtrack, and no room for it in its cabinet: `frames` more of `track` (0: stop), the drums in or out, `percent` loud,
+ * added to what the cabinet plays (S16, stereo, AUDIO_CABINET_RATE). The run's own music starts its track again when you step back. 1: it did */
+int  bigo_music_cabinet(int track, int near_, int percent, int16_t *lr, int frames);
 #endif

@@ -95,6 +95,16 @@ static void stream_add(float *l, float *r) {
     *r += (g_stream[a * 2 + 1] + (g_stream[b * 2 + 1] - g_stream[a * 2 + 1]) * f) * g_stream_gain;
     g_stream_pos += g_stream_step;
 }
+/* ── A cabinet's game: a ring of S16 at the mixer's rate (audio_cabinet_*). Past the master chain, so it sounds as the game made it ─────── */
+#define CABINET_CAP 8192        /* frames: 0.37 s */
+static int16_t g_cabinet[CABINET_CAP * 2];
+static unsigned g_cabinet_w, g_cabinet_r;
+static int g_cabinet_on, g_held;
+static void cabinet_add(int16_t *out, int frames) {
+    for (int i = 0; i < frames && g_cabinet_r != g_cabinet_w; i++, g_cabinet_r++) for (int k = 0; k < 2; k++) {
+        int v = out[i * 2 + k] + g_cabinet[(g_cabinet_r % CABINET_CAP) * 2 + k]; out[i * 2 + k] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+    }
+}
 static AudioChain     g_chain;        /* NOCK master chain (PARENA DSP), see audio_set_master_chain */
 static int            g_chain_on;
 #define CHAIN_MAX_FRAMES 8192
@@ -358,10 +368,40 @@ static void icecream_chime_add(float *dl, float *dr) {
 static void thunder_service(int frames);   /* defined with the voice dispatch below */
 static int g_muted, g_hushed;
 static void audio_mix(Uint8 *stream, int len);
-static void audio_callback(void *userdata, Uint8 *stream, int len) { (void)userdata; audio_mix(stream, len); if (g_muted) memset(stream, 0, (size_t)len); }
+static void audio_callback(void *userdata, Uint8 *stream, int len) {
+    (void)userdata;
+    if (g_held) memset(stream, 0, (size_t)len);      /* the world stands still; its voices wait where they are */
+    else audio_mix(stream, len);
+    SDL_LockMutex(g_mutex); cabinet_add((int16_t *)(void *)stream, len / (NUM_CHANNELS * (int)sizeof(int16_t))); SDL_UnlockMutex(g_mutex);
+    if (g_muted) memset(stream, 0, (size_t)len);
+}
 void audio_mute(int on) { g_muted = on; }
 void audio_hush(int on) { g_hushed = on; }
-void audio_hold(int on) { if (g_dev) SDL_PauseAudioDevice(g_dev, on); }
+static void device_runs(void) { if (g_dev) SDL_PauseAudioDevice(g_dev, g_held && !g_cabinet_on); }
+void audio_hold(int on) {
+    if (g_mutex) SDL_LockMutex(g_mutex);
+    g_held = on != 0;
+    if (g_mutex) SDL_UnlockMutex(g_mutex);
+    device_runs();
+}
+void audio_cabinet_open(int on) {
+    if (!g_mutex || g_cabinet_on == (on != 0)) return;
+    SDL_LockMutex(g_mutex); g_cabinet_on = on != 0; g_cabinet_r = g_cabinet_w; SDL_UnlockMutex(g_mutex);
+    device_runs();
+}
+int audio_cabinet_queued(void) {
+    if (!g_mutex || !g_dev || !g_cabinet_on) return -1;
+    SDL_LockMutex(g_mutex); int n = (int)(g_cabinet_w - g_cabinet_r); SDL_UnlockMutex(g_mutex);
+    return n;
+}
+int audio_cabinet_push(const int16_t *lr, int frames) {
+    if (!g_mutex || !g_dev || !g_cabinet_on || !lr) return 0;
+    SDL_LockMutex(g_mutex);
+    int room = CABINET_CAP - (int)(g_cabinet_w - g_cabinet_r); if (frames > room) frames = room;
+    for (int i = 0; i < frames; i++, g_cabinet_w++) { int a = (int)(g_cabinet_w % CABINET_CAP); g_cabinet[a * 2] = lr[i * 2]; g_cabinet[a * 2 + 1] = lr[i * 2 + 1]; }
+    SDL_UnlockMutex(g_mutex);
+    return frames;
+}
 
 static void audio_mix(Uint8 *stream, int len) {
     int frames = len / (NUM_CHANNELS * sizeof(int16_t));

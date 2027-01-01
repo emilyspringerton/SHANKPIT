@@ -14,9 +14,17 @@ static const Uint8 no_keys[SDL_NUM_SCANCODES];
 static Uint32 sdl_says;                                       /* the mouse buttons, as SDL has them */
 #define SDL_GetMouseState(x, y) sdl_says
 #include "android_touch.c"
-int level_shell_owns_input(void) { return 0; }
-void level_shell_arcade_command(int c) { (void)c; }
-int lm_cmd_suspend(void) { return 0; }
+/* a cabinet's game, as level_shell.c would have one: in front, played, what its buttons are, and what reaches it */
+static int lv_front, lv_played, lv_roles[9], lv_left, lv_dx, lv_dy, lv_key, lv_key_n, lv_slot, lv_any; static int32_t lv_pad[7];
+int level_shell_owns_input(void) { return lv_front; }
+void level_shell_arcade_command(int c) { lv_left = c; lv_front = 0; }
+int lm_cmd_suspend(void) { return 77; }
+int level_shell_touch_playing(void) { return lv_played; }
+int level_shell_touch_role(int region) { return lv_roles[region]; }
+int level_shell_touch_key_at(int px, int py) { return lv_slot && py > 900 && px > 760 && px < 840 ? '2' : 0; }
+void level_shell_touch_thumbs(const int32_t v[7]) { lv_any = v != NULL; for (int k = 0; k < 7; k++) lv_pad[k] = v ? v[k] : 0; }
+void level_shell_touch_turn(int dx, int dy) { lv_dx += dx; lv_dy += dy; }
+void level_shell_touch_key(int code, int down) { lv_key = down ? code : 0; lv_key_n++; }
 int tyler_deck_touch(int x, int y) { (void)x; (void)y; return 0; }
 
 static int fails, checks;
@@ -163,6 +171,28 @@ int main(void) {
     DOWN(4, BX(3), BY(3)); CHECK(!held(SDL_SCANCODE_W) && mouse() == SDL_BUTTON(SDL_BUTTON_LEFT), "a finger that comes down again somewhere else has left where it was"); UP(4); clock_ms += 100;
     /* the other hand */
     android_touch_settings(0, 1); CHECK(BX(3) < 0.2f, "swapped: FIRE is on the left"); DOWN(1, BX(3), BY(3)); DOWN(4, 0.85f, 0.72f); DRAG(4, 0.85f, 0.55f); CHECK(mouse() == SDL_BUTTON(SDL_BUTTON_LEFT) && held(SDL_SCANCODE_W), "and the stick on the right"); UP(1); UP(4); android_touch_settings(0, 0);
+    UP(1); UP(4); clock_ms += 200; android_touch_settings(0, 0);
+    /* at a cabinet. FIRE is a trigger there, JUMP A, CROUCH B, USE the key G, GUARD the other trigger, RELOAD nothing; the city's own rules are out of it */
+    in_a_game = SDL_FALSE; lv_front = 1; lv_played = 0; lv_roles[3] = 17; lv_roles[4] = 0 | 1 << 8; lv_roles[5] = 1 | 2 << 8; lv_roles[6] = 71 | 3 << 8; lv_roles[7] = 16 | 7 << 8; lv_roles[8] = -1;
+    #define FRAME() android_touch_level_frame()
+    FRAME(); CHECK(!lv_any && !DOWN(1, BX(3), BY(3)) && !UP(1), "in the game's menus a tap is a click: not ours"); FRAME(); CHECK(!lv_any, "and no controller");
+    lv_played = 1; FRAME(); n_pushed = 0;
+    CHECK(DOWN(1, BX(3), BY(3)), "played: the finger is ours"); FRAME(); CHECK(lv_any && lv_pad[5] == 1000 && lv_pad[6] == 0 && lv_pad[4] == 0, "FIRE is what the game says it is");
+    DRAG(1, BX(3) - 0.1f, BY(3)); CHECK(lv_dx < -50 && n_pushed == 0, "a drag from it turns in the game, and only there");
+    DOWN(2, BX(4), BY(4)); DOWN(3, BX(5), BY(5)); FRAME(); CHECK(lv_pad[6] == 3 && lv_pad[5] == 1000, "three at once"); UP(2); UP(3); UP(1); clock_ms += 100; FRAME(); CHECK(lv_pad[6] == 0 && lv_pad[5] == 0, "let go");
+    DOWN(1, BX(4), BY(4)); UP(1); FRAME(); CHECK(lv_pad[6] == 1, "a tap shorter than a picture counts"); clock_ms += 100; FRAME(); CHECK(lv_pad[6] == 0, "once");
+    DOWN(1, BX(6), BY(6)); FRAME(); FRAME(); CHECK(lv_key == 71 && lv_key_n == 1 && n_pushed == 0, "USE is the game's key, pressed once, and not the city's F"); UP(1); clock_ms += 100; FRAME(); CHECK(lv_key == 0 && lv_key_n == 2, "and up again");
+    DOWN(1, BX(8), BY(8)); FRAME(); CHECK(lv_pad[6] == 0 && lv_pad[4] == 0 && lv_pad[5] == 0, "a button it has no use for is none"); UP(1); clock_ms += 100;
+    DOWN(4, 0.15f, 0.72f); DRAG(4, 0.15f + 140.0f / W, 0.72f); FRAME(); CHECK(lv_pad[0] > 900 && lv_pad[1] == 0, "the stick"); DRAG(4, 0.15f, 0.72f - 200.0f / H); FRAME(); CHECK(lv_pad[1] < -900, "up is minus, as a controller has it"); CHECK(!held(SDL_SCANCODE_W), "nobody walks in the city");
+    n_pushed = 0; lv_slot = 1; DOWN(5, 0.5f, 0.95f); CHECK(keys_sent(SDLK_2) == 1, "what it draws to be tapped is its key"); UP(5); lv_slot = 0;
+    DOWN(5, (float)touch_corner_x(W, 2500, 0) / W, (float)touch_corner_y(2, H, 2500) / H); FRAME(); CHECK(lv_pad[6] == 1 << 9 && lv_pad[1] < -900, "pause is START"); UP(5); clock_ms += 100; FRAME(); CHECK(lv_pad[6] == 0, "once");
+    lv_played = 0; FRAME(); CHECK(!lv_any, "a menu comes up under the thumbs: everything is let go of"); lv_played = 1; FRAME(); CHECK(lv_any && lv_pad[0] == 0 && lv_pad[1] == 0, "and stays so");
+    lv_played = 0; FRAME(); CHECK(DOWN(5, (float)touch_corner_x(W, 2500, 0) / W, (float)touch_corner_y(1, H, 2500) / H) && lv_left == 77 && !lv_front, "the way back from the machine, in its menus too");
+    FRAME(); in_a_game = SDL_TRUE; DOWN(1, BX(3), BY(3)); CHECK(mouse() == SDL_BUTTON(SDL_BUTTON_LEFT), "and in the city FIRE fires"); UP(1);
+    for (int w = 800; w <= 2800; w += 250) for (int h = w * 9 / 20; h <= w * 3 / 4; h += 60) for (int dpi = 0; dpi <= 480; dpi += 160) for (int sw = 0; sw < 2; sw++) { int u = touch_unit_permille(h, dpi), bad = 0;
+        for (int c = 1; c <= 2; c++) { int x = touch_corner_x(w, u, sw), y = touch_corner_y(c, h, u), r = touch_corner_r(u); bad |= x - r < 0 || x + r > w || y - r < 0; bad |= touch_corner_at(x, y, w, h, u, sw, 1) != c;
+            for (int g = 3; g <= 8; g++) { int dx = x - touch_button_cx(g, w, u, sw), dy = y - touch_button_cy(g, h, u), m = r + touch_button_r(g, u); bad |= dx * dx + dy * dy < m * m; } }
+        if (bad) { CHECK(0, "the two at the edge are on the screen, apart, and on nobody else's button"); printf("  %dx%d dpi %d\n", w, h, dpi); w = 9999; break; } }
     printf("android_touch: %d checks, %d failures\n", checks, fails);
     return fails != 0;
 }

@@ -69,4 +69,15 @@ void level_shell_say(const char *text); /* a line for a few seconds, over the le
 int level_shell_open(int which);
 int level_shell_current(void); /* LS_LEVEL_* in the slot */
 
+/* Thumbs on the glass (android_touch.c). What a game wants of them is its own to say (PARENA stdlib/arcade/cab_level.prn level-touch):
+ * playing: the stick and the buttons are up (else a tap is a click); role: what FIRE..RELOAD is there, a pad's button or a key and the sign on
+ * it, -1 nothing; key_at: the SDL key of what is drawn at this pixel of the window, 0 none. thumbs: once a frame, before level_shell_frame, a
+ * pad's seven numbers; NULL: there are none. turn: a drag's. key: the DOM code of a role that is one */
+int level_shell_touch_playing(void);
+int level_shell_touch_role(int region);
+int level_shell_touch_key_at(int px, int py);
+void level_shell_touch_thumbs(const int32_t v[7]);
+void level_shell_touch_turn(int dx, int dy);
+void level_shell_touch_key(int code, int down);
+
 #endif /* SHANKPIT_LEVEL_SHELL_H */

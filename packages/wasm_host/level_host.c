@@ -351,6 +351,34 @@ void level_host_wheel(level_host *h, int dir) {
 }
 void level_host_pad(level_host *h, const int32_t v[7]) { send(h, h->x.has_pad, &h->x.pad, v, 7); }
 
+static int32_t ask(level_host *h, int has, wh_func *f, const int32_t *a, int n, int32_t none) {
+    int32_t r = none;
+    if (!h->inst || !has || !lm_owns_input(h->state)) return none;
+    if (lh_call(h, f, a, n, &r) != WH_OK) { trapped(h); return none; }
+    return r;
+}
+const int16_t *level_host_audio(level_host *h, int frames) {
+    int32_t n = frames, at = ask(h, h->x.has_audio, &h->x.audio, &n, 1, 0);
+    uint32_t size = 0;
+    uint8_t *mem = h->inst ? wh_memory(h->inst, &size) : NULL;
+    if (!mem || at <= 0 || (at & 3) || frames < 0 || (uint64_t)at + (uint64_t)frames * 4u > size) return NULL;
+    return (const int16_t *)(const void *)(mem + at);
+}
+int level_host_music(level_host *h) { return (int)ask(h, h->x.has_music, &h->x.music, NULL, 0, 0); }
+int level_host_touch(level_host *h, int what) { int32_t k = what; return (int)ask(h, h->x.has_touch, &h->x.touch, &k, 1, what ? -1 : 0); }
+int level_host_key_at(level_host *h, int fb_x, int fb_y) {
+    int32_t a[2];
+    a[0] = fb_x;
+    a[1] = fb_y;
+    return (int)ask(h, h->x.has_touch, &h->x.key_at, a, 2, 0);
+}
+void level_host_dom_key(level_host *h, int code, int down) {
+    int32_t a[2];
+    a[0] = code;
+    a[1] = down ? 1 : 0;
+    send(h, 1, &h->x.key, a, 2);
+}
+
 int level_host_state(const level_host *h) { return h->state; }
 int level_host_owns_input(const level_host *h) { return lm_owns_input(h->state); }
 int level_host_banner(const level_host *h) { return lm_banner(h->state); }

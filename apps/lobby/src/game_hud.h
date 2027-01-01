@@ -34,6 +34,7 @@ void gh_unit(const GhUnit *u, float x, float y);
 #define GH_MAP_Y 624.0f
 #define GH_MAP_R 78.0f
 void gh_map_begin(const BigoCity *c, float x, float z, float yaw_deg, float reach);
+void gh_map_cabinet(float x, float z, int clamp);      /* an arcade: the machine itself, small; clamp as a dot's */
 void gh_map_x(float x, float z, float size, float r, float g, float b);      /* a cross; at the rim when it is further off */
 void gh_map_dot(float x, float z, float size, float r, float g, float b, int clamp);   /* clamp: keep it on the rim when it is farther */
 void gh_map_way(const float *x, const float *z, int n, float wide, float r, float g, float b);   /* a line from you through these */

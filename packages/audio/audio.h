@@ -1,5 +1,6 @@
 #ifndef AUDIO_H
 #define AUDIO_H
+#include <stdint.h>
 
 /* Spatial audio engine for SHANKPIT.
  *
@@ -162,5 +163,13 @@ int  audio_music_playing(void);
 int  audio_stream_push_f32(const float *lr, int frames, int rate);
 int  audio_stream_queued(void);
 void audio_stream_stop(void);
+
+/* What a game at an arcade cabinet plays: stereo S16 at the mixer's own 22050 Hz, kept topped up by whoever runs the game. It is heard while
+ * the world is held (audio_hold: the city stands still behind the machine) and then alone. open 1 before the first push, 0 when it is stepped
+ * back from (what is queued is dropped); queued: frames not played yet, -1 without a device; push returns how many fitted. */
+#define AUDIO_CABINET_RATE 22050
+void audio_cabinet_open(int on);
+int  audio_cabinet_queued(void);
+int  audio_cabinet_push(const int16_t *lr, int frames);
 
 #endif /* AUDIO_H */

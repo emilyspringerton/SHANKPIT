@@ -13,6 +13,7 @@ int pad_stick_moves(int screen);
 int pad_stick_dir(int x_permille, int y_permille, int was);
 int pad_repeat_ms(int n);
 int pad_takes(int screen, int up_for_ms);
+int pad_trigger_button(int pulled);                          /* thousandths: a trigger as a button, for a cabinet's game */
 int pad_light_start(int screen, int n, int at);
 int pad_light_move(int screen, int at, int n, int dir);
 int pad_front_down(int sel, int tiles, int langs, int cols, int dx, int dy);

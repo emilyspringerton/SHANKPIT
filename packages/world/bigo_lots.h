@@ -59,6 +59,9 @@ typedef struct { float u, v; int game; } BigoMachine;
 int bigo_arcade_machines(const BigoShop *q, BigoMachine *out);                      /* how many: 0 when it is no arcade */
 /* the machine somebody at x, y, z stands before: its game, and the shop and the machine if they are wanted; -1 none */
 int bigo_arcade_at(const BigoCity *c, float x, float y, float z, BigoShop *shop, BigoMachine *m);
+/* the arcades with an open door round block bx, bz, the nearest block first: what the map marks. Their doors; how many */
+typedef struct { float x, z; int bx, bz; } BigoArcadeDoor;
+int bigo_arcades_round(const BigoCity *c, int bx, int bz, BigoArcadeDoor *out, int max);
 #define BIGO_SHOPS_MAX 8                /* to a block that is one */
 #define BIGO_BAYS_MAX 60
 typedef struct {

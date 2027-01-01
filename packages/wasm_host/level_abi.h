@@ -46,9 +46,10 @@ int level_reflux_imports(level_reflux_bridge *b, wh_import out[LEVEL_ABI_N_IMPOR
 typedef struct {
     wh_func api, enter, poll, tick, render, exit, seed, key, pointer, blur;
     wh_func fb_addr, fb_w, fb_h, asset_addr, asset_set, lost_rows;
-    /* and what a module may have besides (the cabinets' 3D games, PARENA stdlib/arcade/cab_level.prn): the mouse to itself, and a controller */
-    int has_mouse, has_pad;
-    wh_func mouse, button, wheel, wants_lock, pad;
+    /* and what a module may have besides (the cabinets' 3D games, PARENA stdlib/arcade/cab_level.prn): the mouse to itself, and a controller, what it
+     * sounds like (stdlib/arcade/cab_sound.prn), which soundtrack it wants, and what a thumb on the glass is to it */
+    int has_mouse, has_pad, has_audio, has_music, has_touch;
+    wh_func mouse, button, wheel, wants_lock, pad, audio, music, touch, key_at;
 } level_exports;
 
 /* Binds all LEVEL_ABI_N_EXPORTS by exact name and signature, and the optional ones if they are there. On failure the first export that did not
@@ -57,5 +58,7 @@ wh_status level_exports_bind(wh_instance *inst, level_exports *x, char *msg, siz
 
 /* The table itself, for tests and diagnostics: entry i's wire name and wasm3 signature. 0 past the end. */
 int level_abi_export_info(int i, const char **name, const char **sig);
+/* and what a module may export besides: 1 if this is one of them, by that signature */
+int level_abi_optional(const char *name, const char *sig);
 
 #endif /* SHANKPIT_LEVEL_ABI_H */

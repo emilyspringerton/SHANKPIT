@@ -9,6 +9,7 @@
 #include "bigo_ground.h"
 #include "bigo_lots.h"
 #include "../simulation/bigo_run.h"
+#include "../simulation/bigo_job.h"
 #include <stdio.h>
 
 int g_shankpit_is_server = 0, g_story_cutscene_done = 0, g_story_outro_requested = 0;
@@ -73,7 +74,14 @@ int main(void) {
     bigo_city_init_kind(&C, (unsigned)story_city(), BIGO_KIND_CLASSIC); static BigoStory t; bigo_story_home(&C, &t); int hx = bigo_city_block_of(&C, t.home_x), hz = bigo_city_block_of(&C, t.home_z), best = 999, ax = 0, az = 0;
     for (int bx = hx - 8; bx <= hx + 8; bx++) for (int bz = hz - 8; bz <= hz + 8; bz++) { int was = g_arcades, far_; round_here(bx, bz); far_ = abs(bx - hx) + abs(bz - hz); if (g_arcades > was && far_ < best) { best = far_; ax = bx; az = bz; } }
     printf("   %d arcades, %d machines, %d walked up to; the nearest is %d blocks from home (block %d, %d; home %d, %d)\n", g_arcades, g_machines, g_walked, best, ax, az, hx, hz);
-    CHECK(g_arcades > 0, "STORY's city has no arcade within eight blocks");
+    CHECK(best <= 4, "the nearest arcade to your house in STORY's city is %d blocks away", best);
+    {   /* and what the map marks is where they are, the nearest first */
+        BigoArcadeDoor d[16]; int n = bigo_arcades_round(&C, hx, hz, d, 16);
+        CHECK(n > 0 && d[0].bx == ax && d[0].bz == az, "the map's nearest is not the nearest");
+        for (int k = 0; k < n; k++) CHECK(bigo_city_block_of(&C, d[k].x) == d[k].bx && bigo_city_block_of(&C, d[k].z) == d[k].bz && (!k || abs(d[k].bx - hx) + abs(d[k].bz - hz) >= abs(d[k - 1].bx - hx) + abs(d[k - 1].bz - hz)), "door %d of the map's", k);
+        CHECK(bigo_arcades_round(&C, hx, hz, d, 1) == 1, "no more than were asked for");
+        BigoFrame f; float u, v; CHECK(bigo_job_door(&C, &f, &u, &v) && u < 0.0f, "opening it has moved the door of GUNN's job");
+    }
     if (getenv("WHERE")) { static BigoStrip s; static BigoRowUnit r[BIGO_ROWS_MAX]; BigoShop *q = NULL; if (bigo_block_strip(&C, ax, az, &s)) for (int i = 0; i < s.shops; i++) if (s.shop[i].open && bigo_shop_style(s.shop[i].what) == 4) q = &s.shop[i]; int n = bigo_block_rows(&C, ax, az, r); for (int i = 0; i < n; i++) if (r[i].open && bigo_shop_style(r[i].s.what) == 4) q = &r[i].s;
         if (q) { BigoMachine m[BIGO_MACHINES_MAX]; int k = bigo_arcade_machines(q, m); float x, z; bigo_frame_at(&q->at, q->u, q->v - 10.0f, &x, &z); printf("door %.1f,%.1f,%.1f\n", x, q->at.oy, z); bigo_frame_at(&q->at, q->u, q->v + 4.0f, &x, &z); printf("in %.1f,%.1f,%.1f out %.0f\n", x, q->at.oy, z, bigo_frame_out(&q->at)); while (k--) { bigo_frame_at(&q->at, m[k].u, m[k].v - 2.6f, &x, &z); printf("game %d at %.1f,%.1f,%.1f\n", m[k].game, x, q->at.oy, z); } } }
     printf("== every kind of city ==\n");

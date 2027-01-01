@@ -34,6 +34,10 @@ void android_touch_set_keys(int (*at)(int px, int py));
  * (PARENA touch-card-takes). NULL: there is none. Call it once a frame. */
 void android_touch_set_choices(int (*at)(int px, int py), Uint32 up_since);
 int android_touch_key(void);              /* the key of what a finger is on now, a choice or an icon, 0 none: light it */
+/* A game at an arcade cabinet in front (level_shell.h): the same stick and buttons are its controller, and what each does is its own to say. Once
+ * a frame, before level_shell_frame. In its menus a tap clicks as anywhere; the button that steps back from the machine is always there. */
+void android_touch_level_frame(void);
+int android_touch_fingers(void);          /* somebody has touched this screen */
 /* Draws the stick and buttons (GL, call just before the buffer swap). No-op outside a game. */
 void android_touch_draw(int win_w, int win_h);
 #endif

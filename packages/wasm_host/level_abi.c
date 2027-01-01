@@ -118,6 +118,20 @@ static const struct {
     {"level_lost_rows", "i()", offsetof(level_exports, lost_rows)},
 };
 
+/* the ones it may have besides, each of a group there or the whole group not (has) */
+static const struct { const char *name, *sig; size_t off, has; } k_optional[] = {
+    {"level_mouse", "v(ii)", offsetof(level_exports, mouse), offsetof(level_exports, has_mouse)},
+    {"level_button", "v(ii)", offsetof(level_exports, button), offsetof(level_exports, has_mouse)},
+    {"level_wheel", "v(i)", offsetof(level_exports, wheel), offsetof(level_exports, has_mouse)},
+    {"level_wants_lock", "i()", offsetof(level_exports, wants_lock), offsetof(level_exports, has_mouse)},
+    {"level_pad", "v(iiiiiii)", offsetof(level_exports, pad), offsetof(level_exports, has_pad)},
+    {"level_audio", "i(i)", offsetof(level_exports, audio), offsetof(level_exports, has_audio)},
+    {"level_music", "i()", offsetof(level_exports, music), offsetof(level_exports, has_music)},
+    {"level_touch", "i(i)", offsetof(level_exports, touch), offsetof(level_exports, has_touch)},
+    {"level_key_at", "i(ii)", offsetof(level_exports, key_at), offsetof(level_exports, has_touch)},
+};
+#define N_OPTIONAL ((int)(sizeof k_optional / sizeof k_optional[0]))
+
 wh_status level_exports_bind(wh_instance *inst, level_exports *x, char *msg, size_t msglen) {
     int i;
     if (!inst || !x) return WH_ERR_ARGS;
@@ -127,15 +141,19 @@ wh_status level_exports_bind(wh_instance *inst, level_exports *x, char *msg, siz
         wh_status s = wh_lookup(inst, k_exports[i].name, k_exports[i].sig, f, msg, msglen);
         if (s != WH_OK) return s;
     }
-    {
+    for (i = 0; i < N_OPTIONAL; i++) *(int *)(void *)((char *)x + k_optional[i].has) = 1;
+    for (i = 0; i < N_OPTIONAL; i++) {
         char none[200];
-        x->has_mouse = wh_lookup(inst, "level_mouse", "v(ii)", &x->mouse, none, sizeof none) == WH_OK &&
-                       wh_lookup(inst, "level_button", "v(ii)", &x->button, none, sizeof none) == WH_OK &&
-                       wh_lookup(inst, "level_wheel", "v(i)", &x->wheel, none, sizeof none) == WH_OK &&
-                       wh_lookup(inst, "level_wants_lock", "i()", &x->wants_lock, none, sizeof none) == WH_OK;
-        x->has_pad = wh_lookup(inst, "level_pad", "v(iiiiiii)", &x->pad, none, sizeof none) == WH_OK;
+        if (wh_lookup(inst, k_optional[i].name, k_optional[i].sig, (wh_func *)(void *)((char *)x + k_optional[i].off), none, sizeof none) != WH_OK)
+            *(int *)(void *)((char *)x + k_optional[i].has) = 0;
     }
     return WH_OK;
+}
+
+int level_abi_optional(const char *name, const char *sig) {
+    int i;
+    for (i = 0; i < N_OPTIONAL; i++) if (strcmp(name, k_optional[i].name) == 0 && strcmp(sig, k_optional[i].sig) == 0) return 1;
+    return 0;
 }
 
 int level_abi_export_info(int i, const char **name, const char **sig) {

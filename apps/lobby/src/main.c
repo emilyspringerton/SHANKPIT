@@ -23051,6 +23051,9 @@ int main(int argc, char* argv[]) {
              SDL_GL_SwapWindow(win);
         }
         else {
+#ifdef SHANKPIT_TOUCH
+            android_touch_level_frame();   /* a cabinet's game: thumbs are its controller */
+#endif
             level_shell_frame(frame_time); /* T0: load / poll REFLUX / step the level, before the world reads input */
             { /* quest bigo.220: the forest module only claims a pick-up (3304); this credits the phone and says 3320 */
                 static ForestLoot forest_loot;

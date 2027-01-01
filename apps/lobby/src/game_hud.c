@@ -180,6 +180,15 @@ void gh_map_dot(float x, float z, float size, float r, float g, float b, int cla
     if (d > rim) { if (!clamp) return; dx *= rim / d; dy *= rim / d; }
     fan(GH_MAP_X + dx, GH_MAP_Y + dy, size + 1.0f, 0, 0, 0, 0.8f); fan(GH_MAP_X + dx, GH_MAP_Y + dy, size, r, g, b, 1);
 }
+void gh_map_cabinet(float x, float z, int clamp) {
+    float dx = (x - g_mx) * g_mk, dy = -(z - g_mz) * g_mk, d = sqrtf(dx * dx + dy * dy), rim = GH_MAP_R - 9.0f;
+    if (d > rim) { if (!clamp) return; dx *= rim / d; dy *= rim / d; }
+    float cx = GH_MAP_X + dx, cy = GH_MAP_Y + dy;
+    gh_rect(cx - 6.0f, cy - 8.0f, 12.0f, 16.0f, 0, 0, 0, 0.85f);
+    gh_rect(cx - 5.0f, cy - 7.0f, 10.0f, 14.0f, 0.66f, 0.30f, 0.95f, 1);       /* the box, */
+    gh_rect(cx - 3.6f, cy - 0.5f, 7.2f, 5.2f, 0.45f, 1.0f, 0.95f, 1);          /* its screen, */
+    gh_rect(cx - 5.0f, cy - 3.6f, 10.0f, 1.8f, 1.0f, 0.82f, 0.25f, 1);         /* and the board with the buttons */
+}
 void gh_map_way(const float *x, const float *z, int n, float wide, float r, float g, float b) {
     float ax = 0, ay = 0, R = GH_MAP_R - 2.0f, h = wide * 0.5f;
     for (int k = 0; k < n; k++) {

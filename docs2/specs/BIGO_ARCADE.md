@@ -33,6 +33,19 @@ BACK on a controller, steps back from it. E goes on where you were, until anothe
 **Tests:** `make test-bigo-arcade` walks in from the street to every machine of every arcade it finds, in every kind of city. `make test-arcade-aot` plays
 each game interpreted and translated at once and compares all of their memory. `make check-arcade-aot`: no translation is stale.
 
-**Not there yet:** the machines are silent (the host plays no level's sound). No online matches, and no scores kept past closing the game. BRAWLPIT does
-not take a controller, only BACK. No touch controls inside the games. STORY's nearest arcade is twelve blocks from home, and no map shows it.
-Seen in the Linux client with a virtual controller only: nobody has tried a real one, Windows or a tablet.
+**What you hear** (founder 2027-01-01: "ok fill in the gaps"). Each module makes its own sound, 22050 Hz stereo, with a small synthesizer
+(PARENA `stdlib/arcade/cab_sound.prn`: notes, filtered noise, and beds that go on; measured by PARENA's `scripts/test_cab_sound.sh`). SHANKPIT 460 and
+GF play their web pages' recipes, number for number, GF with the surf, the drums and the lift's tune. BRAWLPIT and BEDROCK RACERS never had a sound: theirs
+are new, and read from what changed since the last block, so no rule of either game knows of it. GF's soundtrack is SHANKPIT's own, so the host plays it
+(`level_music`, `bigo_music_cabinet`); the city's starts its track again when you step back. `packages/audio/audio.c` keeps a cabinet's queue going while the city is held
+(`audio_cabinet_*`).
+
+**A controller** plays all four. In BRAWLPIT it is player 1, or player 2 when two play. **Thumbs** do too: the tablet's own stick and buttons come up
+over the picture while a game is being played, and the game says what each one is (`level-touch` in `cab_level.prn`); in its menus a tap is a click. Two
+small buttons at the edge: the arrow steps back from the machine, the other pauses. GF's spells are tapped on their bar.
+
+**Finding one.** The map has a small purple machine for every arcade with an open door within six blocks, and the nearest stays on its rim. In STORY the one four blocks
+from your house is open now (it was shut, and the nearest was twelve away): `bigo-arcade-opens`, `bigo_arcades_round()`.
+
+**Not there yet:** online matches (they need the servers), and scores kept past closing the game. Played in the Linux client and its touch build (`make lobby-touch`)
+with made-up fingers and a virtual controller, and its sound recorded and measured, not listened to: nobody has tried a real controller, Windows or a tablet.

@@ -46,4 +46,10 @@ int touch_race_handbrake(void);
 int touch_race_reset(void);
 int touch_race_role(int region);
 int touch_race_steer_permille(int axis_permille);
+/* a game at a cabinet in front of the world: the glass's own two buttons (1 step back, 2 pause) */
+int touch_corner_x(int w, int upx, int swap);
+int touch_corner_y(int which, int h, int upx);
+int touch_corner_r(int upx);
+int touch_corner_at(int x, int y, int w, int h, int upx, int swap, int played);
+
 #endif

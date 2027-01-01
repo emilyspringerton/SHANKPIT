@@ -53,6 +53,11 @@ int touch_race_handbrake();
 int touch_race_reset();
 int touch_race_role(int);
 int touch_race_steer_permille(int);
+int touch_corner_x(int, int, int);
+int touch_corner_y(int, int, int);
+int touch_corner_r(int);
+int touch_corner_on(int, int, int, int, int, int, int);
+int touch_corner_at(int, int, int, int, int, int, int);
 
 int touch_region_none(void) {
     return 0;
@@ -325,5 +330,36 @@ int touch_race_role(int region __attribute__((unused))) {
 int touch_race_steer_permille(int axis_permille __attribute__((unused))) {
     int a __attribute__((unused)) = touch_clamp(-1000, 1000, axis_permille);
     return ((a + ((a * touch_abs(a)) / 1000)) / 2);
+}
+
+int touch_corner_x(int w __attribute__((unused)), int upx __attribute__((unused)), int swap __attribute__((unused))) {
+    if ((swap == 1)) {
+    return (w - touch_units_px(30, upx));
+    } else {
+    return touch_units_px(30, upx);
+    }
+}
+
+int touch_corner_y(int which __attribute__((unused)), int h __attribute__((unused)), int upx __attribute__((unused))) {
+    return ((h / 8) + touch_units_px(((which == 2) ? 56 : 0), upx));
+}
+
+int touch_corner_r(int upx __attribute__((unused))) {
+    return touch_units_px(20, upx);
+}
+
+int touch_corner_on(int which __attribute__((unused)), int x __attribute__((unused)), int y __attribute__((unused)), int w __attribute__((unused)), int h __attribute__((unused)), int upx __attribute__((unused)), int swap __attribute__((unused))) {
+    int dx __attribute__((unused)) = (x - touch_corner_x(w, upx, swap));
+    int dy __attribute__((unused)) = (y - touch_corner_y(which, h, upx));
+    int r __attribute__((unused)) = touch_units_px(25, upx);
+    if (((touch_abs(dx) > r) || (touch_abs(dy) > r))) {
+    return 0;
+    } else {
+    return (((dx * dx) + (dy * dy)) <= (r * r));
+    }
+}
+
+int touch_corner_at(int x __attribute__((unused)), int y __attribute__((unused)), int w __attribute__((unused)), int h __attribute__((unused)), int upx __attribute__((unused)), int swap __attribute__((unused)), int played __attribute__((unused))) {
+    return (touch_corner_on(1, x, y, w, h, upx, swap) ? 1 : (((played == 1) && touch_corner_on(2, x, y, w, h, upx, swap)) ? 2 : 0));
 }
 

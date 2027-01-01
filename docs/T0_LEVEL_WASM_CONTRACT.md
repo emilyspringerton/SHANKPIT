@@ -72,8 +72,11 @@ list, entry file, output name) = the web build's sources + `bp_level.prn` + `std
 **Optional exports (2026-12-31, the cabinets in the city's arcade, `docs2/specs/BIGO_ARCADE.md`):** `level_mouse(dx, dy)`, `level_button(button, down)` (0 left,
 1 middle, 2 right), `level_wheel(dir)` and `level_wants_lock() -> 1` while the level wants the mouse's movement and no pointer: all four or none.
 `level_pad(lx, ly, rx, ry, lt, rt, buttons)`: sticks and triggers in thousandths, the Gamepad API's buttons, once a display frame. `LEVEL_ABI_API` stays 1.
+2027-01-01, each by itself: `level_audio(n) -> address` of the next `n` frames (a multiple of 32, at most 1024) of stereo S16 at 22050 Hz, asked for a little ahead
+while the level is in front; `level_music() -> track + 100 * chase + 1000 * percent` of the host's own soundtrack, 0 none; and both or neither of `level_touch(what)` and `level_key_at(x, y)`,
+what the glass's buttons are to it (PARENA `stdlib/arcade/cab_level.prn` has the numbers). BRAWLPIT has `level_pad`, `level_audio` and the last two.
 
-Gamepad for BRAWLPIT (`bp_pad`, F32 sticks): **deferred by name** for T0. Hats (browser-rasterized emoji): deferred.
+Hats (browser-rasterized emoji): deferred.
 
 ### Imports (module `env`; exactly these, enforced by `--allow-undefined-file=reflux.syms` + the PARENA surface checker)
 

@@ -65,6 +65,7 @@ int pad_light_lift(int, int, int);
 int pad_light_move(int, int, int, int);
 int pad_front_down(int, int, int, int, int, int);
 int pad_front_up(int, int, int, int, int);
+int pad_trigger_button(int);
 
 int pad_play(void) {
     return 0;
@@ -831,6 +832,14 @@ int pad_front_up(int tiles __attribute__((unused)), int langs __attribute__((unu
     return (tiles + langs);
     }
     }
+    }
+}
+
+int pad_trigger_button(int pulled __attribute__((unused))) {
+    if ((pulled > 250)) {
+    return 1;
+    } else {
+    return 0;
     }
 }
 

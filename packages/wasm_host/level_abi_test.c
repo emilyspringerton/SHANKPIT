@@ -153,7 +153,7 @@ static void test_manifest(void) {
     const char *path = getenv("LEVEL_MANIFEST");
     size_t n = 0;
     char *text, *line;
-    int exports = 0, exports_ok = 0, imports = 0, imports_ok = 0, i;
+    int exports = 0, exports_ok = 0, extra = 0, imports = 0, imports_ok = 0, i;
     level_reflux_bridge br;
     wh_import imp[LEVEL_ABI_N_IMPORTS];
     if (!path) path = "../PARENA/stdlib/brawlpit/level.manifest";
@@ -168,6 +168,7 @@ static void test_manifest(void) {
         char key[16], a[96], b[32];
         if (sscanf(line, "%15s %95s %31s", key, a, b) != 3) continue;
         if (strcmp(key, "export") == 0) {
+            if (level_abi_optional(a, b)) { extra++; continue; }
             exports++;
             for (i = 0; i < LEVEL_ABI_N_EXPORTS; i++) {
                 const char *nm, *sg;
@@ -187,7 +188,8 @@ static void test_manifest(void) {
     }
     free(text);
     CHECK(exports == LEVEL_ABI_N_EXPORTS && exports_ok == exports,
-          "the manifest's exports are exactly the host's table (name and signature)");
+          "the manifest's exports are exactly the host's table (name and signature), and ones it may have besides");
+    CHECK(extra == 4, "BRAWLPIT's four besides: a controller, its sound, and the two for thumbs");
     CHECK(imports == LEVEL_ABI_N_IMPORTS && imports_ok == imports,
           "the manifest's imports are exactly what the bridge offers (name and signature)");
 }

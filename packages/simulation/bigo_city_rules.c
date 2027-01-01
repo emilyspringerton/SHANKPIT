@@ -121,6 +121,9 @@ int bigo_shop_style(int);
 int bigo_shop_pick(int, int);
 int bigo_arcade_game(int, int, int, int);
 int bigo_arcade_near(int, int);
+int bigo_arcade_opens(int, int, int, int, int);
+int bigo_arcade_map_blocks();
+int bigo_arcade_map_most();
 int bigo_plaza_open();
 int bigo_plaza_diner_pct();
 int bigo_shop_loot(int, int);
@@ -2453,6 +2456,22 @@ int bigo_arcade_near(int across __attribute__((unused)), int out __attribute__((
     } else {
     return 0;
     }
+}
+
+int bigo_arcade_opens(int seed __attribute__((unused)), int kind __attribute__((unused)), int bx __attribute__((unused)), int bz __attribute__((unused)), int shop __attribute__((unused))) {
+    if ((((seed == 18520) && (kind == 0)) && (((bx == 0) && (bz == -4)) && (shop == 2)))) {
+    return 1;
+    } else {
+    return 0;
+    }
+}
+
+int bigo_arcade_map_blocks(void) {
+    return 6;
+}
+
+int bigo_arcade_map_most(void) {
+    return 8;
 }
 
 int bigo_plaza_open(void) {

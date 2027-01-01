@@ -10,9 +10,12 @@
 #include <string.h>
 
 #include "arcade_cabinet.h"
+#include "bigo_music.h"
 #include "editor_widget_bridge.h"
 #include "pad_menu.h"
+#include "../../../packages/audio/audio.h"
 #include "../../../packages/reflux/reflux_runtime.h"
+#include "../../../packages/simulation/pad_rules.h"
 #include "../../../packages/simulation/level_manager_rules.h"
 #include "../../../packages/wasm_host/level_host.h"
 #include "../../../packages/wasm_host/wasm_aot.h"
@@ -466,6 +469,7 @@ static void after_transition(int old) {
         notice(text);
     }
     if (lm_owns_input(old) != lm_owns_input(now)) g_buttons = 0;
+    if (!lm_owns_input(now)) { audio_cabinet_open(0); bigo_music_cabinet(0, 0, 0, NULL, 0); }
     if (in_source(now) && !in_source(old) && !(source_entry(path, sizeof path) && editor_widget_overlay_open_file(path))) {
         notice("the source editor could not open (no editor widget in this build)");
         level_host_command(&g_lh, lm_cmd_overlay_closed());
@@ -481,6 +485,15 @@ static void map_pointer(const level_shell_view *v, int wx, int wy, int *fx, int 
     int y = v->vp_h > 0 ? (int)((long)(wy - top) * fbh / v->vp_h) : 0;
     *fx = x < 0 ? 0 : x >= fbw ? fbw - 1 : x;
     *fy = y < 0 ? 0 : y >= fbh ? fbh - 1 : y;
+}
+
+static level_shell_view g_view; /* the last one drawn through: what a finger is on */
+int level_shell_touch_key_at(int px, int py) {
+    int fx, fy, code;
+    if (!g_inited || g_view.vp_w <= 0) return 0;
+    map_pointer(&g_view, px, py, &fx, &fy);
+    code = level_host_key_at(&g_lh, fx, fy);
+    return code >= 'A' && code <= 'Z' ? code + 32 : code; /* as SDL has its keys; digits are the same */
 }
 
 /* an input event the world must not see while something is in front of it */
@@ -582,6 +595,43 @@ void level_shell_leave_world(void) {
 /* the controller is the level's while it is in front: BACK steps back from any of them, the rest is for those that take one. What was held
  * when it came to the front (the button that started it) is nothing until it has been let go of */
 static int g_pad_wait = 1;
+static int32_t g_thumbs[7];       /* what thumbs on the glass make of a controller, and whether there are any */
+static int g_thumbs_on = 0;
+int level_shell_touch_playing(void) { return g_inited && level_host_touch(&g_lh, 0) == 1; }
+int level_shell_touch_role(int region) { return g_inited ? level_host_touch(&g_lh, region) : -1; }
+void level_shell_touch_thumbs(const int32_t v[7]) {
+    static const int32_t none[7] = {0, 0, 0, 0, 0, 0, 0};
+    if (!v && g_thumbs_on && g_inited) level_host_pad(&g_lh, none); /* let go of all of it once */
+    g_thumbs_on = v != NULL;
+    if (v) memcpy(g_thumbs, v, sizeof g_thumbs);
+}
+void level_shell_touch_turn(int dx, int dy) { if (g_inited && level_host_touch(&g_lh, 1) == 1 && level_host_captive(&g_lh)) level_host_mouse(&g_lh, dx, dy); }
+void level_shell_touch_key(int code, int down) { if (g_inited) level_host_dom_key(&g_lh, code, down); }
+/* the game's sound, a little ahead of the mixer: 1536 frames are 70 ms, four pictures; further ahead, up to 4096, on a machine that was too slow
+ * for that, and back again by and by. And GF's soundtrack, which the game around it has */
+#define LS_AHEAD 1536
+static void audio_off(void) { audio_cabinet_open(0); bigo_music_cabinet(0, 0, 0, NULL, 0); }
+static void audio_frame(void) {
+    static int16_t block[1024 * 2];
+    static int lead = LS_AHEAD;
+    int q, n, m;
+    if (!level_host_owns_input(&g_lh) || !g_lh.x.has_audio) { audio_off(); return; }
+    audio_cabinet_open(1);
+    q = audio_cabinet_queued();
+    if (q == 0) lead = lead * 3 / 2 > 4096 ? 4096 : lead * 3 / 2;
+    else if (lead > LS_AHEAD) lead--;
+    for (; q >= 0 && q <= lead - 32; q += n) {
+        const int16_t *pcm;
+        n = (lead - q) & ~31;
+        if (n > 1024) n = 1024;
+        pcm = level_host_audio(&g_lh, n);
+        if (!pcm) return;
+        memcpy(block, pcm, (size_t)n * 4u);
+        m = level_host_music(&g_lh);
+        bigo_music_cabinet(m % 100, m / 100 % 10, m / 1000, block, n);
+        if (audio_cabinet_push(block, n) <= 0) return;
+    }
+}
 static void pad_frame(void) {
     static const SDL_GameControllerButton order[16] = {SDL_CONTROLLER_BUTTON_A, SDL_CONTROLLER_BUTTON_B, SDL_CONTROLLER_BUTTON_X, SDL_CONTROLLER_BUTTON_Y,
         SDL_CONTROLLER_BUTTON_LEFTSHOULDER, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, SDL_CONTROLLER_BUTTON_INVALID, SDL_CONTROLLER_BUTTON_INVALID, SDL_CONTROLLER_BUTTON_BACK,
@@ -592,13 +642,15 @@ static void pad_frame(void) {
     SDL_GameController *pad = pad_menu_pad();
     int32_t v[7] = {0, 0, 0, 0, 0, 0, 0};
     int k;
-    if (!pad) return;
+    if (!pad) { if (g_thumbs_on && level_host_owns_input(&g_lh)) level_host_pad(&g_lh, g_thumbs); return; }
     if (!level_host_owns_input(&g_lh)) { g_pad_wait = 1; return; }
     for (k = 0; k < 16; k++) if (order[k] != SDL_CONTROLLER_BUTTON_INVALID && SDL_GameControllerGetButton(pad, order[k])) v[6] |= 1 << k;
     if (g_pad_wait) { if (v[6]) return; g_pad_wait = 0; }
     if (v[6] & 256) { level_shell_arcade_command(lm_cmd_suspend()); return; }
     if (!level_host_takes_pad(&g_lh)) return;
     for (k = 0; k < 6; k++) v[k] = SDL_GameControllerGetAxis(pad, axes[k]) * 1000 / 32767;
+    v[6] |= pad_trigger_button(v[4]) << 6 | pad_trigger_button(v[5]) << 7; /* they are 6 and 7 of the Gamepad API's buttons */
+    if (g_thumbs_on) for (k = 0; k < 7; k++) v[k] = k == 6 ? v[6] | g_thumbs[6] : v[k] ? v[k] : g_thumbs[k];
     level_host_pad(&g_lh, v);
 }
 
@@ -621,6 +673,7 @@ void level_shell_frame(double frame_seconds) {
     if (lm_loading(old)) g_have_frame = 0;
     level_host_frame(&g_lh, dt_us);
     after_transition(old);
+    audio_frame();
     note();
     /* whoever grabbed the mouse meanwhile (a mode start, a menu), it is not the world's while something is in
      * front of it */
@@ -687,6 +740,7 @@ void level_shell_draw(const level_shell_view *v) {
     int w = 0, h = 0, dirty = 0, banner, st;
     const uint8_t *fb;
     if (!g_inited) return;
+    if (v) g_view = *v;
     st = level_host_state(&g_lh);
     if (in_source(st)) {
         /* the view-source overlay (EDITOR.GAME's widget) over the world, the level suspended under it; the

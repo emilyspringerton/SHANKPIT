@@ -88,6 +88,13 @@ void level_host_button(level_host *h, int button, int down);
 void level_host_wheel(level_host *h, int dir);
 int level_host_takes_pad(const level_host *h);
 void level_host_pad(level_host *h, const int32_t v[7]);
+/* What it sounds like (level_exports.has_audio): the next `frames` of stereo S16 at 22050 Hz, in the module's memory until the next call, or NULL.
+ * music: the soundtrack it wants (PARENA, GF's ar_level_sound.prn level-music), 0 none. touch, key_at: stdlib/arcade/cab_level.prn */
+const int16_t *level_host_audio(level_host *h, int frames);
+int level_host_music(level_host *h);
+int level_host_touch(level_host *h, int what);
+int level_host_key_at(level_host *h, int fb_x, int fb_y);
+void level_host_dom_key(level_host *h, int code, int down);
 
 int level_host_state(const level_host *h);
 int level_host_owns_input(const level_host *h);

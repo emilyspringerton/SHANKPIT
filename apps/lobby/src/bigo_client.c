@@ -19,6 +19,7 @@
 #include "../../../packages/ui/lang.h"
 #include "../../../packages/simulation/bigo_rivals.h"
 #include "../../../packages/world/bigo_isles.h"
+#include "../../../packages/world/bigo_lots.h"
 #include "../../../packages/simulation/witness_ai.h"
 
 #include <SDL2/SDL.h>
@@ -1022,6 +1023,14 @@ static void draw_squad_words(const BigoRun *r, const ServerState *s, unsigned no
     }
 }
 int duck_quack_m(void); int duck_warn_ms(void);
+/* the arcades you can walk into: looked up when you get to another block, and the nearest stays on the rim */
+int bigo_arcade_map_most(void);
+static void map_arcades(const BigoCity *c, int bx, int bz, float x, float z) {
+    static BigoArcadeDoor door[16]; static int n, at_x = 1 << 30, at_z; static unsigned seed; static int kind, best = -1; float bd = 1e18f;
+    if (bx != at_x || bz != at_z || c->seed != seed || c->kind != kind) { int most = bigo_arcade_map_most(); n = bigo_arcades_round(c, bx, bz, door, most < 16 ? most : 16); at_x = bx; at_z = bz; seed = c->seed; kind = c->kind; }
+    best = -1; for (int k = 0; k < n; k++) { float dx = door[k].x - x, dz = door[k].z - z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = k; } }
+    for (int k = 0; k < n; k++) gh_map_cabinet(door[k].x, door[k].z, k == best);
+}
 static void draw_duck_hud(const BigoRun *r, const PlayerState *h, unsigned now_ms) {
     const BigoDuck *d = &r->duck;
     char buf[64];
@@ -1120,6 +1129,7 @@ void bigo_client_hud(const BigoRun *r, const BigoCity *c, const ServerState *s, 
         const int out = c->isles && hero->x > (float)((c->coast + 1) * c->pitch); static float reach = 260.0f; reach += ((out ? 560.0f : 260.0f) - reach) * 0.06f; if (reach < 262.0f) reach = 260.0f;      /* at sea it shows more of it */
         gh_map_begin(c, hero->x, hero->z, hero->yaw, reach);
         if (story) bigo_story_draw_map(r, s, c, now_ms);
+        map_arcades(c, bx, bz, hero->x, hero->z);
         bigo_campus_draw_map(r, c); bigo_taxi_draw_map(r, c, now_ms); bigo_job_draw_map(r, c, now_ms);
         for (int k = 0; k < c->pickup_count; k++) {
             const BigoPickup *q = &c->pickups[k];

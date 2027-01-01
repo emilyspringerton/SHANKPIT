@@ -268,7 +268,7 @@ static void loot_in(Emit *e, int bx, int bz, int idx, int k, const BigoShop *q, 
 /* what a shop has on its floor between u0..u1 and v0..v1, which is empty down the middle: that is the way in, and out */
 #define NOODLES 11      /* bigo-shop-name */
 float bigo_noodle_stool_v(const BigoShop *q) { float T = 1.4f; return q->v + T + (q->d - 2.0f * T) * 0.66f - 1.2f - 1.9f; }      /* before the counter of style 2 */
-int bigo_arcade_game(int row, int side, int k, int turn); int bigo_arcade_near(int across, int out);
+int bigo_arcade_game(int row, int side, int k, int turn); int bigo_arcade_near(int across, int out); int bigo_arcade_opens(int seed, int kind, int bx, int bz, int unit); int bigo_arcade_map_blocks(void);
 #define MACHINE_D 3.4f
 int bigo_arcade_machines(const BigoShop *q, BigoMachine *out) {
     const float T = 1.4f, w = q->w - 2.0f * T, d = q->d - 2.0f * T; int n = 0;
@@ -296,6 +296,22 @@ int bigo_arcade_at(const BigoCity *c, float x, float y, float z, BigoShop *shop,
     if (plan == BIGO_PLAN_PLAZA) { BigoStrip s; if (bigo_block_strip(c, bx, bz, &s)) for (int k = 0; k < s.shops && g < 0; k++) if (s.shop[k].open) g = machine_in(&s.shop[k], x, y, z, shop, m); }
     if (plan == BIGO_PLAN_ROWS) { BigoRowUnit u[BIGO_ROWS_MAX]; int n = bigo_block_rows(c, bx, bz, u); for (int k = 0; k < n && g < 0; k++) if (u[k].open) g = machine_in(&u[k].s, x, y, z, shop, m); }
     return g;
+}
+int bigo_arcades_round(const BigoCity *c, int bx, int bz, BigoArcadeDoor *out, int max) {
+    int n = 0;
+    for (int far_ = 0; far_ <= 2 * bigo_arcade_map_blocks(); far_++) for (int i = -far_; i <= far_; i++) for (int side = -1; side <= 1; side += 2) {
+        int j = far_ - (i < 0 ? -i : i), x = bx + i, z = bz + side * j, plan; if ((side > 0 && !j) || j > bigo_arcade_map_blocks() || i > bigo_arcade_map_blocks() || -i > bigo_arcade_map_blocks()) continue;
+        static BigoStrip s; static BigoRowUnit u[BIGO_ROWS_MAX]; int m = 0; plan = bigo_block_plan_of(c, x, z);
+        if (plan == BIGO_PLAN_PLAZA) m = bigo_block_strip(c, x, z, &s) ? s.shops : 0;
+        else if (plan == BIGO_PLAN_ROWS) m = bigo_block_rows(c, x, z, u);
+        for (int k = 0; k < m; k++) {
+            const BigoShop *q = plan == BIGO_PLAN_PLAZA ? &s.shop[k] : &u[k].s;
+            if (!q->open || bigo_shop_style(q->what) != 4) continue;
+            if (n >= max) return n;
+            bigo_frame_at(&q->at, q->u, q->v + 4.0f, &out[n].x, &out[n].z); out[n].bx = x; out[n++].bz = z;
+        }
+    }
+    return n;
 }
 static void inside(Emit *e, const BigoShop *q, int style, float u0, float u1, float v0, float v1) {
     static const float WHITE[3] = { 0.90f, 0.91f, 0.92f }, STEEL[3] = { 0.62f, 0.64f, 0.66f }, WOOD[3] = { 0.48f, 0.34f, 0.22f }, SEAT[3] = { 0.74f, 0.20f, 0.18f }, BLACK[3] = { 0.10f, 0.10f, 0.13f }, GLASS[3] = { 0.55f, 0.72f, 0.80f };
@@ -392,7 +408,7 @@ int bigo_block_rows(const BigoCity *c, int bx, int bz, BigoRowUnit *out) {
         for (int k = 0; k < units && n < BIGO_ROWS_MAX; k++) {
             unsigned h = city_hash(c->seed, bx * 16 + n, bz, 0x2086u); BigoRowUnit *q = &out[n++]; memset(q, 0, sizeof *q);
             float to = k + 1 == units ? size * 0.5f : -size * 0.5f + w * (float)(k + 1) + (float)((int)(h % 9u) - 4);
-            q->h = h; q->open = k == way_in; q->storeys = bigo_row_storeys(d, (int)((h >> 5) % 100u)); q->brick = (int)((h >> 12) % 100u) < bigo_row_brick_pct();
+            q->h = h; q->open = k == way_in || bigo_arcade_opens((int)c->seed, c->kind, bx, bz, n - 1); q->storeys = bigo_row_storeys(d, (int)((h >> 5) % 100u)); q->brick = (int)((h >> 12) % 100u) < bigo_row_brick_pct();
             q->s.at = f; q->s.u = (at + to) * 0.5f; q->s.w = to - at; q->s.v = 2.0f; q->s.d = 50.0f; q->s.h = 13.0f; q->s.sign = BIGO_SIGN_ROW; q->s.h_ = h >> 3; q->s.what = (int)((h >> 4) % 20u); q->s.open = q->open; q->s.brick = q->brick ? 2 : 3;
             q->H = q->s.h + BIGO_FLOOR * (float)(q->storeys - 1) + 2.0f; q->s.at.oy = lots_lie(c, &f, q->s.u, 0.0f);
             int p = (int)((h >> 19) % 6u); q->s.r = q->brick ? 0.60f : (float)bigo_row_wall_pm(p, 0) * 0.001f; q->s.g = q->brick ? 0.42f : (float)bigo_row_wall_pm(p, 1) * 0.001f; q->s.b = q->brick ? 0.36f : (float)bigo_row_wall_pm(p, 2) * 0.001f;

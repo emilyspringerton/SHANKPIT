@@ -1,3 +1,14 @@
+## 2027-01-01
+
+- feat(bigo): **the gaps in the arcade, filled.** Founder: "ok fill in the gaps".
+  - **Every machine has its sound.** The modules make it themselves (PARENA `stdlib/arcade/cab_sound.prn`, a new optional export `level_audio`): SHANKPIT 460 and GF as on the web, BRAWLPIT and
+    BEDROCK RACERS for the first time anywhere. GF has its soundtrack. `audio.c` plays a cabinet while the city is held, which used to stop the device. Under 1 ms of work for a second of it.
+  - **BRAWLPIT takes a controller**, and GF's Blink works from one: the triggers now count as buttons as well.
+  - **Thumbs play all four**: the tablet's stick and buttons, doing what each game says they do; an arrow at the edge steps back from the machine, and there is a pause. Before, in the 3D ones, they pressed the city's keys.
+  - **The map marks the arcades**, a small purple machine, the nearest always on the rim; and in STORY **the arcade four blocks from home is open** (the nearest was twelve away). GUNN's door is where it was.
+  - `make test-arcade-aot` compares the sound as well, `test-android-touch` plays a cabinet, `test-bigo-arcade` holds the map to the city. Played in the Linux client and `make lobby-touch`, sound recorded and
+    measured, not listened to. Still not tried on Windows, a tablet or with a real controller. No online matches: the servers are down.
+
 ## 2026-12-31
 
 - feat(bigo): **the machines in the city's arcades play.** Founder: "there's already cabinets in there, but we can make it so that the games actually work", "make sure ShankPit GF is in there too.

@@ -29,6 +29,11 @@ static Uint32 g_choices_since, g_choice_went_down;
 static int g_choice, g_choice_on;                             /* the one a finger went down on, and whether it is still on it */
 static SDL_FingerID g_choice_id;
 static Uint8 g_keys[SDL_NUM_SCANCODES];
+static int g_level = 0;       /* a cabinet's game has the thumbs: 1 while it is played */
+static int g_role[B_N];       /* ... what each button is to it (level_shell_touch_role), -1 nothing */
+static int g_key_down[B_N];   /* ... the key one of them holds, 0 none */
+static int g_fingers;         /* somebody has touched this screen: it is worth showing a way back from the machine */
+static int g_pause_until;     /* the pause button was tapped: a controller's START till then */
 static int g_racing = 0;      /* BEDROCK RACERS: the buttons are pedals while a race is on (touch_race_role) */
 static int g_stick_ax = 0;    /* the stick's x axis, permille, for the race's analog steering */
 
@@ -62,7 +67,8 @@ static int unit_of(int w, int h) {
     return touch_unit_permille(w < h ? w : h, dpi);
 }
 
-static int in_game(void) { return SDL_GetRelativeMouseMode() == SDL_TRUE; }
+static int level_front(void) { return level_shell_owns_input(); }
+static int in_game(void) { return level_front() ? g_level : SDL_GetRelativeMouseMode() == SDL_TRUE; }
 static int pressed(int b) { return g_btn[b].active || (g_btn_until[b] && (Sint32)(g_btn_until[b] - SDL_GetTicks()) > 0); }
 
 /* where it is on the board: the letters, the digits and Escape, which is all a finger can press here */
@@ -134,6 +140,7 @@ static void turn(int dx, int dy, int unit) {
     m.motion.which = 0;   /* not SDL_TOUCH_MOUSEID */
     m.motion.xrel = g_carry_x / 100; m.motion.yrel = g_carry_y / 100;
     g_carry_x -= m.motion.xrel * 100; g_carry_y -= m.motion.yrel * 100;
+    if (g_level) { if (m.motion.xrel || m.motion.yrel) level_shell_touch_turn(m.motion.xrel, m.motion.yrel); return; }      /* the game's own turn, if it has one */
     if (m.motion.xrel || m.motion.yrel) SDL_PushEvent(&m);
 }
 /* in whole pixels from where it was counted last: a slow finger's half pixels add up instead of being dropped */
@@ -174,6 +181,14 @@ int android_touch_handle(const SDL_Event *e, int w, int h) {
         release_all(); g_real_buttons = 0;
         return 0;
     }
+    if (e->type == SDL_FINGERDOWN) g_fingers = 1;
+    if (level_front()) {                                      /* the two at the edge, in its menus too: SDL's click that goes with the finger is not one */
+        int click = (e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP) && e->button.which == SDL_TOUCH_MOUSEID, unit = unit_of(w, h);
+        if (click && touch_corner_at(e->button.x, e->button.y, w, h, unit, g_swap, g_level)) return 1;
+        int c = e->type == SDL_FINGERDOWN ? touch_corner_at((int)(e->tfinger.x * (float)w), (int)(e->tfinger.y * (float)h), w, h, unit, g_swap, g_level) : 0;
+        if (c == 1) { release_all(); android_touch_level_frame(); level_shell_arcade_command(lm_cmd_suspend()); return 1; }
+        if (c == 2) { g_pause_until = (int)(SDL_GetTicks() + (Uint32)touch_tap_hold_ms()); return 1; }
+    }
     if (!in_game()) {
         if (any_held()) release_all();
         return 0;
@@ -185,7 +200,7 @@ int android_touch_handle(const SDL_Event *e, int w, int h) {
     if (e->type != SDL_FINGERDOWN && e->type != SDL_FINGERMOTION && e->type != SDL_FINGERUP) return 0;
 
     const SDL_TouchFingerEvent *f = &e->tfinger;
-    if (g_choice_at) {
+    if (g_choice_at && !g_level) {
         int on = g_choice_at((int)(f->x * w), (int)(f->y * h));
         if (e->type == SDL_FINGERDOWN) {
             if (!g_choice && on > 0) { g_choice = on; g_choice_on = 1; g_choice_id = f->fingerId; g_choice_went_down = SDL_GetTicks(); }
@@ -201,18 +216,18 @@ int android_touch_handle(const SDL_Event *e, int w, int h) {
             return 1;
         }                                                     /* the others were down already: they are still let go of below */
     }
-    if (e->type == SDL_FINGERDOWN && tyler_deck_touch((int)(f->x * 1000), (int)(f->y * 1000))) return 1;
+    if (e->type == SDL_FINGERDOWN && !g_level && tyler_deck_touch((int)(f->x * 1000), (int)(f->y * 1000))) return 1;
     if (e->type == SDL_FINGERDOWN) {
         finger_off(f->fingerId);
         int px = (int)(f->x * (float)w), py = (int)(f->y * (float)h), region = touch_region_at(px, py, w, h, unit_of(w, h), g_swap, g_stick.active != 0);
-        int key = g_key_at && !g_racing && touch_slot_wins(region) ? g_key_at(px, py) : 0;
+        int key = !touch_slot_wins(region) ? 0 : g_level ? level_shell_touch_key_at(px, py) : g_key_at && !g_racing ? g_key_at(px, py) : 0;
         const Finger here = { 1, f->fingerId, f->x, f->y, f->x, f->y };
         if (key > 0) { hold_key(key, f->fingerId); return 1; }
         if (region == touch_region_move()) g_stick = here;
         else if (region == touch_region_look()) { g_look = here; g_carry_x = g_carry_y = 0; }      /* the last one down has the view */
         else for (int b = 0; b < B_N; b++) if (region == region_of(b) && !g_btn[b].active) {
             g_btn[b] = here; g_btn_until[b] = SDL_GetTicks() + (Uint32)touch_tap_hold_ms();
-            if (b == B_USE) hold_key(SDLK_f, f->fingerId);
+            if (b == B_USE && !g_level) hold_key(SDLK_f, f->fingerId);
         }
     } else if (e->type == SDL_FINGERMOTION) {
         if (g_stick.active && f->fingerId == g_stick.id) { g_stick.x = f->x; g_stick.y = f->y; }
@@ -223,11 +238,34 @@ int android_touch_handle(const SDL_Event *e, int w, int h) {
     return 1;
 }
 
+int android_touch_fingers(void) { return g_fingers; }
+void android_touch_level_frame(void) {
+    int32_t v[7] = { 0, 0, 0, 0, 0, 0, 0 };
+    int was = g_level;
+    g_level = level_front() && level_shell_touch_playing();
+    if (g_level != was && any_held()) release_all();          /* from the picture to a menu, or the other way: nothing is held over */
+    for (int b = 0; b < B_N; b++) g_role[b] = g_level ? level_shell_touch_role(region_of(b)) : -1;
+    for (int b = 0; b < B_N; b++) {                           /* the ones that are keys: down, and up again */
+        int role = g_role[b] < 0 ? -1 : g_role[b] & 255, key = role >= 32 && pressed(b) ? role : 0;
+        if (g_key_down[b] && g_key_down[b] != key) { level_shell_touch_key(g_key_down[b], 0); g_key_down[b] = 0; }
+        if (key && !g_key_down[b]) { level_shell_touch_key(key, 1); g_key_down[b] = key; }
+    }
+    if (!g_level || !g_fingers) { level_shell_touch_thumbs(NULL); return; }
+    v[0] = g_stick.active ? (int32_t)(g_stick_str * 1000.0f) : 0; v[1] = g_stick.active ? (int32_t)(-g_stick_fwd * 1000.0f) : 0;
+    for (int b = 0; b < B_N; b++) if (g_role[b] >= 0 && pressed(b)) {
+        int role = g_role[b] & 255;
+        if (role < 16) v[6] |= 1 << role;
+        else if (role < 18) v[role - 12] = 1000;              /* the triggers: 16 left, 17 right */
+    }
+    if (g_pause_until && (Sint32)((Uint32)g_pause_until - SDL_GetTicks()) > 0) v[6] |= 1 << 9; else g_pause_until = 0;
+    level_shell_touch_thumbs(v);
+}
+
 const Uint8 *android_touch_keys(void) {
     static Uint8 merged[SDL_NUM_SCANCODES];
     const Uint8 *real = SDL_GetKeyboardState(NULL);
     memcpy(merged, real, sizeof merged);
-    if (!in_game()) return merged;                            /* a menu came up under the thumbs, and no finger has moved since */
+    if (!in_game() || g_level) return merged;                            /* a menu came up under the thumbs, and no finger has moved since */
     for (int i = 0; i < SDL_NUM_SCANCODES; i++) merged[i] |= g_keys[i];
     if (g_racing) {
         /* the pedals (PARENA touch_race_role): the keys race_client_drive_input reads; Left Ctrl (gear down) is never pressed, so the box
@@ -253,7 +291,7 @@ const Uint8 *android_touch_keys(void) {
  * menu), so its own word for the buttons would have a thumb on the stick fire the gun for as long as it walks. */
 Uint32 android_touch_mouse_state(int *x, int *y) {
     Uint32 s = SDL_GetMouseState(x, y);
-    if (!in_game()) return s;
+    if (!in_game() || g_level) return s;
     s = g_real_buttons;
     if (!g_racing && pressed(B_FIRE)) s |= SDL_BUTTON(SDL_BUTTON_LEFT);   /* racing: FIRE is the gas pedal, not the trigger */
     if (!g_racing && pressed(B_GUARD)) s |= SDL_BUTTON(SDL_BUTTON_RIGHT);
@@ -289,8 +327,27 @@ static void icon(int b, float cx, float cy, float r, float a) {
     if (b == B_RELOAD) arc(cx, cy, k * 0.62f, -1.0f, 4.1f, white, a);
 }
 
+/* the signs a cabinet's game can put on a button past the six there are (PARENA cab_level.prn): 8 lightning, 9 a magnet, 10 a star, 11 an eye; and
+ * the glass's own two: 20 the way back, 21 pause */
+static void lines(const float *p, int n, float cx, float cy, float k, float a) {
+    int on = 0; glColor4f(1, 1, 1, a);
+    for (int i = 0; i < n; ) { if (p[i] > 8.0f) { if (on) glEnd(); on = 0; i++; continue; } if (!on) { glBegin(GL_LINE_STRIP); on = 1; } glVertex2f(cx + p[i] * k, cy + p[i + 1] * k); i += 2; }
+    if (on) glEnd();
+}
+static void sign(int k, float cx, float cy, float r, float a) {
+    static const float bolt[] = { .2f,-.95f, -.5f,.15f, .05f,.15f, -.2f,.95f, .5f,-.2f, -.05f,-.2f, .2f,-.95f, 9 }, star[] = { 0,-.95f, .25f,-.3f, .9f,-.3f, .4f,.12f, .58f,.8f, 0,.4f, -.58f,.8f, -.4f,.12f, -.9f,-.3f, -.25f,-.3f, 0,-.95f, 9 },
+                       magnet[] = { -.7f,-.8f, -.7f,.1f, -.45f,.65f, 0,.85f, .45f,.65f, .7f,.1f, .7f,-.8f, 9, -.25f,-.8f, -.25f,.1f, 0,.4f, .25f,.1f, .25f,-.8f, 9, -.7f,-.8f, -.25f,-.8f, 9, .25f,-.8f, .7f,-.8f, 9 },
+                       eye[] = { -.95f,0, -.45f,-.5f, .45f,-.5f, .95f,0, .45f,.5f, -.45f,.5f, -.95f,0, 9 }, back[] = { .15f,-.75f, -.6f,0, .15f,.75f, 9, -.6f,0, .8f,0, 9 }, pause[] = { -.35f,-.7f, -.35f,.7f, 9, .35f,-.7f, .35f,.7f, 9 };
+    static const float white[3] = { 1, 1, 1 };
+    #define LINES(P) lines(P, (int)(sizeof P / sizeof P[0]), cx, cy, r * 0.5f, a)
+    if (k == 8) LINES(bolt); else if (k == 9) LINES(magnet); else if (k == 10) LINES(star); else if (k == 20) LINES(back); else if (k == 21) LINES(pause);
+    else if (k == 11) { LINES(eye); arc(cx, cy, r * 0.13f, 0, 6.2831853f, white, a); }
+    #undef LINES
+}
+
 void android_touch_draw(int w, int h) {
-    if (!in_game() || g_choice_at) return;    /* over the cards they would only be in the way */
+    int front = level_front();
+    if (front ? !g_fingers : !in_game() || g_choice_at) return;    /* over the cards they would only be in the way */
     static const float dark[3] = { 0.04f, 0.05f, 0.09f }, white[3] = { 1, 1, 1 };
     /* BEDROCK RACERS: colour the pedals -- gas green, brake red, handbrake amber, reset blue */
     static const float pedal[5][3] = { { 1, 1, 1 }, { 0.2f, 1.0f, 0.3f }, { 1.0f, 0.25f, 0.2f }, { 1.0f, 0.7f, 0.1f }, { 0.35f, 0.65f, 1.0f } };
@@ -301,7 +358,11 @@ void android_touch_draw(int w, int h) {
     glMatrixMode(GL_MODELVIEW); glPushMatrix(); glLoadIdentity();
     glDisable(GL_DEPTH_TEST); glDisable(GL_LIGHTING); glDisable(GL_TEXTURE_2D); glDisable(GL_FOG);
     glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glLineWidth(line);
-    {
+    if (front) for (int c = 1; c <= (g_level ? 2 : 1); c++) {
+        float cx = (float)touch_corner_x(w, unit, g_swap), cy = (float)touch_corner_y(c, h, unit), r = (float)touch_corner_r(unit);
+        disc(cx, cy, r, dark, 0.45f); arc(cx, cy, r, 0, 6.2831853f, white, 0.55f); sign(19 + c, cx, cy, r, 0.9f);
+    }
+    if (!front || g_level) {
         float r = (float)touch_stick_radius_px(unit), cx = g_stick.active ? g_stick.x0 * (float)w : (float)touch_stick_rest_x(w, unit, g_swap), cy = g_stick.active ? g_stick.y0 * (float)h : (float)touch_stick_rest_y(h, unit);
         float kx = g_stick.active ? g_stick.x * (float)w : cx, ky = g_stick.active ? g_stick.y * (float)h : cy;
         disc(cx, cy, r, dark, g_stick.active ? 0.28f : 0.16f); arc(cx, cy, r, 0, 6.2831853f, white, g_stick.active ? 0.55f : 0.30f);
@@ -309,11 +370,17 @@ void android_touch_draw(int w, int h) {
     }
     for (int b = 0; b < B_N; b++) {
         int region = region_of(b), role = g_racing ? touch_race_role(region) : touch_race_none(), down = pressed(b);
-        if (g_racing && role == touch_race_none()) continue;
+        int is = front ? g_role[b] : 0;
+        if (front && (!g_level || is < 0)) continue;
+        if (front) role = (is >> 8) == 6 ? touch_race_gas() : (is >> 8) == 7 ? touch_race_brake() : touch_race_none();
+        if (g_racing && !front && role == touch_race_none()) continue;
         float cx = (float)touch_button_cx(region, w, unit, g_swap), cy = (float)touch_button_cy(region, h, unit), r = (float)touch_button_r(region, unit);
         const float *c = pedal[role > 0 && role < 5 ? role : 0];
         disc(cx, cy, r, down ? c : dark, down ? 0.42f : 0.30f); arc(cx, cy, r, 0, 6.2831853f, c, down ? 0.95f : 0.60f);
-        if (!g_racing) icon(b, cx, cy, r, down ? 1.0f : 0.85f);
+        if (front && role == touch_race_none()) {
+            static const int mine[6] = { B_FIRE, B_JUMP, B_CROUCH, B_USE, B_GUARD, B_RELOAD }; int k = is >> 8;
+            if (k < 6) icon(mine[k], cx, cy, r, down ? 1.0f : 0.85f); else sign(k, cx, cy, r, down ? 1.0f : 0.85f);
+        } else if (!g_racing && !front) icon(b, cx, cy, r, down ? 1.0f : 0.85f);
         else disc(cx, cy, r * 0.45f, c, down ? 0.90f : 0.55f);
     }
     glPopMatrix(); glMatrixMode(GL_PROJECTION); glPopMatrix(); glMatrixMode(GL_MODELVIEW);

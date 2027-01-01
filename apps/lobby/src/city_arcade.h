@@ -21,6 +21,9 @@ static int city_arcade_key(SDL_Keycode k) {
     if (k != SDLK_f && k != SDLK_e) return 0;
     int which = city_arcade_here(); if (which < 0 || g_paused) return 0;
     if (!level_shell_open(which)) return 1;
+#ifdef SHANKPIT_TOUCH
+    if (!pad_menu_kind() && android_touch_fingers()) { level_shell_say("THE ARROW AT THE EDGE: STEP BACK FROM THE MACHINE"); return 1; }
+#endif
     level_shell_say(pad_menu_kind() ? "BACK: STEP BACK FROM THE MACHINE" : "SHIFT+M: STEP BACK FROM THE MACHINE");
     return 1;
 }
