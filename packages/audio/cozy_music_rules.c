@@ -143,7 +143,7 @@ double cz_mode_ratio(int, int);
 double cz_mode_soft(int, int);
 double cz_mode_level(int, int, double, double);
 double cz_mode_ring(int, int, double);
-double i32_to_f64(int);
+double cz_f64(int);
 double cz_string(int, int, double, double);
 double cz_blown(int, int);
 double cz_drum_mode(int, int, int);
@@ -2706,7 +2706,7 @@ double cz_mode_level(int w __attribute__((unused)), int k __attribute__((unused)
 
 double cz_mode_ring(int w __attribute__((unused)), int k __attribute__((unused)), double hz __attribute__((unused))) {
     if ((w == 1)) {
-    return ((1.5 * ((hz < 110.0) ? 1.5 : ((hz > 1400.0) ? 0.45 : (190.0 / (90.0 + (0.33 * hz)))))) / (1.0 + (0.55 * i32_to_f64(((k < 2) ? 0 : (k - 1))))));
+    return ((1.5 * ((hz < 110.0) ? 1.5 : ((hz > 1400.0) ? 0.45 : (190.0 / (90.0 + (0.33 * hz)))))) / (1.0 + (0.55 * cz_f64(((k < 2) ? 0 : (k - 1))))));
     } else {
     if ((w == 8)) {
     if ((k == 0)) {
@@ -2756,7 +2756,7 @@ double cz_mode_ring(int w __attribute__((unused)), int k __attribute__((unused))
     }
 }
 
-double i32_to_f64(int x __attribute__((unused))) {
+double cz_f64(int x __attribute__((unused))) {
     return ((double)x);
 }
 
