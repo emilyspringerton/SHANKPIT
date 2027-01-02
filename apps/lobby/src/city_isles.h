@@ -40,7 +40,7 @@ int park_pieces(void); int park_piece(int, int);
 static const float ISLE_GROUND[4][3] = { { 0.80f, 0.71f, 0.52f }, { 0.40f, 0.47f, 0.22f }, { 0.47f, 0.45f, 0.42f }, { 0.62f, 0.53f, 0.38f } };
 static void isle_ground(int kind, int skin, float out[3]) { for (int e = 0; e < 3; e++) out[e] = ISLE_GROUND[skin][e] * (float)isle_tint_pm(kind, skin == BIGO_SKIN_PATH ? 0 : skin, e) * 0.001f * (skin == BIGO_SKIN_STONE ? 1.55f : 1.0f); }
 static void far_build(FarIsle *t, const BigoIsle *q) {
-    const BigoCity *c = &g_bigo_city; enum { N = 36 }; float R = q->r * 1.42f, s = 2.0f * R / (float)N; static float y[N + 1][N + 1];
+    const BigoCity *c = &g_bigo_city; enum { N = 36 }; float R = fmaxf(q->r * 1.42f, q->box_z + 24.0f), s = 2.0f * R / (float)N; static float y[N + 1][N + 1];
     g_far_nv = g_far_ni = 0;
     for (int j = 0; j <= N; j++) for (int i = 0; i <= N; i++) y[j][i] = bigo_isle_land(c, q->x - R + s * (float)i, q->z - R + s * (float)j);
     for (int j = 0; j <= N; j++) for (int i = 0; i <= N; i++) {
@@ -284,7 +284,7 @@ static void city_isles_things(const RetroLightingState *lighting, const float *c
         case BIGO_ISLE_POST: isle_post(q, d, night, s); break;
         case BIGO_ISLE_ROCK: { BigoPier p; memset(&p, 0, sizeof p); float x, z; bigo_isle_at(q, 0, 6.0f, &x, &z); p.x1 = x + 9.0f; p.z = z; p.y = q->pad[0].y; water_lighthouse(&p, night); break; }
         case BIGO_ISLE_CAY: if (d < 420.0f) { if (q->h >> 26 & 1u) isle_sos(q); else isle_bones(q->x, q->z + 10.0f, 0.7f, 0.62f); } break;
-        case BIGO_ISLE_PARK: if (d < 420.0f) {      /* a line of paint along the lip of the bowl, and a thin one half way up: one sees where it turns */
+        case BIGO_ISLE_PARK: if (d < 640.0f) {      /* a line of paint along the lip of the bowl, and a thin one half way up: one sees where it turns */
             static const float CREAM[3] = { 0.94f, 0.88f, 0.72f }, CORAL[3] = { 0.86f, 0.42f, 0.30f }; const float R[2] = { 51.4f, 38.0f };
             for (int e = 0; e < 2; e++) for (int k = 0; k < 90; k++) { const float a0 = 0.72f + 4.8432f * (float)k / 90.0f, a1 = 0.72f + 4.8432f * ((float)k + 1.04f) / 90.0f; isle_strip(q->bowx + cosf(a0) * R[e], q->bowz + sinf(a0) * R[e], q->bowx + cosf(a1) * R[e], q->bowz + sinf(a1) * R[e], e ? 0.35f : 0.9f, 0.09f, e ? CORAL : CREAM); }
             /* the walls: the curve itself, and the pipe along the top of it */

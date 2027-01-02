@@ -34,14 +34,19 @@ static float inland(const BigoIsle *q, float x, float z, float *off) {
         float c2 = ck * cs - sk * sn, s2 = sk * cs + ck * sn; ck = c2; sk = s2;
         s += q->lobe_c[k] * ck + q->lobe_s[k] * sk;
     }
-    *off = d; return q->r * s - d;
+    *off = d;
+    if (q->box_x > 0) {      /* |x/a|^4 + |z/b|^4 = 1, and as far from that as it is steep */
+        const float a = fabsf(dx) / q->box_x, b = fabsf(dz) / q->box_z, f = sqrtf(sqrtf(a * a * a * a + b * b * b * b)) + 1e-5f, gx = a * a * a / q->box_x, gz = b * b * b / q->box_z, g = sqrtf(gx * gx + gz * gz) / (f * f * f);
+        return (1.0f - f) / fmaxf(g, 1.0f / q->box_z);
+    }
+    return q->r * s - d;
 }
-float bigo_isle_rim(const BigoIsle *q, float cs, float sn) { float off; return inland(q, q->x + cs, q->z + sn, &off) + 1.0f; }
+float bigo_isle_rim(const BigoIsle *q, float cs, float sn) { float off; if (q->box_x > 0) { const float a = cs / q->box_x, b = sn / q->box_z; return 1.0f / sqrtf(sqrtf(a * a * a * a + b * b * b * b)); } return inland(q, q->x + cs, q->z + sn, &off) + 1.0f; }
 static float table(int (*f)(int), float d) { int k = (int)floorf(d); float a = cu(f(k)), b = cu(f(k + 1)); return a + (b - a) * (d - (float)k); }
 /* (see deal_park) */
 static int g_beach_kind; static int beach_of(int d) { return isle_beach_cu(g_beach_kind, d); }
 /* ---- the skate park -------- */
-static const float PARK_L = 155.0f, PARK_W = 65.0f;      /* half of the concrete: along z, along x */
+static const float PARK_L = 219.0f, PARK_W = 92.0f;      /* half of the concrete: along z, along x */
 static float pk(int k) { return cu(isle_park_at(k)); }
 /* how far outside of the concrete; 0 on it */
 static float off_park(const BigoIsle *q, float x, float z) { float dx = fabsf(x - q->skx) - PARK_W, dz = fabsf(z - q->skz) - PARK_L; dx = dx > 0 ? dx : 0; dz = dz > 0 ? dz : 0; return sqrtf(dx * dx + dz * dz); }
@@ -152,13 +157,13 @@ int bigo_isle_slab_y(const BigoIsle *q, float x, float z, float *y) {
 static void deal_park(const BigoCity *c, BigoIsle *q) {
     const BigoIsle *w = bigo_isle(c, 0, 0); if (!w) return; const BigoIsle home = *w; float off;
     q->h = city_hash(c->seed, 17, 19, 0x15E0u); q->id = q->h | 1u; q->is = 1; q->kind = BIGO_ISLE_PARK; q->r = (float)isle_radius_u(q->kind, 0); q->high = pk(8);
-    q->lobe_c[0] = -0.286f; q->reach = q->r * 1.286f + (float)isle_shelf_len_u(); q->gap_x = 1.0f;
+    q->box_x = pk(15); q->box_z = pk(16); q->reach = q->box_z * 1.03f + (float)isle_shelf_len_u(); q->gap_x = 1.0f;
     q->x = (float)c->coast * (float)c->pitch + (float)isle_park_out_u(); q->z = home.jz + (float)isle_park_aside_u();
     for (int k = 0; k < 40; k++) {      /* not on to the other one's beach */
-        int near_ = 0; for (int i = -12; i <= 12 && !near_; i++) { const float u = 0.083f * (float)i, z = q->z + q->r * 1.286f * u; near_ = inland(&home, q->x + q->r * 0.714f * sqrtf(fmaxf(1.0f - u * u, 0)) + 84.0f, z, &off) > 0.0f; } if (!near_) break; q->z += 6.0f;
+        int near_ = 0; for (int i = -12; i <= 12 && !near_; i++) { const float u = 0.083f * (float)i, z = q->z + q->box_z * u; near_ = inland(&home, q->x + q->box_x * sqrtf(sqrtf(fmaxf(1.0f - u * u * u * u, 0))) + 84.0f, z, &off) > 0.0f; } if (!near_) break; q->z += 6.0f;
     }
     q->skx = q->x + pk(1); q->skz = q->z + pk(2); q->sky = pk(0) + 0.25f; q->bowx = q->x + pk(3); q->bowz = q->z + pk(4);
-    q->pad[0].x = q->x - 78.0f; q->pad[0].z = q->z + 100.0f; q->pad[0].r = 5.0f; q->pad[0].y = pk(0); q->pads = 1;
+    q->pad[0].x = q->x - 117.0f; q->pad[0].z = q->z + 100.0f; q->pad[0].r = 5.0f; q->pad[0].y = pk(0); q->pads = 1;
 }
 static void deal(const BigoCity *c, BigoIsle *q, int a, int b) {
     memset(q, 0, sizeof *q); q->key = c->key; q->a = a; q->b = b;
@@ -174,6 +179,9 @@ static void deal(const BigoCity *c, BigoIsle *q, int a, int b) {
     q->reach = q->r * all + (float)isle_shelf_len_u();
     float g = (frac(h, 5) - 0.5f) * 3.6f; q->gap_x = cosf(g); q->gap_z = sinf(g);                                  /* never toward the city: you go round and find it */
     q->turn = q->kind == BIGO_ISLE_POST ? 0 : (int)(frac(h, 6) * 2.99f);      /* (what is at the back is never on the jetty's side: that would be 3; a post's gate looks at it) */
+    }
+    if (a == 0 && b == 1 && c->park) {      /* the next one along, where the park would lie on its beach: that much further off */
+        const BigoIsle p = *bigo_isle(c, -1, 0); float off; for (int k = 0; k < 40; k++) { int near_ = 0; for (int i = 0; i < 48 && !near_; i++) { const float e = TAU * (float)i / 48.0f, m = bigo_isle_rim(q, cosf(e), sinf(e)); near_ = inland(&p, q->x + cosf(e) * m, q->z + sinf(e) * m, &off) > -84.0f; } if (!near_) break; q->z += 6.0f; }
     }
     /* what is levelled */
     #define PAD(X, Z, R, UP) do { float px = (X), pz = (Z), py = wild(c, q, px, pz) + (UP); q->pad[q->pads].x = px; q->pad[q->pads].z = pz; q->pad[q->pads].r = (R); q->pad[q->pads].y = py; q->pads++; } while (0)
@@ -270,7 +278,7 @@ int bigo_isle_tree_at(const BigoCity *c, const BigoIsle *q, int k, float *x, flo
         int n = 13; float step = q->r * 2.1f / (float)n; if (k >= n * n) return 0;
         *x = q->x - q->r * 1.05f + ((float)(k % n) + 0.15f + 0.7f * frac(s, k * 3)) * step; *z = q->z - q->r * 1.05f + ((float)(k / n) + 0.15f + 0.7f * frac(s, k * 3 + 1)) * step;
         if (bump(c, *x, *z, 70.0f, 0x15E7u) > 0.52f) return 0;
-    } else { float e = TAU * frac(s, k * 3), d = q->r * sqrtf(frac(s, k * 3 + 1)) * 1.05f; *x = q->x + cosf(e) * d; *z = q->z + sinf(e) * d; }
+    } else { float e = TAU * frac(s, k * 3), d = q->r * sqrtf(frac(s, k * 3 + 1)) * 1.05f; *x = q->x + cosf(e) * d; *z = q->z + sinf(e) * d; if (q->box_x > 0) { const float m = bigo_isle_rim(q, cosf(e), sinf(e)) - 34.0f + 18.0f * frac(s, k * 3 + 1); *x = q->x + cosf(e) * m; *z = q->z + sinf(e) * m; } }
     float off, in = inland(q, *x, *z, &off); *h = city_hash(s, k, 3, 0x15E8u);
     if (q->kind == BIGO_ISLE_PARK && (in < 19.0f || in > 29.0f)) return 0; else if (q->kind != BIGO_ISLE_PARK)
     if (in < (q->kind == BIGO_ISLE_CAY || q->kind == BIGO_ISLE_HAVEN ? 24.0f : 32.0f) || taken(q, *x, *z, 5.0f) || by_path(q, *x, *z, 8.0f) || (*x - q->tx) * (*x - q->tx) + (*z - q->tz) * (*z - q->tz) < 12.0f * 12.0f) return 0;

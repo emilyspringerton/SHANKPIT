@@ -87,7 +87,7 @@ int isle_park_out_u(void) {
 }
 
 int isle_park_aside_u(void) {
-    return 340;
+    return 404;
 }
 
 int isle_park_at(int k __attribute__((unused))) {
@@ -98,13 +98,13 @@ int isle_park_at(int k __attribute__((unused))) {
     return 0;
     } else {
     if ((k == 2)) {
-    return -6800;
+    return -6600;
     } else {
     if ((k == 3)) {
-    return 2000;
+    return 3000;
     } else {
     if ((k == 4)) {
-    return 17000;
+    return 23600;
     } else {
     if ((k == 5)) {
     return 1900;
@@ -136,7 +136,15 @@ int isle_park_at(int k __attribute__((unused))) {
     if ((k == 14)) {
     return 360;
     } else {
+    if ((k == 15)) {
+    return 14500;
+    } else {
+    if ((k == 16)) {
+    return 34000;
+    } else {
     return 0;
+    }
+    }
     }
     }
     }

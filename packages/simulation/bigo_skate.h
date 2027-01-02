@@ -8,7 +8,8 @@
  *   HILLS     it runs down them and slows up them; off the end of a ramp you fly the way you were going
  *   OLLIE     the jump key, when you let go of it. Held, you wind up, and it is a higher one
  *   KICKFLIP  the jump key again in the air, or a click
- *   VERT      a wall that is a quarter of a circle (the park's). Up it, straight up into the air, round, and down it again. A foot down in the curve is a pump
+ *   SPIN      A and D in the air turn you and the board, as long as you hold them. Nothing else does. Half way round you land switch; across, and it is SKETCHY
+ *   VERT      a wall that is a quarter of a circle (the park's). Up it, straight up into the air, and down it again: backwards, unless you turned. W in the curve is a pump
  *   SWITCH    off a wall, or back down a bank, it does not roll backwards: you turn round and ride the other way, other foot first
  *   SLIDE     pull back while you steer, and it comes round across the way you go, like a car on its handbrake. Let go, and it goes where its nose points
  *   GRIND     come down along an edge. Any edge of anything: the slab's ledge and rail, the jetty, a bench, a wall in town
@@ -21,7 +22,7 @@
 #include "../world/bigo_city.h"
 
 enum { SKATE_ON_SAND = 0, SKATE_ON_GRASS, SKATE_ON_ROCK, SKATE_ON_PATH, SKATE_ON_HARD };
-enum { SKATE_OLLIE = 0, SKATE_KICKFLIP, SKATE_GRIND, SKATE_SKETCHY, SKATE_DOUBLE };      /* skate-word's numbers */
+enum { SKATE_OLLIE = 0, SKATE_KICKFLIP, SKATE_GRIND, SKATE_SKETCHY, SKATE_DOUBLE, SKATE_SPIN = 20 };      /* skate-word's numbers; a spin is its degrees, line_m */
 /* what has just happened, for the ears; the host sets heard back to 0 */
 enum { SKATE_HEARD_ON = 1, SKATE_HEARD_OFF = 2, SKATE_HEARD_PUSH = 4, SKATE_HEARD_POP = 8, SKATE_HEARD_FLIP = 16, SKATE_HEARD_CATCH = 32, SKATE_HEARD_LAND = 64, SKATE_HEARD_GRIND = 128, SKATE_HEARD_LEAVE = 256, SKATE_HEARD_BUMP = 512, SKATE_HEARD_SKETCHY = 1024, SKATE_HEARD_SLIDE = 2048 };
 #define SKATE_LINE 12
@@ -41,7 +42,7 @@ typedef struct {
     int sw, bumped;                            /* the other foot is in front; ticks since you ran into something, downwards */
     int vert, vair; float arc, along, va, vs, over, most, nose;      /* on wall vert - 1 (0: none), and over the top of it. How far round the curve (radians), along it; how fast, along and
                                                 * up; how high over the lip, and the most of that; where the nose points on it, degrees round from straight up, to the right */
-    float spin;                                /* which way round it turns up there */
+    float whirl, spun, fall; int skid;         /* in the air: how fast you turn, degrees a tick to the right, and how far round that was; how fast you came down; and it came down across the way it goes */
     int push, kick;                            /* ticks into a push (0: none); the foot is off the board */
     int flip, flipped;                         /* ticks into a kickflip (0: none); how many since you left the ground */
     int want_flip;                             /* the host: a click */
@@ -51,7 +52,7 @@ typedef struct {
     unsigned line_ms, done_ms; int done;       /* since when; and it has been landed (1), or nearly (2), then */
     int ollies, flips, grinds, best_cm;        /* kept: how often, and the longest grind, hundredths of a metre */
     int landed;                                /* for the mode: how many tricks that was; it sets it back to 0 */
-    int did;                                   /* bits: you have pushed, popped, flipped, ground, slid, pushed with the button. What is not done yet is still explained */
+    int did;                                   /* bits: you have pushed, popped, flipped, ground, slid, pushed with the button, spun. What is not done yet is still explained */
     int heard; unsigned on_ms;
 } BigoSkate;
 

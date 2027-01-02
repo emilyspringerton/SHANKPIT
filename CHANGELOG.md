@@ -1,3 +1,13 @@
+## 2027-01-02
+
+- feat(bigo): **more room in the skate park, spins that are yours, and momentum that adds up.** Founder, having ridden it: "too many ramps in too small an area double the size again keeping the number of ramps the same",
+  "can we make it so a and d rotate the board smooth rotation not snap", "it turns for you takes the fun out of it", "it doesnt feel like the momentum physics feel realistic".
+  - **Twice the concrete, 232 by 97 m, and the same ramps on it.** The island is longer; an island beside it that would touch it moves off.
+  - **A and D turn you in the air**, smoothly, for as long as you hold them, and nothing else does: on a vert wall nobody turns you any more. Half way round you land switch; too far across, and it is SKETCHY. It says 180, 360.
+  - **Momentum.** A ramp gave speed away for nothing and a landing took it: now speed is along the slope, a wall gives back what it took, and coming down on a slope is speed. Wider turns the faster you go, and they cost
+    a little. It rolls twice as long. Landing askew scrubs instead of snapping round.
+  - PARENA `bigo_skate_rules`, `bigo_isle_rules`; `docs2/specs/BIGO_SKATE.md`. Seen in the Linux client by script; not ridden by hand, no controller or phone tried.
+
 ## 2027-01-01
 
 - feat(bigo): **the skate park is four times as big, with real vert.** Founder, having ridden it: "the skate park is too small", "the ramps at the edge of the park need to be real vert ramps like a half pipe",

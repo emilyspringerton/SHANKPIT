@@ -23,6 +23,7 @@ typedef struct {
     unsigned key, id, h;               /* whose; its own number (never 0); a roll of its own */
     int a, b, ring, kind, is;          /* its cell; how far out; BIGO_ISLE_*; 0 = there is none in that cell */
     float x, z, r, high;               /* its middle, how far off the waterline is on the whole, how high it gets */
+    float box_x, box_z;                /* or, the park: no round at all, a rectangle with its corners off, half so wide and so long (0: round) */
     float lobe_c[4], lobe_s[4];        /* its outline: how far out each lobe is, and where */
     float reach;                       /* nothing of it is further from the middle, under water either */
     float gap_x, gap_z;                /* CRATER: which way the sea comes in */

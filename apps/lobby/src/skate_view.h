@@ -10,7 +10,7 @@ int skate_push_ms(void); int skate_kick_ms(void); int skate_flip_ticks(void); in
 #define SKATE_BIG 0.84f                  /* GF's is a shark's: this much of it */
 #define SKATE_DECK (0.1208f * SKATE_BIG * SKATE_M)      /* the top of it, over what it rolls on */
 
-static struct { float on, side, land, crouch, lean, up, look; int fp, forced, base_tp, in_air; unsigned land_ms, mouse_ms, roll_ms, grind_ms, ms; float cam_was, spare; int sw, vert; unsigned turn_ms; } g_skv;
+static struct { float on, side, land, crouch, lean, up, look; int fp, forced, base_tp, in_air; unsigned land_ms, mouse_ms, roll_ms, grind_ms, ms; float cam_was, spare; int sw, vert; unsigned turn_ms; int was_sw; float swing; } g_skv;
 static int skate_on(void) { return g_bigo_active && !g_tape.on && g_bigo.skate.on && app_state == STATE_GAME_LOCAL; }
 static int skate_view_on(void) { return g_skv.on > 0.0f; }
 static int skate_view_hides_you(void) { return g_skv.on > 0.0f && g_skv.fp && g_skv.on < 0.42f; }
@@ -24,7 +24,8 @@ static void skate_view_frame(PlayerState *p, float dt) {
     g_skv.fp = !p->third_person; g_skv.base_tp = p->third_person; g_skv.forced = 1; p->third_person = 1; if (!on) return;
     float by_hand = cam_yaw - g_skv.cam_was; while (by_hand > 180) by_hand -= 360; while (by_hand < -180) by_hand += 360; if (fabsf(by_hand) > 0.04f) g_skv.mouse_ms = now;
     if (now - g_skv.mouse_ms > 650u && (g_skv.fp || !g_cv.opt_follow) && !g_paused && !bigo_run_paused(&g_bigo)) {
-        float d = k->head - k->slip + (k->v < -0.15f && !k->grind ? 180.0f : 0.0f) - cam_yaw; while (d > 180) d -= 360; while (d < -180) d += 360;
+        /* (in the air he may turn as he likes: the eye stays behind the way you go) */
+        const int up = k->air > 2 && !k->grind && !k->vert && p->vx * p->vx + p->vz * p->vz > 0.01f; float d = (up ? atan2f(-p->vx, -p->vz) * 57.29578f : k->head - k->slip + (k->v < -0.15f && !k->grind ? 180.0f : 0.0f)) - cam_yaw; while (d > 180) d -= 360; while (d < -180) d += 360;
         if (k->sw != g_skv.sw || (g_skv.vert && !k->vert)) g_skv.turn_ms = now; g_skv.sw = k->sw; g_skv.vert = k->vert;      /* (he has turned round: so does the eye, and not at the speed he crawls off the wall) */
         const float rate = fmaxf(clamp01f(fabsf(k->v) * 1.6f + fabsf(k->steer) * 0.6f), now - g_skv.turn_ms < 1100u ? 0.9f : 0.0f); cam_yaw = norm_yaw_deg(cam_yaw + d * fminf(1.0f, dt * 3.4f * rate)); if (g_skv.fp) cam_pitch = skate_toward(cam_pitch, -6.0f, dt * 1.6f * rate);
     }
@@ -68,6 +69,9 @@ static void skate_pose(const PlayerState *p, float *pitch, float *flip, BigoBody
     const float low = k->vert ? (k->vair ? 1.9f : 1.6f - 0.9f * sinf(2.0f * k->arc)) + 0.6f * wind : k->wind && !air ? 1.0f + 1.15f * wind : k->slide ? 1.55f : g_skv.side > 0.3f ? 0.85f + 0.65f * sinf(3.14159f * sweep) : k->sketchy ? 1.5f : k->grind ? 1.25f : air ? (k->popped ? 1.15f : 0.8f) : p->in_fwd < -0.1f ? 1.3f : 0.55f + 0.35f * fast * (1.0f - g_skv.side); g_skv.crouch = skate_toward(g_skv.crouch, low + 1.1f * squash, dt * 14.0f);
     g_skv.up = skate_toward(g_skv.up, k->flip ? 0.62f : 0.0f, dt * 16.0f);
     b->drop = g_skv.crouch; b->splay = 14.0f * (1.0f - 0.55f * g_skv.side); *face = -72.0f + 42.0f * g_skv.side; b->turn = -*face * 0.82f - 14.0f * g_skv.lean;
+    /* on to the other foot: nothing of him jumps. His feet stay where they were and he looks over his other shoulder; the little that is left of it he shifts */
+    if (k->sw != g_skv.was_sw) { g_skv.was_sw = k->sw; g_skv.swing = 1.0f; }
+    g_skv.swing = skate_toward(g_skv.swing, 0.0f, dt * 9.0f); *face -= 36.0f * g_skv.swing; b->turn = b->turn * (1.0f - 2.0f * g_skv.swing);
     b->bend = 7.0f + 9.0f * (g_skv.crouch - 0.5f) + 13.0f * g_skv.side; b->bend += 11.0f * g_skv.side * sinf(3.14159f * sweep) + 15.0f * wind; b->roll = k->slide ? (k->slip > 0 ? 1.0f : -1.0f) * 13.0f * clamp01f(fabsf(k->slip) / 60.0f) + 1.5f * sinf(T * 31.0f) : k->sketchy ? 13.0f * sinf(T * 23.0f) * (float)k->sketchy / (float)skate_sketchy_ticks() : 1.5f * sinf(T * 2.1f);
     if (g_skv.side > 0.02f) {
         const float d = SKATE_DECK / HUMANOID_SIZE, ahead = kick < 0.20f ? 0.4f + 9.5f * kick : kick < 0.86f ? 2.3f - 5.7f * sweep : -3.4f + 9.0f * (kick - 0.86f), lift = kick < 0.20f ? 0.9f * sinf(3.14159f * kick / 0.20f) : kick < 0.86f ? 0.0f : 1.5f * clamp01f((kick - 0.86f) / 0.2f);
@@ -137,7 +141,7 @@ static void skate_hud(const PlayerState *p, int touch) {
     if (how) { const float z = gh_fit(b, how == 2 ? 3.0f : 2.6f, 760), w = gh_text_w(b, z); gh_rect(640 - w * 0.5f - 14, 592, w + 28, 38, 0.06f, 0.05f, 0.04f, 0.50f * fade); gh_text(b, 640 - w * 0.5f, 604, z, how == 3 ? 0.95f : how == 2 ? 1.0f : 0.98f, how == 3 ? 0.45f : how == 2 ? 0.80f : 0.95f, how == 3 ? 0.35f : how == 2 ? 0.38f : 0.88f); }
     if (!touch) {      /* what you have not done yet, and how to get off it */
         const int pad = pad_menu_kind() != 0; CovHint h[3]; int n = 0;
-        if (!(k->did & 1)) h[n++] = (CovHint){ pad ? "STICK" : "W", skate_hint(0) }; else if (!(k->did & 32)) h[n++] = (CovHint){ pad ? pad_sign(2) : "CLICK", skate_hint(5) }; else if (!(k->did & 2)) h[n++] = (CovHint){ pad ? pad_sign(0) : "SPACE", skate_hint(1) }; else if (!(k->did & 4)) h[n++] = (CovHint){ pad ? pad_sign(0) : "SPACE", skate_hint(2) }; else if (!(k->did & 8)) h[n++] = (CovHint){ pad ? "STICK" : "A D", skate_hint(3) }; else if (!(k->did & 16)) h[n++] = (CovHint){ pad ? "STICK" : "S + A D", skate_hint(4) };
+        if (!(k->did & 1)) h[n++] = (CovHint){ pad ? "STICK" : "W", skate_hint(0) }; else if (!(k->did & 32)) h[n++] = (CovHint){ pad ? pad_sign(2) : "CLICK", skate_hint(5) }; else if (!(k->did & 2)) h[n++] = (CovHint){ pad ? pad_sign(0) : "SPACE", skate_hint(1) }; else if (!(k->did & 4)) h[n++] = (CovHint){ pad ? pad_sign(0) : "SPACE", skate_hint(2) }; else if (!(k->did & 8)) h[n++] = (CovHint){ pad ? "STICK" : "A D", skate_hint(3) }; else if (!(k->did & 64)) h[n++] = (CovHint){ pad ? "STICK" : "A D", skate_hint(6) }; else if (!(k->did & 16)) h[n++] = (CovHint){ pad ? "STICK" : "S + A D", skate_hint(4) };
         if (n) { h[n++] = (CovHint){ pad ? pad_sign(10) : "H", "STEP OFF" }; cov_hints(h, n, g_bigo.isles.at && SDL_GetTicks() - g_bigo.isles.at_ms < 3500u ? 505.0f : 560.0f); }
     }
     gh_end();

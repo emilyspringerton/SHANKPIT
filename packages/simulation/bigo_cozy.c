@@ -242,7 +242,7 @@ static void load(BigoCozy *c, BigoSkate *k, const char *t, int *min, int *weathe
         else if (sscanf(p, "folk %d %d %d %d %d %d", &a, &b, &d, &e, &f, &g) == 6) { if (a >= 0 && a < SNUG_FOLK) { c->hearts[a] = clampi(b, 0, 9999); c->met[a] = d != 0; c->want[a] = clampi(e, 0, SNUG_GOODS - 1); c->want_n[a] = clampi(f, 1, 99); c->want_done[a] = g != 0; } }
         else if (sscanf(p, "order %d %d %d %d %d %d", &a, &b, &d, &e, &f, &g) == 6) { if (a >= 0 && a < SNUG_ORDERS && b >= 0 && b < SNUG_GOODS) c->order[a] = (SnugOrder){ b, clampi(d, 1, 99), clampi(e, 0, 9), clampi(f, -9, 9), clampi(g, 0, 99999) }; }
         else if (sscanf(p, "bed %d %d %d %d", &a, &b, &d, &e) == 4) { if (a >= 0 && a < SNUG_BEDS) { c->bed[a].crop = clampi(b, 0, snug_crops()); c->bed[a].nights = clampi(d, 0, 99); c->bed[a].wet = e != 0; } }
-        else if (sscanf(p, "skate %d %d %d %d %d", &a, &b, &d, &e, &f) == 5) { k->ollies = clampi(a, 0, 9999999); k->flips = clampi(b, 0, 9999999); k->grinds = clampi(d, 0, 9999999); k->best_cm = clampi(e, 0, 9999999); k->did = f & 63; }
+        else if (sscanf(p, "skate %d %d %d %d %d", &a, &b, &d, &e, &f) == 5) { k->ollies = clampi(a, 0, 9999999); k->flips = clampi(b, 0, 9999999); k->grinds = clampi(d, 0, 9999999); k->best_cm = clampi(e, 0, 9999999); k->did = f & 127; }
         else if (sscanf(p, "dug %u", &u) == 1) { if (c->dug_n < 16) c->dug[c->dug_n++] = u; }
         else if (sscanf(p, "used %u %d", &u, &a) == 2 && c->used_n < SNUG_USED_MAX) { c->used[c->used_n].id = u; c->used[c->used_n++].n = clampi(a, 1, 99); }
     }
