@@ -7278,7 +7278,7 @@ static const char *lobby_menu_label(int idx) {
         }
         return "";
     }
-    if (menu_play_only() && !ui_use_server) return idx == 0 ? tr("STORY") : idx == 1 ? tr("ARCADE") : idx == 2 ? "SNUGPIT" : idx == 3 ? tr("RUNS") : idx == 4 ? tr(g_story_sure ? "SURE? PRESS AGAIN" : "NEW STORY") : "";
+    if (menu_play_only() && !ui_use_server) return idx == 0 ? tr("STORY") : idx == 1 ? tr("ARCADE") : idx == 2 ? "COZYTOWN" : idx == 3 ? tr("RUNS") : idx == 4 ? tr(g_story_sure ? "SURE? PRESS AGAIN" : "NEW STORY") : "";
     if (idx == last_idx) {
         return "CUSTOMIZE";
     }
@@ -21833,8 +21833,8 @@ int main(int argc, char* argv[]) {
             cli_no_level = 1; /* T0: boot without loading BRAWLPIT at all (Shift+M still loads it) */
         } else if(strcmp(argv[i], "--story-city") == 0) {
             cli_start_bigo = 2; /* straight into STORY, the open city */
-        } else if(strcmp(argv[i], "--snugpit") == 0) {
-            cli_start_bigo = 3; /* straight into SNUGPIT, the cozy one */
+        } else if(strcmp(argv[i], "--cozytown") == 0 || strcmp(argv[i], "--snugpit") == 0) {
+            cli_start_bigo = 3; /* straight into COZYTOWN (SNUGPIT until 2027-01-02) */
         } else if(strcmp(argv[i], "--bigo") == 0) {
             cli_start_bigo = 1; /* straight into a BIG_O run (the CONSTRUCT machine's equivalent); SHANKPIT_BIGO_SEED fixes the city */
         } else if(strcmp(argv[i], "--apoc") == 0) {
@@ -23763,7 +23763,7 @@ int main(int argc, char* argv[]) {
             if (!autopilot_frame()) running = 0;
             SDL_GL_SwapWindow(win);
         }
-        bigo_music_frame(g_bigo_active && app_state == STATE_GAME_LOCAL ? &g_bigo : NULL);   /* GFD's Meadow, then Zombie Night */
+        bigo_music_frame(g_bigo_active && app_state == STATE_GAME_LOCAL ? &g_bigo : NULL, day_night_clock_minute_of_day(&local_state.story_clock) / 60, g_bigo_active && app_state == STATE_GAME_LOCAL ? bigo_cozy_near(&g_bigo, &g_bigo_city, &local_state.players[0], SDL_GetTicks()) : 0);   /* GFD's Meadow, then Zombie Night */
     }
     bigo_tape_stop(&g_bigo, BIGO_TAPE_LEFT); bigo_tape_close();
     level_shell_shutdown();

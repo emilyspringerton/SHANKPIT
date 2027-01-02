@@ -319,9 +319,18 @@ static void folk(void) {
     g_awake = 0;
 }
 
+/* what you are about, for the music (bigo_cozy_near) */
+static void near_what(void) {
+    begin(NULL); float x, y, z; const BigoIsle q = Z.home; for (int i = 0; i < SNUG_FOLK; i++) { Z.folk[i].x = q.x + 400; Z.folk[i].z = q.z; } Z.words_until = 0; Z.shop = Z.work = 0;
+    #define NEAR(want, ...) do { const int is = bigo_cozy_near(&R, &C, ME, t); CHECK(is == (want), "%d, not %d: %s", is, want, __VA_ARGS__); } while (0)
+    bigo_cozy_bed(&q, 5, &x, &y, &z); put(x, y, z, q.x, q.z); NEAR(1, "in the garden"); bigo_cozy_spot(&q, SNUG_SPOT_BED, &x, &y, &z); put(x, y, z, q.x, q.z); NEAR(2, "at home");
+    bigo_cozy_spot(&q, SNUG_SPOT_ORDERS, &x, &y, &z); put(x, y, z, q.x, q.z); NEAR(0, "on the beach"); R.phase = BIGO_PHASE_SNUG; Z.menu = SNUG_MENU_ORDERS; NEAR(3, "at the orders"); Z.menu = SNUG_MENU_BAG; NEAR(0, "looking in the bag"); R.phase = BIGO_PHASE_PLAY; Z.menu = 0;
+    for (int i = 0; i < 2; i++) { Z.folk[i].x = ME->x + 4; Z.folk[i].z = ME->z; } NEAR(4, "with two of them"); Z.folk[1].x = q.x + 400; NEAR(0, "with one who says nothing"); Z.speaker = 1; Z.words_until = t + 4000; NEAR(4, "talking"); Z.words_until = 0;
+    put(q.x, 0, q.z + q.reach + 40, q.x, q.z); NEAR(5, "out at sea"); ME->x = (float)(C.coast * C.pitch) - 60; NEAR(6, "in the town"); Z.on = 0; NEAR(0, "not in COZYTOWN at all"); Z.on = 1;
+}
 int main(int argc, char **argv) {
     int part = 0; for (int k = 1; k < argc; k++) if (!strcmp(argv[k], "say")) g_say = 1; else part = atoi(argv[k]);
-    if (!part || part == 1) { rules(); once(); bench(); }
+    if (!part || part == 1) { rules(); once(); bench(); near_what(); }
     if (!part || part == 2) { int built = weeks(42, 1); CHECK(built == SNUG_PROJECTS, "six weeks and the village has %d of %d", built, SNUG_PROJECTS); kept(); int second = weeks(5, 2); CHECK(second <= 3, "everything in five days (%d)", second); }
     if (!part || part == 3) gentle();
     if (!part || part == 4) folk();

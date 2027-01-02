@@ -334,6 +334,18 @@ static void open_menu(BigoRun *r, int menu) {
     if (menu == SNUG_MENU_BENCH) { static const int AT[4] = { SNUG_WOODWORK, SNUG_SMITHING, SNUG_CLOTH, SNUG_JEWELLERY }; for (int k = 0; k < 4; k++) if (snug_day_craft(c->day) == AT[k]) c->page = k; }      /* today's first */
 }
 void bigo_cozy_close(BigoRun *r, unsigned now) { if (r->phase != BIGO_PHASE_SNUG) return; r->phase = BIGO_PHASE_PLAY; r->cozy.menu = 0; r->last_tick_ms = now; r->cozy.keep = 1; }
+int bigo_cozy_near(const BigoRun *r, const BigoCity *city, const PlayerState *h, unsigned now) {
+    const BigoCozy *c = &r->cozy; if (!c->on || !c->has_home) return 0;
+    const BigoIsle *q = &c->home; float x, z, y;
+    if (c->shop || c->work || (r->phase == BIGO_PHASE_SNUG && c->menu != SNUG_MENU_BAG)) return 3;
+    if (city && city->coast && h->x < (float)city->coast * (float)city->pitch) return 6;
+    if (len(h->x - q->x, h->z - q->z) > q->reach || h->swims == 2 || c->line) return 5;
+    if (c->speaker && c->speaker <= SNUG_FOLK && now < c->words_until && len(h->x - c->folk[c->speaker - 1].x, h->z - c->folk[c->speaker - 1].z) < 12.0f) return 4;
+    bigo_cozy_spot(q, SNUG_SPOT_BED, &x, &y, &z); if (len(h->x - x, h->z - z) < 13.0f) return 2;
+    bigo_cozy_bed(q, 1, &x, &y, &z); if (len(h->x - x, h->z - z) < 16.0f) return 1;
+    int some = 0; for (int i = 0; i < SNUG_FOLK; i++) some += len(h->x - c->folk[i].x, h->z - c->folk[i].z) < 12.0f;
+    return some > 1 ? 4 : 0;
+}
 void bigo_cozy_bag(BigoRun *r, unsigned now) { if (r->phase == BIGO_PHASE_SNUG) bigo_cozy_close(r, now); else if (r->phase == BIGO_PHASE_PLAY && !r->cozy.asleep_ms) open_menu(r, SNUG_MENU_BAG); }
 
 static void begin(BigoCozy *c, const PlayerState *h, int what, int k, int ms, unsigned now) { c->work = what; c->work_k = k; c->work_ms = now ? now : 1u; c->work_until = now + (unsigned)ms; c->work_x = h->x; c->work_z = h->z; }

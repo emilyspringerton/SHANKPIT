@@ -11,7 +11,8 @@
 #include <stdint.h>
 #include "../../../packages/simulation/bigo_run.h"
 /* every frame; r = the run on screen, NULL when there is none (the music stops) */
-void bigo_music_frame(const BigoRun *r);
+/* hour and near_: only COZYTOWN asks (bigo_cozy_near): its seven pieces go by what you are about (packages/audio/cozy_music.h) */
+void bigo_music_frame(const BigoRun *r, int hour, int near_);
 void bigo_music_again(void);       /* from the start of the right one: a recorded run has been put somewhere else */
 int  bigo_music_track(void);      /* what plays: 0 nothing, 2 Meadow, 6 Zombie Night */
 /* the beat you are hearing now: 1, how long one is, and how long since the track's first, both ms. 0: no music */

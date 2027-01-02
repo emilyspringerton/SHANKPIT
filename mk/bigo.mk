@@ -411,3 +411,19 @@ CAMPUS_LIFE_SRC = packages/simulation/bigo_campus_life_test.c $(filter-out packa
 test-bigo-campus-life: | $(BIN_DIR)
 	$(CC) -O2 -g -w $(INCLUDES) $(CAMPUS_LIFE_SRC) -o $(BIN_DIR)/bigo_campus_life_test $(LIBS_M)
 	./$(BIN_DIR)/bigo_campus_life_test > $(BIN_DIR)/bigo_campus_life_test.out; s=$$?; grep -v '^\[' $(BIN_DIR)/bigo_campus_life_test.out; exit $$s
+
+# COZYTOWN's soundtrack (packages/audio/cozy_music.c; the scores, the band and the sound are PARENA's cozy_music.prn): bars, harmony, tuning, loudness, and which is played when
+COZY_MUSIC_SRC = packages/audio/cozy_music.c packages/audio/cozy_music_rules.c
+.PHONY: test-cozy-music regen-cozy-music check-cozy-music-rules cozy-album
+test-cozy-music: | $(BIN_DIR)
+	$(CC) -O2 -g -fsanitize=address,undefined -w $(INCLUDES) packages/audio/cozy_music_test.c $(COZY_MUSIC_SRC) -o $(BIN_DIR)/cozy_music_test $(LIBS_M)
+	./$(BIN_DIR)/cozy_music_test
+regen-cozy-music:
+	scripts/gen_cozy_music.sh
+check-cozy-music-rules:
+	scripts/gen_cozy_music.sh /tmp/cozy_music_rules.regen.c
+	cmp /tmp/cozy_music_rules.regen.c packages/audio/cozy_music_rules.c
+# the seven of them as WAV files, 48 kHz, to listen to or to put under a film: make cozy-album OUT=dir
+cozy-album: | $(BIN_DIR)
+	$(CC) -O2 -w $(INCLUDES) packages/audio/cozy_album.c $(COZY_MUSIC_SRC) -o $(BIN_DIR)/cozy_album $(LIBS_M)
+	mkdir -p $(or $(OUT),cozy_album) && ./$(BIN_DIR)/cozy_album $(or $(OUT),cozy_album)

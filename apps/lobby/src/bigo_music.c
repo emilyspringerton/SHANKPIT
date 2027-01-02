@@ -4,10 +4,28 @@
 #include <SDL2/SDL.h>
 #include "game_clock.h"
 #include <stdlib.h>
+#include <string.h>
 #include <math.h>
+#include "../../../packages/audio/cozy_music.h"
+
+/* ---- COZYTOWN has its own (packages/audio/cozy_music.c): seven pieces, and what you are about says which. Plain C, so wherever the game is ----------------- */
+#define COZY_RATE 22050
+static CozyDj cozy_dj; static int cozy_plays;
+static void cozy_music_off(void) { if (cozy_plays) { cozy_plays = 0; cozy_music_fade(0.01f); static float b[2 * 1024]; while (cozy_music_render(b, 1024) > 0) { } memset(&cozy_dj, 0, sizeof cozy_dj); audio_stream_stop(); } }
+static void cozy_music_on(const BigoRun *r, int hour, int near_) {
+    static int volume = -1; static float b[2 * 1024]; if (volume < 0) { const char *v = getenv("SHANKPIT_MUSIC"); volume = v && *v ? atoi(v) : cozy_music_volume(); } if (volume <= 0) return;
+    if (!cozy_plays) { cozy_plays = 1; memset(&cozy_dj, 0, sizeof cozy_dj); }
+    const char *only = getenv("SHANKPIT_COZY_MUSIC"); const unsigned now = SDL_GetTicks();      /* =1..7: that one, over and over (to listen to) */
+    int what = only && atoi(only) > 0 ? (cozy_music_piece() ? 0 : atoi(only)) : cozy_music_dj(&cozy_dj, hour, near_, r->cozy.day <= 1, now);
+    if (what < 0) cozy_music_fade(4.0f); else if (what > 0 && cozy_music_start(what, COZY_RATE)) SDL_Log("COZYTOWN: %s", cozy_music_title(what));
+    for (int k = 0; k < 24; k++) {      /* a quarter of a second ahead: a slow frame must not be heard */
+        const int q = audio_stream_queued(); if (q < 0 || q >= 5500) return; const int n = cozy_music_render(b, 1024); if (n <= 0) return;
+        const float g = (float)volume * 0.016f; for (int i = 0; i < n * 2; i++) b[i] *= g; if (audio_stream_push_f32(b, n, COZY_RATE) <= 0) return;
+    }
+}
 
 #ifndef KIKORYU_MUSIC   /* no object for this target: the game is as it was, without music */
-void bigo_music_frame(const BigoRun *r) { (void)r; }
+void bigo_music_frame(const BigoRun *r, int hour, int near_) { if (r && r->cozy.on) cozy_music_on(r, hour, near_); else cozy_music_off(); }
 int  bigo_music_track(void) { return 0; }
 int  bigo_music_cabinet(int track, int near_, int percent, int16_t *lr, int frames) { (void)track; (void)near_; (void)percent; (void)lr; (void)frames; return 0; }
 void bigo_music_again(void) { }
@@ -74,8 +92,10 @@ int bigo_music_cabinet(int track, int near_, int percent, int16_t *lr, int frame
     return 1;
 }
 
-void bigo_music_frame(const BigoRun *r) {
-    if (cabinet) return;
+void bigo_music_frame(const BigoRun *r, int hour, int near_) {
+    if (cabinet) { cozy_music_off(); return; }
+    if (r && r->cozy.on) { if (on) { on = 0; audio_stream_stop(); } cozy_music_on(r, hour, near_); return; }
+    cozy_music_off();
     if (!r) {
         if (on) { on = 0; audio_stream_stop(); }
         return;

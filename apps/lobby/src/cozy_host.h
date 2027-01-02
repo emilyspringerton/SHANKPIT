@@ -38,7 +38,7 @@ static int cozy_begin(unsigned now_ms) {
         if (eh) day_night_clock_tick(&local_state.story_clock, ((atoi(eh) * 60 - day_night_clock_minute_of_day(&local_state.story_clock)) % 1440 + 1440) % 1440);
     }
     hero->current_weapon = wpn_req = WPN_KNIFE; cam_yaw = norm_yaw_deg(hero->yaw); cam_pitch = 0.0f; g_cozy_kept = 0;
-    SDL_Log("SNUGPIT: day %d, $%d, %d projects, home at %.0f %.0f %.0f, %s", g_bigo.cozy.day, g_bigo.cozy.money, g_bigo.cozy.built, hero->x, hero->y, hero->z, m > 0 ? "going on" : "a new one");
+    SDL_Log("COZYTOWN: day %d, $%d, %d projects, home at %.0f %.0f %.0f, %s", g_bigo.cozy.day, g_bigo.cozy.money, g_bigo.cozy.built, hero->x, hero->y, hero->z, m > 0 ? "going on" : "a new one");
     return 1;
 }
 /* once a frame, after the run's own */

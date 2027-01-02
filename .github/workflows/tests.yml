@@ -181,6 +181,9 @@ jobs:
           make test-bigo-raptors
           make test-bigo-cozy
           # SNUGPIT's skateboard: rolling, hills, the ollie, the kickflip, a grind on every edge, random keys, and walking as it was (ASan+UBSan)
+          make check-cozy-music-rules
+          # COZYTOWN's soundtrack: bars, harmony, tuning, loudness, and which piece plays when (ASan+UBSan)
+          make test-cozy-music
           make check-bigo-skate-rules
           make test-bigo-skate
           # the scientists' tigersharks: whose they are, how one fights, in the sea, up the beach, and THE CRATER (ASan+UBSan)

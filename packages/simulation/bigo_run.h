@@ -326,7 +326,7 @@ typedef struct BigoRun {
     BigoSea sea;                               /* the water, if this city has any (bigo_sea.h) */
     BigoIsles isles;                           /* the island you are on, and what is buried (bigo_treasure.h) */
     BigoStory story;                           /* STORY (bigo_story.h); .on is 0 in ARCADE */
-    BigoCozy cozy;                             /* SNUGPIT (bigo_cozy.h); .on is 0 in both */
+    BigoCozy cozy;                             /* COZYTOWN, SNUGPIT until 2027-01-02 (bigo_cozy.h); .on is 0 in both */
     BigoSkate skate;                           /* and its skateboard (bigo_skate.h) */
 } BigoRun;
 /* how far the run has got, which is how hard it is */
@@ -504,6 +504,7 @@ int  bigo_cozy_use(BigoRun *r, ServerState *s, unsigned now_ms);                
 int  bigo_cozy_kind(BigoRun *r, ServerState *s, unsigned now_ms);                                  /* Q */
 int  bigo_cozy_choose(BigoRun *r, const PlayerState *you, int k, unsigned now_ms);                 /* 1, 2, 3 while a neighbour talks to you (k 0..2): 1 if there was such a thing to say */
 void bigo_cozy_dug(BigoRun *r, unsigned now_ms);                                                   /* by bigo_treasure.c: you have dug it out */
+int  bigo_cozy_near(const BigoRun *r, const BigoCity *city, const PlayerState *hero, unsigned now_ms); /* what you are about, for the music: 0 nothing in particular 1 the garden 2 your own door 3 work 4 somebody 5 the sea, or another island 6 the town (cozy_music.h, COZY_NEAR_*) */
 void bigo_cozy_bag(BigoRun *r, unsigned now_ms);                                                   /* B: opens it, or closes what is open */
 void bigo_cozy_close(BigoRun *r, unsigned now_ms);
 void bigo_cozy_move(BigoRun *r, int by, int page);                                                 /* up and down the lines, from page to page */

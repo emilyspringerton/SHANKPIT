@@ -138,7 +138,7 @@ fighter select, plus PARENA's per-slot behaviour test). Quest 13 is repeatable (
 fighter). Seen in the real client under Xvfb; not played on Windows itself.
 
 ## Boot behaviour (2026-10-16, 2026-11-08, 2026-12-21)
-**`./bin/shank_lobby` boots onto a bare menu: STORY** (since 2026-12-24), the open city; **ARCADE** (PLAY until then), a BIG_O run; **SNUGPIT** (since 2026-12-28), the cozy one; **RUNS**,
+**`./bin/shank_lobby` boots onto a bare menu: STORY** (since 2026-12-24), the open city; **ARCADE** (PLAY until then), a BIG_O run; **COZYTOWN** (SNUGPIT at first; since 2026-12-28), the cozy one; **RUNS**,
 the runs you have played, to watch again; once there is a saved story **NEW STORY**, which asks before it starts over; and the languages
 (it began on 2026-12-21 with "just have 1 button for now play thats all we need just play"). Click one, or the arrow keys and Enter. Esc on the run's death screen comes
 back to it. SETTINGS is a button on it since 2026-12-25. The old menu (QUEUE / STORY / TRAINING / CONSTRUCT, CUSTOMIZE, the LOGIN / APPS corner buttons)
@@ -231,10 +231,10 @@ The same engine, city and fighting as ARCADE below, without the run: no draft, n
   `bin/shank_lobby --story-city` goes straight in.
   To look at things: `SHANKPIT_STORY_FRESH=1`, `SHANKPIT_STORY_CASH=dollars`, `SHANKPIT_STORY_HEAT=points`, `SHANKPIT_START_POS=x,y,z,yaw`.
 
-## SNUGPIT: the cozy one (2026-12-28)
+## COZYTOWN: the cozy one (2026-12-28, SNUGPIT until 2027-01-02)
 
 Founder: "adding COZYPIT or whatever its called to shankpit native", "taken to the next level with like gatherable trade goods and crafting".
-The haven isle off STORY's city with five neighbours, a garden and nobody bad on it. Press **SNUGPIT** on the menu, or `bin/shank_lobby --snugpit`.
+The haven isle off STORY's city with five neighbours, a garden and nobody bad on it. Press **COZYTOWN** on the menu, or `bin/shank_lobby --cozytown`.
 
 - 84 goods: 33 to gather, mine, fish and grow, 51 to make, in ten trades that you get better at. Sell them, send them off on orders, give them away.
 - Six things to build with the neighbours, from a string of lanterns to a balloon. Nothing can be lost and nobody can be hurt.
@@ -243,6 +243,8 @@ The haven isle off STORY's city with five neighbours, a garden and nobody bad on
 - **A skateboard** (since 2027-01-01): H gets you on it. W pushes along, a click (a controller's X) pushes hard, SPACE ollies (hold it to wind up), SPACE again in the air is a kickflip, A and D in the air spin you, S in a turn is a power slide, and coming down along an
   edge is a grind. There is a **skate park island** in the strait, with 232 m of concrete, real vert walls all round it, a half pipe, and a bowl made of ground (it is in ARCADE and STORY too, without the board). Real physics, three tricks, no score. `packages/simulation/bigo_skate.c`, `make test-bigo-skate`, `docs2/specs/BIGO_SKATE.md`. Seen in the Linux client
   by script; nobody has played it by hand or listened to it yet.
+- **A soundtrack of its own** (2027-01-02): seven pieces, for the town, the pirate island you wash up on, a house of your own, work, friends, the garden and the night; what you are about says which
+  plays. Scores and instruments are PARENA (`cozy_music.prn`), there are no recordings. `make cozy-album OUT=dir` writes them as WAV, `make test-cozy-music`. Checked by measuring, not yet by ear.
 - E does what the prompt says, Q the other thing, B the bag. Saved in `var/bigo_cozy.txt`.
 - The game from GF's `cozy` branch and GoblinFoxDragon's trades, on ARCADE's own `bigo_run_tick`: `packages/simulation/bigo_cozy.c`,
   `apps/lobby/src/bigo_cozy_draw.c`, `cozy_host.h`; numbers in PARENA `bigo_cozy_rules.prn`; `make test-bigo-cozy`. All of it: `docs2/specs/BIGO_COZY.md`.
@@ -681,7 +683,7 @@ their key (`witness_ai_set_bugs_unleashed`), and they hear the loud pack from 16
   (`docs2/specs/BIGO_BLACK_DUCK.md`, which spoils it): the day after THE BLACK CASE somebody at PLANK LEGAL wants a word, and then noodles, and you are driving. What
   he wants after that the game does not explain. What you carry is in CARGO on your phone (P, or its icon on a tablet). `make test-bigo-counsel`.
 - **Clothes:** WARDROBE on the phone (P) has five things for THE BIG O to wear: his own violet coat, a civilian suit, a lab smock, janitor's overalls and field gear. You see him turn round in
-  each before you put it on; after that he has it on in ARCADE, STORY and SNUGPIT, seen from outside, on his sleeves when you look through his eyes, in the replay of the run, and the next time you
+  each before you put it on; after that he has it on in ARCADE, STORY and COZYTOWN, seen from outside, on his sleeves when you look through his eyes, in the replay of the run, and the next time you
   play. Another skin from the SKINS menu goes over all of it.
   **They do something** (`packages/simulation/bigo_clothes.c`): The Men look for the clothes they saw. Two seconds out of their sight and into something they have not seen you in today, and they have
   lost you; if they see you change, or know those too, nothing comes of it, and they remember until tomorrow. In a smock or overalls the university takes you for staff: a stack out of the vault that

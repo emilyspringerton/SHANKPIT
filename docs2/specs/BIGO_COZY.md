@@ -1,4 +1,9 @@
-# SNUGPIT: the cozy mode of BIG_O's city
+# COZYTOWN: the cozy mode of BIG_O's city (SNUGPIT until 2027-01-02)
+
+2027-01-02. Founder: "CozyTown thats what I want to call it I want it to be cozy town where you start on a pirate iland and just live your life in the cozy town you can buy a house
+or a condo or whatever, get a job, make friends, have a garden, live your life; make that the inspiration for the soundtrack first and then we will build towards it", and "after that we have to
+ensure there is an economy and then we will work on adding more cozy town citizens". **The order, then: 1 the soundtrack (done), 2 an economy, 3 more citizens.** The menu says COZYTOWN and `--cozytown`
+starts it. Below, and in the code, it is still SNUGPIT; saves are the same.
 
 2026-12-28. Founder: "adding COZYPIT or whatever its called to shankpit native", then "cozy branch is the right thing its just a starting point
 and needs to be taken to the next level with like gatherable trade goods and crafting etc you can copy a lot of that from GFD GoblinFoxDragon but
@@ -60,6 +65,25 @@ They hesitate, turn a little too far, stop on the way, change their minds, stare
 the hour, your bag and what has happened: ask for news, tell some, give something, lend a hand, hum, dance, hug, speak well of somebody, come along.
 **Overheard:** what they say to each other stands at the top left if you are near. **B, NEIGHBOURS:** how fond of you each is, what he is doing, mad about and humming.
 
+## Its music (2027-01-02)
+
+Seven pieces, written for it, one life in order. Each has the same three notes in it (mi, re, and sol below: "co-zy town"), in its own key and time.
+
+| | Piece | You hear it | |
+|---|---|---|---|
+| 1 | COZY TOWN | in the town, and by day when nothing else is going on | C, 98, ukulele, felt piano, clarinet |
+| 2 | WASHED ASHORE | your first day; at sea, and on other islands | D mixolydian, 6/8, whistle, concertina, frame drum |
+| 3 | KEYS TO THE PLACE | at your own door | F, a waltz, music box, piano, cello |
+| 4 | CLOCKING IN | at the bench, the pot, the counter, the orders, in a shop | G, 122, swung, clarinet, marimba, woodblock |
+| 5 | PULL UP A CHAIR | with a neighbour who talks or two who do not, and in the evening | D, bossa, concertina, nylon guitar |
+| 6 | TOMATOES BY JUNE | in the garden | A, 84, flute, kalimba |
+| 7 | LAMPS ALONG THE HARBOUR | from 21:00 to 05:00 | B flat, 66: the first one again, slowly |
+
+Nothing is cut short because you walked past something: you must have been there 10 seconds and the piece have played 70. Then it goes out softly. Between two there are 14 seconds of sea, and never the same one twice
+running. No recordings: the scores, the arrangements, the thirteen instruments and the sound of each are PARENA's `stdlib/shankpit/cozy_music.prn` on `stdlib/media/acoustic.prn`; `packages/audio/cozy_music.c` plays
+them (about 1% of a core), `bigo_cozy_near` says what you are about. `SHANKPIT_MUSIC=0..100` is the volume, `SHANKPIT_COZY_MUSIC=1..7` plays one over and over. `make cozy-album OUT=dir` writes all seven as WAV;
+CUTFORGE, the video editor, has them under its Music button. `make test-cozy-music`: bars, harmony, tuning, loudness, clicks, and nine hours of wandering about.
+
 ## Keys
 
 
@@ -103,4 +127,4 @@ three set, nothing is written over your saved game.
 - English only. The words are not in the language files.
 - On touch the prompt, the slots and the menus answer a finger in the code; not tried on a phone. With a mouse the menus are keys only.
 - One player. Its days are not recorded under RUNS.
-- Sounds are plain tones, and there is no music of its own.
+- Sounds are plain tones. The music was made and checked by measuring it (tuning, harmony, balance), **not by ear**.

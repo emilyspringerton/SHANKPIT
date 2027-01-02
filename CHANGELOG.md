@@ -1,5 +1,11 @@
 ## 2027-01-02
 
+- feat(cozytown): **SNUGPIT is COZYTOWN now, and has a soundtrack of its own: seven pieces.** Founder: "can we compose like 7 new cozy town soundtrack pieces", "where you start on a pirate iland and just live your
+  life in the cozy town you can buy a house or a condo or whatever, get a job, make friends, have a garden". COZY TOWN, WASHED ASHORE, KEYS TO THE PLACE, CLOCKING IN, PULL UP A CHAIR, TOMATOES BY JUNE, LAMPS ALONG
+  THE HARBOUR.
+  - **What you are about says which plays**: your first day, the garden, your own door, work, friends, the sea, the town, the night. It had ARCADE's Meadow before.
+  - **No recordings**: PARENA `cozy_music.prn` has the scores, the band (piano, guitar, ukulele, concertina, whistle, clarinet, strings, kalimba, music box, bass, marimba, flute, cello) and how each sounds. 1% of a core.
+  - The menu says COZYTOWN; `--cozytown` starts it, `--snugpit` still does; saves go on. `make test-cozy-music`, `make cozy-album`, `docs2/specs/BIGO_COZY.md`. Measured, not listened to; the game seen to start the right one on Linux.
 - feat(bigo): **more room in the skate park, spins that are yours, and momentum that adds up.** Founder, having ridden it: "too many ramps in too small an area double the size again keeping the number of ramps the same",
   "can we make it so a and d rotate the board smooth rotation not snap", "it turns for you takes the fun out of it", "it doesnt feel like the momentum physics feel realistic".
   - **Twice the concrete, 232 by 97 m, and the same ramps on it.** The island is longer; an island beside it that would touch it moves off.
