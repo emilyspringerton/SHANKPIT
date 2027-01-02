@@ -216,7 +216,8 @@ int main(int argc, char **argv) {
     int say = argc > 1 && !strcmp(argv[1], "say"); rally_rules_install();
     printf("== the sea ==\n"); the_sea((unsigned)story_city(), 0, say); if (say) return 0;
     for (unsigned s = 1; s <= 12; s++) the_sea(s * 7919u, BIGO_KIND_PORT, 0);
-    printf("  "); for (int k = 0; k < BIGO_ISLES; k++) { printf("%s %d%s", bigo_isle_label(k), g_seen[k], k + 1 < BIGO_ISLES ? ", " : "\n"); CHECK(g_seen[k] >= 12 && g_built[k] >= 4, "only %d of %s", g_seen[k], bigo_isle_label(k)); }
+    the_sea((unsigned)story_city(), BIGO_KIND_SLAB, 0);      /* COZYTOWN's: the only one with the town */
+    printf("  "); for (int k = 0; k < BIGO_ISLES; k++) { printf("%s %d%s", bigo_isle_label(k), g_seen[k], k + 1 < BIGO_ISLES ? ", " : "\n"); CHECK(k == BIGO_ISLE_TOWN ? g_seen[k] == 1 && g_built[k] == 1 : g_seen[k] >= 12 && g_built[k] >= 4, "only %d of %s", g_seen[k], bigo_isle_label(k)); }
     the_rest_as_it_was((unsigned)story_city(), 0); for (unsigned s = 1; s <= 4; s++) the_rest_as_it_was(s * 7919u, BIGO_KIND_PORT);
     a_crossing(); your_horde(); treasure(1); treasure(0); who_is_there();
     printf("%d checks, %d failures\n", g_checks, g_fail);

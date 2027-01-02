@@ -180,6 +180,9 @@ jobs:
           make check-bigo-raptor-rules
           make test-bigo-raptors
           make test-bigo-cozy
+          # COZYTOWN's town: forty towns of made-up people, 120 days each, saved and loaded (ASan+UBSan)
+          make check-bigo-town-rules
+          make test-bigo-town
           # SNUGPIT's skateboard: rolling, hills, the ollie, the kickflip, a grind on every edge, random keys, and walking as it was (ASan+UBSan)
           make check-cozy-music-rules
           # COZYTOWN's soundtrack: bars, harmony, tuning, loudness, and which piece plays when (ASan+UBSan)

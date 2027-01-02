@@ -9,12 +9,12 @@
 #define CITY_ISLES_H
 #include "../../../packages/world/bigo_isles.h"
 
-int isle_tint_pm(int, int, int); int isle_chest_ms(void);
+int isle_tint_pm(int, int, int); int town_plots(void); int town_plot(int, int); int isle_chest_ms(void);
 static const float GH_SPARK[3] = { 1.0f, 0.98f, 0.80f };
 
 /* ---- from afar ---------------------------------------------------------------------------------------------------------------------------- */
 typedef struct { signed char n[3]; unsigned char c[3]; } FarMore;
-typedef struct { unsigned key, id; int a, b, ok, nv, land, things, cbx, cbz, shown, box; PropVert *v; FarMore *m; unsigned short *i, *show; float lit[8]; } FarIsle;      /* land: how many of its indices are ground */
+typedef struct { unsigned key, id; int a, b, ok, nv, land, things, cbx, cbz, shown, rev; PropVert *v; FarMore *m; unsigned short *i, *show; float lit[8]; } FarIsle;      /* land: how many of its indices are ground */
 static FarIsle g_far[64];
 #define FAR_V 16000
 #define FAR_I 48000
@@ -69,6 +69,7 @@ static void far_build(FarIsle *t, const BigoIsle *q) {
         for (int e = 0; e < 3; e++) { const float u = ((float)e - 1.0f) / 3.0f * l; far_box(x, foot, foot + h * ((float)(is == 1 ? e : 2 - e) + 0.5f) / 3.0f, z + u, w, l / 3.0f, C[t][0], C[t][1], C[t][2]); }
     }
     if (q->kind == BIGO_ISLE_PARK) { BigoVert v; for (int k = 0; bigo_isle_vert(q, k, &v); k++) for (int e = 0; e < 3; e++) { static const float AT[3][3] = { { -6.0f, 0.1f, 1.0f }, { 0.1f, 2.6f, 0.45f }, { 2.6f, 5.4f, 0.14f } }; const float m = 0.5f * (AT[e][0] + AT[e][1]), w = AT[e][1] - AT[e][0]; const int side = fabsf(v.nx) > 0.5f; far_box(v.x + v.nx * m, v.foot, v.foot + v.r * AT[e][2], v.z + v.nz * m, side ? w : 2.0f * v.half, side ? 2.0f * v.half : w, 0.70f, 0.65f, 0.56f); } }
+    if (q->kind == BIGO_ISLE_TOWN) { ON(0, -30, 34, 13, 15, 0, 0.66f, 0.36f, 0.28f); ON(0, 30, 34, 12, 18, 0, 0.88f, 0.76f, 0.54f); ON(0, 30, 36, 5, 10, 12, 0.52f, 0.25f, 0.20f); for (int k = 0; k < town_plots(); k++) if (c->house[k] > 1) { const float u = (float)town_plot(k, 0), v = (float)town_plot(k, 1); ON(u, v, 15, 9.6f, 13, 0, 0.78f, 0.70f, 0.58f); ON(u, v, 17, 2.6f, 11, 9.6f, 0.48f, 0.30f, 0.24f); ON(u, v, 17, 2.4f, 5, 12.0f, 0.48f, 0.30f, 0.24f); } }
     if (q->kind == BIGO_ISLE_WOOD) for (int k = 0; k < 9; k++) { float a = 6.2832f * (float)k / 9.0f; ON(14.0f * cosf(a), 14.0f * sinf(a), 3, 9, 3, 0, 0.42f, 0.43f, 0.40f); }
     #undef ON
     if (q->kind == BIGO_ISLE_WRECK) { float w = (float)q->sway; far_box(q->sx, q->sy, q->sy + 18.0f, q->sz - w * 36.0f, 26, 46, 0.36f, 0.28f, 0.21f); far_box(q->sx, q->sy, q->sy + 25.0f, q->sz - w * 58.0f, 21, 14, 0.36f, 0.28f, 0.21f); far_box(q->sx, q->sy, q->sy + 17.0f, q->sz + w * 28.0f, 25, 40, 0.36f, 0.28f, 0.21f); far_box(q->sx, q->sy, q->sy + 19.0f, q->sz + w * 56.0f, 13, 18, 0.36f, 0.28f, 0.21f); far_box(q->sx, q->sy + 10.0f, q->sy + 36.0f, q->sz + w * 10.0f, 2.2f, 2.2f, 0.40f, 0.32f, 0.24f); }
@@ -76,7 +77,7 @@ static void far_build(FarIsle *t, const BigoIsle *q) {
     t->v = malloc((size_t)g_far_nv * sizeof *t->v); t->m = malloc((size_t)g_far_nv * sizeof *t->m); t->i = malloc((size_t)g_far_ni * sizeof *t->i); t->show = malloc((size_t)g_far_ni * sizeof *t->show);
     if (!t->v || !t->m || !t->i || !t->show) { free(t->v); free(t->m); free(t->i); free(t->show); memset(t, 0, sizeof *t); return; }
     memcpy(t->v, g_far_v, (size_t)g_far_nv * sizeof *t->v); memcpy(t->m, g_far_m, (size_t)g_far_nv * sizeof *t->m); memcpy(t->i, g_far_i, (size_t)g_far_ni * sizeof *t->i);
-    t->nv = g_far_nv; t->land = land; t->things = g_far_ni; t->key = c->key; t->id = q->id; t->a = q->a; t->b = q->b; t->ok = 1; t->cbx = 1 << 30; t->lit[0] = -1;
+    t->nv = g_far_nv; t->land = land; t->things = g_far_ni; t->key = c->key; t->id = q->id; t->a = q->a; t->b = q->b; t->ok = 1; t->rev = c->town_rev; t->cbx = 1 << 30; t->lit[0] = -1;
 }
 /* is that block in the level's window? */
 static int isle_block_here(int bx, int bz) { return abs(bx - g_bigo_city.cbx) <= 3 && abs(bz - g_bigo_city.cbz) <= 3; }
@@ -99,7 +100,7 @@ static void city_isles_far(const RetroLightingState *lighting, const float *cam)
     for (int j = -3; j <= 3; j++) for (int i = a < 0 ? -a : -3; i <= 3; i++) {
         const BigoIsle *q = bigo_isle(&g_bigo_city, a + i, b + j); if (!q) continue; float d = hypotf(q->x - cam[0], q->z - cam[2]); if (d > 3000.0f || !prop_seen(q->x, 10.0f, q->z, q->reach)) continue;
         FarIsle *t = &g_far[((a + i) & 7) * 8 + ((b + j) & 7)];
-        if (!t->ok || t->key != g_bigo_city.key || t->id != q->id || t->a != a + i || t->b != b + j) { if (made++) continue; far_build(t, q); if (!t->ok) continue; }
+        if (!t->ok || t->key != g_bigo_city.key || t->id != q->id || t->a != a + i || t->b != b + j || (q->kind == BIGO_ISLE_TOWN && t->rev != g_bigo_city.town_rev)) { if (made++) continue; far_build(t, q); if (!t->ok) continue; }
         if (t->cbx != g_bigo_city.cbx || t->cbz != g_bigo_city.cbz) far_show(t, q);
         if (!t->shown) continue;
         float off = 0; for (int e = 0; e < 7; e++) off += fabsf(t->lit[e] - key[e]);

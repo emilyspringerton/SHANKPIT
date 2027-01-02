@@ -99,6 +99,8 @@ typedef struct {
     int campus;                         /* it has a university, where there is room for one (bigo_campus.h) */
     int park;                           /* there is a skate park between it and the first island out (bigo_isles.h) */
     int slab;                           /* and a slab to skate on, on the first island out */
+    int town;                           /* and a town on the second (COZYTOWN's: bigo_isles.h); what stands on each of its plots: 0 grass, 1 a frame, 2 walls, 3 a house */
+    unsigned char house[32]; int town_rev;
     int cbx, cbz;                       /* the centre block of the last build */
     float fx, fz;                       /* where the last build was seen from */
     float fy;                           /* and how high up: the host says so before it builds; only the campus asks, for its storeys */
@@ -171,6 +173,8 @@ float bigo_city_ground_y(const BigoCity *c, float x, float z);
 int bigo_city_route(const BigoCity *c, float fx, float fy, float fz, float tx, float ty, float tz, float *wx, float *wz);
 void bigo_city_spawn(const BigoCity *c, float *x, float *y, float *z);
 
+/* what stands on a plot of the town's: it is built again at the next chance */
+void bigo_city_house(BigoCity *c, int k, int stands);
 /* Pickups: mark taken (by id) so a rebuild does not bring it back. A pump that has gone up is the same; the city is built again at the
  * next chance, without it. */
 void bigo_city_take(BigoCity *c, int pickup_index);

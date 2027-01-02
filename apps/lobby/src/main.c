@@ -7225,7 +7225,7 @@ static int lobby_menu_count() {
     if (ui_use_server && ui_state.entry_count > 0) {
         return ui_state.entry_count + 1;
     }
-    if (menu_play_only()) return story_there() ? 5 : 4;   /* STORY, ARCADE (founder 2026-12-24: "lets name the current mode ARCADE and start working on STORY"), SNUGPIT (founder 2026-12-28: "COZYPIT or whatever its called"), the runs you played; and a new story, once there is an old one. APOCALYPSE_CITY is shelved (founder 2026-12-23) until BIG_O is sorted out: --apoc only */
+    if (menu_play_only()) return 4 + (story_there() != 0) + (cozy_there() != 0);   /* STORY, ARCADE (founder 2026-12-24: "lets name the current mode ARCADE and start working on STORY"), SNUGPIT (founder 2026-12-28: "COZYPIT or whatever its called"), the runs you played; and a new story, once there is an old one. APOCALYPSE_CITY is shelved (founder 2026-12-23) until BIG_O is sorted out: --apoc only */
     return GAMES_VIS_COUNT + 1;
 }
 
@@ -7238,6 +7238,12 @@ static void lobby_lang_pick(int l) {
 }
 
 static unsigned g_story_sure = 0;        /* NEW STORY was pressed once, then */
+static int story_there(void);
+static unsigned g_cozy_sure; static int cozy_there(void); static void cozy_forget(void);      /* the same of COZYTOWN: cozy_host.h */
+static const char *front_sure(void) {      /* "SURE? PRESS AGAIN"; with six tiles in the row there is only room for the question */
+    static char b[64]; const char *t = tr("SURE? PRESS AGAIN"); if (!(story_there() && cozy_there())) return t; snprintf(b, sizeof b, "%s", t);
+    char *q = strchr(b, '?'), *w = strstr(b, "\xEF\xBC\x9F"); if (w) w[3] = 0; else if (q) q[1] = 0; return b;
+}
 static const char *lobby_menu_label(int idx) {
     int last_idx = lobby_menu_count() - 1;
     if (lobby_page == 1) {
@@ -7278,7 +7284,7 @@ static const char *lobby_menu_label(int idx) {
         }
         return "";
     }
-    if (menu_play_only() && !ui_use_server) return idx == 0 ? tr("STORY") : idx == 1 ? tr("ARCADE") : idx == 2 ? "COZYTOWN" : idx == 3 ? tr("RUNS") : idx == 4 ? tr(g_story_sure ? "SURE? PRESS AGAIN" : "NEW STORY") : "";
+    if (menu_play_only() && !ui_use_server) return idx == 0 ? tr("STORY") : idx == 1 ? tr("ARCADE") : idx == 2 ? "COZYTOWN" : idx == 3 ? tr("RUNS") : idx == 4 && story_there() ? (g_story_sure ? front_sure() : tr("NEW STORY")) : idx == (story_there() ? 5 : 4) ? (g_cozy_sure ? front_sure() : "NEW TOWN") : "";
     if (idx == last_idx) {
         return "CUSTOMIZE";
     }
@@ -7996,8 +8002,11 @@ static void lobby_start_action(int action) {
     if (tiles && action == 4 && story_there()) {          /* a new story: the old one is gone, so it asks */
         if (!g_story_sure || SDL_GetTicks() - g_story_sure > 5000u) { g_story_sure = SDL_GetTicks() | 1u; return; }
         g_story_sure = 0; story_forget(); action = 0; play_tile = 1;
+    } else if (tiles && action == (story_there() ? 5 : 4) && cozy_there()) {      /* and a new COZYTOWN: nobody in it whom you know. The old one is put aside (cozy_forget) */
+        if (!g_cozy_sure || SDL_GetTicks() - g_cozy_sure > 5000u) { g_story_sure = 0; g_cozy_sure = SDL_GetTicks() | 1u; return; }
+        cozy_forget(); action = 2; play_tile = 1;
     }
-    g_story_sure = 0;
+    g_story_sure = g_cozy_sure = 0;
     if (!lobby_modes_bypass && action >= lobby_menu_count() && action < lobby_menu_count() + lobby_lang_buttons()) { lobby_lang_pick(action - lobby_menu_count()); return; }
     if (!lobby_modes_bypass && lobby_lang_buttons() && action == lobby_menu_count() + lobby_lang_buttons()) { lobby_page = LOBBY_PAGE_SETTINGS; lobby_selection = 0; return; }
     if (play_tile) action = action == 0 ? LOBBY_CITY : action == 1 ? LOBBY_PLAY : LOBBY_SNUG;

@@ -131,6 +131,7 @@ void bigo_city_init_kind(BigoCity *c, unsigned seed, int kind) {
     if (!dry) c->coast = water_coast_at(c->kind, roll100(c->seed, 2, 3, 0xC0A5u));
     c->isles = c->coast > 0 && !bald;
     c->park = c->isles && !(bare || plain || flat);
+    c->town = c->isles && slab;
     if (!dry && !c->coast) { c->canal = bigo_has_highway(c) && roll100(c->seed, 4, 1, 0xCA9Au) < water_canal_pct(c->kind); }
     c->pitch = bigo_city_block() + bigo_city_street(); c->terrace = bigo_city_terrace();
 }
@@ -213,6 +214,11 @@ void bigo_city_pump_gone(BigoCity *c, int k) {
     c->pumps[k].gone = 1;
     if (c->taken_count < BIGO_CITY_TAKEN_MAX && !taken_has(c, c->pumps[k].id)) c->taken[c->taken_count++] = c->pumps[k].id;
     c->fx += 4.0f * (float)bigo_city_refresh_m();       /* bigo_city_needs_refresh: now */
+}
+
+void bigo_city_house(BigoCity *c, int k, int stands) {
+    if (k < 0 || k >= (int)sizeof c->house || c->house[k] == stands) return;
+    c->house[k] = (unsigned char)stands; c->town_rev++; if (c->built) { c->fx += 4.0f * (float)bigo_city_refresh_m(); }
 }
 
 static int box(Emit *e, float cx, float cy, float cz, float w, float h, float d, float r, float g, float b, int mat,

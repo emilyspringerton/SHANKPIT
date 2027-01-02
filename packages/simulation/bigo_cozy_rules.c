@@ -78,7 +78,7 @@ int snug_use_snug(int, int);
 int snug_craft_min(int);
 
 int snug_goods(void) {
-    return 84;
+    return 85;
 }
 
 int snug_first_made(void) {
@@ -338,7 +338,11 @@ char * snug_good_name(int g __attribute__((unused))) {
     if ((g == 83)) {
     return "TIDE GLOBE";
     } else {
+    if ((g == 84)) {
+    return "BREAD";
+    } else {
     return "NOTHING";
+    }
     }
     }
     }
@@ -678,7 +682,11 @@ int snug_good_price(int g __attribute__((unused))) {
     if ((g == 83)) {
     return 96;
     } else {
+    if ((g == 84)) {
+    return 14;
+    } else {
     return 0;
+    }
     }
     }
     }
@@ -1030,7 +1038,11 @@ int snug_good_ch(int g __attribute__((unused)), int ch __attribute__((unused))) 
     if ((g == 83)) {
     return snug_ch3(ch, 130, 210, 250);
     } else {
+    if ((g == 84)) {
+    return snug_ch3(ch, 214, 158, 92);
+    } else {
     return 200;
+    }
     }
     }
     }
@@ -1400,7 +1412,11 @@ int snug_recipe(int r __attribute__((unused)), int f __attribute__((unused))) {
     if ((r == 50)) {
     return snug_f(f, 8, 38, 1, 20, 2, 3, 2, 36, 1);
     } else {
+    if ((r == 51)) {
+    return snug_f(f, 7, 6, 2, 31, 2, 13, 1, -1, 0);
+    } else {
     return -1;
+    }
     }
     }
     }
@@ -1598,6 +1614,17 @@ int snug_rock(int isle __attribute__((unused)), int roll __attribute__((unused))
     }
     }
     } else {
+    if ((isle == 8)) {
+    if ((roll < 40)) {
+    return 12;
+    } else {
+    if ((roll < 75)) {
+    return 14;
+    } else {
+    return 16;
+    }
+    }
+    } else {
     if ((roll < 28)) {
     return 18;
     } else {
@@ -1608,6 +1635,7 @@ int snug_rock(int isle __attribute__((unused)), int roll __attribute__((unused))
     return 17;
     } else {
     return 19;
+    }
     }
     }
     }
@@ -1919,6 +1947,33 @@ int snug_lies(int isle __attribute__((unused)), int k __attribute__((unused))) {
     }
     }
     } else {
+    if ((isle == 8)) {
+    if ((k == 0)) {
+    return 14;
+    } else {
+    if ((k == 1)) {
+    return 12;
+    } else {
+    if ((k == 2)) {
+    return 6;
+    } else {
+    if ((k == 3)) {
+    return 4;
+    } else {
+    if ((k == 4)) {
+    return 6;
+    } else {
+    if ((k == 5)) {
+    return 8;
+    } else {
+    return 3;
+    }
+    }
+    }
+    }
+    }
+    }
+    } else {
     if ((isle == 7)) {
     if ((k == 0)) {
     return 0;
@@ -1965,6 +2020,7 @@ int snug_lies(int isle __attribute__((unused)), int k __attribute__((unused))) {
     return 2;
     } else {
     return 6;
+    }
     }
     }
     }
@@ -2604,7 +2660,7 @@ int snug_use(int g __attribute__((unused))) {
     if ((g == 68)) {
     return 2;
     } else {
-    if (((g == 65) || ((g >= 74) && (g <= 81)))) {
+    if ((((g == 65) || (g == 84)) || ((g >= 74) && (g <= 81)))) {
     return 1;
     } else {
     if (((g == 27) || (g == 8))) {

@@ -14,6 +14,12 @@ char * snug_glad(int);
 char * snug_kicked(int);
 char * snug_hugged(int);
 char * snug_built(int);
+int snug_lessons();
+int snug_lesson_who(int);
+int snug_lesson_of(int);
+char * snug_lesson_do(int);
+char * snug_lesson_done(int);
+int snug_lesson_gift(int);
 
 char * snug_first(int i __attribute__((unused))) {
     if ((i == 0)) {
@@ -344,6 +350,142 @@ char * snug_built(int p __attribute__((unused))) {
     return "THERE'S A POND NOW, WITH LILIES";
     } else {
     return "FIDGET HAS BUILT A BALLOON. IT MOSTLY STAYS DOWN";
+    }
+    }
+    }
+    }
+    }
+}
+
+int snug_lessons(void) {
+    return 8;
+}
+
+int snug_lesson_who(int k __attribute__((unused))) {
+    if ((k == 0)) {
+    return 3;
+    } else {
+    if ((k == 1)) {
+    return 2;
+    } else {
+    if ((k == 2)) {
+    return 1;
+    } else {
+    if ((k == 3)) {
+    return 4;
+    } else {
+    if ((k == 4)) {
+    return 0;
+    } else {
+    if ((k == 5)) {
+    return 3;
+    } else {
+    if ((k == 6)) {
+    return 3;
+    } else {
+    return 0;
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int snug_lesson_of(int k __attribute__((unused))) {
+    if ((k == 1)) {
+    return 3;
+    } else {
+    return 1;
+    }
+}
+
+char * snug_lesson_do(int k __attribute__((unused))) {
+    if ((k == 0)) {
+    return "Say hello to somebody. Just walk up to them.";
+    } else {
+    if ((k == 1)) {
+    return "Pick up three things from the beach. The sea brings new ones every night!";
+    } else {
+    if ((k == 2)) {
+    return "Plant a bed in the garden, and water it. Sleeping does the rest.";
+    } else {
+    if ((k == 3)) {
+    return "Gather from a tree, and make anything at all at my bench.";
+    } else {
+    if ((k == 4)) {
+    return "Catch a fish off the jetty. When it pulls, you pull.";
+    } else {
+    if ((k == 5)) {
+    return "Sell something at my counter in the hall. I buy everything once.";
+    } else {
+    if ((k == 6)) {
+    return "Go to bed when it gets dark. Everything is better after breakfast.";
+    } else {
+    return "There's a ferry at the jetty. COZYTOWN's on the other side. You should see it.";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+char * snug_lesson_done(int k __attribute__((unused))) {
+    if ((k == 0)) {
+    return "There, you've met. That's the hardest part of anything.";
+    } else {
+    if ((k == 1)) {
+    return "You found THREE? On your first go? I'm going to tell everyone it was four.";
+    } else {
+    if ((k == 2)) {
+    return "That's all gardening is, you know. Kindness, and then a lie-down.";
+    } else {
+    if ((k == 3)) {
+    return "You made a thing! It wasn't a thing before, and now it is! Look at it!";
+    } else {
+    if ((k == 4)) {
+    return "Well held. You didn't mind, and that's why.";
+    } else {
+    if ((k == 5)) {
+    return "Pleasure doing business. Spend it on something silly.";
+    } else {
+    if ((k == 6)) {
+    return "Good morning! You slept right through. I checked.";
+    } else {
+    return "So that's you off to the big town. They're people over there. Be patient with them. Come back for soup.";
+    }
+    }
+    }
+    }
+    }
+    }
+    }
+}
+
+int snug_lesson_gift(int k __attribute__((unused))) {
+    if ((k == 1)) {
+    return 32;
+    } else {
+    if ((k == 2)) {
+    return 28;
+    } else {
+    if ((k == 3)) {
+    return 57;
+    } else {
+    if ((k == 4)) {
+    return 76;
+    } else {
+    if ((k == 5)) {
+    return 65;
+    } else {
+    if ((k == 6)) {
+    return 75;
+    } else {
+    return -1;
+    }
     }
     }
     }

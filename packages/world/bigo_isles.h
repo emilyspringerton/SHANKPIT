@@ -16,7 +16,7 @@
 extern "C" {
 #endif
 
-enum { BIGO_ISLE_CAY = 0, BIGO_ISLE_HAVEN, BIGO_ISLE_WOOD, BIGO_ISLE_WRECK, BIGO_ISLE_ROCK, BIGO_ISLE_POST, BIGO_ISLE_CRATER, BIGO_ISLE_PARK, BIGO_ISLES };
+enum { BIGO_ISLE_CAY = 0, BIGO_ISLE_HAVEN, BIGO_ISLE_WOOD, BIGO_ISLE_WRECK, BIGO_ISLE_ROCK, BIGO_ISLE_POST, BIGO_ISLE_CRATER, BIGO_ISLE_PARK, BIGO_ISLE_TOWN, BIGO_ISLES };
 enum { BIGO_SKIN_SAND = 0, BIGO_SKIN_GREEN, BIGO_SKIN_STONE, BIGO_SKIN_PATH };
 
 typedef struct {
@@ -67,6 +67,11 @@ int bigo_isle_tree_at(const BigoCity *c, const BigoIsle *q, int k, float *x, flo
 /* a stone: k < bigo_isle_stones */
 int bigo_isle_stones(const BigoIsle *q);
 int bigo_isle_stone_at(const BigoCity *c, const BigoIsle *q, int k, float *x, float *y, float *z, float *size, unsigned *h);
+/* the town's: plot k's middle and which way its door looks (0 -z, 2 +z); the doorstep. town-spot s: 0 the inn 1 the market 2 the square 3 the end of the jetty 4 the field 5 the wood 6 the clay pit 7 the beach 8 the lookout */
+void bigo_isle_plot(const BigoIsle *q, int k, float *x, float *z, int *face);
+void bigo_isle_town(const BigoIsle *q, int s, float *x, float *z);
+/* inside of a house, the inn or the market, whose floor is so much higher: 1 */
+int  bigo_isle_indoors(const BigoCity *c, const BigoIsle *q, float x, float z);
 void bigo_isle_name(const BigoIsle *q, char *out, int size);
 const char *bigo_isle_label(int kind);
 /* is (x, y, z) inside the haven's hall? */

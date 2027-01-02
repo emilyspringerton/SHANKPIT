@@ -51,7 +51,7 @@ char * isle_name_first(int);
 char * isle_name_last(int, int);
 
 int isle_kinds(void) {
-    return 8;
+    return 9;
 }
 
 int isle_cell_blocks(void) {
@@ -188,7 +188,11 @@ int isle_radius_u(int kind __attribute__((unused)), int roll __attribute__((unus
     if ((kind == 7)) {
     return 210;
     } else {
+    if ((kind == 8)) {
+    return 330;
+    } else {
     return (196 + ((roll * 34) / 100));
+    }
     }
     }
     }
@@ -220,7 +224,11 @@ int isle_high_u(int kind __attribute__((unused)), int roll __attribute__((unused
     if ((kind == 7)) {
     return 9;
     } else {
+    if ((kind == 8)) {
+    return 11;
+    } else {
     return (36 + ((roll * 14) / 100));
+    }
     }
     }
     }
@@ -247,7 +255,7 @@ int isle_lobe_pm(int k __attribute__((unused))) {
 }
 
 int isle_wobble_pm(int kind __attribute__((unused)), int k __attribute__((unused))) {
-    return ((isle_lobe_pm(k) * ((kind == 0) ? 13 : ((kind == 4) ? 6 : ((kind == 5) ? 6 : ((kind == 6) ? 5 : 10))))) / 10);
+    return ((isle_lobe_pm(k) * ((kind == 0) ? 13 : ((kind == 4) ? 6 : ((kind == 5) ? 6 : ((kind == 6) ? 5 : ((kind == 8) ? 5 : 10)))))) / 10);
 }
 
 int isle_rough_cu(int kind __attribute__((unused))) {
@@ -272,7 +280,11 @@ int isle_rough_cu(int kind __attribute__((unused))) {
     if ((kind == 7)) {
     return 0;
     } else {
+    if ((kind == 8)) {
+    return 90;
+    } else {
     return 420;
+    }
     }
     }
     }
@@ -340,7 +352,11 @@ int isle_trees(int kind __attribute__((unused))) {
     if ((kind == 7)) {
     return 90;
     } else {
+    if ((kind == 8)) {
+    return 130;
+    } else {
     return 12;
+    }
     }
     }
     }
@@ -388,7 +404,15 @@ int isle_tree_kind(int kind __attribute__((unused)), int roll __attribute__((unu
     if ((kind == 7)) {
     return 3;
     } else {
+    if ((kind == 8)) {
+    if ((roll < 58)) {
+    return 2;
+    } else {
+    return 3;
+    }
+    } else {
     return 5;
+    }
     }
     }
     }
@@ -420,7 +444,11 @@ int isle_rocks(int kind __attribute__((unused))) {
     if ((kind == 7)) {
     return 10;
     } else {
+    if ((kind == 8)) {
+    return 22;
+    } else {
     return 30;
+    }
     }
     }
     }
@@ -439,7 +467,7 @@ int isle_jetty_wide_u(void) {
 }
 
 int isle_boats(int kind __attribute__((unused))) {
-    if ((kind == 1)) {
+    if (((kind == 1) || (kind == 8))) {
     return 3;
     } else {
     return 2;
@@ -507,10 +535,14 @@ int isle_dead(int kind __attribute__((unused)), int was __attribute__((unused)),
     if ((kind == 7)) {
     return 0;
     } else {
+    if ((kind == 8)) {
+    return 0;
+    } else {
     if ((mode == 2)) {
     return 5;
     } else {
     return 2;
+    }
     }
     }
     }
@@ -736,7 +768,11 @@ char * isle_label(int kind __attribute__((unused))) {
     if ((kind == 7)) {
     return "SKATE PARK";
     } else {
+    if ((kind == 8)) {
+    return "THE TOWN";
+    } else {
     return "THE CRATER";
+    }
     }
     }
     }
@@ -932,6 +968,9 @@ char * isle_name_last(int kind __attribute__((unused)), int k __attribute__((unu
     if ((kind == 7)) {
     return "BOWL";
     } else {
+    if ((kind == 8)) {
+    return "TOWN";
+    } else {
     if ((k == 0)) {
     return "CRATER";
     } else {
@@ -939,6 +978,7 @@ char * isle_name_last(int kind __attribute__((unused)), int k __attribute__((unu
     return "MOUNT";
     } else {
     return "ISLAND";
+    }
     }
     }
     }

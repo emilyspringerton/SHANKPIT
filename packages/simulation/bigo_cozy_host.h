@@ -8,6 +8,14 @@ void  bigo_cozy_come_by(BigoCozy *c, int g, int n, int fine, unsigned now);
 void  bigo_cozy_take(BigoCozy *c, int g, int n);
 void  bigo_cozy_spend(BigoCozy *c, unsigned id);                                    /* what has that number has given what it had for today */
 float bigo_cozy_floor(const BigoCity *city, const BigoIsle *q, float x, float z);
+/* bigo_town_run.c */
+void  bigo_town_run_start(BigoRun *r, const BigoCity *city, unsigned fresh);          /* after the save is read: a new town if there is none */
+void  bigo_town_run_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now, float dt);
+void  bigo_town_run_talk(BigoRun *r, int i, unsigned now);
+void  bigo_town_run_give(BigoRun *r, int i, unsigned now);
+int   bigo_town_run_wants(const BigoCozy *c, int i);                                  /* the good they would like, if you have it; -1 */
+int   bigo_town_of_good(int good);                                                    /* which of the town's goods that is, -1 none */
+float bigo_town_run_floor(const BigoCity *city, const BigoIsle *q, float x, float z);
 /* bigo_cozy_folk.c */
 void  bigo_cozy_minds_fresh(BigoRun *r);
 void  bigo_cozy_minds_tick(BigoRun *r, const BigoCity *city, const PlayerState *you, int minute, float dt, unsigned now);

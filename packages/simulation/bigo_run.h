@@ -498,6 +498,7 @@ int  bigo_story_sleep_to(const ServerState *s);                                 
 
 /* SNUGPIT (bigo_cozy.c). start: like bigo_story_start; 0 = this city has no haven */
 int  bigo_cozy_start(BigoRun *r, ServerState *s, const BigoCity *city, const char *saved, unsigned now_ms);
+extern unsigned bigo_cozy_fresh;                                                                  /* what a new town is rolled from: the host's, a different number every time. 0: always the same one */
 int  bigo_cozy_home(const BigoCity *city, BigoIsle *out);                                          /* the island you live on */
 void bigo_cozy_tick(BigoRun *r, ServerState *s, BigoCity *city, unsigned now_ms, float dt);        /* by bigo_run_tick */
 int  bigo_cozy_use(BigoRun *r, ServerState *s, unsigned now_ms);                                   /* E: 1 if it was for this */

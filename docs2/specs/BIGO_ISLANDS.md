@@ -6,7 +6,7 @@ archipelago (`docs/ARCHIPELAGO_NORTHSTAR.md`) that you can land on.
 ## What there is
 
 The open sea of OLD PORT and of STORY's city is cut into cells of 4 x 4 blocks (832 units, 416 m), for ever outwards. The first off the pier
-always has an island, four in five of the next ring, 72 in a hundred further out. There is one more, in no cell: the skate park between the city and the first island (`BIGO_SKATE.md`). Seven kinds:
+always has an island, four in five of the next ring, 72 in a hundred further out. There is one more, in no cell: the skate park between the city and the first island (`BIGO_SKATE.md`). Seven kinds, and an eighth, the town, that is only in COZYTOWN's sea (`COZYTOWN_TOWN.md`):
 
 | | on it |
 |---|---|

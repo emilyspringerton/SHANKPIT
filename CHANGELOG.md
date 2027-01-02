@@ -1,5 +1,15 @@
 ## 2027-01-02
 
+- feat(cozytown): **a bigger island with a town on it, and nobody in it is written.** Founder: "can we make another island that is bigger and we can add new citizens every couple days?", "more emergent like dwarf
+  fortress", "backstory motivation personality all generated at game time so we get new unique citizens on each playthrough".
+  - **People** are rolled for every game: where from, childhood, what happened to them, what they are after, eight facets, a trade, tastes, sometimes family or an old flame in town. The boat brings one every second day.
+  - **It lives by itself**, ten minutes at a time: goods made of each other's goods, prices by what is short, forty kinds of memory that make a mood, friends, rows, weddings, leaving, letters, and best-ever works that show
+    something that really happened in the town. Nobody dies.
+  - **You in it**: a free ferry, talk (their story opens as you get to know them), gifts, a market, the town book, a bed at the inn for $6, a plot for $300 that the town builds your house on.
+  - **The first island teaches**: eight lessons by the five critters, none of them a lock. Old saves have no lessons and get a town.
+  - **NEW TOWN** on the menu (twice) puts the old game aside and rolls other people.
+  - fix: a village pile filled before there were hearts enough never became a project. Now Fidget starts it in the morning.
+  - PARENA `bigo_town_rules`, `bigo_town_words`; `docs2/specs/COZYTOWN_TOWN.md`; `make test-bigo-town` (40 towns, 120 days each). Seen in the Linux client by script; not played by hand, no controller or phone tried.
 - feat(cozytown): **SNUGPIT is COZYTOWN now, and has a soundtrack of its own: seven pieces.** Founder: "can we compose like 7 new cozy town soundtrack pieces", "where you start on a pirate iland and just live your
   life in the cozy town you can buy a house or a condo or whatever, get a job, make friends, have a garden". COZY TOWN, WASHED ASHORE, KEYS TO THE PLACE, CLOCKING IN, PULL UP A CHAIR, TOMATOES BY JUNE, LAMPS ALONG
   THE HARBOUR.

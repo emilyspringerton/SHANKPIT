@@ -1,7 +1,7 @@
 /* apps/lobby/src/bigo_cozy_draw.c -- see bigo_cozy_draw.h.
  *
  * The neighbours, the garden and what the village gets are GF's (gf/cozy/cz_show.prn, the cozy branch), box for box where they could be. The
- * goods are 84 things in two dozen shapes, each in its own colour (PARENA's), and the same model lies on the sand, bobs over a neighbour's head
+ * goods are 85 things in two dozen shapes, each in its own colour (PARENA's), and the same model lies on the sand, bobs over a neighbour's head
  * and is the picture in the menus. The HUD is made of game_hud.h's parts, like ARCADE's and STORY's. */
 #include "pad_menu.h"
 #include "bigo_cozy_draw.h"
@@ -10,6 +10,8 @@
 #include "game_hud.h"
 #include "../../../packages/ui/lang.h"
 #include "../../../packages/world/bigo_isles.h"
+#include "../../../packages/world/bigo_city_emit.h"
+#include "../../../packages/simulation/bigo_cozy_host.h"
 
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_opengl.h>
@@ -70,7 +72,7 @@ static const unsigned char SHAPE[SNUG_GOODS] = {
     S_SHELL, S_FLUFF, S_STICK, S_GEM, S_LEAF, S_LEAF, S_CAP, S_LEAF, S_FRUIT, S_LOG, S_LUMP, S_LOG, S_LUMP, S_LUMP, S_LUMP, S_LUMP, S_LUMP, S_LUMP, S_LUMP, S_LUMP, S_GEM, S_FISH, S_CRAB, S_FISH, S_FISH, S_FISH, S_SQUID,
     S_FRUIT, S_FLOWER, S_PUMPKIN, S_JAR, S_SACK, S_STAR, S_PLANK, S_PLANK, S_BAR, S_BAR, S_BAR, S_BAR, S_BAR, S_BAR, S_CLOTH, S_COIL, S_JAR, S_JAR, S_LUMP, S_PICK, S_PICK, S_ROD, S_ROD, S_CAN, S_BASKET,
     S_HOUSE, S_CHAIR, S_BOAT, S_CHAIR, S_CAN, S_WHISTLE, S_BELL, S_LAMP, S_HAT, S_HAT, S_KITE, S_CLOTH, S_BOWL, S_BOWL, S_JAR, S_CANDLE, S_ROCKET, S_RING, S_RING, S_RING, S_RING, S_BOX,
-    S_JAR, S_BOWL, S_BOWL, S_BOWL, S_STICK, S_PIE, S_PIE, S_BOWL, S_CHIME, S_GLOBE };
+    S_JAR, S_BOWL, S_BOWL, S_BOWL, S_STICK, S_PIE, S_PIE, S_BOWL, S_CHIME, S_GLOBE, S_PIE };
 static void item(int g) {
     if (g < 0 || g >= SNUG_GOODS) return;
     const Rgb c = good_rgb(g), lo = shade(c, 0.74f), hi = shade(c, 1.22f), wood = C(150, 108, 70), dark = C(52, 44, 44), pale = C(248, 244, 232), green = C(92, 146, 62), iron = C(120, 124, 132);
@@ -305,6 +307,7 @@ static void village(const BigoCozy *c, unsigned now) {
         out(); }
 }
 
+#include "town_view.h"      /* the other island */
 /* what there is here: on the ground, and a sign of it on whatever still has something to give */
 static void things(const BigoCozy *c, float hx, float hz, unsigned now) {
     const int shut = g_lamp > 0.6f;
@@ -334,8 +337,9 @@ void bigo_cozy_draw_world(const BigoRun *r, const BigoCity *city, const ServerSt
     g_c = city; g_t = (float)(now % 6283185u) * 0.001f; g_lamp = lamps(s); g_al = 1.0f; { const float wet = s->story_clock.weather >= DNC_OVERCAST ? 0.88f : 1.0f; g_lit[0] = wet * (1.0f - 0.52f * g_lamp); g_lit[1] = wet * (1.0f - 0.48f * g_lamp); g_lit[2] = wet * (1.0f - 0.34f * g_lamp); }
     glPushMatrix(); face_begin(); const PlayerState *h = &s->players[0];
     if (c->has_home && hypotf(hx - c->home.x, hz - c->home.z) < c->home.reach + 420.0f) {
-        village(c, now); face_begin();
+        village(c, now); face_begin(); town_ferry(&c->home, 1);
     }
+    if (c->town.has && hypotf(hx - c->town.q.x, hz - c->town.q.z) < c->town.q.reach + 320.0f) { g_c = city; town_things(c, hx, hz, now); town_ferry(&c->town.q, 0); face_begin(); }
     {   const int there = c->has_home && c->folk_there && hypotf(hx - c->home.x, hz - c->home.z) < c->home.reach + 420.0f; int late = day_night_clock_minute_of_day(&s->story_clock); late = late >= snug_evening_min() || late < 300; const SnugMinds *m = &c->minds;
         for (int i = 0; i < SNUG_FOLK; i++) {
             if (!there && m->along != 1 + i) continue;      /* (whoever comes along with you is wherever you are) */
@@ -359,6 +363,7 @@ void bigo_cozy_draw_world(const BigoRun *r, const BigoCity *city, const ServerSt
     } else if (c->caught_ms && now - c->caught_ms < 1300u) {
         float t = (float)(now - c->caught_ms) / 1300.0f, e = fminf(1.0f, 1.5f * t), x = c->line_x + e * (h->x + 5.0f * fx - c->line_x), z = c->line_z + e * (h->z + 5.0f * fz - c->line_z); in(x, 0.5f + e * (h->y + 3.4f) + 5.0f * sinf(3.14159f * e), z, 260.0f * t, 1.3f); item(c->line_good); out();
     }
+    if (c->town.has) town_people(c, hx, hz, now);
     glPopMatrix();
 }
 
@@ -400,32 +405,58 @@ static void button(float x, float y, float w, const char *key, const char *says,
 static void draw_menu(const BigoRun *r, const ServerState *s, unsigned now) {
     const BigoCozy *c = &r->cozy; SnugRow row[SNUG_ROWS_MAX]; const int n = bigo_cozy_rows(c, row, SNUG_ROWS_MAX), pages = bigo_cozy_pages(c->menu), bench_ = c->menu == SNUG_MENU_BENCH || c->menu == SNUG_MENU_POT; char b[128];
     const float X = 150, Y = 90, W = 980, H = 540, LW = 520, RH = 32, TOP = Y + H - 104; const int fit = 12; static int top; (void)s; g_hits = 0;
-    static const char *const NAME[7] = { "", "THE WORKBENCH", "THE POT", "MABEL'S COUNTER", "THE ORDER BOARD", "THE VILLAGE'S PILE", "YOUR BAG" };
+    static const char *const NAME[9] = { "", "THE WORKBENCH", "THE POT", "MABEL'S COUNTER", "THE ORDER BOARD", "THE VILLAGE'S PILE", "YOUR BAG", "THE MARKET", "THE TOWN BOOK" };
     gh_rect(0, 0, 1280, 720, 0.05f, 0.03f, 0.02f, 0.45f); gh_panel(X, Y, W, H); gh_rect(X + 3, Y + 3, W - 6, H - 6, 0.12f, 0.09f, 0.07f, 0.72f);
     TXT(c->menu == SNUG_MENU_COUNTER && c->shop ? "A SHOP IN TOWN" : NAME[c->menu], X + 22, Y + H - 42, 3.2f, GOLD); snprintf(b, sizeof b, "$%d", c->money); TXTR(b, X + W - 22, Y + H - 42, 3.0f, LEAF);
     for (int k = 0; k < pages && pages > 1; k++) { const float w = LW / (float)pages - 6.0f, x = X + 18 + (w + 6.0f) * (float)k; const int on = k == c->page, today = bench_ && !strcmp(bigo_cozy_page_name(c, c->menu, k), snug_day_craft(c->day) >= 0 ? snug_skill_name(snug_day_craft(c->day)) : ""); gh_rect(x, Y + H - 82, w, 28, on ? 0.42f : 0.18f, on ? 0.30f : 0.14f, on ? 0.16f : 0.11f, 1); const char *t = bigo_cozy_page_name(c, c->menu, k); const float z = gh_fit(t, 1.8f, w - 12); gh_text_c(t, x + w * 0.5f, Y + H - 74, z, today ? LEAF[0] : INK[0], today ? LEAF[1] : INK[1], today ? LEAF[2] : INK[2]); hit(x, Y + H - 82, w, 28, 50 + k); }
     if (c->sel < top) top = c->sel; if (c->sel >= top + fit) top = c->sel - fit + 1; if (top > n - fit) top = n - fit; if (top < 0) top = 0;
-    if (!n) wrap(c->menu == SNUG_MENU_PLANS ? (c->raising ? "Fidget has everything. It will stand in the morning." : "The village has everything it dreamed of. Fidget is looking for a hobby.") : c->menu == SNUG_MENU_ORDERS ? "Nothing on the nails today. Somebody will want something in the morning." : c->menu == SNUG_MENU_COUNTER && c->page ? "They only buy here." : "Nothing yet. The island is full of things.", X + 30, TOP - 6, 2.0f, LW - 40, INK, 26);
+    if (!n) wrap(c->menu == SNUG_MENU_BOOK ? "Nobody has made a thing like that yet. They will." : c->menu == SNUG_MENU_BAG && c->page == 3 ? "There is a town on the next island. The ferry goes from the jetty." : c->menu == SNUG_MENU_PLANS ? (c->raising ? "Fidget has everything. It will stand in the morning." : "The village has everything it dreamed of. Fidget is looking for a hobby.") : c->menu == SNUG_MENU_ORDERS ? "Nothing on the nails today. Somebody will want something in the morning." : c->menu == SNUG_MENU_COUNTER && c->page ? "They only buy here." : "Nothing yet. The island is full of things.", X + 30, TOP - 6, 2.0f, LW - 40, INK, 26);
     for (int k = top; k < n && k < top + fit; k++) {      /* the lines */
         const float y = TOP - RH * (float)(k - top) - 8; const SnugRow q = row[k]; const int on = k == c->sel; int g = -1; const float *ink = INK; char right[48] = "";
         if (on) gh_rect(X + 16, y - 6, LW, RH - 2, 0.46f, 0.32f, 0.17f, 0.95f); else if (k & 1) gh_rect(X + 16, y - 6, LW, RH - 2, 1, 1, 1, 0.025f); hit(X + 16, y - 6, LW, RH - 2, 100 + k);
-        if (bench_) { g = SNUG_MADE + q.id; int can = bigo_cozy_can(c, q.id); ink = q.fine ? DIM : can ? INK : DIM; snprintf(b, sizeof b, "%s%s", snug_good_name(g), ""); if (q.fine) snprintf(right, sizeof right, "AT %d", snug_recipe(q.id, 1) - 12); else if (can) snprintf(right, sizeof right, "%d", can); }
+        if (q.kind >= 3) {      /* the town's */
+            const BigoTown *t = &c->town.t;
+            if (q.kind == 3) { const int tg = bigo_town_of_good(q.id); g = q.id; snprintf(b, sizeof b, "%s%s", q.fine ? "FINE " : "", snug_good_name(g)); snprintf(right, sizeof right, "%d  AT $%d", c->have[g][q.fine != 0], tg >= 0 ? (bigo_town_price(t, tg) * 85 / 100 > 1 ? bigo_town_price(t, tg) * 85 / 100 : 1) * (q.fine ? 2 : 1) : bigo_cozy_price(r, g, q.fine)); ink = q.fine ? GOLD : tg >= 0 && bigo_town_short(t, tg) ? LEAF : tg < 0 ? DIM : INK; }
+            else if (q.kind == 4) { g = town_good(q.id); snprintf(b, sizeof b, "%s", snug_good_name(g)); if (t->stock[q.id] > 0) snprintf(right, sizeof right, "%d  AT $%d", t->stock[q.id], bigo_town_price(t, q.id)); else snprintf(right, sizeof right, "NONE LEFT"); ink = t->stock[q.id] <= 0 ? DIM : bigo_town_short(t, q.id) ? GOLD : INK; }
+            else { char say[256]; if (q.kind == 5) { const TownEvent *e = &t->book[q.id]; bigo_town_event_says(t, e, say, sizeof say); snprintf(right, sizeof right, "%s%d", e->day >= 1 ? "DAY " : "", e->day); ink = e->kind == TE_LEFT || e->kind == TE_SPLIT || e->kind == TE_PINCHED ? DIM : e->kind == TE_WED || e->kind == TE_ART || e->kind == TE_DREAM ? GOLD : INK; }
+                else if (q.kind == 6) { const TownFolk *f = &t->of[q.id]; bigo_town_name(t, f->serial, 1, say, sizeof say); snprintf(right, sizeof right, "%s", f->you ? town_mood_word(town_mood_level(f->mood)) : "NOT MET YET"); ink = !f->you ? DIM : f->leaves ? GOLD : INK; }
+                else { const TownArt *a = &t->art[q.id]; char *p; bigo_town_art_says(t, a, say, sizeof say); if ((p = strchr(say, ':')) != NULL) *p = 0; snprintf(right, sizeof right, "DAY %d", a->day); ink = GOLD; }
+                const float rw = gh_text_w(right, 1.7f), room = LW - 40.0f - rw; if (q.kind == 5) while (gh_text_w(say, 1.55f) > room && strlen(say) > 8) { const size_t z = strlen(say); memcpy(say + z - 4, "...", 4); } TXT(say, X + 30, y + 3, q.kind == 5 ? 1.55f : gh_fit(say, 2.0f, room), ink); TXTR(right, X + LW + 4, y + 3, 1.7f, ink); continue; }
+        }
+        else if (bench_) { g = SNUG_MADE + q.id; int can = bigo_cozy_can(c, q.id); ink = q.fine ? DIM : can ? INK : DIM; snprintf(b, sizeof b, "%s%s", snug_good_name(g), ""); if (q.fine) snprintf(right, sizeof right, "AT %d", snug_recipe(q.id, 1) - 12); else if (can) snprintf(right, sizeof right, "%d", can); }
         else if (c->menu == SNUG_MENU_BAG && c->page == 2) { snprintf(b, sizeof b, "%s", snug_folk_name(q.id)); snprintf(right, sizeof right, "%s", q.fine ? "NOT MET YET" : snug_t_level(bigo_cozy_level(&c->minds, q.id))); for (char *p = right; *p; p++) if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 32); ink = q.fine ? DIM : INK; }
         else if (c->menu == SNUG_MENU_BAG && c->page) { snprintf(b, sizeof b, "%s", snug_skill_name(q.id)); snprintf(right, sizeof right, "%d", c->skill[q.id] / 10); }
         else if (c->menu == SNUG_MENU_ORDERS) { const SnugOrder *o = &c->order[q.id]; g = o->good; snprintf(b, sizeof b, "%d %s", o->n, snug_good_name(g)); snprintf(right, sizeof right, "$%d", o->pay); ink = bigo_cozy_total(c, g) >= o->n ? LEAF : INK; }
         else if (c->menu == SNUG_MENU_PLANS) { g = snug_project_needs(c->built, 2 * q.id); int need = snug_project_needs(c->built, 2 * q.id + 1); snprintf(b, sizeof b, "%s", snug_good_name(g)); snprintf(right, sizeof right, "%d OF %d", c->put[q.id], need); ink = c->put[q.id] >= need ? LEAF : INK; }
         else if (c->menu == SNUG_MENU_COUNTER && c->page) { g = q.id; snprintf(b, sizeof b, "%s", snug_good_name(g)); snprintf(right, sizeof right, "$%d", snug_buy_price(q.fine)); ink = c->money >= snug_buy_price(q.fine) ? INK : DIM; }
         else { g = q.id; snprintf(b, sizeof b, "%s%s", q.fine ? "FINE " : "", snug_good_name(g)); if (c->menu == SNUG_MENU_COUNTER) snprintf(right, sizeof right, "%d  AT $%d", c->have[g][q.fine != 0], bigo_cozy_price(r, g, q.fine)); else snprintf(right, sizeof right, "%d", c->have[g][q.fine != 0]); if (q.fine) ink = GOLD; }
-        TXT(b, X + 62, y + 2, gh_fit(b, 2.0f, 300), ink); if (g < 0 && c->page != 2) { gh_bar(X + 262, y, 200, 16, (float)c->skill[q.id] / 1000.0f, 0.55f, 0.75f, 0.42f, snug_rank(c->skill[q.id])); } TXTR(right, X + LW + 4, y + 2, 1.9f, ink); if (g >= 0) picture(g, X + 40, y + 8, 26, 25);
+        TXT(b, X + 62, y + 2, gh_fit(b, 2.0f, 300), ink); if (g < 0 && c->page != 2 && q.kind < 3) { gh_bar(X + 262, y, 200, 16, (float)c->skill[q.id] / 1000.0f, 0.55f, 0.75f, 0.42f, snug_rank(c->skill[q.id])); } TXTR(right, X + LW + 4, y + 2, 1.9f, ink); if (g >= 0) picture(g, X + 40, y + 8, 26, 25);
     }
     if (n > fit) { const float h = RH * (float)fit; gh_rect(X + LW + 20, TOP + 18 - h, 5, h, 1, 1, 1, 0.08f); gh_rect(X + LW + 20, TOP + 18 - h * (float)(top + fit) / (float)n, 5, h * (float)fit / (float)n, GOLD[0], GOLD[1], GOLD[2], 0.8f); }
     /* and the one you are on */
     const float DX = X + LW + 42, DW = W - LW - 62; float y = TOP - 10; const SnugRow q = n > 0 ? row[c->sel < n ? c->sel : n - 1] : (SnugRow){ 0, -1, 0 };
-    int g = n <= 0 ? -1 : bench_ ? SNUG_MADE + q.id : c->menu == SNUG_MENU_ORDERS ? c->order[q.id].good : c->menu == SNUG_MENU_PLANS ? snug_project_needs(c->built, 2 * q.id) : c->menu == SNUG_MENU_BAG && c->page ? -1 : q.id;
+    int g = n <= 0 || q.kind >= 5 ? -1 : q.kind == 4 ? town_good(q.id) : bench_ ? SNUG_MADE + q.id : c->menu == SNUG_MENU_ORDERS ? c->order[q.id].good : c->menu == SNUG_MENU_PLANS ? snug_project_needs(c->built, 2 * q.id) : c->menu == SNUG_MENU_BAG && c->page ? -1 : q.id;
     if (c->menu == SNUG_MENU_PLANS && c->built < SNUG_PROJECTS) { TXT(snug_project_name(c->built), DX, y, gh_fit(snug_project_name(c->built), 2.6f, DW), GOLD); y -= 26; TXT(snug_project_gives(c->built), DX, y, gh_fit(snug_project_gives(c->built), 1.6f, DW), LEAF); y -= 30; int f = bigo_cozy_friends(c), need = snug_project_friends(c->built); heart(DX, y - 1, 15, f >= need); snprintf(b, sizeof b, "%d OF %d HEARTS IN THE VILLAGE", f, need); TXT(b, DX + 24, y, 1.7f, f >= need ? LEAF : INK); y -= 40; }
     if (g >= 0) { gh_rect(DX, y - 118, 128, 128, 0.20f, 0.16f, 0.13f, 1); picture(g, DX + 64, y - 54, 84, (float)(now % 12000u) * 0.03f); float ty = y - 10; TXT(snug_good_name(g), DX + 142, ty, gh_fit(snug_good_name(g), 2.3f, DW - 142), INK); ty -= 26; snprintf(b, sizeof b, "WORTH $%d", snug_good_price(g)); TXT(b, DX + 142, ty, 1.7f, DIM); ty -= 22; snprintf(b, sizeof b, "YOU HAVE %d", bigo_cozy_total(c, g)); TXT(b, DX + 142, ty, 1.7f, DIM); ty -= 22;
         if (snug_use(g)) TXT(snug_use(g) == 1 ? "GOOD TO EAT" : "LIGHT IT OUTSIDE", DX + 142, ty, gh_fit("LIGHT IT OUTSIDE", 1.7f, DW - 142), LEAF); y -= 148; }
-    if (bench_ && n > 0) {
+    if (n > 0 && q.kind >= 3) {
+        const BigoTown *t = &c->town.t; char say[420], nm[64];
+        if (q.kind <= 4) { TXT("THE TOWN IS SHORT OF", DX, y, 1.7f, GOLD); int k = 0; for (int e = 0; e < TOWN_GOODS && k < 5; e++) if (bigo_town_short(t, e)) { y -= 26; picture(town_good(e), DX + 14, y + 7, 22, 25); TXT(snug_good_name(town_good(e)), DX + 36, y, 1.8f, bigo_cozy_total(c, town_good(e)) ? LEAF : INK); snprintf(b, sizeof b, "$%d", bigo_town_price(t, e)); TXTR(b, DX + DW, y, 1.8f, LEAF); k++; } if (!k) { y -= 26; TXT("NOTHING, JUST NOW", DX, y, 1.8f, INK); } y -= 34; wrap("What there is little of is dear, and what there is plenty of is cheap. They eat this, and build with it, and give it to each other.", DX, y, 1.6f, DW, DIM, 20); }
+        else if (q.kind == 5) { const TownEvent *e = &t->book[q.id]; if (e->day >= 1) snprintf(b, sizeof b, "DAY %d", e->day); else snprintf(b, sizeof b, "%d DAYS BEFORE YOU CAME", 1 - e->day); TXT(b, DX, y, 1.9f, GOLD); y -= 34; bigo_town_event_says(t, e, say, sizeof say); y -= 24.0f * (float)wrap(say, DX, y, 1.9f, DW, INK, 24) + 20.0f; for (int k = 0; k < t->arts; k++) if (t->art[k].shows.id == e->id || (e->kind == TE_ART && t->art[k].by == e->a && t->art[k].word == e->what)) { bigo_town_art_says(t, &t->art[k], say, sizeof say); wrap(say, DX, y, 1.6f, DW, DIM, 21); break; } }
+        else if (q.kind == 7) { const TownArt *a = &t->art[q.id]; gh_rect(DX, y - 118, 128, 128, 0.20f, 0.16f, 0.13f, 1); picture(town_sign(a->trade), DX + 64, y - 54, 84, (float)(now % 12000u) * 0.03f); bigo_town_art_says(t, a, say, sizeof say); wrap(say, DX, y - 148, 1.8f, DW, INK, 24); }
+        else {
+            const int i = q.id; const TownFolk *f = &t->of[i]; bigo_town_name(t, f->serial, 1, nm, sizeof nm); TXT(nm, DX, y, gh_fit(nm, 2.5f, DW), GOLD); y -= 26; snprintf(b, sizeof b, "%s, %d. %s", town_trade_name(f->trade), f->age, f->you ? snug_rank(f->skill) : ""); for (char *p = b; *p; p++) if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 32); TXT(b, DX, y, gh_fit(b, 1.7f, DW), DIM); y -= 26;
+            if (!f->you) { wrap("You have not spoken yet. Somewhere about the town, doing something for a reason.", DX, y, 1.7f, DW, DIM, 22); }
+            else {
+                bigo_town_like_what(t, i, say, sizeof say); y -= 20.0f * (float)wrap(say, DX, y, 1.6f, DW, INK, 20) + 8.0f; gh_bar(DX, y - 4, DW, 16, (float)f->mood / 100.0f, 0.93f, 0.55f + 0.3f * (float)f->mood / 100.0f, 0.32f, town_mood_word(town_mood_level(f->mood))); y -= 26;
+                int had = 0; for (int k = 0; k < 4; k++) { int at = -1, top = 0; for (int e = 0; e < TOWN_THINKS; e++) { const int v = bigo_town_weigh(t, &f->think[e]); if (!(had >> e & 1) && (v < 0 ? -v : v) > top) { top = v < 0 ? -v : v; at = e; } } if (at < 0) break; had |= 1 << at; bigo_town_think_says(t, &f->think[at], say, sizeof say); const int good = bigo_town_weigh(t, &f->think[at]) > 0; snprintf(b, sizeof b, "%s", good ? "+" : "-"); TXT(b, DX, y, 1.8f, good ? LEAF : GOLD); y -= 18.0f * (float)wrap(say, DX + 16, y, 1.5f, DW - 16, good ? INK : GOLD, 18) + 3.0f; }
+                y -= 6; snprintf(say, sizeof say, "Wants %s", town_dream_short(f->dream)); y -= 18.0f * (float)wrap(say, DX, y, 1.6f, DW, LEAF, 18); gh_bar(DX, y - 2, DW, 10, (float)bigo_town_dream_pct(t, i) / 100.0f, 0.55f, 0.75f, 0.42f, ""); y -= 22;
+                int hi = -1, lo = -1; for (int j = 0; j < TOWN_FOLK; j++) if (t->of[j].on && j != i) { if (t->like[i][j] >= 25 && (hi < 0 || t->like[i][j] > t->like[i][hi])) hi = j; if (t->like[i][j] <= -15 && (lo < 0 || t->like[i][j] < t->like[i][lo])) lo = j; }
+                if (f->with) { bigo_town_name(t, f->with, 1, nm, sizeof nm); snprintf(b, sizeof b, "%s %s", f->with_from == -1 ? "MARRIED TO" : "TOGETHER WITH", nm); TXT(b, DX, y, gh_fit(b, 1.5f, DW), INK); y -= 18; } if (hi >= 0 && t->of[hi].serial != f->with) { bigo_town_name(t, t->of[hi].serial, 1, nm, sizeof nm); snprintf(b, sizeof b, "FOND OF %s", nm); TXT(b, DX, y, gh_fit(b, 1.5f, DW), INK); y -= 18; } if (lo >= 0) { bigo_town_name(t, t->of[lo].serial, 1, nm, sizeof nm); snprintf(b, sizeof b, "CANNOT STAND %s", nm); TXT(b, DX, y, gh_fit(b, 1.5f, DW), GOLD); y -= 18; }
+                TXT(town_bond_word(f->you >= 80 ? 4 : f->you >= 45 ? 3 : f->you >= 20 ? 2 : 1), DX, y, 1.5f, DIM);
+            }
+        }
+    } else if (bench_ && n > 0) {
         const int trade = snug_recipe(q.id, 0), hard = snug_recipe(q.id, 1), today = snug_day_craft(c->day) == trade;
         TXT("IT TAKES", DX, y, 1.7f, GOLD); y -= 26; for (int k = 0; k < 3; k++) { int a = snug_recipe(q.id, 3 + 2 * k), need = snug_recipe(q.id, 4 + 2 * k); if (a < 0) continue; int has = bigo_cozy_total(c, a); picture(a, DX + 14, y + 7, 24, 25); TXT(snug_good_name(a), DX + 36, y, gh_fit(snug_good_name(a), 1.9f, DW - 120), has >= need ? INK : DIM); snprintf(b, sizeof b, "%d OF %d", has, need); TXTR(b, DX + DW, y, 1.8f, has >= need ? LEAF : DIM); y -= 28; }
         y -= 8; if (snug_recipe(q.id, 2) > 1) { snprintf(b, sizeof b, "MAKES %d", snug_recipe(q.id, 2)); TXT(b, DX, y, 1.7f, INK); y -= 22; }
@@ -450,7 +481,7 @@ static void draw_menu(const BigoRun *r, const ServerState *s, unsigned now) {
         static const char *const HOW[10] = { "Trees, what grows, what the sea leaves.", "Stones with something in them. A better pick finds more.", "Off the jetty, off any beach. Different water, different fish.", "Eight beds behind the fire. Plant, water, sleep.", "At Fidget's bench.", "At Fidget's bench. Ore, then ingots, then everything else.", "At Fidget's bench. Palm fibre goes a long way.", "Over Mabel's pot.", "At Fidget's bench. Shells first, gold later.", "Over Mabel's pot. Clover knows what the herbs are." }; wrap(HOW[k], DX, y, 1.7f, DW, DIM, 22); }
     if (c->note[0] && now - c->note_ms < 5000u) { const float ny = Y + 58; gh_rect(DX - 8, ny - 10, DW + 16, 34, 0.30f, 0.22f, 0.12f, 0.95f); TXTC(c->note, DX + DW * 0.5f, ny, gh_fit(c->note, 1.9f, DW), GOLD); }
     /* what the keys do */
-    static const char *const DO[7] = { "", "MAKE", "MAKE", "SELL", "SEND IT", "GIVE ONE", "USE" }; const int buy = c->menu == SNUG_MENU_COUNTER && c->page, reads = c->menu == SNUG_MENU_BAG && c->page; float bx = X + 18; const float by = Y + 14;
+    static const char *const DO[9] = { "", "MAKE", "MAKE", "SELL", "SEND IT", "GIVE ONE", "USE", "SELL", "" }; const int buy = (c->menu == SNUG_MENU_COUNTER || c->menu == SNUG_MENU_MARKET) && c->page, reads = (c->menu == SNUG_MENU_BAG && c->page) || c->menu == SNUG_MENU_BOOK; float bx = X + 18; const float by = Y + 14;
     if (n > 0 && !reads) { const int can = bench_ ? !q.fine && bigo_cozy_can(c, q.id) > 0 : c->menu == SNUG_MENU_BAG ? snug_use(q.id) != 0 : 1; button(bx, by, 150, "E", buy ? "BUY" : DO[c->menu], BIGO_COZY_AT_DO, can); bx += 158; if (c->menu != SNUG_MENU_ORDERS && c->menu != SNUG_MENU_BAG) { button(bx, by, 150, "R", buy ? "FIVE" : "ALL OF IT", BIGO_COZY_AT_ALL, can); bx += 158; } }
     button(X + W - 168, by, 150, "ESC", "CLOSE", BIGO_COZY_AT_CLOSE, 1); if (pad_menu_kind()) { snprintf(b, sizeof b, "%s%s%s%s", pad_sign(PAD_SIGN_HEIGHT), pages > 1 ? "   " : "", pages > 1 ? pad_sign(PAD_SIGN_SIDES) : "", ""); TXT(b, X + 346, by + 8, 1.9f, INK); }
     else if (!bigo_client_touch) TXT(pages > 1 ? "W S: UP AND DOWN    A D: PAGES" : "W S: UP AND DOWN", X + 346, by + 9, 1.6f, DIM);
@@ -458,6 +489,13 @@ static void draw_menu(const BigoRun *r, const ServerState *s, unsigned now) {
 
 static void track(const BigoRun *r) {      /* down the right: who wants what, what the village is at, the board */
     const BigoCozy *c = &r->cozy; char a[64], b[32]; float y = GH_TRACK_Y; int any = 0;
+    if (c->town.has && r->isles.at == c->town.q.id) {      /* the town: how many, how they are, what is short, who is about to go */
+        const BigoTown *t = &c->town.t; int sum = 0, met = 0; for (int i = 0; i < TOWN_FOLK; i++) if (t->of[i].on) { sum += t->of[i].mood; met += t->of[i].you > 0; } snprintf(b, sizeof b, "%d PEOPLE", t->people); y = gh_track_head("COZYTOWN", b, y); y = gh_track_line("THE TOWN IS", town_mood_word(town_mood_level(t->people ? sum / t->people : 50)), y, INK[0], INK[1], INK[2]); snprintf(b, sizeof b, "%d", met); y = gh_track_line("PEOPLE YOU KNOW", b, y, INK[0], INK[1], INK[2]);
+        int k = 0; for (int g = 0; g < TOWN_GOODS && k < 4; g++) if (bigo_town_short(t, g)) { if (!k) y = gh_track_head("SHORT OF", "", y - 5.0f); k++; const int has = bigo_cozy_total(c, town_good(g)); snprintf(b, sizeof b, "$%d", bigo_town_price(t, g)); y = gh_track_line(snug_good_name(town_good(g)), b, y, has ? LEAF[0] : INK[0], has ? LEAF[1] : INK[1], has ? LEAF[2] : INK[2]); }
+        k = 0; for (int i = 0; i < TOWN_FOLK && k < 4; i++) { const TownFolk *f = &t->of[i]; if (!f->on || !f->you || (f->want < 0 && !f->leaves)) continue; if (!k) y = gh_track_head("PEOPLE YOU KNOW", "", y - 5.0f); k++; char n[48]; bigo_town_name(t, f->serial, 0, n, sizeof n); for (char *p = n; *p; p++) if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 32); if (f->leaves) { y = gh_track_line(n, "IS PACKING", y, GOLD[0], GOLD[1], GOLD[2]); continue; } const int has = bigo_cozy_total(c, town_good(f->want)); snprintf(a, sizeof a, "%s: %s", n, snug_good_name(town_good(f->want))); y = gh_track_line(a, has ? "YOU HAVE IT" : "", y, has ? LEAF[0] : INK[0], has ? LEAF[1] : INK[1], has ? LEAF[2] : INK[2]); }
+        for (int p = 0; p < TOWN_PLOTS; p++) if (t->plot[p].owner == -1 && t->plot[p].state == 1) { y = gh_track_head("YOUR HOUSE", "", y - 5.0f); snprintf(b, sizeof b, "%d/12", t->plot[p].planks); y = gh_track_line("PLANKS", b, y, INK[0], INK[1], INK[2]); snprintf(b, sizeof b, "%d/6", t->plot[p].logs); y = gh_track_line("LOGS", b, y, INK[0], INK[1], INK[2]); }
+        return;
+    }
     for (int i = 0; i < SNUG_FOLK; i++) any |= c->met[i];
     snprintf(b, sizeof b, "%d", bigo_cozy_friends(c)); y = gh_track_head("THE NEIGHBOURS", b, y);
     if (!any) y = gh_track_line("SAY HELLO TO THEM", "", y, INK[0], INK[1], INK[2]);
@@ -482,19 +520,24 @@ void bigo_cozy_draw_hud(const BigoRun *r, const BigoCity *city, const ServerStat
     /* you: the money, how snug */
     gh_panel(24, 650, 250, 60); snprintf(b, sizeof b, "$%d", c->money); TXT(b, 38, 682, 2.8f, LEAF); { static const char *const HOW[5] = { "A BIT CHILLY", "ALL RIGHT", "COMFORTABLE", "SNUG", "AS SNUG AS IT GETS" }; const int k = c->snug / 200 > 4 ? 4 : c->snug / 200; gh_bar(38, 658, 222, 16, (float)c->snug / 1000.0f, 0.93f, 0.55f, 0.32f, HOW[k]); }
     if (city) {
-        char under[48]; const int out_ = city->isles && hero->x > (float)((city->coast + 1) * city->pitch); static float reach = 260.0f; const int home = c->here == c->home.id && r->isles.at; const float want = home ? 170.0f : out_ ? 560.0f : 260.0f; reach += (want - reach) * 0.06f; if (fabsf(want - reach) < 2.0f) reach = want;
+        char under[48]; const int out_ = city->isles && hero->x > (float)((city->coast + 1) * city->pitch); static float reach = 260.0f; const int home = c->here == c->home.id && r->isles.at; const float want = c->town.has && r->isles.at == c->town.q.id ? 210.0f : home ? 170.0f : out_ ? 560.0f : 260.0f; reach += (want - reach) * 0.06f; if (fabsf(want - reach) < 2.0f) reach = want;
         gh_map_begin(city, hero->x, hero->z, hero->yaw, reach);
         for (int k = 0; k < city->pickup_count; k++) if (!city->pickups[k].taken && city->pickups[k].kind != BIGO_PICKUP_LAUNCHER) gh_map_dot(city->pickups[k].x, city->pickups[k].z, 1.8f, 0.85f, 0.66f, 0.36f, 0);
         if (c->has_home) { static const float RGB_[SNUG_SPOTS][3] = { { 0.95f, 0.70f, 0.35f }, { 0.95f, 0.45f, 0.25f }, { 0.60f, 0.90f, 0.50f }, { 0.98f, 0.95f, 0.85f }, { 0.65f, 0.75f, 0.95f }, { 0.55f, 0.60f, 0.90f }, { 0, 0, 0 } }; if (home) for (int k = 0; k < SNUG_SPOT_SEAT; k++) { float x, y, z; bigo_cozy_spot(&c->home, k, &x, &y, &z); gh_map_dot(x, z, 3.4f, RGB_[k][0], RGB_[k][1], RGB_[k][2], 0); } else gh_map_dot(c->home.x, c->home.z, 5.0f, 1.0f, 0.72f, 0.38f, 1);      /* the way home */
             { const BigoIsle *k = bigo_isle(city, -1, 0); if (k) gh_map_dot(k->x, k->z, 4.6f, 0.86f, 0.46f, 0.34f, 1); }      /* the skate park, from wherever you are */
             if (home && c->home.slab) gh_map_dot(c->home.skx, c->home.skz, 4.2f, 0.72f, 0.74f, 0.76f, 0);      /* the slab */
+            if (c->town.has) { const BigoIsle *k = &c->town.q; if (r->isles.at == k->id) { static const float M[3][5] = { { 0, 30, 0.95f, 0.70f, 0.35f }, { 0, -30, 0.60f, 0.90f, 0.50f }, { 24, -13, 0.98f, 0.95f, 0.85f } }; for (int e = 0; e < 3; e++) gh_map_dot(k->pad[0].x + M[e][0], k->pad[0].z + M[e][1], 3.6f, M[e][2], M[e][3], M[e][4], 0); for (int i = 0; i < TOWN_FOLK && c->town.there; i++) if (c->town.t.of[i].on) { const int has = bigo_town_run_wants(c, i) >= 0; gh_map_dot(c->town.body[i].x, c->town.body[i].z, has ? 3.0f : 2.2f, has ? 1.0f : 0.95f, has ? 0.82f : 0.62f, has ? 0.36f : 0.66f, 0); } } else gh_map_dot(k->x, k->z, 5.0f, 0.98f, 0.84f, 0.46f, 1); }
             if (c->folk_there) for (int i = 0; i < SNUG_FOLK; i++) gh_map_dot(c->folk[i].x, c->folk[i].z, 2.6f, 1.0f, 0.55f, 0.62f, 0); }
         for (int k = 0; k < r->isles.bottles; k++) gh_map_dot(r->isles.bottle[k].x, r->isles.bottle[k].z, 2.4f, 0.45f, 1.0f, 0.62f, 0);
         if (bigo_treasure_mapped(&r->isles)) gh_map_x(r->isles.map_x, r->isles.map_z, 6.5f, 0.95f, 0.16f, 0.10f); else if (r->isles.at && !bigo_treasure_done(&r->isles, r->isles.at) && hypotf(r->isles.x - hero->x, r->isles.z - hero->z) < 90.0f) gh_map_x(r->isles.x, r->isles.z, 6.0f, 0.95f, 0.16f, 0.10f);
         const BigoIsle *isle = out_ ? bigo_isle_near(city, hero->x, hero->z) : NULL; if (isle) { BigoIsle q = *isle; bigo_isle_name(&q, under, (int)sizeof under); } else snprintf(under, sizeof under, "%s", bigo_city_district_name(bigo_city_district_of(city, bigo_city_block_of(city, hero->x), bigo_city_block_of(city, hero->z)))); gh_map_end(under);
     }
     track(r);
-    if (r->isles.at && city && city->isles) { const int shown = (int)(now - r->isles.at_ms); const BigoIsle *q = shown >= 0 && shown < 3400 && now - r->start_ms > 1500u ? bigo_isle(city, r->isles.a, r->isles.b) : NULL; if (q) { BigoIsle k = *q; char name[48]; bigo_isle_name(&k, name, (int)sizeof name); gh_rect(390, 552, 500, 90, 0.05f, 0.04f, 0.03f, 0.42f); TXTC(name, 640, 602, 4.0f, INK); TXTC(r->isles.a == 0 && r->isles.b == 0 ? "HOME" : bigo_isle_label(k.kind), 640, 562, 1.9f, GOLD); } }
+    if (c->town.lesson < snug_lessons() && !c->asleep_ms && !c->town.sail && now - r->start_ms > 1200u) {      /* the first days: one thing at a time, and who shows you */
+        const int k = c->town.lesson, of = snug_lesson_of(k); char who[64]; if (of > 1) snprintf(who, sizeof who, "%s SHOWS YOU    %d OF %d", snug_folk_name(snug_lesson_who(k)), c->town.lesson_n, of); else snprintf(who, sizeof who, "%s SHOWS YOU", snug_folk_name(snug_lesson_who(k)));
+        const char *say = snug_lesson_do(k); const float z = 1.8f, w = fmaxf(gh_text_w(say, z), gh_text_w(who, 1.5f)) + 40.0f, x = 640 - w * 0.5f; gh_rect(x, 596, w, 52, 0.07f, 0.05f, 0.04f, 0.72f); gh_rect(x, 596, 4, 52, GOLD[0], GOLD[1], GOLD[2], 0.9f); TXTC(who, 640, 628, 1.5f, GOLD); TXTC(say, 640, 606, z, INK);
+    }
+    if (r->isles.at && city && city->isles) { const int shown = (int)(now - r->isles.at_ms); const BigoIsle *q = shown >= 0 && shown < 3400 && now - r->start_ms > 1500u ? bigo_isle(city, r->isles.a, r->isles.b) : NULL; if (q) { BigoIsle k = *q; char name[48]; bigo_isle_name(&k, name, (int)sizeof name); gh_rect(390, 552, 500, 90, 0.05f, 0.04f, 0.03f, 0.42f); TXTC(name, 640, 602, 4.0f, INK); if (c->town.has && k.kind == BIGO_ISLE_TOWN) { snprintf(b, sizeof b, "%d PEOPLE LIVE HERE", c->town.t.people); TXTC(b, 640, 562, 1.9f, GOLD); } else TXTC(r->isles.a == 0 && r->isles.b == 0 ? "HOME" : bigo_isle_label(k.kind), 640, 562, 1.9f, GOLD); } }
     if (now < r->toast_until_ms) TXTC(r->toast, 640, 520, gh_fit(r->toast, 2.2f, 820), GOLD);
     /* what you have just come by */
     if (c->got >= 0 && c->got_ms && now - c->got_ms < 2400u) { const float t = (float)(now - c->got_ms), x = 640 + 130, y = 380 + fminf(16.0f, t * 0.05f); if (c->got_n > 1) snprintf(b, sizeof b, "+%d %s%s", c->got_n, c->got_fine ? "FINE " : "", snug_good_name(c->got)); else snprintf(b, sizeof b, "+ %s%s", c->got_fine ? "FINE " : "", snug_good_name(c->got)); const float w = gh_text_w(b, 2.0f) + 60.0f; gh_rect(x, y, w, 36, 0.10f, 0.08f, 0.06f, 0.70f); picture(c->got, x + 22, y + 18, 30, (float)(now % 6000u) * 0.06f); TXT(b, x + 46, y + 12, 2.0f, c->got_fine ? GOLD : INK); }
@@ -505,7 +548,8 @@ void bigo_cozy_draw_hud(const BigoRun *r, const BigoCity *city, const ServerStat
     if (c->speaker && now < c->words_until) {      /* and what you could say to that */
         const float w = SAYS_W, x = 640 - w * 0.5f; char say[3][64]; int says_ = 0; for (int k = 0; k < 3; k++) { bigo_cozy_choice(&c->minds, k, say[k], (int)sizeof say[k]); says_ += c->minds.pick_of == c->speaker && say[k][0]; }
         const int n = (int)(gh_text_w(c->words, 1.9f) / (w - 60.0f)) + 1; const float bar = says_ ? 44.0f : 0.0f, h = 50.0f + 23.0f * (float)(n > 4 ? 5 : n) + bar, y = bigo_client_touch ? 306 : 218; const int i = c->speaker - 1;
-        gh_panel(x, y, w, h); gh_rect(x + 3, y + 3, w - 6, h - 6, 0.13f, 0.10f, 0.08f, 0.75f); TXT(snug_folk_name(i), x + 20, y + h - 26, 2.2f, GOLD); for (int k = 0; k < 5; k++) heart(x + w - 118 + 20.0f * (float)k, y + h - 28, 15, c->minds.still ? c->hearts[i] > k * 4 : c->met[i] && k <= bigo_cozy_level(&c->minds, i)); wrap(c->words, x + 20, y + h - 50, 1.9f, w - 44, INK, 23);
+        gh_panel(x, y, w, h); gh_rect(x + 3, y + 3, w - 6, h - 6, 0.13f, 0.10f, 0.08f, 0.75f); const int who = c->speaker - TOWN_SPEAKS, town = who >= 0 && who < TOWN_FOLK; char nm[64]; if (town) { bigo_town_name(&c->town.t, c->town.t.of[who].serial, 1, nm, sizeof nm); snprintf(b, sizeof b, "%s, %s", nm, town_trade_name(c->town.t.of[who].trade)); for (char *p = b; *p; p++) if (*p >= 'a' && *p <= 'z') *p = (char)(*p - 32); }
+        TXT(town ? b : snug_folk_name(i), x + 20, y + h - 26, 2.2f, GOLD); for (int k = 0; k < 5; k++) heart(x + w - 118 + 20.0f * (float)k, y + h - 28, 15, town ? c->town.t.of[who].you > k * 20 : c->minds.still ? c->hearts[i] > k * 4 : c->met[i] && k <= bigo_cozy_level(&c->minds, i)); wrap(c->words, x + 20, y + h - 50, 1.9f, w - 44, INK, 23);
         if (says_) {
             float at = x + 18.0f, room = (w - 36.0f - 20.0f) / 3.0f; g_says_y = y + 12.0f; g_says_ms = now | 1u;
             for (int k = 0; k < 3; k++) { g_says_w[k] = say[k][0] ? room : 0; if (!say[k][0]) continue; gh_rect(at, g_says_y, room, 32, 0.24f, 0.18f, 0.13f, 0.98f); float tx = at + 12.0f; char key[2] = { (char)('1' + k), 0 };
@@ -515,7 +559,8 @@ void bigo_cozy_draw_hud(const BigoRun *r, const BigoCity *city, const ServerStat
     }
     /* what they say to each other: you happen to hear it. Smaller, to one side, and gone in a moment */
     if (c->minds.heard_ms && now < c->minds.heard_until && !c->asleep_ms) { const float w = 330; int lines = (int)(gh_text_w(c->minds.heard, 1.6f) / (w - 44.0f)) + 1; if (lines > 6) lines = 6; const float h = 20.0f + 20.0f * (float)lines; gh_rect(24, 636 - h, w, h, 0.07f, 0.05f, 0.04f, 0.72f); gh_rect(24, 636 - h, 4, h, GOLD[0], GOLD[1], GOLD[2], 0.8f); wrap(c->minds.heard, 40, 636 - 24, 1.6f, w - 28, INK, 20); }
-    if (!c->asleep_ms) {
+    if (c->town.sail) { const float t = (float)(now - c->town.sail_ms), a = t < 800.0f ? t / 800.0f : fmaxf(0.0f, 1.0f - (t - 1700.0f) / 600.0f); gh_rect(0, 0, 1280, 720, 0.03f, 0.05f, 0.09f, a > 1 ? 1 : a); if (a > 0.6f) TXTC(c->town.sail % 10 == 1 ? "TO COZYTOWN" : "HOME", 640, 360, 4.0f, INK); }
+    else if (!c->asleep_ms) {
         if (c->say[0] && !hero->in_vehicle) { bigo_story_prompt(c->say, now); }
         if (c->kind_say[0] && !hero->in_vehicle && !c->work && !c->line) { const float w = gh_text_w(c->kind_say, 1.8f), x = 640 - (w + 34) * 0.5f, y = 146; gh_rect(x - 6, y - 5, w + 46, 26, 0.05f, 0.04f, 0.03f, 0.6f); if (pad_menu_kind()) gh_text_c(pad_sign(11), x + 10, y + 2, 1.9f, 1, 1, 1); else { gh_rect(x, y - 2, 20, 20, 0.95f, 0.55f, 0.62f, 1); gh_text_c("Q", x + 10, y + 2, 1.9f, 0.08f, 0.02f, 0.03f); } TXT(c->kind_say, x + 28, y + 2, 1.8f, INK); }
         const float x = gh_slots_x(4); gh_slot(x, GH_SLOT_Y, pad_or(12, "B"), GH_ICON_CASE, 0, 0, 1, 0.95f, 0.72f, 0.40f); gh_slot(x + 54, GH_SLOT_Y, pad_or(3, "E"), GH_ICON_HAND, 0, 0, c->act != 0, 1.0f, 0.82f, 0.36f); gh_slot(x + 108, GH_SLOT_Y, pad_or(11, "Q"), GH_ICON_HEAL, 0, 0, c->kindly != 0, 0.95f, 0.50f, 0.58f); gh_slot(x + 162, GH_SLOT_Y, pad_or(10, "H"), GH_ICON_BOARD, 0, 0, r->skate.on || hero->swims != 2, r->skate.on ? 1.0f : 0.62f, r->skate.on ? 0.80f : 0.72f, r->skate.on ? 0.36f : 0.80f);

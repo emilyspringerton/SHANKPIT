@@ -234,22 +234,26 @@ The same engine, city and fighting as ARCADE below, without the run: no draft, n
 ## COZYTOWN: the cozy one (2026-12-28, SNUGPIT until 2027-01-02)
 
 Founder: "adding COZYPIT or whatever its called to shankpit native", "taken to the next level with like gatherable trade goods and crafting".
-The haven isle off STORY's city with five neighbours, a garden and nobody bad on it. Press **COZYTOWN** on the menu, or `bin/shank_lobby --cozytown`.
+The haven isle off STORY's city with five neighbours, a garden and nobody bad on it, and a town on the next one. Press **COZYTOWN** on the menu, or `bin/shank_lobby --cozytown`.
 
-- 84 goods: 33 to gather, mine, fish and grow, 51 to make, in ten trades that you get better at. Sell them, send them off on orders, give them away.
+- 85 goods: 33 to gather, mine, fish and grow, 52 to make, in ten trades that you get better at. Sell them, send them off on orders, give them away.
 - Six things to build with the neighbours, from a string of lanterns to a balloon. Nothing can be lost and nobody can be hurt.
 - **The neighbours have lives of their own**: needs, work, news that grows as it is told, crazes and tunes that go round, friendships that differ from game to
   game. Talk with E, answer with 1 2 3; one of them may come along with you. No scripts: seven small rules, `packages/simulation/bigo_cozy_folk.c`.
 - **A skateboard** (since 2027-01-01): H gets you on it. W pushes along, a click (a controller's X) pushes hard, SPACE ollies (hold it to wind up), SPACE again in the air is a kickflip, A and D in the air spin you, S in a turn is a power slide, and coming down along an
   edge is a grind. There is a **skate park island** in the strait, with 232 m of concrete, real vert walls all round it, a half pipe, and a bowl made of ground (it is in ARCADE and STORY too, without the board). Real physics, three tricks, no score. `packages/simulation/bigo_skate.c`, `make test-bigo-skate`, `docs2/specs/BIGO_SKATE.md`. Seen in the Linux client
   by script; nobody has played it by hand or listened to it yet.
+- **A town of people nobody wrote** (2027-01-02): a ferry goes from the first island, where the critters teach you, to a bigger one. Up to 32 people live there, a new one every second day, each with a past, a
+  character, a trade and something they want, all rolled when you start a game. They make each other's goods, remember, make friends, fall out, marry, leave, build houses and make things with the town's own history on them. Talk to
+  them, trade at prices that follow what is short, read the town book, buy a plot and have a house built. **NEW TOWN** on the menu rolls other people. Nobody dies. `packages/simulation/bigo_town.c`,
+  `make test-bigo-town`, `docs2/specs/COZYTOWN_TOWN.md`. Seen in the Linux client by script; not played by hand.
 - **A soundtrack of its own** (2027-01-02): seven pieces, for the town, the pirate island you wash up on, a house of your own, work, friends, the garden and the night; what you are about says which
   plays. Scores and instruments are PARENA (`cozy_music.prn`), there are no recordings. `make cozy-album OUT=dir` writes them as WAV, `make test-cozy-music`. Checked by measuring, not yet by ear.
 - E does what the prompt says, Q the other thing, B the bag. Saved in `var/bigo_cozy.txt`.
 - The game from GF's `cozy` branch and GoblinFoxDragon's trades, on ARCADE's own `bigo_run_tick`: `packages/simulation/bigo_cozy.c`,
   `apps/lobby/src/bigo_cozy_draw.c`, `cozy_host.h`; numbers in PARENA `bigo_cozy_rules.prn`; `make test-bigo-cozy`. All of it: `docs2/specs/BIGO_COZY.md`.
 - **Status:** plays from start to end in the headless test, and the village and its menus were looked at in the real client on Windows by script. **Not yet:** played by
-  hand, balanced for people (money has little to go on once the village is built), translated, or tried on a phone. The neighbours were looked at in the Linux client only.
+  hand, balanced for people, translated, or tried on a phone. The neighbours were looked at in the Linux client only.
 
 ## BIG_O: an arcade roguelike in an endless generated city (2026-12-21)
 

@@ -18,8 +18,9 @@
 #include "../world/bigo_isles.h"
 #include "bigo_cozy_folk.h"
 #include "bigo_skate.h"
+#include "bigo_town_run.h"
 
-#define SNUG_GOODS 84
+#define SNUG_GOODS 85
 #define SNUG_MADE 33                /* the first that is made: good SNUG_MADE + r comes of recipe r */
 #define SNUG_SKILLS 10
 #define SNUG_FOLK 5
@@ -30,15 +31,16 @@
 #define SNUG_LIES_MAX 72
 #define SNUG_TREES_MAX 170
 #define SNUG_STONES_MAX 64
-#define SNUG_ROWS_MAX 180
+#define SNUG_ROWS_MAX 260
 
 /* what E would do now */
 enum { SNUG_DO_NOTHING = 0, SNUG_DO_TALK, SNUG_DO_GIVE, SNUG_DO_SLEEP, SNUG_DO_BENCH, SNUG_DO_POT, SNUG_DO_COUNTER, SNUG_DO_ORDERS, SNUG_DO_PLANS, SNUG_DO_PLANT, SNUG_DO_WATER,
-       SNUG_DO_PICK, SNUG_DO_TAKE, SNUG_DO_TREE, SNUG_DO_STONE, SNUG_DO_DIG, SNUG_DO_CAST, SNUG_DO_PACK, SNUG_DO_PULL, SNUG_DO_SHOP, SNUG_DO_SIT, SNUG_DO_RISE };
+       SNUG_DO_PICK, SNUG_DO_TAKE, SNUG_DO_TREE, SNUG_DO_STONE, SNUG_DO_DIG, SNUG_DO_CAST, SNUG_DO_PACK, SNUG_DO_PULL, SNUG_DO_SHOP, SNUG_DO_SIT, SNUG_DO_RISE,
+       SNUG_DO_MEET, SNUG_DO_HAND, SNUG_DO_MARKET, SNUG_DO_BOOK, SNUG_DO_INN, SNUG_DO_FERRY, SNUG_DO_PLOT, SNUG_DO_OWN_BED };      /* the town's: a word with somebody, something they would like, and the places */
 /* and Q */
 enum { SNUG_KIND_NOTHING = 0, SNUG_KIND_HUG, SNUG_KIND_KICK, SNUG_KIND_CROP };
 /* what is open (BIGO_PHASE_SNUG) */
-enum { SNUG_MENU_NONE = 0, SNUG_MENU_BENCH, SNUG_MENU_POT, SNUG_MENU_COUNTER, SNUG_MENU_ORDERS, SNUG_MENU_PLANS, SNUG_MENU_BAG };
+enum { SNUG_MENU_NONE = 0, SNUG_MENU_BENCH, SNUG_MENU_POT, SNUG_MENU_COUNTER, SNUG_MENU_ORDERS, SNUG_MENU_PLANS, SNUG_MENU_BAG, SNUG_MENU_MARKET, SNUG_MENU_BOOK };
 enum { SNUG_SPOT_BENCH = 0, SNUG_SPOT_POT, SNUG_SPOT_COUNTER, SNUG_SPOT_ORDERS, SNUG_SPOT_PLANS, SNUG_SPOT_BED, SNUG_SPOT_SEAT, SNUG_SPOTS };
 enum { SNUG_FLOAT_NONE = 0, SNUG_FLOAT_WAITS, SNUG_FLOAT_BITES };
 enum { SNUG_FORAGING = 0, SNUG_MINING, SNUG_FISHING, SNUG_GARDENING, SNUG_WOODWORK, SNUG_SMITHING, SNUG_CLOTH, SNUG_COOKING, SNUG_JEWELLERY, SNUG_APOTHECARY };
@@ -74,8 +76,9 @@ typedef struct {
     int sitting; unsigned hug_ms, second_ms, minute_ms;
     int shop;                                   /* you stand in a shop of the city's */
     struct { float x, y, z, yaw, step, v; } folk[SNUG_FOLK]; int folk_there;
+    BigoTownRun town;                           /* bigo_town_run.h: the other island, and everybody on it */
     SnugMinds minds;                            /* bigo_cozy_folk.h: what they want, know and like, and what you could say to them */
-    int speaker; char words[256]; unsigned words_ms, words_until;                 /* somebody says so. speaker: 1 + who */
+    int speaker; char words[256]; unsigned words_ms, words_until;                 /* somebody says so. speaker: 1 + who; TOWN_SPEAKS + who of the town's */
     int got, got_n, got_fine; unsigned got_ms;                                    /* the last thing you came by */
     /* what is open */
     int menu, page, sel, top; char note[96]; int note_good; unsigned note_ms;

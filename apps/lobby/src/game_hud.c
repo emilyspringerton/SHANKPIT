@@ -163,7 +163,7 @@ static void map_tri(const float t[3][2]) {
     if (n < 3) return; glBegin(GL_TRIANGLE_FAN); for (int i = 0; i < n; i++) glVertex2f(GH_MAP_X + p[i][0], GH_MAP_Y + p[i][1]); glEnd();
 }
 static void map_isles(const BigoCity *c, float reach) {
-    static const float GREEN[BIGO_ISLES][3] = { { 0.52f, 0.56f, 0.30f }, { 0.36f, 0.50f, 0.26f }, { 0.20f, 0.36f, 0.20f }, { 0.44f, 0.50f, 0.28f }, { 0.44f, 0.44f, 0.41f }, { 0.38f, 0.42f, 0.32f }, { 0.27f, 0.25f, 0.27f }, { 0.50f, 0.50f, 0.47f } };
+    static const float GREEN[BIGO_ISLES][3] = { { 0.52f, 0.56f, 0.30f }, { 0.36f, 0.50f, 0.26f }, { 0.20f, 0.36f, 0.20f }, { 0.44f, 0.50f, 0.28f }, { 0.44f, 0.44f, 0.41f }, { 0.38f, 0.42f, 0.32f }, { 0.27f, 0.25f, 0.27f }, { 0.50f, 0.50f, 0.47f }, { 0.40f, 0.54f, 0.28f } };
     int a, b; bigo_isle_cell(c, g_mx, g_mz, &a, &b);
     for (int j = b - 1; j <= b + 1; j++) for (int i = a - 1; i <= a + 1; i++) {
         const BigoIsle *at = bigo_isle(c, i, j); if (!at) continue; BigoIsle q = *at; float dx = q.x - g_mx, dz = q.z - g_mz; if (dx * dx + dz * dz > (reach + q.reach) * (reach + q.reach)) continue;

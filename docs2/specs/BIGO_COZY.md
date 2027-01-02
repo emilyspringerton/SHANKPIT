@@ -40,6 +40,11 @@ One thing of GFD's was left out on purpose: an attempt that does not come right 
 - **Build.** Six projects from the village's pile: a string of lanterns, flower boxes (honey every morning), bunting, the windmill (flour), a pond
   (it waters the garden) and a balloon (orders pay more). Each needs three goods and enough hearts. It stands the next morning.
 
+## The first island teaches, and a town lies behind it (2027-01-02)
+
+The five critters give eight short lessons in a new game, and the ferry at the jetty goes to a bigger island with a town whose people are made up anew for every game: `COZYTOWN_TOWN.md`. Fidget
+starts on the next project himself in the morning when the pile is full and there are hearts enough (before, a pile filled too early stayed a pile).
+
 ## The neighbours have lives of their own (2026-12-31)
 
 Founder: "Let's make it really robust", "a lot of different interactions", "We need to have emergent behavior. So how can we have little things that
